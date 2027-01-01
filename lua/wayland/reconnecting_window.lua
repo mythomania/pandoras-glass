@@ -20,7 +20,7 @@
 -- comes when KWin runs again. The window waits for it in poll() without blocking,
 -- and without a time limit: when KWin gives up, the connection ends.
 local connection = require("wayland.connection")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local placed = require("window.saved_position")
 local places = require("window.window_role")
 local popups = require("window.popup")
@@ -182,7 +182,7 @@ end
 function Lasting:can_draw_frame() return not self.lost_at and self.inner:can_draw_frame() end
 
 function Lasting:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	if not self.lost_at then self.inner:present_frame(list, changed) end
 end
@@ -337,6 +337,11 @@ end
 function Lasting:get_available_size()
 	--: returns(Optional(Number), Optional(Number))
 	return self.inner:get_available_size()
+end
+function Lasting:get_available_popup_size(can_span_monitors)
+	--: is(can_span_monitors, Boolean)
+	--: returns(Optional(Number), Optional(Number))
+	return self.inner:get_available_popup_size(can_span_monitors)
 end
 function Lasting:get_unconstrained_size()
 	--: returns(Number, Number)

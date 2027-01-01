@@ -2,7 +2,7 @@
 --
 --   grid_actions.add(out, grid, shown, around): adds the available actions to the list: sorting, filtering, copying, and for editable tables pasting, editing cells, adding and deleting rows
 --   grid_actions.label(id, grid) -> a more specific label for one of them, or nil for the usual one
-local grid_shown = require("ui.grid_shown")
+local grid_shown = require("ui.grid_view")
 local grids = require("ui.grid")
 local invoking = require("actions.action")
 local property = require("search.property")
@@ -13,15 +13,15 @@ local M = {}
 function M.label(id, grid)
 	--: is(id, String); is(grid, grids.Grid)
 	--: returns(Optional(String))
-	if not grid.active then return nil end
-	local name = "“" .. grid:get_status().column .. "”"
+	if not grid.active_cell then return nil end
+	local name = "“" .. grid:get_status().column_label .. "”"
 	if id == "sort_up" then return "Sort ascending by " .. name elseif id == "sort_down" then return "Sort descending by " .. name
 	elseif id == "filter_by" then return "Filter by " .. name .. "…" end
 	return nil
 end
 
 function M.add_grid_actions(out, grid, shown, around)
-	--: is(out, List(invoking.Action)); is(grid, grids.Grid); is(shown, grid_shown.Shown); is(around, way.ViewerContext)
+	--: is(out, List(invoking.Action)); is(grid, grids.Grid); is(shown, grid_shown.GridView); is(around, way.ViewerContext)
 	--: returns()
 	local function add(id, run)
 		--: is(id, String); is(run, Function({}, {}))
@@ -31,7 +31,7 @@ function M.add_grid_actions(out, grid, shown, around)
 			context.finish()
 		end }
 	end
-	local table_, active = grid.table, grid.active
+	local table_, active = grid.table, grid.active_cell
 	local column = active and table_.columns[active.column]
 	if #grid.order > 0 then add("sort_none", function()
 		local order = {}
@@ -57,12 +57,12 @@ function M.add_grid_actions(out, grid, shown, around)
 	if same then add("filter_same", function() only_also(same) end) end
 	out[#out + 1] = { id = "filter_by", required_parameters = { { name = "text", value_type = "text" } }, run = function(given, context)
 		local text = given.text
-		if type(text) == "string" and text ~= "" then only_also(grids.containing(column, text)) end
+		if type(text) == "string" and text ~= "" then only_also(grids.create_contains_condition(column, text)) end
 		context.finish()
 	end }
 	add("fit_width", function() grid:set_column_width(index, nil) end)
 	add("copy_cells", function()
-		local offered = shown:create_clipboard_data_source(false)
+		local offered = shown:create_selection_data_source(false)
 		if offered then
 			around.copy(offered)
 			around.show_message("Copied")

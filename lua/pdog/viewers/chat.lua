@@ -42,7 +42,7 @@ return function(o)
 			around.begins(function(begins)
 				if begins.discriminator ~= "done" then return told(nil) end
 				if not recognized.is(begins.value, "sillytavern_chat") then return told(nil) end
-				local noted, is_closed = changes.new(), false
+				local noted, is_closed = changes.create_change_log(), false
 				-- starts[i]: the byte at which piece i begins; before[i]: how many messages are before it. Known up to `scanned`; is_all: that is the end of the file.
 				local starts, before, scanned, is_all = {}, {}, 0, false --: is(starts, List(Number)); is(before, List(Number))
 				-- Of the line that the walk is in: where it begins, and whether anything is in it. messages: how many are known.
@@ -193,7 +193,7 @@ return function(o)
 								text = got.value
 								-- Another piece is read from its beginning.
 								local place = around.kept:get_scoped_state("chat"):get_scroll_position("document")
-								place:set({ key = nil, index = 1, offset = 0, x = nil })
+								place:set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = 0, horizontal_offset_px = nil })
 								place.changes:record_change("")
 								local reload = view.reload
 								if reload then reload(function(why) if why then around.show_message(why) end end) end
@@ -201,10 +201,10 @@ return function(o)
 						end
 						local page, close = view.page, view.close
 						view.page = function()
-							noted:read("pieces")
+							noted:record_read("pieces")
 							local own = page()
 							local top = {} --: is(top, List(things.PageElement))
-							for i, one in ipairs(own.top) do top[i] = one end
+							for i, one in ipairs(own.header_elements) do top[i] = one end
 							local from, to = (before[shown] or 0) + 1, before[shown + 1] or messages
 							local said = to < from and "No messages" or "Messages " .. grouped(from) .. "–" .. grouped(to) .. (is_all and " of " .. grouped(messages) or "")
 							local last = is_all and #starts or nil
@@ -215,7 +215,7 @@ return function(o)
 								{ discriminator = "button", key = "later", style_rule = own.style_sheet.choice, text = "Later", is_disabled = is_all and shown >= #starts, press = function() turn(shown + 1) end },
 								{ discriminator = "button", key = "last", style_rule = own.style_sheet.choice, text = "Last", is_disabled = not last or shown >= last, press = function() if last then turn(last) end end },
 							} }
-							return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
+							return { title = own.title, style_sheet = own.style_sheet, header_elements = top, main_element = own.main_element }
 						end
 						view.close = function(tell)
 							is_closed = true

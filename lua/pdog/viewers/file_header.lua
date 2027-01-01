@@ -13,7 +13,7 @@ local file_at = require("pdog.resource_file")
 local files = require("files.file")
 local json = require("web.json")
 local entries = require("image.metadata.entries")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
@@ -30,7 +30,7 @@ local way = require("pdog.viewer")
 --:   data = way.Viewer,
 --:   reading = Reading,
 --:   also_fits = Optional(Function({ String, String }, { Boolean })),
---:   picture_of = Optional(Function({ String, Number, Function({ Optional(raster.Image) }, {}) }, {})),
+--:   picture_of = Optional(Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {})),
 --: }
 --: Ways = { shown = way.Viewer, asked = way.Viewer }
 

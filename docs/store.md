@@ -1,6 +1,6 @@
 # The store
 
-`lua/object_store/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
+`lua/object_store/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_object_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
 
 Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times are upper limits. Phones and other file systems weren't tested.
 
@@ -14,7 +14,7 @@ Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times 
 
 ### Access
 
-`store.open` returns a keeper. `keeper.person` is the whole store as the user; `keeper.for_program(author, thing)` is what a program gets: everything, or one thing and its parts. These are plain records of functions that give no access to the keeper. A program with a limited store
+`store.open` returns a manager. `user_store` is the whole store as the user; `create_program_store(author, object)` is what a program gets: everything, or one thing and its parts. These are plain records of functions that give no access to the manager. A program with a limited store
 
 - can only read, search and change what is in it. Of things linked from it, it sees only id, title and earlier titles;
 - sees the history of its things, but not the descriptions of other authors' changes;
@@ -25,9 +25,9 @@ Programs are distinguished by name, so the caller must make sure that no program
 
 ### History and undo
 
-`was` and `log` return earlier values with author and time, and `at(change)` returns an earlier state. `put_back` writes an earlier state as a new change by the user, which can be undone too.
+`list_past_values` and `log` return earlier values with author and time, and `at(change)` returns an earlier state. `restore_state` and `restore_objects` write an earlier state as a new change by the user, which can be undone too.
 
-**Undo** reverts the last change made under one name (`doing`), also after a restart. It only reverts what that change said, never what others said, even if it's the same: if two windows delete a song, it returns once both have undone that.
+**Undo** reverts the last change made under one name (`get_undo_history`), also after a restart. It only reverts what that change said, never what others said, even if it's the same: if two windows delete a song, it returns once both have undone that.
 
 - Fields that can't be reverted are reported with a reason, such as a later change or deletion.
 - If nothing can be reverted, no change is recorded, and the next undo applies to the change before.
@@ -36,8 +36,8 @@ Programs are distinguished by name, so the caller must make sure that no program
 
 ### Erasing
 
-Deleting a thing keeps its history, so it can be undone. `keeper.erase` removes a thing for good: its values and their history, by everybody; its parts; its links, lists and index entries; and the contents that nothing else has ever named.
-Only the keeper has it, so no program that is handed a store can erase anything. Whoever calls it asks the person first, or follows a rule that they've set.
+Deleting a thing keeps its history, so it can be undone. `erase_objects` removes a thing for good: its values and their history, by everybody; its parts; its links, lists and index entries; and the contents that nothing else has ever named.
+Only the manager has it, so no program that is handed a store can erase anything. Whoever calls it asks the person first, or follows a rule that they've set.
 
 - **Afterwards nothing of it is in the files.** SQLite overwrites what is deleted (`secure_delete`), the helper process deletes the contents and then empties the WAL. This takes a moment, longer while a lot is being written. It's recorded in the
   store, so after a crash the next start finishes it.
@@ -52,7 +52,7 @@ This was tried by searching the bytes of the files for 3,477 erased words, with 
 
 `store.find_objects({ object_type = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/search/property_index.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
 
-Text is found anywhere, also inside words. `lua/unicode/folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
+Text is found anywhere, also inside words. `lua/unicode/search_folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
 
 A limited store searches only its own things and never uses the index, so that neither results nor timing reveal anything about the rest.
 
@@ -89,11 +89,11 @@ Large contents are files beside the store, `things-contents/<SHA-256>`. The stor
 No store operation should block a window.
 
 - **Lists** of very many things fill up over time until `is_done`. After large changes, the old list stays until the new one is ready. Callers poll every 20 ms until then. While a list is sorted by a field for the first time, it is shown by title.
-- **Changes while another process writes** are tried for 50 ms, then queued: `change` returns false, and `ended` is called later. `keeper.waiting()` returns the length of the queue. `close` stores what is queued; what another process still blocks after 5 seconds is lost and reported, and everything queued is lost if the program is killed.
-- **Changes to very many things** run for at most 30 ms at a time and continue in `work`. They remain one change: until everything is stored, all readers see the earlier state, and if it fails, nothing was changed. Other changes wait. Meanwhile the change is an open SQLite transaction on a connection of its own, suspended as a coroutine (`create_step_function` in `lua/sandbox.lua`).
-- **Syncing, sorting and indexing** run in a helper process, `lua/object_store/store_worker_tasks.lua`, which `sys.open_store` starts for each store. If it's killed, the program does this work itself. It isn't sandboxed, because it only handles data that we wrote. Things that aren't indexed yet are searched directly.
+- **Changes while another process writes** are tried for 50 ms, then queued: `change` returns false, and `on_complete` is called later. `get_pending_change_count` returns the length of the queue. `close` stores what is queued; what another process still blocks after 5 seconds is lost and reported, and everything queued is lost if the program is killed.
+- **Changes to very many things** run for at most 30 ms at a time and continue in `process_pending_work`. They remain one change: until everything is stored, all readers see the earlier state, and if it fails, nothing was changed. Other changes wait. Meanwhile the change is an open SQLite transaction on a connection of its own, suspended as a coroutine (`create_step_function` in `lua/sandbox.lua`).
+- **Syncing, sorting and indexing** run in a helper process, `lua/object_store/store_worker_tasks.lua`, which `sys.open_object_store` starts for each store. If it's killed, the program does this work itself. It isn't sandboxed, because it only handles data that we wrote. Things that aren't indexed yet are searched directly.
 
-Some operations aren't split, as they are fast at known sizes: `ids()` of a list (70 ms for 100,000), `log`, `parts`, the links of one thing, `put_back` of a whole limited store, and lists requested during a change.
+Some operations aren't split, as they are fast at known sizes: `ids()` of a list (70 ms for 100,000), `log`, `list_child_objects`, the links of one thing, `restore_objects` of a whole limited store, and lists requested during a change.
 
 ## What can't be changed later
 
@@ -119,7 +119,7 @@ SQLite, its tables, the encoding of values, the location of contents and the fun
 | Power failure | no partial change and no damaged file. The most recent changes may be missing, never one from the middle |
 | Disks that lie about writes, or are damaged | no guarantee |
 
-SQLite runs in WAL mode with `synchronous = NORMAL`, which is consistent but can lose the last commits ([sqlite.org](https://www.sqlite.org/pragma.html#pragma_synchronous)). A small change takes 0.011 ms (median) instead of 9.5 ms with `FULL`. **Call `settle` some time after changes, and always before sending anything to another place;** it syncs once for everything before it.
+SQLite runs in WAL mode with `synchronous = NORMAL`, which is consistent but can lose the last commits ([sqlite.org](https://www.sqlite.org/pragma.html#pragma_synchronous)). A small change takes 0.011 ms (median) instead of 9.5 ms with `FULL`. **Call `sync` some time after changes, and always before sending anything to another place;** it syncs once for everything before it.
 
 `lua/pdog_tests/by_hand/power_cuts_test.lua` simulates power failures (`bin/luajit lua/pdog_tests/all.lua power_cuts` in the development shell): it records all writes and syncs, cuts at random moments, and keeps any subset of the unsynced 512-byte blocks. It also checks that it detects missing syncs. Real disks aren't covered.
 
@@ -131,13 +131,11 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 
 `libsqlite.so` is SQLite 3.55.0 as it is, and `lua/object_store/sqlite_database.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/write_bindings.lua`.
 
-Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
-
 - **Only one thread may use it** (`SQLITE_THREADSAFE=0`).
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.
 - Use `VACUUM INTO` for copies. Copying the open file can produce a damaged copy, and opening and closing it with other functions drops SQLite's locks on Linux ([How to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
 - Several processes can open the same store, but it must be on a local disk. `change` takes the write lock before it reads.
-- `lua/object_store/sqlite_database.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished `each` must be closed: an open query keeps the log from being emptied.
+- `lua/object_store/sqlite_database.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished query must be closed: an open query keeps the log from being emptied.
 - Other programs' databases (`lua/tables/sqlite_apart.lua`) are opened in a sandboxed process with `SQLITE_OPEN_READONLY`, which can't write at all. `query_only` would still write the log back into the file.
 - Integers from 2^53 on are stored as doubles, as they are in Lua.
 
@@ -148,7 +146,8 @@ Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which 
 - Long values keep reverse differences, and a full copy at least every 1,000 versions.
 - The helper process writes the WAL back into the file about once a second. From 64 MB on, the program helps, and from 256 MB on, changes wait for it, so that the log can't fill the disk.
 - A list holds 4 bytes per thing, so any position is available at once.
-- Older formats are converted when opened; the current version is 6. Older programs can't open a converted store. Undo steps from before format 4 can't be redone, and are reported as "changed".
+- The format has version 6. A store with another version, older or newer, isn't opened, and nothing in it is changed.
+- Stores that were converted from version 5 have the thing 0 in the table `uses`, for every content that they had then. Nobody recorded which things referred to those contents, so erasing never removes them.
 
 ## Performance
 

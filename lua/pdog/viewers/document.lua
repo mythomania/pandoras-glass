@@ -59,10 +59,10 @@ local IN_TEXT = { show_changes = true, show_changes_since_commit = true } --: is
 local function packed(around, content)
 	--: is(around, way.ViewerContext); is(content, Optional(String))
 	--: returns(Packed)
-	local now, noted, version = content, changes.new(), 1
+	local now, noted, version = content, changes.create_change_log(), 1
 	local name = around.resource.name
 	local view = { page = function()
-		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { discriminator = "group", key = "nothing", children = {} } }
+		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, header_elements = {}, main_element = { discriminator = "group", key = "nothing", children = {} } }
 	end, size = function() return WIDE, MOST_HIGH end, close = function(tell) tell() end, serialize_state = function() return { discriminator = "object", fields = {} } end, actions = function() return {} end, check_for_changes = way.do_nothing, reload = function(tell)
 		if not now then
 			version = version + 1
@@ -79,7 +79,7 @@ local function packed(around, content)
 		end)
 	end, is_paper = true } --: is(view, way.View)
 	return { view = view, content = function() return now or "" end, version = function()
-		noted:read("content")
+		noted:record_read("content")
 		return version
 	end }
 end
@@ -98,20 +98,20 @@ function M.new(o)
 			local get_text = view and view.text
 			local field = get_text and get_text() or nil
 			if not view or not field and not bytes then return told(view) end
-			local text, noted, saved, scale = view, changes.new(), around.saved_state, 1
+			local text, noted, saved, scale = view, changes.create_change_log(), around.saved_state, 1
 			local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 			local chosen, kept_scale = nil, before.scale --: is(chosen, Optional(String))
 			if before.as == "formatted" or before.as == "text" then chosen = before.as == "text" and "text" or "formatted" end
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local wanted = chosen or o.find_default_view(format)
-			local is_large = wanted == nil and field ~= nil and field:size() > LARGE
+			local is_large = wanted == nil and field ~= nil and field:get_byte_count() > LARGE
 			local is_text = field ~= nil and (wanted == "text" or is_large)
 			-- version: what is drawn; worn: how. is_due: it's drawn anew as soon as the page has been described.
 			local drawn, version, worn, worn_scale, is_due = nil, nil, nil, 1, false
 			local drawn_bytes = 0
 			local function is_drawn()
 				--: returns(Boolean)
-				if field then return version ~= nil and field:is_at(version) end
+				if field then return version ~= nil and field:has_content(version) end
 				return bytes ~= nil and drawn_bytes == bytes.version()
 			end
 			--: is(drawn, Optional(Drawn)); is(version, Optional(pieces.PieceTree)); is(worn, Optional(seens.Document)); is(worn_scale, Number); is(is_due, Boolean)
@@ -128,7 +128,7 @@ function M.new(o)
 			end
 			--: is(said, scopes.Done)
 			local function asking(sheet)
-				--: is(sheet, looks.Sheet)
+				--: is(sheet, looks.StyleSheet)
 				--: returns(List(things.PageElement))
 				local address, out, choices = asked, {}, {} --: is(out, List(things.PageElement)); is(choices, List(things.PageElement))
 				if not address or not web then return out end
@@ -180,8 +180,8 @@ function M.new(o)
 				if not is_drawn() then
 					local content = ""
 					if field then
-						version = field:version()
-						content = field:text()
+						version = field:get_content()
+						content = field:get_text()
 					elseif bytes then
 						drawn_bytes = bytes.version()
 						content = bytes.content()
@@ -201,10 +201,10 @@ function M.new(o)
 				--: returns()
 				local place, is_edit = drawn, as == "text" and not is_text
 				chosen, is_text, is_large = as, as == "text", false
-				if is_text and field then field:ask() else draw(look()).ask() end
+				if is_text and field then field:request_focus() else draw(look()).ask() end
 				noted:record_change("as")
 				around.on_state_changed()
-				if place and is_edit then place.place(function(found) if is_text and field then field:show_place(found) end end) end
+				if place and is_edit then place.place(function(found) if is_text and field then field:select_quoted_text(found) end end) end
 			end
 			-- Editing is done in the text.
 			local text_tool, tools = text.tools and text.tools[1], nil --: is(tools, Optional(List(way.Tool)))
@@ -233,17 +233,17 @@ function M.new(o)
 			end
 			local zoom = text.zoom
 			local made = { page = function()
-				noted:read("as")
+				noted:record_read("as")
 				-- Also what is said about the file, such as that another program has changed it.
 				local page = text.page()
 				local document = look()
 				if is_text then
 					if is_large then
 						local top = {} --: is(top, List(things.PageElement))
-						for i, one in ipairs(page.top) do top[i] = one end
+						for i, one in ipairs(page.header_elements) do top[i] = one end
 						top[#top + 1] = { discriminator = "text", key = "large", style_rule = page.style_sheet.trouble, text = "Large file: opened as text." }
 						top[#top + 1] = { discriminator = "group", key = "large ways", style_rule = page.style_sheet.both, children = { { discriminator = "button", key = "as_formatted", style_rule = page.style_sheet.choice, text = around.label("as_formatted"), press = function() choose("formatted") end } } }
-						return { title = page.title, style_sheet = page.style_sheet, top = top, main = page.main }
+						return { title = page.title, style_sheet = page.style_sheet, header_elements = top, main_element = page.main_element }
 					end
 					return page
 				end
@@ -255,9 +255,9 @@ function M.new(o)
 					end)
 				end
 				local top = {} --: is(top, List(things.PageElement))
-				for i, one in ipairs(page.top) do top[i] = one end
+				for i, one in ipairs(page.header_elements) do top[i] = one end
 				for _, one in ipairs(asking(page.style_sheet)) do top[#top + 1] = one end
-				return { title = page.title, style_sheet = document.sheet, top = top, main = { discriminator = "document", key = "document", document = "document", label = around.resource.name } }
+				return { title = page.title, style_sheet = document.sheet, header_elements = top, main_element = { discriminator = "document", key = "document", document_name = "document", accessible_name = around.resource.name } }
 			end, documents = function() return draw(look()).shown end, size = function()
 				if is_text then return text.size() end
 				local high = draw(look()).high(WIDE, MOST_HIGH)
@@ -267,12 +267,12 @@ function M.new(o)
 				if one then one.close() end
 				text.close(tell)
 			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
-				noted:read("as")
+				noted:record_read("as")
 				local notes = text.notes
 				if not is_text or not notes then return nil, false end
 				return notes()
 			end, tools = tools, begins_editing = text.begins_editing, text = function()
-				noted:read("as")
+				noted:record_read("as")
 				return is_text and field or nil
 			end, go_to_text = field and function()
 				if not is_text then show("text") end
@@ -286,7 +286,7 @@ function M.new(o)
 				if comes_back then all.comes_back = true end
 				return { discriminator = "object", fields = all }
 			end, actions = function()
-				noted:read("as")
+				noted:record_read("as")
 				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
 				local function add(id, as)
 					--: is(id, String); is(as, String)
@@ -308,7 +308,7 @@ function M.new(o)
 				end
 				if is_text then add("as_formatted", "formatted") elseif field then
 					add("as_text", "text")
-					for _, one in ipairs(typing.actions(field)) do of_text[one.id] = true end
+					for _, one in ipairs(typing.list_available_commands(field)) do of_text[one.id] = true end
 				end
 				for _, one in ipairs(text.actions()) do
 					local run = one.run
@@ -331,7 +331,7 @@ function M.new(o)
 				local value, setting_of = id == "as_formatted" and "formatted" or id == "as_text" and "text" or nil, around.view_setting
 				local setting = setting_of and setting_of(format)
 				if not value or not setting or not field then return nil end
-				local usual = setting.value or field:size() > LARGE and "text" or "formatted"
+				local usual = setting.value or field:get_byte_count() > LARGE and "text" or "formatted"
 				local out = { label = LABELS[format] or format, is_now = usual == value, set = function() setting.set(value) end } --: is(out, way.Default)
 				return out
 			end } --: is(made, way.View)
@@ -379,7 +379,7 @@ function M.new(o)
 			if not found or not found.text or o.find_default_view(format) == "text" then return told(found) end
 			look(begins, function()
 				-- Such as a page with a long head.
-				if o.drawing.reads or texts.size(begins) < way.BEGINS then return told(found) end
+				if o.drawing.reads or texts.utf8_byte_count(begins) < way.BEGINS then return told(found) end
 				look_at_all(function() told(found) end)
 			end)
 		end, of)

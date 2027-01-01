@@ -18,7 +18,7 @@ local places = require("commands.path_capabilities")
 local plans = require("change_plans.change_plan")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local whole_run = require("programs.run_to_completion")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), folder = String, playbook = String, inventory = String, connection = Optional(String) }
@@ -28,7 +28,7 @@ local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(schema.Fields)
-	return schema.fields(value) or NONE
+	return schema.fields_from_json(value) or NONE
 end
 
 -- One side of a diff: a text, or what a file is like.
@@ -67,7 +67,7 @@ return function(options)
 		--: is(where, String)
 		--: is(result, schema.Fields)
 		--: returns()
-		local message = schema.text(result.msg) or ""
+		local message = schema.text_from_json(result.msg) or ""
 		-- What modules say in check mode: "Command would have run if not in check mode", "remote module (x) does not support check mode"
 		if result.skipped == true then
 			if message:find("check mode", 1, true) then found.unknowns[#found.unknowns + 1] = where .. ": " .. message end
@@ -79,23 +79,23 @@ return function(options)
 			return
 		end
 		if result.changed ~= true then return end
-		local list = schema.items(result.diff) or {}
-		if schema.fields(result.diff) and result.diff then list = { result.diff } end
+		local list = schema.items_from_json(result.diff) or {}
+		if schema.fields_from_json(result.diff) and result.diff then list = { result.diff } end
 		-- In check mode copies don't say where, but what is above a diff does.
 		local first = fields_of(list[1])
-		local header = schema.text(first.after_header) or schema.text(first.before_header)
+		local header = schema.text_from_json(first.after_header) or schema.text_from_json(first.before_header)
 		-- For an empty file it's Ansible's own one, with another name each time.
 		if header and header:find("/ansible-local-", 1, true) then header = nil end
-		local path = schema.text(result.path) or schema.text(result.dest) or header
+		local path = schema.text_from_json(result.path) or schema.text_from_json(result.dest) or header
 		local what = path and where .. ": " .. path or where
 		local before, after, is_gone, is_new = {}, {}, false, false
 		--: is(before, List(String)); is(after, List(String))
 		for _, one in ipairs(list) do
 			local diff = fields_of(one)
 			before[#before + 1] = side(diff.before)
-			after[#after + 1] = side(diff.after) or schema.text(diff.prepared)
-			is_gone = is_gone or schema.text(fields_of(diff.after).state) == "absent"
-			is_new = is_new or schema.text(fields_of(diff.before).state) == "absent" or diff.before == "" and diff.after ~= nil and diff.after ~= ""
+			after[#after + 1] = side(diff.after) or schema.text_from_json(diff.prepared)
+			is_gone = is_gone or schema.text_from_json(fields_of(diff.after).state) == "absent"
+			is_new = is_new or schema.text_from_json(fields_of(diff.before).state) == "absent" or diff.before == "" and diff.after ~= nil and diff.after ~= ""
 		end
 		local kind = is_gone and "removes" or is_new and "adds" or "changes" --: is(kind, plans.ChangeAction)
 		found.changes[#found.changes + 1] = { discriminator = kind, label = what, previous_value = not is_new and #before > 0 and table.concat(before, "\n") or nil, new_value = not is_gone and #after > 0 and table.concat(after, "\n") or nil, requires_restart = false }
@@ -115,22 +115,22 @@ return function(options)
 		whole_run.run(runner, steps, ansible.call(call), { has_side_effects = not is_check, network = true }, fail, function(whole)
 			-- Warnings and other callbacks can print before it.
 			local start = whole.output:find("{", 1, true)
-			local top = schema.fields((json.parse(whole.output:sub(start or 1))))
+			local top = schema.fields_from_json((json.parse(whole.output:sub(start or 1))))
 			if not top or not start then
 				local text = whole_run.plain(whole.stderr_text:find("%S") and whole.stderr_text or whole.output)
 				return fail(results.failed(text ~= "" and text or ("ansible-playbook ended with %d"):format(whole.code)))
 			end
 			local found = { changes = {}, losses = {}, unknowns = {}, problems = {}, printed = "" } --: is(found, Found)
-			for _, play in ipairs(schema.items(top.plays) or {}) do
-				for _, task in ipairs(schema.items(fields_of(play).tasks) or {}) do
+			for _, play in ipairs(schema.items_from_json(top.plays) or {}) do
+				for _, task in ipairs(schema.items_from_json(fields_of(play).tasks) or {}) do
 					local own = fields_of(task)
-					local name, hosts = schema.text(fields_of(own.task).name) or "?", {}
+					local name, hosts = schema.text_from_json(fields_of(own.task).name) or "?", {}
 					--: is(hosts, List(String))
 					for host in pairs(fields_of(own.hosts)) do hosts[#hosts + 1] = host end
 					table.sort(hosts)
 					for _, host in ipairs(hosts) do
 						local result = fields_of(fields_of(own.hosts)[host])
-						local where, items = host .. ": " .. name, schema.items(result.results)
+						local where, items = host .. ": " .. name, schema.items_from_json(result.results)
 						-- Of a loop each has its own.
 						if items then for _, one in ipairs(items) do add_one(found, where, fields_of(one)) end
 						-- Its failure is followed by what is there for that.

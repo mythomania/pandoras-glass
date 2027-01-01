@@ -1,4 +1,4 @@
--- What the view "Sound connections" shows of what gives and takes sound (a audio_io.connection_keeper.Keeper and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
+-- What the view "Sound connections" shows of what gives and takes sound (a audio_io.connection_store.ConnectionStore and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
 -- the right, what does both in the middle, and one line per connection. It draws nothing (pdog.viewers.sound_connections does).
 --
 --   sound_connections.graph_of(looked) -> what a audio_io.sound_graph's look gave, as the Graph that everything here takes, with nothing remembered
@@ -7,9 +7,9 @@
 --   sound_connections.shown(graph, shows_everything, keeps) -> the things and lines that are shown: the one place that decides it
 --     Without shows_everything: a program or device through which sound goes now (is_busy, or a busy line at it), everything at a line that a person made, what is at
 --     the other end of such a thing's busy lines, so that a path is never shown half, and the things with the keys in `keeps`: what a person just disconnected here,
---     which may get no sound any more. Never what an app put there for its own use ("made here"), such as its level meters, nor a line to it.
+--     which may get no sound any more. Never what an app put there for its own use ("internal"), such as its level meters, nor a line to it.
 --     A line is shown if both its ends are. Both ends of a remembered connection are shown, connected or not (Shown.kept): between the takers of one process only
---     where it's connected, or else at the first, as audio_io.remembered_connections connects one of them
+--     where it's connected, or else at the first, as audio_io.reconnecting_connection_store connects one of them
 --   sound_connections.words(thing, windows) -> what a tile says first, and what it says small after that or nil. First the title of the program's window, if `windows`
 --     (wayland.other_windows') has one of its process, or exactly one of its application id; else what it says that it plays or records; else its name. Small: its
 --     name, if that isn't first. Never a path first: of a path, the file's name is said small. A monitor is called as its device, and "Monitor".
@@ -35,7 +35,7 @@
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
 local icon_files = require("applications.icon_files")
 local other_windows = require("wayland.other_windows")
-local connection_keeper = require("audio_io.connection_keeper")
+local connection_store = require("audio_io.connection_store")
 local sound_graph = require("audio_io.sound_graph")
 
 local M = {}
@@ -66,13 +66,13 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --: Graph = {
 --:   things = List(Thing),
 --:   lines = List(Connection),
---:   remembered = List(connection_keeper.MatchedConnection),
+--:   remembered = List(connection_store.MatchedConnection),
 --: }
 -- from, to: keys of things that a remembered connection is between.
 --: KeptLine = {
 --:   from = String,
 --:   to = String,
---:   remembered = connection_keeper.SavedConnection,
+--:   remembered = connection_store.SavedConnection,
 --: }
 --: Shown = {
 --:   things = List(Thing),
@@ -100,7 +100,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   from = String,
 --:   to = String,
 --: }
--- from, to: keys of tiles. is_busy: sound goes through one of its connections. made_by: "person" if somebody made one of them. remembered: what is remembered
+-- from, to: keys of tiles. is_busy: sound goes through one of its connections. made_by: "user" if somebody made one of them. remembered: what is remembered
 -- that it stands for.
 --: Line = {
 --:   key = String,
@@ -109,7 +109,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   is_busy = Boolean,
 --:   made_by = String,
 --:   pairs = List(Pair),
---:   remembered = List(connection_keeper.SavedConnection),
+--:   remembered = List(connection_store.SavedConnection),
 --: }
 -- A program with several places: its name above them, and the box around all of it.
 --: Group = {
@@ -148,7 +148,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 -- EDGE: around all of it. HEAD: above the columns, for what they're called. PLACE: how high a tile under a program is. NAMED: the room for the program's name above
 -- them. AROUND: the group's box beyond its tiles.
 M.WIDE, M.HIGH, M.BETWEEN, M.MIDDLE, M.GAP, M.EDGE, M.HEAD, M.PLACE, M.NAMED, M.AROUND = 250, 52, 300, 190, 10, 20, 26, 38, 26, 5
-local KINDS = { program = 1, device = 2, monitor = 3, ["made here"] = 4 } --: is(KINDS, Map(String, Number))
+local KINDS = { program = 1, device = 2, monitor = 3, ["internal"] = 4 } --: is(KINDS, Map(String, Number))
 -- What libraries call a stream of a program that names none: PulseAudio's API examples and Chromium's WebRTC ("recStream", "playStream"), SDL ("Playback", "Record"),
 -- PipeWire's pulse server ("RecordStream"). Compared in lower case.
 local SILENT = { recstream = true, recordstream = true, playstream = true, playbackstream = true, playback = true, record = true, ["audio stream"] = true } --: is(SILENT, Set(String))
@@ -210,9 +210,9 @@ function M.graph_of(looked)
 	--: returns(Graph)
 	local out = { things = {}, lines = {}, remembered = {} } --: is(out, Graph)
 	for i, one in ipairs(looked.endpoints) do
-		out.things[i] = { key = one.key, gives = one.is_source, kind = one.endpoint_type, name = one.name, about = one.stream_description, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_active }
+		out.things[i] = { key = one.key, gives = one.is_source, kind = one.endpoint_type, name = one.name, about = one.stream_description, icon_name = one.icon_name, process_number = one.process_id, application_id = one.app_id, program_file = one.executable_name, other_side = one.opposite_endpoint_key, is_busy = one.is_active }
 	end
-	for i, one in ipairs(looked.lines) do out.lines[i] = { from = one.source_key, to = one.destination_key, is_busy = one.is_active, made_by = one.created_by } end
+	for i, one in ipairs(looked.connections) do out.lines[i] = { from = one.source_key, to = one.destination_key, is_busy = one.is_active, made_by = one.created_by } end
 	return out
 end
 
@@ -223,9 +223,9 @@ function M.with_absent(graph)
 	for i, one in ipairs(graph.things) do out.things[i] = one end
 	local made = {} --: is(made, Set(String))
 	local function stand_in(identity)
-		--: is(identity, connection_keeper.Identity)
+		--: is(identity, connection_store.EndpointIdentity)
 		--: returns(String)
-		local key = ABSENT .. (identity.is_source and "gives" or "takes") .. "\n" .. identity.endpoint_type .. "\n" .. identity.application .. "\n" .. (identity.stream_description or "")
+		local key = ABSENT .. (identity.is_source and "gives" or "takes") .. "\n" .. identity.endpoint_type .. "\n" .. identity.identifier .. "\n" .. (identity.required_stream_description or "")
 		if made[key] then return key end
 		made[key] = true
 		local is_program = identity.endpoint_type == "program"
@@ -233,16 +233,16 @@ function M.with_absent(graph)
 		local process, is_one = nil, true --: is(process, Optional(Number))
 		for _, other in ipairs(graph.things) do
 			local theirs = other.process_number
-			if is_program and theirs and other.gives == identity.is_source and other.kind == "program" and (other.application_id == identity.application or identity.program_file ~= nil and other.program_file == identity.program_file) then
+			if is_program and theirs and other.gives == identity.is_source and other.kind == "program" and (other.application_id == identity.identifier or identity.executable_name ~= nil and other.program_file == identity.executable_name) then
 				if process and process ~= theirs then is_one = false end
 				process = theirs
 			end
 		end
-		out.things[#out.things + 1] = { key = key, gives = identity.is_source, kind = identity.endpoint_type, name = identity.application, about = identity.stream_description or identity.last_stream_description, icon_name = identity.icon_name, process_number = is_one and process or nil, application_id = is_program and identity.application or nil, program_file = identity.program_file, other_side = nil, is_busy = false }
+		out.things[#out.things + 1] = { key = key, gives = identity.is_source, kind = identity.endpoint_type, name = identity.identifier, about = identity.required_stream_description or identity.last_stream_description, icon_name = identity.icon_name, process_number = is_one and process or nil, application_id = is_program and identity.identifier or nil, program_file = identity.executable_name, other_side = nil, is_busy = false }
 		return key
 	end
 	for i, one in ipairs(graph.remembered) do
-		out.remembered[i] = { source = one.source, destination = one.destination, from_keys = #one.from_keys > 0 and one.from_keys or { stand_in(one.source) }, to_keys = #one.to_keys > 0 and one.to_keys or { stand_in(one.destination) } }
+		out.remembered[i] = { source = one.source, destination = one.destination, source_keys = #one.source_keys > 0 and one.source_keys or { stand_in(one.source) }, destination_keys = #one.destination_keys > 0 and one.destination_keys or { stand_in(one.destination) } }
 	end
 	return out
 end
@@ -276,18 +276,18 @@ local function kept_of(graph)
 	for _, line in ipairs(graph.lines) do connected[line.from .. ">" .. line.to] = true end
 	for _, one in ipairs(graph.things) do things[one.key] = one end
 	for _, one in ipairs(graph.remembered) do
-		local remembered = { source = one.source, destination = one.destination } --: is(remembered, connection_keeper.SavedConnection)
-		for _, from in ipairs(one.from_keys) do
+		local remembered = { source = one.source, destination = one.destination } --: is(remembered, connection_store.SavedConnection)
+		for _, from in ipairs(one.source_keys) do
 			-- By the taker's process, or all as one where none is known: whether one of them has this giver, and the first.
 			local is_served, first = {}, {} --: is(is_served, Map(Number, Boolean)); is(first, Map(Number, String))
-			for _, to in ipairs(one.to_keys) do
+			for _, to in ipairs(one.destination_keys) do
 				local taker = things[to]
 				local process = taker and taker.process_number or 0
 				local before = first[process]
 				is_served[process] = is_served[process] or connected[from .. ">" .. to] == true
 				if not before or to < before then first[process] = to end
 			end
-			for _, to in ipairs(one.to_keys) do
+			for _, to in ipairs(one.destination_keys) do
 				local taker = things[to]
 				local process = taker and taker.process_number or 0
 				if things[from] and taker and (connected[from .. ">" .. to] or not is_served[process] and first[process] == to) then kept[#kept + 1] = { from = from, to = to, remembered = remembered } end
@@ -307,14 +307,14 @@ function M.filter_visible_graph(graph, shows_everything, keeps)
 	end
 	local by_key, wanted = {}, {} --: is(by_key, Map(String, Thing)); is(wanted, Set(String))
 	for _, one in ipairs(graph.things) do
-		if one.kind ~= "made here" then by_key[one.key] = one end
+		if one.kind ~= "internal" then by_key[one.key] = one end
 		if (one.is_busy or keeps[one.key]) and (one.kind == "program" or one.kind == "device") then wanted[one.key] = true end
 	end
 	for _, one in ipairs(kept) do if by_key[one.from] and by_key[one.to] then wanted[one.from], wanted[one.to] = true, true end end
 	for _, line in ipairs(graph.lines) do
 		for _, key in ipairs({ line.from, line.to }) do
 			local one = by_key[key]
-			if one and by_key[line.from] and by_key[line.to] and (line.made_by == "person" or line.is_busy and (one.kind == "program" or one.kind == "device")) then wanted[key] = true end
+			if one and by_key[line.from] and by_key[line.to] and (line.made_by == "user" or line.is_busy and (one.kind == "program" or one.kind == "device")) then wanted[key] = true end
 		end
 	end
 	local shown = {} --: is(shown, Set(String))
@@ -429,7 +429,7 @@ function M.layout_graph(shown, before, windows)
 			local pair = { from = line.from, to = line.to } --: is(pair, Pair)
 			known.pairs[#known.pairs + 1] = pair
 			known.is_busy = known.is_busy or line.is_busy
-			if line.made_by == "person" then known.made_by = "person" end
+			if line.made_by == "user" then known.made_by = "user" end
 			if not there then laid.line_by_key[key], laid.lines[#laid.lines + 1] = known, known end
 		end
 	end
@@ -438,7 +438,7 @@ function M.layout_graph(shown, before, windows)
 		if from and to and from.gives_key and to.takes_key and from.column < to.column then
 			local key = "line\n" .. from.key .. "\n" .. to.key
 			local there = laid.line_by_key[key]
-			local known = there or { key = key, from = from.key, to = to.key, is_busy = false, made_by = "person", pairs = {}, remembered = {} } --: is(known, Line)
+			local known = there or { key = key, from = from.key, to = to.key, is_busy = false, made_by = "user", pairs = {}, remembered = {} } --: is(known, Line)
 			local is_there = false
 			for _, other in ipairs(known.remembered) do is_there = is_there or other == one.remembered end
 			if not is_there then known.remembered[#known.remembered + 1] = one.remembered end

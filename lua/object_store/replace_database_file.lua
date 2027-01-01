@@ -1,55 +1,55 @@
--- Puts a store (object_store.store), or any other SQLite database, in the place of another file, whole or not at all.
---
---   moved_store(library, files, from, to, coming) -> true, or nil and why; library: c.sqlite; files: files.file_system's Files
---     from: stays as it is. What is only in its log comes along. to: what was there is replaced. If nil is returned, it's there as it was. Nobody else may have it open
---     coming(path): called right before the file with this path gets the name `to`
+-- Replaces a file with a copy of a store (object_store.store) or any other SQLite database, completely or not at all.
 local c_sqlite = require("c.sqlite")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local paths = require("path")
-local rows = require("object_store.sqlite_database")
+local sqlite_database = require("object_store.sqlite_database")
 
-local function moved_store(library, files, from, to, coming)
-	--: is(library, c_sqlite.Library); is(files, on_disk.Files); is(from, String); is(to, String); is(coming, Function({ String }, {}))
+-- Copies the database at source_path, including what is only in its write-ahead log, to target_path. The source isn't changed. Returns
+-- true, or nil and an error message. No other process may have the target open.
+-- on_before_rename(path): Called right before the finished copy at this path is renamed to target_path.
+local function replace_database_file(library, files, source_path, target_path, on_before_rename)
+	--: is(library, c_sqlite.Library); is(files, file_system.Files); is(source_path, String); is(target_path, String); is(on_before_rename, Function({ String }, {}))
 	--: returns(Optional(Boolean), Optional(String))
-	-- Runs sql in the database at `path` -> nil, or what went wrong.
-	local function run(path, sql)
+	-- Returns nil, or an error message.
+	local function execute_in_database(path, sql)
 		--: is(path, String); is(sql, String)
 		--: returns(Optional(String))
-		local database, why = rows.open(library, path)
-		if not database then return why or "it can't be opened" end
-		local is_done, trouble = pcall(function()
-			database:run(sql)
+		local database, open_error = sqlite_database.open_database(library, path)
+		if not database then return open_error or "it can't be opened" end
+		local is_done, execute_error = pcall(function()
+			database:execute(sql)
 		end)
 		database:close()
-		return not is_done and (trouble or "it can't be read") or nil
+		return not is_done and (execute_error or "it can't be read") or nil
 	end
-	local ok, trouble = files.make_private(paths.dirname(to))
-	if not ok then return nil, trouble end
-	local new = to .. ".tmp"
-	files.remove(new)
-	local why = run(from, "vacuum into '" .. new:gsub("'", "''") .. "'")
-	-- SQLite puts its log back into the file when the last one closes it. With a log of the file before beside it, the new one would be damaged.
-	if not why and files.find_file_type(to) then why = run(to, "pragma wal_checkpoint(truncate)") end
-	if not why and files.find_file_type(to .. "-wal") then why = to .. " is still open elsewhere" end
-	if not why then
-		local file, reason = files.open(new)
+	local is_created, create_error = files.make_private(paths.dirname(target_path))
+	if not is_created then return nil, create_error end
+	local temporary_path = target_path .. ".tmp"
+	files.remove(temporary_path)
+	local error_message = execute_in_database(source_path, "vacuum into '" .. temporary_path:gsub("'", "''") .. "'")
+	-- SQLite removes the write-ahead log when the last connection is closed. If the log of the old file remained, SQLite would apply it to
+	-- the new one and damage it.
+	if not error_message and files.find_file_type(target_path) then error_message = execute_in_database(target_path, "pragma wal_checkpoint(truncate)") end
+	if not error_message and files.find_file_type(target_path .. "-wal") then error_message = target_path .. " is still open elsewhere" end
+	if not error_message then
+		local file, open_error = files.open(temporary_path)
 		if file then
-			local is_kept, unkept = file:sync()
+			local is_synced, sync_error = file:sync()
 			file:close()
-			if not is_kept then why = unkept or "it can't be written" end
-		else why = reason or "it can't be opened" end
+			if not is_synced then error_message = sync_error or "it can't be written" end
+		else error_message = open_error or "it can't be opened" end
 	end
-	if why then
-		files.remove(new)
-		return nil, why
+	if error_message then
+		files.remove(temporary_path)
+		return nil, error_message
 	end
-	coming(new)
-	local is_named, unnamed = files.rename(new, to)
-	if not is_named then
-		files.remove(new)
-		return nil, unnamed
+	on_before_rename(temporary_path)
+	local is_renamed, rename_error = files.rename(temporary_path, target_path)
+	if not is_renamed then
+		files.remove(temporary_path)
+		return nil, rename_error
 	end
-	return files.sync_dir(paths.dirname(to))
+	return files.sync_dir(paths.dirname(target_path))
 end
 
-return moved_store
+return replace_database_file

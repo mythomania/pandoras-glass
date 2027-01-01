@@ -40,7 +40,7 @@ local function the(tree, role, name)
 	return found or error("there is no " .. role .. " " .. (name or ""), 2)
 end
 -- The color of a pixel, as "rrggbb".
-local function color(own, x, y) return ("%06x"):format(own.picture.px:get(math.floor(y) * own.picture.w + math.floor(x)) % 0x1000000) end
+local function color(own, x, y) return ("%06x"):format(own.picture.pixels:get(math.floor(y) * own.picture.width + math.floor(x)) % 0x1000000) end
 local function point(own, does, x, y, more)
 	local pointed = { does = does, x = x, y = y, button = "none", count = 0, by_x = 0, by_y = 0, shift = false, ctrl = false, alt = false }
 	for name, value in pairs(more or {}) do pointed[name] = value end
@@ -106,10 +106,10 @@ local CHECKS = {}
 function CHECKS.shows_a_page_as_it_is_told_to(world, engine, eq)
 	local page = "<!doctype html><style>:root{color-scheme:light dark}body{margin:0;background:#ff0000}@media(prefers-color-scheme:dark){body{background:#0000ff}}div{height:2em;width:2em;background:#00ff00}</style><div></div>"
 	local own = show(world, engine, page)
-	eq(own.picture.w .. "x" .. own.picture.h, "600x400")
+	eq(own.picture.width .. "x" .. own.picture.height, "600x400")
 	eq(color(own, 300, 200), "ff0000") eq(color(own, 5, 5), "00ff00") eq(color(own, 31, 31), "00ff00") eq(color(own, 33, 5), "ff0000")
 	own.view.resize({ w = 300, h = 200, scale = 2, is_dark = true })
-	world.run(function() return own.picture.w == 600 and own.picture.h == 400 and color(own, 300, 200) == "0000ff" end, function() return own.picture.w .. " " .. color(own, 300, 200) end)
+	world.run(function() return own.picture.width == 600 and own.picture.height == 400 and color(own, 300, 200) == "0000ff" end, function() return own.picture.width .. " " .. color(own, 300, 200) end)
 	eq(color(own, 63, 63), "00ff00") eq(color(own, 66, 5), "0000ff")
 	own.view.close()
 	local large = show(world, engine, page, { text_px = 24 })

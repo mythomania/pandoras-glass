@@ -102,7 +102,7 @@ end
 local function plain(data)
 	--: is(data, String)
 	--: returns(String)
-	if data:find("%z") then data = encodings.decoded(data, "utf-16le") end
+	if data:find("%z") then data = encodings.decode_reversibly(data, "utf-16le") end
 	return (data:gsub("%z", ""))
 end
 M.plain = plain

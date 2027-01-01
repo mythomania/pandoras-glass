@@ -14,7 +14,7 @@ local memories = require("bind.memory")
 local system_fonts = require("text.system_fonts")
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, locale = String, getenv = Function({ String }, { Optional(String) }), kept_in = Optional(String), log = Function({ String }, {}) }
---: extends(files_of.File, font_file.File)
+--: extends(files_of.File, font_file.FontFile)
 
 return function(opts)
 	--: is(opts, Options)
@@ -23,24 +23,24 @@ return function(opts)
 
 	local function open_font(p)
 		--: is(p, String)
-		--: returns(Optional(font_file.File), Optional(String))
+		--: returns(Optional(font_file.FontFile), Optional(String))
 		local font, err = file.open(p)
 		if not font then return nil, err end
 		return font
 	end
 
-	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
+	local config, config_error = fontconfig.load_configuration({ cwd = (file.cwd()), default_directory = "/etc/fonts",
 		getenv = opts.getenv,
 		files = { read_file = file.read_file, find_file_type = file.find_file_type, is_link = file.is_link, list = file.list,
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
-		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
+		fonts_of_system = system_fonts({ harfbuzz = hb, memory = memory, config = config,
 			files = { list = file.list, find_file_type = file.find_file_type, stat = file.stat, realpath = file.realpath,
 				open = function(p) return (open_font(p)) end },
 			cache = kept_in and {
-				read = function() return (file.read_file(kept_in)) end,
-				write = function(text)
+				read_cache = function() return (file.read_file(kept_in)) end,
+				write_cache = function(text)
 					local ok, err = file.replace_file(kept_in, text, true)
 					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
 				end,
@@ -48,5 +48,5 @@ return function(opts)
 	else
 		log("no system fonts: " .. tostring(config_error))
 	end
-	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system, home_folder_path = opts.getenv("HOME") })
+	return fonts({ harfbuzz = hb, files = { open = open_font }, locale = opts.locale, system_fonts = fonts_of_system, home_folder_path = opts.getenv("HOME") })
 end

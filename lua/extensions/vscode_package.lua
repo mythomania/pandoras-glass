@@ -93,7 +93,7 @@ function M.read(folder, told)
 							package.content_bytes = package.content_bytes + (entry.file.size_bytes or 0)
 							local ending, path = entry.name:match("%.([^.]+)$"), place.path_there .. entry.name
 							if not ending then nameless[#nameless + 1] = { nameless_file = entry.file, nameless_path = path }
-							elseif COMPILED[texts.fold(ending)] then package.compiled_files[#package.compiled_files + 1] = path end
+							elseif COMPILED[texts.lowercase_ascii(ending)] then package.compiled_files[#package.compiled_files + 1] = path end
 						else end
 					end
 				end
@@ -108,7 +108,7 @@ function M.read(folder, told)
 		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.FileEntry)); is(translations, Optional(folders.FileEntry)); is(readme, Optional(folders.FileEntry))
 		for _, entry in ipairs(listed.value) do
 			if entry.discriminator ~= "file" then continue end
-			local name = texts.fold(entry.name)
+			local name = texts.lowercase_ascii(entry.name)
 			if entry.name == "package.json" then manifest_file = entry
 			elseif entry.name == "package.nls.json" then translations = entry
 			-- As VS Code finds it (extensionsScannerService.ts).

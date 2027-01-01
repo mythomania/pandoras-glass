@@ -29,8 +29,8 @@ local function new(o)
 	--: is(o, Options)
 	--: returns(shelves.Shelf)
 	local keeper = o.store_manager
-	local person = keeper.person
-	local state, total = person.named("clipboard"), 0
+	local person = keeper.user_store
+	local state, total = person.get_named_object("clipboard"), 0
 	--: is(total, Number)
 
 	local function change(says, make, told)
@@ -40,10 +40,10 @@ local function new(o)
 	end
 	-- enough: this many are sufficient; nil: all.
 	local function wait_for(result, enough, told)
-		--: is(result, found.Result); is(enough, Optional(Number)); is(told, Function({}, {}))
+		--: is(result, found.QueryResult); is(enough, Optional(Number)); is(told, Function({}, {}))
 		--: returns()
 		local function look()
-			if result.is_complete() or enough and result.count() >= enough then return told() end
+			if result.is_complete() or enough and result.count_items() >= enough then return told() end
 			o.schedule(look, o.now_ms() + AGAIN_MS)
 		end
 		look()
@@ -93,7 +93,7 @@ local function new(o)
 			local one = formats[i]
 			if not one then return told(out, nil) end
 			if #one.bytes <= MOST_VALUE and json.is_utf8(one.bytes) then return go_on(i + 1) end
-			local coming, why = person.receive()
+			local coming, why = person.create_incoming_content()
 			if not coming then return told(nil, why) end
 			local is_written, trouble = coming.write(one.bytes)
 			if not is_written then
@@ -111,7 +111,7 @@ local function new(o)
 
 	local function by_name(name)
 		--: is(name, String)
-		--: returns(found.Result)
+		--: returns(found.QueryResult)
 		return person.find_objects({ conditions = { { discriminator = "text is", name = "name", text = name } } })
 	end
 	local function free_name(name, told)
@@ -122,7 +122,7 @@ local function new(o)
 			--: returns()
 			local wanted = shelves.numbered(name, number)
 			local others = by_name(wanted)
-			wait_for(others, 1, function() if others.count() == 0 then told(wanted) else try(number + 1) end end)
+			wait_for(others, 1, function() if others.count_items() == 0 then told(wanted) else try(number + 1) end end)
 		end
 		try(1)
 	end
@@ -140,7 +140,7 @@ local function new(o)
 			told(why)
 		end
 		--: is(ended, stores.CompletionCallback)
-		if keeper.erase(things, { says }, ended) then ended(nil) end
+		if keeper.erase_objects(things, { says }, ended) then ended(nil) end
 	end
 	-- All of both kinds, in the order of that field.
 	local function everything(order, told)
@@ -157,7 +157,7 @@ local function new(o)
 	local shelf = { bytes = function() return total end, keep = function(given, told)
 		store_contents(given.formats, function(contents, why)
 			if not contents then return told(nil, why) end
-			local thing = person.named("copy\0" .. given.key)
+			local thing = person.get_named_object("copy\0" .. given.key)
 			local function write(name)
 				--: is(name, String)
 				--: returns()
@@ -216,8 +216,8 @@ local function new(o)
 		local result = person.find_objects({ object_type = KIND, order = "order", conditions = property.conditions_from_search_text(words) })
 		wait_for(result, shelves.MOST, function()
 			local out = {} --: is(out, List(Copy))
-			for i = 1, math.min(shelves.MOST, result.count()) do
-				local thing = person.find_object(result.key_at(i) or "")
+			for i = 1, math.min(shelves.MOST, result.count_items()) do
+				local thing = person.find_object(result.find_key_at(i) or "")
 				out[#out + 1] = thing and copy_of(thing)
 			end
 			told(out)
@@ -225,7 +225,7 @@ local function new(o)
 	end, one = function(name, told)
 		local result = by_name(name)
 		wait_for(result, 1, function()
-			local thing = person.find_object(result.key_at(1) or "")
+			local thing = person.find_object(result.find_key_at(1) or "")
 			told(thing and thing.text("kind") == KIND and copy_of(thing) or nil)
 		end)
 	end, hide = function(copies, is_hidden, told)

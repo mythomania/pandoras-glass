@@ -227,7 +227,7 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 - **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
 - **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
 - **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
-- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`READS` in `image.thumbnails`).
+- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`FAILED_THUMBNAILS_VERSION` in `image.thumbnails`).
 
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
@@ -313,7 +313,7 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
-- **The web page** gets neither yet. The path exists (`pdog/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
+- **The web page** gets neither yet. The path exists (`pdog/device_helpers.lua` gives a LanguageAssistant by file name, `page/helped.js` marks what it finds). Needed: these LanguageAssistants added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
 - **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
 - **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
 - **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
@@ -360,7 +360,7 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **A video or audio file in its own window and a file that a folder plays** can play at the same time; only the folders' files end each other, and the window of the same file takes it over. Or does starting anything pause everything else?
 - **Keys in the folder:** Space (and K), M, and the media keys while a window of the app has the keyboard. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. **MPRIS** (media keys when another window has the keyboard, and the desktop's display of what plays) is not built: see media.md.
 - **In the list layout** an audio file's cover isn't shown, as the control is in its place.
-- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.page_description` Button takes a text or a named picture.
+- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.page_description` ButtonElement takes a text or a named picture.
 - **In a page** nothing moves with the sound yet (an AnalyserNode behind `Voice.look()` is missing), and a visualization chosen there couldn't be kept in the computer's settings.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
 
@@ -474,7 +474,7 @@ What is settled is in settled.md ("Opening and windows"); these were taken while
   the size that it would have if it was opened by itself.
 
 ## Sound connections: the sound server
-- **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/audio_io/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
+- **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/audio_io/pipewire_protocol.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
 - **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It's made again when the game or the voice chat is restarted only while the app runs (see "Remembered connections" below).
 - **What the desktop connected by itself and a person removed here stays removed** while both ends live (seen with WirePlumber 0.5.18; other versions and pipewire-media-session not tried). It comes back when the program starts its audio again.
@@ -581,7 +581,7 @@ From public sources, nothing run against a real client. The official client's pa
 Decided by the coordinator of this work, not by the user.
 
 - **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/pdog/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
-- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_keeper_codec.lua`), and the view's Way only uses `reach`.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_store_codec.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/browser_client/viewers.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
 ## Installed software (December 27, 2026)
@@ -693,8 +693,8 @@ The user said: "can be popups on compositors that arent wrong right". The adapte
 - **The other way is a part of the window** (a subsurface), and only for a floating window that draws its own frame: sway cuts it off at the edge of any other window. A tiled window on sway keeps popups, which are drawn over a floating window that lies on it. Open: whether its controls should be inside the window there instead; that is the choice of inside or outside that the user is still thinking about.
 - **Everything beside or over a window that has no grab goes that way**, not only the controls: tips, notices, panels such as the filter's. Menus stay popups.
 - **The setting** is `controls_beside_windows` under `desktop`, with `by_desktop`, `popups` and `part_of_window`. `part_of_window` does something only where the desktop says where windows are, and was tried on sway only; on Hyprland it changes nothing, as a part outside of a window gets no pointer there.
-- **They're fitted to the workspace**, not the whole screen as sway fits popups: a part of a window is under sway's bar.
-- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
+- **They're fitted to the workspace**, or to those of all monitors that the window lies on, not the whole screen as sway fits popups: a part of a window is under sway's bar.
+- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second.
 
 ## Keys in hover texts
 
@@ -971,7 +971,7 @@ comparison; "CI (full)" is those and `bin/pdog start=annotated_lua.run tests/all
   vendored source. Taken: all three only by hand ("Run workflow"); the triggers of crescent are in `ci.yml` and `build-vendored.yml` as comments. Open:
   whether "CI" (a few minutes, nothing installed) should run on a push to master after all.
 - **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
-  `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/video/libraries.lua` has (the same size, another SHA-256).
+  `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/video/ffmpeg_libraries.lua` has (the same size, another SHA-256).
   `data/built_from_source/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
   time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `data/c/colors/source/colors.c`: the first run builds those two
   (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what
@@ -995,8 +995,8 @@ Taken by the agent that built the first step (`lua/annotated_lua/form/`, run wit
 
 `docs/javascript.md`, "JavaScript written by hand", has the rule that `lua/annotated_lua/all.lua` holds now: what stands in a page for a Lua module has what a use of that module can reach. The rule and where it is weaker are the pick of the agent that built it. Open:
 
-- **A field's text.** `field.on` is a `text.edit` in a window, and code that a page gets reaches into it (`field.on.caret`, `field.on:set_text`, twelve members in seven files). A page can't have all of `text.edit`, so what it has there is held only to what compiled code uses by name. If a field offered these as its own (`field:caret()`, `field:set_text(text)`) and nothing compiled read `on`, a page's field would be held to all of its class like every other, and the weaker rule would have nothing left to cover. That changes `lua/pdog/list_view.lua`, `open_text.lua`, `resource_window.lua`, `viewers/text.lua`, `lua/ui/persistent_state.lua`, `palette.lua` and `styles.lua`. Not done: taken as it is.
-- **Modules of which a page has a part.** `page/ui/text_field_renderer.js` has `actions` of `lua/ui/text_field_renderer.lua` and none of its six other functions, which are about drawing a field in a window; `page/web/json.js` has no `read_at` and `read_in_order`, `page/web/json_validation.js` no `count` and `only`. Nothing compiled uses these, so nothing is wrong, and the day something does it's an error. Whether such a module should be two, one that both have and one for windows, so that the page's has all of it: not decided.
-- **What stands for a class without having its path.** `page/drawings/over.js` is what a page has for `draw.list`'s DisplayList, and nothing a program can read says so; compiled code calls `round_rect`, `stroke`, `shape` and `filter` on one, of which `Over` has all but `filter` (in `lua/backdrop/kinds`), and `close`, `popup` and `win` on a `ui.attached_popup` (in `lua/ui/marking_menu.lua`), for which nothing was found. Whether these are reached in a page wasn't tried. Holding them needs the JavaScript to name the Lua class it stands for.
+- **A field's text.** `field.edited_text` is a `text.edit` in a window, and code that a page gets reaches into it (`field.edited_text.caret`, `field.edited_text:set_text`, twelve members in seven files). A page can't have all of `text.edit`, so what it has there is held only to what compiled code uses by name. If a field offered these as its own (`field:caret()`, `field:set_text(text)`) and nothing compiled read `edited_text`, a page's field would be held to all of its class like every other, and the weaker rule would have nothing left to cover. That changes `lua/pdog/list_view.lua`, `open_text.lua`, `resource_window.lua`, `viewers/text.lua`, `lua/ui/persistent_state.lua`, `palette.lua` and `style_sheet_css.lua`. Not done: taken as it is.
+- **Modules of which a page has a part.** `page/ui/text_field_renderer.js` has `list_available_commands` of `lua/ui/text_field_renderer.lua` and none of its six other functions, which are about drawing a field in a window; `page/web/json.js` has no `read_at` and `read_in_order`, `page/web/json_validation.js` no `count` and `only`. Nothing compiled uses these, so nothing is wrong, and the day something does it's an error. Whether such a module should be two, one that both have and one for windows, so that the page's has all of it: not decided.
+- **What stands for a class without having its path.** `page/drawings/svg_display_list.js` is what a page has for `draw.display_list`'s DisplayList, and nothing a program can read says so; compiled code calls `round_rect`, `stroke`, `shape` and `filtered_group` on one, of which `SvgDisplayList` has all but `filtered_group` (in `lua/backdrop/effect_types`), and `close`, `popup` and `window` on a `ui.attached_popup` (in `lua/ui/marking_menu.lua`), for which nothing was found. Whether these are reached in a page wasn't tried. Holding them needs the JavaScript to name the Lua class it stands for.
 - **Types.** Only TypeScript compares them, and nothing runs it by itself. The step that would need no second checker: the modules of `page/` that replace Lua become Lua themselves, written against `lua/web/browser.lua` as `lua/in_page` is, and the type checker compares the two modules.
 - **Conditions in a page.** A page's search window and its lists' filters get no conditions (`pdog.condition_input`, `set_parts`), so `tag:blue` is words there and has no plate, though a page's field draws plates now (`page/tokened.js`).

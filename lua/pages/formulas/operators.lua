@@ -70,7 +70,7 @@ end
 local found = {}
 --: is(found, Map(String, Properties))
 for _, one in ipairs(CATEGORIES) do
-	each(one.ranges, function(cp) found[one.form .. " " .. utf8.char(cp)] = one.properties end)
+	each(one.ranges, function(cp) found[one.form .. " " .. utf8.encode_code_point(cp)] = one.properties end)
 	for word in one.words:gmatch("%S+") do found[one.form .. " " .. word] = one.properties end
 end
 local across = {}

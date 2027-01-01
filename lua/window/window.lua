@@ -1,6 +1,6 @@
 -- The interface of a window, implemented by lua/wayland and lua/windows.
 local memory = require("bind.memory")
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local input_methods = require("input.input_method")
 local saved_position = require("window.saved_position")
 local window_role = require("window.window_role")
@@ -11,7 +11,7 @@ local text_input = require("window.text_input")
 
 --: local Popup = popups.Popup
 --: local Rect = popups.Rect
---: local PixelRect = region.Rect
+--: local PixelRect = region.PixelBounds
 --: local WindowRole = window_role.WindowRole
 --: local DataSource = data_exchange.DataSource
 --: local DataOffer = data_exchange.DataOffer
@@ -141,7 +141,7 @@ local text_input = require("window.text_input")
 -- can_draw_frame(): Returns whether a frame can be drawn now. The system determines the frame rate. A "frame" event is sent when this may
 --   have become true again.
 -- present_frame(list, changed_rects): Displays the next frame. Only when can_draw_frame() returns true. list: The complete content
---   (draw.list), in logical pixels. It has to cover the whole window unless that is undecorated and transparent. changed_rects: The parts
+--   (draw.display_list), in logical pixels. It has to cover the whole window unless that is undecorated and transparent. changed_rects: The parts
 --   that differ from the previous frame, in device pixels. After a resize, everything is drawn in any case.
 -- set_background_blur(w, h, corner_radius): Blurs what is behind this part of the window from the next frame on. In logical pixels; w nil:
 --   no blur. Returns whether this changed anything.
@@ -153,6 +153,8 @@ local text_input = require("window.text_input")
 -- set_pinned_gaps(left, top): Changes these gaps of a pinned window together with the next present_frame().
 -- get_available_size(): Returns the maximum width and height of an ordinary window on this screen that leave some space free, in logical
 --   pixels; nil if unknown.
+-- get_available_popup_size(can_span_monitors): Returns the maximum width and height of a popup of this window, in logical pixels; nil if
+--   unknown. can_span_monitors: as in PopupPlacement of window.popup.
 -- get_unconstrained_size(): Returns the width and height in logical pixels that the window has when it isn't maximized, fullscreen or
 --   tiled.
 -- resize(w, h): In logical pixels. Returns false if the window is maximized, fullscreen or tiled.
@@ -199,6 +201,6 @@ local text_input = require("window.text_input")
 -- Popups:
 -- open_popup(placement): Opens a popup above the window. Returns nil and the error if it failed.
 -- list_visible_popups(): Returns the popups from back to front.
---: Window = { lacks_key_release_events = Optional(Boolean), move_and_resize = Method({ WindowRectCallback, Function({}, {}) }, {}), tag = Optional(String), set_pinned_gaps = Method({ Number, Number }, {}), list_visible_popups = Method({}, { List(VisiblePopup) }), switch_to_window = Method({}, {}), report_placement_change = Method({}, {}), w = Number, h = Number, scale = Number, uses_client_side_decorations = Boolean, needs_client_side_resize_edges = Boolean, set_input_region = Method({ Optional(List(Rect)) }, {}), set_borderless = Method({ Boolean }, {}), set_aspect_ratio_lock = Method({ Boolean }, {}), is_size_determined_by_desktop = Boolean, can_blur = Boolean, is_maximized = Boolean, set_background_blur = Method({ Optional(Number), Number, Number }, { Boolean }), window_role = WindowRole, is_waiting_for_screen = Boolean, disconnect_reason = Optional(String), set_window_role = Method({ WindowRole }, { Boolean, Optional(String) }), find_role_error = Method({ WindowRole }, { Optional(String) }), poll = Method({ Number }, { List(WindowEvent) }), can_draw_frame = Method({}, { Boolean }), present_frame = Method({ display_list.DisplayList, List(PixelRect) }, {}), get_available_size = Method({}, { Optional(Number), Optional(Number) }), get_unconstrained_size = Method({}, { Number, Number }), discard_saved_position = Method({}, {}), create_activation_token = Method({}, { Optional(String) }), request_activation = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), set_maximized = Method({ Boolean }, {}), toggle_maximized = Method({}, {}), show_window_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(FocusedTextField) }, {}), set_clipboard_text = Method({ String, Optional(String) }, {}), read_clipboard_text = Method({ String, Function({ Optional(String) }, {}) }, {}), set_data_source = Method({ String, Optional(DataSource) }, {}), get_data_offer = Method({ String }, { Optional(DataOffer) }), get_pressed_modifiers = Method({}, { data_exchange.PressedModifiers }), get_next_poll_deadline_ms = Method({}, { Optional(Number) }), start_drag = Method({ DataSource, Optional(DragIcon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.PopupPlacement }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { lacks_key_release_events = Optional(Boolean), move_and_resize = Method({ WindowRectCallback, Function({}, {}) }, {}), tag = Optional(String), set_pinned_gaps = Method({ Number, Number }, {}), list_visible_popups = Method({}, { List(VisiblePopup) }), switch_to_window = Method({}, {}), report_placement_change = Method({}, {}), w = Number, h = Number, scale = Number, uses_client_side_decorations = Boolean, needs_client_side_resize_edges = Boolean, set_input_region = Method({ Optional(List(Rect)) }, {}), set_borderless = Method({ Boolean }, {}), set_aspect_ratio_lock = Method({ Boolean }, {}), is_size_determined_by_desktop = Boolean, can_blur = Boolean, is_maximized = Boolean, set_background_blur = Method({ Optional(Number), Number, Number }, { Boolean }), window_role = WindowRole, is_waiting_for_screen = Boolean, disconnect_reason = Optional(String), set_window_role = Method({ WindowRole }, { Boolean, Optional(String) }), find_role_error = Method({ WindowRole }, { Optional(String) }), poll = Method({ Number }, { List(WindowEvent) }), can_draw_frame = Method({}, { Boolean }), present_frame = Method({ display_list.DisplayList, List(PixelRect) }, {}), get_available_size = Method({}, { Optional(Number), Optional(Number) }), get_available_popup_size = Method({ Boolean }, { Optional(Number), Optional(Number) }), get_unconstrained_size = Method({}, { Number, Number }), discard_saved_position = Method({}, {}), create_activation_token = Method({}, { Optional(String) }), request_activation = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), set_maximized = Method({ Boolean }, {}), toggle_maximized = Method({}, {}), show_window_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(FocusedTextField) }, {}), set_clipboard_text = Method({ String, Optional(String) }, {}), read_clipboard_text = Method({ String, Function({ Optional(String) }, {}) }, {}), set_data_source = Method({ String, Optional(DataSource) }, {}), get_data_offer = Method({ String }, { Optional(DataOffer) }), get_pressed_modifiers = Method({}, { data_exchange.PressedModifiers }), get_next_poll_deadline_ms = Method({}, { Optional(Number) }), start_drag = Method({ DataSource, Optional(DragIcon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.PopupPlacement }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

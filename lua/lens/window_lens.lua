@@ -1,7 +1,7 @@
 -- A lens inside of one window, as that window's overlay (ui.window). It can't leave it.
 --
 --   in_window(kind, own) -> Tool: run(inside) shows that lens over the window, in place of another, or closes it if it's there. own(): as lens.new has it, asked each time it opens
-local display = require("draw.list")
+local display = require("draw.display_list")
 local lenses = require("lens.lens")
 local regions = require("draw.region")
 local shows = require("ui.window")
@@ -20,7 +20,7 @@ local open_in = weak_map()
 local function open(inside, kind, own)
 	--: is(inside, shows.WindowContext); is(kind, lenses.LensType); is(own, lenses.LensOptions)
 	--: returns()
-	local win = inside.win
+	local win = inside.window
 	-- Asked each time, since a window can be resized while it's open.
 	local function size()
 		--: returns(Number, Number)
@@ -35,11 +35,11 @@ local function open(inside, kind, own)
 	-- The pointer's over the lens; nil: that of the content
 	local cursor = nil --: is(cursor, Optional(String))
 	-- As it was drawn last.
-	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.Rect))
+	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.PixelBounds))
 
 	local function device(x0, y0, x1, y1)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-		--: returns(regions.Rect)
+		--: returns(regions.PixelBounds)
 		local s = win.scale
 		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.w, ceil(x1 * s) + 1), min(win.h, ceil(y1 * s) + 1) }
 	end
@@ -129,7 +129,7 @@ local function open(inside, kind, own)
 		return e
 	end
 
-	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
+	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, choose_cursor_shape = function(wanted) return cursor or wanted end, filter_event = function(e)
 		--: is(e, windows.WindowEvent)
 		if e.discriminator == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
@@ -158,11 +158,11 @@ local function open(inside, kind, own)
 			lens:move(min(w, lens.x), min(h, lens.y))
 			return e
 		else return e end
-	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
+	end, draw_over = function(list, changed)
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
 		local w, h = size()
-		local s, all = win.scale, {} --: is(all, List(regions.Rect))
-		lens:say(inside.scale_at(lens.x * s, lens.y * s))
+		local s, all = win.scale, {} --: is(all, List(regions.PixelBounds))
+		lens:say(inside.get_pixels_per_unit_at(lens.x * s, lens.y * s))
 		for _, one in ipairs(changed) do
 			all[#all + 1] = one
 			local x0, y0, x1, y1 = lens:box_of((one[1] or 0) / s, (one[2] or 0) / s, (one[3] or 0) / s, (one[4] or 0) / s)
@@ -177,8 +177,8 @@ local function open(inside, kind, own)
 		local out = display.new()
 		lens:draw(out, list, w, h)
 		return out, all
-	end, is_stale = function() return count ~= lens.count end }
-	--: is(overlay, shows.Overlay)
+	end, is_redraw_needed = function() return count ~= lens.count end }
+	--: is(overlay, shows.WindowOverlay)
 	open_in[inside] = kind
 	inside.set_overlay(overlay)
 end

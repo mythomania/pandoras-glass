@@ -1,328 +1,328 @@
 -- From osrm.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
-local schema = require("net.schema")
+local results = require("results")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 local M = {}
 
 --: local Json = json.Json
---: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: Route_takes = { profile = String, coordinates = String, steps = Optional(Boolean), geometries = Optional(String), overview = Optional(String), alternatives = Optional(Boolean) }
---: Route_gives_routes_item_geometry = { coordinates = List(List(Number)) }
---: Route_gives_routes_item_legs_item_steps_item_maneuver = { location = List(Number), type = Optional(String) }
---: Route_gives_routes_item_legs_item_steps_item = { distance = Number, duration = Number, maneuver = Route_gives_routes_item_legs_item_steps_item_maneuver, name = Optional(String) }
---: Route_gives_routes_item_legs_item = { steps = List(Route_gives_routes_item_legs_item_steps_item) }
---: Route_gives_routes_item = { distance = Number, duration = Number, geometry = Route_gives_routes_item_geometry, legs = List(Route_gives_routes_item_legs_item) }
---: Route_gives = { code = String, message = Optional(String), routes = Optional(List(Route_gives_routes_item)) }
+--: Route_arguments = { profile = String, coordinates = String, steps = Optional(Boolean), geometries = Optional(String), overview = Optional(String), alternatives = Optional(Boolean) }
+--: Route_result_routes_item_geometry = { coordinates = List(List(Number)) }
+--: Route_result_routes_item_legs_item_steps_item_maneuver = { location = List(Number), type = Optional(String) }
+--: Route_result_routes_item_legs_item_steps_item = { distance = Number, duration = Number, maneuver = Route_result_routes_item_legs_item_steps_item_maneuver, name = Optional(String) }
+--: Route_result_routes_item_legs_item = { steps = List(Route_result_routes_item_legs_item_steps_item) }
+--: Route_result_routes_item = { distance = Number, duration = Number, geometry = Route_result_routes_item_geometry, legs = List(Route_result_routes_item_legs_item) }
+--: Route_result = { code = String, message = Optional(String), routes = Optional(List(Route_result_routes_item)) }
 
-function M.is_something(value)
+function M.is_not_null(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
-function M.write_any(value)
+function M.json_from_any(value)
 	--: is(value, Json)
 	--: returns(Json)
 	return value
 end
-function M.read_any(value)
+function M.any_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Json))
 	return value
 end
-function M.write_text(value)
+function M.json_from_text(value)
 	--: is(value, String)
 	--: returns(Json)
 	return value
 end
-M.read_text = schema.text
-function M.write_number(value)
+M.text_from_json = schema.text_from_json
+function M.json_from_number(value)
 	--: is(value, Number)
 	--: returns(Json)
 	return value
 end
-M.read_number = schema.number
-function M.write_boolean(value)
+M.number_from_json = schema.number_from_json
+function M.json_from_boolean(value)
 	--: is(value, Boolean)
 	--: returns(Json)
 	return value
 end
-function M.read_boolean(value)
+function M.boolean_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
 
-function M.write_List_of_number(value)
+function M.json_from_List_of_number(value)
 	--: is(value, List(Number))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_number(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_number(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_number(value)
+function M.List_of_number_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Number)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Number))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Number))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_number(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.number_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_List_of_List_of_number(value)
+function M.json_from_List_of_List_of_number(value)
 	--: is(value, List(List(Number)))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_List_of_number(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_List_of_number(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_List_of_number(value)
+function M.List_of_List_of_number_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(List(Number))))
-	local items, own = schema.items(value), {}
-	--: is(own, List(List(Number)))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(List(Number)))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_List_of_number(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.List_of_number_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Route_gives_routes_item_geometry(value)
-	--: is(value, Route_gives_routes_item_geometry)
+function M.json_from_Route_result_routes_item_geometry(value)
+	--: is(value, Route_result_routes_item_geometry)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.coordinates = M.write_List_of_List_of_number(value.coordinates)
+	fields.coordinates = M.json_from_List_of_List_of_number(value.coordinates)
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives_routes_item_geometry(value)
+function M.Route_result_routes_item_geometry_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives_routes_item_geometry))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result_routes_item_geometry))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_List_of_number(fields.coordinates)
-	if v1 == nil then return nil end
-	return { coordinates = v1 }
+	local value_1 = M.List_of_List_of_number_from_json(fields.coordinates)
+	if value_1 == nil then return nil end
+	return { coordinates = value_1 }
 end
 
-function M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
-	--: is(value, Route_gives_routes_item_legs_item_steps_item_maneuver)
+function M.json_from_Route_result_routes_item_legs_item_steps_item_maneuver(value)
+	--: is(value, Route_result_routes_item_legs_item_steps_item_maneuver)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.location = M.write_List_of_number(value.location)
-	local v2 = value.type
-	if v2 ~= nil then fields.type = M.write_text(v2) end
+	fields.location = M.json_from_List_of_number(value.location)
+	local value_2 = value.type
+	if value_2 ~= nil then fields.type = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
+function M.Route_result_routes_item_legs_item_steps_item_maneuver_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives_routes_item_legs_item_steps_item_maneuver))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result_routes_item_legs_item_steps_item_maneuver))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_number(fields.location)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.type)
-	if v2 == nil and M.is_something(fields.type) then return nil end
-	return { location = v1, type = v2 }
+	local value_1 = M.List_of_number_from_json(fields.location)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.type)
+	if value_2 == nil and M.is_not_null(fields.type) then return nil end
+	return { location = value_1, type = value_2 }
 end
 
-function M.write_Route_gives_routes_item_legs_item_steps_item(value)
-	--: is(value, Route_gives_routes_item_legs_item_steps_item)
+function M.json_from_Route_result_routes_item_legs_item_steps_item(value)
+	--: is(value, Route_result_routes_item_legs_item_steps_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.distance = M.write_number(value.distance)
-	fields.duration = M.write_number(value.duration)
-	fields.maneuver = M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value.maneuver)
-	local v4 = value.name
-	if v4 ~= nil then fields.name = M.write_text(v4) end
+	fields.distance = M.json_from_number(value.distance)
+	fields.duration = M.json_from_number(value.duration)
+	fields.maneuver = M.json_from_Route_result_routes_item_legs_item_steps_item_maneuver(value.maneuver)
+	local value_4 = value.name
+	if value_4 ~= nil then fields.name = M.json_from_text(value_4) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives_routes_item_legs_item_steps_item(value)
+function M.Route_result_routes_item_legs_item_steps_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives_routes_item_legs_item_steps_item))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result_routes_item_legs_item_steps_item))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.distance)
-	if v1 == nil then return nil end
-	local v2 = M.read_number(fields.duration)
-	if v2 == nil then return nil end
-	local v3 = M.read_Route_gives_routes_item_legs_item_steps_item_maneuver(fields.maneuver)
-	if v3 == nil then return nil end
-	local v4 = M.read_text(fields.name)
-	if v4 == nil and M.is_something(fields.name) then return nil end
-	return { distance = v1, duration = v2, maneuver = v3, name = v4 }
+	local value_1 = M.number_from_json(fields.distance)
+	if value_1 == nil then return nil end
+	local value_2 = M.number_from_json(fields.duration)
+	if value_2 == nil then return nil end
+	local value_3 = M.Route_result_routes_item_legs_item_steps_item_maneuver_from_json(fields.maneuver)
+	if value_3 == nil then return nil end
+	local value_4 = M.text_from_json(fields.name)
+	if value_4 == nil and M.is_not_null(fields.name) then return nil end
+	return { distance = value_1, duration = value_2, maneuver = value_3, name = value_4 }
 end
 
-function M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value)
-	--: is(value, List(Route_gives_routes_item_legs_item_steps_item))
+function M.json_from_List_of_Route_result_routes_item_legs_item_steps_item(value)
+	--: is(value, List(Route_result_routes_item_legs_item_steps_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item_steps_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_Route_result_routes_item_legs_item_steps_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_Route_gives_routes_item_legs_item_steps_item(value)
+function M.List_of_Route_result_routes_item_legs_item_steps_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(List(Route_gives_routes_item_legs_item_steps_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Route_gives_routes_item_legs_item_steps_item))
+	--: returns(Optional(List(Route_result_routes_item_legs_item_steps_item)))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Route_result_routes_item_legs_item_steps_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_Route_gives_routes_item_legs_item_steps_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.Route_result_routes_item_legs_item_steps_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Route_gives_routes_item_legs_item(value)
-	--: is(value, Route_gives_routes_item_legs_item)
+function M.json_from_Route_result_routes_item_legs_item(value)
+	--: is(value, Route_result_routes_item_legs_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.steps = M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value.steps)
+	fields.steps = M.json_from_List_of_Route_result_routes_item_legs_item_steps_item(value.steps)
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives_routes_item_legs_item(value)
+function M.Route_result_routes_item_legs_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives_routes_item_legs_item))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result_routes_item_legs_item))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_Route_gives_routes_item_legs_item_steps_item(fields.steps)
-	if v1 == nil then return nil end
-	return { steps = v1 }
+	local value_1 = M.List_of_Route_result_routes_item_legs_item_steps_item_from_json(fields.steps)
+	if value_1 == nil then return nil end
+	return { steps = value_1 }
 end
 
-function M.write_List_of_Route_gives_routes_item_legs_item(value)
-	--: is(value, List(Route_gives_routes_item_legs_item))
+function M.json_from_List_of_Route_result_routes_item_legs_item(value)
+	--: is(value, List(Route_result_routes_item_legs_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_Route_result_routes_item_legs_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_Route_gives_routes_item_legs_item(value)
+function M.List_of_Route_result_routes_item_legs_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(List(Route_gives_routes_item_legs_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Route_gives_routes_item_legs_item))
+	--: returns(Optional(List(Route_result_routes_item_legs_item)))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Route_result_routes_item_legs_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_Route_gives_routes_item_legs_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.Route_result_routes_item_legs_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Route_gives_routes_item(value)
-	--: is(value, Route_gives_routes_item)
+function M.json_from_Route_result_routes_item(value)
+	--: is(value, Route_result_routes_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.distance = M.write_number(value.distance)
-	fields.duration = M.write_number(value.duration)
-	fields.geometry = M.write_Route_gives_routes_item_geometry(value.geometry)
-	fields.legs = M.write_List_of_Route_gives_routes_item_legs_item(value.legs)
+	fields.distance = M.json_from_number(value.distance)
+	fields.duration = M.json_from_number(value.duration)
+	fields.geometry = M.json_from_Route_result_routes_item_geometry(value.geometry)
+	fields.legs = M.json_from_List_of_Route_result_routes_item_legs_item(value.legs)
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives_routes_item(value)
+function M.Route_result_routes_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives_routes_item))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result_routes_item))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.distance)
-	if v1 == nil then return nil end
-	local v2 = M.read_number(fields.duration)
-	if v2 == nil then return nil end
-	local v3 = M.read_Route_gives_routes_item_geometry(fields.geometry)
-	if v3 == nil then return nil end
-	local v4 = M.read_List_of_Route_gives_routes_item_legs_item(fields.legs)
-	if v4 == nil then return nil end
-	return { distance = v1, duration = v2, geometry = v3, legs = v4 }
+	local value_1 = M.number_from_json(fields.distance)
+	if value_1 == nil then return nil end
+	local value_2 = M.number_from_json(fields.duration)
+	if value_2 == nil then return nil end
+	local value_3 = M.Route_result_routes_item_geometry_from_json(fields.geometry)
+	if value_3 == nil then return nil end
+	local value_4 = M.List_of_Route_result_routes_item_legs_item_from_json(fields.legs)
+	if value_4 == nil then return nil end
+	return { distance = value_1, duration = value_2, geometry = value_3, legs = value_4 }
 end
 
-function M.write_List_of_Route_gives_routes_item(value)
-	--: is(value, List(Route_gives_routes_item))
+function M.json_from_List_of_Route_result_routes_item(value)
+	--: is(value, List(Route_result_routes_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_Route_result_routes_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_Route_gives_routes_item(value)
+function M.List_of_Route_result_routes_item_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(List(Route_gives_routes_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Route_gives_routes_item))
+	--: returns(Optional(List(Route_result_routes_item)))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Route_result_routes_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_Route_gives_routes_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.Route_result_routes_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Route_gives(value)
-	--: is(value, Route_gives)
+function M.json_from_Route_result(value)
+	--: is(value, Route_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.code = M.write_text(value.code)
-	local v2 = value.message
-	if v2 ~= nil then fields.message = M.write_text(v2) end
-	local v3 = value.routes
-	if v3 ~= nil then fields.routes = M.write_List_of_Route_gives_routes_item(v3) end
+	fields.code = M.json_from_text(value.code)
+	local value_2 = value.message
+	if value_2 ~= nil then fields.message = M.json_from_text(value_2) end
+	local value_3 = value.routes
+	if value_3 ~= nil then fields.routes = M.json_from_List_of_Route_result_routes_item(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Route_gives(value)
+function M.Route_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Route_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Route_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.code)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.message)
-	if v2 == nil and M.is_something(fields.message) then return nil end
-	local v3 = M.read_List_of_Route_gives_routes_item(fields.routes)
-	if v3 == nil and M.is_something(fields.routes) then return nil end
-	return { code = v1, message = v2, routes = v3 }
+	local value_1 = M.text_from_json(fields.code)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.message)
+	if value_2 == nil and M.is_not_null(fields.message) then return nil end
+	local value_3 = M.List_of_Route_result_routes_item_from_json(fields.routes)
+	if value_3 == nil and M.is_not_null(fields.routes) then return nil end
+	return { code = value_1, message = value_2, routes = value_3 }
 end
 
-function M.route(connection, arguments, done, hearing)
+function M.route(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Route_takes)
-	--: is(done, Function({ Optional(Route_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.profile = M.write_text(arguments.profile)
-	own.coordinates = M.write_text(arguments.coordinates)
-	local v3 = arguments.steps
-	if v3 ~= nil then own.steps = M.write_boolean(v3) end
-	local v4 = arguments.geometries
-	if v4 ~= nil then own.geometries = M.write_text(v4) end
-	local v5 = arguments.overview
-	if v5 ~= nil then own.overview = M.write_text(v5) end
-	local v6 = arguments.alternatives
-	if v6 ~= nil then own.alternatives = M.write_boolean(v6) end
-	return connection.call("route", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Route_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Route_arguments)
+	--: is(callback, Function({ Optional(Route_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.profile = M.json_from_text(arguments.profile)
+	argument_fields.coordinates = M.json_from_text(arguments.coordinates)
+	local value_3 = arguments.steps
+	if value_3 ~= nil then argument_fields.steps = M.json_from_boolean(value_3) end
+	local value_4 = arguments.geometries
+	if value_4 ~= nil then argument_fields.geometries = M.json_from_text(value_4) end
+	local value_5 = arguments.overview
+	if value_5 ~= nil then argument_fields.overview = M.json_from_text(value_5) end
+	local value_6 = arguments.alternatives
+	if value_6 ~= nil then argument_fields.alternatives = M.json_from_boolean(value_6) end
+	return connection.call("route", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Route_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 

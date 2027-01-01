@@ -16,7 +16,7 @@ local places = require("commands.path_capabilities")
 local plans = require("change_plans.change_plan")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sfdisk = require("commands.made.sfdisk")
 local words = require("commands.argument_list")
 
@@ -84,26 +84,26 @@ return function(options)
 				next_({ found = found, is_divided = false, sector_bytes = 512, is_gpt = true })
 			end)
 		end, function(output)
-			local whole = schema.fields((json.parse(output)))
-			local own = schema.fields(whole and whole.partitiontable)
+			local whole = schema.fields_from_json((json.parse(output)))
+			local own = schema.fields_from_json(whole and whole.partitiontable)
 			if not own then return fail(results.failed("sfdisk told something else than what is there")) end
-			local sector, left = schema.number(own.sectorsize) or 512, schema.items(own.partitions) or {}
+			local sector, left = schema.number_from_json(own.sectorsize) or 512, schema.items_from_json(own.partitions) or {}
 			local at = 0
 			local function next_one()
 				--: returns()
 				at = at + 1
-				local one = schema.fields(left[at])
+				local one = schema.fields_from_json(left[at])
 				if not one then
 					table.sort(found, function(a, b) return a.part.offset_bytes < b.part.offset_bytes end)
-					return next_({ found = found, is_divided = true, sector_bytes = sector, is_gpt = schema.text(own.label) == "gpt" })
+					return next_({ found = found, is_divided = true, sector_bytes = sector, is_gpt = schema.text_from_json(own.label) == "gpt" })
 				end
-				local start, size, type_ = (schema.number(one.start) or 0) * sector, (schema.number(one.size) or 0) * sector, schema.text(one.type)
-				local digits = (schema.text(one.node) or ""):sub(#image.path + 1):match("%d+$")
+				local start, size, type_ = (schema.number_from_json(one.start) or 0) * sector, (schema.number_from_json(one.size) or 0) * sector, schema.text_from_json(one.type)
+				local digits = (schema.text_from_json(one.node) or ""):sub(#image.path + 1):match("%d+$")
 				local number = digits and tonumber(digits)
 				-- An extended partition of the older kind only has others in it.
 				if type_ == "5" or type_ == "f" or type_ == "85" then return next_one() end
 				probe(steps, start, size, fail, function(about)
-					add(number, start, size, schema.text(one.name), about)
+					add(number, start, size, schema.text_from_json(one.name), about)
 					next_one()
 				end)
 			end

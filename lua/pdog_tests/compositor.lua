@@ -6,7 +6,8 @@
 --
 --   compositor.new(opts) -> comp; opts: { globals = { [interface] = version },
 --     states (a list of xdg_toplevel states), width, height (0: the client's
---     choice), decoration (its mode, 1 client side, 2 server side) }
+--     choice), decoration (its mode, 1 client side, 2 server side),
+--     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0 }
 --   comp:open(opts) -> window: a window.window on it; opts: { width, height,
 --     touch, and any of the window's read_keymap, cursor_image and
 --     input_method }
@@ -26,7 +27,7 @@
 --   comp.now: the clock (ms), moved on by waits that time out
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
-local list = require("draw.list")
+local list = require("draw.display_list")
 local connection = require("wayland.connection")
 local window = require("wayland.window")
 local wire = require("wayland.wire_format")
@@ -126,6 +127,12 @@ function Compositor:place(popup, x, y, w, h)
 	self:event(popup.xdg_surface, 0, u32(popup.sent))
 end
 
+local function place_as_asked(self, popup)
+	local x, y = 0, 0
+	if self.opts.fit_popup then x, y = self.opts.fit_popup(popup) end
+	self:place(popup, x, y, read_i32(popup.placed[1], 0), read_i32(popup.placed[1], 4))
+end
+
 -- The positioner's rules, checked against the size of what it is for.
 local function placed(self, positioner, parent)
 	local p = assert(self.placed[positioner], "a positioner")
@@ -165,7 +172,7 @@ function Compositor:popup_request(interface, id, opcode, payload)
 			assert(p.shown, "only what is mapped is moved")
 			p.placed = placed(self, read_u32(payload, 0), p.parent)
 			self:event(id, 2, payload:sub(5, 8))
-			self:place(p, 0, 0, read_i32(p.placed[1], 0), read_i32(p.placed[1], 4))
+			place_as_asked(self, p)
 		elseif id == p.id and opcode == 0 then
 			for _, other in ipairs(self.popups) do assert(other.parent ~= p.xdg_surface, "a popup goes after those in it") end
 			table.remove(self.popups, i)
@@ -173,8 +180,9 @@ function Compositor:popup_request(interface, id, opcode, payload)
 		elseif id == p.xdg_surface and opcode == 0 then
 			error("the role goes before the xdg_surface")
 		elseif id == p.xdg_surface and opcode == 4 then
-			assert(read_u32(payload, 0) == p.sent, "the last configure is acknowledged, and once")
-			p.acked, p.sent = true, nil
+			local serial = read_u32(payload, 0)
+			assert(p.sent and serial <= p.sent and serial > (p.acked or 0), "configures are acknowledged in their order, and once")
+			p.acked = serial
 		elseif id == p.surface then
 			assert(opcode ~= 0, "the role goes before the surface")
 			if opcode == 1 then
@@ -184,7 +192,7 @@ function Compositor:popup_request(interface, id, opcode, payload)
 				self.callbacks[#self.callbacks + 1] = read_u32(payload, 0)
 			elseif opcode == 6 then
 				p.commits = p.commits + 1
-				if p.commits == 1 then self:place(p, 0, 0, read_i32(p.placed[1], 0), read_i32(p.placed[1], 4)) end
+				if p.commits == 1 then place_as_asked(self, p) end
 				if p.attached then
 					p.shown, p.attached = self.pixels[p.attached], nil
 					self.size[p.xdg_surface] = { read_i32(p.placed[1], 0), read_i32(p.placed[1], 4) }

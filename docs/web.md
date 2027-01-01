@@ -7,39 +7,39 @@ Alternatives that don't work: running our layout in the browser produces absolut
 
 - **`ui.page_description`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
 - **`ui.style_sheets`** describes the appearance, as data.
-- **Actions are named functions** such as `press` and `done`, with `keys = { "ctrl+z" }`, not handlers for raw input. So the browser knows in advance which keys are taken.
+- **Actions are named functions** such as `press`, with `shortcuts = { "ctrl+z" }`, not handlers for raw input. So the browser knows in advance which keys are taken.
 
-## Looks
+## Style sheets
 
-A look is a set of rules. A rule named after a kind applies to all things of that kind. Other rules are assigned to individual things (`look = sheet.card`) and apply on top of it.
+A style sheet is a set of rules. A rule named after a kind applies to all elements of that kind. Other rules are assigned to individual elements (`style_rule = style_sheet.card`) and apply on top of it.
 
-- **Properties:** `lay`, `across`, `down`, `before`, `after`, `top`, `bottom`, `least_w`, `most_w`, `least_h`, `most_h`, `size`, `weight`, `color`, `align`, `fill`, `line`, `round`, `ring`, `behind`, `front`, `shadows`, `solid`, `turned`, `scaled`, `blend`, `cut`, `spread`, `of`. `looks.lua` documents them.
-- **Conditions:** `hovered`, `pressed`, `chosen`, `active`, `open`, `off`, `state` (defined by the program), `within` (inside something with that name or kind), `above` and `below` a width, `dark`, `still` (reduced motion), `no_hover`. A condition can change any property.
-- **Layouts:** `down` (stacked), `across` (wrapping row), `places` (named grid areas) and `tiles` (equal columns). Each is a module in `lays/` that implements both the window and the CSS version. Other layouts need a new module.
+- **Properties** are the fields of `StyleRule`, which `lua/ui/style_sheets.lua` documents.
+- **Conditions** are the fields of `ConditionalStyle` in the same file, such as `is_hovered`, `state_name` (a state that the program defines) and `page_width_below_rem`. A condition can change any property except `should_show_all_options`.
+- **Layouts:** `down` (stacked), `across` (wrapping row), `places` (named grid areas) and `tiles` (equal columns). Each is a module in `lua/ui/layouts/` that implements both the window and the CSS version. Other layouts need a new module.
 
 Differences from CSS that avoid common mistakes: the last matching rule wins, without specificity. There are no margins, only padding and gaps. Only text properties are inherited. Borders take up space. Lengths are multiples of the user's text size.
 
-`looks.check` refuses what would differ between window and page, such as shadows on the page itself, or `turned` on the main table. If a look says nothing about `active`, a 2 px focus ring is drawn.
+`style_sheets.validate_rule` refuses what would differ between window and page, such as shadows on the page itself, or `rotation_degrees` on the main table. If a style sheet says nothing about `is_focused`, a 2 px focus ring is drawn.
 
-A look refers to pictures by name, never by address, so a look from someone else can't cause requests.
+A style sheet refers to pictures by name, never by address, so a style sheet from someone else can't cause requests.
 
 ## Special cases
 
-- **Tables** with many rows should be the `main` content of the page. Elsewhere a table is as high as its rows, up to `most_h`. A table with a selection is an ARIA grid, so its cells can contain fields and buttons. Items of a list to choose from can only contain text.
-- **`side`** is placed beside a plane or a multi-line text that fills the page: 22 em wide, or below it in pages narrower than 48 em. It can't be combined with a table as `main`.
-- **Initial focus:** in a window, the element that asks for it, else the last focused one, else the first control in `main`. In a page nothing has it unless something asks, so the arrow keys scroll.
+- **Tables** with many rows should be the `main_element` of the page. Elsewhere a table is as high as its rows, up to `max_height_rem`. A table with a selection is an ARIA grid, so its cells can contain fields and buttons. Items of a list to choose from can only contain text.
+- **`sidebar`** is placed beside a plane or a multi-line text that fills the page: 22 em wide, or below it in pages narrower than 48 em. It can't be combined with a table as `main_element`.
+- **Initial focus:** in a window, the element that asks for it, else the last focused one, else the first control in `main_element`. In a page nothing has it unless something asks, so the arrow keys scroll.
 - **Long press** opens context menus. Android sends `contextmenu`; for iOS we detect it ourselves (500 ms, 10 px). Untested on an iPhone.
-- **Text direction** within a text follows its content; the alignment follows the page, unless a look sets it.
+- **Text direction** within a text follows its content; the alignment follows the page, unless a style sheet sets it.
 
 **Planes** show something larger than the view, such as a map or a scan. `ui/zoomable_plane.lua` calculates zoom and position for both windows and pages.
 
 - Zoom by Ctrl+wheel, two fingers (only in pages), `+`, `-` and `0`, from 1/64 to 32. Add buttons as well, because multi-finger gestures need an alternative (WCAG 2.5.1).
 - Marks on a plane only react to the pointer. Give the plane and a table the same `list`: the table then provides keyboard access and the screen reader's text, and selection and scrolling stay in sync.
-- `plane:give(done, area)` asks the user to draw or change a rectangle, by dragging, by clicking two opposite corners (WCAG 2.5.7), or by keyboard: arrows move it, Shift+arrows resize it, Enter confirms, Escape cancels. The rule `draft` styles it.
+- `plane_view:select_area(on_finished, area)` asks the user to draw or change a rectangle, by dragging, by clicking two opposite corners (WCAG 2.5.7), or by keyboard: arrows move it, Shift+arrows resize it, Enter confirms, Escape cancels. The rule `draft` styles it.
 
 ## Large tables in pages
 
-The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.page_description`' Table), so nothing is fetched for them.
+The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in TableElement of `ui.page_description`), so nothing is fetched for them.
 
 | 30,000 files in Chromium | memory of the tab | one step of fast scrolling |
 |---|---|---|
@@ -59,7 +59,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - In a page, a button is pressed on releasing Space, and holding Enter repeats it. A window presses once, immediately.
 - A click outside a menu also activates what's there in a page. In a window it only closes the menu.
 - Without scripts, table selection, arrow keys in menus and context menus don't work.
-- Browsers scroll to content that sticks out because it's `turned` or `scaled`.
+- Browsers scroll to content that sticks out because of `rotation_degrees` or `scale`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
 `lua/pdog_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/pdog_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/pdog_tests/all.lua page plane`.
@@ -125,7 +125,7 @@ bin/pdog change=~/Pictures           # the same, and the browser can change it
 - `lua/browser_client/presentation.lua` shows the windows, with `window_layout.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
 - Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `pdog/text_files`, `unicode/encodings` and `ui/text_field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `browser_client/opening_images.lua` for `pdog/opening_images.lua`. The views themselves are the same.
 - `lua/browser_client/canvas_document.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
-- `lua/browser_client/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
+- `lua/browser_client/sheets.lua` turns style sheets into CSS in the page, so the settings and the size of things apply there, too.
 
 ### Where the two implementations meet
 
@@ -140,7 +140,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`lua/window/window_stack.lua`** (no DOM and no drawing): which windows there are, their position and size, stacking order and which is active. It's a module of its own because a compositor needs the same logic.
 - **Layout depends on the space.** If two windows don't fit beside each other, the active one fills the page, which the browser scrolls as usual. The others are hidden but stay loaded (at most 8), so the browser's back button returns to them at once. Otherwise they overlap freely.
 - **`lua/browser_client/dom_renderer.lua` shows a page in any element.** `prefix` begins the IDs of each window, `lua/browser_client/viewport.lua` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
-  Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
+  Width conditions of style sheets still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
 - **Transparency:** what is behind a window shows through it, as opaque as the settings say. Effects on it (`backdrop-filter`) only apply if `backdrop_effects` is set: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
 
@@ -166,7 +166,7 @@ The page begins with the `appearance` of the computer's settings. What is change
 - **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
 - **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
 - **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
-- **Drawing** uses the desktop's tools (`lua/drawings/drawing_tools.lua`). `page/drawings/drawing_pixels.js` replaces `lua/drawings/drawing_pixels.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`pdog/image_editing.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
+- **Drawing** uses the desktop's tools (`lua/drawings/drawing_tools.lua`). `page/drawings/drawing_pixels.js` replaces `lua/drawings/drawing_pixels.lua`, and `page/drawings/svg_display_list.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`pdog/image_editing.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
 - **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`pdog/remote_image_edits.lua`, `pdog/image_editing.lua`), so it keeps its bit depth, color profile and format. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
 - **Text encodings** are the same as on the desktop. The browser decodes them (`page/unicode/encodings.js`): the tables come from its `TextDecoder`, and are used the other way round for saving. The page guesses an encoding with the desktop's lists (`unicode/encoding_lists.lua`).
 - **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
@@ -193,7 +193,7 @@ For data files (JSON, YAML, TOML and so on), the page shows the same help as a w
 ### Input depends on the device, not on the page
 
 - Opening an item is a binding (`open` in `default_configuration.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.
-- Controls are at least 44 px high if the primary pointer is a finger (a condition of looks, `(pointer: coarse)` in CSS).
+- Controls are at least 44 px high if the primary pointer is a finger (a condition of style sheets, `(pointer: coarse)` in CSS).
 - Text opens in view mode, so a tap doesn't open an on-screen keyboard.
 - The browser keeps Ctrl+W, Ctrl+N and Ctrl+T, so the page has other keys for these actions. In fullscreen, and if the page is installed as an app, some browsers pass them on.
 

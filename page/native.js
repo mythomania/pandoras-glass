@@ -4,7 +4,7 @@ import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { TokenedTexts } from "./tokened.js";
-import { Over } from "./drawings/over.js";
+import { SvgDisplayList } from "./drawings/svg_display_list.js";
 /** @import { Field } from "./ui/text_field.js" */
 /** @import { PageElement } from "./ui/page_description.js" */
 
@@ -53,9 +53,9 @@ export const native = {
 	when_idle: typeof requestIdleCallback === "function" ? (/** @type {() => void} */ work) => void requestIdleCallback(work) : (/** @type {() => void} */ work) => void setTimeout(work, 50),
 	coalesced: (/** @type {PointerEvent} */ e) => e.getCoalescedEvents?.().slice(0, -1) ?? [],
 	draw_over(/** @type {Element} */ svg, /** @type {{ draw: any }} */ over, /** @type {number} */ w, /** @type {number} */ h, /** @type {unknown} */ seen) {
-		const list = new Over();
+		const list = new SvgDisplayList();
 		over.draw(list, w, h, undefined, { visible_box: seen, scale: devicePixelRatio });
-		list.put(svg);
+		list.update_svg(svg);
 	},
 	texts(/** @type {AbortSignal} */ signal) {
 		const edited = new EditedTexts(), colored = new ColoredTexts(), helped = new HelpedTexts(signal), tokened = new TokenedTexts();
@@ -65,17 +65,17 @@ export const native = {
 			tokened.close();
 		});
 		return (/** @type {{ node: HTMLElement, thing: PageElement }[]} */ all) => {
-			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.discriminator === "field" && thing.display_options ? [{ node, field: thing.field, shows: thing.display_options, numbers: thing.numbers === true }] : []));
+			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.discriminator === "field" && thing.display_options ? [{ node, field: thing.text_field, shows: thing.display_options, numbers: thing.has_line_numbers === true }] : []));
 			colored.update(all.flatMap(({ node, thing }) => {
-				const coloring = node instanceof HTMLInputElement ? undefined : thing.discriminator === "field" ? thing.field.coloring : thing.discriminator === "text" ? thing.coloring : undefined;
+				const coloring = node instanceof HTMLInputElement ? undefined : thing.discriminator === "field" ? thing.text_field.live_highlighting : thing.discriminator === "text" ? thing.live_highlighting : undefined;
 				return coloring ? [{ node, coloring }] : [];
 			}));
 			tokened.update(all.flatMap(({ node, thing }) => {
-				const tokens = thing.discriminator === "field" ? thing.field.tokens : undefined;
+				const tokens = thing.discriminator === "field" ? thing.text_field.token_provider : undefined;
 				return tokens && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) ? [{ node, tokens }] : [];
 			}));
 			helped.update(all.flatMap(({ node, thing }) => {
-				const helping = node instanceof HTMLTextAreaElement && thing.discriminator === "field" ? thing.field.help : undefined;
+				const helping = node instanceof HTMLTextAreaElement && thing.discriminator === "field" ? thing.text_field.help : undefined;
 				return helping ? [{ node: /** @type {HTMLTextAreaElement} */ (node), helping }] : [];
 			}));
 		};
@@ -89,6 +89,6 @@ export const native = {
 	},
 	typed(/** @type {Text} */ node, /** @type {Field} */ field) {
 		field.edited_text.text = node.value;
-		field.touched();
+		field.record_change();
 	},
 };

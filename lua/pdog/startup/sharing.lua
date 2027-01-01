@@ -13,13 +13,13 @@ local files_on_disk = require("folders.disk_folder")
 local folders = require("folders.folder")
 local looking = require("pdog.open_folder_search")
 local looks = require("pdog.appearance")
-local making_tiles = require("image.making_tiles")
-local jpeg_file = require("image.jpeg_file")
-local pictures = require("image.image")
-local png_file = require("draw.png_file")
-local sources = require("video.video_source")
+local making_tiles = require("image.tile_reader")
+local jpeg_encoder = require("image.jpeg_encoder")
+local pictures = require("image.image_reader")
+local png_encoders = require("draw.png_encoder")
+local sources = require("video.media_source")
 local tiles_of = require("image.tiles")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local note_files = require("pdog.note_files")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
@@ -43,7 +43,7 @@ local written_of = require("image.encoded_image_cache")
 
 --: Options = {
 --:   sys = abilities.Computer,
---:   character_names = Function({}, { names.Names }),
+--:   character_names = Function({}, { names.CharacterNames }),
 --:   log = Function({ String }, {}),
 --:   state = String,
 --:   source = String,
@@ -73,7 +73,7 @@ return function(o)
 	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
 	local hash = require("web.hash")
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
-	local tiles = nil --: is(tiles, Optional(tiles_of.Tiles))
+	local tiles = nil --: is(tiles, Optional(tiles_of.ImageTileReader))
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
@@ -84,8 +84,8 @@ return function(o)
 		return sys.open_image_source(from, told, nil)
 	end
 	local function new_written()
-		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
-		return written_of.new({ event_loop = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
+		local encode_jpeg, png_encoder = jpeg_encoder.create_jpeg_encoder(sys.memory), png_encoders(sys.memory)
+		return written_of.create_cache({ event_loop = tools, encode_jpeg = function(image, pause) return encode_jpeg(image, pause) end, encode_png = function(image, pause) return png_encoder.encode_image(image, { pause = pause }) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
@@ -109,7 +109,7 @@ return function(o)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
 			return originals and editing_pictures.new({ tools = tools, open = open_picture, cropping = cropping, pixels = pixels_of, made = made, originals = originals,
-				without = require("image.metadata.remove_metadata")({ metadata_reader = metadata, open = open_picture, png = png_file(sys.memory), cropping = cropping }) })
+				without = require("image.metadata.remove_metadata").create_metadata_remover({ metadata_reader = metadata, open = open_picture, png_encoder = png_encoders(sys.memory), image_cropper = cropping }) })
 		end
 		local function models_of(shared, is_alone)
 			--: is(shared, shared_folder.Shared); is(is_alone, Boolean)
@@ -179,7 +179,7 @@ return function(o)
 		--: is(now, sharings.Settings); is(bases, List(String)); is(devices, List(devices_of.Device)); is(keep, Function({ List(devices_of.Device) }, {}))
 		local script = sys.files.read_file(script_path)
 		if not script then return nil, "Can't build the web page." end
-		local tiles_now = tiles or making_tiles.new({ event_loop = tools, open_picture = open_picture, encoded_image_cache = new_written() })
+		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
 		return web_page.serve({ web = sys.web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)

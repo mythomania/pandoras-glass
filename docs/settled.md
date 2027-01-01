@@ -11,6 +11,9 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 
 - "i want an everything app". What is wrong with computers: "lack of automation. lack of direct manipulation. lack of history. lack
   of uniform logging. etc etc". And: "apps ARE the issue", "everything is all over the place".
+- "everything app as in the os without apps". "the issue is the boundaries", and "'no boundaries' means 'infinite composition' means 'the api is the fundamental'".
+  "Everything" is never reached: "it'll never be there...".
+- Who it's for: "we are a user facing tool first and foremost".
 - What it does to all the software out there, in one word: "unifies." It covers what KDE covers: "at least as broad as kde". What it is up
   against: "we *need* to compete with something that picked a direction and spent years refining it, and come out immeasurably better".
 - "not everything is a file"; "what people do on a computer is... *doing*". What doing should be like: "i'd have an thing i want to do. and i could
@@ -19,6 +22,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
   they understood, they *can't*". Dragging is one way to: "how do you make a new button": "drag and drop".
 - "why can't every verb be surfaced if the entire codebase is *there*". A verb belongs with "*whatever the user thinks about when they think
   about it*".
+- "one goal of this repo is virality/100% spread everywhere". Our own code is under the ISC license (`LICENSE`), which lets anybody use, change and sell it.
+  What we ship from others keeps its own license (`licenses/`).
 - There is one program: "nothing was supposed to be its own program". No kind of thing gets its own window class, launcher, storage or settings.
   A document viewer or a terminal is a component that can go anywhere. Mail, music or a calendar are kinds of things in it, not apps.
 - The checker, the tools and the tests are in it as well: "the app *is* everything, any scripts outside of it is a clear violation". Only what starts
@@ -112,6 +117,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "there is no correct ui", "direct manip applies to the ui itself too", "why would anything have one form". "every possible interpretation should be
   possible". Conventional UI has to stay possible too.
 - "'direct manip' does not mean 'drag and drop and call it a day'".
+- "we should support EVERY natural way" of doing something: what somebody would try first should work, and a new way is added to the others instead of
+  replacing them.
 - Look and feel is decided with the user, using something they can try: "not ur place to design". Where an established pattern exists (ARIA, platform
   guidelines), use it.
 - Nothing about it is hardcoded, which today's UI doesn't meet yet ([backlog.md](backlog.md), "The UI is Lua"): actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file
@@ -195,6 +202,9 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "we should support this for all versions of hyprland, + the new wayland version right". What current Debian stable and Ubuntu LTS have is the minimum that
   has to work, not a cutoff. Workarounds stay when a newer protocol replaces them.
 - "the shell script shouldn't assume anything is installed".
+- X11 has to work as well: having none is "very worrying". So does Arcan, natively: running there through its Wayland bridge is "such a copout".
+- A web browser is a system like the others, made of web APIs ("it's DIP", "web apis").
+- "it makes no sense for Computer to be monolithic" (`lua/computer/platform_interface.lua`).
 
 ## Code
 
@@ -217,6 +227,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - **LuaJIT** is changed in our "own fork". Our choice: as patches in this repository, and the source still runs on the stock one.
 - **Tests:** "no useless tests, we can bring back tests that don't assert that the feature is the feature". What guards the checker against becoming unsound
   is kept and run.
+- **Migrations aren't kept permanently:** "old migrations = poisoning". One goes as soon as no data from before it can be left. Our choice: data that is
+  too old is then refused with a clear message and isn't changed.
 
 ## Working on it
 

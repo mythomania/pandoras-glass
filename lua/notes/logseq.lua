@@ -11,9 +11,9 @@
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local documents = require("documents.document")
+local nested_markup = require("documents.nested_markup")
 local folders = require("folders.folder")
 local hash = require("web.hash")
-local html = require("documents.html")
 local in_folder = require("notes.note_folder")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
@@ -36,7 +36,7 @@ local M = {}
 -- A line "name:: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 -- A block of the outline. from_source: of its line. text_to: where the line with its text ends. to_source: after that and all that is hidden below it, without the last line's end. indent: of the lines below
---: Outlined = { block = documents.Block, from_source = Number, text_to = Number, to_source = Number, indent = String, lines = List(Line) }
+--: Outlined = { block = documents.DocumentBlock, from_source = Number, text_to = Number, to_source = Number, indent = String, lines = List(Line) }
 
 local CONFIG = "logseq/config.edn"
 local folded = keepings.folded
@@ -251,10 +251,10 @@ end
 local function hide(run, from, to)
 	--: is(run, markdown.InlineParser); is(from, Number); is(to, Number)
 	--: returns(Number)
-	run.add_mark(function() return nil end, from, to, to, to)
+	run.add_inline_mark(function() return nil end, from, to, to, to)
 	return to
 end
-local hidden = { trigger_characters = LETTERS, read = function(text, at, run)
+local hidden = { trigger_characters = LETTERS, parse = function(text, at, run)
 	local is_first = at == 1
 	if not is_first and text:sub(at, at) ~= "\n" then return nil end
 	local from, last = is_first and 1 or at + 1, nil
@@ -269,38 +269,38 @@ local hidden = { trigger_characters = LETTERS, read = function(text, at, run)
 	local word = marker_of(text)
 	if not word then return nil end
 	return hide(run, 1, text:match("^[%u%-]+%s+%[#[ABC]%]%s*()") or text:match("^[%u%-]+%s*()") or 1)
-end } --: is(hidden, markdown.SpanRule)
+end } --: is(hidden, markdown.InlineRule)
 
 local function link_mark(address, is_embedded)
 	--: is(address, String); is(is_embedded, Boolean)
 	--: returns(markdown.MarkFactory)
 	return function(from_byte, to_byte)
-		if is_embedded then return { discriminator = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
-		return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
+		if is_embedded then return { discriminator = "embed", start_byte = from_byte, end_byte = to_byte, destination = address } end
+		return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil }
 	end
 end
-local references = { trigger_characters = "[({", read = function(text, at, run)
+local references = { trigger_characters = "[({", parse = function(text, at, run)
 	-- [text]([[Page]]) and [text](((id)))
 	local inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%[%[[^%[%]\n]+%]%])%s*%)()", at)
 	if not target then inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%(%([%x%-]+%)%))%s*%)()", at) end
 	if inner and to and target and after then
-		run.add_mark(link_mark(target, false), at, at + 1, to, after)
-		run.add_text(inner, at + 1, to, true, "wiki")
+		run.add_inline_mark(link_mark(target, false), at, at + 1, to, after)
+		run.add_inline_text(inner, at + 1, to, true, "wiki")
 		return after
 	end
 	target, after = text:match("^%(%(([%x%-]+)%)%)()", at)
 	if target and after and #target == 36 then
-		run.add_mark(link_mark("((" .. target:lower() .. "))", false), at, at + 2, after - 2, after)
-		run.add_text(target, at + 2, after - 2, true, "wiki")
+		run.add_inline_mark(link_mark("((" .. target:lower() .. "))", false), at, at + 2, after - 2, after)
+		run.add_inline_text(target, at + 2, after - 2, true, "wiki")
 		return after
 	end
 	target, after = text:match("^{{%s*embed%s+(%[%[[^%[%]\n]+%]%])%s*}}()", at)
 	if not target then target, after = text:match("^{{%s*embed%s+(%(%([%x%-]+%)%))%s*}}()", at) end
 	if not target or not after then return nil end
-	run.add_mark(link_mark(target, true), at, at, after, after)
-	run.add_text(target:sub(3, -3), at, after, false, "wiki")
+	run.add_inline_mark(link_mark(target, true), at, at, after, after)
+	run.add_inline_text(target:sub(3, -3), at, after, false, "wiki")
 	return after
-end } --: is(references, markdown.SpanRule)
+end } --: is(references, markdown.InlineRule)
 
 local function take_tag(text, at)
 	--: is(text, String); is(at, Number)
@@ -314,9 +314,9 @@ local function take_tag(text, at)
 end
 
 -- The first lines of the page say something about it.
-local first_lines = { read = function(lines, number)
+local first_lines = { parse = function(lines, number)
 	local line = lines[number]
-	if number ~= 1 or not line or line.text_start_byte ~= 0 then return nil end
+	if number ~= 1 or not line or line.source_start_byte ~= 0 then return nil end
 	while line and line.text:find("^[%w_][%w_./%-]*::") do
 		number = number + 1
 		line = lines[number]
@@ -325,19 +325,19 @@ local first_lines = { read = function(lines, number)
 end, ends_paragraph = function() return false end } --: is(first_lines, markdown.BlockRule)
 
 local OWN = { serialize_mark = function(mark, under, text, lose)
-	if mark.discriminator == "tag" then return { opening = "", closing = "", instead = under } end
+	if mark.discriminator == "tag" then return { opening = "", closing = "", replacement = under } end
 	local target = nil
 	--: is(target, Optional(String))
-	if mark.discriminator == "link" then target = mark.address elseif mark.discriminator == "embedded" then target = mark.address else target = nil end
+	if mark.discriminator == "link" then target = mark.destination elseif mark.discriminator == "embed" then target = mark.destination else target = nil end
 	if target then
 		if target:find("^%[%[.*%]%]$") or target:find("^%(%(.*%)%)$") then
-			if mark.discriminator == "embedded" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
-			if under == target:sub(3, -3) then return { opening = target, closing = "", instead = "" } end
-			return { opening = "[", closing = "](" .. target .. ")", instead = nil }
+			if mark.discriminator == "embed" then return { opening = "{{embed " .. target .. "}}", closing = "", replacement = "" } end
+			if under == target:sub(3, -3) then return { opening = target, closing = "", replacement = "" } end
+			return { opening = "[", closing = "](" .. target .. ")", replacement = nil }
 		end
 	end
 	return noted.delimiters_from_mark(mark, under, text, lose)
-end, guard = function(text)
+end, escape_syntax_characters = function(text)
 	-- "\[ … \]" would be a formula, so only the opening one is guarded.
 	local said = text:gsub("\\%]", "]"):gsub("%f[^%s%z(]#(%S)", "\\#%1"):gsub("%(%(", "\\(("):gsub("{{", "\\{{"):gsub("==", "\\=\\="):gsub("%^%^", "\\^^")
 	said = ("\n" .. said):gsub("(\n[%w_][%w_./%-]*)::", "%1\\::")
@@ -352,13 +352,13 @@ local function outline_of(document, reading, content)
 	local all = {}
 	--: is(all, List(Outlined))
 	local function look(blocks)
-		--: is(blocks, List(documents.Block))
+		--: is(blocks, List(documents.DocumentBlock))
 		--: returns()
 		for _, block in ipairs(blocks) do
 			if block.discriminator == "list" then
 				for _, item in ipairs(block.items) do
 					local first = item.blocks[1]
-					local at = first and reading.blocks_at[first]
+					local at = first and reading.block_places[first]
 					if first and at then
 						local from, text_to = noted.line(content, at.source_start_byte)
 						local line = content:sub(from + 1, text_to)
@@ -409,12 +409,12 @@ local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
 local function outlined(blocks, lose)
-	--: is(blocks, List(documents.Block)); is(lose, html.DataLossCallback)
+	--: is(blocks, List(documents.DocumentBlock)); is(lose, nested_markup.DataLossCallback)
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	local function put(block, marker, depth, more)
-		--: is(block, documents.Block); is(marker, String); is(depth, Number); is(more, String)
+		--: is(block, documents.DocumentBlock); is(marker, String); is(depth, Number); is(more, String)
 		--: returns()
 		local tabs, is_first = ("\t"):rep(depth), true
 		for line in (markdown.serialize({ block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -438,7 +438,7 @@ local function outlined(blocks, lose)
 					go(block, depth + 1)
 				else
 					if not is_first then lose("that text belongs to the same item", "in Logseq it's a separate block below it") end
-					put(block, is_first and marker or "", is_first and depth or depth + 1, is_first and list.is_numbered and "logseq.order-list-type:: number" or "")
+					put(block, is_first and marker or "", is_first and depth or depth + 1, is_first and list.is_ordered and "logseq.order-list-type:: number" or "")
 				end
 				is_first = false
 			end
@@ -489,12 +489,12 @@ function M.notation(options)
 		if not title then title = day and titles and titles.write(day) or M.title(paths.name(key)) end
 		local links, sayings, all = noted.links(document, reading), {}, {}
 		--: is(sayings, List(notebooks.Saying)); is(all, List(keepings.RawTask))
-		for _, block in ipairs(documents.texts(document.blocks)) do
+		for _, block in ipairs(documents.list_text_blocks(document.blocks)) do
 			for _, mark in ipairs(block.marks) do
 				if mark.discriminator ~= "tag" then continue end
-				local at = reading.marks[mark]
+				local at = reading.mark_places[mark]
 				if at then
-					links[#links + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = false, address = "#" .. mark.name, from_source = at.source_start_byte, to_source = at.source_end_byte }
+					links[#links + 1] = { block = block, from_byte = mark.start_byte, to_byte = mark.end_byte, property_name = nil, is_embedded = false, address = "#" .. mark.name, from_source = at.source_start_byte, to_source = at.source_end_byte }
 				end
 			end
 		end
@@ -639,9 +639,9 @@ function M.notation(options)
 	end
 	-- The block of the outline that this is in.
 	local function around(content, read_, block)
-		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		--: is(content, String); is(read_, keepings.Read); is(block, documents.DocumentBlock)
 		--: returns(Optional(Outlined))
-		local at = read_.reading.blocks_at[block]
+		local at = read_.reading.block_places[block]
 		local found = nil
 		--: is(found, Optional(Outlined))
 		for _, own in ipairs(outline_of(read_.document, read_.reading, content)) do
@@ -656,7 +656,7 @@ function M.notation(options)
 	end
 	-- Properties are before the dates, right below the text.
 	local function say(content, read_, block, taken, put)
-		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block); is(taken, List(property.Property)); is(put, List(property.Property))
+		--: is(content, String); is(read_, keepings.Read); is(block, documents.DocumentBlock); is(taken, List(property.Property)); is(put, List(property.Property))
 		--: returns(Optional(String), Optional(String))
 		local own = around(content, read_, block)
 		if not own then return nil, "only a block of the outline can have properties in Logseq" end

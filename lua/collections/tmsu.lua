@@ -21,7 +21,7 @@ local placing = require("collections.add_to_folder")
 local results = require("results")
 local running = require("repositories.command_queue")
 local tmsu = require("commands.made.tmsu")
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
@@ -122,7 +122,7 @@ return function(options)
 			if one.discriminator == "not" then return end
 			if one.discriminator == "any of" then return end
 			if one.discriminator == "text is" and one.name == TAG then
-				tag = fold(one.text)
+				tag = search_folding.fold_for_search(one.text)
 				return
 			end
 			if one.name ~= TAG then name = one.name end
@@ -134,7 +134,7 @@ return function(options)
 			local names = {} --: is(names, List(String))
 			for line in output:gmatch("[^\n]+") do
 				local own = read_tag(line).name
-				if own == TAG or fold(own) == tag then names[#names + 1] = own end
+				if own == TAG or search_folding.fold_for_search(own) == tag then names[#names + 1] = own end
 			end
 			next_(names)
 		end)

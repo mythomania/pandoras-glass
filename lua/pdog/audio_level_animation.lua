@@ -6,21 +6,21 @@
 --   Moving.values(): what is drawn now, for ui.toolbar's `levels`: the bars and then the marks of their peaks, or the samples of the line. Whoever draws calls it each time:
 --     it's made then, of the sound at that moment, and changed() follows a few milliseconds later while something sounds or a bar is left to fall. A surface draws again
 --     when its screen has shown the last frame, so it moves at the screen's refresh rate, and nothing is measured for what nobody draws.
-local sound_bars = require("audio_analysis.bars")
+local sound_bars = require("audio_analysis.spectrum_bars")
 local timers = require("ui.timer")
 
 local M = {}
 
 local floor, max = math.floor, math.max
 
--- wave: the last samples, from -1 to 1. decibels: as audio_analysis.bars takes them. rate: samples a second.
+-- wave: the last samples, from -1 to 1. decibels: as audio_analysis.spectrum_bars takes them. rate: samples a second.
 --: AudioAnalysis = {
 --:   samples = List(Number),
 --:   decibels = List(Number),
 --:   rate = Number,
 --: }
 -- kind: "spectrum" (bars), "smooth" (a spectrum as one curve, with the same values), "oscilloscope" or "none". shape: sound.spectrum_shape where kind is
--- still sound.visualization, for whoever makes the kind of both (kind_of); nothing here reads it. bars, scale, fall_ms, hold_ms: of a spectrum, as audio_analysis.bars takes them.
+-- still sound.visualization, for whoever makes the kind of both (kind_of); nothing here reads it. bars, scale, fall_ms, hold_ms: of a spectrum, as audio_analysis.spectrum_bars takes them.
 --: Display = {
 --:   visualization_type = String,
 --:   shape = Optional(String),
@@ -30,7 +30,7 @@ local floor, max = math.floor, math.max
 --:   hold_ms = Number,
 --: }
 --: Options = {
---:   timers = timers.Timers,
+--:   timers = timers.TimerQueue,
 --:   now_ms = Function({}, { Number }),
 --:   display = Function({}, { Display }),
 --:   read_audio_analysis = Function({}, { Optional(AudioAnalysis) }),
@@ -73,7 +73,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Moving)
-	local falling, moving, is_ticking, made_ms, goes_on, pace = sound_bars.falling(), {}, false, nil, false, FRAME --: is(moving, List(Number)); is(made_ms, Optional(Number))
+	local falling, moving, is_ticking, made_ms, goes_on, pace = sound_bars.create_falling_bars(), {}, false, nil, false, FRAME --: is(moving, List(Number)); is(made_ms, Optional(Number))
 	local function make()
 		local display, time = o.display(), o.now_ms()
 		local ticked_ms = made_ms or time
@@ -81,8 +81,8 @@ function M.new(o)
 		local out, moves = {}, false --: is(out, List(Number))
 		if display.visualization_type == "spectrum" or display.visualization_type == "smooth" then
 			falling.update_levels(look and sound_bars.levels_from_spectrum(look.decibels, look.rate, display.bars, display.scale) or {}, time - ticked_ms, display.fall_ms, display.hold_ms)
-			for _, level in ipairs(falling.levels()) do out[#out + 1] = level end
-			for _, peak in ipairs(falling.peaks()) do
+			for _, level in ipairs(falling.get_levels()) do out[#out + 1] = level end
+			for _, peak in ipairs(falling.get_peaks()) do
 				out[#out + 1] = peak
 				moves = moves or peak > 0
 			end

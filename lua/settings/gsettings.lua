@@ -8,7 +8,7 @@
 --
 -- The schema says what is possible and what the default is. A database can lock a setting: then it counts more than the person's own, which can't be changed.
 -- All programs with GSettings hear of a change at once; what one makes of it is its own matter. Notes about databases other than the person's aren't followed.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local commands = require("commands.process_runner")
 local dconf_made = require("commands.made.dconf")
 local gsettings_made = require("commands.made.gsettings")
@@ -193,7 +193,7 @@ return function(options)
 				-- The bus takes what is said to it in order, so all that is changed after this was heard, and gsettings begins later.
 				stop = writer_made.hear.Notify(writer.object(WRITER), function(signal, problem)
 					if is_stopped then return end
-					if not signal then return steady.on_interrupted(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
+					if not signal then return steady.on_interrupted(results.error_message_from_result(results_from_bus_calls.error_result_from_problem(problem, false))) end
 					local is_ours = false
 					for _, change_ in ipairs(signal.changes) do
 						local path = signal.prefix .. change_

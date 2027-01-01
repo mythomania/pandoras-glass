@@ -240,7 +240,7 @@ function Model:step_of(doing, forth)
 	return found
 end
 
--- -> the ids that were changed, and what was left: id, field and why
+-- -> the ids that were changed, and what was left: id, field and reason
 function Model:step(program, doing, forth, time, root)
 	local n = self:step_of(doing, forth)
 	if not n then return {}, {} end
@@ -295,7 +295,7 @@ function Model:step(program, doing, forth, time, root)
 		local on = of and (wanted(of) or ""):match("^l(.*)")
 		local goes = is_here(id) and not will_be(id, {})
 		if self:was_there(id) and not self:inside(root, id) then
-			fixed[id] = "elsewhere"
+			fixed[id] = "moved_out"
 		elseif is_here(id) and not self:was_there(id, undone.n - 1) then
 			made[id] = true
 		elseif is_here(id) then
@@ -330,11 +330,11 @@ function Model:step(program, doing, forth, time, root)
 				leave(why)
 			elseif not (made[id] and fates[top_of(id)]) then
 				if not is_ours(list) then
-					leave((one and one.value) == wanted(list) and "already" or "changed")
+					leave((one and one.value) == wanted(list) and "already_reverted" or "changed")
 				elseif one ~= valid(list, undone.n - 1) then
 					local before = self:heard(id, list.field, list.item)
 					self:put(id, list.field, list.program, list.item, wanted(list), true)
-					if self:heard(id, list.field, list.item) ~= before then changed[id] = true else leave("said") end
+					if self:heard(id, list.field, list.item) ~= before then changed[id] = true else leave("same_value_by_others") end
 				end
 			end
 		end

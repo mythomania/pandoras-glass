@@ -14,14 +14,14 @@
 local clipboards = require("drawings.clipboard")
 local board_way = require("pdog.viewers.board")
 local boards = require("boards.board")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.window_renderer")
 local hash = require("web.hash")
 local ids = require("boards.random_ids")
 local layouts = require("text.layout")
 local painting = require("boards.item_renderer")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local readers = require("boards.reader")
 local results = require("results")
 local taking = require("data_transfer.received_data")
@@ -52,14 +52,14 @@ local ANSWER_MS = 1000
 --:   collect_for = Optional(Function({ Number }, { Boolean })),
 --: }
 --: extends(Tools, results.EventLoop)
---: Embedded = { image = Optional(paints.Image), why = String }
+--: Embedded = { image = Optional(pixel_images.PixelImage), why = String }
 --: Options = {
 --:   palette = List(color_choosers.NamedColor),
 --:   random_bytes = Function({ Number }, { String }),
 --:   tools = Tools,
 --:   readers = Map(String, readers.BoardCodec),
---:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
---:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   read_picture = Function({ String, Number, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
 --:   font = Function({ Number }, { layouts.TextStyle }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String) }),
@@ -150,7 +150,7 @@ function M.new(o)
 			o.tools.schedule(function()
 				if is_closed then return end
 				local function put(image, why)
-					--: is(image, Optional(paints.Image)); is(why, Optional(String))
+					--: is(image, Optional(pixel_images.PixelImage)); is(why, Optional(String))
 					--: returns()
 					if is_closed then return end
 					new.image, new.why = image, image and "" or why or "This image can't be read."
@@ -178,11 +178,11 @@ function M.new(o)
 					local function add(text, link, picture, wide, high)
 						--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
 						--: returns()
-						out[#out + 1] = { text = text, link = link, picture = picture, width_px = wide, height_px = high, path = path, name = name }
+						out[#out + 1] = { text = text, link = link, image_data_url = picture, width_px = wide, height_px = high, path = path, name = name }
 						go(i + 1)
 					end
 					if path and embeds and o.kind(path) == "file" then
-						kind = clipboards.is_picture(name)
+						kind = clipboards.find_image_mime_type(name)
 						bytes = kind and o.read_file(path) or nil
 					end
 					if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
@@ -196,7 +196,7 @@ function M.new(o)
 							why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
 							return add(nil, nil, nil, 0, 0)
 						end
-						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.w, image.h)
+						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.width, image.height)
 					end)
 				end
 				go(1)
@@ -222,7 +222,7 @@ function M.new(o)
 				end
 				things.find(at, function(found)
 					local called = found.name ~= "" and found.name or at
-					out[#out + 1] = { text = called, link = links.link_from_resource_address(at), picture = nil, width_px = 0, height_px = 0, path = nil, name = called }
+					out[#out + 1] = { text = called, link = links.link_from_resource_address(at), image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = called }
 					name(i + 1)
 				end)
 			end
@@ -248,7 +248,7 @@ function M.new(o)
 				local function draw()
 					--: returns(Boolean)
 					list = display.new()
-					list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
+					list:shape({ x = 0, y = 0, width = wide, height = high }, 0xffffffff)
 					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
 				end
 				if draw() then return end

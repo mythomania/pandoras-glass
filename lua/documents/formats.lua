@@ -1,4 +1,4 @@
--- The formats of documents by a short name, so that two impls that know the same one say the same.
+-- Lists document formats by a short ID, so that readers and writers of the same format use the same name for it.
 local documents = require("documents.document")
 
 local M = {}
@@ -8,7 +8,7 @@ local function add(id, name, file_extension)
 	--: returns()
 	M[id] = { name = name, file_extension = file_extension }
 end
---: is(M, Map(String, documents.Format))
+--: is(M, Map(String, documents.DocumentFormat))
 
 add("markdown", "Markdown", "md")
 add("html", "HTML", "html")

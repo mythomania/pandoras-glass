@@ -12,7 +12,7 @@ local M = {}
 local FRAME = 4
 
 function M.new(all, changed)
-	--: is(all, timers.Timers); is(changed, Function({}, {}))
+	--: is(all, timers.TimerQueue); is(changed, Function({}, {}))
 	--: returns(Function({ Optional(Number) }, {}))
 	local is_waiting = false
 	local function tick()

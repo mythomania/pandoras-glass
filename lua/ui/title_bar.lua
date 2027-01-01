@@ -1,38 +1,45 @@
--- A title bar with a close button, for windows whose compositor doesn't draw one. title_bar(person) -> for ui.window's option frame.
-local arrange = require("ui.layout_functions")
+local layout_functions = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
 
-local function plate(list, w, h) list:fill(0, 0, w, h, 0xffdfe3ea) end
---: is(plate, elements.Draw)
+local M = {}
 
-local function cross(list, w, h, _, status)
-	if status.hovered then list:fill(0, 0, w, h, 0xffc3c9d4) end
-	local x, y = w / 2, h / 2
-	list:stroke({ x - 5, y - 5, x + 5, y + 5 }, 1.5, 0xff20242b)
-	list:stroke({ x - 5, y + 5, x + 5, y - 5 }, 1.5, 0xff20242b)
+--: WrapInTitleBarFunction = Function({ elements.Element, Function({}, {}), String }, { elements.Element })
+
+local function draw_bar_background(display_list, width, height) display_list:fill(0, 0, width, height, 0xffdfe3ea) end
+--: is(draw_bar_background, elements.DrawFunction)
+
+local function draw_close_button(display_list, width, height, _, status)
+	if status.is_hovered then display_list:fill(0, 0, width, height, 0xffc3c9d4) end
+	local x, y = width / 2, height / 2
+	display_list:stroke({ x - 5, y - 5, x + 5, y + 5 }, 1.5, 0xff20242b)
+	display_list:stroke({ x - 5, y + 5, x + 5, y - 5 }, 1.5, 0xff20242b)
 end
---: is(cross, elements.Draw)
+--: is(draw_close_button, elements.DrawFunction)
 
-local FRAME, BAR, ON = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 }), arrange.padded_with_background(0, 0)
+local WINDOW_LAYOUT, BAR_LAYOUT, BACKGROUND_LAYOUT = layout_functions.create_column_layout(0, { 0, 1 }), layout_functions.create_row_layout(0, { 1 }), layout_functions.create_padded_layout(0, 0)
 
-return function(person)
-	--: is(person, elements.Person)
-	local style = person.style(13)
-	local function frame(program, close, title)
-		--: is(program, elements.Element); is(close, Function({}, {})); is(title, String)
-		--: returns(elements.Element)
-		return { discriminator = "group", arrange = FRAME, children = {
-			{ discriminator = "group", arrange = ON, is = { role = "title bar", name = title }, children = {
-				{ discriminator = "drawing", w = 0, h = 0, draw = plate, args = {} },
-				{ discriminator = "group", arrange = BAR, children = {
+-- Returns a function that adds a title bar with a close button to the content of a window, for compositors that don't draw one. It receives
+-- the content, a function that closes the window, and the title.
+function M.create_title_bar_wrapper(user_preferences)
+	--: is(user_preferences, elements.UserPreferences)
+	--: returns(WrapInTitleBarFunction)
+	local style = user_preferences.get_text_style(13)
+	local function wrap_in_title_bar(content, close, title)
+		return { discriminator = "group", layout_manager = WINDOW_LAYOUT, children = {
+			{ discriminator = "group", layout_manager = BACKGROUND_LAYOUT, control = { role = "title bar", name = title }, children = {
+				{ discriminator = "drawing", width = 0, height = 0, draw = draw_bar_background, draw_arguments = {} },
+				{ discriminator = "group", layout_manager = BAR_LAYOUT, children = {
 					{ discriminator = "text", text = "   " .. title, style = style, color = 0xff20242b },
-					{ discriminator = "drawing", key = "close window", draw = cross, args = {}, w = 42, h = 34,
-						is = behaviors.button({ name = "Close", press = close, stays = true }) },
+					{ discriminator = "drawing", key = "close window", draw = draw_close_button, draw_arguments = {}, width = 42, height = 34,
+						control = behaviors.create_button_control({ name = "Close", press = close, should_preserve_focus = true }) },
 				} },
 			} },
-			program,
+			content,
 		} }
 	end
-	return frame
+	--: is(wrap_in_title_bar, WrapInTitleBarFunction)
+	return wrap_in_title_bar
 end
+
+return M

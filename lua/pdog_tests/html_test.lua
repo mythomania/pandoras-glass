@@ -116,7 +116,7 @@ local function unescaped(text)
 	--: returns(String)
 	return (text:gsub("\\u(%x%x%x%x)", function(digits)
 		--: is(digits, String)
-		return utf8.char(tonumber(digits, 16) or 0)
+		return utf8.encode_code_point(tonumber(digits, 16) or 0)
 	end))
 end
 
@@ -128,7 +128,7 @@ function T.tokens_are_those_of_the_standard()
 		-- Halves of pairs aren't letters, and no text in UTF-8 has them.
 		text = text:gsub("(\\u[dD][89aAbB]%x%x)(\\u[dD][c-fC-F]%x%x)", function(first, second)
 			--: is(first, String); is(second, String)
-			return utf8.char(0x10000 + ((tonumber(first:sub(3), 16) or 0) - 0xD800) * 1024 + (tonumber(second:sub(3), 16) or 0) - 0xDC00)
+			return utf8.encode_code_point(0x10000 + ((tonumber(first:sub(3), 16) or 0) - 0xD800) * 1024 + (tonumber(second:sub(3), 16) or 0) - 0xDC00)
 		end)
 		local file = assert(json.parse((text:gsub("\\u[dD][89a-fA-F]%x%x", "\\uFFFD"))))
 		assert(type(file) == "table" and file.discriminator == "object")

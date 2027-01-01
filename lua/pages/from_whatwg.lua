@@ -12,7 +12,7 @@
 -- standard, as differences from the one before, so that Git needs 65 KB for all of them instead of 145:
 --   A digit is a character from "#" on without the backslash, 0 to 89. "!" and a number: so many pointers without a character. A number alone: the difference d
 --   from the last character, as 2d, or as -2d-1 if it's negative. A number n below 30 is one digit; below 930 two, 30 + (n-30)/90 first; else three, 40 + (n-930)/8100 first.
--- gb18030_from, gb18030_to: where the ranges with four bytes begin, as pointers, and as code points.
+-- gb18030_range_pointers, gb18030_range_code_points: where the ranges with four bytes begin, as pointers, and as code points.
 local root = arg[0]:match("^(.*)lua/pages/[^/]*$")
 local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local modules = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/")
@@ -106,7 +106,7 @@ for _, group in ipairs(load_json("encodings.json").items) do
 		if group.fields.heading == "Legacy single-byte encodings" and index then
 			assert(#index.items == 128)
 			local characters = {}
-			for i, code in ipairs(index.items) do characters[i] = utf8.char(type(code) == "number" and code or 0xFFFD) end
+			for i, code in ipairs(index.items) do characters[i] = utf8.encode_code_point(type(code) == "number" and code or 0xFFFD) end
 			bytes[#bytes + 1] = ('\t["%s"] = %s,'):format(name, quoted(table.concat(characters)))
 		end
 	end
@@ -122,9 +122,9 @@ for _, name in ipairs({ "jis0208", "gb18030", "big5", "euc-kr" }) do
 	for i = 1, #text, 150 do parts[#parts + 1] = "\t'" .. text:sub(i, i + 149):gsub("'", "\\'") .. "',\n" end
 	parts[#parts + 1] = "})\n"
 end
-for at, name in ipairs({ "from", "to" }) do
+for at, name in ipairs({ "pointers", "code_points" }) do
 	local numbers = {}
 	for i, range in ipairs(indexes["gb18030-ranges"].items) do numbers[i] = tostring(range.items[at]) end
-	parts[#parts + 1] = ("M.gb18030_%s = {\n%s\n} --: is(M.gb18030_%s, List(Number))\n"):format(name, lines(numbers), name)
+	parts[#parts + 1] = ("M.gb18030_range_%s = {\n%s\n} --: is(M.gb18030_range_%s, List(Number))\n"):format(name, lines(numbers), name)
 end
 write(arg[3] or root .. "lua/unicode/encodings_data.lua", "indexes.json of https://encoding.spec.whatwg.org/", "local M = {}\n\n", table.concat(parts), "\nreturn M\n")

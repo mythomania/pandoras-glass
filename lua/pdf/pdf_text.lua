@@ -37,7 +37,7 @@ local function each(own, from, to, add)
 			while i < to and is_space(own.codes[i + 1] or 0) do i = i + 1 end
 		elseif code == 13 then
 			if own.codes[i + 1] ~= 10 then add("\n", i) end
-		else add(utf8.char(code), i) end
+		else add(utf8.encode_code_point(code), i) end
 		i = i + 1
 	end
 end

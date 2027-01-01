@@ -41,11 +41,11 @@ function M.html(tools)
 end
 
 function M.document(reader, format)
-	--: is(reader, documents.DocumentReader); is(format, documents.Format)
+	--: is(reader, documents.DocumentReader); is(format, documents.DocumentFormat)
 	--: returns(Reading)
 	return function(content, told)
 		--: is(content, String); is(told, results.ResultCallback(Read))
-		return reader.read({ content = content, format = format }, function(result)
+		return reader.read_document({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.discriminator ~= "done" then return told(result) end
 			local read = { source = { discriminator = "document", document = result.value.value }, losses = result.value.data_losses }
@@ -117,7 +117,7 @@ end
 function M.new(options)
 	--: is(options, Options)
 	--: returns(Following)
-	local self = setmetatable({ options = options, changes = changes.new(), running = nil, following = nil, is_due = false, is_closed = false, content = nil, why = nil, lost = {}, asked = 0 }, Following)
+	local self = setmetatable({ options = options, changes = changes.create_change_log(), running = nil, following = nil, is_due = false, is_closed = false, content = nil, why = nil, lost = {}, asked = 0 }, Following)
 	--: is(self.running, Optional(results.Operation)); is(self.following, Optional(results.Operation)); is(self.content, Optional(String)); is(self.why, Optional(String)); is(self.lost, List(results.DataLoss))
 	local function soon()
 		self.asked = self.asked + 1
@@ -136,13 +136,13 @@ function M.new(options)
 end
 
 function Following:trouble()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.why
 end
 
 function Following:losses()
 	--: returns(List(results.DataLoss))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.lost
 end
 

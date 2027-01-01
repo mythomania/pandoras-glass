@@ -10,7 +10,7 @@ local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
 local model_opening = require("model_3d.open_model")
 local declared_settings = require("pdog.settings_schema")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local scenes = require("model_3d.scene")
 local sent = require("model_3d.sent")
@@ -49,19 +49,19 @@ end
 
 -- A picture's colors multiplied with alpha, as the writers of files take them, in a memory of its own.
 local function multiplied(memory, image)
-	--: is(memory, memories.Memory); is(image, raster.Image)
-	--: returns(raster.Image)
-	local count = image.w * image.h
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
+	local count = image.width * image.height
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()
-	out:copy(0, image.px, 0, count)
+	out:copy(0, image.pixels, 0, count)
 	for at = 0, 4 * count - 4, 4 do
 		local alpha = bytes:get(at + 3)
 		if alpha ~= 255 then
 			for part = at, at + 2 do bytes:set(part, math.floor(bytes:get(part) * alpha / 255 + 0.5)) end
 		end
 	end
-	return { px = out, w = image.w, h = image.h }
+	return { pixels = out, width = image.width, height = image.height }
 end
 
 local function lacks_of(all)
@@ -182,11 +182,11 @@ function M.new(o)
 		opened.source.picture(image, function(full)
 			if not full then return then_("", 0, 0) end
 			local fitted = multiplied(o.memory, smaller.fit(o.memory, full, size))
-			o.written.write(fitted, function(there)
+			o.written.encode(fitted, function(there)
 				if there.discriminator ~= "done" then return then_("", 0, 0) end
 				o.written.store_bytes(file, what, there.value)
-				o.written.store_bytes(file, ("model texture %d size"):format(image), ("%d %d"):format(full.w, full.h))
-				then_(there.value, full.w, full.h)
+				o.written.store_bytes(file, ("model texture %d size"):format(image), ("%d %d"):format(full.width, full.height))
+				then_(there.value, full.width, full.height)
 			end)
 		end)
 	end
@@ -252,7 +252,7 @@ function M.new(o)
 		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
-			steps.set_current_operation(o.written.write(image, told, true))
+			steps.set_current_operation(o.written.encode_as_png(image, told))
 		end)
 		return steps.operation
 	end } --: is(own, views.ModelViews)

@@ -38,11 +38,11 @@ local function random_steps(seed, count, is_slow)
 		local things, roots, sources, carried = {}, {}, { {}, {} }, { {}, {} }
 		local long = ("a longer text to be changed at one place; "):rep(30)
 		local function scopes(k)
-			local all = { { store = keepers[k].person, program = "" }, { store = keepers[k].for_program({ program = "all", version = "1" }), program = "all" } }
+			local all = { { store = keepers[k].user_store, program = "" }, { store = keepers[k].create_program_store({ program = "all", version = "1" }), program = "all" } }
 			for i, id in ipairs(roots) do
-				local thing = keepers[k].person.find_object(id)
+				local thing = keepers[k].user_store.find_object(id)
 				if thing then
-					all[#all + 1] = { store = keepers[k].for_program({ program = "p" .. i, version = "1" }, thing), program = "p" .. i, root = id }
+					all[#all + 1] = { store = keepers[k].create_program_store({ program = "p" .. i, version = "1" }, thing), program = "p" .. i, root = id }
 				end
 			end
 			return all
@@ -77,7 +77,7 @@ local function random_steps(seed, count, is_slow)
 				thing.set(field, v)
 				model:put(id, field, program, "", told(v))
 			elseif what == 6 then
-				thing.unsay(field)
+				thing.remove_own_statement(field)
 				model:put(id, field, program, "", nil)
 			elseif what == 7 then
 				local kind = one_of({ "song", "page" })
@@ -146,7 +146,7 @@ local function random_steps(seed, count, is_slow)
 			table.sort(sorted)
 			eq(words(sorted), words(model:find(query, root, at)))
 		end
-		local function same_past(ids, numbers) for i, entry in ipairs(ids) do ids[i] = entry.change end eq(words(ids), words(numbers)) end
+		local function same_past(ids, numbers) for i, entry in ipairs(ids) do ids[i] = entry.change_number end eq(words(ids), words(numbers)) end
 
 		local function compare(k)
 			local all, last = scopes(k), #model.changes
@@ -158,14 +158,14 @@ local function random_steps(seed, count, is_slow)
 				local is_there = model.said and model:inside(scope.root, id)
 				if thing then
 					assert(is_there, "out of reach")
-					same_look(thing, id, nil, true) same_look(thing.look(), id, nil, true) same_look(thing.at(at), id, at, true)
+					same_look(thing, id, nil, true) same_look(thing.create_snapshot(), id, nil, true) same_look(thing.at(at), id, at, true)
 					local numbers = model:log(id, scope.root)
 					same_past(thing.log(nil, 1000), numbers)
 					local some, before = {}, random(last + 1)
 					for _, n in ipairs(numbers) do if n < before and #some < 3 then some[#some + 1] = n end end
 					same_past(thing.log(before, 3), some)
 					local all_said, theirs = {}, {}
-					for i, one in ipairs(thing.was("text", nil, 1000)) do all_said[i] = one.change .. " " .. (one.ended or "") .. one.author.program end
+					for i, one in ipairs(thing.list_past_values("text", nil, 1000)) do all_said[i] = one.change_number .. " " .. (one.superseded_by_change or "") .. one.author.program end
 					for _, list in pairs(model.said) do
 						if list.id == id and list.field == "text" and list.item == "" then
 							for _, one in ipairs(list) do theirs[#theirs + 1] = one.made .. " " .. (one.ended or "") .. list.program end
@@ -173,12 +173,12 @@ local function random_steps(seed, count, is_slow)
 					end
 					table.sort(all_said) table.sort(theirs)
 					eq(words(all_said), words(theirs), "who said what when")
-					for _, one in ipairs(thing.was("text", nil, 5)) do
+					for _, one in ipairs(thing.list_past_values("text", nil, 5)) do
 						local found = false
 						for _, list in pairs(model.said) do
 							if list.id == id and list.field == "text" and list.item == "" and list.program == one.author.program then
 								for _, other in ipairs(list) do
-									if other.made == one.change then found = other.value == told(one.value(), one.link()) and other.ended == one.ended end
+									if other.made == one.change_number then found = other.value == told(one.read_value(), one.read_linked_object_id()) and other.ended == one.superseded_by_change end
 								end
 							end
 						end
@@ -212,12 +212,12 @@ local function random_steps(seed, count, is_slow)
 				return
 			end
 			local now, then_ = scope.store.find_objects(query), scope.store.at(at).find_objects(query)
-			while not (now.is_complete() and then_.is_complete()) do keepers[k].work(0.3) end
+			while not (now.is_complete() and then_.is_complete()) do keepers[k].process_pending_work(0.3) end
 			same_list(list_of(now), query, scope.root)
 			same_list(list_of(then_), query, scope.root, at)
 			-- Lists that are kept from step to step, and only look at what changed.
 			for i, one in ipairs(QUERIES) do
-				sources[k][i] = sources[k][i] or keepers[k].person.find_objects(one)
+				sources[k][i] = sources[k][i] or keepers[k].user_store.find_objects(one)
 				local list = list_of(sources[k][i])
 				if sources[k][i].is_complete() then
 					if random(2) == 1 then same_list(list, one) end
@@ -239,15 +239,15 @@ local function random_steps(seed, count, is_slow)
 			model = before
 			local ok, why = xpcall(function()
 				for k = 1, 2 do
-					keepers[k].notice()
+					keepers[k].detect_external_changes()
 					for _ = 1, #things > 0 and 2 or 0 do
 						local id = one_of(things)
-						local thing = keepers[k].person.find_object(id)
+						local thing = keepers[k].user_store.find_object(id)
 						if thing then same_look(thing, id, nil, true) else eq(model:was_there(id), false) end
 					end
-					eq(#keepers[k].person.log(nil, 1000), #model.changes)
+					eq(#keepers[k].user_store.log(nil, 1000), #model.changes)
 					local i = random(#QUERIES)
-					sources[k][i] = sources[k][i] or keepers[k].person.find_objects(QUERIES[i])
+					sources[k][i] = sources[k][i] or keepers[k].user_store.find_objects(QUERIES[i])
 					local list = list_of(sources[k][i])
 					if sources[k][i].is_complete() then same_list(list, QUERIES[i]) end
 				end
@@ -262,29 +262,29 @@ local function random_steps(seed, count, is_slow)
 			local ok, result = pcall(begin, function(why, back) is_ended, trouble, later = true, why, back end)
 			if not is_slow or not ok or result then return ok, result end
 			while not is_ended do
-				eq(keepers[k].waiting(), 1)
+				eq(keepers[k].get_pending_change_count(), 1)
 				stood_still = stood_still + 1
 				if random(4) == 1 then look_meanwhile(before) end
-				keepers[k].work(0)
+				keepers[k].process_pending_work(0)
 			end
 			return not trouble, trouble or later or true
 		end
 
-		local writer = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+		local writer = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
 				local k = random(2)
 				-- Some of what isn't done at once, or none, or all of it.
-				if random(3) == 1 then keepers[k].work(random(20) / 10) elseif random(9) == 1 then finish(keepers[k]) end
+				if random(3) == 1 then keepers[k].process_pending_work(random(20) / 10) elseif random(9) == 1 then finish(keepers[k]) end
 				-- As a program does it before it shows anything.
-				keepers[k].notice()
+				keepers[k].detect_external_changes()
 				if random(5) == 1 and #carried[k] < 6 then
 					-- Asked for while somebody else is writing.
 					local query = { object_type = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
-					eq(writer:change(function()
-						local list = keepers[k].person.find_objects(query)
-						list.count()
-						for _ = 1, random(3) do keepers[k].work(1) end
+					eq(writer:run_transaction(function()
+						local list = keepers[k].user_store.find_objects(query)
+						list.count_items()
+						for _ = 1, random(3) do keepers[k].process_pending_work(1) end
 						carried[k][#carried[k] + 1] = { list = list, query = query }
 					end), true)
 				end
@@ -306,7 +306,7 @@ local function random_steps(seed, count, is_slow)
 					-- Both at once: a change of the model inside of one of the store.
 					local wrote
 					local done, trouble = until_over(k, function(ended)
-						return (doing and scope.store.doing(doing) or scope.store).change({ "x" }, function()
+						return (doing and scope.store.get_undo_history(doing) or scope.store).change({ "x" }, function()
 							wrote = model:change(scope.program, "x", key_of_doing, now, function() f(function(thing) write(scope, thing) end) end)
 							if is_failing then error("no more", 0) end
 						end, ended)
@@ -318,13 +318,13 @@ local function random_steps(seed, count, is_slow)
 					end
 				elseif what <= 17 and doing then
 					local forth = random(3) == 1
-					local ok, back = until_over(k, function(ended) return scope.store.doing(doing).step(forth, ended) end)
+					local ok, back = until_over(k, function(ended) return scope.store.get_undo_history(doing)[forth and "redo_last_change" or "undo_last_change"](ended) end)
 					eq(ok, true, back)
 					local changed, left, change = model:step(scope.program, key_of_doing, forth, opened.time, scope.root)
-					table.sort(back.changed)
+					table.sort(back.changed_object_ids)
 					local reasons = {}
-					for _, one in ipairs(back.left) do reasons[one.id .. " " .. one.field .. " " .. one.why] = true end
-					eq(words(back.changed), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.change, change)
+					for _, one in ipairs(back.unreverted_fields) do reasons[one.id .. " " .. one.field .. " " .. one.unreverted_reason] = true end
+					eq(words(back.changed_object_ids), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.undo_change_number, change)
 				elseif #things > 0 and #model.changes > 0 then
 					local at, id, only = random(#model.changes) - 1, one_of(things), random(3) == 1 and one_of(FIELDS) or nil
 					local thing = scope.store.find_object(id)
@@ -332,7 +332,7 @@ local function random_steps(seed, count, is_slow)
 						local ok, why = until_over(k, function(ended)
 							return scope.store.change({ "x" }, function()
 								model:change(scope.program, "x", nil, opened.time, function()
-									thing.put_back(at, only)
+									thing.restore_state(at, only)
 									model:put_back(id, at, scope.program, scope.root, only)
 								end)
 							end, ended)
@@ -342,7 +342,7 @@ local function random_steps(seed, count, is_slow)
 					end
 				end
 				for other = 1, 2 do
-					keepers[other].notice()
+					keepers[other].detect_external_changes()
 					compare(other)
 				end
 				if random(opened.tick > 1 and 12 or 60) == 1 then
@@ -356,7 +356,7 @@ local function random_steps(seed, count, is_slow)
 			finish(keepers[k])
 			for _, one in ipairs(carried[k]) do
 				-- What it had is made anew after a change, and then sorted.
-				one.list.count()
+				one.list.count_items()
 				finish(keepers[k])
 				eq(one.list.is_complete(), true, "never done")
 				same_list(list_of(one.list), one.query, one.root, one.at)

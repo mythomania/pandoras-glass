@@ -26,6 +26,7 @@ local c_sqlite = require("c.sqlite")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.worker_process")
+local pixel_images = require("draw.pixel_image")
 local worker_processes = require("worker_process")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
@@ -43,7 +44,7 @@ local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
-local players = require("video.player")
+local players = require("video.video_player")
 local fonts_of = require("linux.fonts")
 local garbages = require("computer.idle_garbage_collection")
 local glyphs = require("text.glyphs")
@@ -67,7 +68,7 @@ local own_places = require("linux.app_folders")
 local passing = require("files.temporary_files")
 local saving = require("files.save_queue")
 local path = require("path")
-local png = require("draw.png")
+local png = require("draw.png_decoder")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
@@ -80,15 +81,14 @@ local thumbnails = require("image.thumbnails")
 local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.time_zones")
-local desktop_shade = require("ui.desktop_shade")
-local raster = require("draw.raster")
+local desktop_shade = require("ui.desktop_color_scheme")
 local portal_keys = require("keys.portal_keys")
 local result_types = require("results")
-local desktop_stillness = require("ui.desktop_stillness")
+local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
 local places = require("window.window_role")
 local tagged = require("wayland.toplevel_tag_pinning")
-local tree_colors = require("writing.tree_colors")
+local tree_sitter_highlighter = require("writing.tree_sitter_highlighter")
 local lasting = require("wayland.reconnecting_window")
 local connections_to = require("wayland.connection")
 local window = require("wayland.window")
@@ -104,7 +104,7 @@ local BUS_MS = 250
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
---: extends(inflate.Decoder, http.Decoder)
+--: extends(inflate.Decoder, http.ContentDecoder)
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
@@ -413,12 +413,12 @@ return function(opts)
 	local start = locked({ start_process = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), schedule = socket.schedule,
 		now_ms = process.now_ms, log = log })
 
-	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, schedule = socket.schedule, now_ms = process.now_ms, memory = memory,
-		log = log, name = opts.mixer_name or opts.app_id, id = opts.app_id })
+	local output = sound.create_sound_output({ connect = connect_sound, read_cookie = sound_key, watch = socket.watch, schedule = socket.schedule, now_ms = process.now_ms, memory = memory,
+		log = log, app_name = opts.mixer_name or opts.app_id, app_id = opts.app_id })
 
 	local own_data = own_path("data")
-	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { schedule = socket.schedule, wait = socket.wait }, start = start, now_ms = process.now_ms },
-		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.family_face, preferred_face = fonts.preferred_face, list = function(faces, more) return fonts.list(faces, more) end }, process.unix_time)
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, event_loop = { schedule = socket.schedule, wait = socket.wait }, start_process = start, now_ms = process.now_ms },
+		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, more) return fonts.create_font_list(faces, more) end }, process.unix_time)
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
@@ -426,7 +426,7 @@ return function(opts)
 		reading = { start = start, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms } })
 
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
+	local open_store = sqlite and keepers({ start_worker_process = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
 		random_bytes = random, now_unix_seconds = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
@@ -481,7 +481,7 @@ return function(opts)
 		},
 		sound_output_device = output,
 		pdf_support = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
-		font_reader = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
+		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start, files = on_disk, memory = memory, program_folder_path = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
 		user_font_folder_path = path.join(base("data"), "fonts"),
 		open_video = media.open_film,
 		open_image_source = media.open_picture,
@@ -490,16 +490,16 @@ return function(opts)
 		read_3d_model = of_models.read,
 		set_3d_model_limits = of_models.limit,
 		model_gpu_process = of_models.drawing,
-		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
+		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start, files = on_disk, memory = memory, root = opts.root, get_folder = at, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 		end,
 		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, languages = list, log = log })
+			return tree_sitter_highlighter.create_tree_sitter_highlighter({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, list_languages = list, log = log })
 		end,
-		play_video = players({ memory = memory, sound = output, schedule = socket.schedule, now_ms = process.now_ms }),
+		play_video = players({ memory = memory, sound_output = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait_for_events = socket.wait,
 		schedule = socket.schedule,
 		list_local_ip_addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
@@ -521,7 +521,7 @@ return function(opts)
 		end,
 		subscribe_to_dark_mode = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_shade.watch_dark_color_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		create_application_list = function(folder_at)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
@@ -551,7 +551,7 @@ return function(opts)
 		create_terminal_process_starter = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
 		connect_global_shortcuts = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		capture_all_screens = function(told)
-			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+			--: is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 			local conn, why = start_connection()
 			if not conn then return told(nil, why) end
 			require("wayland.screen_pictures").capture_screens({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
@@ -562,29 +562,29 @@ return function(opts)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
-			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			require("screens.desktop_color_picker").pick_color(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		open_url_with_default_app = function(address, told)
 			--: is(address, String); is(told, Function({ Optional(String) }, {}))
-			require("screens.opened_address")(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
+			require("screens.web_address_opener").open_web_address(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
 		end,
 		subscribe_to_reduced_motion = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_stillness.watch_reduced_motion_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		read_time_zone_file = zone,
 		open_preview_cache = function(o)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, now_unix_seconds = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
-				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
+			return thumbnails.create_thumbnail_cache({ files = on_disk, get_storage_properties = place_of, permanent_drives = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, now_unix_seconds = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+				name = opts.app_id, get_max_byte_count = o.get_max_size_bytes, log = log })
 		end,
 		find_power_supply = capacity.power,
 		find_free_disk_bytes = capacity.room,
 		get_max_watched_folders = capacity.most_followed,
-		sound_graph = require("audio_io.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
-			name = opts.mixer_name or opts.app_id, listen = require("audio_io.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
+		sound_graph = require("audio_io.pipewire_sound_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close_descriptor = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
+			app_name = opts.mixer_name or opts.app_id, subscribe_to_peak_levels = require("audio_io.pulse_peak_meters").create_peak_meters({ connect = connect_sound, read_cookie = sound_key, watch = socket.watch, memory = memory, app_name = opts.mixer_name or opts.app_id, app_id = opts.app_id }) }),
 		open_disks = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		create_process_listing = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		start_image_converter = function(quality)

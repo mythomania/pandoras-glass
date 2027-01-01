@@ -97,7 +97,7 @@ end
 
 -- One type for all kinds.
 local function type_of_all()
-	--: returns(types.Type)
+	--: returns(types.DataType)
 	local ids, methods, values, by_name = {}, {}, {}, {} --: is(ids, List(String)); is(methods, List(String)); is(values, List(types.Field)); is(by_name, Map(String, Number))
 	for i, kind in ipairs(KINDS) do
 		ids[i] = kind.id

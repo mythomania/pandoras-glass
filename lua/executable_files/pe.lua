@@ -106,7 +106,7 @@ local function name_in(s, name)
 			if not id or not value or id.tag ~= 6 then continue end
 			local oid, text = s:sub(id.from, id.to - 1), s:sub(value.from, value.to - 1)
 			-- A BMPString is UTF-16, big-endian.
-			if value.tag == 0x1E then text = bytes.utf16(text, false) else text = bytes.text(text) end
+			if value.tag == 0x1E then text = bytes.utf8_from_utf16(text, false) else text = bytes.utf8_from_utf8_or_latin1(text) end
 			if oid == "\85\4\3" then common = text elseif oid == "\85\4\10" then organization = text end
 		end
 	end
@@ -165,7 +165,7 @@ local function read_version(s, found)
 			if length < 6 or count > MOST_NODES then return end
 			local ends, key_ends = math.min(stop, at + length), at + 6
 			while key_ends + 1 < ends and u16(key_ends) ~= 0 do key_ends = key_ends + 2 end
-			local key = bytes.utf16(s:sub(at + 6, key_ends - 1), true)
+			local key = bytes.utf8_from_utf16(s:sub(at + 6, key_ends - 1), true)
 			local value_at = at + math.ceil((key_ends + 2 - at) / 4) * 4
 			local value_ends = math.min(ends, value_at + value_length * (is_text and 2 or 1))
 			if depth == 0 and value_length >= 52 and s:sub(value_at, value_at + 3) == "\189\4\239\254" then
@@ -177,7 +177,7 @@ local function read_version(s, found)
 				found.file_version, found.product_version = dotted(value_at + 8), dotted(value_at + 16)
 			end
 			if strings and depth == 3 then
-				local value = bytes.utf16(s:sub(value_at, value_ends - 1), true):gsub("%z+$", "")
+				local value = bytes.utf8_from_utf16(s:sub(value_at, value_ends - 1), true):gsub("%z+$", "")
 				strings[#strings + 1] = { key = key, value = value }
 			elseif depth == 2 and strings == nil and #key == 8 then
 				local own = {} --: is(own, List(Pair))
@@ -235,7 +235,7 @@ function M.read(view)
 	for i = 0, section_count - 1 do
 		local at = optional + optional_size + i * 40
 		local virtual, address, raw, raw_at = u32(at + 8), u32(at + 12), u32(at + 16), u32(at + 20)
-		found.sections[i + 1] = { name = bytes.text(view.part(at, 8):match("^[^%z]*") or ""), virtual_bytes = virtual, size_bytes = raw }
+		found.sections[i + 1] = { name = bytes.utf8_from_utf8_or_latin1(view.part(at, 8):match("^[^%z]*") or ""), virtual_bytes = virtual, size_bytes = raw }
 		mapped[i + 1] = { address = address, size = math.max(virtual, raw), at = raw_at, raw = raw }
 	end
 	-- Where the file has what is at an address relative to the image's base, and how much of it at most; nil: nowhere.
@@ -252,7 +252,7 @@ function M.read(view)
 		--: is(address, Number)
 		--: returns(Optional(String))
 		local at, left = place_of(address)
-		return at and bytes.text(view.text(at, math.min(left, MOST_NAME))) or nil
+		return at and bytes.utf8_from_utf8_or_latin1(view.text(at, math.min(left, MOST_NAME))) or nil
 	end
 
 	-- Import descriptors of 20 bytes with the name fourth, delay-load descriptors of 32 with the name second; a descriptor of zeros ends them.
@@ -278,7 +278,7 @@ function M.read(view)
 	if clr and clr_left >= 16 then
 		found.runtime = ("%d.%d"):format(u16(clr + 4), u16(clr + 6))
 		local metadata, metadata_left = place_of(u32(clr + 8))
-		if metadata and metadata_left >= 20 and view.part(metadata, 4) == "BSJB" then found.runtime = bytes.text(view.text(metadata + 16, math.min(u32(metadata + 12), 64, metadata_left - 16))) end
+		if metadata and metadata_left >= 20 and view.part(metadata, 4) == "BSJB" then found.runtime = bytes.utf8_from_utf8_or_latin1(view.text(metadata + 16, math.min(u32(metadata + 12), 64, metadata_left - 16))) end
 	end
 
 	-- The security directory is a place in the file, not an address: a length, a revision and a type (2: PKCS #7), then the signature.
@@ -340,7 +340,7 @@ function M.read(view)
 	each_of(RT_MANIFEST, MOST_MANIFEST, function(_, data)
 		if found.manifest then return end
 		-- Lines end as in Windows there.
-		found.manifest = bytes.text(data):gsub("\r\n", "\n")
+		found.manifest = bytes.utf8_from_utf8_or_latin1(data):gsub("\r\n", "\n")
 		found.execution_level = data:match("requestedExecutionLevel[^>]-level%s*=%s*[\"']([%w]+)[\"']")
 	end)
 	-- A group of icons: 6 bytes, then 14 for each image: width and height (0: 256), colors, a reserved byte, planes, bits per pixel, its size, and the

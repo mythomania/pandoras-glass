@@ -5,7 +5,7 @@
 --   map.places({ tools, map }) -> Places. map.ways({ tools, map, by }) -> Ways
 -- Which way goes where, it takes from "highway", "oneway", "maxspeed", "access", "foot", "bicycle" and "junction". What signs at a crossing forbid, it doesn't know.
 -- Whoever shows any of it has to say that it's from "OpenStreetMap contributors" (ODbL).
-local folding = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local by_pieces = require("search.trigram_index")
 local nearest_of = require("geography.nearest_neighbor_index")
 local places = require("geography.geographic_location")
@@ -37,12 +37,12 @@ local KINDS = { "amenity", "shop", "tourism", "leisure", "historic", "place", "r
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Map_), Optional(String))
-	local root, why = xml.read(text)
+	local root, why = xml.parse(text)
 	if not root then return nil, why end
 	if root.name ~= "osm" then return nil, "it isn't a map of OpenStreetMap" end
 	local own = { nodes = {}, roads = {}, named = {} } --: is(own, Map_)
 	local function add_place(element, tags, position)
-		--: is(element, xml.Element)
+		--: is(element, xml.XmlElement)
 		--: is(tags, Map(String, String))
 		--: is(position, Position)
 		--: returns()
@@ -55,10 +55,10 @@ function M.read(text)
 		if town then lines[#lines + 1] = (tags["addr:postcode"] and tags["addr:postcode"] .. " " or "") .. town end
 		own.named[#own.named + 1] = { name = tags.name or "", address = table.concat(lines, ", "), position = position, tags = kinds }
 	end
-	for _, one in ipairs(xml.children(root, nil, nil)) do
+	for _, one in ipairs(xml.get_child_elements(root, nil, nil)) do
 		local tags, id = {}, one.attributes.id or ""
 		--: is(tags, Map(String, String))
-		for _, tag in ipairs(xml.children(one, "tag", nil)) do tags[tag.attributes.k or ""] = tag.attributes.v end
+		for _, tag in ipairs(xml.get_child_elements(one, "tag", nil)) do tags[tag.attributes.k or ""] = tag.attributes.v end
 		if one.name == "node" then
 			local position = { latitude = tonumber(one.attributes.lat or "") or 0, longitude = tonumber(one.attributes.lon or "") or 0 } --: is(position, Position)
 			own.nodes[id] = position
@@ -66,7 +66,7 @@ function M.read(text)
 		elseif one.name == "way" then
 			local nodes, north, east, count = {}, 0, 0, 0
 			--: is(nodes, List(String))
-			for _, reference in ipairs(xml.children(one, "nd", nil)) do
+			for _, reference in ipairs(xml.get_child_elements(one, "nd", nil)) do
 				local position = own.nodes[reference.attributes.ref or ""]
 				if position then
 					nodes[#nodes + 1], count = reference.attributes.ref or "", count + 1
@@ -98,7 +98,7 @@ function M.create_geocoder(options)
 		local text, near = search.words, search.near
 		local all, order = {}, {}
 		--: is(all, List(places.Place)); is(order, Map(places.Place, Number))
-		local whole, wanted = folding(text), {}
+		local whole, wanted = search_folding.fold_for_search(text), {}
 		--: is(wanted, List(String))
 		for word in text:gmatch("%S+") do wanted[#wanted + 1] = word end
 		for _, i in ipairs(#wanted > 0 and pieces.find_items_containing_all(wanted) or {}) do
@@ -106,7 +106,7 @@ function M.create_geocoder(options)
 			if one then
 				all[#all + 1] = one
 				-- The name itself first, then by the way there.
-				order[one] = (folding(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)
+				order[one] = (search_folding.fold_for_search(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)
 			end
 		end
 		table.sort(all, function(a, b) return (order[a] or 0) < (order[b] or 0) end)

@@ -2,7 +2,7 @@
 -- Chromium's third_party/blink/renderer/core/layout/mathml does it.
 --
 --   laid.laid(element, options) -> Laid. element: a <math> of pages.dom_tree. What of it isn't known is laid out as <mrow> is, and formulas.outside names it
-local display = require("draw.list")
+local display = require("draw.display_list")
 local font = require("pages.formulas.font")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
@@ -17,10 +17,10 @@ local utf8 = require("unicode.utf8")
 --: local DisplayList = display.DisplayList
 --: local Element = trees.Element
 --: local Face = fonts.Face
---: local Fonts = layouts.Fonts
+--: local Fonts = layouts.LayoutFonts
 --: local Metrics = font.Metrics
---: local Contour = harfbuzz.Contour
---: extends(layouts.Layout, display.Layout)
+--: local Contour = harfbuzz.GlyphContour
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 
 local M = {}
 
@@ -34,7 +34,7 @@ local max, min, huge = math.max, math.min, math.huge
 --: Laid = { w = Number, ascent = Number, descent = Number, draw = Function({ DisplayList, Number, Number, Number }, {}), text = String, places = List(Placed) }
 
 -- What is drawn, from the beginning of a baseline, y down. color: nil: that of the formula.
---: Word = { discriminator = "word", layout = layouts.Layout, x = Number, y = Number, color = Optional(Number) }
+--: Word = { discriminator = "word", layout = layouts.TextLayout, x = Number, y = Number, color = Optional(Number) }
 --: Bar = { discriminator = "bar", x = Number, y = Number, w = Number, h = Number, color = Optional(Number) }
 -- A glyph: across, down: pixels per font unit.
 --: Glyph = { gid = Number, x = Number, y = Number, across = Number, down = Number }
@@ -116,7 +116,7 @@ local function operator_of(element)
 		if after and not before then form = "prefix" elseif before and not after then form = "postfix" end
 	end
 	local own = operators.properties(text, form, is_said)
-	local cps = utf8.decode(text)
+	local cps = utf8.decode_lossy(text)
 	local cp = #cps == 1 and cps[1] or nil
 	local function is(name, usual)
 		--: is(name, String); is(usual, Boolean)
@@ -242,7 +242,7 @@ local function assembled(work, gid, unit, target, is_across)
 	--: is(out, List(Glyph))
 	local low, high = huge, -huge
 	for _, part in ipairs(list) do
-		local box = layouts.glyph_ink(work.face, part.gid)
+		local box = layouts.get_glyph_ink_box(work.face, part.gid)
 		if is_across then low, high = min(low, box.y0), max(high, box.y1) else low, high = min(low, box.x0), max(high, box.x1) end
 		for _ = 1, part.is_extender and times or 1 do
 			if is_across then out[#out + 1] = { gid = part.gid, x = (at - box.x0) * unit, y = 0, across = unit, down = unit }
@@ -268,7 +268,7 @@ local function stretched(work, gid, size, target, is_across)
 	local unit, metrics, last = size / work.units, work.metrics, nil
 	--: is(last, Optional(Stretched))
 	for _, one in ipairs(metrics:variants(gid, is_across)) do
-		local box = layouts.glyph_ink(work.face, one)
+		local box = layouts.get_glyph_ink_box(work.face, one)
 		if box.x0 <= box.x1 then
 			last = { list = { { gid = one, x = 0, y = 0, across = unit, down = unit } }, advance = metrics:advance(one) * unit, ascent = box.y1 * unit, descent = -box.y0 * unit, italics = metrics:italics(one) * unit }
 			if (is_across and box.x1 - box.x0 or box.y1 - box.y0) * unit >= target - 1 / 64 then return last end
@@ -281,7 +281,7 @@ local function stretched(work, gid, size, target, is_across)
 	if not metrics.has_table then
 		-- Drawn larger in this direction, as nothing else can be.
 		if is_across then
-			local box = layouts.glyph_ink(work.face, gid)
+			local box = layouts.get_glyph_ink_box(work.face, gid)
 			local by = target / ((box.x1 - box.x0) * unit)
 			only.across, only.x = unit * by, -box.x0 * unit * by
 			last.advance = target
@@ -491,12 +491,12 @@ end
 
 -- Whether no font has one of its letters.
 local function lacks(layout)
-	--: is(layout, layouts.Layout)
+	--: is(layout, layouts.TextLayout)
 	--: returns(Boolean)
 	for _, line in ipairs(layout.lines) do
 		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
-				if glyph.gid == 0 then return true end
+				if glyph.glyph_id == 0 then return true end
 			end
 		end
 	end
@@ -511,21 +511,21 @@ local function lay_text(work, element, style)
 	if text == "" then return box end
 	local said = mathml.style(element)
 	local weight, is_italic = said["font-weight"] and (WEIGHTS[said["font-weight"]] or tonumber(said["font-weight"])) or 400, said["font-style"] == "italic"
-	local variant, cps = mathml.value(element, "mathvariant"), utf8.decode(text)
+	local variant, cps = mathml.value(element, "mathvariant"), utf8.decode_lossy(text)
 	if not variant and element.name == "mi" and #cps == 1 then variant = "italic" end
 	local out, is_missing, kind = {}, false, variant
 	--: is(out, List(String))
 	for i, cp in ipairs(cps) do
 		local to = variant and letters.styled(cp, variant) or cp
 		local _, is_letter = letters.plain(to)
-		if is_letter and not work.face.font:glyph(to) then is_missing, kind = true, is_letter end
-		out[i] = utf8.char(to)
+		if is_letter and not work.face.harfbuzz_font:find_glyph(to) then is_missing, kind = true, is_letter end
+		out[i] = utf8.encode_code_point(to)
 	end
 	local function without_style()
 		--: returns()
 		for i, cp in ipairs(cps) do
 			local plain = letters.plain(cp)
-			out[i] = utf8.char(plain)
+			out[i] = utf8.encode_code_point(plain)
 		end
 	end
 	-- Bold and italic letters are in fonts of their own, if this one doesn't have them.
@@ -535,26 +535,26 @@ local function lay_text(work, element, style)
 		if kind ~= "italic" then weight = max(weight, 700) end
 		if kind ~= "bold" then is_italic = true end
 	end
-	local layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
+	local layout = layouts.create_layout(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
 	-- All others may be in any font; if they are in none, how they are written is lost.
 	if is_missing and not is_face and lacks(layout) then
 		without_style()
-		layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
+		layout = layouts.create_layout(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
 	end
 	local line = layout.lines[1]
 	if not line then return box end
 	local ascent, descent = -huge, -huge
 	for _, run in ipairs(line.glyph_runs) do
-		local unit = style.size / run.face.units
+		local unit = style.size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
-			local ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
+			local ink, shift = layouts.get_glyph_ink_box(run.face, glyph.glyph_id), glyph.drawing_offset
 			if ink.x0 <= ink.x1 then
 				local down = shift and shift.y or 0
 				ascent, descent = max(ascent, ink.y1 * unit - down), max(descent, -ink.y0 * unit + down)
 			end
 		end
 	end
-	box.w = layout:intrinsic_width()
+	box.w = layout:get_max_content_width()
 	if ascent > -huge then box.ascent, box.descent = ascent, descent end
 	piece(box, style, { discriminator = "word", layout = layout, x = 0, y = -line.baseline })
 	return box
@@ -566,7 +566,7 @@ local function lay_operator(work, element, style, target)
 	--: returns(Box)
 	work.sizes[element] = style.size
 	local core = core_of(work, element)
-	local gid = core and core.cp and work.face.font:glyph(core.cp)
+	local gid = core and core.cp and work.face.harfbuzz_font:find_glyph(core.cp)
 	if not core or not gid or not (core.is_stretchy or core.is_large and style.is_display) then return lay_text(work, element, style) end
 	local middle = axis(work, style)
 	local wanted, up, down, across, upright = 0, 0, 0, 0, nil
@@ -583,7 +583,7 @@ local function lay_operator(work, element, style, target)
 			local half = max(up - middle, down + middle)
 			up, down = half + middle, half - middle
 		end
-		local ink = layouts.glyph_ink(work.face, gid)
+		local ink = layouts.get_glyph_ink_box(work.face, gid)
 		local own = ink.x0 <= ink.x1 and (ink.y1 - ink.y0) * style.size / work.units or 0
 		local least = max(0, length_of(work, style, element, "minsize", own) or own)
 		local most = max(least, length_of(work, style, element, "maxsize", own) or huge)
@@ -669,7 +669,7 @@ local function lay_radical(work, element, style)
 		after = max(-index.w, constant(work, style, "radical_kern_after_degree", -10 / 18 * style.size))
 	end
 	local target = base.ascent + base.descent + gap + line
-	local gid = work.metrics.has_table and work.face.font:glyph(0x221A)
+	local gid = work.metrics.has_table and work.face.harfbuzz_font:find_glyph(0x221A)
 	-- Without a font for it, it is drawn as lines.
 	local sign = gid and stretched(work, gid, style.size, target, false) or { list = {}, advance = 0.6 * style.size, ascent = target, descent = 0, italics = 0 }
 	--: is(sign, Stretched)
@@ -1013,7 +1013,7 @@ end
 local function add_glyph(path, face, gid, x, y, across, down)
 	--: is(path, List(Contour)); is(face, Face); is(gid, Number); is(x, Number); is(y, Number); is(across, Number); is(down, Number)
 	--: returns()
-	for _, contour in ipairs(face.font:outline(gid) or {}) do
+	for _, contour in ipairs(face.harfbuzz_font:get_outline(gid) or {}) do
 		local out = {}
 		--: is(out, Contour)
 		for i, p in ipairs(contour) do out[i] = { x + p[1] * across, y - p[2] * down, p[3] } end
@@ -1061,7 +1061,7 @@ function M.laid(element, options)
 	--: returns(Laid)
 	local regular = options.fonts(400, false)
 	local face = regular.primary
-	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
+	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units_per_em, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
 	--: is(work, Work)
 	local is_display = options.is_display
 	if is_display == nil then is_display = mathml.value(element, "display") == "block" end

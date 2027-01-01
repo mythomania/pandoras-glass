@@ -4,7 +4,7 @@
 --   history.new({ tools, now_unix_seconds }) -> Record. now_unix_seconds(): seconds since 1970
 --   Record:
 --     add(source) -> Handle: a window with steps. changed(): its steps, or what it shows, may be others now. close(): the window is gone, and its rows with it
---     edited(edit, how, at): the text of the thing at this address was edited, as text.edit's `heard` says it; the time of a new or extended edit is kept for as
+--     edited(edit, how, at): the text of the thing at this address was edited, as text.edit's `on_edit_history_changed` says it; the time of a new or extended edit is kept for as
 --       long as the edit is
 --     known(edit) -> id, time: what tells this edit from every other one, and when it was made; nil: before the program started
 --     listing() -> the history_rows Listing. now_unix_seconds(): as it was given. at, title: the address of that list, and what its window is called

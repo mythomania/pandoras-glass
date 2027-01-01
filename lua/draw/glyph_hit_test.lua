@@ -1,53 +1,55 @@
--- Which letter was drawn at a point of a display list, for tools that explain a text.
---
---   letter_at(contents, x, y) -> Letter, or nil. contents: DisplayList.contents. x, y: logical pixels. What was drawn last counts first
---     cp: the code point. style, language: of its text
-local affine = require("draw.affine")
-local display = require("draw.list")
+-- Finds the character that a display list shows at a point.
+local affines = require("draw.affine")
+local display_lists = require("draw.display_list")
 local fonts = require("text.fonts")
 local layouts = require("text.layout")
 
---: Letter = { cp = Number, face = fonts.Face, fonts = layouts.Fonts, language = Optional(String) }
+-- fonts, language: those of the text that contains the character.
+--: DrawnCharacter = { code_point = Number, face = fonts.Face, fonts = layouts.LayoutFonts, language = Optional(String) }
 
-local function in_line(line, x)
+local M = {}
+
+-- x: relative to the start of the line.
+local function find_character_in_line(line, x)
 	--: is(line, layouts.DrawableLine); is(x, Number)
-	--: returns(Optional(Letter))
+	--: returns(Optional(DrawnCharacter))
 	for _, run in ipairs(line.glyph_runs) do
-		local pen = run.x
+		local pen_x = run.x
 		for _, glyph in ipairs(run.glyphs) do
-			local cp = line.cps[line.first_code_point_index + run.base + glyph.cp]
-			if cp and x >= pen and x < pen + glyph.adv then return { cp = cp, face = run.face, fonts = line.fonts, language = line.language } end
-			pen = pen + glyph.adv
+			local code_point = line.code_points[line.first_code_point_index + run.cluster_base_offset + glyph.cluster_offset]
+			if code_point and x >= pen_x and x < pen_x + glyph.advance then return { code_point = code_point, face = run.face, fonts = line.fonts, language = line.language } end
+			pen_x = pen_x + glyph.advance
 		end
 	end
 	return nil
 end
 
-local function letter_at(contents, x, y)
-	--: is(contents, display.Contents); is(x, Number); is(y, Number)
-	--: returns(Optional(Letter))
-	for i = #contents.ops, 1, -1 do
-		local op = contents.ops[i]
-		if op and x >= op.x0 and x < op.x1 and y >= op.y0 and y < op.y1 then
-			local found = nil --: is(found, Optional(Letter))
-			if op.discriminator == "text" then
-				for _, line in ipairs(op.layout.lines) do
-					if y - op.y >= line.top and y - op.y < line.top + line.height then found = found or in_line(line, x - op.x - line.x) end
+-- x, y: in logical pixels. If several texts overlap there, the one that was drawn last is searched first.
+function M.find_character_at(contents, x, y)
+	--: is(contents, display_lists.DisplayListContent); is(x, Number); is(y, Number)
+	--: returns(Optional(DrawnCharacter))
+	for index = #contents.operations, 1, -1 do
+		local operation = contents.operations[index]
+		if operation and x >= operation.x0 and x < operation.x1 and y >= operation.y0 and y < operation.y1 then
+			local character = nil --: is(character, Optional(DrawnCharacter))
+			if operation.discriminator == "text" then
+				for _, line in ipairs(operation.layout.lines) do
+					if y - operation.y >= line.top and y - operation.y < line.top + line.height then character = character or find_character_in_line(line, x - operation.x - line.x) end
 				end
-			elseif op.discriminator == "line" then found = in_line(op.line, x - op.x)
-			elseif op.discriminator == "bent" then
-				local u, v = op.map_to_source(x, y)
-				found = letter_at(op.contents, u, v)
-			elseif op.discriminator == "filtered" then found = letter_at(op.contents, x, y)
-			elseif op.discriminator == "group" then
-				local own_x, own_y, movable, map = x - op.x, y - op.y, op.movable, op.map
-				local back = affine.inverse(movable and movable.map or map or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
-				if back then found = letter_at(op.contents, back.a * own_x + back.c * own_y + back.e, back.b * own_x + back.d * own_y + back.f) end
-			else found = nil end
-			if found then return found end
+			elseif operation.discriminator == "text_line" then character = find_character_in_line(operation.line, x - operation.x)
+			elseif operation.discriminator == "distorted_group" then
+				local u, v = operation.map_to_source(x, y)
+				character = M.find_character_at(operation.contents, u, v)
+			elseif operation.discriminator == "filtered_group" then character = M.find_character_at(operation.contents, x, y)
+			elseif operation.discriminator == "group" then
+				local own_x, own_y, movable, transform = x - operation.translation_x, y - operation.translation_y, operation.movable, operation.transform
+				local to_contents = affines.invert(movable and movable.affine or transform or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
+				if to_contents then character = M.find_character_at(operation.contents, to_contents.a * own_x + to_contents.c * own_y + to_contents.e, to_contents.b * own_x + to_contents.d * own_y + to_contents.f) end
+			else character = nil end
+			if character then return character end
 		end
 	end
 	return nil
 end
 
-return letter_at
+return M

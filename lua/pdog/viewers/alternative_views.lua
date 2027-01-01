@@ -73,7 +73,7 @@ function M.new(inner, o)
 			--: is(first, way.View); is(offered, List(AlternativeView))
 			--: returns()
 			-- opened: the other views that were shown, by `as`. shown: the Other whose view is seen; nil: that of `inner`.
-			local opened, now, noted, is_closed, is_opening = {}, first, changes.new(), false, false --: is(opened, Map(String, way.View)); is(now, way.View)
+			local opened, now, noted, is_closed, is_opening = {}, first, changes.create_change_log(), false, false --: is(opened, Map(String, way.View)); is(now, way.View)
 			local shown, went_back = nil, false --: is(shown, Optional(AlternativeView))
 			local function all()
 				--: returns(List(way.View))
@@ -99,20 +99,20 @@ function M.new(inner, o)
 			local take_tools = function() end --: is(take_tools, Function({}, {}))
 			-- What draws the window takes `large`, `pictures` and `documents` once. Everything else is read from the view when it's needed.
 			local view = { find_large_image = function(name)
-				noted:read("")
+				noted:record_read("")
 				local own = now.find_large_image
 				return own and own(name) or nil
 			end, pictures = function(name)
-				noted:read("")
+				noted:record_read("")
 				local own = now.pictures
 				return own and own(name) or nil
 			end, documents = function(name)
-				noted:read("")
+				noted:record_read("")
 				local own = now.documents
 				if not own then error("the view has no document " .. name, 0) end
 				return own(name)
 			end, begins_editing = first.begins_editing, page = function()
-				noted:read("")
+				noted:record_read("")
 				local made = now.page()
 				take_tools()
 				return made
@@ -138,7 +138,7 @@ function M.new(inner, o)
 					if own then own() end
 				end
 			end, unsaved = function()
-				noted:read("")
+				noted:record_read("")
 				for _, one in ipairs(all()) do if unsaved_of(one) then return true end end
 				return false
 			end, serialize_state = function()
@@ -159,7 +159,7 @@ function M.new(inner, o)
 				if went_back then fields.went_back = true end
 				return { discriminator = "object", fields = fields }
 			end, actions = function()
-				noted:read("")
+				noted:record_read("")
 				take_tools()
 				local out, has = {}, {} --: is(out, List(invoking.Action)); is(has, Set(String))
 				-- A view that doesn't share shows something made of the file, as the card's document. Its own "as_…" actions
@@ -167,12 +167,12 @@ function M.new(inner, o)
 				-- are those of `inner`'s view, which then also go back to it: "Show as text" is the file's text.
 				local is_made = shown ~= nil and not shown.shares
 				for _, one in ipairs(now.actions()) do
-					if not (is_made and texts.starts(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
+					if not (is_made and texts.starts_with(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
 				end
 				if is_made then
 					for _, one in ipairs(first.actions()) do
 						local run = one.run
-						if texts.starts(one.id, "as_") and not has[one.id] then
+						if texts.starts_with(one.id, "as_") and not has[one.id] then
 							has[one.id] = true
 							out[#out + 1] = { id = one.id, required_parameters = one.required_parameters, run = function(given, context)
 								local go = show
@@ -255,7 +255,7 @@ function M.new(inner, o)
 				shown = other
 				put(new)
 				local field = new.text and new.text()
-				if field then field:ask() end
+				if field then field:request_focus() end
 				noted:record_change("")
 				around.on_state_changed()
 			end

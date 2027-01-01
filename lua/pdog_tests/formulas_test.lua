@@ -2,7 +2,7 @@
 local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
-local display = require("draw.list")
+local display = require("draw.display_list")
 local fonts = require("text.fonts")
 local formulas = require("pages.formulas")
 local laid_out = require("pages.formulas.formula_layout")
@@ -12,7 +12,7 @@ local raster = require("draw.raster")
 local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local M = {}
 local eq = support.eq
@@ -52,9 +52,9 @@ local function written(node)
 	--: returns(String)
 	if node.discriminator == "text" then
 		local parent, text = node.parent, node.text
-		local cps = utf8.decode(text)
+		local cps = utf8.decode_lossy(text)
 		local only = #cps == 1 and cps[1]
-		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.char(letters.styled(only, "italic")) end
+		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.encode_code_point(letters.styled(only, "italic")) end
 		return escaped(text)
 	end
 	local out, names = { "<", node.name }, {}
@@ -69,14 +69,14 @@ end
 
 local function fonts_of(path)
 	local all = support.fonts()
-	local list = all.list({ assert((all.face(path))) })
+	local list = all.create_font_list({ assert((all.load_face(path))) })
 	return function() return list end
 end
 
 local function picture_of(laid, w, h, x, y)
 	--: is(laid, laid_out.Laid)
 	--: returns(raster.Surface, display.DisplayList)
-	local surface, list = raster.new(support.memory, w, h), display.new()
+	local surface, list = raster.create_surface(support.memory, w, h), display.new()
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	laid.draw(list, x, y, 0xFF000000)
 	return surface, list
@@ -134,10 +134,10 @@ function M.a_font_without_a_table_for_formulas()
 		local one = laid(source)
 		assert(one.w > 0 and one.ascent + one.descent > 0 and one.w < 1000 and one.ascent + one.descent < 1000, source)
 		local surface, list = picture_of(one, math.ceil(one.w) + 4, math.ceil(one.ascent + one.descent) + 4, 2, 2 + math.ceil(one.ascent))
-		raster.fill(surface, 0, 0, surface.w, surface.h, 0xFFFFFFFF)
-		list:replay(surface, 0, 0, 1, support.glyphs())
+		raster.fill_rectangle(surface, 0, 0, surface.width, surface.height, 0xFFFFFFFF)
+		list:draw_on_surface(surface, 0, 0, 1, support.glyphs())
 		local dark = 0
-		for i = 0, surface.stride * surface.h - 1 do if surface.px:get(i) % 256 < 128 then dark = dark + 1 end end
+		for i = 0, surface.stride * surface.height - 1 do if surface.pixels:get(i) % 256 < 128 then dark = dark + 1 end end
 		assert(dark > 0, "nothing is drawn of " .. source)
 	end
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")

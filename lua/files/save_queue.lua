@@ -91,7 +91,7 @@ return function(o)
 			return
 		end
 		local read, mine = telling.create_decoder(), nil --: is(mine, Optional(streams.Link))
-		mine = streams.link(stream, { on_data = function(data)
+		mine = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				lost = 0
 				answered(telling.decode_texts(message)[1] or "")

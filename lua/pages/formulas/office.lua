@@ -8,7 +8,7 @@ local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 --: local Element = trees.Element
---: local Tag = tags.Element
+--: local Tag = tags.SourceElement
 
 local M = {}
 
@@ -34,7 +34,7 @@ end
 local function part(reader, tag, name)
 	--: is(reader, Reader); is(tag, Tag); is(name, String)
 	--: returns(Element)
-	local child = tags.child(tag, name)
+	local child = tags.find_child_element(tag, name)
 	local nodes = child and reader.content(reader, child) or {}
 	local first = nodes[1]
 	return first and #nodes == 1 and first or around("mrow", {}, nodes)
@@ -44,10 +44,10 @@ end
 local function property(tag, group, name)
 	--: is(tag, Tag); is(group, String); is(name, String)
 	--: returns(Optional(String))
-	local properties = tags.child(tag, group)
-	local one = properties and tags.child(properties, name)
+	local properties = tags.find_child_element(tag, group)
+	local one = properties and tags.find_child_element(properties, name)
 	if not one then return nil end
-	return tags.attribute(one, "val") or ""
+	return tags.find_attribute_by_local_name(one, "val") or ""
 end
 local function is_on(tag, group, name)
 	--: is(tag, Tag); is(group, String); is(name, String)
@@ -64,7 +64,7 @@ local function run(reader, tag, out)
 	--: returns()
 	local parts = {}
 	--: is(parts, List(String))
-	for _, one in ipairs(tags.children(tag, "t")) do parts[#parts + 1] = tags.plain(reader.source, one, false) end
+	for _, one in ipairs(tags.list_child_elements(tag, "t")) do parts[#parts + 1] = tags.get_text_content(reader.source, one, false) end
 	local text = table.concat(parts)
 	if is_on(tag, "rPr", "nor") then
 		if text ~= "" then out[#out + 1] = token("mtext", (text:gsub("^ ", "\194\160"):gsub(" $", "\194\160")), {}) end
@@ -77,16 +77,16 @@ local function run(reader, tag, out)
 	local function finish()
 		if #word == 0 then return end
 		local all = table.concat(word)
-		out[#out + 1] = token(name, all, name == "mi" and variant == "normal" and #utf8.decode(all) == 1 and { mathvariant = "normal" } or {})
+		out[#out + 1] = token(name, all, name == "mi" and variant == "normal" and #utf8.decode_lossy(all) == 1 and { mathvariant = "normal" } or {})
 		word = {}
 	end
-	for _, cp in ipairs(utf8.decode(text)) do
-		local one = utf8.char(cp)
+	for _, cp in ipairs(utf8.decode_lossy(text)) do
+		local one = utf8.encode_code_point(cp)
 		if one == "-" then one = "−" end
 		local is_operator = operators.find_properties(one, "infix") or operators.find_properties(one, "prefix") or operators.find_properties(one, "postfix")
 		if one:find("^[%d.]$") and (one ~= "." or name == "mn" and #word > 0) then
 			if name ~= "mn" then finish() end
-			word[#word + 1], name = utf8.char(letters.styled(cp, variant or "")), "mn"
+			word[#word + 1], name = utf8.encode_code_point(letters.styled(cp, variant or "")), "mn"
 		elseif one:find("^%s$") or one == "\194\160" then finish()
 		elseif is_operator then
 			finish()
@@ -98,7 +98,7 @@ local function run(reader, tag, out)
 		else
 			-- Upright letters beside each other are a word, such as "sin".
 			if name ~= "mi" or variant ~= "normal" then finish() end
-			word[#word + 1], name = utf8.char(letters.styled(cp, variant or "")), "mi"
+			word[#word + 1], name = utf8.encode_code_point(letters.styled(cp, variant or "")), "mi"
 		end
 	end
 	finish()
@@ -139,7 +139,7 @@ function MAKERS.d(reader, tag)
 	local nodes = {}
 	--: is(nodes, List(Element))
 	if open ~= "" then nodes[1] = token("mo", open, { form = "prefix", stretchy = "true" }) end
-	for i, one in ipairs(tags.children(tag, "e")) do
+	for i, one in ipairs(tags.list_child_elements(tag, "e")) do
 		if i > 1 and between ~= "" then nodes[#nodes + 1] = token("mo", between, { form = "prefix", stretchy = "true" }) end
 		nodes[#nodes + 1] = around("mrow", {}, reader.content(reader, one))
 	end
@@ -170,10 +170,10 @@ end
 function MAKERS.m(reader, tag)
 	local rows = {}
 	--: is(rows, List(Element))
-	for r, line in ipairs(tags.children(tag, "mr")) do
+	for r, line in ipairs(tags.list_child_elements(tag, "mr")) do
 		local cells = {}
 		--: is(cells, List(Element))
-		for c, one in ipairs(tags.children(line, "e")) do cells[c] = around("mtd", {}, reader.content(reader, one)) end
+		for c, one in ipairs(tags.list_child_elements(line, "e")) do cells[c] = around("mtd", {}, reader.content(reader, one)) end
 		rows[r] = around("mtr", {}, cells)
 	end
 	return around("mtable", {}, rows)
@@ -181,7 +181,7 @@ end
 function MAKERS.eqArr(reader, tag)
 	local rows = {}
 	--: is(rows, List(Element))
-	for r, one in ipairs(tags.children(tag, "e")) do rows[r] = around("mtr", {}, { around("mtd", { style = "text-align: left; padding-left: 0; padding-right: 0" }, reader.content(reader, one)) }) end
+	for r, one in ipairs(tags.list_child_elements(tag, "e")) do rows[r] = around("mtr", {}, { around("mtd", { style = "text-align: left; padding-left: 0; padding-right: 0" }, reader.content(reader, one)) }) end
 	return around("mtable", { displaystyle = "true" }, rows)
 end
 function MAKERS.box(reader, tag) return part(reader, tag, "e") end
@@ -199,7 +199,7 @@ local function content(reader, tag)
 	--: returns(List(Element))
 	local out = {}
 	--: is(out, List(Element))
-	for _, node in ipairs(tag.nodes) do
+	for _, node in ipairs(tag.child_nodes) do
 		if node.discriminator == "element" then
 			local name, make = node.name, MAKERS[node.name]
 			if name == "r" and node.prefix ~= "w" then run(reader, node, out)
@@ -216,11 +216,11 @@ end
 function M.read(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, why = tags.read(source, false, false)
+	local root, why = tags.parse(source, "XML")
 	if not root then return nil, why end
 	local reader = { source = source, problem = nil, content = content }
 	--: is(reader, Reader)
-	local alone = tags.child(root, "oMathPara")
+	local alone = tags.find_child_element(root, "oMathPara")
 	local nodes = content(reader, alone or root)
 	local problem = reader.problem
 	if problem then return nil, problem end

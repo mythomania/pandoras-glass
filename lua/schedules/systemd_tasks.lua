@@ -44,7 +44,7 @@ local function times_of(output)
 			local is_new, is_utc = label:find("^Next elapse") or label:find("^Iteration"), label == "(in UTC)"
 			local year, month, day, hour, minute, second, zone = line:match("(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d):(%d%d%.?%d*) (%S+)")
 			if (is_new or is_utc) and year and month and day and hour and minute and second then
-				local at = http.days(tonumber(year) or 1970, tonumber(month) or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
+				local at = http.unix_day_from_date(tonumber(year) or 1970, tonumber(month) or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
 				if is_utc or zone == "UTC" then all[#all + 1] = at end
 			end
 		end

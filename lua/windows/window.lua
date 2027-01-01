@@ -12,7 +12,7 @@ local placed = require("window.saved_position")
 local places = require("window.window_role")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 local texts_of = require("windows.buffer_strings")
 local selections = require("window.data_exchange")
@@ -297,6 +297,13 @@ function Window:get_available_size()
 	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
 	if not screen then return nil, nil end
 	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
+end
+
+-- Popups are fitted to one monitor here.
+function Window:get_available_popup_size(_)
+	--: is(_, Boolean)
+	--: returns(Optional(Number), Optional(Number))
+	return self:get_available_size()
 end
 
 -- Windows shows the desktop of a window that comes to the front.
@@ -838,7 +845,7 @@ function Window:can_draw_frame()
 end
 
 function Window:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	local pane = self.pane
 	if not pane then return end

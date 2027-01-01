@@ -32,38 +32,35 @@ From the user: "interpolation should be relatively cheap right? what about chang
 **Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
 
 ```lua
--- draw/resampling.lua: nearest, linear, bicubic, lanczos
---: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
---   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
---: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
---   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
-{ discriminator = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
-{ discriminator = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+-- draw/resampling.lua: linear, bicubic
+--: Kernel = { support_radius = Number, weight = Function({ Number, Number }, { Number }) }
+--   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. support_radius: beyond this it's 0
+--: Scaling = { enlarging_kernel = Kernel, shrinking_kernel = Kernel, scaling_while_resizing = Optional(Scaling), source_oversampling_log2 = Number }
+--   scaling_while_resizing: what stands in while its size or angle changes, or nil for the same. source_oversampling_log2: how many steps larger than needed to shrink from
+{ discriminator = "image", image = image, x = 0, y = 0, width = 300, height = 200, scaling = resampling.bicubic }
+{ discriminator = "image_pyramid", image_pyramid = image_pyramid, displayed_frame_number = 0, x = 0, y = 0, width = 4000, height = 3000, scaling = resampling.bicubic }  -- tiles (media.md)
 ```
 
 A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
 
-A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, nearest with edges that stay even at any size, can be added like this too.
+A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, the nearest pixel with edges that stay even at any size, can be added like this too.
 Shrinking stretches the kernel by as much as the picture gets smaller. If the weights can be negative, the result is cut to what a color can be.
 
 | | Reach | Pixels read for one, enlarged | While it's zoomed or turned | Shrinks from |
 |---|---|---|---|---|
-| nearest | 0.5 | 1 | **itself**, or it would blur on every movement | the next larger step |
 | bilinear, and the mean of the area for shrinking (as today) | 1 | 4 | itself | the next larger step |
 | bicubic | 2 | 16 | bilinear | one step larger than that |
-| Lanczos | 3 | 36 | bilinear | one step larger than that |
 
-- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
-  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
-  pixel of the step, not of the original, as that would need all of a huge picture.
+- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic is chosen for fine detail, and the mean has weakened that:
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `source_oversampling_log2` is 1 for it. Up to 16 pixels go into one in each direction then, and the card reads all 256 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it.
 - **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
 - **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.
   At rest it keeps squares of 128 pixels, 64 MB of them, so scrolling by whole pixels only needs the new ones.
-- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
+- **At rest, the dear ones don't hold up typing.** On the card, 16 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
   between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
 - **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
   their last pixel, too.
-- **In which light:** in the values as they're stored, for all of them. That's what `gradients_and_images.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
+- **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
   distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
 
 ### Who does what
@@ -83,7 +80,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
 ### A scene
 
 A scene is plain data, a tree of: shapes, text, pictures, another program's window, and groups. Everything can have a
-place, a transform, a clip, and an effect. `draw/list.lua` is already nearly this for the first three.
+place, a transform, a clip, and an effect. `draw/display_list.lua` is already nearly this for the first three.
 
 It's data and not calls, for four reasons: it can be sent to another process; the display can draw it again without
 the program; the CPU and the GPU draw from the same thing; and the display can keep the scenes of the last few frames,
@@ -142,23 +139,23 @@ I tried one effect only, and only operations that everyone rounds nearly alike. 
 
 ### What the window draws today
 
-A look (`web.md`, "Looks") can say many things. In `draw/list.lua` all of them come from two operations, which came to the
+A look (`web.md`, "Looks") can say many things. In `draw/display_list.lua` all of them come from two operations, which came to the
 existing ones (fill, round rectangle, stroke, text, image) without changing those by a pixel.
 
 | Operation | What it is |
 |---|---|
 | **`list:shape(shape, paint)`** | how much of each pixel a shape covers, times the color there |
-| **`list:group(list, as)`** | another list as a whole: moved, turned, scaled, skewed (`map`); cut to a shape (`cut`); let through (`solid`); mixed with what is behind it (`blend`) |
+| **`list:group(list, options)`** | another list as a whole: moved, turned, scaled, skewed (`transform`); cut to a shape (`clip_shape`); let through (`opacity`); mixed with what is behind it (`blend_mode`) |
 
 - **A shape** (`draw/shape.lua`) is a box with corners, or an outline of lines and curves (`path`). It may be only its `border`, may be blurred
   (`blur`), and may have a `hole`, another shape.
-- **A paint** (`draw/gradients_and_images.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
+- **A paint** (`draw/paint.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
 
 | A look says | It's drawn as |
 |---|---|
 | layers behind and in front | shapes, one after the other |
 | border, ring around the focus | a shape with `border`, or with the box as its `hole` |
-| shadow | the box, moved, larger by the spread (`list.inset`) and blurred; its hole is the box itself |
+| shadow | the box, moved, larger by the spread (`shapes.inset_box`) and blurred; its hole is the box itself |
 | shadow inside | the box, whose hole is the blurred one |
 | picture that fills | a paint whose box is larger than the shape |
 | how solid, turned, scaled, blended, cut to a shape, round corners that cut the content | a group |
@@ -559,7 +556,7 @@ one wait. The rest follows from the protocol:
 - **The rectangle has to lie inside the parent, and not be empty**, else the connection ends. GTK cuts it, and so does the
   window, against the size the compositor last saw. What lies outside altogether becomes the nearest pixel inside.
 - **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
-  decides itself. That's what `away` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
+  decides itself. That's what `on_outside_press` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
   latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
 - **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
   closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
@@ -597,7 +594,7 @@ so that it is behind whatever the window is behind. The popup is the same object
 - **Only without a grab and without a margin:** menus stay popups, as only a popup can have a grab.
 - **The window fits them to the screen**, as no compositor does that for parts of a window: it asks the desktop where the window is
   (`around` of the placer), and applies the place's flips and slides itself, to the room that panels leave. It asks when the window is
-  shown and after the events that a move causes, and once a second while one of them isn't where its place asks.
+  shown, after the events that a move causes and several times after each, and once a second as long as there is one.
   Whether the window floats is the desktop's answer, too; until the first one, and after a change, what is open is closed and comes again
   in the other kind.
 - **The window says its extent** (`xdg_surface.set_window_geometry`), else sway takes the parts for the window and resizes it to them.
@@ -605,6 +602,34 @@ so that it is behind whatever the window is behind. The popup is the same object
   windows are (untried anywhere but sway).
 
 **Tried** in a hidden sway 1.12 and Hyprland 0.57.2 (program.md, "Controls next to the thing").
+
+### Across several monitors
+
+**If a window lies on several monitors, its bars go across the border as it does,** and stop only where no monitor that it lies on continues.
+
+- **Compositors can't do this.** xdg-shell leaves it to them what a popup is fitted to, and each takes one monitor: Hyprland 0.57.2 the one with the window's top left corner, without
+  what panels reserve and 4 pixels less on each side (`CPopup::reposition`, `CXDGPositionerRules::getPosition`), sway 1.12 the one of the window's workspace
+  (`popup_unconstrain`), KWin 6.3 the one that the window belongs to, Mutter 48 the one of the anchor rectangle. But they only move what may be moved: without `constraint_adjustment`, a
+  popup is where its positioner says, also on another monitor.
+- **So the window fits its popups itself** (`fitted_to_monitors` in `wayland/popup.lua`): it asks the desktop where it is, and sends a position without
+  adjustments. On a single monitor it only does so for what can span monitors; the compositor fits the rest, as it knows best where the window is at the moment. Parts of the window (above) follow the same rules.
+- **Bars, and the marking menu,** may lie across monitors (`can_span_monitors`). Bars belong along the window; the marking menu's entries are in directions from the
+  pointer, so it has to stay there. They go where all of them can be seen: at a step between monitors of different heights, a row that crosses it keeps to the
+  lower edge, and at a gap, a row goes on beyond it, as each control is a popup of its own. A row is pulled in as a whole at an outer edge.
+- **Tips, menus, panels and previews** stay on one monitor, that of their anchor: the button, the pointer or the caret. They are read as a whole, and nothing is lost by moving them a little.
+- **Bars can be as wide as these monitors together** (`get_available_popup_size`), as a row of buttons is as wide as its window.
+- **Which monitors:** sway, KWin and Mutter tell a surface of all that it's on, so the window only asks for its position if there are several. Hyprland tells it only of the one it
+  belongs to, and places popups again neither when a window moves nor when its animation ends, so there it always asks. While the window moves, or may, it asks every 120 ms; otherwise once a second as long as a popup is open.
+- **A control returns when there is space for it** (`predict_line` in `ui/adjacent_controls.lua`): at an edge, one that would cover others starts a new line or goes to the other side of the row between it and the
+  window. That is decided again from where it would be now (`predict_position`), not kept from before. Where only the desktop can tell (one that doesn't report positions, and KDE and GNOME with the window on
+  one monitor), it's only tried again when the row in between moves, so there a control can stay in the other line until the controls are hidden.
+- **A window that is only near a border** isn't on the other monitor, so its bars stay on its own.
+- **Not possible** where the desktop doesn't report the positions of windows (GNOME without the extension, other compositors): there, one monitor counts as before. Tiled windows
+  don't lie across monitors. On Windows, popups are fitted to one monitor.
+- **The scale** of a popup is what the compositor says for it; the other monitor shows it enlarged or reduced, as with the window.
+
+**Tried** in a hidden sway 1.12, as itself and with a stand-in for Hyprland's sockets: monitors side by side, above each other, three in a row, with a step, a gap and different scales,
+and a window that is moved across a border. What Hyprland, KWin and Mutter do is only known from their source.
 
 ### Pinned to the screen
 
@@ -808,19 +833,19 @@ window", "also what about momentum :0", and "i prefer transparent background". T
 
 | Today | What it has in it | Instead |
 |---|---|---|
-| `list:replay(surface, …, glyphs)`; `draw/list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/cpu_painter.lua` and `draw/gpu_painter.lua` draw it |
+| `list:replay(surface, …, glyphs)`; `draw/display_list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/cpu_painter.lua` and `draw/gpu_painter.lua` draw it |
 | `window:buffer()` gives pixels, `present(rects)` shows them; popups and `UI:draw(surface)` the same | the processor | `window:show(list, changed)` |
 | `window:picture()`, and an icon's `draw(surface)` for dragging | pixels in our memory | a small picture of something is its list, in a group that makes it smaller |
 | `list:image`: one of its pixels for one of the screen | the screen | a picture lies in a box. If that's exactly as large as the picture, its pixels stay as they are |
 | a group copies all entries of the list in it | work that grows with all there is | a list that was shown or is in a group can't be changed any more, so a group only refers to it |
-| a group that is only moved isn't fitted to whole pixels, so `ui/offset_drawing.lua` writes the entire list anew | the same | a group can have an origin (`at`) that keeps the fitting |
+| a group that is only moved isn't fitted to whole pixels, so `ui/offset_drawing.lua` writes the entire list anew | the same | a group can have an origin (`translation_x`, `translation_y`) that keeps the fitting |
 
 **What moves** is a group with a `movable`:
 
 ```lua
-local movable = movables.new()                  -- draw/movable_group.lua
+local movable = movable_groups.new()            -- draw/movable_group.lua
 outer:group(inner, { movable = movable })
-movable:put(map, true)                          -- six numbers, and whether it goes on moving
+movable:set_affine(affine, true)                -- six numbers, and whether it goes on moving
 ```
 
 It's data as well: a name in the list and six numbers beside it, so a page could do the same with a CSS transform. Which map there is at which time, also for momentum, is up to the UI (`ui.md`, section 8).
@@ -846,8 +871,8 @@ What `ui/element_tree.lua` does for each frame isn't covered by this: it walks t
 |---|---|
 | boxes with corners, borders, holes | from a formula in the box's own coordinates, so they're sharp at any size and angle, also while moving |
 | shadows | the Gaussian over a box; along round corners as a sum of a few steps |
-| gradients | with the table of colors that `gradients_and_images.lua` makes |
-| pictures | on the card once, read as `gradients_and_images.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
+| gradients | with the table of colors that `paint.lua` makes |
+| pictures | on the card once, read as `paint.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
 | **letters** | the masks of `text/glyphs.lua`, together in large pictures. The card finds which quarter of a pixel a letter falls on, so a text is written down only once |
 | other outlines, strokes | masks from `draw/shape_coverage.lua` and `raster.lua`, only along the edge. What is wholly covered is a rectangle |
 | emoji | pictures, as today |
@@ -954,7 +979,7 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 | File | |
 |---|---|
-| `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
+| `lua/draw/display_list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
 | `lua/draw/painter.lua` | what a painter has to do; `cpu_painter.lua` and `gpu_painter.lua` do it |
 | `lua/draw/resampled_image.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
 | `lua/linux/gpu_process.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
@@ -1034,9 +1059,9 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
+**Films are sent as the decoder returns them** (`draw/video_frame_planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
 
-- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`Cards:prepare`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
+- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`GpuPainter:prepare_next_video_frame`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:find_likely_next_frame()`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
 - **A picture that is drawn at its own size is copied** (`Target:copied`): if it's opaque, at whole pixels, and in a box with square corners. Only the strips around it are cleared. Clearing everything and blending the picture over it took 4.9 ms.
 - **The shader has a short way for up to 4 samples** (`few` in `data/shaders/planes.frag`), which averages both color planes at once. The conversion takes 9.5 ms instead of 11.6. Planes with both colors in one still go the longer way.
 
@@ -1158,8 +1183,8 @@ On all other desktops, `lens.window_lens` shows it inside of one window.
 
 The kinds are a magnifier, a fisheye, glass with a rounded edge, and a black hole that bends light around it. Only the magnifier is meant for reading, so clicks hit what it shows. Clicks go straight through the others, as if they weren't there; that's the `clicks` of the kind.
 
-A magnifier is a group with a map. The others distort, for which a list has `bend`. `draw.distortion` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.bent`, the card in `bent` of `item.frag`.
+A magnifier is a group with a map. The others distort, for which a list has `distorted_group`. `draw.distortion` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.draw_distorted_level`, the card in `bent` of `item.frag`.
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
-A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.
+`prefers_reduced_motion` (`UserPreferences` in `ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_reduced_motion`). Lenses only move when they're dragged, so it changes nothing for them.

@@ -126,7 +126,7 @@ function M.new(browser, types, sound, from)
 		return look and look() or nil
 	end, sounds = function() return heard ~= nil end, on_values_changed = function() is_stale = true end })
 	local function draw()
-		clock:run(browser.performance.now())
+		clock:run_due_timers(browser.performance.now())
 		local kind, values = display().visualization_type, moving.values()
 		local node = is_stale and browser.document.querySelector("." .. M.LEVELS) or nil
 		if node then node.style.setProperty("--levels", M.shape(kind, values)) end
@@ -183,9 +183,9 @@ function M.new(browser, types, sound, from)
 		audio.volume, audio.playbackRate = wanted.volume * sound.master(), wanted.speed
 		local look = look_of(audio)
 		-- measured: the computer's waveform of the file, once it has all of it. wave: what the timeline draws of it, for a file of wave_length seconds.
-		local measured, wave, wave_length, is_closed = nil, nil, 0, false --: is(measured, Optional(waveforms.Waveform)); is(wave, Optional(toolbars.Wave)); is(wave_length, Number)
+		local measured, wave, wave_length, is_closed = nil, nil, 0, false --: is(measured, Optional(waveforms.Waveform)); is(wave, Optional(toolbars.Waveform)); is(wave_length, Number)
 		from.waveforms(function(there)
-			there.read(from.file_of(part), function(found)
+			there.read_waveform(from.file_of(part), function(found)
 				if found.discriminator ~= "done" or is_closed then return end
 				measured = found.value
 				hear()
@@ -232,7 +232,7 @@ function M.new(browser, types, sound, from)
 		end, problem = function() return trouble end, read_audio_analysis = look, peaks = function()
 			local seconds, known = audio.duration, measured
 			if not known or not (seconds > 0 and seconds < math.huge) then return nil end
-			if not wave or wave_length ~= seconds then wave, wave_length = { pairs = "", count = 0, share = known.seconds / seconds, columns = known.levels }, seconds end
+			if not wave or wave_length ~= seconds then wave, wave_length = { sample_pairs = "", pair_count = 0, known_fraction = known.duration_seconds / seconds, samples = known.sample_ranges }, seconds end
 			return wave
 		end } --: is(voice, playing_here.Voice)
 		told(voice, "")

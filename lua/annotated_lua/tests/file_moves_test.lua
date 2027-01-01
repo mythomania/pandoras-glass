@@ -1,7 +1,7 @@
 -- file_moves_test.lua: what file_moves.lua moves, rewrites and refuses, with files in memory.
 local outside = ...
 local new_file_moves = require("annotated_lua.file_moves")
-local repository = { provided = require("annotated_lua.luajit"), annotation_names = {}, unrestricted_files = {}, module_roots = { { "lua/a_tests/", "lua/", "lua/a_tests/" }, { "lua/", "lua/" } } }
+local repository = { provided = require("annotated_lua.luajit"), annotation_names = {}, unrestricted_files = { ["lua/start.lua"] = true }, module_roots = { { "lua/a_tests/", "lua/", "lua/a_tests/" }, { "lua/", "lua/" } } }
 local tests, failures = 0, 0
 
 local function expect(name, list, sources, expected)
@@ -31,6 +31,9 @@ end
 expect("require, in code and in annotations", "lua/x/old.lua lua/y/new.lua", {
 	["lua/x/old.lua"] = "return {}\n", ["lua/user.lua"] = "local x = require(\"x.old\")\n--: local A = require(\"x.old\").A\nreturn x\n",
 }, { ["lua/y/new.lua"] = "return {}\n", ["lua/user.lua"] = "local x = require(\"y.new\")\n--: local A = require(\"y.new\").A\nreturn x\n" })
+expect("a file outside that loads another with dofile", "lua/x/old.lua lua/x/new.lua", {
+	["lua/x/old.lua"] = "return {}\n", ["lua/main.lua"] = "return {}\n", ["lua/start.lua"] = "local root = ...\ndofile(root .. \"/lua/main.lua\")\n",
+}, { ["lua/x/new.lua"] = "return {}\n", ["lua/main.lua"] = "return {}\n", ["lua/start.lua"] = "local root = ...\ndofile(root .. \"/lua/main.lua\")\n" })
 expect("a module without a folder", "lua/old.lua lua/new.lua", {
 	["lua/old.lua"] = "return {}\n", ["lua/user.lua"] = "local old = require('old')\nreturn old.old, \"old\"\n",
 }, { ["lua/new.lua"] = "return {}\n", ["lua/user.lua"] = "local old = require('new')\nreturn old.old, \"old\"\n" })
@@ -49,6 +52,9 @@ expect("module names in comments and documents", "lua/x/old.lua lua/x/new.lua", 
 expect("a path in lua/ without its ending, in a string", "lua/x/old.lua lua/x/new.lua", {
 	["lua/x/old.lua"] = "return {}\n", ["lua/user.lua"] = "return { [\"x/old\"] = 1, [\"x/older\"] = 2 }\n",
 }, { ["lua/x/new.lua"] = "return {}\n", ["lua/user.lua"] = "return { [\"x/new\"] = 1, [\"x/older\"] = 2 }\n" })
+expect("a file that dofile runs", "lua/x/old.lua lua/x/new.lua", {
+	["lua/x/old.lua"] = "return {}\n", ["lua/x/other.lua"] = "return {}\n", ["lua/start.lua"] = "local ROOT = ...\ndofile(ROOT .. \"/lua/x/other.lua\")\nreturn dofile(ROOT .. \"/lua/x/old.lua\")\n",
+}, { ["lua/x/new.lua"] = "return {}\n", ["lua/x/other.lua"] = "return {}\n", ["lua/start.lua"] = "local ROOT = ...\ndofile(ROOT .. \"/lua/x/other.lua\")\nreturn dofile(ROOT .. \"/lua/x/new.lua\")\n" })
 expect("a folder, with files that aren't Lua, and its name", "lua/x/ lua/y/", {
 	["lua/x/a.lua"] = "return {}\n", ["lua/x/deep/b.lua"] = "return require(\"x.a\")\n", ["lua/x/c.txt"] = "lua/x/ and lua/x/deep/\n",
 }, { ["lua/y/a.lua"] = "return {}\n", ["lua/y/deep/b.lua"] = "return require(\"y.a\")\n", ["lua/y/c.txt"] = "lua/y/ and lua/y/deep/\n" })

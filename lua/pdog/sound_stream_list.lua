@@ -63,7 +63,7 @@ local function others_of(graph)
 	--: returns(sound_connections.Graph)
 	local out, has = { things = {}, lines = {}, remembered = {} }, {} --: is(out, sound_connections.Graph); is(has, Set(String))
 	for _, one in ipairs(graph.things) do
-		if one.kind ~= "made here" then out.things[#out.things + 1], has[one.key] = one, true end
+		if one.kind ~= "internal" then out.things[#out.things + 1], has[one.key] = one, true end
 	end
 	for _, line in ipairs(graph.lines) do if has[line.from] and has[line.to] then out.lines[#out.lines + 1] = line end end
 	return out
@@ -265,7 +265,7 @@ function M.listing(options)
 		followers[#followers + 1] = follower
 		follower.on_started({ can_have_missed_events = false })
 		if not following then
-			following = views.follow({ on_started = function(gap)
+			following = views.subscribe_to_changes({ on_started = function(gap)
 				if not gap.can_have_missed_events then return end
 				for _, one in ipairs({ unpack(followers) }) do
 					one.on_interrupted("the sound server was away")

@@ -1,14 +1,4 @@
--- Reading numbers and texts from the bytes of a file. Places are counted from 1, as in Lua's strings.
---
---   number(s, at, size, is_little) -> a whole number without a sign. Raises an error if the bytes aren't all there
---   part(s, at, count) -> so many bytes, or an error as above
---   write(value, size, is_little) -> the bytes of a number
---   text(s) -> UTF-8: s itself if it's valid, otherwise s read as Latin-1
---   utf16(s, is_little) -> UTF-8. A byte order mark takes precedence
---   patched(s, patches) -> s with these parts replaced by others of the same length. Where patches overlap, it's undefined which one wins
---   has_data(text) -> whether it contains encoded data, such as a picture in Base64: more than 1000 characters of these alphabets in a row, ignoring line breaks
---   without_data(text) -> the text without such parts
---   inflater(memory) -> inflate(data, most) -> decompressed zlib or gzip data. Raises an error if that is damaged or longer than `most` bytes
+-- Reads and writes the numbers and texts of binary file formats. Positions are counted from 1, as in Lua strings.
 local create_inflate = require("inflate")
 local json = require("web.json")
 local memories = require("bind.memory")
@@ -16,124 +6,138 @@ local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Patch = { at = Number, bytes = String }
+--: BytePatch = { start_position = Number, replacement_bytes = String }
 --: Inflate = Function({ String, Number }, { String })
 
-local CUT_OFF = "the data is truncated"
+local TRUNCATED_DATA_ERROR = "the data is truncated"
 
-function M.number(s, at, size, is_little)
-	--: is(s, String); is(at, Number); is(size, Number); is(is_little, Boolean)
+-- read_unsigned_integer(s, position, byte_count, is_little_endian): Returns an unsigned integer. Raises an error if not all of its bytes
+-- exist.
+function M.read_unsigned_integer(s, position, byte_count, is_little_endian)
+	--: is(s, String); is(position, Number); is(byte_count, Number); is(is_little_endian, Boolean)
 	--: returns(Number)
-	if at < 1 or at + size - 1 > #s then error(CUT_OFF, 0) end
+	if position < 1 or position + byte_count - 1 > #s then error(TRUNCATED_DATA_ERROR, 0) end
 	local value = 0
-	for i = 0, size - 1 do value = value * 256 + (s:byte(is_little and at + size - 1 - i or at + i) or 0) end
+	for i = 0, byte_count - 1 do value = value * 256 + (s:byte(is_little_endian and position + byte_count - 1 - i or position + i) or 0) end
 	return value
 end
 
-function M.read_byte_range(s, at, count)
-	--: is(s, String); is(at, Number); is(count, Number)
+-- read_byte_range(s, position, count): Returns `count` bytes. Raises an error if not all of them exist.
+function M.read_byte_range(s, position, count)
+	--: is(s, String); is(position, Number); is(count, Number)
 	--: returns(String)
-	if at < 1 or count < 0 or at + count - 1 > #s then error(CUT_OFF, 0) end
-	return s:sub(at, at + count - 1)
+	if position < 1 or count < 0 or position + count - 1 > #s then error(TRUNCATED_DATA_ERROR, 0) end
+	return s:sub(position, position + count - 1)
 end
 
-function M.write(value, size, is_little)
-	--: is(value, Number); is(size, Number); is(is_little, Boolean)
+-- bytes_from_unsigned_integer(value, byte_count, is_little_endian): Returns the bytes of an unsigned integer.
+function M.bytes_from_unsigned_integer(value, byte_count, is_little_endian)
+	--: is(value, Number); is(byte_count, Number); is(is_little_endian, Boolean)
 	--: returns(String)
-	local out = ""
-	for _ = 1, size do
-		local one = string.char(value % 256)
-		out = is_little and out .. one or one .. out
+	local encoded = ""
+	for _ = 1, byte_count do
+		local byte = string.char(value % 256)
+		encoded = is_little_endian and encoded .. byte or byte .. encoded
 		value = math.floor(value / 256)
 	end
-	return out
+	return encoded
 end
 
-function M.text(s)
+-- utf8_from_utf8_or_latin1(s): Returns `s` if it's valid UTF-8. Otherwise decodes it as Latin-1.
+function M.utf8_from_utf8_or_latin1(s)
 	--: is(s, String)
 	--: returns(String)
 	if json.is_utf8(s) then return s end
-	return (s:gsub("[\128-\255]", function(one)
-		--: is(one, String)
-		return utf8.char(one:byte() or 0)
+	return (s:gsub("[\128-\255]", function(byte)
+		--: is(byte, String)
+		return utf8.encode_code_point(byte:byte() or 0)
 	end))
 end
 
-function M.utf16(s, is_little)
-	--: is(s, String); is(is_little, Boolean)
+-- utf8_from_utf16(s, is_little_endian): Converts UTF-16 to UTF-8. A byte order mark takes precedence over is_little_endian.
+function M.utf8_from_utf16(s, is_little_endian)
+	--: is(s, String); is(is_little_endian, Boolean)
 	--: returns(String)
-	local first, out, at = s:sub(1, 2), {}, 1 --: is(out, List(String))
-	if first == "\255\254" or first == "\254\255" then is_little, at = first == "\255\254", 3 end
-	while at + 1 <= #s do
-		local unit = M.number(s, at, 2, is_little)
-		at = at + 2
-		if unit >= 0xD800 and unit < 0xDC00 and at + 1 <= #s then
-			local low = M.number(s, at, 2, is_little)
+	local first_two_bytes, parts, position = s:sub(1, 2), {}, 1 --: is(parts, List(String))
+	if first_two_bytes == "\255\254" or first_two_bytes == "\254\255" then is_little_endian, position = first_two_bytes == "\255\254", 3 end
+	while position + 1 <= #s do
+		local unit = M.read_unsigned_integer(s, position, 2, is_little_endian)
+		position = position + 2
+		if unit >= 0xD800 and unit < 0xDC00 and position + 1 <= #s then
+			local low = M.read_unsigned_integer(s, position, 2, is_little_endian)
 			if low >= 0xDC00 and low < 0xE000 then
 				unit = 0x10000 + (unit - 0xD800) * 1024 + low - 0xDC00
-				at = at + 2
+				position = position + 2
 			end
 		end
-		out[#out + 1] = utf8.char(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
+		parts[#parts + 1] = utf8.encode_code_point(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
-function M.patched(s, patches)
-	--: is(s, String); is(patches, List(Patch))
+-- apply_patches(s, patches): Returns `s` with each range of bytes replaced by others of the same length. If patches overlap, it's undefined
+-- which one wins.
+function M.apply_patches(s, patches)
+	--: is(s, String); is(patches, List(BytePatch))
 	--: returns(String)
-	local sorted, out, at = {}, {}, 1 --: is(sorted, List(Patch)); is(out, List(String))
-	for i, one in ipairs(patches) do sorted[i] = one end
-	table.sort(sorted, function(a, b) return a.at < b.at end)
-	for _, one in ipairs(sorted) do
-		if one.at < 1 or one.at + #one.bytes - 1 > #s then error(CUT_OFF, 0) end
-		local bytes = one.bytes
-		if one.at < at then bytes = bytes:sub(at - one.at + 1) else
-			out[#out + 1] = s:sub(at, one.at - 1)
-			at = one.at
+	local sorted, parts, position = {}, {}, 1 --: is(sorted, List(BytePatch)); is(parts, List(String))
+	for i, patch in ipairs(patches) do sorted[i] = patch end
+	table.sort(sorted, function(a, b) return a.start_position < b.start_position end)
+	for _, patch in ipairs(sorted) do
+		if patch.start_position < 1 or patch.start_position + #patch.replacement_bytes - 1 > #s then error(TRUNCATED_DATA_ERROR, 0) end
+		local bytes = patch.replacement_bytes
+		if patch.start_position < position then bytes = bytes:sub(position - patch.start_position + 1) else
+			parts[#parts + 1] = s:sub(position, patch.start_position - 1)
+			position = patch.start_position
 		end
-		out[#out + 1] = bytes
-		at = at + #bytes
+		parts[#parts + 1] = bytes
+		position = position + #bytes
 	end
-	out[#out + 1] = s:sub(at)
-	return table.concat(out)
+	parts[#parts + 1] = s:sub(position)
+	return table.concat(parts)
 end
 
 -- The pattern matches Base64, base64url and hexadecimal, with line breaks and "/" optionally escaped as in JSON.
-local LONG = 1000
+local MAX_PLAIN_RUN_LENGTH = 1000
 
-function M.without_data(text)
+-- remove_encoded_data(text): Returns the text without encoded data, such as an image in Base64.
+-- Encoded data is a run of more than 1000 characters of Base64, base64url or hexadecimal digits. Line breaks and "/" can be escaped as in
+-- JSON.
+function M.remove_encoded_data(text)
 	--: is(text, String)
 	--: returns(String)
-	if #text <= LONG then return text end
+	if #text <= MAX_PLAIN_RUN_LENGTH then return text end
 	return (text:gsub("[%w+/=_%-\\\r\n]+", function(run)
 		--: is(run, String)
-		if #run <= LONG or #run:gsub("[\\\r\n]", "") <= LONG then return run end
+		if #run <= MAX_PLAIN_RUN_LENGTH or #run:gsub("[\\\r\n]", "") <= MAX_PLAIN_RUN_LENGTH then return run end
 		-- A backslash at the end escapes the next character.
 		return run:match("\\+$") or ""
 	end))
 end
-function M.has_data(text)
+-- has_encoded_data(text): Returns whether the text contains encoded data as remove_encoded_data defines it.
+function M.has_encoded_data(text)
 	--: is(text, String)
 	--: returns(Boolean)
-	return M.without_data(text) ~= text
+	return M.remove_encoded_data(text) ~= text
 end
 
-function M.inflater(memory)
+-- create_inflate_function(memory): Returns inflate(data, max_byte_count), which decompresses zlib and gzip data.
+-- inflate raises an error if the data is damaged, or longer than max_byte_count when decompressed.
+function M.create_inflate_function(memory)
 	--: is(memory, memories.Memory)
 	--: returns(Inflate)
-	local new = create_inflate(memory).create_decoder
-	local function inflate(data, most)
-		--: is(data, String); is(most, Number)
-		local decoder, out, size = new(), {}, 0 --: is(out, List(String))
-		local ok, why = decoder:push(data, function(part)
+	local create_decoder = create_inflate(memory).create_decoder
+	local function inflate(data, max_byte_count)
+		--: is(data, String); is(max_byte_count, Number)
+		local decoder, parts, size = create_decoder(), {}, 0 --: is(parts, List(String))
+		local ok, error_message = decoder:push(data, function(part)
 			size = size + #part
-			if size > most then error("it's larger than " .. math.floor(most / 2 ^ 20) .. " MiB after decompression", 0) end
-			out[#out + 1] = part
+			if size > max_byte_count then error("it's larger than " .. math.floor(max_byte_count / 2 ^ 20) .. " MiB after decompression", 0) end
+			parts[#parts + 1] = part
 		end)
-		if ok then ok, why = decoder:finish() end
-		if not ok then error(why or "it can't be decompressed", 0) end
-		return table.concat(out)
+		if ok then ok, error_message = decoder:finish() end
+		if not ok then error(error_message or "it can't be decompressed", 0) end
+		return table.concat(parts)
 	end
 	--: is(inflate, Inflate)
 	return inflate

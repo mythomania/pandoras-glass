@@ -1,276 +1,276 @@
--- XML (1.0, with Namespaces) from strangers, and to them. What a document type could add, such as entities of its own, is refused,
--- as it can grow without a limit or lead to other files.
---
---   xml.read(text) -> an Element, or nil and why not
---   xml.write(element) -> text. Namespaces get prefixes of its own
---   xml.child(element, name, space) -> its first element of that name, or nil; space: nil for any
---   xml.children(element, name, space) -> all of them; name: nil for any
---   xml.text(element) -> all text in it, at any depth
---   Element: { name, space, attributes, nodes }: name without its prefix; space: its namespace, or ""; attributes: by name, one with
---     a namespace as "{namespace}name"; nodes: a list of Nodes, { discriminator = "text", text } and { discriminator = "element", element }
+-- Reads and writes XML 1.0 with namespaces. Documents can come from untrusted sources: Document types with declarations are rejected,
+-- because their entities can expand without limit or refer to other files.
 local json = require("web.json")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Text = { discriminator = "text", text = String }
---: Inner = { discriminator = "element", element = Element }
---: Node = OneOf(Text, Inner)
---: Element = { name = String, space = String, attributes = Map(String, String), nodes = List(Node) }
---: Spaces = Map(String, String)
+--: XmlTextNode = { discriminator = "text", text = String }
+--: XmlElementNode = { discriminator = "element", element = XmlElement }
+--: XmlNode = OneOf(XmlTextNode, XmlElementNode)
+-- name: Without prefix. xml_namespace: The namespace, or "". attributes: By name, or by "{namespace}name" if the attribute has a namespace.
+--: XmlElement = { name = String, xml_namespace = String, attributes = Map(String, String), nodes = List(XmlNode) }
+--: NamespaceByPrefix = Map(String, String)
 
-local DEEPEST = 256
-local XML_SPACE = "http://www.w3.org/XML/1998/namespace"
-local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
---: is(ENTITIES, Map(String, String))
+local MAX_DEPTH = 256
+local XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace"
+local CHARACTER_BY_ENTITY = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
+--: is(CHARACTER_BY_ENTITY, Map(String, String))
 
-function M.element(name, space)
+function M.create_element(name, namespace)
 	--: is(name, String)
-	--: is(space, String)
-	--: returns(Element)
-	return { name = name, space = space, attributes = {}, nodes = {} }
+	--: is(namespace, String)
+	--: returns(XmlElement)
+	return { name = name, xml_namespace = namespace, attributes = {}, nodes = {} }
 end
 
-local WINDOWS = { [0x80] = 0x20AC, [0x82] = 0x201A, [0x84] = 0x201E, [0x85] = 0x2026, [0x91] = 0x2018, [0x92] = 0x2019, [0x93] = 0x201C, [0x94] = 0x201D, [0x95] = 0x2022, [0x96] = 0x2013, [0x97] = 0x2014, [0x99] = 0x2122 }
---: is(WINDOWS, Map(Number, Number))
+local WINDOWS_1252_CODE_POINTS = { [0x80] = 0x20AC, [0x82] = 0x201A, [0x84] = 0x201E, [0x85] = 0x2026, [0x91] = 0x2018, [0x92] = 0x2019, [0x93] = 0x201C, [0x94] = 0x201D, [0x95] = 0x2022, [0x96] = 0x2013, [0x97] = 0x2014, [0x99] = 0x2122 }
+--: is(WINDOWS_1252_CODE_POINTS, Map(Number, Number))
 
-local function plain(text)
+local function decode_references(text)
 	--: is(text, String)
 	--: returns(String)
 	if not text:find("&", 1, true) then return text end
 	return (text:gsub("&([^;]*);?", function(name)
 		--: is(name, String)
-		local digits = name:match("^#x(%x+)$")
-		local code = digits and tonumber(digits, 16) or tonumber(name:match("^#(%d+)$") or "")
-		if code then return code > 0 and code < 0x110000 and (code < 0xD800 or code > 0xDFFF) and utf8.char(code) or error("not a character: &" .. name .. ";", 0) end
-		return ENTITIES[name] or error("an unknown entity: &" .. name:sub(1, 20) .. ";", 0)
+		local hexadecimal_digits = name:match("^#x(%x+)$")
+		local code_point = hexadecimal_digits and tonumber(hexadecimal_digits, 16) or tonumber(name:match("^#(%d+)$") or "")
+		if code_point then return code_point > 0 and code_point < 0x110000 and (code_point < 0xD800 or code_point > 0xDFFF) and utf8.encode_code_point(code_point) or error("not a character: &" .. name .. ";", 0) end
+		return CHARACTER_BY_ENTITY[name] or error("an unknown entity: &" .. name:sub(1, 20) .. ";", 0)
 	end))
 end
 
-local function space_of(spaces, name, is_element)
-	--: is(spaces, Spaces)
+local function resolve_name(namespaces, name, is_element)
+	--: is(namespaces, NamespaceByPrefix)
 	--: is(name, String)
 	--: is(is_element, Boolean)
 	--: returns(String, String)
-	local prefix, own = name:match("^([^:]+):([^:]+)$")
-	if not prefix or not own then return name, is_element and spaces[""] or "" end
-	if prefix == "xml" then return own, XML_SPACE end
-	return own, spaces[prefix] or error("an unknown prefix: " .. prefix, 0)
+	local prefix, local_name = name:match("^([^:]+):([^:]+)$")
+	if not prefix or not local_name then return name, is_element and namespaces[""] or "" end
+	if prefix == "xml" then return local_name, XML_NAMESPACE end
+	return local_name, namespaces[prefix] or error("an unknown prefix: " .. prefix, 0)
 end
 
-local function read(text)
+local function parse_document(text)
 	--: is(text, String)
-	--: returns(Element)
+	--: returns(XmlElement)
 	text = text:gsub("^\239\187\191", ""):gsub("\r\n?", "\n")
 	if not json.is_utf8(text) then
 		if not text:sub(1, 200):lower():find("encoding=[\"']iso%-8859%-1") and not text:sub(1, 200):lower():find("encoding=[\"']windows%-1252") then error("not UTF-8", 0) end
-		-- Each byte is the character of that number, and from 128 to 159, where that has nothing to be seen, what Windows has there.
-		text = text:gsub("[\128-\255]", function(one)
-			--: is(one, String)
-			local code = one:byte() or 0
-			return utf8.char(WINDOWS[code] or code)
+		-- In ISO-8859-1, each byte is the character with that number. For 128 to 159, which are control characters there, Windows-1252
+		-- applies.
+		text = text:gsub("[\128-\255]", function(byte_text)
+			--: is(byte_text, String)
+			local code = byte_text:byte() or 0
+			return utf8.encode_code_point(WINDOWS_1252_CODE_POINTS[code] or code)
 		end)
 	end
-	local top = M.element("", "")
-	local open, all_spaces, names = { top }, { {} }, {}
-	--: is(open, List(Element)); is(all_spaces, List(Spaces)); is(names, List(String))
-	local at = 1
+	local document = M.create_element("", "")
+	local open_elements, namespace_stack, open_names = { document }, { {} }, {}
+	--: is(open_elements, List(XmlElement)); is(namespace_stack, List(NamespaceByPrefix)); is(open_names, List(String))
+	local position = 1
 	while true do
-		local parent, spaces = open[#open] or top, all_spaces[#all_spaces] or {}
-		local start = text:find("<", at, true)
-		local between = text:sub(at, (start or #text + 1) - 1)
-		if #open > 1 then
-			if between ~= "" then M.append_text(parent, plain(between)) end
+		local parent, namespaces = open_elements[#open_elements] or document, namespace_stack[#namespace_stack] or {}
+		local tag_start = text:find("<", position, true)
+		local between = text:sub(position, (tag_start or #text + 1) - 1)
+		if #open_elements > 1 then
+			if between ~= "" then M.append_text(parent, decode_references(between)) end
 		elseif between:find("%S") then error("text outside of the element", 0) end
-		if not start then break end
-		local follows = text:sub(start + 1, start + 1)
-		if follows == "?" then
-			local _, stop = text:find("?>", start, true)
-			at = (stop or error("no end of <?", 0)) + 1
-		elseif follows == "!" then
-			if text:sub(start, start + 3) == "<!--" then
-				local _, stop = text:find("-->", start + 4, true)
-				at = (stop or error("a comment without an end", 0)) + 1
-			elseif text:sub(start, start + 8) == "<![CDATA[" then
-				local stop, after = text:find("]]>", start + 9, true)
-				if not stop or not after then error("CDATA without an end", 0) end
-				M.append_text(parent, text:sub(start + 9, stop - 1))
-				at = after + 1
-			elseif text:find("^<!DOCTYPE", start) then
-				local stop = text:find("[%[>]", start)
-				if not stop or text:sub(stop, stop) == "[" then error("a document type with declarations", 0) end
-				at = stop + 1
-			else error("not XML: " .. text:sub(start, start + 20), 0) end
-		elseif follows == "/" then
-			local name, after = text:match("^</([^%s>]+)%s*>()", start)
-			if not name or not after or name ~= names[#names] then error("an end without its beginning: " .. text:sub(start, start + 30), 0) end
-			table.remove(open)
-			table.remove(all_spaces)
-			table.remove(names)
-			at = after
+		if not tag_start then break end
+		local tag_type = text:sub(tag_start + 1, tag_start + 1)
+		if tag_type == "?" then
+			local _, end_position = text:find("?>", tag_start, true)
+			position = (end_position or error("no end of <?", 0)) + 1
+		elseif tag_type == "!" then
+			if text:sub(tag_start, tag_start + 3) == "<!--" then
+				local _, end_position = text:find("-->", tag_start + 4, true)
+				position = (end_position or error("a comment without an end", 0)) + 1
+			elseif text:sub(tag_start, tag_start + 8) == "<![CDATA[" then
+				local section_end, after = text:find("]]>", tag_start + 9, true)
+				if not section_end or not after then error("CDATA without an end", 0) end
+				M.append_text(parent, text:sub(tag_start + 9, section_end - 1))
+				position = after + 1
+			elseif text:find("^<!DOCTYPE", tag_start) then
+				local end_position = text:find("[%[>]", tag_start)
+				if not end_position or text:sub(end_position, end_position) == "[" then error("a document type with declarations", 0) end
+				position = end_position + 1
+			else error("not XML: " .. text:sub(tag_start, tag_start + 20), 0) end
+		elseif tag_type == "/" then
+			local name, after = text:match("^</([^%s>]+)%s*>()", tag_start)
+			if not name or not after or name ~= open_names[#open_names] then error("an end without its beginning: " .. text:sub(tag_start, tag_start + 30), 0) end
+			table.remove(open_elements)
+			table.remove(namespace_stack)
+			table.remove(open_names)
+			position = after
 		else
-			local name, after = text:match("^<([^%s/><&]+)()", start)
-			if not name or not after then error("not an element: " .. text:sub(start, start + 20), 0) end
-			if #open > DEEPEST then error("too deep", 0) end
-			if #open == 1 and #top.nodes > 0 then error("more than one element", 0) end
-			local given, order, own_spaces = {}, {}, spaces
-			--: is(given, Map(String, String)); is(order, List(String))
+			local name, next_position = text:match("^<([^%s/><&]+)()", tag_start)
+			if not name or not next_position then error("not an element: " .. text:sub(tag_start, tag_start + 20), 0) end
+			if #open_elements > MAX_DEPTH then error("too deep", 0) end
+			if #open_elements == 1 and #document.nodes > 0 then error("more than one element", 0) end
+			local raw_attributes, attribute_names, element_namespaces = {}, {}, namespaces
+			--: is(raw_attributes, Map(String, String)); is(attribute_names, List(String))
 			while true do
-				local key, quote, from = text:match("^%s+([^%s=/><]+)%s*=%s*([\"'])()", after)
-				if not key or not quote or not from then break end
-				local stop = text:find(quote, from, true) or error("an attribute without an end", 0)
-				if given[key] then error("an attribute twice: " .. key, 0) end
-				local value = plain((text:sub(from, stop - 1):gsub("[\t\n]", " ")))
-				given[key] = value
+				local key, quote, value_start = text:match("^%s+([^%s=/><]+)%s*=%s*([\"'])()", next_position)
+				if not key or not quote or not value_start then break end
+				local value_end = text:find(quote, value_start, true) or error("an attribute without an end", 0)
+				if raw_attributes[key] then error("an attribute twice: " .. key, 0) end
+				local value = decode_references((text:sub(value_start, value_end - 1):gsub("[\t\n]", " ")))
+				raw_attributes[key] = value
 				local prefix = key == "xmlns" and "" or key:match("^xmlns:(.+)$")
 				if prefix then
-					if own_spaces == spaces then
-						own_spaces = {}
-						for known, space in pairs(spaces) do own_spaces[known] = space end
+					if element_namespaces == namespaces then
+						element_namespaces = {}
+						for known, namespace in pairs(namespaces) do element_namespaces[known] = namespace end
 					end
-					own_spaces[prefix] = value
-				else order[#order + 1] = key end
-				after = stop + 1
+					element_namespaces[prefix] = value
+				else attribute_names[#attribute_names + 1] = key end
+				next_position = value_end + 1
 			end
-			local closing, next_at = text:match("^%s*(/?)>()", after)
-			if not closing or not next_at then error("an element without an end: " .. name, 0) end
-			local own_name, space = space_of(own_spaces, name, true)
-			local element = M.element(own_name, space)
-			for _, key in ipairs(order) do
-				local short, inner = space_of(own_spaces, key, false)
-				element.attributes[inner == "" and short or "{" .. inner .. "}" .. short] = given[key]
+			local self_closing_mark, next_at = text:match("^%s*(/?)>()", next_position)
+			if not self_closing_mark or not next_at then error("an element without an end: " .. name, 0) end
+			local own_name, namespace = resolve_name(element_namespaces, name, true)
+			local element = M.create_element(own_name, namespace)
+			for _, key in ipairs(attribute_names) do
+				local local_name, attribute_namespace = resolve_name(element_namespaces, key, false)
+				element.attributes[attribute_namespace == "" and local_name or "{" .. attribute_namespace .. "}" .. local_name] = raw_attributes[key]
 			end
 			M.append_element(parent, element)
-			if closing == "" then
-				open[#open + 1], all_spaces[#all_spaces + 1], names[#names + 1] = element, own_spaces, name
+			if self_closing_mark == "" then
+				open_elements[#open_elements + 1], namespace_stack[#namespace_stack + 1], open_names[#open_names + 1] = element, element_namespaces, name
 			end
-			at = next_at
+			position = next_at
 		end
 	end
-	if #open > 1 then error("no end of " .. (names[#names] or ""), 0) end
-	local node = top.nodes[1]
+	if #open_elements > 1 then error("no end of " .. (open_names[#open_names] or ""), 0) end
+	local node = document.nodes[1]
 	if not node or node.discriminator ~= "element" then error("no element", 0) end
 	return node.element
 end
 
-function M.read(text)
+-- Returns nil and an error message if the text isn't well-formed XML.
+function M.parse(text)
 	--: is(text, String)
-	--: returns(Optional(Element), Optional(String))
-	local worked, value_or_why = pcall(function() return read(text) end)
-	if not worked then return nil, value_or_why end
+	--: returns(Optional(XmlElement), Optional(String))
+	local is_valid, value_or_why = pcall(function() return parse_document(text) end)
+	if not is_valid then return nil, value_or_why end
 	return value_or_why, nil
 end
 
 local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quot;", ["\r"] = "&#13;", ["\n"] = "&#10;", ["\t"] = "&#9;" }
 --: is(ESCAPES, Map(String, String))
 
-function M.write(element)
-	--: is(element, Element)
+-- Chooses the namespace prefixes itself.
+function M.serialize(element)
+	--: is(element, XmlElement)
 	--: returns(String)
-	local prefixes, spaces = {}, {}
-	--: is(prefixes, Map(String, String)); is(spaces, List(String))
-	local function prefix(space)
-		--: is(space, String)
+	local prefixes, declared_namespaces = {}, {}
+	--: is(prefixes, Map(String, String)); is(declared_namespaces, List(String))
+	local function get_prefix(namespace)
+		--: is(namespace, String)
 		--: returns(String)
-		if space == "" then return "" end
-		if space == XML_SPACE then return "xml:" end
-		local known = prefixes[space]
+		if namespace == "" then return "" end
+		if namespace == XML_NAMESPACE then return "xml:" end
+		local known = prefixes[namespace]
 		if not known then
-			spaces[#spaces + 1] = space
-			known = "n" .. #spaces .. ":"
-			prefixes[space] = known
+			declared_namespaces[#declared_namespaces + 1] = namespace
+			known = "n" .. #declared_namespaces .. ":"
+			prefixes[namespace] = known
 		end
 		return known
 	end
 	local parts = {}
 	--: is(parts, List(String))
-	-- Elements have no prefixes, but say where the namespace changes: some servers give back what was in an element without what was around it.
-	-- outer: the namespace around it, or nil at the top.
-	local function one(own, outer)
-		--: is(own, Element)
-		--: is(outer, Optional(String))
+	-- Elements declare a changed namespace with xmlns instead of a prefix, because some servers return the content of an element without
+	-- the declarations around it.
+	-- enclosing_namespace: nil for the root element.
+	local function write_element(current_element, enclosing_namespace)
+		--: is(current_element, XmlElement)
+		--: is(enclosing_namespace, Optional(String))
 		--: returns()
-		local is_top, name = outer == nil, own.name
+		local is_document_element, name = enclosing_namespace == nil, current_element.name
 		parts[#parts + 1] = "<" .. name
-		if own.space ~= (outer or "") then parts[#parts + 1] = ' xmlns="' .. own.space:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
-		-- Filled in once all namespaces are known.
-		local place = #parts + 1
-		if is_top then parts[place] = "" end
+		if current_element.xml_namespace ~= (enclosing_namespace or "") then parts[#parts + 1] = ' xmlns="' .. current_element.xml_namespace:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
+		-- Filled in at the end, when all namespaces are known.
+		local declarations_index = #parts + 1
+		if is_document_element then parts[declarations_index] = "" end
 		local keys = {}
 		--: is(keys, List(String))
-		for key in pairs(own.attributes) do keys[#keys + 1] = key end
+		for key in pairs(current_element.attributes) do keys[#keys + 1] = key end
 		table.sort(keys)
 		for _, key in ipairs(keys) do
-			local space, short = key:match("^{(.*)}(.*)$")
-			parts[#parts + 1] = " " .. (space and short and prefix(space) .. short or key) .. '="' .. (own.attributes[key] or ""):gsub('[<>&"\r\n\t]', ESCAPES) .. '"'
+			local namespace, local_name = key:match("^{(.*)}(.*)$")
+			parts[#parts + 1] = " " .. (namespace and local_name and get_prefix(namespace) .. local_name or key) .. '="' .. (current_element.attributes[key] or ""):gsub('[<>&"\r\n\t]', ESCAPES) .. '"'
 		end
-		if #own.nodes == 0 then parts[#parts + 1] = "/>"
+		if #current_element.nodes == 0 then parts[#parts + 1] = "/>"
 		else
 			parts[#parts + 1] = ">"
-			for _, node in ipairs(own.nodes) do
-				if node.discriminator == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else one(node.element, own.space) end
+			for _, node in ipairs(current_element.nodes) do
+				if node.discriminator == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else write_element(node.element, current_element.xml_namespace) end
 			end
 			parts[#parts + 1] = "</" .. name .. ">"
 		end
-		if is_top then
-			local said = {}
-			--: is(said, List(String))
-			for i, space in ipairs(spaces) do said[#said + 1] = " xmlns:n" .. i .. '="' .. space:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
-			parts[place] = table.concat(said)
+		if is_document_element then
+			local declarations = {}
+			--: is(declarations, List(String))
+			for i, namespace in ipairs(declared_namespaces) do declarations[#declarations + 1] = " xmlns:n" .. i .. '="' .. namespace:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
+			parts[declarations_index] = table.concat(declarations)
 		end
 	end
-	one(element, nil)
+	write_element(element, nil)
 	return '<?xml version="1.0" encoding="utf-8"?>' .. table.concat(parts)
 end
 
-function M.children(element, name, space)
-	--: is(element, Element)
+-- Returns the child elements with this name and namespace. nil matches any.
+function M.get_child_elements(element, name, namespace)
+	--: is(element, XmlElement)
 	--: is(name, Optional(String))
-	--: is(space, Optional(String))
-	--: returns(List(Element))
-	local found = {}
-	--: is(found, List(Element))
+	--: is(namespace, Optional(String))
+	--: returns(List(XmlElement))
+	local children = {}
+	--: is(children, List(XmlElement))
 	for _, node in ipairs(element.nodes) do
 		if node.discriminator == "element" then
-			local own = node.element
-			if (not name or own.name == name) and (not space or own.space == space) then found[#found + 1] = own end
+			local child = node.element
+			if (not name or child.name == name) and (not namespace or child.xml_namespace == namespace) then children[#children + 1] = child end
 		else
-			-- Text between elements is only for the eye.
+			-- Text between elements is only formatting.
 			continue
 		end
 	end
-	return found
+	return children
 end
 
-function M.child(element, name, space)
-	--: is(element, Element); is(name, String); is(space, Optional(String))
-	--: returns(Optional(Element))
-	return M.children(element, name, space)[1]
+-- Returns the first child element with this name, or nil. namespace: nil matches any.
+function M.find_child_element(element, name, namespace)
+	--: is(element, XmlElement); is(name, String); is(namespace, Optional(String))
+	--: returns(Optional(XmlElement))
+	return M.get_child_elements(element, name, namespace)[1]
 end
 
-function M.text(element)
-	--: is(element, Element)
+-- Returns the text of the element and all elements in it.
+function M.get_text_content(element)
+	--: is(element, XmlElement)
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
-	for _, node in ipairs(element.nodes) do parts[#parts + 1] = node.discriminator == "text" and node.text or node.discriminator == "element" and M.text(node.element) or "" end
+	for _, node in ipairs(element.nodes) do parts[#parts + 1] = node.discriminator == "text" and node.text or node.discriminator == "element" and M.get_text_content(node.element) or "" end
 	return table.concat(parts)
 end
 
-function M.append_element(element, inner)
-	--: is(element, Element)
-	--: is(inner, Element)
+function M.append_element(element, child)
+	--: is(element, XmlElement)
+	--: is(child, XmlElement)
 	--: returns()
-	local node = { discriminator = "element", element = inner }
-	--: is(node, Node)
+	local node = { discriminator = "element", element = child }
+	--: is(node, XmlNode)
 	element.nodes[#element.nodes + 1] = node
 end
 function M.append_text(element, text)
-	--: is(element, Element)
+	--: is(element, XmlElement)
 	--: is(text, String)
 	--: returns()
 	local node = { discriminator = "text", text = text }
-	--: is(node, Node)
+	--: is(node, XmlNode)
 	element.nodes[#element.nodes + 1] = node
 end
 

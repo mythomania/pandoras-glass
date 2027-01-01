@@ -12,7 +12,7 @@
 --     ready(): the page is read. drew(picture). ended(why). is_over(), is_shown()
 local engine = require("pages.web_engine")
 local json = require("web.json")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 local M = {}
@@ -32,7 +32,7 @@ local JUST_NOW_MS = 1000
 --: Done = Function({}, {})
 --: Hands = { evaluate = Function({ String, Function({ Optional(String) }, {}) }, {}), resize = Function({ engine.Size }, {}), point = Function({ engine.Pointed, Done }, {}), key = Function({ engine.Pressed, Done }, {}), type = Function({ String, Done }, {}), read = Function({ results.ResultCallback(engine.Spoken) }, {}), press = Function({ engine.Spoken, Done }, {}), show = Function({ engine.Spoken, Done }, {}), stop = Function({}, {}) }
 --: Options = { tools = results.EventLoop, source = engine.Source, hearing = engine.Hearing, hands = Hands }
---: Steered = { wanted = Function({ Request }, {}), ready = Function({}, {}), drew = Function({ raster.Image }, {}), ended = Function({ String }, {}), is_over = Function({}, { Boolean }), is_shown = Function({}, { Boolean }), stop = Function({}, {}) }
+--: Steered = { wanted = Function({ Request }, {}), ready = Function({}, {}), drew = Function({ pixel_images.PixelImage }, {}), ended = Function({ String }, {}), is_over = Function({}, { Boolean }), is_shown = Function({}, { Boolean }), stop = Function({}, {}) }
 
 -- Without a word of its own, everything fails before it is asked for. What is left out of `sandbox` is forbidden: opening windows, sending forms, dialogs,
 -- downloads, and with scripts forbidden also being sent on by <meta http-equiv=refresh>. Sound and video come only from the page itself, as WebKit
@@ -353,7 +353,7 @@ function M.view(options, told)
 	end
 
 	local function draw(picture)
-		--: is(picture, raster.Image)
+		--: is(picture, pixel_images.PixelImage)
 		--: returns()
 		hearing.drew(picture)
 		if is_over then return end

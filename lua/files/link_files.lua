@@ -21,8 +21,8 @@ local function clean(name)
 	--: returns(String)
 	name = name:gsub("%c", " "):gsub('[/\\:*?"<>|]', "-"):gsub("%s+", " ")
 	local most = LONGEST
-	while texts.size(name) > LONGEST do
-		name = texts.first_characters(name, most)
+	while texts.utf8_byte_count(name) > LONGEST do
+		name = texts.first_code_points(name, most)
 		most = most - 10
 	end
 	return (name:gsub("^[%s.]+", ""):gsub("[%s.]+$", ""))

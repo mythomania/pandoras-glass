@@ -14,7 +14,7 @@ local json = require("web.json")
 local outcomes = require("services.results_from_responses")
 local property = require("search.property")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local source = require("documents.source_mapped_document")
 
@@ -34,7 +34,7 @@ local DAY = 86400
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	return fields and fields[name]
 end
 local function numbers(all)
@@ -55,19 +55,19 @@ local function numbers_in(value)
 	--: returns(List(Number))
 	local all = {}
 	--: is(all, List(Number))
-	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.number(one) end
+	for _, one in ipairs(schema.items_from_json(value) or {}) do all[#all + 1] = schema.number_from_json(one) end
 	return all
 end
 
 local function blocks_of(text)
 	--: is(text, String)
-	--: returns(List(documents.Block))
+	--: returns(List(documents.DocumentBlock))
 	local reading = source.create_parsed_document()
-	html.collect(reading, 1, text, false)
+	html.add_page(reading, 1, text, false)
 	return reading.blocks
 end
 local function written(blocks)
-	--: is(blocks, List(documents.Block))
+	--: is(blocks, List(documents.DocumentBlock))
 	--: returns(String, Optional(String))
 	local why = nil
 	--: is(why, Optional(String))
@@ -89,7 +89,7 @@ function M.open(options)
 		--: is(steps, results.OperationSequence); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Json) }, {}))
 		--: returns()
 		if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
-		steps.set_current_operation(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
+		steps.set_current_operation(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.create_response_callback(is_change, fail, function(answer)
 			if answer.error then return fail(results.failed(answer.error)) end
 			next_(answer.result)
 		end)))
@@ -103,17 +103,17 @@ function M.open(options)
 		ask(steps, "cardsInfo", { cards = numbers(ids) }, false, fail, function(infos)
 			local all, notes = {}, {}
 			--: is(all, List(Entry)); is(notes, List(Number))
-			for _, one in ipairs(schema.items(infos) or {}) do
-				local note = schema.number(field(one, "note"))
+			for _, one in ipairs(schema.items_from_json(infos) or {}) do
+				local note = schema.number_from_json(field(one, "note"))
 				if note then all[#all + 1], notes[#notes + 1] = { info = one, tags = {}, is_due = false, back = nil }, note end
 			end
 			ask(steps, "notesInfo", { notes = numbers(notes) }, false, fail, function(found)
 				local tags = {}
 				--: is(tags, Map(Number, List(String)))
-				for _, one in ipairs(schema.items(found) or {}) do
-					local id, own = schema.number(field(one, "noteId")), {}
+				for _, one in ipairs(schema.items_from_json(found) or {}) do
+					local id, own = schema.number_from_json(field(one, "noteId")), {}
 					--: is(own, List(String))
-					for i, tag in ipairs(schema.items(field(one, "tags")) or {}) do own[i] = schema.text(tag) or "" end
+					for i, tag in ipairs(schema.items_from_json(field(one, "tags")) or {}) do own[i] = schema.text_from_json(tag) or "" end
 					if id then tags[id] = own end
 				end
 				ask(steps, "findCards", { query = "deck:" .. in_quotes(options.name) .. " (is:due OR is:new) -is:suspended -is:buried" }, false, fail, function(waiting)
@@ -122,11 +122,11 @@ function M.open(options)
 					for _, id in ipairs(numbers_in(waiting)) do due[id] = true end
 					ask(steps, "getReviewsOfCards", { cards = numbers(ids) }, false, fail, function(reviews)
 						for i, one in ipairs(all) do
-							local id = schema.number(field(one.info, "cardId")) or 0
+							local id = schema.number_from_json(field(one.info, "cardId")) or 0
 							one.tags, one.is_due = tags[notes[i] or 0] or {}, due[id] or false
-							local list = schema.items(field(reviews, ("%d"):format(id))) or {}
+							local list = schema.items_from_json(field(reviews, ("%d"):format(id))) or {}
 							local last = list[#list]
-							local at, length = schema.number(field(last, "id")), schema.number(field(last, "ivl"))
+							local at, length = schema.number_from_json(field(last, "id")), schema.number_from_json(field(last, "ivl"))
 							-- Days, or seconds as a negative number.
 							if at and length then one.back = math.floor(at / 1000) + (length < 0 and -length or length * DAY) end
 						end
@@ -156,11 +156,11 @@ function M.open(options)
 		--: is(entry, Entry)
 		--: returns(Card)
 		local info, state = entry.info, state_of(entry)
-		local id, note = schema.number(field(info, "cardId")) or 0, schema.number(field(info, "note")) or 0
+		local id, note = schema.number_from_json(field(info, "cardId")) or 0, schema.number_from_json(field(info, "note")) or 0
 		local own_properties = {}
 		--: is(own_properties, List(property.Property))
 		for i, tag in ipairs(entry.tags) do own_properties[i] = property.create_tag_property(tag) end
-		local answer = schema.text(field(info, "answer")) or ""
+		local answer = schema.text_from_json(field(info, "answer")) or ""
 		-- Anki shows the question once more above it.
 		answer = answer:match("<hr id=[\"']?answer[\"']?>(.*)$") or answer
 		-- next_: once it's sure that it's still as it was told.
@@ -182,12 +182,12 @@ function M.open(options)
 				if there then told(results.success(make(there))) else told({ discriminator = "unclear", error_message = "it was done, but it no longer exists" }) end
 			end)
 		end
-		local own = { question = blocks_of(schema.text(field(info, "question")) or ""), answer = blocks_of(answer), properties = own_properties, comes_back_at_unix_seconds = entry.back, is_due = entry.is_due, is_same_as = function(other) return ids[other] == id end, read_note = nil, change = nil,
+		local own = { question = blocks_of(schema.text_from_json(field(info, "question")) or ""), answer = blocks_of(answer), properties = own_properties, comes_back_at_unix_seconds = entry.back, is_due = entry.is_due, is_same_as = function(other) return ids[other] == id end, read_note = nil, change = nil,
 		grade = function(how, told)
 			local steps = results.create_operation_sequence()
 			unless_changed(steps, told, function()
 				ask(steps, "answerCards", { answers = { discriminator = "list", items = { object({ cardId = id, ease = GRADES[how] or 1 }) } } }, true, told, function(done)
-					if (schema.items(done) or {})[1] ~= true then return told(results.failed("it no longer exists")) end
+					if (schema.items_from_json(done) or {})[1] ~= true then return told(results.failed("it no longer exists")) end
 					tell_now(steps, told)
 				end)
 			end)
@@ -205,7 +205,7 @@ function M.open(options)
 				local back, reason = written(text.answer)
 				if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 				-- The second card of a note asks for the front.
-				if schema.number(field(info, "ord")) == 1 then front, back = back, front end
+				if schema.number_from_json(field(info, "ord")) == 1 then front, back = back, front end
 				unless_changed(steps, told, function()
 					ask(steps, "updateNoteFields", { note = object({ id = note, fields = object({ [FRONT] = front, [BACK] = back }) }) }, true, told, function() tell_now(steps, told) end)
 				end)
@@ -238,7 +238,7 @@ function M.open(options)
 			local all = {}
 			--: is(all, List(Card))
 			for _, one in ipairs(listed.value) do
-				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
+				local known = { { discriminator = "text", name = "question", text = documents.plain_text_from_blocks(one.question) }, { discriminator = "text", name = "answer", text = documents.plain_text_from_blocks(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.matches_conditions(known, wanted) then all[#all + 1] = one end
@@ -271,7 +271,7 @@ function M.open(options)
 		local wanted = object({ deckName = options.name, modelName = options.note_type, fields = object({ [FRONT] = front, [BACK] = back }), tags = { discriminator = "list", items = tags } })
 		ask(steps, "createDeck", { deck = options.name }, true, told, function()
 			ask(steps, "addNote", { note = wanted }, true, told, function(added)
-				local note = schema.number(added)
+				local note = schema.number_from_json(added)
 				if not note then return told({ discriminator = "unclear", error_message = "Anki didn't confirm the change" }) end
 				local function lost(trouble)
 					--: is(trouble, results.ErrorResult)

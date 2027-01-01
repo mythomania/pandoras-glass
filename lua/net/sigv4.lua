@@ -1,10 +1,6 @@
--- AWS Signature Version 4: how requests to AWS, and to everything that is compatible with S3, say who sent them. Written by hand from
--- https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html, as no description of it can be read
--- by a program.
---
---   sigv4.sign(keys, unix_time) -> a Sign for net.routes. keys: { id, secret, token, region, service, host }; token: of temporary
---     ones, or nil; host: as net.http sends it. unix_time(): seconds
---   sigv4.hmac(key, text) -> HMAC-SHA-256 (RFC 2104)
+-- AWS Signature Version 4, which authenticates requests to AWS and to S3-compatible services. Written by hand from
+-- https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html, because there is no machine-readable
+-- specification.
 local bit = require("bit")
 local hash = require("web.hash")
 local http = require("net.http")
@@ -12,33 +8,36 @@ local routes = require("net.routes")
 
 local M = {}
 
---: Keys = { id = String, secret = String, token = Optional(String), region = String, service = String, host = String }
+-- session_token: Only for temporary credentials. host: Has to equal the Host header that net.http sends.
+--: SigningKeys = { access_key_id = String, secret_access_key = String, session_token = Optional(String), region = String, service = String, host = String }
 
-local BLOCK = 64
+local SHA256_BLOCK_BYTES = 64
 
-function M.hmac(key, text)
+-- RFC 2104.
+function M.hmac_sha256(key, message)
 	--: is(key, String)
-	--: is(text, String)
+	--: is(message, String)
 	--: returns(String)
-	if #key > BLOCK then key = hash.sha256(key) end
-	key = key .. ("\0"):rep(BLOCK - #key)
-	local function with(number)
-		--: is(number, Number)
+	if #key > SHA256_BLOCK_BYTES then key = hash.sha256(key) end
+	key = key .. ("\0"):rep(SHA256_BLOCK_BYTES - #key)
+	local function xor_key(pad_byte)
+		--: is(pad_byte, Number)
 		--: returns(String)
-		return (key:gsub(".", function(one)
-			--: is(one, String)
-			return string.char(bit.bxor(one:byte() or 0, number))
+		return (key:gsub(".", function(character)
+			--: is(character, String)
+			return string.char(bit.bxor(character:byte() or 0, pad_byte))
 		end))
 	end
-	return hash.sha256(with(0x5C) .. hash.sha256(with(0x36) .. text))
+	return hash.sha256(xor_key(0x5C) .. hash.sha256(xor_key(0x36) .. message))
 end
 
-function M.time(seconds)
-	--: is(seconds, Number)
+-- Returns the UTC date and time in the ISO 8601 basic format, such as "20130524" and "20130524T000000Z".
+local function format_basic_date_and_time(unix_seconds)
+	--: is(unix_seconds, Number)
 	--: returns(String, String)
-	local day, rest = math.floor(seconds / 86400), math.floor(seconds % 86400)
-	-- From days to a date: http://howardhinnant.github.io/date_algorithms.html#civil_from_days
-	local z = day + 719468
+	local unix_day, second_of_day = math.floor(unix_seconds / 86400), math.floor(unix_seconds % 86400)
+	-- Source of the algorithm: http://howardhinnant.github.io/date_algorithms.html#civil_from_days
+	local z = unix_day + 719468
 	local era = math.floor(z / 146097)
 	local doe = z - era * 146097
 	local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
@@ -46,62 +45,62 @@ function M.time(seconds)
 	local mp = math.floor((5 * doy + 2) / 153)
 	local month = mp < 10 and mp + 3 or mp - 9
 	local date = ("%04d%02d%02d"):format(yoe + era * 400 + (month <= 2 and 1 or 0), month, doy - math.floor((153 * mp + 2) / 5) + 1)
-	return date, date .. ("T%02d%02d%02dZ"):format(math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60)
+	return date, date .. ("T%02d%02d%02dZ"):format(math.floor(second_of_day / 3600), math.floor(second_of_day / 60) % 60, second_of_day % 60)
 end
 
-function M.sign(keys, unix_time)
-	--: is(keys, Keys)
-	--: is(unix_time, Function({}, { Number }))
-	--: returns(routes.Sign)
-	return function(request, wanted)
-		--: is(request, http.Request)
-		--: is(wanted, List(List(String)))
-		local date, moment = M.time(unix_time())
-		local digest = hash.hex_from_bytes(hash.sha256(request.body))
-		local added = { { "X-Amz-Date", moment }, { "X-Amz-Content-Sha256", digest } }
-		--: is(added, List(http.Header))
-		if keys.token then added[#added + 1] = { "X-Amz-Security-Token", keys.token or "" } end
-		for _, each in ipairs(wanted) do
-			for _, one in ipairs(each) do
-				if one == "checksum" then added[#added + 1] = { "x-amz-checksum-sha256", hash.base64_from_bytes(hash.sha256(request.body)) } end
+function M.create_request_signer(keys, now_unix_seconds)
+	--: is(keys, SigningKeys)
+	--: is(now_unix_seconds, Function({}, { Number }))
+	--: returns(routes.SignRequest)
+	return function(request, security_requirements)
+		--: is(request, http.ClientRequest)
+		--: is(security_requirements, List(List(String)))
+		local date, date_time = format_basic_date_and_time(now_unix_seconds())
+		local body_digest = hash.hex_from_bytes(hash.sha256(request.body))
+		local added_headers = { { "X-Amz-Date", date_time }, { "X-Amz-Content-Sha256", body_digest } }
+		--: is(added_headers, List(http.HeaderField))
+		if keys.session_token then added_headers[#added_headers + 1] = { "X-Amz-Security-Token", keys.session_token or "" } end
+		for _, requirement in ipairs(security_requirements) do
+			for _, scheme in ipairs(requirement) do
+				if scheme == "checksum" then added_headers[#added_headers + 1] = { "x-amz-checksum-sha256", hash.base64_from_bytes(hash.sha256(request.body)) } end
 			end
 		end
-		for _, header in ipairs(added) do request.headers[#request.headers + 1] = header end
-		local by_name, names = { host = keys.host }, { "host" }
-		--: is(by_name, Map(String, String)); is(names, List(String))
+		for _, header in ipairs(added_headers) do request.headers[#request.headers + 1] = header end
+		local values_by_name, header_names = { host = keys.host }, { "host" }
+		--: is(values_by_name, Map(String, String)); is(header_names, List(String))
 		for _, header in ipairs(request.headers) do
 			local name = header[1]:lower()
-			-- What a proxy may change isn't signed.
+			-- Proxies may change these headers.
 			if name ~= "accept" and name ~= "user-agent" then
 				local value = header[2]:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
-				local before = by_name[name]
-				if not before then names[#names + 1] = name end
-				by_name[name] = before and before .. "," .. value or value
+				local earlier_value = values_by_name[name]
+				if not earlier_value then header_names[#header_names + 1] = name end
+				values_by_name[name] = earlier_value and earlier_value .. "," .. value or value
 			end
 		end
-		table.sort(names)
-		local lines = {}
-		--: is(lines, List(String))
-		for _, name in ipairs(names) do lines[#lines + 1] = name .. ":" .. (by_name[name] or "") .. "\n" end
+		table.sort(header_names)
+		local header_lines = {}
+		--: is(header_lines, List(String))
+		for _, name in ipairs(header_names) do header_lines[#header_lines + 1] = name .. ":" .. (values_by_name[name] or "") .. "\n" end
 		local path, query = request.target:match("^([^?]*)%??(.*)$")
-		local parts = {}
-		--: is(parts, List(String))
-		for one in (query or ""):gmatch("[^&]+") do parts[#parts + 1] = one:find("=", 1, true) and one or one .. "=" end
-		table.sort(parts)
-		-- Everything but S3 escapes the path once more.
+		local query_parts = {}
+		--: is(query_parts, List(String))
+		for part in (query or ""):gmatch("[^&]+") do query_parts[#query_parts + 1] = part:find("=", 1, true) and part or part .. "=" end
+		table.sort(query_parts)
+		-- All services except S3 encode the path a second time.
 		path = path or "/"
-		if keys.service ~= "s3" then path = http.escape(path, "/") end
-		local signed = table.concat(names, ";")
-		local canonical = table.concat({ request.method, path, table.concat(parts, "&"), table.concat(lines), signed, digest }, "\n")
-		local scope = date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"
-		local text = "AWS4-HMAC-SHA256\n" .. moment .. "\n" .. scope .. "\n" .. hash.hex_from_bytes(hash.sha256(canonical))
-		local key = "AWS4" .. keys.secret
+		if keys.service ~= "s3" then path = http.percent_encode(path, "/") end
+		local signed_headers = table.concat(header_names, ";")
+		local canonical_request = table.concat({ request.method, path, table.concat(query_parts, "&"), table.concat(header_lines), signed_headers, body_digest }, "\n")
+		local credential_scope = date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"
+		local string_to_sign = "AWS4-HMAC-SHA256\n" .. date_time .. "\n" .. credential_scope .. "\n" .. hash.hex_from_bytes(hash.sha256(canonical_request))
+		local signing_key = "AWS4" .. keys.secret_access_key
 		for part in (date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"):gmatch("[^/]+") do
 			--: is(part, String)
-			key = M.hmac(key, part)
+			signing_key = M.hmac_sha256(signing_key, part)
 		end
-		local authorization = { "Authorization", "AWS4-HMAC-SHA256 Credential=" .. keys.id .. "/" .. scope .. ", SignedHeaders=" .. signed .. ", Signature=" .. hash.hex_from_bytes(M.hmac(key, text)) }
-		--: is(authorization, http.Header)
+		local authorization = { "Authorization", "AWS4-HMAC-SHA256 Credential=" .. keys.access_key_id .. "/" .. credential_scope .. ", SignedHeaders=" .. signed_headers .. ", Signature=" .. hash.hex_from_bytes(M.hmac_sha256(signing_key, string_to_sign)) }
+		--: is(authorization, http.HeaderField)
 		request.headers[#request.headers + 1] = authorization
 		return request, nil
 	end

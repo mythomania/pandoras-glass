@@ -45,7 +45,7 @@ function M.file_extension_from_name(name)
 	--: is(name, String)
 	--: returns(String)
 	-- What only begins with a dot has no ending.
-	return texts.fold(name:match("^.+%.([^.%s]+)$") or "")
+	return texts.lowercase_ascii(name:match("^.+%.([^.%s]+)$") or "")
 end
 
 function M.category_id_from_file_name(name)

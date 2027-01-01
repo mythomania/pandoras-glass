@@ -41,13 +41,13 @@ function M.to_utf8(text, set)
 		return (text:gsub("[\128-\255]", function(one)
 			--: is(one, String)
 			local code = one:byte() or 0
-			return utf8.char(WINDOWS[code - 127] or code)
+			return utf8.encode_code_point(WINDOWS[code - 127] or code)
 		end))
 	end
 	if set == "utf-8" or set == "utf8" then
 		local out = {}
 		--: is(out, List(String))
-		for i, code in ipairs((utf8.decode(text))) do out[i] = utf8.char(code) end
+		for i, code in ipairs((utf8.decode_lossy(text))) do out[i] = utf8.encode_code_point(code) end
 		return table.concat(out)
 	end
 	return (text:gsub("[\128-\255]", "\239\191\189"))
@@ -148,7 +148,7 @@ local function parameters(value)
 					local own, rest = one:match("^([^']*)'[^']*'(.*)$")
 					if own and rest then set, one = own:lower(), rest end
 				end
-				one = http.unescape(one)
+				one = http.percent_decode(one)
 			end
 			all = all .. one
 		end
@@ -308,7 +308,7 @@ local function parameter(text)
 	--: returns(String)
 	text = clean(text)
 	if not text:find('[^%w%-._ ]') then return '="' .. text .. '"' end
-	return "*=utf-8''" .. http.escape(text)
+	return "*=utf-8''" .. http.percent_encode(text)
 end
 
 local DAYS = { "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed" }

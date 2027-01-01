@@ -147,34 +147,35 @@ client on Linux, `IFileSaveDialog`/`IFileOpenDialog` on Windows, `NSSavePanel`/`
 One interface, in `lua/screens/` beside the screens themselves, with the shape of `keys/global_shortcuts.lua` (types and a comment, no code):
 
 ```
--- lua/screens/capturing.lua
---   Capturing: describe(told): told(Can): what this implementation can do on this computer now, so that only that is offered
---              take(wanted, told) -> Running: told(Taken), or told(nil, why); told(nil, nil): the person refused or canceled. stop() gives up
---   Wanted: from: { discriminator = "screens" } (all of them), { discriminator = "screen", name }, { discriminator = "window", id } (one of Can.windows()), or
---             { discriminator = "chosen" }: the system lets the person choose what, with its own means
---           with_pointer: Boolean
---   Taken:  parts: List(Part), in no order. pointer: Optional({ picture, x, y }): only if it came apart from the pixels
---   Part:   picture: draw.raster's Image, upright, in the screen's own pixels. name: of the screen, or nil
---           x, y, w, h: where it is in the space that the screens share, in logical pixels; nil if the system doesn't say
---           colors: nil: sRGB; else what the pixels mean (primaries, transfer function, the white level), for a part that isn't
---   Can:    screens, chosen: nil (not possible), "free", "asked once", "asked each time": what it costs the person
---           windows: Optional(Function({ told })): the windows that can be taken one by one, with id, title and program
---           pointer: nil, "in the picture" or "apart". beyond_srgb: Boolean
+-- lua/screens/screen_capture.lua
+--   ScreenCapturer: get_capabilities(callback): callback(CaptureCapabilities): what this implementation can do on this computer now, so that
+--                     only that is offered
+--                   capture(request, callback) -> Operation: callback(ScreenCapture), or callback(nil, error_message); callback(nil, nil): the
+--                     user refused or canceled
+--   CaptureRequest: capture_source: "screens": all of them. includes_pointer: Boolean
+--   ScreenCapture:  screen_images: List(ScreenImage), in no particular order
+--   ScreenImage:    image: draw.pixel_image's PixelImage, upright, in the screen's own pixels, in sRGB. screen_name: or nil
+--                   logical_rectangle: where it is in the space that the screens share, in logical pixels; nil if the system doesn't tell
+--   CaptureCapabilities: screen_capture_prompt: nil (not possible), "never", "once", "each_time": when the system asks the user
+--                   can_include_pointer: Boolean
 ```
+
+Not in it yet, because no implementation has it: capturing one screen, one window or what the user chooses with the system's own means, a pointer that
+comes apart from the pixels, and pixels beyond sRGB with their meaning.
 
 What it deliberately doesn't have:
 
 - **No region.** A region is a crop of something taken, and crop is the editor's first tool, which is the whole of qti's flow [Q]. Asking the system for a rectangle is only
   possible where everything is possible anyway (wlr-screencopy's `capture_output_region`, KWin's `CaptureArea`) [S]. Where only the system can let the person choose an area
-  (the portal with `interactive`), that is `from = chosen`.
+  (the portal with `interactive`), that would be another `capture_source`.
 - **No file and no window.** An implementation returns pixels. What becomes of them (a draft in a window, the portal's answer, the eyedropper's backdrop) is the caller's.
 - It isn't cut down to the weakest implementation: windows, the pointer and wide colors are optional parts, as `docs/interfaces.md` has them.
 
-The eyedropper's `take_screens` (`Map(name, Image)`) becomes a caller of this, and `screens/picked_color.lua` stays as it is: picking a color through the desktop is another
+The eyedropper's `take_screens` (`Map(name, Image)`) becomes a caller of this, and `screens/desktop_color_picker.lua` stays as it is: picking a color through the desktop is another
 function, not a capture.
 
 **Which implementation** is a function of the system that the person can replace, as for views and fonts: a setting `screen_capture` in `settings.toml` naming one, by default
-the first in an order that prefers "free" over "asked once" over "asked each time". Implementations are named below. An existing program is one too (`grim`, `spectacle -b -n -o`,
+the first in an order that prefers "never" over "once" over "each_time". Implementations are named below. An existing program is one too (`grim`, `spectacle -b -n -o`,
 `gnome-screenshot -f`, `maim`, `screencapture -x` on macOS), described as data (a command line and how the result comes back), never offered as a raw program.
 
 ### What exists where
@@ -213,7 +214,7 @@ instead of pixels; that's cheap once `Taken.pointer` exists, and nothing has to 
 `capture_screen` is an action like any other (`default_configuration.lua`), in the search as "Take a screenshot", with `needs = {}` and an optional argument `from`.
 
 1. What must not be in the picture goes first: the search window if the action was run from it, and its fade (the eyedropper waits `FADED_MS` = 200 ms for that [C]).
-2. `take({ from = screens, with_pointer = false })`.
+2. `capture({ capture_source = "screens", includes_pointer = false })`.
 3. The result becomes a draft picture (section 3) named by the time ("Screenshot 2026-12-27 14.05.09.png"), opened in a picture window **with Edit on and Crop as the tool**
    (gap H), which is what "Edit begins with the crop tool" already gives [C].
 4. From there it's the picture window: Copy, Save, drag it out, draw, undo.
@@ -385,7 +386,7 @@ Each with what I'd take. None of these is settled, and none was said by the user
 
 Each step is useful without the next.
 
-1. **Draft things, and "Take a screenshot" in the search** (gaps A, D, G, H, F): `screens/capturing.lua`; `wayland/screen_pictures.lua` behind it; a draft picture opened in
+1. **Draft things, and "Take a screenshot" in the search** (gaps A, D, G, H, F): `screens/screen_capture.lua`; `wayland/screen_pictures.lua` behind it; a draft picture opened in
    Edit with Crop; Copy offers it. On wlroots compositors and Hyprland this is already the qti flow from inside the app.
 2. **Copy that survives the window** (K): make before closing; stay while owning the clipboard. Useful for every edited picture, not only captures.
 3. **`do <action>` and the second wish** (B, C), capture before restore on a cold start. From here the user can bind their key to the app instead of the qti editor.

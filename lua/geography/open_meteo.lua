@@ -7,7 +7,7 @@ local open_meteo = require("services.open_meteo")
 local outcomes = require("services.results_from_responses")
 local places = require("geography.geographic_location")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 --: Options = { connection = services.Connection, days = Number }
@@ -45,7 +45,7 @@ return function(options)
 					--: is(list, Optional(List(json.Json)))
 					--: is(i, Number)
 					--: returns(Optional(Number))
-					return schema.number(list and list[i])
+					return schema.number_from_json(list and list[i])
 				end
 				for i, at in ipairs(own.time) do
 					local celsius = value(own.temperature_2m, i)

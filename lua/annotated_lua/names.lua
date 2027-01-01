@@ -525,8 +525,14 @@ local function checker(data, inside, files)
 			expression(node.value)
 		end,
 		CallStatement = function(node)
-			expression(node.call)
 			local name = node.call.callee and node.call.callee.name
+			if level > 0 and name and annotation_names[name] then
+				-- The word of an annotation, also where a local has the same name.
+				declarations[node.call.callee] = name
+				expressions(node.call.args)
+			else
+				expression(node.call)
+			end
 			local first = name and name ~= "extends" and name ~= "returns" and node.call.args[1]
 			while first and first.type == "Index" do
 				first = first.object

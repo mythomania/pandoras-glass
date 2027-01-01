@@ -5,9 +5,9 @@
 -- is closed, because the user may have copied it.
 local changes = require("object_store.change_tracking")
 local device_registry = require("web.device_registry")
+local pixel_images = require("draw.pixel_image")
 local style_sheets = require("ui.style_sheets")
 local memories = require("bind.memory")
-local gradients_and_images = require("draw.gradients_and_images")
 local qr_code = require("web.qr_code")
 local web_server = require("web.server")
 local page_description = require("ui.page_description")
@@ -24,7 +24,7 @@ local MINUTE_MS = 60000
 -- create_custom_invitation_link(): Replaces HostedSite:create_invitation_link(), for example to grant access to one folder.
 -- describe_access(device): Returns what the device has access to. The text is followed by a comma and when the device was connected.
 -- access_description: A sentence about what a newly connected device can do.
---: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
+--: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.TimerQueue, memory = memories.Memory }
 
 local DeviceConnectionView = {}
 DeviceConnectionView.__index = DeviceConnectionView
@@ -32,14 +32,14 @@ DeviceConnectionView.__index = DeviceConnectionView
 function M.new(options)
 	--: is(options, DeviceConnectionViewOptions)
 	--: returns(DeviceConnectionView)
-	return setmetatable({ options = options, invitation_link = "", qr_code_image = nil, copied_link = "", change_log = changes.new(), is_clock_scheduled = false, current_unix_seconds = 0 }, DeviceConnectionView)
+	return setmetatable({ options = options, invitation_link = "", qr_code_image = nil, copied_link = "", change_log = changes.create_change_log(), is_clock_scheduled = false, current_unix_seconds = 0 }, DeviceConnectionView)
 end
 
 -- Always dark on light, also in a dark theme, because some cameras can't read inverted codes.
 local function create_qr_code_image(memory, link)
 	--: is(memory, memories.Memory)
 	--: is(link, String)
-	--: returns(gradients_and_images.Image)
+	--: returns(pixel_images.PixelImage)
 	local encoded_link = qr_code.encode(link)
 	local size_with_quiet_zone = encoded_link.size + 2 * QUIET_ZONE_MODULES
 	local module_size_px = math.max(1, math.floor(TARGET_IMAGE_WIDTH_PX / size_with_quiet_zone))
@@ -52,7 +52,7 @@ local function create_qr_code_image(memory, link)
 			for pixel_row = y, y + module_size_px - 1 do pixels:fill(pixel_row * image_size_px + x, module_size_px, 0xff000000) end
 		end
 	end
-	return { px = pixels, w = image_size_px, h = image_size_px }
+	return { pixels = pixels, width = image_size_px, height = image_size_px }
 end
 
 local is_local_link = web_server.is_loopback_link
@@ -63,7 +63,7 @@ local function get_current_link(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(String)
 	local options, change_log = self.options, self.change_log
-	change_log:read("link")
+	change_log:record_read("link")
 	local remaining_ms = options.hosted_site:find_remaining_link_ms(self.invitation_link)
 	if not remaining_ms then
 		self.invitation_link = options.create_custom_invitation_link and options.create_custom_invitation_link() or options.hosted_site:create_invitation_link()
@@ -118,7 +118,7 @@ M.format_elapsed_time = format_elapsed_time
 local function get_displayed_unix_seconds(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(Number)
-	self.change_log:read("time")
+	self.change_log:record_read("time")
 	if not self.is_clock_scheduled then
 		self.is_clock_scheduled, self.current_unix_seconds = true, self.options.hosted_site.device_registry.unix_time()
 		self.options.timers:schedule_after(MINUTE_MS, function()
@@ -133,11 +133,11 @@ end
 -- code), "address" (the link), "actions" (the group of the copy button), "device" and "about" (the details of a device) are used. There is
 -- no QR code for a link to localhost, because it would lead another device to itself.
 function DeviceConnectionView:create_elements(style_sheet)
-	--: is(style_sheet, style_sheets.Sheet)
+	--: is(style_sheet, style_sheets.StyleSheet)
 	--: returns(List(page_description.PageElement))
 	local options, change_log = self.options, self.change_log
 	local connected_devices, invitation_link = options.hosted_site.device_registry:list_devices(), get_current_link(self)
-	change_log:read("copied")
+	change_log:record_read("copied")
 	local link_elements = {
 		{ discriminator = "text", key = "how", text = self.qr_code_image and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
 			or "Open this link in a browser on this computer. It works once and expires after 5 minutes. Other devices can't reach this address." },
@@ -149,7 +149,7 @@ function DeviceConnectionView:create_elements(style_sheet)
 		end } } },
 	}
 	--: is(link_elements, List(page_description.PageElement))
-	if self.qr_code_image then table.insert(link_elements, 1, { discriminator = "picture", key = "code", style_rule = style_sheet.code, picture = "code", label = "QR code of the link" }) end
+	if self.qr_code_image then table.insert(link_elements, 1, { discriminator = "picture", key = "code", style_rule = style_sheet.code, picture_name = "code", alternative_text = "QR code of the link" }) end
 	local elements = {
 		{ discriminator = "heading", key = "title", text = "Connect a device" },
 		{ discriminator = "text", key = "gives", text = options.access_description },
@@ -160,10 +160,10 @@ function DeviceConnectionView:create_elements(style_sheet)
 	for _, device in ipairs(connected_devices) do
 		local name, connected_page_count = device_name_from_user_agent(device.reported_user_agent), options.hosted_site:count_connected_pages(device.id)
 		local access_text = options.describe_access and options.describe_access(device) .. ", " or ""
-		elements[#elements + 1] = { discriminator = "group", key = device.id, style_rule = style_sheet.device, label = name, children = {
+		elements[#elements + 1] = { discriminator = "group", key = device.id, style_rule = style_sheet.device, accessible_name = name, children = {
 			{ discriminator = "text", key = "name", text = name },
 			{ discriminator = "text", key = "about", style_rule = style_sheet.about, text = access_text .. (access_text == "" and "Connected " or "connected ") .. format_elapsed_time(get_displayed_unix_seconds(self) - device.registered_since_unix_seconds) .. (connected_page_count > 0 and ", open now" or "") },
-			{ discriminator = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() options.hosted_site:remove_device(device.id) end },
+			{ discriminator = "button", key = "end", text = "Disconnect", accessible_name = "Disconnect " .. name, press = function() options.hosted_site:remove_device(device.id) end },
 		} }
 	end
 	return elements
@@ -172,7 +172,7 @@ end
 -- Returns the image that an element of the view refers to by name, for ui.window_renderer.
 function DeviceConnectionView:find_image(image_name)
 	--: is(image_name, String)
-	--: returns(Optional(gradients_and_images.Image))
+	--: returns(Optional(pixel_images.PixelImage))
 	return image_name == "code" and self.qr_code_image or nil
 end
 

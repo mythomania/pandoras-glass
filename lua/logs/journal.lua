@@ -16,7 +16,7 @@ local logs = require("logs.log")
 local places = require("commands.path_capabilities")
 local property = require("search.property")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -39,11 +39,11 @@ local TOLD_ELSEWHERE = { MESSAGE = true, PRIORITY = true, SYSLOG_IDENTIFIER = tr
 local function content_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(String))
-	local text, items = schema.text(value), schema.items(value)
+	local text, items = schema.text_from_json(value), schema.items_from_json(value)
 	if text or not items then return text end
 	local bytes = {} --: is(bytes, List(String))
 	for i, one in ipairs(items) do
-		local number = schema.number(one)
+		local number = schema.number_from_json(one)
 		if not number then return nil end
 		bytes[i] = string.char(number)
 	end
@@ -53,7 +53,7 @@ end
 local function raw_of(line)
 	--: is(line, String)
 	--: returns(Optional(Raw))
-	local fields = schema.fields((json.parse(line)))
+	local fields = schema.fields_from_json((json.parse(line)))
 	if not fields then return nil end
 	local raw = { first_value_by_name = {}, fields = {} } --: is(raw, Raw)
 	local names = {} --: is(names, List(String))
@@ -66,7 +66,7 @@ local function raw_of(line)
 			raw.first_value_by_name[name] = content
 			raw.fields[#raw.fields + 1] = { name = name, content = content }
 		else
-			for _, one in ipairs(schema.items(value) or {}) do
+			for _, one in ipairs(schema.items_from_json(value) or {}) do
 				local part = content_of(one)
 				if part then
 					raw.first_value_by_name[name] = raw.first_value_by_name[name] or part

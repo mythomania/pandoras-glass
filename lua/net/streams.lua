@@ -1,69 +1,67 @@
--- Bytes in both directions, from wherever they come: a connection over the network, one inside TLS, another program. And who may
--- open one: a Reach leads to one place and to no other, so to hand it to somebody is to allow them that place.
---
---   Stream: as linux.connections describes it
---   Reach: name: for people, such as "example.org:443". open(done) -> cancel(). done(stream, why) comes later, once: nil and why if
---     there is none. After cancel it isn't called
---   streams.link(stream, hearing) -> a Link, which has the stream from then on. hearing: got(data): what arrived; ended(why): the
---     other side is done, or it failed, once. why: "closed", or what went wrong. sent(count): so many bytes more were taken
---   Link: send(data): in order, however much. It waits in memory. waiting() -> how many bytes do. close(): nothing is heard after it
---     release() -> the stream, which is somebody else's from then on
+-- Bytes in both directions, whatever carries them: a network connection, one inside TLS, or another program.
 local M = {}
 
+-- linux.connections has the exact contract of a Stream. watch(on_ready, mode): on_ready replaces the previous one, and nil stops watching.
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: StreamCallback = Function({ Optional(Stream), Optional(String) }, {})
+-- Leads to one place and no other, so passing it on grants access to that place only.
+-- name: For display, such as "example.org:443". open(callback): Returns a function that cancels the attempt. The callback is called later
+-- and at most once, with a stream, or nil and an error message. It isn't called after canceling.
 --: Connector = { name = String, open = Function({ StreamCallback }, { Function({}, {}) }) }
---: Hearing = { on_data = Function({ String }, {}), on_ended = Function({ String }, {}), on_bytes_sent = Optional(Function({ Number }, {})) }
+-- on_ended(reason): Called once when the peer has closed the stream ("closed") or it failed (an error message). on_bytes_sent(byte_count):
+-- Called when the stream has taken more bytes.
+--: LinkHandlers = { on_data = Function({ String }, {}), on_ended = Function({ String }, {}), on_bytes_sent = Optional(Function({ Number }, {})) }
 
--- Taken from the stream at once, and in a row before others have their turn. Much smaller pieces of a large file would come to lie between what stays, where LuaJIT
--- can't give their memory back: only strings of more than 128 KB have memory of their own.
-local PIECE, IN_A_ROW = 262144, 8
+-- How much is read at once, and how many reads follow each other before other work gets its turn. With much smaller pieces, the parts of a
+-- large file would end up between strings that stay in memory, and LuaJIT couldn't return them to the system: only strings of more than 128
+-- KB have memory of their own.
+local MAX_PIECE_BYTES, MAX_READS_IN_A_ROW = 262144, 8
 
 local Link = {}
 Link.__index = Link
 
-local function finish(self, why)
+local function finish(self, reason)
 	--: is(self, Link)
-	--: is(why, String)
+	--: is(reason, String)
 	--: returns()
 	if self.is_closed then return end
 	self:close()
-	self.hearing.on_ended(why)
+	self.handlers.on_ended(reason)
 end
 
 local function write(self)
 	--: is(self, Link)
 	--: returns()
-	while #self.queue > 0 and not self.is_closed do
-		local first = self.queue[1] or ""
-		-- Only so much, as cutting a long text again and again would copy it each time.
-		local piece = first:sub(self.at, self.at + PIECE - 1)
-		local n, why = self.stream:write(piece)
-		if not n then
-			-- What the other side said before it left is still to be read.
-			self.queue, self.at, self.trouble = {}, 1, why or "cannot write"
+	while #self.queued_data > 0 and not self.is_closed do
+		local first_queued = self.queued_data[1] or ""
+		-- Cutting a small piece off a long string again and again would copy the rest each time.
+		local piece = first_queued:sub(self.queue_position, self.queue_position + MAX_PIECE_BYTES - 1)
+		local written_bytes, error_message = self.stream:write(piece)
+		if not written_bytes then
+			-- The peer may have sent something before it closed the connection, so reading continues.
+			self.queued_data, self.queue_position, self.write_error = {}, 1, error_message or "cannot write"
 			return
 		end
-		if n == 0 then return end
-		self.at, self.left = self.at + n, self.left - n
-		if self.at > #first then
-			table.remove(self.queue, 1)
-			self.at = 1
+		if written_bytes == 0 then return end
+		self.queue_position, self.buffered_byte_count = self.queue_position + written_bytes, self.buffered_byte_count - written_bytes
+		if self.queue_position > #first_queued then
+			table.remove(self.queued_data, 1)
+			self.queue_position = 1
 		end
-		local sent = self.hearing.on_bytes_sent
-		if sent then sent(n) end
+		local on_bytes_sent = self.handlers.on_bytes_sent
+		if on_bytes_sent then on_bytes_sent(written_bytes) end
 	end
 end
 
 local function read(self)
 	--: is(self, Link)
 	--: returns()
-	for _ = 1, IN_A_ROW do
+	for _ = 1, MAX_READS_IN_A_ROW do
 		if self.is_closed then return end
-		local data, why = self.stream:read(PIECE)
-		if not data then return finish(self, why == "closed" and self.trouble or why or "cannot read") end
+		local data, reason = self.stream:read(MAX_PIECE_BYTES)
+		if not data then return finish(self, reason == "closed" and self.write_error or reason or "cannot read") end
 		if data == "" then return end
-		self.hearing.on_data(data)
+		self.handlers.on_data(data)
 	end
 end
 
@@ -72,45 +70,53 @@ local function watch(self)
 	--: returns()
 	if self.is_closed then return end
 	self.stream:watch(function()
-		local had = #self.queue > 0
+		local was_writing = #self.queued_data > 0
 		write(self)
 		read(self)
-		if had ~= (#self.queue > 0) then watch(self) end
-	end, #self.queue > 0 and "both" or "read")
+		if was_writing ~= (#self.queued_data > 0) then watch(self) end
+	end, #self.queued_data > 0 and "both" or "read")
 end
 
-function M.link(stream, hearing)
+-- Takes over a stream: queues what is sent and calls the handlers with what arrives.
+function M.create_link(stream, handlers)
 	--: is(stream, Stream)
-	--: is(hearing, Hearing)
+	--: is(handlers, LinkHandlers)
 	--: returns(Link)
-	local self = setmetatable({ stream = stream, hearing = hearing, queue = {}, at = 1, left = 0, is_closed = false, trouble = nil }, Link)
-	--: is(self.queue, List(String))
-	--: is(self.trouble, Optional(String))
+	local self = setmetatable({ stream = stream, handlers = handlers, queued_data = {}, queue_position = 1, buffered_byte_count = 0, is_closed = false, write_error = nil }, Link)
+	--: is(self.queued_data, List(String))
+	--: is(self.write_error, Optional(String))
 	watch(self)
 	return self
 end
 
+-- Queues data without a limit. Data is sent in order.
 function Link:send(data)
 	--: is(data, String)
 	--: returns()
-	if self.is_closed or data == "" or self.trouble then return end
-	local was_empty = #self.queue == 0
-	self.queue[#self.queue + 1] = data
-	self.left = self.left + #data
+	if self.is_closed or data == "" or self.write_error then return end
+	local was_empty = #self.queued_data == 0
+	self.queued_data[#self.queued_data + 1] = data
+	self.buffered_byte_count = self.buffered_byte_count + #data
 	if was_empty then watch(self) end
 end
 
-function Link:get_buffered_byte_count() return self.left end
+function Link:get_buffered_byte_count()
+	--: returns(Number)
+	return self.buffered_byte_count
+end
 
+-- No handler is called afterward.
 function Link:close()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
 	self.stream:watch(nil)
 	self.stream:close()
 end
 
--- Hands the stream on to somebody else, who hears everything that comes from now on.
+-- Gives the stream back, so that somebody else can read what arrives from now on. Returns nil if the link is closed.
 function Link:release()
+	--: returns(Optional(Stream))
 	if self.is_closed then return nil end
 	self.is_closed = true
 	self.stream:watch(nil)

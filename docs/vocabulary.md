@@ -253,6 +253,7 @@ Search and indexes:
 | `matches_conditions` | whether properties match a list of conditions |
 | `property_type` | the type of a property, not its "kind" |
 | `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
+| `fold_for_search` | converts a text to a form in which texts are equal that a search treats as the same: also without accents, and with Hiragana for Katakana |
 | `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
 
 Commands and processes:
@@ -283,6 +284,35 @@ Connections and the web page:
 | `invitation` | the token and link that let one device in, once |
 | `serve_<noun>` | handles a request of the other end |
 
+Services and their protocols:
+
+| Term | Meaning |
+|---|---|
+| `Service`, `service_description` | the operations of a server or program with their types, whatever the protocol is |
+| service `Operation` | one thing that a service can be asked to do, as in OpenAPI. Not a `results.Operation`, which is running |
+| `effect` | what repeating an operation does: `"read_only"`, `"idempotent"`, `"non_idempotent"` or `"unknown"`, as in RFC 9110, 9.2 |
+| `CallOutcome` | how a call to a service ended, in more detail than a `Result` |
+| `deviations` | where a value differs from the type that the service declares |
+| `Gap` | a part of a description that is missing or isn't supported |
+| `Route` | how an operation is sent as an HTTP request |
+| `security_scheme`, `security_requirements` | as in OpenAPI |
+| `named_types` | the types that others refer to by name |
+| `xml_mapping`, `xml_namespace` | how a field is written in XML; the namespace of an element or attribute |
+| `any_of`, `all_of` | as in JSON Schema |
+| `rule`, `grammar` | as in ABNF, RFC 5234 |
+| content line, component, property, parameter | as in RFC 5545 and RFC 6350 |
+
+The object store:
+
+| Term | Meaning |
+|---|---|
+| `Store`, `StoreManager` | gives access to stored objects as one author; gives access to everything |
+| `StoredObject`, `ObjectSnapshot` | an object that can be changed; the same as it is or was, only for reading |
+| `Author` | the program or the user that made a change |
+| `Content` | bytes of any size that never change, identified by their SHA-256 |
+| `create_limited_store` | returns a store for one object and its descendants |
+| `change_number` | identifies a change, in the order in which they were made |
+
 Time, windows and actions:
 
 | Term | Meaning |
@@ -294,6 +324,158 @@ Time, windows and actions:
 | `window role`, `reserved space` | ordinary or pinned to the screen; what a pinned window keeps free at an edge |
 | client-side decorations | title bar and border that the program draws |
 | cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
+
+Drawing, images and screens:
+
+| Term | Meaning |
+|---|---|
+| `display_list`, `operation` | the recorded content of a window or group; one thing that it draws |
+| `painter` | carries out a display list, with the processor or the graphics card |
+| `surface` | an image in memory that can be drawn on, with a clip |
+| `logical pixel`, `device pixel` | the unit of the UI; a pixel of the screen. `scale` is the number of device pixels per logical pixel |
+| `shape`, `paint` | what is filled; what it's filled with: a color, a gradient, an image or a video frame |
+| `coverage` | how much of each pixel a shape covers, from 0 to 1 |
+| `affine`, `transform` | the six numbers of a linear map with a translation; one that is applied to a group |
+| `image_pyramid` | an image in several sizes, each a `mipmap_level` that is loaded in `tile`s |
+| `scaling`, `kernel`, `taps` | how an image is resampled; the weight of a source pixel by its distance; the calculated weights |
+| `straight` alpha | the color values aren't premultiplied. Without this word, they are |
+| `<unit>_per_<unit>` | a ratio of sizes: `source_pixels_per_pixel`, `pixels_per_unit` |
+| `backdrop` | what is behind something that is drawn |
+
+Text and fonts, with the terms of Unicode, OpenType and HarfBuzz where they exist:
+
+| Term | Meaning |
+|---|---|
+| `code_point`, grapheme cluster | a number of Unicode; what a user sees as one character (UAX #29) |
+| `byte_offset`, `start_byte`, `end_byte` | a place in a text in UTF-8, from 0; the byte at `end_byte` isn't part of the range any more |
+| `caret`, `anchor`, `selection` | the end of a selection that moves; the one that stays; what is between them |
+| `affinity` | at which of two places a caret position is displayed, for example at a wrapped line: "down" or "up" |
+| `preedit` | the text that an input method is composing |
+| `embedding_level`, `base_direction` | as in the bidirectional algorithm (UAX #9) |
+| `break opportunity`, `mandatory break` | where a line can or has to end (UAX #14) |
+| `script_tag`, `language` | an ISO 15924 code; a BCP 47 tag |
+| `face`, `font_file` | one font with chosen axis values and features; the file, which can contain several |
+| `font_list` | faces in the order in which they are asked for a character. `itemize` divides a text into runs with one face each |
+| `glyph_id`, `advance`, `units_per_em` | as in OpenType |
+| `shape` a text | choose and position its glyphs, as HarfBuzz does |
+| `ink_box` | the smallest rectangle around what is drawn, as opposed to the advance and the line height |
+| `viewport_layout` | the part of a long text that is laid out, near what is visible |
+| `edit`, `replacement` | one undo step; what it replaces at one place |
+| `base`, `region` | the version that a text is compared with; whole lines that differ |
+
+Images:
+
+| Term | Meaning |
+|---|---|
+| `stored_…`, `displayed_…` | in the orientation in which the file has the pixels; as it's shown, after the EXIF orientation was applied |
+| `crop_rectangle` | the part of an image to read or keep, in pixels of the image as displayed |
+| `mipmap_level` | the image reduced by 2^n; 0 is the original. An image without pixels, such as an SVG, also has negative levels, which are larger. `finest_mipmap_level` is the largest version, `coarsest_mipmap_level` the first one that fits into one tile |
+| `tile` | a square part of a mipmap level |
+| `thumbnail`, `preview` | a small version for lists that the program makes; one that a file already contains, or a stored `thumbnail` |
+| vector image | an image without pixels, such as an SVG |
+| embedded image | an image inside a vector image. One inside a file of another format is an extracted image |
+| flattened image | the image that a file with layers, such as a Krita file, contains for programs that can't combine the layers |
+| `render_overlay` | returns what is drawn over an image |
+| `metadata_block` | the bytes of one standard, such as EXIF, in an image file |
+| MCU, `mcu` | minimum coded unit: the smallest group of blocks in a JPEG that can be copied by itself (ITU-T T.81) |
+| `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
+| `data_loss_message` | what a new image file lacks compared to the original, for the user |
+
+SVG files, with the terms of SVG 2 and CSS:
+
+| Term | Meaning |
+|---|---|
+| `scene` | an SVG document as groups, shapes and images, in which all references are resolved |
+| `bounding_box`, `ink_box` | the box that `objectBoundingBox` refers to, without the stroke; everything that can be painted |
+| `view_box`, `viewport_size` | the `viewBox` attribute; the size that percentages refer to |
+| `uses_bounding_box_units` | coordinates are fractions of the bounding box (`objectBoundingBox`) instead of user units |
+| `presentation attribute`, `declaration` | an attribute that sets a CSS property; a property with its value in CSS |
+| `subpath`, `flatten` | the part of a path from one "move to" to the next; approximate its curves with lines |
+| `filter_primitive` | one step of a filter, such as `feGaussianBlur` |
+| `influence_radius` | how far apart two pixels can be if a filter lets one change the other |
+| `shaping_request` | a text with its fonts and language, encoded for the program, which shapes it |
+| `required_resources`, resolved SVG | the texts and images that the sandboxed process needs; the SVG file together with them |
+
+The user interface:
+
+| Term | Meaning |
+|---|---|
+| element, `PageElement` | the smallest part of a UI (`ui.elements`); a part of a page that is described by its meaning (`ui.page_description`) |
+| control, `ControlProperties` | what an element means to the user, and the input that it accepts |
+| node | the element tree's record of an element while it exists |
+| layout manager, layout style | measures and places the children of an element; the property of a style sheet from which one is made |
+| `item_source`, item | the entries of a list by their keys. An item is a list's, a row a table's, a mark a plane's |
+| active item, selected items | where the keyboard continues; what commands apply to |
+| embedded UI, `NestedUiContext` | a UI inside a part of another one, with its own state |
+| attached popup, adjacent control | a popup beside or above a window, possibly outside of its bounds; a control in one, next to the window |
+| key input, pointer input | a key or button with its modifiers as text, such as "ctrl+z". `binding`: the command that it runs |
+| stroke | a press that is dragged on and gives several controls the same value |
+| preferred width, minimum width | the two widths that `measure_intrinsic_widths` returns, the minimum first |
+| `_px`, `_rem` | logical pixels; multiples of the size of the user's text |
+
+Sound, video and media:
+
+| Term | Meaning |
+|---|---|
+| `sample` | the values of all channels at one time, also in counts and rates: `sample_count`, `samples_per_second`, `first_sample`. PipeWire, PulseAudio and ALSA call this a frame; here, `frame` is only an image of a video |
+| `interleaved_samples` | the values of all channels of the first sample, then those of the second, and so on |
+| `gain`, `volume` | the factor by which a sound is amplified; the same as a setting of the user |
+| `track` | one of several sounds or subtitles of a video: `sound_track`, `subtitle_track`. In a music player, an entry of its queue |
+| `ImageComposition`, `SoundComposition`, `VideoComposition` | describes how sources are combined, without the result |
+| `source` | what provides the pixels or samples of a composition |
+| `StepRenderer`, `StepMixer` | carries out single operations of a composition, on images or sound |
+| `keyframe`; `key_frame` | a point of an animated value; an image of a video that can be decoded without others |
+| `timestamp_seconds`, `position_seconds` | when an image or sample belongs in its stream; where playback or reading is |
+| `duration_seconds` | how long something is. Only the search property `length_seconds` keeps its name, because users write it |
+| `timestamp_ticks` | a time in the unit of a file or stream, its time base |
+| `waveform_peaks`, `pair` | the minimum and maximum of each stretch of samples, for drawing a waveform; one such minimum and maximum |
+| `planes` | the samples of a video frame as the decoder returned them, before their conversion to RGB |
+| `seek`, `scrub` | go to a position; follow the user's drag along the timeline |
+| `live_media` | arrives in real time: a camera, a microphone, a screen or a stream |
+| `recording`, `segment` | live media saved to files; one of the consecutive files |
+| `is_lossless` | the result has exactly the same pixels or samples |
+| `bits_per_second` | a bitrate |
+| `mixing_space` | whether colors are mixed as linear light or as encoded sRGB |
+| `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
+| `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
+
+Documents:
+
+| Term | Meaning |
+|---|---|
+| `Document` | what was read from the content of a file. Immutable: a change creates another one |
+| `DocumentReader`, `DocumentWriter` | reads documents of its formats; creates the content of a new file |
+| `block` | a paragraph, a heading, a list, a table and so on. A `text_block` has a text of its own |
+| `mark` | what is known about a range of a block's text: a style, a link, a footnote, a comment |
+| `text_style` | how a range of a text looks, such as "strong" |
+| `destination` | where a link leads or an image is, as the document says it, as in CommonMark |
+| `thematic break` | a line across, as in CommonMark |
+| `footnote` | a footnote or an endnote of a document. In lua/notes, a `note` is something that the user writes |
+| `placeholder` | what the source has where the document shows another text |
+| `passage` | a range of the text of one block |
+| `suggested_replacements`, `insertion`, `deletion` | tracked changes that can be accepted or rejected |
+| `source_segment` | a part of a block's text with the part of the source that it comes from |
+| `part` of a document | one of the texts in its content, such as an XML file in a docx file |
+| `syntax_context`, `segment_context` | what a format needs to know about a place to write text there |
+| `DocumentSyntax` | the functions of a format that can be changed in place: parsing it and writing changes into its source |
+| `BlockRule`, `InlineRule` | one kind of block or inline syntax that the Markdown or Org parser recognizes |
+| `style_document` | a document or style sheet whose look a converted document gets |
+| `SyntaxNode`: `node_type`, `grammar_name` | a node of a program's syntax tree: its type in any language, and the one in the grammar |
+
+Help while editing and highlighting, with the terms of tree-sitter and the Language Server Protocol where they exist:
+
+| Term | Meaning |
+|---|---|
+| `language_assistant` | finds problems, completions, definitions, references and explanations for a text |
+| `problem`, `diagnostic` | something that an assistant reports about a text; the same as the protocol sends it |
+| `problem_fix`, `file_edit` | edits that solve a problem; one replacement in a file |
+| `reference` | a place where a name is used. The user reads "Uses" |
+| `source_excerpt` | the line of a place and its text, for a list of results |
+| `highlight_name` | what a part of a text is, such as "comment": the name of a capture in a highlight query |
+| `highlighted_range` | a part of a text with its highlight name |
+| `grammar`, `query`, `capture`, `injection` | as in tree-sitter. An injection is a part of a text in another language |
+| `language_id` | what the protocol calls a language, as opposed to the name in `writing.languages` |
+| `shebang` | the first line of a script, starting with `#!` |
 
 In all parts:
 
@@ -327,7 +509,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `looks`, `look`, `dress`, `styles` | `styles`, `appearance`, `style_resolver`, `css` |
 | `ways` | `viewers` |
 | `smalls` | `thumbnails` |
-| `lays` | `layouts` |
+| `lays` | `layout_styles`, and `layouts` for the folder |
 | `signs` | `icons` |
 | `visits`, `travel` | `navigation_history`, `navigation` |
 | `doing` | `file_operations`, `undoable_actions` |
@@ -341,8 +523,8 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `squares` | `treemap` |
 | `person` | `user_preferences` |
 | `meaning` | `accessibility_tree` |
-| `near`, `popped`, `beside` | `popup`, `window_menu_popup`, `side_controls` |
-| `faded`, `edged`, `shifted` | `fade_mask`, `window_border`, `display_list_offset` |
+| `near`, `popped`, `beside` | `attached_popup`, `menu_popup`, `adjacent_controls` |
+| `faded`, `edged`, `shifted` | `window_fade`, `window_border`, `offset_drawing` |
 | `weak` | `weak_map` |
 
 ## Phrases in comments, docs and texts

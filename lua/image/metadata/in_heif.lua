@@ -1,167 +1,168 @@
--- Metadata in HEIC and AVIF (ISO/IEC 14496-12 and 23008-12): items beside those of the image, and boxes of others.
---
---   read(bytes, found), without(bytes, way): as a Container (metadata.containers). `without` overwrites them in place, as every other item is found by its offset in the file
-local bytes = require("image.metadata.bytes")
-local founds = require("image.metadata.metadata_blocks")
+-- Reads and removes the metadata of HEIC and AVIF files (ISO/IEC 14496-12 and 23008-12): items that aren't images, and boxes that don't
+-- belong to the image.
+local byte_functions = require("image.metadata.bytes")
+local metadata_blocks = require("image.metadata.metadata_blocks")
 
 local M = {}
 
-local number, part = bytes.number, bytes.read_byte_range
-local MOST_BOXES, MOST_ITEMS = 10000, 10000
--- What replaces EXIF and XMP: valid, and without any content. The offset before EXIF says how many bytes are skipped until TIFF begins.
+local read_unsigned_integer, read_byte_range = byte_functions.read_unsigned_integer, byte_functions.read_byte_range
+local MAX_BOXES, MAX_ITEMS = 10000, 10000
+-- Valid EXIF and XMP without content, which replace the old ones. The first 4 bytes of EXIF are the offset of the TIFF header after them.
 local EMPTY_EXIF, EMPTY_XMP = "\0\0\0\0MM\0*\0\0\0\8\0\0\0\0\0\0", '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
--- "C2PA" as a UUID, of a box at the top.
-local C2PA = "\216\254\195\214\27\14\72\60\146\151\88\40\135\126\196\129"
+-- The type of a top-level uuid box with Content Credentials.
+local C2PA_BOX_UUID = "\216\254\195\214\27\14\72\60\146\151\88\40\135\126\196\129"
 
---: Box = { kind = String, at = Number, from = Number, to = Number }
---: Extent = { at = Number, size = Number }
---: Item = { id = Number, kind = String, mime = String, extents = List(Extent) }
+--: HeifBox = { box_type = String, start_position = Number, content_position = Number, end_position = Number }
+--: ItemExtent = { start_position = Number, byte_count = Number }
+--: MetadataItem = { item_id = Number, item_type = String, content_type = String, extents = List(ItemExtent) }
 
-local function boxes(s, from, to)
-	--: is(s, String); is(from, Number); is(to, Number)
-	--: returns(List(Box))
-	local out, at = {}, from --: is(out, List(Box))
-	while at + 7 <= to do
-		local size, head = number(s, at, 4, false), 8
-		if size == 1 then size, head = number(s, at + 8, 8, false), 16 elseif size == 0 then size = to - at + 1 end
-		if size < head or at + size - 1 > to or #out >= MOST_BOXES then error("the file is damaged, or ends too early", 0) end
-		out[#out + 1] = { kind = s:sub(at + 4, at + 7), at = at, from = at + head, to = at + size - 1 }
-		at = at + size
+local function read_boxes(s, start_position, end_position)
+	--: is(s, String); is(start_position, Number); is(end_position, Number)
+	--: returns(List(HeifBox))
+	local boxes, position = {}, start_position --: is(boxes, List(HeifBox))
+	while position + 7 <= end_position do
+		local size, header_size = read_unsigned_integer(s, position, 4, false), 8
+		if size == 1 then size, header_size = read_unsigned_integer(s, position + 8, 8, false), 16 elseif size == 0 then size = end_position - position + 1 end
+		if size < header_size or position + size - 1 > end_position or #boxes >= MAX_BOXES then error("the file is damaged, or ends too early", 0) end
+		boxes[#boxes + 1] = { box_type = s:sub(position + 4, position + 7), start_position = position, content_position = position + header_size, end_position = position + size - 1 }
+		position = position + size
 	end
-	return out
+	return boxes
 end
 
-local function find(all, kind)
-	--: is(all, List(Box)); is(kind, String)
-	--: returns(Optional(Box))
-	for _, one in ipairs(all) do if one.kind == kind then return one end end
+local function find_box(boxes, box_type)
+	--: is(boxes, List(HeifBox)); is(box_type, String)
+	--: returns(Optional(HeifBox))
+	for _, box in ipairs(boxes) do if box.box_type == box_type then return box end end
 	return nil
 end
 
--- All that aren't images, or parts of one.
-local function items_of(s, meta)
-	--: is(s, String); is(meta, Box)
-	--: returns(List(Item))
-	local inside = boxes(s, meta.from + 4, meta.to)
-	local iinf, iloc, idat = find(inside, "iinf"), find(inside, "iloc"), find(inside, "idat")
-	local out, by_id = {}, {} --: is(out, List(Item)); is(by_id, Map(Number, Item))
-	if not iinf or not iloc then return out end
-	for _, one in ipairs(boxes(s, iinf.from + (number(s, iinf.from, 1, false) == 0 and 6 or 8), iinf.to)) do
-		local version = number(s, one.from, 1, false)
-		if one.kind ~= "infe" or version < 2 then continue end
-		local wide = version == 2 and 2 or 4
-		local kind_at = one.from + 4 + wide + 2
-		local mime = part(s, kind_at, 4) == "mime" and s:sub(kind_at + 4, one.to):match("^%Z*%z(%Z*)") or ""
-		local item = { id = number(s, one.from + 4, wide, false), kind = s:sub(kind_at, kind_at + 3), mime = mime, extents = {} } --: is(item, Item)
-		if item.kind == "Exif" or item.kind == "mime" then out[#out + 1], by_id[item.id] = item, item end
+-- Lists the items that aren't images or parts of an image.
+local function list_metadata_items(s, meta_box)
+	--: is(s, String); is(meta_box, HeifBox)
+	--: returns(List(MetadataItem))
+	local child_boxes = read_boxes(s, meta_box.content_position + 4, meta_box.end_position)
+	local item_info_box, item_location_box, item_data_box = find_box(child_boxes, "iinf"), find_box(child_boxes, "iloc"), find_box(child_boxes, "idat")
+	local items, items_by_id = {}, {} --: is(items, List(MetadataItem)); is(items_by_id, Map(Number, MetadataItem))
+	if not item_info_box or not item_location_box then return items end
+	for _, box in ipairs(read_boxes(s, item_info_box.content_position + (read_unsigned_integer(s, item_info_box.content_position, 1, false) == 0 and 6 or 8), item_info_box.end_position)) do
+		local version = read_unsigned_integer(s, box.content_position, 1, false)
+		if box.box_type ~= "infe" or version < 2 then continue end
+		local id_size = version == 2 and 2 or 4
+		local type_position = box.content_position + 4 + id_size + 2
+		local content_type = read_byte_range(s, type_position, 4) == "mime" and s:sub(type_position + 4, box.end_position):match("^%Z*%z(%Z*)") or ""
+		local item = { item_id = read_unsigned_integer(s, box.content_position + 4, id_size, false), item_type = s:sub(type_position, type_position + 3), content_type = content_type, extents = {} } --: is(item, MetadataItem)
+		if item.item_type == "Exif" or item.item_type == "mime" then items[#items + 1], items_by_id[item.item_id] = item, item end
 	end
-	local version, sizes, at = number(s, iloc.from, 1, false), number(s, iloc.from + 4, 2, false), iloc.from + 6
+	local version, sizes, position = read_unsigned_integer(s, item_location_box.content_position, 1, false), read_unsigned_integer(s, item_location_box.content_position + 4, 2, false), item_location_box.content_position + 6
 	local offset_size, length_size, base_size, index_size = math.floor(sizes / 4096), math.floor(sizes / 256) % 16, math.floor(sizes / 16) % 16, version > 0 and sizes % 16 or 0
 	if offset_size > 8 or length_size > 8 or base_size > 8 or index_size > 8 then error("the list of its parts is damaged", 0) end
-	local function take(size)
-		--: is(size, Number)
+	local function read_next_integer(byte_count)
+		--: is(byte_count, Number)
 		--: returns(Number)
-		if at + size - 1 > iloc.to then error("the list of its parts is damaged", 0) end
-		at = at + size
-		return size == 0 and 0 or number(s, at - size, size, false)
+		if position + byte_count - 1 > item_location_box.end_position then error("the list of its parts is damaged", 0) end
+		position = position + byte_count
+		return byte_count == 0 and 0 or read_unsigned_integer(s, position - byte_count, byte_count, false)
 	end
-	local count = take(version < 2 and 2 or 4)
-	if count > MOST_ITEMS then error("it has too many parts", 0) end
-	for _ = 1, count do
-		local item = by_id[take(version < 2 and 2 or 4)]
-		local method = version > 0 and take(2) % 16 or 0
-		take(2)
-		local base, extents = take(base_size), take(2)
-		for _ = 1, extents do
-			take(index_size)
-			local offset, length = take(offset_size), take(length_size)
+	local item_count = read_next_integer(version < 2 and 2 or 4)
+	if item_count > MAX_ITEMS then error("it has too many parts", 0) end
+	for _ = 1, item_count do
+		local item = items_by_id[read_next_integer(version < 2 and 2 or 4)]
+		local construction_method = version > 0 and read_next_integer(2) % 16 or 0
+		read_next_integer(2)
+		local base_offset, extent_count = read_next_integer(base_size), read_next_integer(2)
+		for _ = 1, extent_count do
+			read_next_integer(index_size)
+			local offset, length = read_next_integer(offset_size), read_next_integer(length_size)
 			if item then
-				-- 0: from the beginning of the file; 1: in "idat".
-				local place = method == 0 and base + offset + 1 or method == 1 and idat and idat.from + base + offset or 0
-				if place < 1 or place + length - 1 > #s then error("a part is outside of the file", 0) end
-				item.extents[#item.extents + 1] = { at = place, size = length > 0 and length or #s - place + 1 }
+				-- 0: Offsets count from the start of the file. 1: They count from the start of the idat box.
+				local start_position = construction_method == 0 and base_offset + offset + 1 or construction_method == 1 and item_data_box and item_data_box.content_position + base_offset + offset or 0
+				if start_position < 1 or start_position + length - 1 > #s then error("a part is outside of the file", 0) end
+				item.extents[#item.extents + 1] = { start_position = start_position, byte_count = length > 0 and length or #s - start_position + 1 }
 			end
 		end
 	end
-	return out
+	return items
 end
 
-local function content(s, item)
-	--: is(s, String); is(item, Item)
+local function read_item(s, item)
+	--: is(s, String); is(item, MetadataItem)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
-	for i, one in ipairs(item.extents) do out[i] = part(s, one.at, one.size) end
-	return table.concat(out)
+	local parts = {} --: is(parts, List(String))
+	for i, extent in ipairs(item.extents) do parts[i] = read_byte_range(s, extent.start_position, extent.byte_count) end
+	return table.concat(parts)
 end
 
--- Boxes at the top that are part of the image. Others are from phones, such as the video of a motion photo.
-local OF_IMAGE = { ftyp = true, styp = true, meta = true, mdat = true, idat = true, moov = true, moof = true, free = true, skip = true, wide = true } --: is(OF_IMAGE, Set(String))
-local function is_other(box)
-	--: is(box, Box)
+-- Top-level boxes that belong to the image. Phones add others, such as the video of a motion photo.
+local IMAGE_BOX_TYPES = { ftyp = true, styp = true, meta = true, mdat = true, idat = true, moov = true, moof = true, free = true, skip = true, wide = true } --: is(IMAGE_BOX_TYPES, Set(String))
+local function is_foreign_box(box)
+	--: is(box, HeifBox)
 	--: returns(Boolean)
-	return not OF_IMAGE[box.kind]
+	return not IMAGE_BOX_TYPES[box.box_type]
 end
 
-local function largest(s, meta, found)
-	--: is(s, String); is(meta, Box); is(found, founds.Found)
+local function read_dimensions_and_profile(s, meta_box, found_metadata)
+	--: is(s, String); is(meta_box, HeifBox); is(found_metadata, metadata_blocks.FoundMetadata)
 	--: returns()
-	local iprp = find(boxes(s, meta.from + 4, meta.to), "iprp")
-	local ipco = iprp and find(boxes(s, iprp.from, iprp.to), "ipco")
+	local item_properties_box = find_box(read_boxes(s, meta_box.content_position + 4, meta_box.end_position), "iprp")
+	local property_container_box = item_properties_box and find_box(read_boxes(s, item_properties_box.content_position, item_properties_box.end_position), "ipco")
 	local w, h = 0, 0
-	for _, one in ipairs(ipco and boxes(s, ipco.from, ipco.to) or {}) do
-		if one.kind == "ispe" then
-			local wide, high = number(s, one.from + 4, 4, false), number(s, one.from + 8, 4, false)
-			if wide * high > w * h then w, h = wide, high end
-		elseif one.kind == "colr" and s:sub(one.from, one.from + 3) == "prof" then founds.add_block(found, "icc", "Color profile", s:sub(one.from + 4, one.to)) end
+	for _, box in ipairs(property_container_box and read_boxes(s, property_container_box.content_position, property_container_box.end_position) or {}) do
+		if box.box_type == "ispe" then
+			local width, height = read_unsigned_integer(s, box.content_position + 4, 4, false), read_unsigned_integer(s, box.content_position + 8, 4, false)
+			if width * height > w * h then w, h = width, height end
+		elseif box.box_type == "colr" and s:sub(box.content_position, box.content_position + 3) == "prof" then metadata_blocks.add_block(found_metadata, "icc", "Color profile", s:sub(box.content_position + 4, box.end_position)) end
 	end
-	if w > 0 then found.width, found.height = w, h end
+	if w > 0 then found_metadata.width, found_metadata.height = w, h end
 end
 
-function M.read(s, found)
-	--: is(s, String); is(found, founds.Found)
+function M.read_metadata(s, found_metadata)
+	--: is(s, String); is(found_metadata, metadata_blocks.FoundMetadata)
 	--: returns()
-	local all = boxes(s, 1, #s)
-	local meta = find(all, "meta")
-	for _, one in ipairs(all) do
-		if one.kind == "uuid" and s:sub(one.from, one.from + 15) == C2PA then founds.add_block(found, "other", "Content Credentials (C2PA)", s:sub(one.from, one.to))
-		elseif is_other(one) then founds.add_block(found, "other", "Box " .. bytes.text(one.kind), s:sub(one.from, one.to)) end
+	local boxes = read_boxes(s, 1, #s)
+	local meta_box = find_box(boxes, "meta")
+	for _, box in ipairs(boxes) do
+		if box.box_type == "uuid" and s:sub(box.content_position, box.content_position + 15) == C2PA_BOX_UUID then metadata_blocks.add_block(found_metadata, "content_credentials", "Content Credentials (C2PA)", s:sub(box.content_position, box.end_position))
+		elseif is_foreign_box(box) then metadata_blocks.add_block(found_metadata, "other", "Box " .. byte_functions.utf8_from_utf8_or_latin1(box.box_type), s:sub(box.content_position, box.end_position)) end
 	end
-	if not meta then return end
-	founds.attempt_part(found, "Dimensions", function() largest(s, meta, found) end)
-	for _, item in ipairs(items_of(s, meta)) do
-		founds.attempt_part(found, item.kind, function()
-			local data = content(s, item)
-			if item.kind == "Exif" then
-				if data:sub(1, #EMPTY_EXIF) ~= EMPTY_EXIF then founds.add_block(found, "exif", "EXIF", data:sub(5 + number(data, 1, 4, false))) end
-			elseif item.mime == "application/rdf+xml" then
-				if data:sub(1, #EMPTY_XMP) ~= EMPTY_XMP then founds.add_block(found, "xmp", "XMP", data) end
-			elseif data:find("[^ ]") then founds.add_block(found, "other", "Item " .. bytes.text(item.mime ~= "" and item.mime or item.kind), data) end
+	if not meta_box then return end
+	metadata_blocks.attempt_part(found_metadata, "Dimensions", function() read_dimensions_and_profile(s, meta_box, found_metadata) end)
+	for _, item in ipairs(list_metadata_items(s, meta_box)) do
+		metadata_blocks.attempt_part(found_metadata, item.item_type, function()
+			local data = read_item(s, item)
+			if item.item_type == "Exif" then
+				if data:sub(1, #EMPTY_EXIF) ~= EMPTY_EXIF then metadata_blocks.add_block(found_metadata, "exif", "EXIF", data:sub(5 + read_unsigned_integer(data, 1, 4, false))) end
+			elseif item.content_type == "application/rdf+xml" then
+				if data:sub(1, #EMPTY_XMP) ~= EMPTY_XMP then metadata_blocks.add_block(found_metadata, "xmp", "XMP", data) end
+			elseif data:find("[^ ]") then metadata_blocks.add_block(found_metadata, "other", "Item " .. byte_functions.utf8_from_utf8_or_latin1(item.content_type ~= "" and item.content_type or item.item_type), data) end
 		end)
 	end
 end
 
+-- remove_metadata(s): Returns the file with its metadata overwritten in place, because the offsets of all other items count from the start
+-- of the file.
 function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)
-	local all, patches = boxes(s, 1, #s), {} --: is(patches, List(bytes.Patch))
-	for _, one in ipairs(all) do
-		if is_other(one) then
-			patches[#patches + 1] = { at = one.at + 4, bytes = "free" }
-			patches[#patches + 1] = { at = one.from, bytes = ("\0"):rep(one.to - one.from + 1) }
+	local boxes, patches = read_boxes(s, 1, #s), {} --: is(patches, List(byte_functions.BytePatch))
+	for _, box in ipairs(boxes) do
+		if is_foreign_box(box) then
+			patches[#patches + 1] = { start_position = box.start_position + 4, replacement_bytes = "free" }
+			patches[#patches + 1] = { start_position = box.content_position, replacement_bytes = ("\0"):rep(box.end_position - box.content_position + 1) }
 		end
 	end
-	local meta = find(all, "meta")
-	for _, item in ipairs(meta and items_of(s, meta) or {}) do
-		local new = item.kind == "Exif" and EMPTY_EXIF or item.mime == "application/rdf+xml" and EMPTY_XMP or ""
-		local size, at, filler = 0, 1, item.kind == "Exif" and "\0" or " "
-		for _, one in ipairs(item.extents) do size = size + one.size end
-		new = new:sub(1, size) .. filler:rep(size - #new)
-		for _, one in ipairs(item.extents) do
-			patches[#patches + 1] = { at = one.at, bytes = new:sub(at, at + one.size - 1) }
-			at = at + one.size
+	local meta_box = find_box(boxes, "meta")
+	for _, item in ipairs(meta_box and list_metadata_items(s, meta_box) or {}) do
+		local replacement = item.item_type == "Exif" and EMPTY_EXIF or item.content_type == "application/rdf+xml" and EMPTY_XMP or ""
+		local byte_count, position, filler = 0, 1, item.item_type == "Exif" and "\0" or " "
+		for _, extent in ipairs(item.extents) do byte_count = byte_count + extent.byte_count end
+		replacement = replacement:sub(1, byte_count) .. filler:rep(byte_count - #replacement)
+		for _, extent in ipairs(item.extents) do
+			patches[#patches + 1] = { start_position = extent.start_position, replacement_bytes = replacement:sub(position, position + extent.byte_count - 1) }
+			position = position + extent.byte_count
 		end
 	end
-	return bytes.patched(s, patches)
+	return byte_functions.apply_patches(s, patches)
 end
 
 return M

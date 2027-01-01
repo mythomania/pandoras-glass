@@ -12,6 +12,7 @@ local c_tls = require("c.tls")
 local dialing = require("linux.tcp_client")
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local results = require("results")
 local net_http = require("net.http")
 local networks = require("net.network")
 local routes = require("net.routes")
@@ -22,11 +23,11 @@ local tls = require("net.tls")
 -- Debian and its kin, Arch, NixOS, Alpine; Fedora and its kin; openSUSE.
 local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem" }
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library) }
 
 --: local Tools = networks.NetworkClientDependencies
 --: extends(Tools, routes.HttpServiceDependencies)
---: extends(Tools, tls.EventLoop)
+--: extends(Tools, results.EventLoop)
 
 return function(opts)
 	--: is(opts, Options)
@@ -34,9 +35,9 @@ return function(opts)
 	--: is(tools, Tools)
 	local to = dialing({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms, read_file = opts.read_file, random_bytes = opts.random_bytes })
 	local trusted = nil
-	--: is(trusted, Optional(tls.Trust))
+	--: is(trusted, Optional(tls.TrustStore))
 	local function trust()
-		--: returns(Optional(tls.Trust), Optional(String))
+		--: returns(Optional(tls.TrustStore), Optional(String))
 		local library = opts.tls
 		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
@@ -47,8 +48,8 @@ return function(opts)
 		end
 		return nil, "this system has no trusted root certificates"
 	end
-	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
-		secure = function(host, port, is_allowed)
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
+		create_tls_connector = function(host, port, is_allowed)
 			--: is(host, String)
 			--: is(port, Number)
 			--: is(is_allowed, Optional(Function({ String }, { Boolean })))

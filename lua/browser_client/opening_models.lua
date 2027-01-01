@@ -20,7 +20,7 @@ local files = require("files.file")
 local folds = require("model_3d.scene_normalization")
 local model_views = require("pdog.model_views")
 local model_way = require("pdog.viewers.model")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local shading = require("model_3d.shading")
 local shown = require("ui.window_renderer")
@@ -44,7 +44,7 @@ local NEAREST = 1e-3
 
 --: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Resource }, { files.File }),
 --:     canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.DocumentView }),
---:     picture_at = Function({ String, Number, Number }, { paints.Image }) }
+--:     picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }) }
 -- What the program's uniforms are called there.
 --: Uniforms = Map(String, browsers.WebGLUniformLocation)
 -- On the card: the two buffers, and how many bytes of each run are there from its start.

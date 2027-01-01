@@ -24,10 +24,10 @@ local noted = require("notes.markdown")
 local outcomes = require("services.results_from_responses")
 local property = require("search.property")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local service = require("services.notion")
 local services = require("net.service")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -38,7 +38,7 @@ local M = {}
 -- By name: what kind of column it is.
 --: Columns = Map(String, String)
 
-M.HEADERS = { { "Notion-Version", "2026-12-01" } } --: is(M.HEADERS, List(http.Header))
+M.HEADERS = { { "Notion-Version", "2026-12-01" } } --: is(M.HEADERS, List(http.HeaderField))
 
 local MOST = 100
 -- Notion rounds the time of a change to the minute.
@@ -55,13 +55,13 @@ local KINDS = { rich_text = "text", select = "text", status = "text", multi_sele
 
 function M.sign(secret)
 	--: is(secret, String)
-	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
+	--: returns(Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) }))
 	return function(request)
 		local headers = {}
-		--: is(headers, List(http.Header))
+		--: is(headers, List(http.HeaderField))
 		for i, one in ipairs(request.headers) do headers[i] = one end
 		headers[#headers + 1] = { "Authorization", "Bearer " .. secret }
-		return { method = request.method, target = request.target, headers = headers, body = request.body, silent_ms = request.silent_ms }, nil
+		return { method = request.method, target = request.target, headers = headers, body = request.body, idle_timeout_ms = request.idle_timeout_ms }, nil
 	end
 end
 
@@ -88,7 +88,7 @@ end
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	return fields and fields[name]
 end
 local function plain(value)
@@ -96,7 +96,7 @@ local function plain(value)
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
-	for i, one in ipairs(schema.items(value) or {}) do out[i] = schema.text(field(one, "plain_text")) or "" end
+	for i, one in ipairs(schema.items_from_json(value) or {}) do out[i] = schema.text_from_json(field(one, "plain_text")) or "" end
 	return table.concat(out)
 end
 
@@ -106,23 +106,23 @@ local function said_by(column, value)
 	--: returns(List(property.Property))
 	local all, name = {}, called(column)
 	--: is(all, List(property.Property))
-	local kind = schema.text(field(value, "type")) or ""
+	local kind = schema.text_from_json(field(value, "type")) or ""
 	local own, text = field(value, kind), nil
 	--: is(text, Optional(String))
 	if kind == "rich_text" then text = plain(own)
-	elseif kind == "select" or kind == "status" then text = schema.text(field(own, "name"))
-	elseif kind == "url" or kind == "email" or kind == "phone_number" then text = schema.text(own)
+	elseif kind == "select" or kind == "status" then text = schema.text_from_json(field(own, "name"))
+	elseif kind == "url" or kind == "email" or kind == "phone_number" then text = schema.text_from_json(own)
 	elseif kind == "multi_select" then
-		for _, one in ipairs(schema.items(own) or {}) do all[#all + 1] = { discriminator = "text", name = name, text = schema.text(field(one, "name")) or "" } end
+		for _, one in ipairs(schema.items_from_json(own) or {}) do all[#all + 1] = { discriminator = "text", name = name, text = schema.text_from_json(field(one, "name")) or "" } end
 	elseif kind == "number" then
-		local number = schema.number(own)
+		local number = schema.number_from_json(own)
 		if number then all[1] = { discriminator = "number", name = name, number = number } end
 	elseif kind == "checkbox" then all[1] = { discriminator = "yes or no", name = name, is_true = own == true }
 	elseif kind == "date" then
-		local start = schema.text(field(own, "start"))
+		local start = schema.text_from_json(field(own, "start"))
 		-- One with an end is a span, which no property is.
-		if start and not schema.text(field(own, "end")) then
-			local seconds = times.seconds(start)
+		if start and not schema.text_from_json(field(own, "end")) then
+			local seconds = rfc3339.unix_seconds_from_timestamp(start)
 			if seconds then all[1] = { discriminator = "time", name = name, unix_seconds = seconds } else text = start end
 		end
 	end
@@ -177,7 +177,7 @@ local function value_for(kind, all)
 	elseif kind == "checkbox" then value = first ~= nil and first.discriminator == "yes or no" and first.is_true
 	elseif not first then value = NOTHING
 	elseif first.discriminator == "number" then value = first.number
-	elseif first.discriminator == "time" then value = object({ start = dates.write(first.unix_seconds) })
+	elseif first.discriminator == "time" then value = object({ start = dates.serialize(first.unix_seconds) })
 	elseif first.discriminator == "yes or no" then value = first.is_true
 	elseif kind == "select" or kind == "status" then value = object({ name = first.text })
 	elseif kind == "date" then value = object({ start = first.text })
@@ -200,34 +200,34 @@ end
 
 -- <mention url="…">Name</mention>, and what else leads somewhere in one line.
 local LEADS = { mention = true, page = true, database = true, folder = true } --: is(LEADS, Set(String))
-local tag = { trigger_characters = "<", read = function(text, at, run)
+local tag = { trigger_characters = "<", parse = function(text, at, run)
 	local name, more = text:match("^<(%l+)( [^<>]*)>", at)
 	local after = at + (name and more and #name + #more + 2 or 0)
 	local address = more and (" " .. more):match(' url="([^"]*)"')
 	if not name or not LEADS[name] or not more or not address or not run.can_link then return nil end
-	local function make(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
+	local function make(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil } end
 	--: is(make, markdown.MarkFactory)
 	if more:find("/%s*$") then
-		run.add_mark(make, at, at, after, after)
-		run.add_text(address, at, after, false, "tag")
+		run.add_inline_mark(make, at, at, after, after)
+		run.add_inline_text(address, at, after, false, "tag")
 		return after
 	end
 	local called_so, closing = text:match("^([^<]*)(</%l+>)", after)
 	if not called_so or not closing then return nil end
 	local ends = after + #called_so
-	run.add_mark(make, at, after, ends, ends + #closing)
+	run.add_inline_mark(make, at, after, ends, ends + #closing)
 	return ends + #closing
-end } --: is(tag, markdown.SpanRule)
-local usual_paragraph = markdown.rules.paragraph
+end } --: is(tag, markdown.InlineRule)
+local usual_paragraph = markdown.block_rules.paragraph
 -- A page inside of this one stands alone in a line, and isn't HTML that nobody reads.
-local page_inside = { read = function(lines, number, inside)
+local page_inside = { parse = function(lines, number, inside)
 	local line = lines[number]
 	local name = line and line.text:match("^<(%l+) [^<>]*url=")
 	if not name or not LEADS[name] or not usual_paragraph then return nil end
-	return usual_paragraph.read(lines, number, inside)
+	return usual_paragraph.parse(lines, number, inside)
 end, ends_paragraph = function() return false end } --: is(page_inside, markdown.BlockRule)
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("%[%^", "\\[^"))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
 local PARTS = noted.create_syntax_rules({ page_inside }, { tag }, OWN, true)
@@ -248,7 +248,7 @@ function M.open(options, told)
 			count = count + 1
 			steps.set_current_operation(start(function(answer, outcome)
 				if answer ~= nil then return next_(answer) end
-				local after_ms = outcome.discriminator == "not now" and outcome.after_ms or nil
+				local after_ms = outcome.discriminator == "not now" and outcome.retry_after_ms or nil
 				if after_ms and count < TRIES then return tools.schedule(try, tools.now_ms() + math.max(after_ms, 1)) end
 				fail(outcomes.error_result_from_outcome(outcome, is_change))
 			end))
@@ -285,7 +285,7 @@ function M.open(options, told)
 				for _, page in ipairs(answer.results) do
 					if page.in_trash then continue end
 					local key, edited = key_of(page.id), page.last_edited_time or ""
-					local changed_at = times.seconds(edited)
+					local changed_at = rfc3339.unix_seconds_from_timestamp(edited)
 					local version = changed_at and options.clock.now_unix_seconds() - changed_at > ROUNDED_SECONDS and edited .. content_of(page, "", false) or ""
 					all[#all + 1] = { key = key, is_note = true, version = version, name = nil, read = function(told_)
 						local own = results.create_operation_sequence()

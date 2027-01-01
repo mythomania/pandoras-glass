@@ -18,7 +18,7 @@ local function shown(world, name, reading, most_bytes)
 	own.find = function(wanted) return world.value(function(told) return folders.get_entry_by_name(own.folder, wanted, told) end) end
 	own.open = function()
 		local all = support.fonts("C")
-		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.face(support.BUNDLED)) }), math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return false end, follow = function() end,
+		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.load_face(support.BUNDLED)) }), math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return false end, follow = function() end,
 			load = following.create_folder_loader(world.tools, own.folder, 100000), picture = nil, colored = function(block) return own.colored and own.colored(block) end })
 		own.viewing:fit(500, 300, 1920, 1080, 1)
 		own.following = following.new({ tools = world.tools, folder = own.folder, name = name, read = reading, viewing = own.viewing, most_bytes = most_bytes or 100000 })
@@ -35,7 +35,7 @@ end
 
 function CHECKS.a_file_that_others_write(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))), 1000)
+	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))), 1000)
 	own.open()
 	world.run(function() return own.following:trouble() ~= nil end)
 	eq(own.text(), "")
@@ -100,8 +100,8 @@ end
 
 function CHECKS.colors_for_code(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))))
-	local lua = require("documents.lua_syntax").reader(world.tools, support.load("../annotated_lua/parser.lua")(support.load("../annotated_lua/syntax.lua")))
+	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))))
+	local lua = require("documents.lua_syntax").create_reader(world.tools, support.load("../annotated_lua/parser.lua")(support.load("../annotated_lua/syntax.lua")))
 	local asked = {}
 	own.colored = coloring.new(function(language)
 		asked[#asked + 1] = language

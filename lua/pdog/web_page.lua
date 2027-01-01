@@ -20,8 +20,8 @@ local reaching = require("web.resource_server")
 local search_codec = require("pdog.search_codec")
 local font_views = require("pdog.font_views")
 local font_views_codec = require("pdog.font_views_codec")
-local spectrograms = require("audio_analysis.spectrograms")
-local spectrograms_codec = require("audio_analysis.spectrograms_codec")
+local spectrograms = require("audio_analysis.spectrogram_images")
+local spectrograms_codec = require("audio_analysis.spectrogram_images_codec")
 local waveforms = require("audio_analysis.waveforms")
 local waveforms_codec = require("audio_analysis.waveforms_codec")
 local model_views = require("pdog.model_views")
@@ -48,8 +48,8 @@ local M = {}
 
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
---: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.SpectrogramImages) }
+--: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.ImageTileReader, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -93,7 +93,7 @@ end
 function M.serve(o)
 	--: is(o, Options)
 	--: returns(Optional(servers.HostedSite), Optional(String))
-	local files = files_of.new({ ["base.css"] = pages.BASE, ["pdog.js"] = o.script })
+	local files = files_of.new({ ["base.css"] = pages.BASE_CSS, ["pdog.js"] = o.script })
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(path)
 		--: is(path, String)
@@ -101,7 +101,7 @@ function M.serve(o)
 		local name = names[path]
 		if not name then
 			count = count + 1
-			name = ("%d%s"):format(count, nine_patch.is_named(path) and ".9.png" or "")
+			name = ("%d%s"):format(count, nine_patch.is_nine_patch_file_name(path) and ".9.png" or "")
 			names[path] = name
 		end
 		return name
@@ -123,8 +123,8 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:get_relative_url("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:get_relative_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+		return pages.create_html({ title = "Pandora's Glass", style_sheet = {}, header_elements = {}, main_element = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live_region_politeness = "status" } }, { language = "en", is_right_to_left = false, max_table_rows = 0,
+			style_sheet_urls = { files:get_relative_url("base.css") }, script_urls = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	handing, why = o.web:host_site({ site_name = "pdog", port = o.port, listen_addresses = o.places, saved_devices = o.devices, save_devices = o.keep, get_base_urls = function(port)
 		local all = {} --: is(all, List(String))
@@ -139,7 +139,7 @@ function M.serve(o)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
+		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.ImageTileReader(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
 		local own_files, removed, edits = one.files, one.removed, one.edits
 		if edits then begins.edits = function(side) return remote_image_edits_codec.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)
@@ -154,7 +154,7 @@ function M.serve(o)
 		local measured = one.waveforms
 		if measured then begins.waveforms = function(side) return waveforms_codec.Waveforms(side).write(measured, "waveforms") end end
 		local pictured = one.spectrograms
-		if pictured then begins.spectrograms = function(side) return spectrograms_codec.Spectrograms(side).write(pictured, "spectrograms") end end
+		if pictured then begins.spectrograms = function(side) return spectrograms_codec.SpectrogramImages(side).write(pictured, "spectrograms") end end
 		if own_files and removed then
 			begins.files = function(side) return remote_files_codec.RemoteFiles(side).write(own_files, "files") end
 			begins[REMOVED] = function(side) return folder_codec.Folder(side).write(removed, REMOVED) end

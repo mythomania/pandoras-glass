@@ -1,28 +1,31 @@
--- Opening files of any Folder as Pictures and Films. docs/making.md
+-- Interfaces for opening images, videos and audio files from any folder. docs/making.md
 --
---   PictureOpener: open(file, told): an OpenedPicture. What the file has and this doesn't show is a loss: colors that sRGB doesn't have, or what couldn't be read
---     picture: something given, or an "SVG", which stays sharp. One that moves goes on again from its beginning only where the caller says so
---     icc_profile: what the colors in the file meant, or nil. The picture has them as sRGB already
---     exif: the bytes of its EXIF, a TIFF structure, for saving it again. It says that the picture is to be seen as it is, as it was turned already. nil: it has none, or this opener doesn't know
---     about: what the file says of itself, such as EXIF, by the names that the file has, in lower case; nil: this opener doesn't know
---   FilmOpener: open(file, told): an OpenedFilm. Also for files with sound alone
---     list_problems(told): what couldn't be read so far, since a broken place is found only once it's read
---     start_player(): a Player (media.playing) of just this file, if the opener has one that is better at it than one that plays any film: it reads ahead, and goes to places sooner. Its
---       pictures are in px of the file
---   close(): of both: only once nobody uses them any more, or anything that was made of them. Nothing can be read then
-local films = require("media.videos")
+-- What a file contains but the composition doesn't show, such as colors outside of sRGB or parts that can't be read, is reported as a data
+-- loss.
+local videos = require("media.videos")
 local files = require("files.file")
-local pictures = require("media.images")
-local playing = require("media.playing")
+local images = require("media.images")
+local composition_player = require("media.composition_player")
 local results = require("results")
 
 local M = {}
 
---: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(results.Content(String)), exif = Optional(results.Content(String)), about = Optional(films.About), close = Function({}, {}) }
---: PictureOpener = { open = Function({ files.File, results.ResultCallback(results.WithDataLosses(OpenedPicture)) }, { results.Operation }) }
--- at_seconds: nil if it's about the whole
---: Problem = { at_seconds = Optional(Number), why = String }
---: OpenedFilm = { film = films.Film, list_problems = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Problem)) }, { results.Operation })), start_player = Optional(Function({}, { playing.Player })), close = Function({}, {}) }
---: FilmOpener = { open = Function({ files.File, results.ResultCallback(results.WithDataLosses(OpenedFilm)) }, { results.Operation }) }
+-- image: a SourcedImage or, for vector graphics, an SvgImage. Animations don't repeat.
+-- icc_profile: the profile of the colors in the file. The image is already converted to sRGB. nil if there is none.
+-- exif: a TIFF structure, with an orientation that matches the image as it was opened. nil if there is none or if the opener doesn't
+-- support it.
+-- metadata_tags: by the names in the file, in lowercase. nil if the opener doesn't support it.
+-- close(): call it when nothing that was made from the image is in use any more. Nothing can be read afterward.
+--: OpenedImageComposition = { image = images.ImageComposition, icc_profile = Optional(results.Content(String)), exif = Optional(results.Content(String)), metadata_tags = Optional(videos.MetadataTags), close = Function({}, {}) }
+--: ImageOpener = { open_image = Function({ files.File, results.ResultCallback(results.WithDataLosses(OpenedImageComposition)) }, { results.Operation }) }
+-- position_seconds: nil if it affects the whole file.
+--: DecodingProblem = { position_seconds = Optional(Number), error_message = String }
+-- list_decoding_problems(callback): returns what couldn't be decoded so far. Damage is only found when that part of the file is read.
+-- create_player(): returns a player for this file alone. nil if the opener has none that is better than a player for any composition: this
+-- one reads ahead and seeks faster. Its images have the size of the video.
+-- close(): as in OpenedImageComposition.
+--: OpenedVideoComposition = { video = videos.VideoComposition, list_decoding_problems = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(DecodingProblem)) }, { results.Operation })), create_player = Optional(Function({}, { composition_player.CompositionPlayer })), close = Function({}, {}) }
+-- Also opens files that contain only sound.
+--: VideoOpener = { open_video = Function({ files.File, results.ResultCallback(results.WithDataLosses(OpenedVideoComposition)) }, { results.Operation }) }
 
 return M

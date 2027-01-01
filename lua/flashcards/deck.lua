@@ -20,9 +20,9 @@ local M = {}
 
 --: local Running = results.Operation
 --: Grade = OneOf("forgotten", "hard", "good", "easy")
---: NewText = { question = List(documents.Block), answer = List(documents.Block) }
---: Card = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ Card }, { Boolean }), grade = results.Idempotent(Function({ Grade, results.ResultCallback(Card) }, { Running })), change = Optional(results.Idempotent(Function({ NewText, results.ResultCallback(Card) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running })))), read_note = Optional(results.ReadOnly(Function({ results.ResultCallback(notebooks.Page) }, { Running }))) }
---: NewCard = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property) }
+--: NewText = { question = List(documents.DocumentBlock), answer = List(documents.DocumentBlock) }
+--: Card = { question = List(documents.DocumentBlock), answer = List(documents.DocumentBlock), properties = List(property.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ Card }, { Boolean }), grade = results.Idempotent(Function({ Grade, results.ResultCallback(Card) }, { Running })), change = Optional(results.Idempotent(Function({ NewText, results.ResultCallback(Card) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running })))), read_note = Optional(results.ReadOnly(Function({ results.ResultCallback(notebooks.Page) }, { Running }))) }
+--: NewCard = { question = List(documents.DocumentBlock), answer = List(documents.DocumentBlock), properties = List(property.Property) }
 --: Deck = { name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Card)) }, { Running })), list_due = results.ReadOnly(Function({ results.ResultCallback(List(Card)) }, { Running })), add_flashcard = Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })) }
 --: extends(Deck, finding.SearchableSource(Card))
 

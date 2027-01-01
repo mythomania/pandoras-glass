@@ -3,7 +3,7 @@
 --   casing.changed(text, how, language, before) -> the text. how: "uppercase", "lowercase", "capitalize" or "none". before: the letter before it, or ""
 --   casing.is_known(language) -> whether its letters change as those of most. Greek leaves out accents, Lithuanian keeps dots, and Dutch takes IJ for one letter, which isn't done
 local data = require("pages.text_transform_data")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -73,14 +73,14 @@ function M.apply(text, how, language, before)
 	local is_dotted = own == "tr" or own == "az"
 	if how == "uppercase" then return upper(text, is_dotted) end
 	if how == "lowercase" then return lower(text, is_dotted) end
-	local cps, offsets = utf8.decode(text)
-	local ends, out, last = segment.word_breaks(cps), {}, utf8.decode(before)
-	local is_first = not (last[1] and segment.wordlike(last[1]))
+	local cps, offsets = utf8.decode_lossy(text)
+	local ends, out, last = segment.find_word_boundaries(cps), {}, utf8.decode_lossy(before)
+	local is_first = not (last[1] and segment.is_letter_or_number(last[1]))
 	--: is(out, List(String))
 	for i, cp in ipairs(cps) do
 		local from = offsets[i] or 0
 		local letter = text:sub(from + 1, offsets[i + 1] or #text)
-		if is_first and segment.wordlike(cp) then out[i], is_first = upper(letter, is_dotted), false else out[i] = letter end
+		if is_first and segment.is_letter_or_number(cp) then out[i], is_first = upper(letter, is_dotted), false else out[i] = letter end
 		-- To browsers, a dot or colon ends a word, unlike in UAX 29.
 		if ends[i] or cp == 0x2E or cp == 0x3A then is_first = true end
 	end

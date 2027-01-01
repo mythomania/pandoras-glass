@@ -22,7 +22,7 @@ local max, min = math.max, math.min
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Cover = { rects = List(Rect), fade = Number }
 --: Member = { covers = Function({}, { Cover }) }
---: local Hole = faded.Hole
+--: local Hole = faded.FadedArea
 --: State = { names = List(String), is_unfocused = Boolean, is_over = Boolean, holes = List(Hole), key = String }
 --: Options = { stands = Function({}, { Optional(stands.DesktopWindowService) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 --: States = {
@@ -43,7 +43,7 @@ M.NONE = { names = {}, is_unfocused = false, is_over = false, holes = {}, key = 
 function M.new(o)
 	--: is(o, Options)
 	--: returns(States)
-	local noted, members, states, focused = changes.new(), {}, {}, {}
+	local noted, members, states, focused = changes.create_change_log(), {}, {}, {}
 	--: is(members, Map(String, Member)); is(states, Map(String, State)); is(focused, Map(String, Boolean))
 	-- is_wanted: another look follows the one under way. until_ms: a move goes on until then; 0: none. last: where all windows were at the last look.
 	local is_looking, is_wanted, is_waiting, is_heard, until_ms, last = false, false, false, false, 0, ""
@@ -52,7 +52,7 @@ function M.new(o)
 		--: is(tag, String); is(is_over, Boolean); is(holes, List(Hole))
 		--: returns()
 		local parts = { focused[tag] == false and "u" or "", is_over and "o" or "" } --: is(parts, List(String))
-		for _, hole in ipairs(holes) do parts[#parts + 1] = ("%g %g %g %g %g"):format(hole.x, hole.y, hole.w, hole.h, hole.fade) end
+		for _, hole in ipairs(holes) do parts[#parts + 1] = ("%g %g %g %g %g"):format(hole.x, hole.y, hole.width, hole.height, hole.fade_amount) end
 		local key, before = table.concat(parts, ";"), states[tag]
 		if before and before.key == key or not before and key == ";" then return end
 		local names = {} --: is(names, List(String))
@@ -85,7 +85,7 @@ function M.new(o)
 								local x0, y0 = max(win.x + max(0, rect.x), under.x), max(win.y + max(0, rect.y), under.y)
 								local x1, y1 = min(win.x + min(win.w, rect.x + rect.w), under.x + under.w), min(win.y + min(win.h, rect.y + rect.h), under.y + under.h)
 								local list = holes[below] or {}
-								local hole = { x = x0 - under.x, y = y0 - under.y, w = x1 - x0, h = y1 - y0, fade = cover.fade } --: is(hole, Hole)
+								local hole = { x = x0 - under.x, y = y0 - under.y, width = x1 - x0, height = y1 - y0, fade_amount = cover.fade } --: is(hole, Hole)
 								if x0 < x1 and y0 < y1 then list[#list + 1] = hole end
 								holes[below] = list
 							end
@@ -163,7 +163,7 @@ function M.new(o)
 		noted:record_change(tag)
 		look()
 	end, focus = focus, of = function(tag)
-		noted:read(tag)
+		noted:record_read(tag)
 		return states[tag] or M.NONE
 	end, look = look, move = function()
 		until_ms = o.now_ms() + STILL_MS

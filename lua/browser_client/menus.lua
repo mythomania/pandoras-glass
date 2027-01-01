@@ -21,7 +21,7 @@ local M = {}
 
 --: local Element = browsers.Element
 --: local Thing = things.PageElement
---: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.Asking, timers = timers.Timers, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
+--: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.ItemQueryQueue, timers = timers.TimerQueue, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
 --: Opened = { menu = menus.Menu, owner = Thing }
 --: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.ControlProperties) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
 --:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(Element) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
@@ -39,22 +39,22 @@ local HOLD_MS, HOLD_NEAR = 500, 10
 local AFTER_MS = 100
 
 local function items_of(items)
-	--: is(items, List(things.Item))
-	--: returns(List(menus.Item))
-	local out = {} --: is(out, List(menus.Item))
+	--: is(items, List(things.MenuItem))
+	--: returns(List(menus.MenuItem))
+	local out = {} --: is(out, List(menus.MenuItem))
 	for i, one in ipairs(items) do
-		local inner = one.items
-		out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, disabled = one.is_disabled, checked_state = one.checked_state, line = one.line, items = inner and function() return items_of(inner()) end or nil }
+		local inner = one.list_submenu_items
+		out[i] = { state_names = one.state_names, key = one.key, name = one.text, run = one.press, is_disabled = one.is_disabled, checked_state = one.checked_state, has_separator_above = one.has_separator_above, list_submenu_items = inner and function() return items_of(inner()) end or nil }
 	end
 	return out
 end
 
 local function items_now(owner)
 	--: is(owner, Optional(Thing))
-	--: returns(List(menus.Item))
-	local items = nil --: is(items, Optional(Function({}, { List(things.Item) })))
+	--: returns(List(menus.MenuItem))
+	local items = nil --: is(items, Optional(Function({}, { List(things.MenuItem) })))
 	if owner then
-		if owner.discriminator == "button" then items = owner.menu elseif owner.discriminator == "group" then items = owner.menu elseif owner.discriminator == "table" then items = owner.menu else end
+		if owner.discriminator == "button" then items = owner.list_menu_items elseif owner.discriminator == "group" then items = owner.list_menu_items elseif owner.discriminator == "table" then items = owner.list_menu_items else end
 	end
 	return items and items_of(items()) or {}
 end
@@ -73,21 +73,21 @@ function M.new(o)
 		--: returns(menus.Menu)
 		local known = opened[id]
 		if known then known.owner = owner else
-			local own = { owner = owner, menu = menus.new({ name = "", item_queries = o.asking, timers = o.timers, rtl = is_rtl, items = function()
+			local own = { owner = owner, menu = menus.new({ name = "", item_query_queue = o.asking, timer_queue = o.timers, is_right_to_left = is_rtl, list_items = function()
 				local one = opened[id]
 				return items_now(one and one.owner)
 			end }) } --: is(own, Opened)
 			known = own
 			opened[id] = own
 		end
-		local wanted, node = markup.nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
+		local wanted, node = markup.create_nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
 		if node and wanted and wanted.discriminator == "element" then matcher.match(node, wanted) else end
 		return known.menu
 	end
 
 	local function item_of(target)
 		--: is(target, Optional(browsers.EventTarget))
-		--: returns(Optional(things.Item))
+		--: returns(Optional(things.MenuItem))
 		local at = origin(target)
 		local from = at and at.from
 		if from and from.discriminator == "item" then return from.item end
@@ -105,7 +105,7 @@ function M.new(o)
 			menu.is_focus_requested = true
 			active = document.activeElement
 		end
-		local _, x, y = menu:opened()
+		local _, x, y = menu:get_open_state()
 		local style = node.style
 		node.removeAttribute("style")
 		-- Before it's shown, as it gets the focus then, and the page scrolls to wherever it is.
@@ -130,7 +130,7 @@ function M.new(o)
 		local node = document.getElementById(id)
 		if not node then return end
 		local is_open, owner, above = node.matches(":popover-open"), node.previousElementSibling, node.parentElement
-		if not menu.open then
+		if not menu.is_menu_open then
 			if not is_open then return end
 			local had_focus = node.contains(document.activeElement)
 			node.hidePopover()
@@ -148,8 +148,8 @@ function M.new(o)
 				if own and own.key == item.key then button = one end
 			end
 			local inner = button and button.nextElementSibling
-			if item.items and inner then show(inner.id, menu:get_submenu(item)) end
-			if menu.is_focus_requested and menu.active == item.key then
+			if item.list_submenu_items and inner then show(inner.id, menu:get_submenu(item)) end
+			if menu.is_focus_requested and menu.active_key == item.key then
 				menu.is_focus_requested = false
 				if button then button.focus({}) end
 			end
@@ -177,7 +177,7 @@ function M.new(o)
 		if not at or not own or own.is_disabled then return nil end
 		local above = at.node.closest("menu")
 		local menu = above and menu_at(above)
-		if menu then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:item(item) end end end
+		if menu then for _, item in ipairs(menu.items()) do if item.key == own.key then return menu:get_item_control(item) end end end
 		return nil
 	end
 
@@ -185,7 +185,7 @@ function M.new(o)
 		--: is(owner, Thing); is(id, String); is(before, String); is(x, Optional(Number)); is(y, Optional(Number))
 		--: returns()
 		local menu = menu_of("menu:" .. id, owner, before)
-		if x and y then menu:show_at(x, y) else menu:show_menu() end
+		if x and y then menu:open_at(x, y) else menu:open_menu() end
 	end
 
 	-- What opens the menu there of what target belongs to, if that has one.
@@ -197,14 +197,14 @@ function M.new(o)
 			local node, from = at.node, at.from
 			if from.discriminator == "row" then
 				local all, id, before = from.table, from.id, from.id_prefix
-				local list, whole = all.list, node.closest("table")
-				if list and all.menu then
-					return { node = node, choose = function() if not list.list_options.choice:is_key_selected(id) then list.list_options.choice:select_only({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
+				local list, whole = all.list_box, node.closest("table")
+				if list and all.list_menu_items then
+					return { node = node, choose = function() if not list.list_options.list_selection:is_key_selected(id) then list.list_options.list_selection:set_selected_keys_and_activate_first({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
 				end
 			elseif from.discriminator == "thing" then
 				local thing, before = from.page_element, from.id_prefix --: is(thing, Thing)
 				if thing.discriminator == "field" then return nil elseif thing.discriminator == "group" then
-					if thing.menu then return { node = node, choose = function() end, open = function() open(thing, node.id, before, x, y) end } end
+					if thing.list_menu_items then return { node = node, choose = function() end, open = function() open(thing, node.id, before, x, y) end } end
 				else end
 			else end
 			at = origin(node.parentElement)
@@ -294,7 +294,7 @@ function M.new(o)
 			for i = 0, all.length - 1 do
 				local one = all.item(i)
 				local box = one and one.getBoundingClientRect()
-				if box then above[#above + 1] = { x = box.left, y = box.top, w = box.width, h = box.height } end
+				if box then above[#above + 1] = { x = box.left, y = box.top, width = box.width, height = box.height } end
 			end
 		end
 		if #above == 0 and not over.is then return end
@@ -307,11 +307,11 @@ function M.new(o)
 			if left then left() end
 		end
 		over.node, over.is = node, is
-		local entered = is and is.entered
+		local entered = is and is.on_pointer_enter
 		if node and entered then
 			-- What was moved by something else may lie there without having been entered.
 			local before, box = origin(document.elementFromPoint(from_x, from_y)), node.getBoundingClientRect()
-			entered({ x = e.clientX, y = e.clientY, in_x = e.clientX - box.left, in_y = e.clientY - box.top, open_overlay_boxes = above, was_over_element = before ~= nil and before.node == node })
+			entered({ x = e.clientX, y = e.clientY, element_x = e.clientX - box.left, element_y = e.clientY - box.top, open_overlay_boxes = above, was_over_element = before ~= nil and before.node == node })
 		end
 		settle()
 	end, {})
@@ -325,33 +325,33 @@ function M.new(o)
 		if is_open and from and from.discriminator == "thing" then menu_of(node.id, from.page_element, from.id_prefix) else end
 		local menu = menu_at(node)
 		-- The finger that opened it came up beside it. It is shown again, if it isn't yet.
-		if menu and is_open and not menu.open then menu:show_menu() elseif menu and not is_open and not (hold and hold.held) then menu:hide() end
+		if menu and is_open and not menu.is_menu_open then menu:open_menu() elseif menu and not is_open and not (hold and hold.held) then menu:close() end
 		settle()
 	end, seen)
 
 	return { update = function() for id, one in pairs(opened) do show(id, one.menu) end end, is_any = function() return next(opened) ~= nil end, is_open = function()
-		for _, one in pairs(opened) do if one.menu.open then return true end end
+		for _, one in pairs(opened) do if one.menu.is_menu_open then return true end end
 		return false
 	end, menu_at = menu_at, item_at = item_at, open = open, button_key = function(owner, id, before, key)
-		local hear = menu_of("menu:" .. id, owner, before):button().key
+		local hear = menu_of("menu:" .. id, owner, before):get_button_control().on_key
 		return hear ~= nil and hear(key)
 	end, left_from = function(node)
 		for id, one in pairs(opened) do
 			local own = document.getElementById(id)
 			local before = own and own.contains(node) and own.previousElementSibling
-			if not one.menu.open and one.owner.discriminator == "table" and before then return before.id end
+			if not one.menu.is_menu_open and one.owner.discriminator == "table" and before then return before.id end
 		end
 		return nil
 	end, pressed = function(e)
 		local node, is_any = browser.Element.of(e.target), false
-		for _, one in pairs(opened) do is_any = is_any or one.menu.open end
+		for _, one in pairs(opened) do is_any = is_any or one.menu.is_menu_open end
 		-- A press beside an open menu only closes it, as in a window.
 		if not is_any or node and node.closest("menu") then
 			begin_hold(e)
 			return false
 		end
 		let_go()
-		for _, one in pairs(opened) do if one.menu.open then one.menu:hide() end end
+		for _, one in pairs(opened) do if one.menu.is_menu_open then one.menu:close() end end
 		return true
 	end, is_held = function() return hold ~= nil and hold.held ~= nil end }
 end

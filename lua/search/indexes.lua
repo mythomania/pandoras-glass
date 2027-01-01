@@ -47,7 +47,7 @@ local function create_process(options, mode)
 		local stream, error_message = options.start_worker_process(mode == "write" and options.maintenance_script_path or "search/index_process_start.lua", { mode })
 		if not stream then return error_message or "it can't be started" end
 		local decode = index_protocol.create_decoder()
-		connection = streams.link(stream, { on_data = function(data)
+		connection = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(decode(data)) do
 				local response = index_protocol.decode_texts(message)
 				if response[1] == index_process.MAINTENANCE_MESSAGE then

@@ -297,7 +297,7 @@ function Card:receive()
 end
 
 function Card:writer()
-	--: returns(Optional(on_card.Cards))
+	--: returns(Optional(on_card.GpuPainter))
 	local after_ms = self.opts.starts_after_ms
 	if after_ms then
 		if not self.is_asked then
@@ -381,7 +381,7 @@ end
 
 function Card:new_id()
 	--: returns(Number)
-	for id = 1, on_card.FIRST - 1 do
+	for id = 1, on_card.FIRST_INTERNAL_IMAGE_ID - 1 do
 		if not self.ids[id] then
 			self.ids[id] = true
 			return id
@@ -420,7 +420,7 @@ function Card:submit_commands(target, done)
 	local opts, own = self.opts, self.own
 	if not own then return done(false) end
 	local other = self.other
-	local order = other and other:finish() or own:finish()
+	local order = other and other:finish() or own:finish_order()
 	local size = 0
 	for _, part in ipairs(order) do size = size + part:size() end
 	local file, at = self:file(size), 0
@@ -469,7 +469,7 @@ function M.new(opts)
 	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, is_asked = false, has_drawn = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
 		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.card, Optional(cards.Card))
-	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards)); is(self.other, Optional(Writer))
+	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.GpuPainter)); is(self.other, Optional(Writer))
 	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, List(Exported))
 	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String)); is(self.unfit, List(String))
 	self.on_ready = function() self:receive() end

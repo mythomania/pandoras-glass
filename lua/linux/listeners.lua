@@ -159,7 +159,7 @@ return function(c, memory, socket, log)
 		--: returns(Optional(List(Descriptor)), Optional(Number), Optional(String))
 		if place == "localhost" then return open_both(port) end
 		if place:sub(1, 1) == "/" then return open_socket(place) end
-		local host = dns.address(place)
+		local host = dns.parse_ip_address(place)
 		if not host then return nil, nil, place .. " isn't an IP address, a path or “localhost”" end
 		local list, own, why = open_at(host, port)
 		return list, own, why and place .. ": " .. why

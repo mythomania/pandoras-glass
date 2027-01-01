@@ -9,7 +9,7 @@ local way = require("pdog.viewer")
 
 return function(o)
 	--: is(o, presentations.NestIn)
-	local all, state = {}, o.options.ui_state:state() --: is(all, List(nested.Nested))
+	local all, state = {}, o.options.ui_state:get_interaction_state() --: is(all, List(nested.Nested))
 	-- Read while something is described, that is described again when the focus enters or leaves it.
 	local function holds(one)
 		--: is(one, nested.Nested)
@@ -75,7 +75,7 @@ return function(o)
 			if not there then return end
 			new.use()
 			-- Without a text in it: whatever in it can have the focus first.
-			if go then go() else there.ui_state:state():ask("") end
+			if go then go() else there.ui_state:get_interaction_state():request_focus("") end
 		end, close = function()
 			for i, other in ipairs(all) do if other == new then table.remove(all, i) end end
 			new.close(false)

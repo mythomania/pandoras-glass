@@ -57,29 +57,29 @@ local KINDS = {
 	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
 	document = function(world, text)
 		local own = samples.FORMATS.markdown(world)
-		return { discriminator = "document", document = world.value(function(told) return own.reader.read({ content = text or MARKDOWN, format = assert(documents.format(own.reader.formats, own.format)) }, told) end).value }
+		return { discriminator = "document", document = world.value(function(told) return own.reader.read_document({ content = text or MARKDOWN, format = assert(documents.find_format_by_name(own.reader.supported_formats, own.format)) }, told) end).value }
 	end,
 }
 
 local function shown(world, source, options)
 	options = options or {}
 	local all = support.fonts("C")
-	local bundled = assert(all.face(support.BUNDLED))
+	local bundled = assert(all.load_face(support.BUNDLED))
 	local own = fonts.new(all, { system = nil, generic = {}, last = bundled })
-	local followed, clock, kept = {}, { now = 0 }, options.kept or keeping.new(nil)
+	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
 	local viewing = viewings.new({ fonts = own, math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
 	viewing:set_source(source)
 	local screen = function() return { w = 1920, h = 1080, density = 1 } end
 	local borrowed = options.engine and borrowing.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = screen, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
 	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", ring = 0xFF1A5FB4, screen = screen })
-	local trial = trials.new({ person = persons.new(all.list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, kept = kept, w = options.w or 500, h = options.h or 300, clock = clock,
-		root = function() return part:element("document", false) end })
+	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
+		create_root_element = function() return part:create_element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
 end
 
 local function pixels(own)
 	local out, surface = {}, own.trial.surface
-	for i = 0, surface.w * surface.h - 1 do out[i + 1] = surface.px:get(math.floor(i / surface.w) * surface.stride + i % surface.w) end
+	for i = 0, surface.width * surface.height - 1 do out[i + 1] = surface.pixels:get(math.floor(i / surface.width) * surface.stride + i % surface.width) end
 	return out
 end
 local function differing(a, b)
@@ -92,12 +92,12 @@ local CHECKS = {}
 
 function CHECKS.what_there_is(world, source, eq)
 	local own = shown(world, source, { h = 3000 })
-	own.trial:need("heading", "Winter storage")
-	own.trial:need("listitem", "dahlia")
-	own.trial:need("cell", "120")
-	own.trial:need("columnheader", "Plant")
-	own.trial:need("blockquote", "Quoted by nobody.")
-	own.trial:need("link", "a page")
+	own.trial:get_node("heading", "Winter storage")
+	own.trial:get_node("listitem", "dahlia")
+	own.trial:get_node("cell", "120")
+	own.trial:get_node("columnheader", "Plant")
+	own.trial:get_node("blockquote", "Quoted by nobody.")
+	own.trial:get_node("link", "a page")
 	eq(own.viewing:missing(), nil, "nothing is missing")
 	local wanted = {}
 	for i, one in ipairs(own.viewing:unloaded()) do wanted[i] = one.what .. " " .. one.address end
@@ -106,55 +106,55 @@ end
 
 function CHECKS.links(world, source, eq)
 	local own = shown(world, source, { h = 3000 })
-	own.trial:press("link", "a page")
-	own.trial:press("link", "a script")
+	own.trial:press_element("link", "a page")
+	own.trial:press_element("link", "a script")
 	eq(table.concat(own.followed, " "), "https://example.org/bulbs", "only addresses that lead somewhere")
 	-- By keyboard, in their order, and within the document.
 	own = shown(world, source, { h = 120 })
-	for _ = 1, 3 do own.trial:key("tab") end
-	own.trial:key("enter")
+	for _ = 1, 3 do own.trial:press_key("tab") end
+	own.trial:press_key("enter")
 	eq(table.concat(own.followed, " "), "https://example.org/bulbs", "by keyboard")
-	own.trial:key("tab", "shift")
-	own.trial:key("enter")
-	local heading = own.trial:need("heading", "How long")
-	eq(heading.sy > -1 and heading.sy < 60, true, "it is at the top: " .. heading.sy)
+	own.trial:press_key("tab", "shift")
+	own.trial:press_key("enter")
+	local heading = own.trial:get_node("heading", "How long")
+	eq(heading.drawn_y > -1 and heading.drawn_y < 60, true, "it is at the top: " .. heading.drawn_y)
 end
 
 function CHECKS.selecting(world, source, eq)
 	local own = shown(world, source, { h = 3000 })
-	local first, last = own.trial:need("heading", "Winter storage"), own.trial:need("blockquote", "Quoted by nobody.")
-	own.trial:drag(first.sx + 1, first.sy + first.h - 6, last.sx + 499, last.sy + last.h - 3)
-	own.trial:key("c", "ctrl")
+	local first, last = own.trial:get_node("heading", "Winter storage"), own.trial:get_node("blockquote", "Quoted by nobody.")
+	own.trial:drag(first.drawn_x + 1, first.drawn_y + first.height - 6, last.drawn_x + 499, last.drawn_y + last.height - 3)
+	own.trial:press_key("c", "ctrl")
 	eq(own.trial.copied.clipboard:gsub("%s*\n", "\n"), "Winter storage\nBulbs keep longest in dry sand, see the table or a page and a script.\ndahlia\nbegonia, which is a long name for a plant that does not want to stand in a cold room for the whole of the winter, nor in the light\nlocal days = 40 -- at least\nHow long\nPlant\tDays\nDahlia\t120\nBegonia\t90\nQuoted by nobody.", "copied")
-	own.trial:double("listitem", "dahlia")
+	own.trial:double_press_element("listitem", "dahlia")
 	eq(#own.viewing:selected() > 0, true, "a word: " .. own.viewing:selected())
-	own.trial:key("escape")
+	own.trial:press_key("escape")
 	eq(own.viewing:selected(), "", "nothing")
-	own.trial:key("a", "ctrl")
+	own.trial:press_key("a", "ctrl")
 	local all = own.viewing:selected()
 	eq(all:find("Winter storage", 1, true) == 1 and all:find("too.", 1, true) ~= nil, true, "all")
 	-- From one line to the next by keyboard.
 	own.viewing:select({ text = 1, byte = 0 }, { text = 1, byte = 0 })
-	for _ = 1, 6 do own.trial:key("right", "shift") end
+	for _ = 1, 6 do own.trial:press_key("right", "shift") end
 	eq(own.viewing:selected(), "Winter", "letters")
-	own.trial:key("end", "shift")
+	own.trial:press_key("end", "shift")
 	eq(own.viewing:selected(), "Winter storage", "to the end of the line")
-	own.trial:key("down", "shift")
+	own.trial:press_key("down", "shift")
 	eq(own.viewing:selected():find("^Winter storage\nBulbs keep") ~= nil, true, "a line further: " .. own.viewing:selected())
 end
 
 -- Beyond the edge it scrolls on, and what isn't seen any more is copied, too.
 function CHECKS.selecting_beyond_the_edge(world, source, eq)
 	local own = shown(world, source, { h = 150 })
-	local how = { device = "mouse", shift = false, ctrl = false, time = 0 }
-	own.trial.input:down(30, 60, "left", how)
-	own.trial.input:move(60, 100)
-	own.trial.input:move(200, 230)
-	for _ = 1, 200 do own.trial:wait(40) end
-	own.trial.input:up(200, 230)
-	own.trial:settle()
+	local how = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = 0 }
+	own.trial.input:press_button(30, 60, "left", how)
+	own.trial.input:move_pointer(60, 100)
+	own.trial.input:move_pointer(200, 230)
+	for _ = 1, 200 do own.trial:advance_time(40) end
+	own.trial.input:release_button(200, 230)
+	own.trial:process_pending_changes()
 	eq(own.viewing:selected():find("120", 1, true) ~= nil and own.viewing:selected():find("begonia", 1, true) ~= nil, true, "selected: " .. own.viewing:selected())
-	eq(own.trial:find("heading", "Winter storage"), nil, "the beginning is out of sight")
+	eq(own.trial:find_node("heading", "Winter storage"), nil, "the beginning is out of sight")
 end
 
 function CHECKS.searching(world, source, eq)
@@ -169,17 +169,17 @@ function CHECKS.searching(world, source, eq)
 	count("dahlia", true)
 	local seen = {}
 	for i = 1, 4 do
-		own.part.searched.move_by_matches(1)
-		own.trial:settle()
+		own.part.searchable_content.move_by_matches(1)
+		own.trial:process_pending_changes()
 		seen[i] = own.viewing:selected()
 	end
 	eq(table.concat(seen, " "), "dahlia Dahlia dahlia dahlia", "one after the other, and again from the first")
-	own.part.searched.move_by_matches(-1)
-	own.trial:settle()
+	own.part.searchable_content.move_by_matches(-1)
+	own.trial:process_pending_changes()
 	local found = false
 	local function look(node)
-		if node.sy > -20 and node.sy < 150 and node.el.is and (node.el.is.name or ""):find("The note says", 1, true) then found = true end
-		for _, one in ipairs(node.nodes) do look(one) end
+		if node.drawn_y > -20 and node.drawn_y < 150 and node.element.control and (node.element.control.name or ""):find("The note says", 1, true) then found = true end
+		for _, one in ipairs(node.children) do look(one) end
 	end
 	look(own.trial.ui.root)
 	eq(found, true, "it is in sight")
@@ -188,39 +188,39 @@ end
 function CHECKS.staying(world, source, eq)
 	local own = shown(world, source, { h = 150 })
 	own.part:scroll_to_element_id("how-long")
-	own.trial:settle()
-	own.trial:wheel(50, 50, 7)
-	local before = own.trial:need("cell", "120")
-	local y = before.sy
+	own.trial:process_pending_changes()
+	own.trial:scroll_wheel(50, 50, 7)
+	local before = own.trial:get_node("cell", "120")
+	local y = before.drawn_y
 	own.viewing:select(own.viewing:point(own.viewing:key_with(1), 0, 0), { text = 2, byte = 5 })
 	local selected = own.viewing:selected()
 	local text = source.discriminator == "page" and HTML:gsub("<li>dahlia</li>", "<li>dahlia</li><li>tulip</li><li>crocus<p>and<p>more</li>") or MARKDOWN:gsub("%- dahlia\n", "- dahlia\n- tulip\n- crocus\n")
 	own.viewing:set_source(KINDS[source.discriminator](world, text))
-	own.trial:settle()
-	local now = own.trial:need("cell", "120")
-	eq(math.abs(now.sy - y) < 1.01, true, ("it stays where it was: %s, %s"):format(y, now.sy))
+	own.trial:process_pending_changes()
+	local now = own.trial:get_node("cell", "120")
+	eq(math.abs(now.drawn_y - y) < 1.01, true, ("it stays where it was: %s, %s"):format(y, now.drawn_y))
 	eq(own.viewing:selected(), selected, "and so does what is selected")
 	-- What was read is itself changed: what follows is where it was, more or less.
 	text = text:gsub("Begonia", "Begonias"):gsub("How long", "How many")
 	own.viewing:set_source(KINDS[source.discriminator](world, text))
-	own.trial:settle()
-	now = own.trial:need("cell", "120")
-	eq(math.abs(now.sy - y) < 60, true, ("still near: %s, %s"):format(y, now.sy))
+	own.trial:process_pending_changes()
+	now = own.trial:get_node("cell", "120")
+	eq(math.abs(now.drawn_y - y) < 60, true, ("still near: %s, %s"):format(y, now.drawn_y))
 end
 
 -- Started again, everything is drawn as it was; another width breaks the lines anew and keeps the place.
 function CHECKS.sizes(world, source, eq)
 	local own = shown(world, source, { h = 200, w = 500 })
 	own.part:scroll_to_element_id("how-long")
-	own.trial:settle()
+	own.trial:process_pending_changes()
 	local before = pixels(own)
 	own.trial.ui:resize(300, 200, 1)
-	own.trial:settle()
-	eq(own.trial:need("heading", "How long").sy < 40, true, "still there")
+	own.trial:process_pending_changes()
+	eq(own.trial:get_node("heading", "How long").drawn_y < 40, true, "still there")
 	own.trial.ui:resize(500, 200, 1)
-	own.trial:settle()
+	own.trial:process_pending_changes()
 	eq(differing(before, pixels(own)), 0, "as before")
-	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:create_snapshot()) })
+	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:create_saved_state()) })
 	eq(differing(before, pixels(again)), 0, "as before, after a restart")
 end
 
@@ -244,6 +244,50 @@ function CHECKS.as_a_web_page(world, source, eq)
 	eq(text:find("Winter storage</h1>", 1, true) ~= nil, true, "the text is there")
 end
 
+-- A picture has the size that the page says. If it can't be loaded, its alternative text is shown in full, whatever that size is.
+function CHECKS.sized_pictures(world, source, eq)
+	local text = 'a <img src="b.png" width="16" height="8" alt="Bulbs in sand"> c'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local function pixels_with(load)
+		return pixels(shown(world, KINDS[source.discriminator](world, text), { load = load, picture = function(_, told)
+			told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+			return { cancel = function() end }
+		end }))
+	end
+	local function answer(result) return function(_, told)
+		told(result)
+		return { cancel = function() end }
+	end end
+	local green = 0
+	for _, pixel in ipairs(pixels_with(answer({ discriminator = "done", value = "bytes" }))) do if pixel == 0xFF00FF00 then green = green + 1 end end
+	eq(green, 16 * 8, "its size")
+	local missing, as_text = pixels_with(answer({ discriminator = "failed", error_message = "no" })), pixels(shown(world, KINDS[source.discriminator](world, "a Bulbs in sand c"), {}))
+	eq(differing(missing, as_text), 0, "like text")
+end
+
+-- Where the window limits the width of a picture, a document's picture keeps the shape that its sizes give it. A page does what its rules say, as in browsers, which only limit the width.
+function CHECKS.limited_pictures(world, source, eq)
+	local text = '<img src="b.png" width="4000" height="1000" style="max-width: 100%">'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local own = shown(world, KINDS[source.discriminator](world, text), { h = 3000, load = function(_, told)
+		told({ discriminator = "done", value = "bytes" })
+		return { cancel = function() end }
+	end, picture = function(_, told)
+		told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+		return { cancel = function() end }
+	end })
+	local columns, rows, surface = {}, {}, own.trial.surface
+	for i, pixel in ipairs(pixels(own)) do if pixel == 0xFF00FF00 then columns[(i - 1) % surface.width], rows[math.floor((i - 1) / surface.width)] = true, true end end
+	local width, height = 0, 0
+	for _ in pairs(columns) do width = width + 1 end
+	for _ in pairs(rows) do height = height + 1 end
+	eq(width > 100 and width < 4000, true, "limited: " .. width)
+	if source.discriminator == "page" then eq(height, 1000, "as in browsers")
+	else eq(math.abs(height - width / 4) <= 1, true, ("in shape: %d × %d"):format(width, height)) end
+end
+
 -- A web engine instead: ours until it is there, and again when it's gone.
 function CHECKS.with_an_engine(world, source, eq)
 	local opened, hearing, done, points, closed = nil, nil, nil, {}, 0
@@ -252,7 +296,7 @@ function CHECKS.with_an_engine(world, source, eq)
 		return { stop = function() end }
 	end }
 	local own = shown(world, source, { engine = engine, when = "always" })
-	eq(own.trial:find("heading", "Winter storage") ~= nil, true, "ours at first")
+	eq(own.trial:find_node("heading", "Winter storage") ~= nil, true, "ours at first")
 	eq(opened.html:find("Winter storage", 1, true) ~= nil, true, "it got the page")
 	eq(opened.load, nil, "nothing is loaded")
 	eq(opened.runs_scripts, false, "no scripts")
@@ -263,26 +307,26 @@ function CHECKS.with_an_engine(world, source, eq)
 	local size = opened.size
 	local px = support.memory.UInt32s(size.w * size.h)
 	for i = 0, size.w * size.h - 1 do px:set(i, 0xFF00FF00) end
-	hearing.drew({ px = px, w = size.w, h = size.h })
+	hearing.drew({ pixels = px, width = size.w, height = size.h })
 	done({ discriminator = "done", value = view })
-	own.trial:settle()
+	own.trial:process_pending_changes()
 	eq(pixels(own)[1000], 0xFF00FF00, "its picture")
-	own.trial:press("heading", "From the engine")
+	own.trial:press_element("heading", "From the engine")
 	eq(points[#points].does .. points[#points].x .. " " .. points[#points].y, "up110 25", "pressed where it is in the page")
-	own.trial:wheel(100, 100, 40)
+	own.trial:scroll_wheel(100, 100, 40)
 	eq(points[#points].does .. points[#points].by_y, "wheel40", "scrolled")
-	own.trial:key("c", "ctrl")
+	own.trial:press_key("c", "ctrl")
 	eq(own.trial.copied.clipboard, "copied from it", "copied")
 	hearing.ended("it fell over")
-	own.trial:settle()
-	eq(own.trial:find("heading", "Winter storage") ~= nil, true, "ours again")
+	own.trial:process_pending_changes()
+	eq(own.trial:find_node("heading", "Winter storage") ~= nil, true, "ours again")
 	eq(own.borrowed:why(), "it fell over", "and why")
 	-- Only if needed: this page needs none, the next one does.
 	opened = nil
 	own = shown(world, source, { engine = engine, when = "if needed" })
 	eq(opened, nil, "it isn't started")
 	own.viewing:set_source({ discriminator = "page", html = "<div style='display: grid'>a</div>" })
-	own.trial:settle()
+	own.trial:process_pending_changes()
 	eq(opened ~= nil, true, "now it is")
 	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
 end
@@ -292,18 +336,18 @@ function CHECKS.wide(world, source, eq)
 	local long = ("long "):rep(60) .. "end"
 	local text = source.discriminator == "page" and "<h1>Top</h1><pre>" .. long .. "</pre><p>below</p>" or "# Top\n\n    " .. long .. "\n\nbelow\n"
 	local own = shown(world, KINDS[source.discriminator](world, text), {})
-	local code, below = own.trial:need("code", long), own.trial:need("paragraph", "below")
-	local before, y = pixels(own), code.sy + 25
-	own.trial:wheel(100, y, 0, 4000)
+	local code, below = own.trial:get_node("code", long), own.trial:get_node("paragraph", "below")
+	local before, y = pixels(own), code.drawn_y + 25
+	own.trial:scroll_wheel(100, y, 0, 4000)
 	eq(differing(before, pixels(own)) > 100, true, "it moved")
-	eq(own.trial:need("paragraph", "below").sx, below.sx, "but nothing else")
-	own.trial:double("code", long)
+	eq(own.trial:get_node("paragraph", "below").drawn_x, below.drawn_x, "but nothing else")
+	own.trial:double_press_element("code", long)
 	own.trial:press_at(460, y)
 	own.trial:press_at(460, y)
 	eq(own.viewing:selected() == "end" or own.viewing:selected() == "long", true, "what is there now: " .. own.viewing:selected())
-	own.trial:wheel(100, y, 0, -4000)
+	own.trial:scroll_wheel(100, y, 0, -4000)
 	own.viewing:unselect()
-	own.trial:settle()
+	own.trial:process_pending_changes()
 	eq(differing(before, pixels(own)), 0, "and back")
 end
 
@@ -312,77 +356,77 @@ function CHECKS.searched(world, source, eq)
 	local ours, long = shown(world, source, {}), shown(world, KINDS.document(world, support.read(support.root .. "/docs/ui.md"):rep(8)), {})
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
-	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
-	local page = { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = {}, main = { discriminator = "group", key = "all", children = {
-		{ discriminator = "document", key = "one", document = "bulbs", label = "Bulbs" }, { discriminator = "document", key = "two", document = "long", label = "The UI" } } } }
+	local person, kept = persons.new(all.create_font_list({ assert(all.load_face(support.BUNDLED)) }), 1, false), keeping.new(nil)
+	local page = { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = {}, main_element = { discriminator = "group", key = "all", children = {
+		{ discriminator = "document", key = "one", document_name = "bulbs", accessible_name = "Bulbs" }, { discriminator = "document", key = "two", document_name = "long", accessible_name = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
-		root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 600, clock = { now_ms = 0 },
+		create_root_element = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name) return by_name[name] end }) })
 	local function status()
 		local found = nil
 		local function look(node)
-			if node.el.is and node.el.is.role == "status" then found = node.el.is.name end
-			for _, one in ipairs(node.nodes) do look(one) end
+			if node.element.control and node.element.control.role == "status" then found = node.element.control.name end
+			for _, one in ipairs(node.children) do look(one) end
 		end
 		look(trial.ui.root)
 		return found
 	end
 	eq(status(), nil, "nothing is there of it")
 	-- Whoever has the focus is searched, and gets it back.
-	trial:press("heading", "Winter storage")
-	local before = trial.ui.hub.focus
-	trial:key("f", "ctrl")
-	eq(trial:need("textbox", "Find in Bulbs").path, trial.ui.hub.focus, "the field has the focus")
+	trial:press_element("heading", "Winter storage")
+	local before = trial.ui.tree_state.focused_path
+	trial:press_key("f", "ctrl")
+	eq(trial:get_node("textbox", "Find in Bulbs").path, trial.ui.tree_state.focused_path, "the field has the focus")
 	eq(status(), "")
-	trial:type("DAHL")
+	trial:type_text("DAHL")
 	eq(status(), "1 of 3: dahlia", "the first from there on")
 	eq(ours.viewing:selected(), "dahl")
-	trial:key("enter")
+	trial:press_key("enter")
 	eq(status(), "2 of 3: Dahlia")
-	eq(trial:need("textbox", "Find in Bulbs").path, trial.ui.hub.focus, "it keeps the focus")
-	trial:press("button", "Next")
+	eq(trial:get_node("textbox", "Find in Bulbs").path, trial.ui.tree_state.focused_path, "it keeps the focus")
+	trial:press_element("button", "Next")
 	eq(status(), "3 of 3: " .. (source.discriminator == "page" and "The note says dahlia, too. ↩" or "The note says dahlia, too. ↩"))
-	trial:key("f3")
+	trial:press_key("f3")
 	eq(status(), "1 of 3: dahlia", "round the end")
-	trial:key("f3", "shift")
+	trial:press_key("f3", "shift")
 	eq(status():match("^3 of 3") ~= nil, true, "and back")
 	-- Another text; what isn't there.
-	trial:key("f", "ctrl")
-	trial:type("nowhere")
+	trial:press_key("f", "ctrl")
+	trial:type_text("nowhere")
 	eq(status(), "No results")
-	trial:key("f", "ctrl")
-	trial:type("longest")
+	trial:press_key("f", "ctrl")
+	trial:type_text("longest")
 	eq(status():match("^1 of 1") ~= nil, true, status())
 	-- What is written there changes: nobody is moved, and it's counted again.
 	local changed = source.discriminator == "page" and { discriminator = "page", html = "<h1>Longest</h1><p>one</p>" .. HTML } or KINDS.document(world, "# Longest\n\none\n\n" .. MARKDOWN)
 	ours.viewing:set_source(changed, true)
-	trial:wait(10)
-	trial:wait(10)
+	trial:advance_time(10)
+	trial:advance_time(10)
 	eq(status():match("^2 of 2") ~= nil, true, status())
 	eq(ours.viewing:selected(), "longest")
-	trial:key("escape")
+	trial:press_key("escape")
 	eq(status(), nil, "closed")
-	eq(trial.ui.hub.focus, before, "the focus is back")
+	eq(trial.ui.tree_state.focused_path, before, "the focus is back")
 	eq(ours.viewing:selected(), "longest", "what was found is still chosen")
 	eq(ours.viewing:found_now(), 0, "and nothing is marked")
 	-- The other one, which takes several steps. The text that was looked for before is still there.
-	local two = trial:need("document", "Bulbs")
-	trial:press_at(two.sx + 30, two.sy + two.h + 40)
-	trial:key("f", "ctrl")
-	trial:need("textbox", "Find in The UI")
-	trial:type("screen reader")
+	local two = trial:get_node("document", "Bulbs")
+	trial:press_at(two.drawn_x + 30, two.drawn_y + two.height + 40)
+	trial:press_key("f", "ctrl")
+	trial:get_node("textbox", "Find in The UI")
+	trial:type_text("screen reader")
 	eq(status():find("^%d+ of %d+%+") ~= nil or status() == "Searching…", true, "in parts: " .. status())
-	for _ = 1, 200 do trial:wait(1) end
+	for _ = 1, 200 do trial:advance_time(1) end
 	local count = tonumber(status():match("of (%d+):"))
 	local text = support.read(support.root .. "/docs/ui.md"):rep(8):lower():gsub("%s+", " ")
 	local _, wanted = text:gsub("screen reader", "")
 	eq(count, wanted, status())
 	eq(status():match("^1 of") ~= nil, true, status())
-	trial:key("tab")
-	trial:key("tab")
-	trial:key("escape")
+	trial:press_key("tab")
+	trial:press_key("tab")
+	trial:press_key("escape")
 	eq(status(), nil, "closed from its buttons")
-	eq(trial.ui.hub.focus:find("two", 1, true) ~= nil, true, "back in the other one")
+	eq(trial.ui.tree_state.focused_path:find("two", 1, true) ~= nil, true, "back in the other one")
 end
 
 -- As a thing of a page (ui.page_description): in a window with a bar beside it, and in a web page as a frame. The same page for both.
@@ -390,33 +434,33 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 	local names = {}
 	local function page_of(is_main)
 		local text = { discriminator = "text", key = "text", text = "Beside it" }
-		local document = { discriminator = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
-		return { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = { text }, main = is_main and document or { discriminator = "group", key = "all", children = { document } } }
+		local document = { discriminator = "document", key = "text of it", document_name = "bulbs", accessible_name = "Bulbs" }
+		return { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = { text }, main_element = is_main and document or { discriminator = "group", key = "all", children = { document } } }
 	end
 	for _, is_main in ipairs({ true, false }) do
 		-- Where one is in it is kept, so each gets its own.
 		local own, page = shown(world, source, {}), page_of(is_main)
 		local all = support.fonts("C")
-		local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
+		local person = persons.new(all.create_font_list({ assert(all.load_face(support.BUNDLED)) }), 1, false)
 		local kept = keeping.new(nil)
-		local root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name)
+		local root = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name)
 			names[#names + 1] = name
 			return own.part
 		end })
-		local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 600, h = 260, clock = { now = 0 }, root = root })
+		local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 600, height = 260, clock = { now_ms = 0 }, create_root_element = root })
 		eq(names[#names], "bulbs")
-		local whole, heading = trial:need("document", "Bulbs"), trial:need("heading", "Winter storage")
-		eq(whole.w > 500 and whole.w < 600, true, "its bar is beside it")
-		eq(whole.h > (is_main and 200 or 100), true, "how high it is: " .. whole.h)
-		local before = heading.sy
-		trial:wheel(100, heading.sy + 5, 30)
-		eq(trial:need("heading", "Winter storage").sy, before - 30, "scrolled")
-		eq(trial:need("document", "Bulbs").sy, whole.sy, "in it, not with it")
-		local text = require("ui.page").html(page, { language = "en", rtl = false, rows = 1, styles = {}, documents = function(name) return "shown/" .. name .. "/" end })
+		local whole, heading = trial:get_node("document", "Bulbs"), trial:get_node("heading", "Winter storage")
+		eq(whole.width > 500 and whole.width < 600, true, "its bar is beside it")
+		eq(whole.height > (is_main and 200 or 100), true, "how high it is: " .. whole.height)
+		local before = heading.drawn_y
+		trial:scroll_wheel(100, heading.drawn_y + 5, 30)
+		eq(trial:get_node("heading", "Winter storage").drawn_y, before - 30, "scrolled")
+		eq(trial:get_node("document", "Bulbs").drawn_y, whole.drawn_y, "in it, not with it")
+		local text = require("ui.page").create_html(page, { language = "en", is_right_to_left = false, max_table_rows = 1, style_sheet_urls = {}, get_document_url = function(name) return "shown/" .. name .. "/" end })
 		eq(text:find('<iframe [^>]*src="shown/bulbs/"') ~= nil and text:find('sandbox="allow-same-origin"', 1, true) ~= nil and text:find('title="Bulbs"', 1, true) ~= nil, true, text)
 	end
 	for _, address in ipairs({ "//evil.example/", "/\\evil.example/", "https://evil.example/", "javascript:alert(1)", "/\t/evil.example/" }) do
-		eq(not pcall(function() require("ui.page").html(page_of(true), { language = "en", rtl = false, rows = 1, styles = {}, documents = function() return address end }) end), true, address)
+		eq(not pcall(function() require("ui.page").create_html(page_of(true), { language = "en", is_right_to_left = false, max_table_rows = 1, style_sheet_urls = {}, get_document_url = function() return address end }) end), true, address)
 	end
 end
 
@@ -426,11 +470,11 @@ function CHECKS.scrolled(world, source, eq)
 	local w, all = 500, pixels(whole)
 	for step = 1, 6 do
 		local place = part.kept:get_scroll_position("bulbs")
-		local top = whole.part.spots[place.key].y - place.offset
+		local top = whole.part.spots[place.item_key].y - place.item_offset_px
 		local own, count = pixels(part), 0
 		for i, one in ipairs(own) do if one ~= all[i + top * w] then count = count + 1 end end
 		eq(count, 0, "different pixels after step " .. step)
-		part.trial:wheel(50, 50, 67)
+		part.trial:scroll_wheel(50, 50, 67)
 	end
 end
 

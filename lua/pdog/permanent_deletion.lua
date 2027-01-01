@@ -226,7 +226,7 @@ function M.new(o)
 		if is_asking or not first then return end
 		is_asking = true
 		local seen = {} --: is(seen, List(Item))
-		local noted, sum = changes.new(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
+		local noted, sum = changes.create_change_log(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
 		local text, is_ready = "Counting…", false
 		local _, name = split(first.path)
 		local counting = count(items, sum, seen, function(why)
@@ -234,10 +234,10 @@ function M.new(o)
 			noted:record_change("counted")
 		end)
 		o.confirm({ is_destructive = true, question = as and as.question or #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", description = function()
-			noted:read("counted")
+			noted:record_read("counted")
 			return text
 		end, is_ready = function()
-			noted:read("counted")
+			noted:record_read("counted")
 			return is_ready
 		end, yes = as and as.yes or "Delete", run = function() delete(seen, from) end, closed = function()
 			is_asking = false

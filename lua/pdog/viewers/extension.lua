@@ -140,7 +140,7 @@ function M.new(here, document, list_at)
 		--: is(around, way.ViewerContext); is(look, Function({ results.ResultCallback(ShownExtension) }, {})); is(gone, String); is(told, Function({ Optional(way.View), String }, {}))
 		--: returns()
 		local shown, text, is_gone, is_closed = nil, "", false, false --: is(shown, Optional(ShownExtension)); is(text, String)
-		local noted, is_changing = changes.new(), false
+		local noted, is_changing = changes.create_change_log(), false
 		local troubles = {} --: is(troubles, Map(String, String))
 		local written = around.written
 		local function value_of(name, value)
@@ -280,7 +280,7 @@ function M.new(here, document, list_at)
 		end
 		local function own_actions()
 			--: returns(List(invoking.Action))
-			noted:read("installed")
+			noted:record_read("installed")
 			local out = {} --: is(out, List(invoking.Action))
 			out[#out + 1] = action("install_extension", "Install in", can_install, install)
 			out[#out + 1] = action("uninstall_extension", "Uninstall from", can_uninstall, uninstall)
@@ -333,7 +333,7 @@ function M.new(here, document, list_at)
 				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, on_interrupted = function() end, on_started = function() end }) end
 				local page, close, actions = view.page, view.close, view.actions
 				view.page = function()
-					noted:read("installed")
+					noted:record_read("installed")
 					local own = page()
 					local top, buttons, sheet = {}, {}, own.style_sheet --: is(top, List(things.PageElement)); is(buttons, List(things.PageElement))
 					if is_file then
@@ -344,8 +344,8 @@ function M.new(here, document, list_at)
 						end
 						if #buttons > 0 then top[#top + 1] = { discriminator = "group", key = "extension buttons", style_rule = sheet.both, children = buttons } end
 					end
-					for _, one in ipairs(own.top) do top[#top + 1] = one end
-					return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
+					for _, one in ipairs(own.header_elements) do top[#top + 1] = one end
+					return { title = own.title, style_sheet = own.style_sheet, header_elements = top, main_element = own.main_element }
 				end
 				view.actions = function()
 					local out = own_actions()

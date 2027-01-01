@@ -98,7 +98,7 @@ end
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
 
---: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.AnswerWriterCallback), ends = List(lines.ChangeResultCallback), done = List(String), during = Function({ String }, {}) }
+--: Songs = { titles = Map(String, String), changes = changes.ChangeLog, waiting = List(lines.AnswerWriterCallback), ends = List(lines.ChangeResultCallback), done = List(String), during = Function({ String }, {}) }
 
 local function songs_of()
 	--: returns(Songs)
@@ -107,7 +107,7 @@ local function songs_of()
 	--: is(ends, List(lines.ChangeResultCallback))
 	--: is(done, List(String))
 	--: is(during, Function({ String }, {}))
-	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.new(), waiting = waiting, ends = ends, done = done, during = during }
+	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.create_change_log(), waiting = waiting, ends = ends, done = done, during = during }
 	--: is(songs, Songs)
 	return songs
 end
@@ -120,7 +120,7 @@ local function things_of(songs)
 		values.expect_argument_count(given, 1)
 		local id = values.expect_text(given[1])
 		return function()
-			songs.changes:read(id)
+			songs.changes:record_read(id)
 			if id == "bad" then error("/home/secret can't be read") end
 			if id == "slow" and not songs.titles.slow then return nil end
 			local title = songs.titles[id]

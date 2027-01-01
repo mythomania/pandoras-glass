@@ -1,50 +1,46 @@
--- Font faces and ordered font lists. A face is loaded once per file,
--- index and variation and shared: HarfBuzz shapes with it, draws its
--- outlines and paints its color glyphs. In a list, each code point is
--- drawn with the first face that has a glyph for it.
+-- Font faces, and ordered lists of them. A face is loaded once for each combination of file, index, axis values, synthetic style and
+-- features. HarfBuzz shapes text with it, and returns its outlines and color glyphs. A font list draws each character with the first face
+-- that suits it.
 --
---   fonts(opts) -> { face, system_face, family_face, list, chosen, families }; opts:
---     hb: text.harfbuzz's functions
---     files: open, as linux.files has it. The file of a large
---       font stays open, as its glyphs are read when they are needed
---     locale: the user's locale (a POSIX name or BCP 47 tag), whose
---       language decides among fonts for text that has none of its own
---     system: the system's fonts (text.system_fonts' database and
---       preferred), or nil to do without
---     home: the directory that ~ means in the path of a font, or nil
+-- Options:
+--   files.open(path): The same as in linux.files. The file of a large font stays open, because its glyphs are read when they are needed.
+--   locale: A POSIX name or BCP 47 tag. Its language decides between fonts for text without a language.
+--   system_fonts: The fonts of the system (text.system_fonts), or nil.
+--   home_folder_path: What ~ stands for in the path of a font, or nil.
 local choices = require("text.font_choice")
 local describe = require("text.font_names")
 local font_file = require("text.font_file")
 local harfbuzz = require("text.harfbuzz")
-local lang = require("text.language")
+local language_tags = require("text.language")
 local presentation = require("unicode.presentation_data")
 local memory = require("bind.memory")
-local script = require("unicode.script")
+local script = require("unicode.scripts")
+local utf8 = require("unicode.utf8")
 
 local huge = math.huge
 
 --: local Variations = harfbuzz.Variations
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
--- langs: the languages it declares, as text.system_fonts has them; nil until
--- asked for. has: whether it has a glyph for a code point, once asked. ink:
--- the ink boxes of glyphs, once asked, in font units.
---: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = harfbuzz.Face, font = harfbuzz.Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)), wanted = Optional(choices.Choice) }
+--: InkBox = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+-- strength_by_language: The languages that it declares, as in text.system_fonts. nil until it is needed. has_glyph_by_code_point: For the
+-- code points that were looked up. ink_box_by_glyph: In font units, for the glyphs that were measured. font_choice: What the user chose
+-- this face with, or nil.
+-- ascender, descender (negative), line_gap: In font units.
+--: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), harfbuzz_face = harfbuzz.Face, harfbuzz_font = harfbuzz.Font, units_per_em = Number, ascender = Number, descender = Number, line_gap = Number, has_color_glyphs = Boolean, has_glyph_by_code_point = Map(Number, Boolean), ink_box_by_glyph = Map(Number, InkBox), strength_by_language = Optional(Map(String, Number)), font_choice = Optional(choices.FontChoice) }
 
---: local Axis = harfbuzz.Axis
---: Record = { file = String, index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, fixed = Optional(Boolean), langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }), has_any = Method({ Number, Number }, { Boolean }) }
---: Database = { faces = List(Record), by_family = Map(String, List(Record)) }
--- A family, and whether it is preferred strongly.
---: Preference = { String, Boolean }
---: System = { database = Function({}, { Database }), preferred = Function({ Optional(String), Optional(List(String)) }, { List(Preference) }) }
---: local File = font_file.File
+--: local Axis = harfbuzz.AxisInfo
+--: SystemFace = { file = String, index = Number, family_names = List(String), style_name = String, weight = Number, width = Number, is_italic = Boolean, is_monospaced = Optional(Boolean), strength_by_language = Map(String, Number), has_color_glyphs = Boolean, axes = List(Axis), has_code_point = Method({ Number }, { Boolean }), has_code_point_in_range = Method({ Number, Number }, { Boolean }) }
+--: SystemFaceDatabase = { faces = List(SystemFace), faces_by_family_key = Map(String, List(SystemFace)) }
+-- is_strong: The preference is more important than the language that a face is made for.
+--: FamilyPreference = { family_name = String, is_strong = Boolean }
+--: SystemFonts = { get_database = Function({}, { SystemFaceDatabase }), list_preferred_families = Function({ Optional(String), Optional(List(String)) }, { List(FamilyPreference) }) }
+--: local File = font_file.FontFile
 --: local View = memory.View
---: Files = { open = Function({ String }, { Optional(File), Optional(String) }) }
--- A font file: the tables of its faces, if it is of the kinds read here, the faces made of them, by index, and all of it
--- once it was read.
---: Opened = { file = File, faces = List(font_file.Tables), made = Map(Number, harfbuzz.Face), bytes = Optional(View) }
---: Options = { hb = harfbuzz.M, files = Files, locale = String, system = Optional(System), home_folder_path = Optional(String) }
+--: FileAccess = { open = Function({ String }, { Optional(File), Optional(String) }) }
+-- tables_by_face: Empty if it isn't a font. harfbuzz_face_by_index: From 0. file_content: The whole file, once it was read.
+--: OpenedFontFile = { file = File, tables_by_face = List(font_file.FontTablesByTag), harfbuzz_face_by_index = Map(Number, harfbuzz.Face), file_content = Optional(View) }
+--: Options = { harfbuzz = harfbuzz.HarfBuzz, files = FileAccess, locale = String, system_fonts = Optional(SystemFonts), home_folder_path = Optional(String) }
 
-local function variations_key(variations)
+local function serialize_variations(variations)
 	--: is(variations, Optional(Variations))
 	--: returns(String)
 	local values = {}
@@ -53,829 +49,833 @@ local function variations_key(variations)
 	return table.concat(values, ",")
 end
 
-local function has_glyph(face, cp)
+local function has_glyph(face, code_point)
 	--: is(face, Face)
 	--: returns(Boolean)
-	local has = face.has[cp]
-	if has == nil then
-		has = face.font:glyph(cp) ~= nil
-		face.has[cp] = has
+	local has_glyph_for_code_point = face.has_glyph_by_code_point[code_point]
+	if has_glyph_for_code_point == nil then
+		has_glyph_for_code_point = face.harfbuzz_font:find_glyph(code_point) ~= nil
+		face.has_glyph_by_code_point[code_point] = has_glyph_for_code_point
 	end
-	return has
+	return has_glyph_for_code_point
 end
 
 -- Languages ------------------------------------------------------------------
 
---: Language = { lang = String, script = String, region = Optional(String), tag = String }
--- What a face declares: a language in a script, or the script for any language.
---: Declared = { lang = Optional(String), script = String, region = Optional(String), strength = Number }
+--: TextLanguage = { language = String, script = String, region = Optional(String), tag = String }
+-- A language that a face declares. language is nil if it declares the script for all languages.
+--: DeclaredLanguage = { language = Optional(String), script = String, region = Optional(String), strength = Number }
 
--- A language tag (BCP 47, POSIX locales too) parsed, the script and region
--- filled in from CLDR's likely subtags where the tag names none
--- (text.language); nil for none, or when no script is known for it.
-local function parse_lang(tag)
-	--: is(tag, String)
-	--: returns(Optional(Language))
-	local m = lang.maximize(tag)
-	if not m or m.language == "und" or not m.script then return nil end
-	return { lang = m.language, script = m.script, region = m.region,
-		tag = lang.format({ language = m.language, extlang = nil, script = m.script, region = m.region, variants = {}, rest = nil }) }
+-- Parses a language tag or a POSIX locale name, and adds the likely script and region. Returns nil if there is no known script for it.
+local function parse_text_language(language_tag)
+	--: is(language_tag, String)
+	--: returns(Optional(TextLanguage))
+	local maximized_tag = language_tags.maximize(language_tag)
+	if not maximized_tag or maximized_tag.language == "und" or not maximized_tag.script then return nil end
+	return { language = maximized_tag.language, script = maximized_tag.script, region = maximized_tag.region,
+		tag = language_tags.format({ language = maximized_tag.language, extlang = nil, script = maximized_tag.script, region = maximized_tag.region, variants = {}, extensions = nil }) }
 end
 
--- A face's language tags (text.system_fonts' langs keys: BCP 47 tags such as "ja"
--- or "zh-TW", meta ScriptLangTags, or a script alone such as "Latn" or
--- "und-Latn", which declares the script for any language) parsed.
-local function parse_declared(langs)
-	--: is(langs, Map(String, Number))
-	--: returns(List(Declared))
-	local declared = {}
-	--: is(declared, List(Declared))
-	for tag, strength in pairs(langs) do
-		local script_alone = tag:match("^%u%l%l%l$") or tag:lower():match("^und[-_]") and lang.script(tag)
-		local q = not script_alone and parse_lang(tag)
-		if script_alone then
-			declared[#declared + 1] = { lang = nil, script = script_alone, region = nil, strength = strength }
-		elseif q then
-			declared[#declared + 1] = { lang = q.lang, script = q.script, region = q.region, strength = strength }
+-- Parses the languages of a face. Tags are BCP 47 tags such as "ja" or "zh-TW", ScriptLangTags of the meta table, or only a script, such as
+-- "Latn" or "und-Latn".
+local function parse_declared_languages(strength_by_language)
+	--: is(strength_by_language, Map(String, Number))
+	--: returns(List(DeclaredLanguage))
+	local declared_languages = {}
+	--: is(declared_languages, List(DeclaredLanguage))
+	for tag, strength in pairs(strength_by_language) do
+		local script_tag = tag:match("^%u%l%l%l$") or tag:lower():match("^und[-_]") and language_tags.get_script(tag)
+		local text_language = not script_tag and parse_text_language(tag)
+		if script_tag then
+			declared_languages[#declared_languages + 1] = { language = nil, script = script_tag, region = nil, strength = strength }
+		elseif text_language then
+			declared_languages[#declared_languages + 1] = { language = text_language.language, script = text_language.script, region = text_language.region, strength = strength }
 		end
 	end
-	return declared
+	return declared_languages
 end
 
--- How the languages a face declares suit text in language q of script s,
--- which q is written in: the strength of the best matching declaration
--- (1..3, half a point more where its region is the language's too: zh-TW
--- over zh-HK for zh-Hant), 0 when it declares none for s, -1 when it
--- declares only other languages for s.
-local function lang_score(declared, q, s)
-	--: is(declared, List(Declared))
-	--: is(q, Language)
+-- Returns how well a face suits text in this language and script: the strength of the best declaration (1 to 3), and 0.5 more if the region
+-- is the same too, so that zh-TW is preferred to zh-HK for zh-Hant. Returns 0 if the face declares nothing for the script, and -1 if it
+-- declares only other languages for it.
+local function score_language_match(declared_languages, text_language, script_tag)
+	--: is(declared_languages, List(DeclaredLanguage))
+	--: is(text_language, TextLanguage)
 	--: returns(Number)
-	local best, other = 0, false
-	for _, t in ipairs(declared) do
-		if lang.covers(t.script, s) then
-			if (not t.lang or t.lang == q.lang) and (lang.covers(t.script, q.script) or lang.covers(q.script, t.script)) then
-				best = math.max(best, t.strength + (t.region and t.region == q.region and 0.5 or 0))
+	local best_score, has_other_language = 0, false
+	for _, declared_language in ipairs(declared_languages) do
+		if language_tags.does_writing_system_include(declared_language.script, script_tag) then
+			if (not declared_language.language or declared_language.language == text_language.language) and (language_tags.does_writing_system_include(declared_language.script, text_language.script) or language_tags.does_writing_system_include(text_language.script, declared_language.script)) then
+				best_score = math.max(best_score, declared_language.strength + (declared_language.region and declared_language.region == text_language.region and 0.5 or 0))
 			else
-				other = true
+				has_other_language = true
 			end
 		end
 	end
-	if best > 0 then return best end
-	return other and -1 or 0
+	if best_score > 0 then return best_score end
+	return has_other_language and -1 or 0
 end
 
 
 -- Presentation ----------------------------------------------------------------
 
-local pstarts, pvalues = presentation.starts, presentation.values
-local function presentation_of(cp)
-	local lo, hi = 1, #pstarts
-	while lo < hi do
-		local mid = math.floor((lo + hi + 1) / 2)
-		local start = pstarts[mid]
-		if start and start <= cp then lo = mid else hi = mid - 1 end
+local range_starts, range_values = presentation.starts, presentation.values
+local function get_presentation(code_point)
+	local low, high = 1, #range_starts
+	while low < high do
+		local middle = math.floor((low + high + 1) / 2)
+		local range_start = range_starts[middle]
+		if range_start and range_start <= code_point then low = middle else high = middle - 1 end
 	end
-	return pvalues[lo] or 0
+	return range_values[low] or 0
 end
-local EMOJI_PRESENTATION, IGNORABLE = 1, 2
-local VS15, VS16 = 0xfe0e, 0xfe0f
+local EMOJI_PRESENTATION, DEFAULT_IGNORABLE = 1, 2
+local TEXT_PRESENTATION_SELECTOR, EMOJI_PRESENTATION_SELECTOR = 0xfe0e, 0xfe0f
 
-local function ignorable(cp)
-	return math.floor(presentation_of(cp) / IGNORABLE) % 2 == 1
+local function is_default_ignorable(code_point)
+	return math.floor(get_presentation(code_point) / DEFAULT_IGNORABLE) % 2 == 1
 end
 
 -- Font lists ------------------------------------------------------------------
 
--- What a grapheme cluster asks of a face. needs: the code points it has to
--- have, the first and those after it that aren't ignorable; color: whether a
--- color (emoji) glyph is wanted, or nil for no preference; script: ISO 15924,
--- or nil when unresolved.
---: Cluster = { needs = List(Number), color = Optional(Boolean), script = Optional(String) }
+-- What a grapheme cluster needs from a face. required_code_points: The first one, and all others that aren't ignorable. needs_color: true
+-- for emoji, false for text presentation, nil if both are possible. script: ISO 15924, or nil if it isn't known.
+--: Cluster = { required_code_points = List(Number), needs_color = Optional(Boolean), script = Optional(String) }
 
---: Ranks = Map(String, Number)
--- The rank of each preferred family, by family key.
---: Ranked = { strong = Ranks, weak = Ranks }
+--: RankByFamilyKey = Map(String, Number)
+-- The rank of each preferred family. A lower one is better.
+--: FamilyRanks = { strong = RankByFamilyKey, weak = RankByFamilyKey }
 
---: Stretch = { first_code_point_index = Number, last_code_point_index = Number, face = Face }
+--: FaceRun = { first_code_point_index = Number, last_code_point_index = Number, face = Face }
+--: extends(FaceRun, utf8.CodePointRange)
 
 local FontList = {}
 FontList.__index = FontList
 
--- The languages text is matched in, most important first: the text's own
--- (or nil), then that of the locale.
-local function languages(self, text_lang)
-	--: is(self, FontList)
-	--: is(text_lang, Optional(String))
-	--: returns(List(Language))
-	local known = self.languages[text_lang or ""]
-	if known then return known end
-	local out = {}
-	--: is(out, List(Language))
-	out[1] = text_lang and parse_lang(text_lang)
-	out[#out + 1] = parse_lang(self.locale)
-	self.languages[text_lang or ""] = out
-	return out
+-- Returns the languages to choose fonts for, the most important one first: that of the text, if it has one, and that of the locale.
+local function list_matched_languages(font_list, language_tag)
+	--: is(font_list, FontList)
+	--: is(language_tag, Optional(String))
+	--: returns(List(TextLanguage))
+	local cached_languages = font_list.matched_languages_by_tag[language_tag or ""]
+	if cached_languages then return cached_languages end
+	local matched_languages = {}
+	--: is(matched_languages, List(TextLanguage))
+	matched_languages[1] = language_tag and parse_text_language(language_tag)
+	matched_languages[#matched_languages + 1] = parse_text_language(font_list.locale)
+	font_list.matched_languages_by_tag[language_tag or ""] = matched_languages
+	return matched_languages
 end
 
--- The families preferred for language q.
-local function preferred(self, q)
-	--: is(self, FontList)
-	--: is(q, Optional(Language))
-	local tag = q and q.tag
-	local r = self.ranked[tag or ""]
-	if not r then
-		r = { strong = {}, weak = {} }
-		for i, e in ipairs(self.preferred(tag)) do
-			local k = describe.family_key(e[1])
-			local ranks = e[2] and r.strong or r.weak
-			ranks[k] = ranks[k] or i
+-- Returns the ranks of the families that the configuration prefers for this language.
+local function get_family_ranks(font_list, text_language)
+	--: is(font_list, FontList)
+	--: is(text_language, Optional(TextLanguage))
+	local language_tag = text_language and text_language.tag
+	local family_ranks = font_list.family_ranks_by_language[language_tag or ""]
+	if not family_ranks then
+		family_ranks = { strong = {}, weak = {} }
+		for preference_index, family_preference in ipairs(font_list.list_preferred_families(language_tag)) do
+			local family_key = describe.get_family_key(family_preference.family_name)
+			local rank_by_family_key = family_preference.is_strong and family_ranks.strong or family_ranks.weak
+			rank_by_family_key[family_key] = rank_by_family_key[family_key] or preference_index
 		end
-		self.ranked[tag or ""] = r
+		font_list.family_ranks_by_language[language_tag or ""] = family_ranks
 	end
-	return r
+	return family_ranks
 end
 
-local function rank(families, ranks)
-	--: is(families, List(String))
-	--: is(ranks, Ranks)
+local function get_best_rank(family_names, rank_by_family_key)
+	--: is(family_names, List(String))
+	--: is(rank_by_family_key, RankByFamilyKey)
 	--: returns(Number)
-	local best = huge
-	for _, name in ipairs(families) do best = math.min(best, ranks[describe.family_key(name)] or huge) end
-	return best
+	local best_rank = huge
+	for _, family_name in ipairs(family_names) do best_rank = math.min(best_rank, rank_by_family_key[describe.get_family_key(family_name)] or huge) end
+	return best_rank
 end
 
--- System faces mapping code point cp. Few of them have any of its page of 256
--- code points, and a text uses few pages.
-local function covering(self, cp)
-	--: is(self, FontList)
-	--: returns(List(Record))
-	local c = self.covering[cp]
-	if not c then
-		local page = math.floor(cp / 256)
-		local near = self.near[page]
-		if not near then
-			near = {}
-			for _, f in ipairs(self.database().faces) do
-				if f:has_any(256 * page, 256 * page + 255) then near[#near + 1] = f end
+-- Returns the system faces with a glyph for the code point. Results are kept for blocks of 256 code points too, because few faces have any
+-- of a block, and a text uses few blocks.
+local function list_system_faces_with(font_list, code_point)
+	--: is(font_list, FontList)
+	--: returns(List(SystemFace))
+	local faces_with_code_point = font_list.system_faces_by_code_point[code_point]
+	if not faces_with_code_point then
+		local block_index = math.floor(code_point / 256)
+		local faces_in_block = font_list.system_faces_by_block[block_index]
+		if not faces_in_block then
+			faces_in_block = {}
+			for _, system_face in ipairs(font_list.get_database().faces) do
+				if system_face:has_code_point_in_range(256 * block_index, 256 * block_index + 255) then faces_in_block[#faces_in_block + 1] = system_face end
 			end
-			self.near[page] = near
+			font_list.system_faces_by_block[block_index] = faces_in_block
 		end
-		c = {}
-		for _, f in ipairs(near) do
-			if f:has(cp) then c[#c + 1] = f end
+		faces_with_code_point = {}
+		for _, system_face in ipairs(faces_in_block) do
+			if system_face:has_code_point(code_point) then faces_with_code_point[#faces_with_code_point + 1] = system_face end
 		end
-		self.covering[cp] = c
+		font_list.system_faces_by_code_point[code_point] = faces_with_code_point
 	end
-	return c
+	return faces_with_code_point
 end
 
-local function covers(face, needs)
-	--: is(needs, List(Number))
+local function has_all_glyphs(face, code_points)
+	--: is(code_points, List(Number))
 	--: returns(Boolean)
-	for _, cp in ipairs(needs) do
-		if not has_glyph(face, cp) then return false end
+	for _, code_point in ipairs(code_points) do
+		if not has_glyph(face, code_point) then return false end
 	end
 	return true
 end
 
--- Those of records with the least cost.
-local function least(records, cost)
-	--: is(records, List(Record)); is(cost, Function({ Record }, { Number }))
-	--: returns(List(Record))
-	if #records < 2 then return records end
-	local best, lowest = {}, huge
-	for _, rec in ipairs(records) do
-		local c = cost(rec)
-		if c < lowest then best, lowest = {}, c end
-		if c == lowest then best[#best + 1] = rec end
+-- Returns all faces with the lowest cost.
+local function select_cheapest(system_faces, get_cost)
+	--: is(system_faces, List(SystemFace)); is(get_cost, Function({ SystemFace }, { Number }))
+	--: returns(List(SystemFace))
+	if #system_faces < 2 then return system_faces end
+	local cheapest_faces, lowest_cost = {}, huge
+	for _, system_face in ipairs(system_faces) do
+		local face_cost = get_cost(system_face)
+		if face_cost < lowest_cost then cheapest_faces, lowest_cost = {}, face_cost end
+		if face_cost == lowest_cost then cheapest_faces[#cheapest_faces + 1] = system_face end
 	end
-	return best
+	return cheapest_faces
 end
 
-local function weight_distance(rec, want)
-	--: is(rec, Record)
+local function get_weight_distance(system_face, weight)
+	--: is(system_face, SystemFace)
 	--: returns(Number)
-	for _, axis in ipairs(rec.axes) do
-		if axis.tag == "wght" and want >= axis.min and want <= axis.max then return 0 end
+	for _, axis in ipairs(system_face.axes) do
+		if axis.tag == "wght" and weight >= axis.min and weight <= axis.max then return 0 end
 	end
-	return math.abs(rec.weight - want)
+	return math.abs(system_face.weight - weight)
 end
 
-local BOLD = 700
--- In ems; a slant of 0.2 is about 11 degrees, as in most italics.
-local SYNTHETIC_BOLD, SYNTHETIC_SLANT = 0.03, 0.2
-local SLANTED = { bold = 0, slant = SYNTHETIC_SLANT } --: is(SLANTED, harfbuzz.Synthetic)
+local BOLD_WEIGHT = 700
+-- A slant of 0.2 is about 11 degrees, as in most italics.
+local SYNTHETIC_BOLD_EMS, SYNTHETIC_SLANT_RATIO = 0.03, 0.2
+local SYNTHETIC_ITALIC = { bold_ems = 0, slant_ratio = SYNTHETIC_SLANT_RATIO } --: is(SYNTHETIC_ITALIC, harfbuzz.SyntheticStyle)
 
--- An order of faces that nothing else tells apart.
-local function comes_first(a, b)
-	--: is(a, Record); is(b, Record)
+-- Returns whether a face comes before another one if nothing else distinguishes them.
+local function is_ordered_before(a, b)
+	--: is(a, SystemFace); is(b, SystemFace)
 	--: returns(Boolean)
-	local x, y = describe.family_key(a.families[1] or ""), describe.family_key(b.families[1] or "")
-	if x ~= y then return x < y end
+	local a_family_key, b_family_key = describe.get_family_key(a.family_names[1] or ""), describe.get_family_key(b.family_names[1] or "")
+	if a_family_key ~= b_family_key then return a_family_key < b_family_key end
 	if a.file ~= b.file then return a.file < b.file end
 	return a.index < b.index
 end
 
--- The best system face record for a cluster that text of the same script
--- follows (from code point after of cps on), for languages langs, or nil. said: told by what it was chosen, if there was more than one.
-local function best_system(self, cluster, cps, scripts, after, langs, said)
-	--: is(self, FontList)
+-- Returns the best system face for a cluster, or nil if none has its glyphs. next_index: Where the text after the cluster begins in
+-- code_points.
+-- on_rule_applied: Is called with the name of each rule that excluded a face, or with "only" if there is only one face.
+local function find_best_system_face(font_list, cluster, code_points, script_by_index, next_index, matched_languages, on_rule_applied)
+	--: is(font_list, FontList)
 	--: is(cluster, Cluster)
-	--: is(scripts, Map(Number, String))
-	--: is(langs, List(Language))
-	--: is(said, Optional(Function({ String }, {})))
-	--: returns(Optional(Record))
-	local base, s = cluster.needs[1], cluster.script
-	local records = {}
-	for _, rec in ipairs(base and covering(self, base) or {}) do
-		local has_all = true
-		for _, cp in ipairs(cluster.needs) do has_all = has_all and rec:has(cp) end
-		if has_all then records[#records + 1] = rec end
+	--: is(script_by_index, Map(Number, String))
+	--: is(matched_languages, List(TextLanguage))
+	--: is(on_rule_applied, Optional(Function({ String }, {})))
+	--: returns(Optional(SystemFace))
+	local first_code_point, script_tag = cluster.required_code_points[1], cluster.script
+	local candidates = {}
+	for _, system_face in ipairs(first_code_point and list_system_faces_with(font_list, first_code_point) or {}) do
+		local has_all_code_points = true
+		for _, code_point in ipairs(cluster.required_code_points) do has_all_code_points = has_all_code_points and system_face:has_code_point(code_point) end
+		if has_all_code_points then candidates[#candidates + 1] = system_face end
 	end
-	local function narrow(rule, cost)
+	local function narrow_candidates(rule, get_cost)
 		--: is(rule, String)
-		--: is(cost, Function({ Record }, { Number }))
+		--: is(get_cost, Function({ SystemFace }, { Number }))
 		--: returns()
-		local before = #records
-		records = least(records, cost)
-		if said and #records < before then said(rule) end
+		local previous_count = #candidates
+		candidates = select_cheapest(candidates, get_cost)
+		if on_rule_applied and #candidates < previous_count then on_rule_applied(rule) end
 	end
-	if said and #records == 1 then said("only") end
-	-- Without a request, text presentation (UTS #51).
-	narrow("color", function(rec) return rec.color == (cluster.color == true) and 0 or 1 end)
-	local pref = preferred(self, langs[1])
-	narrow("strong", function(rec) return rank(rec.families, pref.strong) end)
-	for _, q in ipairs(langs) do
-		if lang.covers(q.script, s) then
-			narrow("language", function(rec) return -lang_score(self.declared(rec.langs), q, s) end)
+	if on_rule_applied and #candidates == 1 then on_rule_applied("only") end
+	-- Without a request for color, text presentation is the default (UTS #51).
+	narrow_candidates("color", function(system_face) return system_face.has_color_glyphs == (cluster.needs_color == true) and 0 or 1 end)
+	local family_ranks = get_family_ranks(font_list, matched_languages[1])
+	narrow_candidates("strong", function(system_face) return get_best_rank(system_face.family_names, family_ranks.strong) end)
+	for _, text_language in ipairs(matched_languages) do
+		if language_tags.does_writing_system_include(text_language.script, script_tag) then
+			narrow_candidates("language", function(system_face) return -score_language_match(font_list.get_parsed_languages(system_face.strength_by_language), text_language, script_tag) end)
 		end
 	end
-	narrow("weak", function(rec) return rank(rec.families, pref.weak) end)
-	narrow("rest", function(rec)
-		local k = after
-		local cp = cps[k]
-		while cp and scripts[k] == s and (rec:has(cp) or ignorable(cp)) do
-			k = k + 1
-			cp = cps[k]
+	narrow_candidates("weak", function(system_face) return get_best_rank(system_face.family_names, family_ranks.weak) end)
+	narrow_candidates("rest", function(system_face)
+		local index = next_index
+		local code_point = code_points[index]
+		while code_point and script_by_index[index] == script_tag and (system_face:has_code_point(code_point) or is_default_ignorable(code_point)) do
+			index = index + 1
+			code_point = code_points[index]
 		end
-		return after - k
+		return next_index - index
 	end)
-	narrow("style", function(rec)
-		return weight_distance(rec, self.weight) + (rec.italic ~= self.is_italic and 1000 or 0) + math.abs(rec.width - 100)
+	narrow_candidates("style", function(system_face)
+		return get_weight_distance(system_face, font_list.weight) + (system_face.is_italic ~= font_list.is_italic and 1000 or 0) + math.abs(system_face.width - 100)
 	end)
-	table.sort(records, comes_first)
-	return records[1]
+	table.sort(candidates, is_ordered_before)
+	return candidates[1]
 end
 
--- The languages a loaded face declares.
-local function face_langs(face)
+-- Reads the declared languages of a face, if they aren't known from the system fonts.
+local function get_declared_languages(face)
 	--: is(face, Face)
 	--: returns(Map(String, Number))
-	local langs = face.langs
-	if not langs then
-		local _, _, named = describe.names(face.hb, face.hb:table("OS/2"))
-		langs = named
-		face.langs = named
+	local strength_by_language = face.strength_by_language
+	if not strength_by_language then
+		local _, _, read_languages = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))
+		strength_by_language = read_languages
+		face.strength_by_language = read_languages
 	end
-	return langs
+	return strength_by_language
 end
 
--- Whether a list face suits a cluster: it has its glyphs, the color
--- presentation asked for, and declares no language for the cluster's script
--- other than the text's. That doesn't matter for what the user has chosen.
-local function suits(self, face, cluster, langs)
-	--: is(self, FontList)
+-- Returns whether a face of the list can be used for a cluster: it has the glyphs and the requested color presentation, and it doesn't
+-- declare only other languages for the script. A font that the user has chosen suits all languages.
+local function is_face_suitable(font_list, face, cluster, matched_languages)
+	--: is(font_list, FontList)
 	--: is(face, Face)
 	--: is(cluster, Cluster)
-	--: is(langs, List(Language))
+	--: is(matched_languages, List(TextLanguage))
 	--: returns(Boolean)
-	if not covers(face, cluster.needs) then return false end
-	if cluster.color ~= nil and face.color ~= cluster.color then return false end
-	if self.own[face] then return true end
-	for _, q in ipairs(langs) do
-		if lang.covers(q.script, cluster.script) then
-			return lang_score(self.declared(face_langs(face)), q, cluster.script) >= 0
+	if not has_all_glyphs(face, cluster.required_code_points) then return false end
+	if cluster.needs_color ~= nil and face.has_color_glyphs ~= cluster.needs_color then return false end
+	if font_list.is_user_selected[face] then return true end
+	for _, text_language in ipairs(matched_languages) do
+		if language_tags.does_writing_system_include(text_language.script, cluster.script) then
+			return score_language_match(font_list.get_parsed_languages(get_declared_languages(face)), text_language, cluster.script) >= 0
 		end
 	end
 	return true
 end
 
-function FontList:emphasized(kind)
-	--: is(kind, String)
+function FontList:get_emphasized_list(emphasis)
+	--: is(emphasis, String)
 	--: returns(FontList)
-	return self:emphasis(kind)
+	return self:create_emphasized_list(emphasis)
 end
 
--- The faces of cps, as stretches of code points with the same one: { first,
--- last, face }. scripts[k] is the script of code point k (ISO 15924, nil when unresolved), gb[k] true when a
--- grapheme cluster ends at k, language the text's language (BCP 47 or
--- nil). A cluster keeps one face. The list's faces come first wherever
--- they suit; a system face chosen for part of a run of one script is kept
--- for the rest of the run it covers.
-function FontList:itemize(cps, scripts, gb, language)
-	--: is(cps, List(Number))
-	--: is(scripts, Map(Number, String))
-	--: returns(List(Stretch))
-	local stretches = {}
-	--: is(stretches, List(Stretch))
-	local stretch = nil
-	--: is(stretch, Optional(Stretch))
-	local langs = languages(self, language)
-	local current, current_script = nil, nil
+-- Returns the faces to draw the text with, as runs of code points. script_by_index: The script of each code point (ISO 15924), or nil if it
+-- isn't known.
+-- is_cluster_end_by_index: Whether a grapheme cluster ends with it. language_tag: The language of the text, or nil.
+--
+-- A cluster is never split. Faces of the list are preferred wherever they suit. A system face that was chosen for a part of a run of one
+-- script is used for the rest of the run too, as far as it has the glyphs.
+function FontList:itemize(code_points, script_by_index, is_cluster_end_by_index, language_tag)
+	--: is(code_points, List(Number))
+	--: is(script_by_index, Map(Number, String))
+	--: is(is_cluster_end_by_index, List(Boolean)); is(language_tag, Optional(String))
+	--: returns(List(FaceRun))
+	local face_runs = {}
+	--: is(face_runs, List(FaceRun))
+	local face_run = nil
+	--: is(face_run, Optional(FaceRun))
+	local matched_languages = list_matched_languages(self, language_tag)
+	local run_face, run_script = nil, nil
 
-	local function choose(cluster, after)
+	local function choose_face(cluster, next_index)
 		--: is(cluster, Cluster)
 		--: returns(Face)
-		-- Tabs and line breaks aren't drawn. The few fonts that have a glyph for them would get the text after them, too.
-		if (cluster.needs[1] or 0) < 0x20 then return self.primary end
+		-- Control characters aren't drawn. Otherwise, one of the few fonts that have a glyph for them would also be used for the text after
+		-- them.
+		if (cluster.required_code_points[1] or 0) < 0x20 then return self.primary end
 		for _, face in ipairs(self.faces) do
-			if suits(self, face, cluster, langs) then return face end
+			if is_face_suitable(self, face, cluster, matched_languages) then return face end
 		end
-		local kept = current
-		-- Emoji fonts have spaces and digits, too, but those belong to the text.
-		if kept and cluster.script == current_script and covers(kept, cluster.needs) and kept.color == (cluster.color == true) then
-			return kept
+		local previous_face = run_face
+		-- Emoji fonts have spaces and digits too, but those belong to the text.
+		if previous_face and cluster.script == run_script and has_all_glyphs(previous_face, cluster.required_code_points) and previous_face.has_color_glyphs == (cluster.needs_color == true) then
+			return previous_face
 		end
-		local rec = best_system(self, cluster, cps, scripts, after, langs)
+		local system_face = find_best_system_face(self, cluster, code_points, script_by_index, next_index, matched_languages)
 		local primary = self.primary
-		local found = rec and (#self.faces == 0 and rec.file == primary.file and rec.index == primary.index and primary or self.system_face(rec, self.weight, self.is_italic and not rec.italic and SLANTED or nil))
-		-- Nothing suits: anything that has the glyphs, else the primary
-		-- face's missing glyph.
+		local chosen_face = system_face and (#self.faces == 0 and system_face.file == primary.file and system_face.index == primary.index and primary or self.load_system_face(system_face, self.weight, self.is_italic and not system_face.is_italic and SYNTHETIC_ITALIC or nil))
+		-- If nothing suits, use any face with the glyphs, or else the missing glyph of the primary face.
 		for _, face in ipairs(self.faces) do
-			if not found and covers(face, cluster.needs) then found = face end
+			if not chosen_face and has_all_glyphs(face, cluster.required_code_points) then chosen_face = face end
 		end
-		local last = self.last
-		if not found and last and covers(last, cluster.needs) then found = last end
-		current, current_script = found or self.primary, cluster.script
-		return found or self.primary
+		local last_resort_face = self.last_resort_face
+		if not chosen_face and last_resort_face and has_all_glyphs(last_resort_face, cluster.required_code_points) then chosen_face = last_resort_face end
+		run_face, run_script = chosen_face or self.primary, cluster.script
+		return chosen_face or self.primary
 	end
 
-	local cluster = { needs = {}, color = nil, script = nil }
+	local cluster = { required_code_points = {}, needs_color = nil, script = nil }
 	--: is(cluster, Cluster)
-	local first, selector = 1, nil
-	for k, cp in ipairs(cps) do
-		local kind = presentation_of(cp)
-		if k == first then
-			cluster.needs[1] = cp
-			cluster.script = scripts[k]
-			cluster.color = kind % 2 == EMOJI_PRESENTATION or nil
-			selector = nil
+	local first_index, presentation_selector = 1, nil
+	for index, code_point in ipairs(code_points) do
+		local presentation_flags = get_presentation(code_point)
+		if index == first_index then
+			cluster.required_code_points[1] = code_point
+			cluster.script = script_by_index[index]
+			cluster.needs_color = presentation_flags % 2 == EMOJI_PRESENTATION or nil
+			presentation_selector = nil
 		else
-			if math.floor(kind / IGNORABLE) % 2 == 0 then cluster.needs[#cluster.needs + 1] = cp end
-			if not selector and (cp == VS15 or cp == VS16) then
-				selector = cp
-				cluster.color = cp == VS16
+			if math.floor(presentation_flags / DEFAULT_IGNORABLE) % 2 == 0 then cluster.required_code_points[#cluster.required_code_points + 1] = code_point end
+			if not presentation_selector and (code_point == TEXT_PRESENTATION_SELECTOR or code_point == EMOJI_PRESENTATION_SELECTOR) then
+				presentation_selector = code_point
+				cluster.needs_color = code_point == EMOJI_PRESENTATION_SELECTOR
 			end
 		end
-		if gb[k] or k == #cps then
-			local face = choose(cluster, k + 1)
-			if stretch and stretch.face == face then
-				stretch.last_code_point_index = k
+		if is_cluster_end_by_index[index] or index == #code_points then
+			local face = choose_face(cluster, index + 1)
+			if face_run and face_run.face == face then
+				face_run.last_code_point_index = index
 			else
-				local place = #stretches + 1
-				stretches[place] = { first_code_point_index = first, last_code_point_index = k, face = face }
-				stretch = stretches[place]
+				local run_index = #face_runs + 1
+				face_runs[run_index] = { first_code_point_index = first_index, last_code_point_index = index, face = face }
+				face_run = face_runs[run_index]
 			end
-			for i = 2, #cluster.needs do cluster.needs[i] = nil end
-			first = k + 1
+			for i = 2, #cluster.required_code_points do cluster.required_code_points[i] = nil end
+			first_index = index + 1
 		end
 	end
-	return stretches
+	return face_runs
 end
 
-local KINDS = { "bold", "italic", "bold italic" }
-function FontList:holds(face)
+local EMPHASES = { "bold", "italic", "bold italic" }
+function FontList:has_face(face)
 	--: is(face, Face)
 	--: returns(Boolean)
-	for _, one in ipairs(self.faces) do if one == face then return true end end
+	for _, listed_face in ipairs(self.faces) do if listed_face == face then return true end end
 	return false
 end
 
--- Why a list draws a character with a face of its own. by: "own": the user's. "program": one of the list that isn't. "system": found among all. "none": no font has a glyph. n: which one of the user's. rules: by what the system's
--- was chosen, in this order: "only" (no other has it), "color", "strong", "language", "weak" (what fontconfig prefers), "rest" (it has more of the text after it), "style"; or only "default": the one that fontconfig names first
---: FontSelectionReason = { font_source = String, n = Number, rules = List(String) }
+-- Why a character is drawn with a face.
+--
+-- font_source:
+--   "own": The user has chosen the font. user_font_index says which of the chosen fonts it is.
+--   "program": Another font of the list.
+--   "system": Chosen from all fonts of the system.
+--   "none": No font has a glyph for it.
+-- selection_rules: By what a system face was chosen, in this order: "only" (no other font has the character), "color", "strong",
+--   "language", "weak" (the preferences of fontconfig), "rest" (it has more of the text that follows), "style"; or only "default": the font
+--   that fontconfig prefers in general.
+--: FontSelectionReason = { font_source = String, user_font_index = Number, selection_rules = List(String) }
 
--- Why cp is drawn with face. language: that of the text, or nil. What is drawn with the font of the letters before it has their reason, which isn't known here; then rules is empty.
-function FontList:reason(cp, face, language)
-	--: is(cp, Number); is(face, Face); is(language, Optional(String))
+-- language_tag: That of the text, or nil. If the character is drawn with the font of the text before it, the reason isn't known here, and
+-- selection_rules is empty.
+function FontList:explain_face_choice(code_point, face, language_tag)
+	--: is(code_point, Number); is(face, Face); is(language_tag, Optional(String))
 	--: returns(FontSelectionReason)
-	local n = 0
-	for _, kind in ipairs(KINDS) do
-		-- Bold or italic text has a list of its own.
-		if not self.is_emphasized and self:emphasized(kind):holds(face) then return self:emphasized(kind):reason(cp, face, language) end
+	local user_font_index = 0
+	for _, emphasis in ipairs(EMPHASES) do
+		-- Bold and italic text has a list of its own.
+		if not self.is_emphasized and self:get_emphasized_list(emphasis):has_face(face) then return self:get_emphasized_list(emphasis):explain_face_choice(code_point, face, language_tag) end
 	end
-	for _, one in ipairs(self.faces) do
-		if self.own[one] then n = n + 1 end
-		if one == face then
-			if not has_glyph(face, cp) then return { font_source = "none", n = n, rules = {} } end
-			if self.own[one] then return { font_source = "own", n = n, rules = {} } end
-			if not self.last or one.file == self.last.file then return { font_source = "program", n = 0, rules = {} } end
-			return { font_source = "system", n = 0, rules = { "default" } }
+	for _, listed_face in ipairs(self.faces) do
+		if self.is_user_selected[listed_face] then user_font_index = user_font_index + 1 end
+		if listed_face == face then
+			if not has_glyph(face, code_point) then return { font_source = "none", user_font_index = user_font_index, selection_rules = {} } end
+			if self.is_user_selected[listed_face] then return { font_source = "own", user_font_index = user_font_index, selection_rules = {} } end
+			if not self.last_resort_face or listed_face.file == self.last_resort_face.file then return { font_source = "program", user_font_index = 0, selection_rules = {} } end
+			return { font_source = "system", user_font_index = 0, selection_rules = { "default" } }
 		end
 	end
-	if self.last and face.file == self.last.file then return { font_source = "program", n = 0, rules = {} } end
-	local rules, kind, wanted = {}, presentation_of(cp), script.get_script(cp) --: is(rules, List(String))
-	local cluster = { needs = { cp }, color = kind % 2 == EMOJI_PRESENTATION or nil, script = wanted } --: is(cluster, Cluster)
-	local rec = best_system(self, cluster, { cp }, {}, 2, languages(self, language), function(rule) rules[#rules + 1] = rule end)
-	if not rec or rec.file ~= face.file or rec.index ~= face.index then rules = {} end
-	return { font_source = "system", n = 0, rules = rules }
+	if self.last_resort_face and face.file == self.last_resort_face.file then return { font_source = "program", user_font_index = 0, selection_rules = {} } end
+	local selection_rules, presentation_flags, script_tag = {}, get_presentation(code_point), script.get_script_tag(code_point) --: is(selection_rules, List(String))
+	local cluster = { required_code_points = { code_point }, needs_color = presentation_flags % 2 == EMOJI_PRESENTATION or nil, script = script_tag } --: is(cluster, Cluster)
+	local system_face = find_best_system_face(self, cluster, { code_point }, {}, 2, list_matched_languages(self, language_tag), function(rule) selection_rules[#selection_rules + 1] = rule end)
+	if not system_face or system_face.file ~= face.file or system_face.index ~= face.index then selection_rules = {} end
+	return { font_source = "system", user_font_index = 0, selection_rules = selection_rules }
 end
 
--- What a program does with the fonts of its system. chosen(choice, letters, usual) -> the fonts for that choice, or nil where they'd be those that there are anyway, and what of the choice can't be used
---: Family = { name = String, is_fixed = Boolean }
+-- resolve_font_choice(font_choice, letters, program_face): Returns nil if nothing was chosen, and what can't be used.
+--: FontFamily = { name = String, is_monospaced = Boolean }
 --: Fonts = {
---:   face = Function({ String, Optional(Number), Optional(Variations), Optional(harfbuzz.Synthetic), Optional(Map(String, Number)) }, { Optional(Face), Optional(String) }),
---:   family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }),
---:   list = Function({ List(Face), Optional(FontListOptions) }, { FontList }),
---:   lettered_face = Function({ String }, { Optional(Face) }),
---:   system_face = Function({ Record, Optional(Number), Optional(harfbuzz.Synthetic), Optional(choices.Choice) }, { Optional(Face) }),
---:   families = Function({}, { List(Family) }),
---:   files_of = Function({ String, String }, { List(String) }),
---:   name = Function({ Face }, { String }),
---:   family = Function({ Face }, { String }),
---:   preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }),
---:   resolve_font_choice = Function({ choices.Choice, Optional(String), Face }, { Optional(FontList), List(String) }),
+--:   load_face = Function({ String, Optional(Number), Optional(Variations), Optional(harfbuzz.SyntheticStyle), Optional(Map(String, Number)) }, { Optional(Face), Optional(String) }),
+--:   load_family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }),
+--:   create_font_list = Function({ List(Face), Optional(FontListOptions) }, { FontList }),
+--:   load_face_for_letters = Function({ String }, { Optional(Face) }),
+--:   load_system_face = Function({ SystemFace, Optional(Number), Optional(harfbuzz.SyntheticStyle), Optional(choices.FontChoice) }, { Optional(Face) }),
+--:   list_families = Function({}, { List(FontFamily) }),
+--:   list_font_paths = Function({ String, String }, { List(String) }),
+--:   get_display_name = Function({ Face }, { String }),
+--:   get_family_name = Function({ Face }, { String }),
+--:   load_preferred_face = Function({ List(String), Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }),
+--:   resolve_font_choice = Function({ choices.FontChoice, Optional(String), Face }, { Optional(FontList), List(String) }),
 --: }
 
-return function(opts)
-	--: is(opts, Options)
-	local M = {}
-	local faces, files = {}, {}
-	local next_id = 0
+return function(options)
+	--: is(options, Options)
+	--: returns(Fonts)
+	local fonts = {}
+	local face_by_key, opened_file_by_path = {}, {}
+	local last_face_id = 0
 
-	-- By the languages of a face, which are kept as long as this is.
-	local parsed = {}
-	--: is(parsed, Map(Map(String, Number), List(Declared)))
-	local function declared(langs)
-		local list = parsed[langs]
-		if not list then
-			list = parse_declared(langs)
-			parsed[langs] = list
+	-- By the table of a face's languages, which exists as long as this one does.
+	local declared_languages_by_table = {}
+	--: is(declared_languages_by_table, Map(Map(String, Number), List(DeclaredLanguage)))
+	local function get_parsed_languages(strength_by_language)
+		--: is(strength_by_language, Map(String, Number))
+		--: returns(List(DeclaredLanguage))
+		local declared_languages = declared_languages_by_table[strength_by_language]
+		if not declared_languages then
+			declared_languages = parse_declared_languages(strength_by_language)
+			declared_languages_by_table[strength_by_language] = declared_languages
 		end
-		return list
+		return declared_languages
 	end
 
-	local function make_face(path_, opened, index)
-		--: is(path_, String)
-		--: is(opened, Opened)
-		local tables = opened.faces[index + 1]
-		local large = tables and opts.hb.large_face(tables)
-		if large then return large end
-		local bytes = opened.bytes
-		if not bytes then
-			local size, err = opened.file:size()
-			if not size then error(err or "") end
-			local read, why = opened.file:bytes(0, size)
-			if not read then error(why or "") end
-			bytes = read
-			opened.bytes = read
+	local function create_harfbuzz_face(font_path, opened_file, face_index)
+		--: is(font_path, String)
+		--: is(opened_file, OpenedFontFile)
+		local face_tables = opened_file.tables_by_face[face_index + 1]
+		local large_face = face_tables and options.harfbuzz.create_large_face(face_tables)
+		if large_face then return large_face end
+		local file_bytes = opened_file.file_content
+		if not file_bytes then
+			local file_size, size_error = opened_file.file:size()
+			if not file_size then error(size_error or "") end
+			local read_bytes, read_error = opened_file.file:bytes(0, file_size)
+			if not read_bytes then error(read_error or "") end
+			file_bytes = read_bytes
+			opened_file.file_content = read_bytes
 		end
-		return opts.hb.face(bytes, index)
+		return options.harfbuzz.create_face(file_bytes, face_index)
 	end
 
-	local function open_file(path_)
-		--: is(path_, String)
-		--: returns(Optional(Opened), Optional(String))
-		local opened = files[path_]
-		if not opened then
-			local file, err = opts.files.open(path_)
-			if not file then return nil, err end
-			opened = { file = file, faces = font_file.faces(file), made = {}, bytes = nil }
-			--: is(opened, Opened)
-			files[path_] = opened
+	local function open_font_file(font_path)
+		--: is(font_path, String)
+		--: returns(Optional(OpenedFontFile), Optional(String))
+		local opened_file = opened_file_by_path[font_path]
+		if not opened_file then
+			local file, error_message = options.files.open(font_path)
+			if not file then return nil, error_message end
+			opened_file = { file = file, tables_by_face = font_file.list_face_tables(file), harfbuzz_face_by_index = {}, file_content = nil }
+			--: is(opened_file, OpenedFontFile)
+			opened_file_by_path[font_path] = opened_file
 		end
-		return opened
+		return opened_file
 	end
 
-	-- Face `index` of a font file, or nil and why.
-	local function open_face(path_, index)
-		--: is(path_, String)
-		--: is(index, Number)
+	-- face_index: From 0. Returns nil and an error message if the file can't be used.
+	local function open_harfbuzz_face(font_path, face_index)
+		--: is(font_path, String)
+		--: is(face_index, Number)
 		--: returns(Optional(harfbuzz.Face), Optional(String))
-		local opened, err = open_file(path_)
-		if not opened then return nil, err end
-		local known = opened.made[index]
-		if known then return known end
-		local worked, face_or_why = pcall(function() return make_face(path_, opened, index) end)
-		if not worked then return nil, path_ .. ": " .. face_or_why end
-		local face = face_or_why
-		opened.made[index] = face
-		-- Nothing more is read of it then.
-		if #opened.faces < 2 and not face.split then opened.file:close() end
+		local opened_file, error_message = open_font_file(font_path)
+		if not opened_file then return nil, error_message end
+		local cached_face = opened_file.harfbuzz_face_by_index[face_index]
+		if cached_face then return cached_face end
+		local has_succeeded, face_or_error = pcall(function() return create_harfbuzz_face(font_path, opened_file, face_index) end)
+		if not has_succeeded then return nil, font_path .. ": " .. face_or_error end
+		local face = face_or_error
+		opened_file.harfbuzz_face_by_index[face_index] = face
+		-- Nothing else will be read from it.
+		if #opened_file.tables_by_face < 2 and not face.glyph_source then opened_file.file:close() end
 		return face
 	end
 
-	-- The face at index (from 0, default 0) of a font file (TrueType,
-	-- OpenType or a collection), at variation axis values variations (e.g.
-	-- { wght = 400 }, nil for the defaults): { id, file, index, variations,
-	-- hb (text.harfbuzz face), font (its font at one unit per font unit),
-	-- units (per em), ascender, descender (negative), line_gap (font units),
-	-- color (whether it has color glyphs), has and ink (what is
-	-- known of its glyphs, by code point and glyph) }. Returns nil plus a
-	-- message when the file can't be used.
-	-- synthetic: made bolder or slanted, features: on or off for all of its text (text.harfbuzz).
-	function M.face(file, index, variations, synthetic, features)
+	-- Loads a face of a font file, or returns the one that was loaded before. face_index: From 0, which is the default. variations: Axis
+	-- values, such as { wght = 400 }, or nil for the defaults. synthetic: Makes the font bolder or slanted. features: Apply to all text in
+	-- this face. Returns nil and an error message if the file can't be used.
+	function fonts.load_face(font_path, face_index, variations, synthetic, features)
 		--: is(features, Optional(Map(String, Number)))
-		--: is(synthetic, Optional(harfbuzz.Synthetic))
-		--: is(file, String)
-		--: is(index, Optional(Number))
-		local at = index or 0
-		local key = file .. "\0" .. at .. "\0" .. variations_key(variations) .. (synthetic and "\0" .. synthetic.bold .. "\0" .. synthetic.slant or "") .. (features and next(features) and "\0features " .. choices.serialize_tag_values(features) or "")
-		local f = faces[key]
-		if f then return f end
-		local hbface, why = open_face(file, at)
-		if not hbface then return nil, why end
-		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs: not a supported font file" end
-		local font = opts.hb.font(hbface, hbface.upem, variations, synthetic, features)
-		local metrics = font:extents("ltr")
-		next_id = next_id + 1
-		f = {
-			id = next_id, file = file, index = at, variations = variations, hb = hbface, font = font,
-			units = hbface.upem, ascender = metrics.ascender, descender = metrics.descender, line_gap = metrics.line_gap,
-			color = hbface.color.paint or hbface.color.layers or hbface.color.png, has = {}, ink = {}, langs = nil, wanted = nil,
+		--: is(synthetic, Optional(harfbuzz.SyntheticStyle))
+		--: is(font_path, String)
+		--: is(face_index, Optional(Number))
+		local face_index_or_default = face_index or 0
+		local face_key = font_path .. "\0" .. face_index_or_default .. "\0" .. serialize_variations(variations) .. (synthetic and "\0" .. synthetic.bold_ems .. "\0" .. synthetic.slant_ratio or "") .. (features and next(features) and "\0features " .. choices.serialize_tag_values(features) or "")
+		local face = face_by_key[face_key]
+		if face then return face end
+		local harfbuzz_face, error_message = open_harfbuzz_face(font_path, face_index_or_default)
+		if not harfbuzz_face then return nil, error_message end
+		if harfbuzz_face.glyph_count == 0 then return nil, font_path .. " has no glyphs: not a supported font file" end
+		local harfbuzz_font = options.harfbuzz.create_font(harfbuzz_face, harfbuzz_face.units_per_em, variations, synthetic, features)
+		local metrics = harfbuzz_font:get_line_extents("ltr")
+		last_face_id = last_face_id + 1
+		face = {
+			id = last_face_id, file = font_path, index = face_index_or_default, variations = variations, harfbuzz_face = harfbuzz_face, harfbuzz_font = harfbuzz_font,
+			units_per_em = harfbuzz_face.units_per_em, ascender = metrics.ascender, descender = metrics.descender, line_gap = metrics.line_gap,
+			has_color_glyphs = harfbuzz_face.color_formats.has_paint or harfbuzz_face.color_formats.has_layers or harfbuzz_face.color_formats.has_bitmaps, has_glyph_by_code_point = {}, ink_box_by_glyph = {}, strength_by_language = nil, font_choice = nil,
 		}
-		--: is(f, Face)
-		faces[key] = f
-		return f
+		--: is(face, Face)
+		face_by_key[face_key] = face
+		return face
 	end
 
-	-- Where on its axes a face is for that weight, and the axes that are wanted. nil: at the defaults of all.
-	local function placed(axes, weight, wanted)
-		--: is(axes, List(Axis)); is(weight, Number); is(wanted, Optional(choices.Choice))
+	-- Returns the axis values for this weight and choice, or nil if all are the defaults.
+	local function resolve_axis_values(axes, weight, font_choice)
+		--: is(axes, List(Axis)); is(weight, Number); is(font_choice, Optional(choices.FontChoice))
 		--: returns(Optional(Variations))
-		local out = {} --: is(out, Variations)
+		local variations = {} --: is(variations, Variations)
 		for _, axis in ipairs(axes) do
-			local value = wanted and wanted.axes[axis.tag] or axis.tag == "wght" and weight or axis.default
-			if value ~= axis.default then out[axis.tag] = math.max(axis.min, math.min(axis.max, value)) end
+			local value = font_choice and font_choice.axes[axis.tag] or axis.tag == "wght" and weight or axis.default
+			if value ~= axis.default then variations[axis.tag] = math.max(axis.min, math.min(axis.max, value)) end
 		end
-		return next(out) and out or nil
+		return next(variations) and variations or nil
 	end
 
-	-- The loaded face (as face gives it) of a system face record
-	-- (text.system_fonts) at weight (default 400) when it varies in
-	-- weight. wanted: whose features and axes it gets, or nil.
-	function M.system_face(rec, weight, synthetic, wanted)
-		--: is(wanted, Optional(choices.Choice))
-		--: is(synthetic, Optional(harfbuzz.Synthetic))
-		--: is(rec, Record)
+	-- Loads a face of the system. weight: Applies if the face has a weight axis; the default is 400. font_choice: Its features and axis
+	-- values are used.
+	function fonts.load_system_face(system_face, weight, synthetic, font_choice)
+		--: is(font_choice, Optional(choices.FontChoice))
+		--: is(synthetic, Optional(harfbuzz.SyntheticStyle))
+		--: is(system_face, SystemFace)
 		--: is(weight, Optional(Number))
 		--: returns(Optional(Face))
-		local want = weight or 400
-		local f = M.face(rec.file, rec.index, placed(rec.axes, want, wanted), synthetic, wanted and wanted.features)
-		if f then f.langs, f.wanted = rec.langs, wanted end
-		return f
+		local target_weight = weight or 400
+		local face = fonts.load_face(system_face.file, system_face.index, resolve_axis_values(system_face.axes, target_weight, font_choice), synthetic, font_choice and font_choice.features)
+		if face then face.strength_by_language, face.font_choice = system_face.strength_by_language, font_choice end
+		return face
 	end
 
-	local function bolder(weight)
+	local function get_bold_weight(weight)
 		--: is(weight, Number)
 		--: returns(Number)
-		return math.max(BOLD, math.min(1000, weight + 200))
+		return math.max(BOLD_WEIGHT, math.min(1000, weight + 200))
 	end
 
-	-- The bold or italic face of the family that a face is from; made from the nearest one if the family has none.
-	-- usual: the weight of text that isn't bold.
-	local function emphasized_face(face, is_bold, is_italic, usual)
-		--: is(usual, Number)
+	-- Returns the bold or italic face of the same family. If the family has none, the nearest one is made bolder or slanted.
+	-- regular_weight: That of text that isn't bold.
+	local function load_emphasized_face(face, is_bold, is_italic, regular_weight)
+		--: is(regular_weight, Number)
 		--: is(face, Face)
 		--: is(is_bold, Boolean)
 		--: is(is_italic, Boolean)
 		--: returns(Face)
-		local system, family = opts.system, nil
-		--: is(family, Optional(String))
-		if system then
-			for _, rec in ipairs(system.database().faces) do
-				if rec.file == face.file and rec.index == face.index then
-					family = rec.families[1]
+		local system_fonts, family_name = options.system_fonts, nil
+		--: is(family_name, Optional(String))
+		if system_fonts then
+			for _, system_face in ipairs(system_fonts.get_database().faces) do
+				if system_face.file == face.file and system_face.index == face.index then
+					family_name = system_face.family_names[1]
 					break
 				end
 			end
 		end
-		local weight = is_bold and bolder(usual) or usual
-		if system and family then
-			local best = least(system.database().by_family[describe.family_key(family)] or {}, function(rec)
-				return math.abs(rec.width - 100) * 100000 + (rec.italic ~= is_italic and 10000 or 0) + weight_distance(rec, weight)
+		local weight = is_bold and get_bold_weight(regular_weight) or regular_weight
+		if system_fonts and family_name then
+			local best_match = select_cheapest(system_fonts.get_database().faces_by_family_key[describe.get_family_key(family_name)] or {}, function(system_face)
+				return math.abs(system_face.width - 100) * 100000 + (system_face.is_italic ~= is_italic and 10000 or 0) + get_weight_distance(system_face, weight)
 			end)[1]
-			if best then
-				local bold = is_bold and weight_distance(best, weight) > 100 and SYNTHETIC_BOLD or 0
-				local slant = is_italic and not best.italic and SYNTHETIC_SLANT or 0
-				local synthetic = { bold = bold, slant = slant } --: is(synthetic, harfbuzz.Synthetic)
-				local made = M.system_face(best, weight, (bold > 0 or slant > 0) and synthetic or nil, face.wanted)
-				if made then return made end
+			if best_match then
+				local bold_ems = is_bold and get_weight_distance(best_match, weight) > 100 and SYNTHETIC_BOLD_EMS or 0
+				local slant_ratio = is_italic and not best_match.is_italic and SYNTHETIC_SLANT_RATIO or 0
+				local synthetic = { bold_ems = bold_ems, slant_ratio = slant_ratio } --: is(synthetic, harfbuzz.SyntheticStyle)
+				local system_emphasized_face = fonts.load_system_face(best_match, weight, (bold_ems > 0 or slant_ratio > 0) and synthetic or nil, face.font_choice)
+				if system_emphasized_face then return system_emphasized_face end
 			end
 		end
-		return M.face(face.file, face.index, face.variations, { bold = is_bold and SYNTHETIC_BOLD or 0, slant = is_italic and SYNTHETIC_SLANT or 0 }, face.wanted and face.wanted.features) or face
+		return fonts.load_face(face.file, face.index, face.variations, { bold_ems = is_bold and SYNTHETIC_BOLD_EMS or 0, slant_ratio = is_italic and SYNTHETIC_SLANT_RATIO or 0 }, face.font_choice and face.font_choice.features) or face
 	end
 
-	-- The upright face of a family of the system's nearest to regular weight,
-	-- or nil when there is no such family. weight: another weight. wanted: as for system_face.
-	function M.family_face(family, weight, wanted)
-		--: is(weight, Optional(Number)); is(wanted, Optional(choices.Choice))
+	-- Returns the upright face with the nearest weight (default 400) and width, or nil if the system doesn't have the family.
+	function fonts.load_family_face(family_name, weight, font_choice)
+		--: is(weight, Optional(Number)); is(font_choice, Optional(choices.FontChoice))
 		--: returns(Optional(Face))
-		local system = opts.system
-		if not system then return nil end
-		local records = system.database().by_family[describe.family_key(family)] or {}
-		records = least(records, function(rec)
-			return (rec.italic and 10000 or 0) + math.abs(rec.width - 100) * 10 + weight_distance(rec, weight or 400)
+		local system_fonts = options.system_fonts
+		if not system_fonts then return nil end
+		local candidates = system_fonts.get_database().faces_by_family_key[describe.get_family_key(family_name)] or {}
+		candidates = select_cheapest(candidates, function(system_face)
+			return (system_face.is_italic and 10000 or 0) + math.abs(system_face.width - 100) * 10 + get_weight_distance(system_face, weight or 400)
 		end)
-		local best = records[1]
-		return best and (M.system_face(best, weight, nil, wanted))
+		local best_match = candidates[1]
+		return best_match and (fonts.load_system_face(best_match, weight, nil, font_choice))
 	end
 
-	local function no_system() return { faces = {}, by_family = {} } end
-	local function no_preference() return {} end
+	local function get_empty_database()
+		--: returns(SystemFaceDatabase)
+		return { faces = {}, faces_by_family_key = {} }
+	end
 
-	-- The face for text in these letters: "fixed", which are all as wide as each other, or the name of a family. nil if the system has none.
-	function M.lettered_face(letters)
+	-- letters: "fixed" for monospaced text, or the name of a family. Returns nil if the system has none.
+	function fonts.load_face_for_letters(letters)
 		--: is(letters, String)
-		local system = opts.system
-		if letters ~= "fixed" or not system then return M.family_face(letters) end
-		return M.preferred_face({ "monospace" }, nil, nil)
+		local system_fonts = options.system_fonts
+		if letters ~= "fixed" or not system_fonts then return fonts.load_family_face(letters) end
+		return fonts.load_preferred_face({ "monospace" }, nil, nil)
 	end
 
-	-- An ordered font list from faces; the first is primary:
-	-- it gives the metrics of empty lines. more (optional):
-	--   primary: if there are no faces, so that the system's order decides about every character
-	--   system: true to fall back on the system's faces (scanned when first
-	--     needed)
-	--   last: the face of last resort, after the system's
-	--   weight: the weight system faces are wanted at (default 400). is_italic: whether italic ones are
-	--   own: those of the faces that the user has chosen, which suit any language
-	--   families: what the user has chosen, from which fontconfig says what it prefers
-	-- Text is drawn with the list's faces in order where they suit it,
-	-- falling back to the system's faces that suit it best, then to last.
-	-- all:emphasized(kind) -> the list for "bold", "italic" or "bold italic" text of the same families.
-	--: FontListOptions = { is_italic = Optional(Boolean), primary = Optional(Face), system = Optional(Boolean), last_resort_face = Optional(Face), weight = Optional(Number), user_selected_faces = Optional(Map(Face, Boolean)), families = Optional(List(String)) }
-	function M.list(list, more)
-		--: is(list, List(Face))
-		--: is(more, Optional(FontListOptions))
+	-- Creates a font list. Text is drawn with the first of its faces that suits it, then with a system face, and then with
+	-- last_resort_face. The first face is the primary one, which determines the height of empty lines.
+	--
+	-- Options:
+	--   primary: The primary face if `faces` is empty. Then the system's order decides for every character.
+	--   uses_system_fonts: Without it, only the faces of the list are used.
+	--   weight, is_italic: Of system faces. The default is 400 and upright.
+	--   user_selected_faces: The faces that the user has chosen. They suit all languages.
+	--   preferred_family_names: The families that the user has chosen. fontconfig returns its preferences for them.
+	--: FontListOptions = { is_italic = Optional(Boolean), primary = Optional(Face), uses_system_fonts = Optional(Boolean), last_resort_face = Optional(Face), weight = Optional(Number), user_selected_faces = Optional(Map(Face, Boolean)), preferred_family_names = Optional(List(String)) }
+	function fonts.create_font_list(listed_faces, list_options)
+		--: is(listed_faces, List(Face))
+		--: is(list_options, Optional(FontListOptions))
 		--: returns(FontList)
-		local primary = assert(list[1] or more and more.primary, "a font list needs a face")
-		more = more or { primary = nil, system = false, last_resort_face = nil, weight = nil, user_selected_faces = nil, families = nil }
-		local system, uses_system = more.system and opts.system, more.system
-		local own_faces, families, usual = more.user_selected_faces or {}, more.families, more.weight or 400
-		local by_kind = {}
-		--: is(by_kind, Map(String, FontList))
+		local primary_face = assert(listed_faces[1] or list_options and list_options.primary, "a font list needs a face")
+		list_options = list_options or { primary = nil, uses_system_fonts = false, last_resort_face = nil, weight = nil, user_selected_faces = nil, preferred_family_names = nil }
+		local system_fonts, uses_system_fonts = list_options.uses_system_fonts and options.system_fonts, list_options.uses_system_fonts
+		local is_user_selected, preferred_family_names, regular_weight = list_options.user_selected_faces or {}, list_options.preferred_family_names, list_options.weight or 400
+		local list_by_emphasis = {}
+		--: is(list_by_emphasis, Map(String, FontList))
+		local function list_preferred_families(language_tag)
+			--: is(language_tag, Optional(String))
+			--: returns(List(FamilyPreference))
+			return system_fonts and system_fonts.list_preferred_families(language_tag, preferred_family_names) or {}
+		end
 		return setmetatable({
-			emphasis = function(own, kind)
-				--: is(own, FontList)
-				--: is(kind, String)
-				local found = by_kind[kind]
-				if found then return found end
-				local is_bold, is_italic = kind:find("bold", 1, true) ~= nil, kind:find("italic", 1, true) ~= nil
-				local emphasized = {}
-				--: is(emphasized, List(Face))
-				local own_too = {} --: is(own_too, Map(Face, Boolean))
-				for i, face in ipairs(own.faces) do
-					local new = emphasized_face(face, is_bold, is_italic, usual)
-					emphasized[i] = new
-					if own_faces[face] then own_too[new] = true end
+			create_emphasized_list = function(font_list, emphasis)
+				--: is(font_list, FontList)
+				--: is(emphasis, String)
+				--: returns(FontList)
+				local emphasized_list = list_by_emphasis[emphasis]
+				if emphasized_list then return emphasized_list end
+				local is_bold, is_italic = emphasis:find("bold", 1, true) ~= nil, emphasis:find("italic", 1, true) ~= nil
+				local emphasized_faces = {}
+				--: is(emphasized_faces, List(Face))
+				local is_emphasized_user_selected = {} --: is(is_emphasized_user_selected, Map(Face, Boolean))
+				for i, face in ipairs(font_list.faces) do
+					local new_face = load_emphasized_face(face, is_bold, is_italic, regular_weight)
+					emphasized_faces[i] = new_face
+					if is_user_selected[face] then is_emphasized_user_selected[new_face] = true end
 				end
-				local as_here = { is_italic = is_italic, primary = #list == 0 and emphasized_face(primary, is_bold, is_italic, usual) or nil, system = uses_system, last_resort_face = own.last, weight = is_bold and bolder(usual) or usual, user_selected_faces = own_too, families = families }
-				--: is(as_here, FontListOptions)
-				found = M.list(emphasized, as_here)
-				found.is_emphasized = true
-				by_kind[kind] = found
-				return found
+				local emphasized_options = { is_italic = is_italic, primary = #listed_faces == 0 and load_emphasized_face(primary_face, is_bold, is_italic, regular_weight) or nil, uses_system_fonts = uses_system_fonts, last_resort_face = font_list.last_resort_face, weight = is_bold and get_bold_weight(regular_weight) or regular_weight, user_selected_faces = is_emphasized_user_selected, preferred_family_names = preferred_family_names }
+				--: is(emphasized_options, FontListOptions)
+				emphasized_list = fonts.create_font_list(emphasized_faces, emphasized_options)
+				emphasized_list.is_emphasized = true
+				list_by_emphasis[emphasis] = emphasized_list
+				return emphasized_list
 			end,
-			is_emphasized = false, is_italic = more.is_italic == true, faces = list, primary = primary, last = more.last_resort_face, weight = usual, own = own_faces, locale = opts.locale, system_face = M.system_face,
-			database = system and system.database or no_system, preferred = system and (families and function(tag) return system.preferred(tag, families) end or system.preferred) or no_preference,
-			covering = {}, near = {}, ranked = {}, languages = {}, declared = declared,
+			is_emphasized = false, is_italic = list_options.is_italic == true, faces = listed_faces, primary = primary_face, last_resort_face = list_options.last_resort_face, weight = regular_weight, is_user_selected = is_user_selected, locale = options.locale, load_system_face = fonts.load_system_face,
+			get_database = system_fonts and system_fonts.get_database or get_empty_database, list_preferred_families = list_preferred_families,
+			system_faces_by_code_point = {}, system_faces_by_block = {}, family_ranks_by_language = {}, matched_languages_by_tag = {}, get_parsed_languages = get_parsed_languages,
 		}, FontList)
 	end
 
-	-- All families of the system by their first names, in the order of the alphabet. is_fixed: all of its letters are as wide as each other.
-	local all_families = nil --: is(all_families, Optional(List(Family)))
-	function M.families()
-		--: returns(List(Family))
-		local known = all_families
-		if known then return known end
-		local out, by_name = {}, {} --: is(out, List(Family)); is(by_name, Map(String, Family))
-		for _, rec in ipairs(opts.system and opts.system.database().faces or {}) do
-			local name = rec.families[1] or ""
-			local one = by_name[name]
-			if one then one.is_fixed = one.is_fixed or rec.fixed == true
-			-- Those of a system's own menus, on macOS.
-			elseif name ~= "" and name:sub(1, 1) ~= "." then
-				local new = { name = name, is_fixed = rec.fixed == true } --: is(new, Family)
-				by_name[name], out[#out + 1] = new, new
+	-- By the first name of each family, in alphabetical order.
+	local cached_families = nil --: is(cached_families, Optional(List(FontFamily)))
+	function fonts.list_families()
+		--: returns(List(FontFamily))
+		local families = cached_families
+		if families then return families end
+		local system_families, family_by_name = {}, {} --: is(system_families, List(FontFamily)); is(family_by_name, Map(String, FontFamily))
+		for _, system_face in ipairs(options.system_fonts and options.system_fonts.get_database().faces or {}) do
+			local family_name = system_face.family_names[1] or ""
+			local family = family_by_name[family_name]
+			if family then family.is_monospaced = family.is_monospaced or system_face.is_monospaced == true
+			-- Names that begin with a period are fonts for menus of macOS.
+			elseif family_name ~= "" and family_name:sub(1, 1) ~= "." then
+				local new_family = { name = family_name, is_monospaced = system_face.is_monospaced == true } --: is(new_family, FontFamily)
+				family_by_name[family_name], system_families[#system_families + 1] = new_family, new_family
 			end
 		end
-		table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
-		all_families = out
-		return out
+		table.sort(system_families, function(a, b) return a.name:lower() < b.name:lower() end)
+		cached_families = system_families
+		return system_families
 	end
 
-	-- The files of the system's fonts with this family and style.
-	function M.files_of(family, style)
-		--: is(family, String); is(style, String)
+	-- Returns the files of the system's fonts with this family and style.
+	function fonts.list_font_paths(family_name, style_name)
+		--: is(family_name, String); is(style_name, String)
 		--: returns(List(String))
-		local out = {} --: is(out, List(String))
-		if not opts.system then return out end
-		for _, rec in ipairs(opts.system.database().by_family[describe.family_key(family)] or {}) do if rec.style == style then out[#out + 1] = rec.file end end
-		return out
+		local font_paths = {} --: is(font_paths, List(String))
+		if not options.system_fonts then return font_paths end
+		for _, system_face in ipairs(options.system_fonts.get_database().faces_by_family_key[describe.get_family_key(family_name)] or {}) do if system_face.style_name == style_name then font_paths[#font_paths + 1] = system_face.file end end
+		return font_paths
 	end
 
-	-- What a font calls itself, with its style, or with where on its axes it is.
-	function M.name(face)
+	-- Returns the name of the family with the style, or with the axis values.
+	function fonts.get_display_name(face)
 		--: is(face, Face)
 		--: returns(String)
-		local names, style = describe.names(face.hb, face.hb:table("OS/2"))
-		local name = names[1] or face.file:match("[^/]*$") or face.file
-		local places = face.variations and choices.serialize_tag_values(face.variations) or ""
-		if places ~= "" then return name .. " (" .. places:gsub("=", " "):gsub(",", ", ") .. ")" end
-		return name .. (style ~= "" and " " .. style or "")
+		local family_names, style_name = describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))
+		local display_name = family_names[1] or face.file:match("[^/]*$") or face.file
+		local axis_values = face.variations and choices.serialize_tag_values(face.variations) or ""
+		if axis_values ~= "" then return display_name .. " (" .. axis_values:gsub("=", " "):gsub(",", ", ") .. ")" end
+		return display_name .. (style_name ~= "" and " " .. style_name or "")
 	end
 
-	-- Names that fontconfig has an installed font for, instead of being the name of one.
-	local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
+	-- Names for which fontconfig selects an installed font.
+	local IS_GENERIC_FAMILY = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(IS_GENERIC_FAMILY, Set(String))
 
-	function M.family(face)
+	function fonts.get_family_name(face)
 		--: is(face, Face)
 		--: returns(String)
-		return describe.names(face.hb, face.hb:table("OS/2"))[1] or ""
+		return describe.read_names(face.harfbuzz_face, face.harfbuzz_face:read_table("OS/2"))[1] or ""
 	end
 
-	-- The installed font that fontconfig names first for these families.
-	function M.preferred_face(families, weight, wanted)
-		--: is(families, List(String)); is(weight, Optional(Number)); is(wanted, Optional(choices.Choice))
+	-- Returns the first installed font that fontconfig prefers for these families, or nil.
+	function fonts.load_preferred_face(family_names, weight, font_choice)
+		--: is(family_names, List(String)); is(weight, Optional(Number)); is(font_choice, Optional(choices.FontChoice))
 		--: returns(Optional(Face))
-		for _, one in ipairs(opts.system and opts.system.preferred(nil, families) or {}) do
-			local face = M.family_face(one[1], weight, wanted)
+		for _, family_preference in ipairs(options.system_fonts and options.system_fonts.list_preferred_families(nil, family_names) or {}) do
+			local face = fonts.load_family_face(family_preference.family_name, weight, font_choice)
 			if face then return face end
 		end
 		return nil
 	end
 
-	-- The program's font in this weight and with these features.
-	local function styled(usual, weight, wanted)
-		--: is(usual, Face); is(weight, Number); is(wanted, choices.Choice)
+	-- Returns the program's font with this weight, and with the features and axis values of the choice.
+	local function load_styled_program_face(program_face, weight, font_choice)
+		--: is(program_face, Face); is(weight, Number); is(font_choice, choices.FontChoice)
 		--: returns(Face)
-		local axes = usual.hb:axes()
-		local bold = { bold = SYNTHETIC_BOLD, slant = 0 } --: is(bold, harfbuzz.Synthetic)
-		local face = M.face(usual.file, usual.index, placed(axes, weight, wanted), weight >= 600 and #axes == 0 and bold or nil, wanted.features)
-		if not face then return usual end
-		face.wanted = wanted
+		local axes = program_face.harfbuzz_face:list_axes()
+		local synthetic_bold = { bold_ems = SYNTHETIC_BOLD_EMS, slant_ratio = 0 } --: is(synthetic_bold, harfbuzz.SyntheticStyle)
+		local face = fonts.load_face(program_face.file, program_face.index, resolve_axis_values(axes, weight, font_choice), weight >= 600 and #axes == 0 and synthetic_bold or nil, font_choice.features)
+		if not face then return program_face end
+		face.font_choice = font_choice
 		return face
 	end
 
-	-- The font that one entry of the user's names, or nil and why.
-	local function named_face(name, weight, wanted, usual)
-		--: is(name, String); is(weight, Number); is(wanted, choices.Choice); is(usual, Face)
+	-- Loads the font that the user named. Returns nil and an error message if that isn't possible.
+	local function load_named_face(font_name, weight, font_choice, program_face)
+		--: is(font_name, String); is(weight, Number); is(font_choice, choices.FontChoice); is(program_face, Face)
 		--: returns(Optional(Face), String)
-		if GENERIC[name] then
-			local face = M.preferred_face({ name }, weight, wanted)
-			return face, face and "" or "“" .. name .. "” has no installed font"
-		elseif name == M.family(usual) then return styled(usual, weight, wanted), "" end
-		if not name:find("^~?/") then
-			local face = M.family_face(name, weight, wanted)
+		if IS_GENERIC_FAMILY[font_name] then
+			local face = fonts.load_preferred_face({ font_name }, weight, font_choice)
+			return face, face and "" or "“" .. font_name .. "” has no installed font"
+		elseif font_name == fonts.get_family_name(program_face) then return load_styled_program_face(program_face, weight, font_choice), "" end
+		if not font_name:find("^~?/") then
+			local face = fonts.load_family_face(font_name, weight, font_choice)
 			if face then return face, "" end
-			return nil, "“" .. name .. "” isn't installed"
+			return nil, "“" .. font_name .. "” isn't installed"
 		end
-		local path, number = name:match("^(.*)#(%d+)$")
-		path = path or name
-		if path:sub(1, 1) == "~" then path = (opts.home_folder_path or "") .. path:sub(2) end
-		local index = math.max(0, (tonumber(number) or 1) - 1)
-		local opened, why = open_face(path, index)
-		local face = opened and M.face(path, index, placed(opened:axes(), weight, wanted), nil, wanted.features)
-		if not face then return nil, tostring(why or name .. " can't be used") end
-		face.wanted = wanted
+		local font_path, face_number = font_name:match("^(.*)#(%d+)$")
+		font_path = font_path or font_name
+		if font_path:sub(1, 1) == "~" then font_path = (options.home_folder_path or "") .. font_path:sub(2) end
+		local face_index = math.max(0, (tonumber(face_number) or 1) - 1)
+		local harfbuzz_face, error_message = open_harfbuzz_face(font_path, face_index)
+		local face = harfbuzz_face and fonts.load_face(font_path, face_index, resolve_axis_values(harfbuzz_face:list_axes(), weight, font_choice), nil, font_choice.features)
+		if not face then return nil, tostring(error_message or font_name .. " can't be used") end
+		face.font_choice = font_choice
 		return face, ""
 	end
 
-	-- The fonts for what the user has chosen, and why some of them can't be used. letters: "fixed" for code, nil for other text. Without a family it's the system's general one. usual: the program's font, for what the system has none for.
-	-- nil: nothing is chosen.
-	function M.chosen(choice, letters, usual)
-		--: is(choice, choices.Choice); is(letters, Optional(String)); is(usual, Face)
+	-- Returns the font list for a choice, and an error message for each font that can't be used. Returns nil if nothing was chosen.
+	-- letters: "fixed" for code, nil for other text. It decides about the general family, which is used if no family was chosen.
+	-- program_face: The last resort.
+	function fonts.resolve_font_choice(font_choice, letters, program_face)
+		--: is(font_choice, choices.FontChoice); is(letters, Optional(String)); is(program_face, Face)
 		--: returns(Optional(FontList), List(String))
-		local faults, nothing = {}, choices.none() --: is(faults, List(String))
-		if choices.key(choice) == choices.key(nothing) then return nil, faults end
-		local general = letters and "monospace" or "sans-serif"
-		local family, more = choice.family or general, choice.fallback or {}
-		local weight, faces, own, names, has = choice.weight or 400, {}, {}, {}, {} --: is(faces, List(Face)); is(own, Map(Face, Boolean)); is(names, List(String)); is(has, Set(Face))
-		local first = nil --: is(first, Optional(Face))
-		for i = 0, #more do
-			local name = i == 0 and family or more[i] or ""
-			local face, why = named_face(name, weight, i == 0 and choice or nothing, usual)
-			local is_program = name == M.family(usual)
-			if not name:find("^~?/") and not is_program then names[#names + 1] = name end
-			-- Nobody has asked for the general one.
-			if not face then faults[#faults + 1] = (i > 0 or choice.family) and why or nil
-			elseif not has[face] then
-				-- Which font a general name stands for can depend on the language, so without others after it, the system's order decides alone.
-				if i == 0 and GENERIC[name] and #more == 0 then first = face
-				else faces[#faces + 1], has[face] = face, true end
-				-- The user has only said which font it is if they've named one.
-				own[face] = not GENERIC[name] and not is_program or nil
+		local error_messages, empty_choice = {}, choices.create_empty() --: is(error_messages, List(String))
+		if choices.get_cache_key(font_choice) == choices.get_cache_key(empty_choice) then return nil, error_messages end
+		local generic_family = letters and "monospace" or "sans-serif"
+		local first_family, fallback_families = font_choice.family or generic_family, font_choice.fallback_families or {}
+		local weight, faces, is_user_selected, family_names, is_face_listed = font_choice.weight or 400, {}, {}, {}, {} --: is(faces, List(Face)); is(is_user_selected, Map(Face, Boolean)); is(family_names, List(String)); is(is_face_listed, Set(Face))
+		local system_primary_face = nil --: is(system_primary_face, Optional(Face))
+		for fallback_index = 0, #fallback_families do
+			local font_name = fallback_index == 0 and first_family or fallback_families[fallback_index] or ""
+			local face, error_message = load_named_face(font_name, weight, fallback_index == 0 and font_choice or empty_choice, program_face)
+			local is_program_font = font_name == fonts.get_family_name(program_face)
+			if not font_name:find("^~?/") and not is_program_font then family_names[#family_names + 1] = font_name end
+			-- If the user hasn't named a family, a missing general one isn't an error.
+			if not face then error_messages[#error_messages + 1] = (fallback_index > 0 or font_choice.family) and error_message or nil
+			elseif not is_face_listed[face] then
+				-- The font for a general name can depend on the language. So if it's the only one, the system's order decides alone.
+				if fallback_index == 0 and IS_GENERIC_FAMILY[font_name] and #fallback_families == 0 then system_primary_face = face
+				else faces[#faces + 1], is_face_listed[face] = face, true end
+				-- With a general name, the user hasn't chosen a specific font.
+				is_user_selected[face] = not IS_GENERIC_FAMILY[font_name] and not is_program_font or nil
 			end
 		end
-		-- Fontconfig has another in the place of one that isn't installed, such as one with the same widths. The system's order then says which.
-		if #faces == 0 and not first then first = M.preferred_face({ family, general }, weight, nil) or usual end
-		if #names > 0 and names[#names] ~= general then names[#names + 1] = general end
-		return M.list(faces, { primary = first, system = true, last_resort_face = usual, weight = weight, user_selected_faces = own, families = #names > 0 and names or nil }), faults
+		-- If a font isn't installed, fontconfig can have a replacement, such as one with the same widths. So the system's order decides.
+		if #faces == 0 and not system_primary_face then system_primary_face = fonts.load_preferred_face({ first_family, generic_family }, weight, nil) or program_face end
+		if #family_names > 0 and family_names[#family_names] ~= generic_family then family_names[#family_names + 1] = generic_family end
+		return fonts.create_font_list(faces, { primary = system_primary_face, uses_system_fonts = true, last_resort_face = program_face, weight = weight, user_selected_faces = is_user_selected, preferred_family_names = #family_names > 0 and family_names or nil }), error_messages
 	end
 
-	local own = { face = M.face, system_face = M.system_face, family_face = M.family_face, lettered_face = M.lettered_face, list = M.list, families = M.families, files_of = M.files_of, name = M.name, family = M.family,
-		preferred_face = M.preferred_face, resolve_font_choice = M.chosen } --: is(own, Fonts)
-	return own
+	local exported_fonts = { load_face = fonts.load_face, load_system_face = fonts.load_system_face, load_family_face = fonts.load_family_face, load_face_for_letters = fonts.load_face_for_letters, create_font_list = fonts.create_font_list, list_families = fonts.list_families, list_font_paths = fonts.list_font_paths, get_display_name = fonts.get_display_name, get_family_name = fonts.get_family_name,
+		load_preferred_face = fonts.load_preferred_face, resolve_font_choice = fonts.resolve_font_choice } --: is(exported_fonts, Fonts)
+	return exported_fonts
 end

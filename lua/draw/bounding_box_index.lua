@@ -1,63 +1,61 @@
--- Finds the boxes of a list that may touch a given box, without looking at all of
--- them. Each group of 16 neighbors has a bounding box, each 16 of those have another
--- one, and so on. This is fast if neighbors in the list are close to each other, as
--- in text that is written from top to bottom.
---
---   boxes(list) -> tree. list: of tables with x0, y0, x1, y1
---   tree:next(index, x0, y0, x1, y1): the index of the first box, from index on,
---     that may touch this one, or nil
+-- An index for finding the boxes of a list that may overlap a given box, without testing all of them.
+-- Each group of GROUP_SIZE consecutive boxes has a bounding box, each GROUP_SIZE of those have another one, and so on. It's fast if
+-- consecutive boxes are close to each other, such as those of the lines of a text.
 local min, max, huge = math.min, math.max, math.huge
 
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
--- each: how many entries of the list a box of this level covers
---: Level = { each = Number, boxes = List(Box) }
+--: BoundingBox = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+-- entries_per_box: How many boxes of the original list each box of this level contains.
+--: BoundingBoxLevel = { entries_per_box = Number, boxes = List(BoundingBox) }
 
-local EACH = 16
+local GROUP_SIZE = 16
 
-local Tree = {}
-Tree.__index = Tree
+local BoundingBoxIndex = {}
+BoundingBoxIndex.__index = BoundingBoxIndex
 
-function Tree:next(index, x0, y0, x1, y1)
+-- Returns the position of the first box, from index on, that may overlap the given box; nil if there is none. The result can be a box that
+-- doesn't overlap it.
+function BoundingBoxIndex:find_next_candidate(index, x0, y0, x1, y1)
 	--: is(index, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(Optional(Number))
 	while index <= self.count do
-		if (index - 1) % EACH ~= 0 then return index end
-		local on = index
+		if (index - 1) % GROUP_SIZE ~= 0 then return index end
+		local next_index = index
 		for _, level in ipairs(self.levels) do
-			if (index - 1) % level.each == 0 then
-				local box = level.boxes[(index - 1) / level.each + 1]
+			if (index - 1) % level.entries_per_box == 0 then
+				local box = level.boxes[(index - 1) / level.entries_per_box + 1]
 				if box and (box.x0 > x1 or box.x1 < x0 or box.y0 > y1 or box.y1 < y0) then
-					on = index + level.each
+					next_index = index + level.entries_per_box
 					break
 				end
 			end
 		end
-		if on == index then return index end
-		index = on
+		if next_index == index then return index end
+		index = next_index
 	end
 	return nil
 end
 
 return function(list)
-	--: is(list, List(Box))
+	--: is(list, List(BoundingBox))
+	--: returns(BoundingBoxIndex)
 	-- Ordered from the largest boxes to the smallest.
-	local levels, below, each = {}, list, 1
-	--: is(levels, List(Level))
-	--: is(below, List(Box))
-	while #below > 1 do
+	local levels, lower_boxes, entries_per_box = {}, list, 1
+	--: is(levels, List(BoundingBoxLevel))
+	--: is(lower_boxes, List(BoundingBox))
+	while #lower_boxes > 1 do
 		local boxes = {}
-		--: is(boxes, List(Box))
-		for first = 1, #below, EACH do
+		--: is(boxes, List(BoundingBox))
+		for first = 1, #lower_boxes, GROUP_SIZE do
 			local x0, y0, x1, y1 = huge, huge, -huge, -huge
-			for index = first, min(first + EACH - 1, #below) do
-				local box = below[index]
+			for index = first, min(first + GROUP_SIZE - 1, #lower_boxes) do
+				local box = lower_boxes[index]
 				if box then x0, y0, x1, y1 = min(x0, box.x0), min(y0, box.y0), max(x1, box.x1), max(y1, box.y1) end
 			end
 			boxes[#boxes + 1] = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 		end
-		each = each * EACH
-		table.insert(levels, 1, { each = each, boxes = boxes })
-		below = boxes
+		entries_per_box = entries_per_box * GROUP_SIZE
+		table.insert(levels, 1, { entries_per_box = entries_per_box, boxes = boxes })
+		lower_boxes = boxes
 	end
-	return setmetatable({ levels = levels, count = #list }, Tree)
+	return setmetatable({ levels = levels, count = #list }, BoundingBoxIndex)
 end

@@ -1,10 +1,11 @@
 -- Everything that the program can use of the computer and its operating system. linux.system and windows.system implement it, and
 -- platform.lua passes it to the program, which gives each part only what that part needs. There is no other way to get any of it.
+local pixel_images = require("draw.pixel_image")
 local request_socket = require("linux.request_socket")
 local applications = require("applications.application")
 local tray = require("tray.tray")
 local libarchive = require("files.libarchive")
-local capturing = require("screens.capturing")
+local screen_capture = require("screens.screen_capture")
 local card_drawer = require("model_3d.card_drawer")
 local gpu_list = require("gpu.gpu_list")
 local syntax_highlighter = require("writing.syntax_highlighter")
@@ -12,7 +13,7 @@ local dbus = require("input.dbus")
 local disk = require("disks.disk")
 local previous_versions = require("files.previous_versions")
 local index_process = require("search.index_process")
-local video = require("video.video")
+local video = require("video.video_reader")
 local folders = require("folders.folder")
 local disk_folder = require("folders.disk_folder")
 local font_reader = require("font.font_reader")
@@ -22,7 +23,7 @@ local indexed_source = require("search.indexed_source")
 local installed_programs = require("commands.installed_programs")
 local global_shortcuts = require("keys.global_shortcuts")
 local languages = require("writing.languages")
-local previews = require("image.previews")
+local previews = require("image.preview_cache")
 local memories = require("bind.memory")
 local model_reader = require("model_3d.model_reader")
 local file_system = require("files.file_system")
@@ -30,12 +31,11 @@ local app_folders = require("files.app_folders")
 local other_windows = require("wayland.other_windows")
 local open_pdf = require("pdf.open_pdf")
 local image_encoder = require("image.image_encoder")
-local image = require("image.image")
+local image = require("image.image_reader")
 local window_role = require("window.window_role")
-local player = require("video.player")
+local player = require("video.video_player")
 local power_supply = require("power.power_supply")
 local program_rows = require("processes.program_rows")
-local raster = require("draw.raster")
 local networks = require("net.network")
 local process_runner = require("commands.process_runner")
 local save_queue = require("files.save_queue")
@@ -43,7 +43,7 @@ local server = require("web.server")
 local services = require("dbus.service")
 local sound_graph = require("audio_io.sound_graph")
 local sound_output = require("audio_io.sound_output")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local sqlite = require("tables.sqlite")
 local desktop_window_positions = require("window.desktop_window_positions")
 local permanent_drives = require("files.permanent_drives")
@@ -128,16 +128,16 @@ local windows = require("window.window")
 -- open_database(path): Opens an SQLite database, which may be untrusted, in separate processes (linux.databases).
 --
 -- Images, video, documents and fonts:
--- open_image_source, read_image: `open` and `read` of image.image, for images of every type. image_encoder: For the formats that need a
+-- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that need a
 --   library.
--- open_preview_cache(options): The stored previews of files (image.previews), or nil and the error.
--- open_video(source, callback): Opens a video or audio file (video.video). The callback runs while the program waits.
--- play_video(film, options): Plays it (video.player) through sound_output_device.
+-- open_preview_cache(options): The stored previews of files (image.preview_cache), or nil and the error.
+-- open_video(source, callback): Opens a video or audio file (video.video_reader). The callback runs while the program waits.
+-- play_video(film, options): Plays it (video.video_player) through sound_output_device.
 -- pdf_support: Includes downloading the PDF library, which is needed once.
 -- font_reader: For font files, not for the program's own fonts. fonts: Their `face` reads any file whose path it's given.
 -- user_font_folder_path: Where fonts are installed for this user only; nil if that isn't possible. fontconfig reads it unless its
 --   configuration was changed.
--- glyphs: For `replay` of draw.list.
+-- glyphs: For `replay` of draw.display_list.
 -- read_3d_model(source, callback): Reads the model in a sandboxed process (model_3d.model_reader). The callback runs while the program
 --   waits. Whoever receives the model has to close it.
 -- set_3d_model_limits(max_memory_bytes, max_ms): Limits the memory and time for reading a model from now on.
@@ -177,8 +177,8 @@ local windows = require("window.window")
 -- Sound:
 -- sound_output_device: The user's sound server, which is only connected when something is played: PULSE_SERVER, or the default socket of
 --   PulseAudio and PipeWire (audio_io.pulse_sound_output).
--- sound_graph: The user's PipeWire server (audio_io.pipewire_graph), which is only connected on first use. The levels come through its
---   PulseAudio protocol (audio_io.pulse_levels).
+-- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through its
+--   PulseAudio protocol (audio_io.pulse_peak_meters).
 --
 -- Network and D-Bus:
 -- connect_dbus(bus): Returns a new connection. Whether the bus can be reached is only known later, from its state and the errors of the
@@ -239,20 +239,20 @@ local windows = require("window.window")
 --:   libarchive = Optional(libarchive.Libarchive),
 --:   open_image_source = Function({ video_source.MediaSource, image.ImageOpenedCallback, Optional(image.ImageInfo) }, { image.Request }),
 --:   read_image = Function({ video_source.MediaSource, image.ImageReadOptions, image.ImageReadCallback }, { image.Request }),
---:   image_encoder = Optional(image_encoder.Writing),
+--:   image_encoder = Optional(image_encoder.ImageEncoder),
 --:   open_preview_cache = Function({ PreviewStoreOptions }, { Optional(previews.PreviewCache), Optional(String) }),
---:   open_video = Function({ video.VideoSource, video.VideoOpenedCallback }, {}),
---:   play_video = Function({ video.Film, Optional(player.PlayerOptions) }, { player.Player }),
+--:   open_video = Function({ video_source.MediaSource, video.VideoOpenedCallback }, {}),
+--:   play_video = Function({ video.OpenVideo, Optional(player.PlayerOptions) }, { player.Player }),
 --:   pdf_support = open_pdf.Opening,
 --:   font_reader = font_reader.FontReader,
 --:   read_3d_model = Optional(Function({ video_source.MediaSource, model_reader.ModelReadCallback }, { model_reader.Request })),
 --:   set_3d_model_limits = Optional(Function({ Number, Number }, {})),
 --:   model_gpu_process = Optional(card_drawer.Card),
 --:   syntax_languages = List(languages.Language),
---:   create_syntax_highlighter = Function({ Function({}, { List(languages.Language) }) }, { syntax_highlighter.Colorer }),
+--:   create_syntax_highlighter = Function({ Function({}, { List(languages.Language) }) }, { syntax_highlighter.SyntaxHighlighter }),
 --:   fonts = fonts.Fonts,
 --:   user_font_folder_path = Optional(String),
---:   glyphs = glyphs.M,
+--:   glyphs = glyphs.GlyphImages,
 --:   gpu_selector = Optional(GpuSelector),
 --:   open_window = Function({ windows.WindowOptions, Optional(window_role.WindowRole) }, { Optional(windows.Window), Optional(String) }),
 --:   find_window_role_error = Function({ window_role.WindowRole }, { Optional(String) }),
@@ -260,8 +260,8 @@ local windows = require("window.window")
 --:   popup_mode_selector = Optional({ select_popup_mode = Function({ String }, {}) }),
 --:   set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {})),
 --:   list_desktop_windows = Optional(Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {})),
---:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}) }, {})),
---:   create_screen_capturer = Optional(Function({}, { capturing.ScreenCapturer })),
+--:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}) }, {})),
+--:   create_screen_capturer = Optional(Function({}, { screen_capture.ScreenCapturer })),
 --:   pick_color = Optional(Function({ Function({ Optional(Number), Optional(String) }, {}) }, {})),
 --:   system_clipboards = Optional(system_clipboard.Clipboards),
 --:   is_serving_clipboard = Optional(Function({}, { Boolean })),

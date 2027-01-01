@@ -21,12 +21,12 @@ local T = {}
 local FAMILIES = { serif = "M PLUS 1p", ["sans-serif"] = "M PLUS 1p", monospace = "M PLUS 1p" }
 
 local function fonts_in(families)
-	local system = system_fonts({ hb = support.hb, memory = support.memory, files = support.files,
-		config = { dirs = { support.root .. "/data/fonts" }, accept_filename = function() return true end, accept = function() return true end } })
-	local all = support.fonts("C", { database = system.database, preferred = function() return {} end })
+	local system = system_fonts({ harfbuzz = support.hb, memory = support.memory, files = support.files,
+		config = { directories = { support.root .. "/data/fonts" }, accepts_path = function() return true end, accepts_font = function() return true end } })
+	local all = support.fonts("C", { get_database = system.get_database, list_preferred_families = function() return {} end })
 	local generic = {}
 	for name, own in pairs(families) do generic[name] = { own } end
-	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.face(support.BUNDLED)) })
+	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.load_face(support.BUNDLED)) })
 end
 
 -- What <directory>/fonts.conf says, so that the browser has these fonts only.
@@ -56,7 +56,7 @@ local function laid_out(source, width, all, own_fonts)
 	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", is_quirky = page.quirks == "quirks", picture = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, formula = formula })
+	end, is_picture_missing = function() return false end, scales_limited_pictures = false, formula = formula })
 	local flow = layer.flow(width, 600)
 	return page, layer.whole(flow, width), marks, styling, formula
 end

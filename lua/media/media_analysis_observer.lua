@@ -13,23 +13,23 @@ local images_observer = require("media.images_observer")
 local sounds = require("media.sounds")
 local sounds_observer = require("media.sounds_observer")
 
---: Place = OneOf("Font.content", "Image.values", "Samples.values", "Svg.content", "Text.text")
---: BorderSearch = { image = pixel_buffer_observer.Image, color = Optional(pixel_buffer.Color), tolerance = Number }
---: Pair = { one = pixel_buffer_observer.Image, other = pixel_buffer_observer.Image }
---: SoundFinder_find_silence = { does = "media_analysis.SoundFinder.find_silence", on = media_analysis.SoundFinder, given = media_analysis.SilenceSearch, result = Optional(results.Result(List(media_analysis.Silence))) }
---: SoundFinder_measure_loudness = { does = "media_analysis.SoundFinder.measure_loudness", on = media_analysis.SoundFinder, given = sounds.SoundSource, result = Optional(results.Result(media_analysis.Loudness)) }
---: PictureFinder_find_inside = { does = "media_analysis.PictureFinder.find_inside", on = media_analysis.PictureFinder, given = BorderSearch, result = Optional(results.Result(media_analysis.Inside)) }
---: PictureFinder_measure_similarity = { does = "media_analysis.PictureFinder.measure_similarity", on = media_analysis.PictureFinder, given = Pair, result = Optional(results.Result(Number)) }
---: SceneFinder_find_scene_changes = { does = "media_analysis.SceneFinder.find_scene_changes", on = media_analysis.SceneFinder, given = media_analysis.SceneSearch, result = Optional(results.Result(List(media_analysis.SceneChange))) }
---: Call = OneOf(SoundFinder_find_silence, SoundFinder_measure_loudness, PictureFinder_find_inside, PictureFinder_measure_similarity, SceneFinder_find_scene_changes, images_observer.Call, sounds_observer.Call)
+--: Place = OneOf("FontContent.content", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SvgImage.content", "TextImage.text")
+--: BorderSearch = { image = pixel_buffer_observer.RgbaImage, border_color = Optional(pixel_buffer.RgbaColor), tolerance = Number }
+--: ImagePair = { first_image = pixel_buffer_observer.RgbaImage, second_image = pixel_buffer_observer.RgbaImage }
+--: SoundAnalyzer_find_silence = { does = "media_analysis.SoundAnalyzer.find_silence", on = media_analysis.SoundAnalyzer, given = media_analysis.SilenceSearch, result = Optional(results.Result(List(media_analysis.SilentRange))) }
+--: SoundAnalyzer_measure_loudness = { does = "media_analysis.SoundAnalyzer.measure_loudness", on = media_analysis.SoundAnalyzer, given = sounds.SoundSource, result = Optional(results.Result(media_analysis.LoudnessMeasurement)) }
+--: ImageAnalyzer_find_content_bounds = { does = "media_analysis.ImageAnalyzer.find_content_bounds", on = media_analysis.ImageAnalyzer, given = BorderSearch, result = Optional(results.Result(media_analysis.BorderSearchResult)) }
+--: ImageAnalyzer_measure_similarity = { does = "media_analysis.ImageAnalyzer.measure_similarity", on = media_analysis.ImageAnalyzer, given = ImagePair, result = Optional(results.Result(Number)) }
+--: SceneAnalyzer_find_scene_changes = { does = "media_analysis.SceneAnalyzer.find_scene_changes", on = media_analysis.SceneAnalyzer, given = media_analysis.SceneSearch, result = Optional(results.Result(List(media_analysis.SceneChange))) }
+--: Call = OneOf(SoundAnalyzer_find_silence, SoundAnalyzer_measure_loudness, ImageAnalyzer_find_content_bounds, ImageAnalyzer_measure_similarity, SceneAnalyzer_find_scene_changes, images_observer.Call, sounds_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { SoundFinder = Optional(Function({ media_analysis.SoundFinder }, {})), PictureFinder = Optional(Function({ media_analysis.PictureFinder }, {})), SceneFinder = Optional(Function({ media_analysis.SceneFinder }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
+--: Visitor = { SoundAnalyzer = Optional(Function({ media_analysis.SoundAnalyzer }, {})), ImageAnalyzer = Optional(Function({ media_analysis.ImageAnalyzer }, {})), SceneAnalyzer = Optional(Function({ media_analysis.SceneAnalyzer }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local SoundFinder_originals = weak_map() --: is(SoundFinder_originals, Map(media_analysis.SoundFinder, media_analysis.SoundFinder))
-local PictureFinder_originals = weak_map() --: is(PictureFinder_originals, Map(media_analysis.PictureFinder, media_analysis.PictureFinder))
-local SceneFinder_originals = weak_map() --: is(SceneFinder_originals, Map(media_analysis.SceneFinder, media_analysis.SceneFinder))
+local SoundAnalyzer_originals = weak_map() --: is(SoundAnalyzer_originals, Map(media_analysis.SoundAnalyzer, media_analysis.SoundAnalyzer))
+local ImageAnalyzer_originals = weak_map() --: is(ImageAnalyzer_originals, Map(media_analysis.ImageAnalyzer, media_analysis.ImageAnalyzer))
+local SceneAnalyzer_originals = weak_map() --: is(SceneAnalyzer_originals, Map(media_analysis.SceneAnalyzer, media_analysis.SceneAnalyzer))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -56,20 +56,20 @@ local function pixel_buffer_watcher(watcher)
 	--: returns(pixel_buffer_observer.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
-local function kind_pixel_buffer_Frame(watcher)
+local function kind_pixel_buffer_ImageBounds(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Frame, pixel_buffer.Frame))
-	return pixel_buffer_observer.kinds.Frame(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.ImageBounds, pixel_buffer.ImageBounds))
+	return pixel_buffer_observer.kinds.ImageBounds(pixel_buffer_watcher(watcher))
 end
-local function kind_pixel_buffer_Image(watcher)
+local function kind_pixel_buffer_RgbaImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Image, pixel_buffer_observer.Image))
-	return pixel_buffer_observer.kinds.Image(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaImage, pixel_buffer_observer.RgbaImage))
+	return pixel_buffer_observer.kinds.RgbaImage(pixel_buffer_watcher(watcher))
 end
-local function kind_pixel_buffer_Color(watcher)
+local function kind_pixel_buffer_RgbaColor(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Color, pixel_buffer.Color))
-	return pixel_buffer_observer.kinds.Color(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaColor, pixel_buffer.RgbaColor))
+	return pixel_buffer_observer.kinds.RgbaColor(pixel_buffer_watcher(watcher))
 end
 
 local function images_watcher(watcher)
@@ -80,18 +80,18 @@ end
 local function images_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(images_observer.Visitor)
-	return { PictureSource = visitor.PictureSource }
+	return { MediaImageSource = visitor.MediaImageSource }
 end
-local function walk_images_PictureSource(value, visitor)
-	--: is(value, images.PictureSource)
+local function walk_images_MediaImageSource(value, visitor)
+	--: is(value, images.MediaImageSource)
 	--: is(visitor, Visitor)
 	--: returns()
-	images_observer.walks.PictureSource(value, images_visitor(visitor))
+	images_observer.walks.MediaImageSource(value, images_visitor(visitor))
 end
-local function kind_images_PictureSource(watcher)
+local function kind_images_MediaImageSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.PictureSource, images.PictureSource))
-	return images_observer.kinds.PictureSource(images_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(images.MediaImageSource, images.MediaImageSource))
+	return images_observer.kinds.MediaImageSource(images_watcher(watcher))
 end
 
 local function sounds_watcher(watcher)
@@ -116,15 +116,15 @@ local function kind_sounds_SoundSource(watcher)
 	return sounds_observer.kinds.SoundSource(sounds_watcher(watcher))
 end
 
-function kinds.Silence(_)
+function kinds.SilentRange(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.Silence, media_analysis.Silence))
+	--: returns(call_observer.ValueWrapper(media_analysis.SilentRange, media_analysis.SilentRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Silence(value)
-	--: is(value, media_analysis.Silence)
+function texts.SilentRange(value)
+	--: is(value, media_analysis.SilentRange)
 	--: returns(String)
-	return call_observer.format_record("Silence", call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)))
+	return call_observer.format_record("SilentRange", call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("duration_seconds", call_observer.text_from_number(value.duration_seconds)))
 end
 
 function kinds.SilenceSearch(watcher)
@@ -133,15 +133,15 @@ function kinds.SilenceSearch(watcher)
 	local function unwrap(value)
 		--: is(value, media_analysis.SilenceSearch)
 		--: returns(media_analysis.SilenceSearch)
-		return { source = kind_sounds_SoundSource(watcher).unwrap(value.source), quieter_than = value.quieter_than, at_least_seconds = value.at_least_seconds }
+		return { source = kind_sounds_SoundSource(watcher).unwrap(value.source), max_amplitude = value.max_amplitude, min_duration_seconds = value.min_duration_seconds }
 	end
 	local function wrap(value)
 		--: is(value, media_analysis.SilenceSearch)
 		--: returns(media_analysis.SilenceSearch)
 		return {
 			source = kind_sounds_SoundSource(watcher).wrap(value.source),
-			quieter_than = value.quieter_than,
-			at_least_seconds = value.at_least_seconds,
+			max_amplitude = value.max_amplitude,
+			min_duration_seconds = value.min_duration_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -149,7 +149,7 @@ end
 function texts.SilenceSearch(value)
 	--: is(value, media_analysis.SilenceSearch)
 	--: returns(String)
-	return call_observer.format_record("SilenceSearch", call_observer.format_field("source", sounds_observer.texts.SoundSource(value.source)) .. call_observer.format_field("quieter_than", call_observer.text_from_number(value.quieter_than)) .. call_observer.format_field("at_least_seconds", call_observer.text_from_number(value.at_least_seconds)))
+	return call_observer.format_record("SilenceSearch", call_observer.format_field("source", sounds_observer.texts.SoundSource(value.source)) .. call_observer.format_field("max_amplitude", call_observer.text_from_number(value.max_amplitude)) .. call_observer.format_field("min_duration_seconds", call_observer.text_from_number(value.min_duration_seconds)))
 end
 function walks.SilenceSearch(value, visitor)
 	--: is(value, media_analysis.SilenceSearch)
@@ -158,67 +158,67 @@ function walks.SilenceSearch(value, visitor)
 	walk_sounds_SoundSource(value.source, visitor)
 end
 
-function kinds.Loudness(_)
+function kinds.LoudnessMeasurement(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.Loudness, media_analysis.Loudness))
+	--: returns(call_observer.ValueWrapper(media_analysis.LoudnessMeasurement, media_analysis.LoudnessMeasurement))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Loudness(value)
-	--: is(value, media_analysis.Loudness)
+function texts.LoudnessMeasurement(value)
+	--: is(value, media_analysis.LoudnessMeasurement)
 	--: returns(String)
-	return call_observer.format_record("Loudness", call_observer.format_field("integrated_lufs", call_observer.create_optional_formatter(call_observer.text_from_number)(value.integrated_lufs)) .. call_observer.format_field("largest", call_observer.text_from_number(value.largest)))
+	return call_observer.format_record("LoudnessMeasurement", call_observer.format_field("integrated_lufs", call_observer.create_optional_formatter(call_observer.text_from_number)(value.integrated_lufs)) .. call_observer.format_field("peak_amplitude", call_observer.text_from_number(value.peak_amplitude)))
 end
 
-function kinds.SoundFinder(watcher)
+function kinds.SoundAnalyzer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.SoundFinder, media_analysis.SoundFinder))
+	--: returns(call_observer.ValueWrapper(media_analysis.SoundAnalyzer, media_analysis.SoundAnalyzer))
 	local function unwrap(value)
-		--: is(value, media_analysis.SoundFinder)
-		--: returns(media_analysis.SoundFinder)
-		return SoundFinder_originals[value] or value
+		--: is(value, media_analysis.SoundAnalyzer)
+		--: returns(media_analysis.SoundAnalyzer)
+		return SoundAnalyzer_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, media_analysis.SoundFinder)
-		--: returns(media_analysis.SoundFinder)
+		--: is(value, media_analysis.SoundAnalyzer)
+		--: returns(media_analysis.SoundAnalyzer)
 		local own_find_silence = value.find_silence
 		local own_measure_loudness = value.measure_loudness
-		local kept = {} --: is(kept, List(media_analysis.SoundFinder))
+		local kept = {} --: is(kept, List(media_analysis.SoundAnalyzer))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			most_off_seconds = value.most_off_seconds,
-			most_off_decibels = value.most_off_decibels,
+			max_error_seconds = value.max_error_seconds,
+			max_error_decibels = value.max_error_decibels,
 			find_silence = function(given, told)
 			local given_noted = kinds.SilenceSearch(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_silence(kinds.SilenceSearch(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.Silence(watcher)), watcher.began, function(result)
-				local call = { does = "media_analysis.SoundFinder.find_silence", on = on(), given = given_noted, result = result } --: is(call, SoundFinder_find_silence)
+			return call_observer.wrap_async_function(function(own_told) return own_find_silence(kinds.SilenceSearch(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.SilentRange(watcher)), watcher.began, function(result)
+				local call = { does = "media_analysis.SoundAnalyzer.find_silence", on = on(), given = given_noted, result = result } --: is(call, SoundAnalyzer_find_silence)
 				return call
 			end)(told)
 		end,
 			measure_loudness = function(given, told)
 			local given_noted = kind_sounds_SoundSource(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_measure_loudness(kind_sounds_SoundSource(watcher).unwrap(given), own_told) end, kinds.Loudness(watcher), watcher.began, function(result)
-				local call = { does = "media_analysis.SoundFinder.measure_loudness", on = on(), given = given_noted, result = result } --: is(call, SoundFinder_measure_loudness)
+			return call_observer.wrap_async_function(function(own_told) return own_measure_loudness(kind_sounds_SoundSource(watcher).unwrap(given), own_told) end, kinds.LoudnessMeasurement(watcher), watcher.began, function(result)
+				local call = { does = "media_analysis.SoundAnalyzer.measure_loudness", on = on(), given = given_noted, result = result } --: is(call, SoundAnalyzer_measure_loudness)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, media_analysis.SoundFinder)
+		} --: is(wrapped, media_analysis.SoundAnalyzer)
 		kept[1] = wrapped
-		SoundFinder_originals[wrapped] = value
+		SoundAnalyzer_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.SoundFinder(value)
-	--: is(value, media_analysis.SoundFinder)
+function texts.SoundAnalyzer(value)
+	--: is(value, media_analysis.SoundAnalyzer)
 	--: returns(String)
-	return call_observer.format_record("SoundFinder", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("most_off_seconds", call_observer.text_from_number(value.most_off_seconds)) .. call_observer.format_field("most_off_decibels", call_observer.text_from_number(value.most_off_decibels)))
+	return call_observer.format_record("SoundAnalyzer", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("max_error_seconds", call_observer.text_from_number(value.max_error_seconds)) .. call_observer.format_field("max_error_decibels", call_observer.text_from_number(value.max_error_decibels)))
 end
-function walks.SoundFinder(value, visitor)
-	--: is(value, media_analysis.SoundFinder)
+function walks.SoundAnalyzer(value, visitor)
+	--: is(value, media_analysis.SoundAnalyzer)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.SoundFinder
+	local take = visitor.SoundAnalyzer
 	if take then take(value) end
 end
 
@@ -228,7 +228,7 @@ function kinds.BorderSearch(watcher)
 	local function create_observed_value(value)
 		--: is(value, media_analysis.BorderSearch)
 		--: returns(BorderSearch)
-		local own = { image = kind_pixel_buffer_Image(watcher).create_observed_value(value.image), color = value.color, tolerance = value.tolerance } --: is(own, BorderSearch)
+		local own = { image = kind_pixel_buffer_RgbaImage(watcher).create_observed_value(value.image), border_color = value.border_color, tolerance = value.tolerance } --: is(own, BorderSearch)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -236,86 +236,86 @@ end
 function texts.BorderSearch(value)
 	--: is(value, BorderSearch)
 	--: returns(String)
-	return call_observer.format_record("BorderSearch", call_observer.format_field("image", pixel_buffer_observer.texts.Image(value.image)) .. call_observer.format_field("color", call_observer.create_optional_formatter(pixel_buffer_observer.texts.Color)(value.color)) .. call_observer.format_field("tolerance", call_observer.text_from_number(value.tolerance)))
+	return call_observer.format_record("BorderSearch", call_observer.format_field("image", pixel_buffer_observer.texts.RgbaImage(value.image)) .. call_observer.format_field("border_color", call_observer.create_optional_formatter(pixel_buffer_observer.texts.RgbaColor)(value.border_color)) .. call_observer.format_field("tolerance", call_observer.text_from_number(value.tolerance)))
 end
 
-function kinds.Inside(_)
+function kinds.BorderSearchResult(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.Inside, media_analysis.Inside))
+	--: returns(call_observer.ValueWrapper(media_analysis.BorderSearchResult, media_analysis.BorderSearchResult))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Inside(value)
-	--: is(value, media_analysis.Inside)
+function texts.BorderSearchResult(value)
+	--: is(value, media_analysis.BorderSearchResult)
 	--: returns(String)
-	return call_observer.format_record("Inside", call_observer.format_field("frame", call_observer.create_optional_formatter(pixel_buffer_observer.texts.Frame)(value.frame)))
+	return call_observer.format_record("BorderSearchResult", call_observer.format_field("content_bounds", call_observer.create_optional_formatter(pixel_buffer_observer.texts.ImageBounds)(value.content_bounds)))
 end
 
-function kinds.Pair(watcher)
+function kinds.ImagePair(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.Pair, Pair))
+	--: returns(call_observer.ValueWrapper(media_analysis.ImagePair, ImagePair))
 	local function create_observed_value(value)
-		--: is(value, media_analysis.Pair)
-		--: returns(Pair)
-		local own = { one = kind_pixel_buffer_Image(watcher).create_observed_value(value.one), other = kind_pixel_buffer_Image(watcher).create_observed_value(value.other) } --: is(own, Pair)
+		--: is(value, media_analysis.ImagePair)
+		--: returns(ImagePair)
+		local own = { first_image = kind_pixel_buffer_RgbaImage(watcher).create_observed_value(value.first_image), second_image = kind_pixel_buffer_RgbaImage(watcher).create_observed_value(value.second_image) } --: is(own, ImagePair)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Pair(value)
-	--: is(value, Pair)
+function texts.ImagePair(value)
+	--: is(value, ImagePair)
 	--: returns(String)
-	return call_observer.format_record("Pair", call_observer.format_field("one", pixel_buffer_observer.texts.Image(value.one)) .. call_observer.format_field("other", pixel_buffer_observer.texts.Image(value.other)))
+	return call_observer.format_record("ImagePair", call_observer.format_field("first_image", pixel_buffer_observer.texts.RgbaImage(value.first_image)) .. call_observer.format_field("second_image", pixel_buffer_observer.texts.RgbaImage(value.second_image)))
 end
 
-function kinds.PictureFinder(watcher)
+function kinds.ImageAnalyzer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.PictureFinder, media_analysis.PictureFinder))
+	--: returns(call_observer.ValueWrapper(media_analysis.ImageAnalyzer, media_analysis.ImageAnalyzer))
 	local function unwrap(value)
-		--: is(value, media_analysis.PictureFinder)
-		--: returns(media_analysis.PictureFinder)
-		return PictureFinder_originals[value] or value
+		--: is(value, media_analysis.ImageAnalyzer)
+		--: returns(media_analysis.ImageAnalyzer)
+		return ImageAnalyzer_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, media_analysis.PictureFinder)
-		--: returns(media_analysis.PictureFinder)
-		local own_find_inside = value.find_inside
+		--: is(value, media_analysis.ImageAnalyzer)
+		--: returns(media_analysis.ImageAnalyzer)
+		local own_find_content_bounds = value.find_content_bounds
 		local own_measure_similarity = value.measure_similarity
-		local kept = {} --: is(kept, List(media_analysis.PictureFinder))
+		local kept = {} --: is(kept, List(media_analysis.ImageAnalyzer))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			most_off = value.most_off,
-			find_inside = function(given, told)
+			max_error = value.max_error,
+			find_content_bounds = function(given, told)
 			local given_noted = kinds.BorderSearch(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_inside(kinds.BorderSearch(watcher).unwrap(given), own_told) end, kinds.Inside(watcher), watcher.began, function(result)
-				local call = { does = "media_analysis.PictureFinder.find_inside", on = on(), given = given_noted, result = result } --: is(call, PictureFinder_find_inside)
+			return call_observer.wrap_async_function(function(own_told) return own_find_content_bounds(kinds.BorderSearch(watcher).unwrap(given), own_told) end, kinds.BorderSearchResult(watcher), watcher.began, function(result)
+				local call = { does = "media_analysis.ImageAnalyzer.find_content_bounds", on = on(), given = given_noted, result = result } --: is(call, ImageAnalyzer_find_content_bounds)
 				return call
 			end)(told)
 		end,
 			measure_similarity = function(given, told)
-			local given_noted = kinds.Pair(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_measure_similarity(kinds.Pair(watcher).unwrap(given), own_told) end, call_observer.number_wrapper, watcher.began, function(result)
-				local call = { does = "media_analysis.PictureFinder.measure_similarity", on = on(), given = given_noted, result = result } --: is(call, PictureFinder_measure_similarity)
+			local given_noted = kinds.ImagePair(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_measure_similarity(kinds.ImagePair(watcher).unwrap(given), own_told) end, call_observer.number_wrapper, watcher.began, function(result)
+				local call = { does = "media_analysis.ImageAnalyzer.measure_similarity", on = on(), given = given_noted, result = result } --: is(call, ImageAnalyzer_measure_similarity)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, media_analysis.PictureFinder)
+		} --: is(wrapped, media_analysis.ImageAnalyzer)
 		kept[1] = wrapped
-		PictureFinder_originals[wrapped] = value
+		ImageAnalyzer_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.PictureFinder(value)
-	--: is(value, media_analysis.PictureFinder)
+function texts.ImageAnalyzer(value)
+	--: is(value, media_analysis.ImageAnalyzer)
 	--: returns(String)
-	return call_observer.format_record("PictureFinder", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("most_off", call_observer.text_from_number(value.most_off)))
+	return call_observer.format_record("ImageAnalyzer", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("max_error", call_observer.text_from_number(value.max_error)))
 end
-function walks.PictureFinder(value, visitor)
-	--: is(value, media_analysis.PictureFinder)
+function walks.ImageAnalyzer(value, visitor)
+	--: is(value, media_analysis.ImageAnalyzer)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.PictureFinder
+	local take = visitor.ImageAnalyzer
 	if take then take(value) end
 end
 
@@ -336,15 +336,15 @@ function kinds.SceneSearch(watcher)
 	local function unwrap(value)
 		--: is(value, media_analysis.SceneSearch)
 		--: returns(media_analysis.SceneSearch)
-		return { source = kind_images_PictureSource(watcher).unwrap(value.source), least = value.least, pictures_per_second = value.pictures_per_second }
+		return { source = kind_images_MediaImageSource(watcher).unwrap(value.source), min_difference = value.min_difference, frames_per_second = value.frames_per_second }
 	end
 	local function wrap(value)
 		--: is(value, media_analysis.SceneSearch)
 		--: returns(media_analysis.SceneSearch)
 		return {
-			source = kind_images_PictureSource(watcher).wrap(value.source),
-			least = value.least,
-			pictures_per_second = value.pictures_per_second,
+			source = kind_images_MediaImageSource(watcher).wrap(value.source),
+			min_difference = value.min_difference,
+			frames_per_second = value.frames_per_second,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -352,100 +352,100 @@ end
 function texts.SceneSearch(value)
 	--: is(value, media_analysis.SceneSearch)
 	--: returns(String)
-	return call_observer.format_record("SceneSearch", call_observer.format_field("source", images_observer.texts.PictureSource(value.source)) .. call_observer.format_field("least", call_observer.text_from_number(value.least)) .. call_observer.format_field("pictures_per_second", call_observer.text_from_number(value.pictures_per_second)))
+	return call_observer.format_record("SceneSearch", call_observer.format_field("source", images_observer.texts.MediaImageSource(value.source)) .. call_observer.format_field("min_difference", call_observer.text_from_number(value.min_difference)) .. call_observer.format_field("frames_per_second", call_observer.text_from_number(value.frames_per_second)))
 end
 function walks.SceneSearch(value, visitor)
 	--: is(value, media_analysis.SceneSearch)
 	--: is(visitor, Visitor)
 	--: returns()
-	walk_images_PictureSource(value.source, visitor)
+	walk_images_MediaImageSource(value.source, visitor)
 end
 
-function kinds.SceneFinder(watcher)
+function kinds.SceneAnalyzer(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(media_analysis.SceneFinder, media_analysis.SceneFinder))
+	--: returns(call_observer.ValueWrapper(media_analysis.SceneAnalyzer, media_analysis.SceneAnalyzer))
 	local function unwrap(value)
-		--: is(value, media_analysis.SceneFinder)
-		--: returns(media_analysis.SceneFinder)
-		return SceneFinder_originals[value] or value
+		--: is(value, media_analysis.SceneAnalyzer)
+		--: returns(media_analysis.SceneAnalyzer)
+		return SceneAnalyzer_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, media_analysis.SceneFinder)
-		--: returns(media_analysis.SceneFinder)
+		--: is(value, media_analysis.SceneAnalyzer)
+		--: returns(media_analysis.SceneAnalyzer)
 		local own_find_scene_changes = value.find_scene_changes
-		local kept = {} --: is(kept, List(media_analysis.SceneFinder))
+		local kept = {} --: is(kept, List(media_analysis.SceneAnalyzer))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			most_off = value.most_off,
+			max_error = value.max_error,
 			find_scene_changes = function(given, told)
 			local given_noted = kinds.SceneSearch(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_find_scene_changes(kinds.SceneSearch(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.SceneChange(watcher)), watcher.began, function(result)
-				local call = { does = "media_analysis.SceneFinder.find_scene_changes", on = on(), given = given_noted, result = result } --: is(call, SceneFinder_find_scene_changes)
+				local call = { does = "media_analysis.SceneAnalyzer.find_scene_changes", on = on(), given = given_noted, result = result } --: is(call, SceneAnalyzer_find_scene_changes)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, media_analysis.SceneFinder)
+		} --: is(wrapped, media_analysis.SceneAnalyzer)
 		kept[1] = wrapped
-		SceneFinder_originals[wrapped] = value
+		SceneAnalyzer_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.SceneFinder(value)
-	--: is(value, media_analysis.SceneFinder)
+function texts.SceneAnalyzer(value)
+	--: is(value, media_analysis.SceneAnalyzer)
 	--: returns(String)
-	return call_observer.format_record("SceneFinder", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("most_off", call_observer.text_from_number(value.most_off)))
+	return call_observer.format_record("SceneAnalyzer", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("max_error", call_observer.text_from_number(value.max_error)))
 end
-function walks.SceneFinder(value, visitor)
-	--: is(value, media_analysis.SceneFinder)
+function walks.SceneAnalyzer(value, visitor)
+	--: is(value, media_analysis.SceneAnalyzer)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.SceneFinder
+	local take = visitor.SceneAnalyzer
 	if take then take(value) end
 end
 
-function M.SoundFinder(value, watcher)
-	--: is(value, media_analysis.SoundFinder)
+function M.SoundAnalyzer(value, watcher)
+	--: is(value, media_analysis.SoundAnalyzer)
 	--: is(watcher, Watcher)
-	--: returns(media_analysis.SoundFinder)
-	return kinds.SoundFinder(watcher).wrap(value)
+	--: returns(media_analysis.SoundAnalyzer)
+	return kinds.SoundAnalyzer(watcher).wrap(value)
 end
 
-function M.PictureFinder(value, watcher)
-	--: is(value, media_analysis.PictureFinder)
+function M.ImageAnalyzer(value, watcher)
+	--: is(value, media_analysis.ImageAnalyzer)
 	--: is(watcher, Watcher)
-	--: returns(media_analysis.PictureFinder)
-	return kinds.PictureFinder(watcher).wrap(value)
+	--: returns(media_analysis.ImageAnalyzer)
+	return kinds.ImageAnalyzer(watcher).wrap(value)
 end
 
-function M.SceneFinder(value, watcher)
-	--: is(value, media_analysis.SceneFinder)
+function M.SceneAnalyzer(value, watcher)
+	--: is(value, media_analysis.SceneAnalyzer)
 	--: is(watcher, Watcher)
-	--: returns(media_analysis.SceneFinder)
-	return kinds.SceneFinder(watcher).wrap(value)
+	--: returns(media_analysis.SceneAnalyzer)
+	return kinds.SceneAnalyzer(watcher).wrap(value)
 end
 
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "images.PictureSource.read" then
+	if call.does == "images.MediaImageSource.read_image" then
 		images_observer.visit(call, images_visitor(visitor))
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		sounds_observer.visit(call, sounds_visitor(visitor))
-	elseif call.does == "media_analysis.SoundFinder.find_silence" then
-		walks.SoundFinder(call.on, visitor)
+	elseif call.does == "media_analysis.SoundAnalyzer.find_silence" then
+		walks.SoundAnalyzer(call.on, visitor)
 		walks.SilenceSearch(call.given, visitor)
-	elseif call.does == "media_analysis.SoundFinder.measure_loudness" then
-		walks.SoundFinder(call.on, visitor)
+	elseif call.does == "media_analysis.SoundAnalyzer.measure_loudness" then
+		walks.SoundAnalyzer(call.on, visitor)
 		walk_sounds_SoundSource(call.given, visitor)
-	elseif call.does == "media_analysis.PictureFinder.find_inside" then
-		walks.PictureFinder(call.on, visitor)
-	elseif call.does == "media_analysis.PictureFinder.measure_similarity" then
-		walks.PictureFinder(call.on, visitor)
+	elseif call.does == "media_analysis.ImageAnalyzer.find_content_bounds" then
+		walks.ImageAnalyzer(call.on, visitor)
+	elseif call.does == "media_analysis.ImageAnalyzer.measure_similarity" then
+		walks.ImageAnalyzer(call.on, visitor)
 	else
-		walks.SceneFinder(call.on, visitor)
+		walks.SceneAnalyzer(call.on, visitor)
 		walks.SceneSearch(call.given, visitor)
 	end
 end
@@ -453,20 +453,20 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "images.PictureSource.read" then
+	if call.does == "images.MediaImageSource.read_image" then
 		return images_observer.to_text(call)
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		return sounds_observer.to_text(call)
-	elseif call.does == "media_analysis.SoundFinder.find_silence" then
-		return texts.SoundFinder(call.on) .. ": find_silence(" .. texts.SilenceSearch(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Silence))(call.result)
-	elseif call.does == "media_analysis.SoundFinder.measure_loudness" then
-		return texts.SoundFinder(call.on) .. ": measure_loudness(" .. sounds_observer.texts.SoundSource(call.given) .. ")" .. call_observer.create_result_formatter(texts.Loudness)(call.result)
-	elseif call.does == "media_analysis.PictureFinder.find_inside" then
-		return texts.PictureFinder(call.on) .. ": find_inside(" .. texts.BorderSearch(call.given) .. ")" .. call_observer.create_result_formatter(texts.Inside)(call.result)
-	elseif call.does == "media_analysis.PictureFinder.measure_similarity" then
-		return texts.PictureFinder(call.on) .. ": measure_similarity(" .. texts.Pair(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_number)(call.result)
+	elseif call.does == "media_analysis.SoundAnalyzer.find_silence" then
+		return texts.SoundAnalyzer(call.on) .. ": find_silence(" .. texts.SilenceSearch(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SilentRange))(call.result)
+	elseif call.does == "media_analysis.SoundAnalyzer.measure_loudness" then
+		return texts.SoundAnalyzer(call.on) .. ": measure_loudness(" .. sounds_observer.texts.SoundSource(call.given) .. ")" .. call_observer.create_result_formatter(texts.LoudnessMeasurement)(call.result)
+	elseif call.does == "media_analysis.ImageAnalyzer.find_content_bounds" then
+		return texts.ImageAnalyzer(call.on) .. ": find_content_bounds(" .. texts.BorderSearch(call.given) .. ")" .. call_observer.create_result_formatter(texts.BorderSearchResult)(call.result)
+	elseif call.does == "media_analysis.ImageAnalyzer.measure_similarity" then
+		return texts.ImageAnalyzer(call.on) .. ": measure_similarity(" .. texts.ImagePair(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_number)(call.result)
 	else
-		return texts.SceneFinder(call.on) .. ": find_scene_changes(" .. texts.SceneSearch(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SceneChange))(call.result)
+		return texts.SceneAnalyzer(call.on) .. ": find_scene_changes(" .. texts.SceneSearch(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SceneChange))(call.result)
 	end
 end
 

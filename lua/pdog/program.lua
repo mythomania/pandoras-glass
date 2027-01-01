@@ -34,6 +34,7 @@ local offered = require("pdog.available_actions")
 local arranging = require("pdog.list_sorting")
 local asking = require("pdog.external_questions")
 local notifiers = require("notifications.notifier")
+local pixel_images = require("draw.pixel_image")
 local switches = require("pdog.toggles")
 local arounds = require("pdog.window_layout")
 local bindings = require("ui.input_bindings")
@@ -69,7 +70,7 @@ local journals = require("pdog.journal")
 local json = require("web.json")
 local listed = require("pdog.folder_snapshot")
 local listing = require("search.item_list")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local indexed_folders = require("pdog.indexed_folders")
 local key_setting = require("pdog.key_setting")
 local looking = require("pdog.open_folder_search")
@@ -77,12 +78,10 @@ local looks = require("pdog.appearance")
 local markings = require("ui.marking_menu")
 local links = require("pdog.link_targets")
 local next_to = require("pdog.adjacent_window_position")
-local paints = require("draw.gradients_and_images")
 local open_windows = require("pdog.open_windows")
 local opener = require("pdog.resource_opener")
 local symbols = require("pdog.symbols")
 local palettes = require("ui.palette")
-local raster = require("draw.raster")
 local reaching = require("pdog.resource_client")
 local global_keys = require("keys.global_shortcuts")
 local notices = require("pdog.notice_window")
@@ -141,10 +140,10 @@ local M = {}
 --:   drops = Map(String, String),
 --:   slots = Map(String, List(String)),
 --:   layout = arounds.Layout,
---:   blank = paints.Image,
+--:   blank = pixel_images.PixelImage,
 --: }
 -- indexes: folders: pdog.indexed_folders'. open(bindings, pending): opens pdog.indexed_window -> nil, or why it can't
---: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
+--: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.BindingIndex, Optional(String) }, { Optional(String) }) }
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 -- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
@@ -205,7 +204,7 @@ local M = {}
 --:   keeping = Optional(keepings.Keeping),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Operation })),
 --:   target_of = Function({ String }, { String }),
---:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.NamedColor)), pick_color = Optional(color_choosers.ScreenColorPicker),
+--:   color_dialog = Optional(color_choosers.ColorDialog), palette = Optional(List(color_choosers.NamedColor)), pick_color = Optional(color_choosers.ScreenColorPicker),
 --:   copy_color = Optional(Function({}, {})),
 --:   lists = Optional(List(General)),
 --:   notebooks = Optional(Notebooks),
@@ -224,7 +223,7 @@ local M = {}
 --:   written = Optional(arranging.PropertyFormatter),
 --:   open_with = Optional(thing_windows.OpenWith),
 --:   action_switches = List(switches.ActionSwitch),
---:   present = Function({ bindings.Bound }, { presentations.Presentation }),
+--:   present = Function({ bindings.BindingIndex }, { presentations.Presentation }),
 --:   reach = reaching.ResourceClient,
 --:   types = described.TypeDescriptions,
 --:   ways = List(way.Viewer),
@@ -234,10 +233,10 @@ local M = {}
 --:   settings_file = Function({}, { Optional(String), String }),
 --:   settings = own_settings.Settings,
 --:   applied = Function({ String }, { Optional(way.Applied) }),
---:   share = Optional(Function({ String, bindings.Bound }, { Optional(String) })),
+--:   share = Optional(Function({ String, bindings.BindingIndex }, { Optional(String) })),
 --:   windows = ui_windows.Windows,
---:   person = elements.Person,
---:   person_of = Optional(Function({ Function({}, { seens.Theme }) }, { elements.Person })),
+--:   person = elements.UserPreferences,
+--:   person_of = Optional(Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences })),
 --:   trash = trashes.Trash,
 --:   shown = Function({ String }, { String }),
 --:   file_with = Function({ String, String }, { Optional(String) }),
@@ -401,8 +400,7 @@ function M.new(o)
 		if f.recent ~= nil then
 			for _, one in ipairs(values.expect_items(f.recent)) do
 				local r = values.expect_fields(one)
-				-- path: from before things were kept by their keys.
-				recent[#recent + 1] = { key = r.key ~= nil and values.expect_text(r.key) or kept.key(disk.entry_address_from_path(reach, values.expect_text(r.path))), is_folder = values.expect_boolean(r.is_folder) }
+				recent[#recent + 1] = { key = values.expect_text(r.key), is_folder = values.expect_boolean(r.is_folder) }
 			end
 		end
 		if f.use ~= nil then
@@ -456,13 +454,8 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk.entry_address_from_path(reach, path) end, disk.path_from_address)
-	-- Its entries have a key where their address was.
+	-- Its entries have a key as their address.
 	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, now_unix_seconds = o.now_unix_seconds })
-	closed.update_moved_addresses(function(at)
-		local key = not require("pdog.persistent_references").is_key(at) and kept.key(at)
-		if key and key ~= at then return key, nil end
-		return nil, nil
-	end)
 	-- Windows, by id, that end without the person having closed them for good or bad: what they showed is answered, or they open anew.
 	local is_passing = {} --: is(is_passing, Set(Number))
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
@@ -555,14 +548,14 @@ function M.new(o)
 	end, find_group = function(id)
 		local person = o.shipped.people[id]
 		return person and person.slot_group
-	end, slot_count = markings.SLOTS, usage_tracker = usage, slots_by_context = slot_state, on_slots_changed = save })
+	end, slot_count = markings.SLOT_COUNT, usage_tracker = usage, slots_by_context = slot_state, on_slots_changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
-	local bound = bindings.bind(o.shipped.bindings, {}, nil)
+	local bound = bindings.create_binding_index(o.shipped.bindings, {}, nil)
 	o.settings.follow(function(settings)
 		local own_keys, own_pointer = settings.key_bindings.value, settings.pointer_bindings.value
-		local new = bindings.bind(key_setting.with_own(o.shipped.bindings, key_setting.named(own_keys, own_pointer), function(id) return o.shipped.people[key_setting.action_of(id)] ~= nil end), own_keys, own_pointer)
-		bound.bindings_by_input, bound.by_id, bound.in_text, bound.active_while_pressed_command_ids, bound.with_key = new.bindings_by_input, new.by_id, new.in_text, new.active_while_pressed_command_ids, new.with_key
-		typing.bind(own_keys)
+		local new = bindings.create_binding_index(key_setting.with_own(o.shipped.bindings, key_setting.named(own_keys, own_pointer), function(id) return o.shipped.people[key_setting.action_of(id)] ~= nil end), own_keys, own_pointer)
+		bound.bindings_by_input, bound.first_key_by_command_id, bound.applies_in_text_by_command_id, bound.active_while_pressed_command_ids, bound.pointer_inputs_by_key = new.bindings_by_input, new.first_key_by_command_id, new.applies_in_text_by_command_id, new.active_while_pressed_command_ids, new.pointer_inputs_by_key
+		typing.set_key_bindings(own_keys)
 		return {}
 	end)
 	local windows = o.present(bound)
@@ -1139,7 +1132,7 @@ function M.new(o)
 			local by = shelf_token
 			shelf_token = nil
 			if own and by then
-				o.windows:in_name_of(by)
+				o.windows:set_activation_token(by)
 				own.bring_to_front()
 			elseif not own then o.log(why) end
 		end)
@@ -1165,7 +1158,7 @@ function M.new(o)
 		--: is(path, String); is(told, Function({ way.Thumbnail }, {}))
 		--: returns(Function({}, {}))
 		local at, ask = disk.entry_address_from_path(reach, path), nothing --: is(ask, Function({}, {}))
-		local reader = changes.reader(function() o.wake(ask, o.now_ms()) end)
+		local reader = changes.create_change_reader(function() o.wake(ask, o.now_ms()) end)
 		ask = function()
 			local small = changes.track_reads(reader, function() return o.smalls.find_thumbnail_by_address(at) end)
 			if small then told(small) end
@@ -1173,7 +1166,7 @@ function M.new(o)
 		ask()
 		return function()
 			o.wake(ask, nil)
-			changes.forget(reader)
+			changes.stop_tracking_reads(reader)
 		end
 	end
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
@@ -1288,7 +1281,7 @@ function M.new(o)
 		--: is(at, String)
 		--: returns(Optional(palettes.ItemThumbnail))
 		local small = o.smalls.find_thumbnail_by_address(at)
-		return small and { picture = small.picture, text = small.text } or nil
+		return small and { image = small.picture, text = small.text } or nil
 	end
 	-- The folders to search: recently opened ones, and the one for pasted things. Folders inside another one of them are left out.
 	local function roots()
@@ -1408,7 +1401,7 @@ function M.new(o)
 				if quit then quit() end
 			end)
 		end
-		o.windows:tell_places()
+		o.windows:report_window_placements()
 		done_in.settle()
 		o.settings.flush()
 		keep(function() hold_ending(false) end)
@@ -1565,8 +1558,8 @@ function M.new(o)
 	-- What waits for the person (docs/asking.md), the oldest first, as rows of a list: those that the words fit, by the name, by who asks or by the question.
 	local function waiting_rows(typed)
 		--: is(typed, String)
-		--: returns(List(palettes.Item))
-		local out, now = {}, o.now_unix_seconds() --: is(out, List(palettes.Item))
+		--: returns(List(palettes.PaletteItem))
+		local out, now = {}, o.now_unix_seconds() --: is(out, List(palettes.PaletteItem))
 		for _, ask in ipairs(asked_now.list()) do
 			local says, question = asked_now.says(ask), ask.how.question
 			if finders.matches(ask.name, typed) or finders.matches(says, typed) or question and finders.matches(question, typed) then
@@ -1574,7 +1567,7 @@ function M.new(o)
 				local since = minutes < 1 and "just now" or minutes < 60 and minutes .. " min ago" or math.floor(minutes / 60) .. " h ago"
 				local own = window_of(ask)
 				-- The key of its thing, as the row of its window has it: in the search both are one row, this one.
-				out[#out + 1] = { replaces = true, key = own and own.resource.address or ask.path, label = ask.name, search_terms = says .. " " .. (question or ""), secondary_text = says .. (question and ": " .. question or "") .. " · " .. since, hint = nil,
+				out[#out + 1] = { should_replace_same_key = true, key = own and own.resource.address or ask.path, label = ask.name, search_terms = says .. " " .. (question or ""), secondary_text = says .. (question and ": " .. question or "") .. " · " .. since, shortcut_text = nil,
 					run = function() go_to_ask(ask) end }
 			end
 		end
@@ -1872,11 +1865,11 @@ function M.new(o)
 		end
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
-			--: returns(palettes.Item)
+			--: returns(palettes.PaletteItem)
 			-- Two sources can know the same file by different addresses.
 			local key = disk.path_from_address(one.at) or one.at
 			found[key] = { at = one.at, name = one.name }
-			return { is_first = is_first, key = key, label = one.name, secondary_text = one.note, hint = nil, get_thumbnail = function() return small_in_finder(one.at) end, run = function()
+			return { is_first = is_first, key = key, label = one.name, secondary_text = one.note, shortcut_text = nil, get_thumbnail = function() return small_in_finder(one.at) end, run = function()
 				if wants_folder then return picked(one.at) end
 				open_found(one.at, one.name, steps_found())
 			end }
@@ -1892,13 +1885,13 @@ function M.new(o)
 		local searched = {} --: is(searched, List(sources.Source))
 		if not wants_folder then
 			searched[#searched + 1] = always("actions", function(typed, add, ended)
-				local out, all = {}, nil --: is(out, List(sources.Entry)); is(all, Optional(List(palettes.Item)))
+				local out, all = {}, nil --: is(out, List(sources.Entry)); is(all, Optional(List(palettes.PaletteItem)))
 				if from then all = from.actions()
 				else
-					local general = {} --: is(general, List(palettes.Item))
+					local general = {} --: is(general, List(palettes.PaletteItem))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.shows_danger, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), search_terms = person.words, secondary_text = person.about or "", hint = bindings.find_command_key_label(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.shows_danger, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), search_terms = person.words, secondary_text = person.about or "", shortcut_text = bindings.find_command_key_label(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -1906,7 +1899,7 @@ function M.new(o)
 					-- Before anything is typed, the actions stay in their order, which is by use; what is marked as last stays last.
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
 					local person = o.shipped.people[one.key:match("^do (.*)$") or ""]
-					if typed ~= "" and person and person.is_excluded_from_quick_access then one.is_offer = true end
+					if typed ~= "" and person and person.is_excluded_from_quick_access then one.is_creation_offer = true end
 					out[#out + 1] = { item = one, fit = nil }
 				end end
 				add(out)
@@ -2050,21 +2043,21 @@ function M.new(o)
 				local name, offers = typed:match("^%s*(.-)%s*$") or typed, {} --: is(offers, List(sources.Entry))
 				if not wants_folder then
 					if is_left_out then
-						offers[#offers + 1] = { item = { is_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. name .. "”", secondary_text = "", hint = nil, get_thumbnail = nil, run = function()
+						offers[#offers + 1] = { item = { is_creation_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. name .. "”", secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function()
 							reads_all = true
 							again()
 						end }, fit = nil }
 					end
 					local searches = o.searches
 					if searches and not searches.has(name) then
-						offers[#offers + 1] = { item = { is_offer = true, key = "save search", label = "Save search “" .. name .. "”", secondary_text = "", hint = nil, get_thumbnail = nil, run = function()
+						offers[#offers + 1] = { item = { is_creation_offer = true, key = "save search", label = "Save search “" .. name .. "”", secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function()
 							searches.save(name, function(change, why)
 								if from then from.on_action_finished(change, why) elseif why ~= "" then o.log(why) end
 								if change then open_found(searches.at_of(name), name, nil) end
 							end)
 						end }, fit = nil }
 					end
-					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", secondary_text = "", hint = nil, get_thumbnail = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, function(own) if own then own.begin_typing() end end) end }, fit = nil }
+					offers[#offers + 1] = { item = { is_creation_offer = true, key = "new text", label = "New text file “" .. name .. "”", secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, function(own) if own then own.begin_typing() end end) end }, fit = nil }
 				end
 				give(offers)
 				ended()
@@ -2150,7 +2143,7 @@ function M.new(o)
 		--: is(from, Own)
 		--: returns(Optional(Function({}, {})))
 		local field = from.text()
-		local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
+		local list = field and symbols.create_symbol_list(field, function(place) field:select_quoted_text(place) end)
 		if not list then return nil end
 		return function() open_finder(from, "all", "", function() end, list) end
 	end
@@ -2404,7 +2397,7 @@ function M.new(o)
 				open_at(disk.entry_address_from_path(reach, which), name_of(which), nil, function(own, trouble)
 					local field = own and own.go_to_text()
 					if field and own then
-						field:show_place(place)
+						field:select_quoted_text(place)
 						if told then told(field) end
 						-- Not that it was open already.
 						own.show_message("")
@@ -2671,7 +2664,7 @@ function M.new(o)
 				if own then
 					-- A token can only be used once.
 					if token and i == #paths then
-						o.windows:in_name_of(token)
+						o.windows:set_activation_token(token)
 						own.bring_to_front()
 					end
 					return
@@ -2696,7 +2689,7 @@ function M.new(o)
 		if front then
 			-- It covers what is behind it, so it goes with the first key or click.
 			local stop = front.say_until(text)
-			o.windows:when_used(function() stop() end)
+			o.windows:run_at_next_use(function() stop() end)
 		else notice(text, o.copies.show) end
 		introduced()
 	end

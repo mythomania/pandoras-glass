@@ -1,4 +1,4 @@
--- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
+-- What a screen reader is told (ui.accessibility_tree, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
 local handed = require("pdog_tests.handed")
 local arrange = require("ui.layout_functions")
 local atspi = require("ui.atspi")
@@ -8,14 +8,14 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local grids = require("ui.grid")
-local shown_grids = require("ui.grid_shown")
+local shown_grids = require("ui.grid_view")
 local results = require("results")
 local tables = require("tables.table")
 local images = require("text.glyphs")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local lists = require("ui.list")
-local meanings = require("ui.meaning")
+local meanings = require("ui.accessibility_tree")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
 local things_changes = require("object_store.change_tracking")
@@ -28,7 +28,7 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 
 local SPI, BASE = "org.a11y.atspi.", "/org/a11y/atspi/accessible/"
 local style = support.style(16)
-local ROW, COLUMN = arrange.row(0), arrange.column(0, { [4] = 1 })
+local ROW, COLUMN = arrange.create_row_layout(0), arrange.create_column_layout(0, { [4] = 1 })
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
@@ -73,7 +73,7 @@ local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida
 --: Texts = { status = String, alert = String, done = String }
 -- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
 -- before it.
---: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
+--: Shown = { trial = trials.TestWindow, loop = Loop, reader = atspi.AtspiServer, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.ChangeLog, texts = Texts }
 local function start(listening, password, as_table, says)
 	--: is(says, Optional(Boolean))
 	--: is(listening, Boolean)
@@ -83,66 +83,66 @@ local function start(listening, password, as_table, says)
 	local kept, choice, pressed = keeping.new(nil), choices.new(nil), {}
 	--: is(pressed, List(String))
 	local source = {
-		count = function() return #NAMES end, key_at = function(i) return NAMES[i] end,
-		index_of = function(key)
+		count_items = function() return #NAMES end, find_key_at = function(i) return NAMES[i] end,
+		find_index_of = function(key)
 			for i, name in ipairs(NAMES) do
 				if name == key then return i, true end
 			end
 			return 1, false
 		end,
-		name = function(key) return key .. " Lind" end,
+		get_name = function(key) return key .. " Lind" end,
 	}
-	--: is(source, controls.Source)
-	local clock = { now = 0 }
-	--: is(clock, trials.Clock)
-	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice,
-		open = function() end })
-	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
+	--: is(source, controls.ItemSource)
+	local clock = { now_ms = 0 }
+	--: is(clock, trials.TestClock)
+	local list = lists.new({ name = "People", item_source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice,
+		open_items = function() end })
+	local said, texts = things_changes.create_change_log(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
-	local field = kept:field("find", { password = password, now_ms = function() return clock.now end })
+	local field = kept:get_text_field("find", { is_password = password, now_ms = function() return clock.now_ms end })
 	local function button(name, disabled)
 		--: is(name, String)
 		--: is(disabled, Boolean)
 		--: returns(elements.Element)
-		return { discriminator = "group", key = name, arrange = ROW,
-			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
+		return { discriminator = "group", key = name, layout_manager = ROW,
+			control = { role = "button", name = name, is_disabled = disabled, is_focusable = true, press = function() pressed[#pressed + 1] = name end },
 			children = { { discriminator = "text", text = name, style = style, color = 0xff000000 } } }
 	end
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		return { discriminator = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
-			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
+		return { discriminator = "group", layout_manager = ROW, control = as_table and list:get_row_control(key) or list:get_option_control(key),
+			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, control = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	local function root()
 		--: returns(elements.Element)
-		local is = as_table and list:grid() or list:is()
-		if as_table then is.columns = { "First name" } end
+		local is = as_table and list:get_grid_control() or list:get_list_control()
+		if as_table then is.column_names = { "First name" } end
 		local children = {
-			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
-				stamp = field:get_edit_revision(), selection = 0xff8888ff, caret = 0xffff0000,
-				is = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.prepare_editor(field, style),
+				editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
+				control = typing.create_text_field_control({ accessible_name = "Find", text_field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
-			{ discriminator = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
+			{ discriminator = "view", key = "people", scrolling_layout = arrange.scrolling_list_layout, item_source = source, create_item_element = item, control = is },
 		}
 		--: is(children, List(elements.Element))
 		if says then
-			said:read("texts")
+			said:record_read("texts")
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
-				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, control = { role = role, name = text } })
 			end
 			if texts.done ~= "" then
 				children[#children + 1] = { discriminator = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
-					is = { role = "progressbar", name = "Being stored", value = texts.done } }
+					control = { role = "progressbar", name = "Being stored", value_text = texts.done } }
 			end
 		end
-		return { discriminator = "group", arrange = COLUMN, children = children }
+		return { discriminator = "group", layout_manager = COLUMN, children = children }
 	end
-	local person = { rtl = false, style = function() return style end }
-	--: is(person, elements.Person)
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root,
-		w = 200, h = 160, clock = clock })
+	local person = { is_right_to_left = false, get_text_style = function() return style end }
+	--: is(person, elements.UserPreferences)
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = root,
+		width = 200, height = 160, clock = clock })
 	local l, heard = loop(), {}
 	local conn = l.conn
 	--: is(heard, List(String))
@@ -155,7 +155,7 @@ local function start(listening, password, as_table, says)
 		end)
 	end
 	local reader = atspi.new(conn, "Test")
-	reader:add(trial.ui, "People of mine")
+	reader:add_window(trial.ui, "People of mine")
 	if listening then
 		conn:signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
 		turn(l)
@@ -166,8 +166,8 @@ end
 local function told(shown)
 	--: is(shown, Shown)
 	--: returns(String)
-	shown.trial:settle()
-	shown.reader:sync()
+	shown.trial:process_pending_changes()
+	shown.reader:report_changes()
 	turn(shown.loop)
 	table.sort(shown.heard)
 	local all = table.concat(shown.heard, ", ")
@@ -274,7 +274,7 @@ function T.an_item_that_is_not_made()
 	eq(get(shown, FAR, "Accessible", "Parent"), "[:1.7 " .. BASE .. LIST .. "]")
 	eq(has_state(shown, FAR, 25), false, "showing")
 	eq(call(shown, FAR, "Component.ScrollTo", { 6 }), "true")
-	shown.trial:settle()
+	shown.trial:process_pending_changes()
 	eq(has_state(shown, FAR, 25), true, "showing after it was scrolled to")
 	eq(call(shown, FAR, "Action.DoAction", { 0 }), "true")
 	eq(shown.choice:is_key_selected("Kim"), true)
@@ -308,10 +308,10 @@ function T.a_table_has_rows_of_cells()
 	eq(call(shown, FAR, "Accessible.GetAttributes", {}):find("[posinset 11]", 1, true) ~= nil, true)
 	-- Under the pointer is the cell, where a list has only the item.
 	local ui = shown.trial.ui
-	local node = ui.hub.by_path["/people/Ada/first"] or error("no cell", 0)
-	eq(meanings.new(ui):at(node.sx + 2, node.sy + 2), "/people/Ada/first")
+	local node = ui.tree_state.nodes_by_path["/people/Ada/first"] or error("no cell", 0)
+	eq(meanings.new(ui):find_id_at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada/first")
 	local plain_list = start(false).trial.ui
-	eq(meanings.new(plain_list):at(node.sx + 2, node.sy + 2), "/people/Ada")
+	eq(meanings.new(plain_list):find_id_at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada")
 end
 
 function T.pressing()
@@ -321,7 +321,7 @@ function T.pressing()
 	eq(call(shown, "1/_2fStop", "Action.DoAction", { 0 }), "false")
 	eq(table.concat(shown.pressed, " "), "Go")
 	eq(call(shown, "1/_2fGo", "Component.GrabFocus", {}), "true")
-	eq(shown.trial.ui.hub.focus, "/Go")
+	eq(shown.trial.ui.tree_state.focused_path, "/Go")
 	eq(call(shown, "1/_2fStop", "Component.GrabFocus", {}), "false")
 end
 
@@ -335,14 +335,14 @@ function T.what_is_chosen()
 	eq(call(shown, LIST, "Selection.DeselectChild", { 10 }), "true")
 	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "1")
 	eq(call(shown, LIST, "Selection.SelectAll", {}), "true")
-	eq(shown.choice.count, 12)
+	eq(shown.choice.selected_count, 12)
 end
 
 function T.text_by_characters_words_and_lines()
 	--: returns()
 	local shown = start(false)
-	shown.trial:press("textbox", "Find")
-	shown.trial:type("Zoë läuft weg")
+	shown.trial:press_element("textbox", "Find")
+	shown.trial:type_text("Zoë läuft weg")
 	eq(call(shown, FIELD, "Text.GetText", { 0, -1 }), "Zoë läuft weg")
 	eq(get(shown, FIELD, "Text", "CharacterCount"), "13") eq(get(shown, FIELD, "Text", "CaretOffset"), "13")
 	eq(call(shown, FIELD, "Text.GetStringAtOffset", { 2, 0 }), "ë 2 3")
@@ -358,9 +358,9 @@ end
 function T.a_password_is_not_told()
 	--: returns()
 	local shown = start(true, true)
-	shown.trial:press("textbox", "Find")
+	shown.trial:press_element("textbox", "Find")
 	told(shown)
-	shown.trial:type("ab")
+	shown.trial:type_text("ab")
 	local all = told(shown)
 	eq(all:find("TextChanged insert 0 ••", 1, true) ~= nil, true, all)
 	eq(call(shown, FIELD, "Text.GetText", { 0, -1 }), "••")
@@ -371,16 +371,16 @@ end
 function T.what_happens_is_told_to_who_listens()
 	--: returns()
 	local shown = start(true)
-	shown.trial:press("textbox", "Find")
+	shown.trial:press_element("textbox", "Find")
 	eq(told(shown):find("StateChanged focused 1 ", 1, true) ~= nil, true)
-	shown.trial:type("ab")
+	shown.trial:type_text("ab")
 	eq(told(shown), "TextCaretMoved  2 , TextChanged insert 0 ab")
 	-- The focus is said to be on the active item. Only what somebody asked about is told of beyond that.
-	shown.trial:key("tab") shown.trial:key("tab")
+	shown.trial:press_key("tab") shown.trial:press_key("tab")
 	eq(told(shown), "StateChanged focused 0 , StateChanged focused 1 ")
 	eq(has_state(shown, LIST .. "_2fBert", 23), false)
 	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "0")
-	shown.trial:key("down")
+	shown.trial:press_key("down")
 	eq(told(shown), "SelectionChanged  0 , StateChanged focused 0 , StateChanged focused 1 , StateChanged selected 1 ")
 end
 
@@ -421,12 +421,12 @@ end
 function T.nothing_is_told_while_nobody_listens()
 	--: returns()
 	local shown = start(false)
-	shown.trial:press("textbox", "Find")
-	shown.trial:type("ab")
+	shown.trial:press_element("textbox", "Find")
+	shown.trial:type_text("ab")
 	eq(told(shown), "")
 end
 
--- A table that draws its cells itself (ui.grid_shown).
+-- A table that draws its cells itself (ui.grid_view).
 function T.cells_that_are_only_drawn()
 	--: returns()
 	local values = {}
@@ -461,26 +461,26 @@ function T.cells_that_are_only_drawn()
 	local own = { name = "Fruit", columns = columns, kinds = {}, removes = false, read_rows = read_rows, count_rows = count_rows }
 	--: is(own, tables.Table)
 	local grid, kept = grids.new({ event_loop = tools, table = own }), keeping.new(nil)
-	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
-	local part = shown_grids.new(grid, { person = person, ui_state = kept, name = "Fruit", colors = function() return { ink = 0xff000000, background_color = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = function() return part:element("table") end, w = 400, h = 200, clock = { now = 0 } })
-	for _ = 1, 5 do trial:wait(20) end
-	trial:key("tab") trial:key("down") trial:key("end", "ctrl")
-	for _ = 1, 3 do trial:wait(20) end
+	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
+	local part = shown_grids.new(grid, { user_preferences = person, ui_state = kept, accessible_name = "Fruit", get_colors = function() return { text_color = 0xff000000, background_color = 0xffffffff, opaque_background_color = 0xffffffff, accent_color = 0xff0000ff } end })
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = function() return part:create_element("table") end, width = 400, height = 200, clock = { now_ms = 0 } })
+	for _ = 1, 5 do trial:advance_time(20) end
+	trial:press_key("tab") trial:press_key("down") trial:press_key("end", "ctrl")
+	for _ = 1, 3 do trial:advance_time(20) end
 	local meaning = meanings.new(trial.ui)
-	local id = meaning:focus() or ""
-	local about = meaning:about(id)
-	local above, index = meaning:parent(id)
-	eq(about and about.is.name, "300", "the active cell")
-	eq(about and about.is.selected, true, "it's chosen")
+	local id = meaning:get_focused_id() or ""
+	local about = meaning:describe_object(id)
+	local above, index = meaning:get_parent_id(id)
+	eq(about and about.control.name, "300", "the active cell")
+	eq(about and about.control.is_selected, true, "it's chosen")
 	eq(index, 600, "the last of all")
-	eq(meaning:child(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
-	eq(meaning:child(above or "", 1), nil, "the first isn't here")
+	eq(meaning:get_child_id(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
+	eq(meaning:get_child_id(above or "", 1), nil, "the first isn't here")
 	local box = about and about.box
-	eq(box and meaning:at(box.x + 2, box.y + 2), id, "what is there")
+	eq(box and meaning:find_id_at(box.x + 2, box.y + 2), id, "what is there")
 	local l = loop()
 	local reader = atspi.new(l.conn, "Test")
-	reader:add(trial.ui, "Fruit")
+	reader:add_window(trial.ui, "Fruit")
 	local server = l.conn.server or error("nothing answers")
 	local path = BASE .. "1/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
 	local function get(interface, name)

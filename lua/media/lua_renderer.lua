@@ -1,380 +1,380 @@
--- Paints in Lua, on this program's own processor, a few milliseconds at a time. It calculates with floats and is what the others are compared with.
---
---   own_painter(tools, memory, hb) -> a Painter (media.rendering). hb: text.harfbuzz's functions, or nil: no letters then
---   It can't paint SVG.
-local covers = require("draw.shape_coverage")
+-- Renders in Lua, in this process, in slices of a few milliseconds. It calculates with floats and is the reference that the other renderers
+-- are compared with. It doesn't support SVG.
+local shape_coverage = require("draw.shape_coverage")
 local font_file = require("text.font_file")
-local fonts_of = require("text.fonts")
+local font_loading = require("text.fonts")
 local formulas = require("media.formulas")
 local harfbuzz = require("text.harfbuzz")
-local images = require("media.pixel_buffer")
+local pixel_buffer = require("media.pixel_buffer")
 local kernels = require("media.kernels")
-local layouts = require("text.layout")
+local text_layout = require("text.layout")
 local memories = require("bind.memory")
-local painting = require("media.rendering")
-local pictures = require("media.images")
+local rendering = require("media.rendering")
+local images = require("media.images")
 local results = require("results")
-local slices = require("media.slices")
+local sliced_computation = require("media.sliced_computation")
 
 local floor, max, min = math.floor, math.max, math.min
 
---: local Image = images.Image
+--: local RgbaImage = pixel_buffer.RgbaImage
 --: local Floats = memories.Floats
 
---: extends(fonts_of.FontList, layouts.Fonts)
--- A font that is in memory already.
-local Held = {}
-Held.__index = Held
-function Held:bytes(from, count)
-	local rest = min(count, self.view:size() - from)
-	if rest < 0 then return nil, "beyond its end" end
-	return self.view:view(from, rest), nil
+--: extends(font_loading.FontList, text_layout.LayoutFonts)
+-- A font file whose content is in memory.
+local ContentFile = {}
+ContentFile.__index = ContentFile
+function ContentFile:bytes(first_byte, byte_count)
+	local available_bytes = min(byte_count, self.view:size() - first_byte)
+	if available_bytes < 0 then return nil, "beyond its end" end
+	return self.view:view(first_byte, available_bytes), nil
 end
-function Held:size() return self.view:size(), nil end
-function Held:close() end
-local function held(view)
+function ContentFile:size() return self.view:size(), nil end
+function ContentFile:close() end
+local function create_content_file(view)
 	--: is(view, memories.View)
-	--: returns(Held)
-	return setmetatable({ view = view }, Held)
+	--: returns(ContentFile)
+	return setmetatable({ view = view }, ContentFile)
 end
---: extends(Held, font_file.File)
+--: extends(ContentFile, font_file.FontFile)
 
-return function(tools, memory, hb)
-	--: is(tools, results.EventLoop)
+-- harfbuzz_library: without it, text isn't supported.
+return function(event_loop, memory, harfbuzz_library)
+	--: is(event_loop, results.EventLoop)
 	--: is(memory, memories.Memory)
-	--: is(hb, Optional(harfbuzz.M))
-	local lights = nil
-	--: is(lights, Optional(memories.Doubles))
-	-- The light of each of the 65536 numbers.
-	local function light_table()
+	--: is(harfbuzz_library, Optional(harfbuzz.HarfBuzz))
+	--: returns(rendering.StepRenderer)
+	local linear_values = nil
+	--: is(linear_values, Optional(memories.Doubles))
+	-- A table of the linear light of all 65536 values.
+	local function get_linear_values()
 		--: returns(memories.Doubles)
-		local known = lights
-		if known then return known end
-		local all = memory.Doubles(65536)
-		for i = 0, 65535 do all:set(i, images.light(i / 65535)) end
-		lights = all
-		return all
+		local known_values = linear_values
+		if known_values then return known_values end
+		local values = memory.Doubles(65536)
+		for offset = 0, 65535 do values:set(offset, pixel_buffer.linear_from_srgb(offset / 65535)) end
+		linear_values = values
+		return values
 	end
 
-	-- Colors times opacity, as numbers that can be added up.
-	local function opened(image, mixing, pause)
-		--: is(image, Image)
-		--: is(mixing, pictures.Mixing)
-		--: is(pause, Function({}, {}))
+	-- Converts to premultiplied colors in the mixing space.
+	local function premultiply(image, mixing_space, yield)
+		--: is(image, RgbaImage)
+		--: is(mixing_space, images.MixingSpace)
+		--: is(yield, Function({}, {}))
 		--: returns(Floats)
-		local width, height, values, lit = image.frame.width_px, image.frame.height_px, image.values, light_table()
-		local out = memory.Floats(max(1, width * height * 4))
+		local width, height, values, linear_by_srgb = image.bounds.width_px, image.bounds.height_px, image.rgba_values, get_linear_values()
+		local premultiplied = memory.Floats(max(1, width * height * 4))
 		for y = 0, height - 1 do
-			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
-				local opacity = values:get(i + 3) / 65535
+			for offset = y * width * 4, (y + 1) * width * 4 - 1, 4 do
+				local opacity = values:get(offset + 3) / 65535
 				for channel = 0, 2 do
-					local value = values:get(i + channel)
-					out:set(i + channel, (mixing == "light" and lit:get(value) or value / 65535) * opacity)
+					local value = values:get(offset + channel)
+					premultiplied:set(offset + channel, (mixing_space == "linear" and linear_by_srgb:get(value) or value / 65535) * opacity)
 				end
-				out:set(i + 3, opacity)
+				premultiplied:set(offset + 3, opacity)
 			end
-			pause()
+			yield()
 		end
-		return out
+		return premultiplied
 	end
 
-	local function put(values, i, red, green, blue, opacity, mixing)
+	local function write_pixel(values, offset, red, green, blue, opacity, mixing_space)
 		--: is(values, memories.UInt16s)
-		--: is(mixing, pictures.Mixing)
-		--: is(i, Number); is(red, Number); is(green, Number); is(blue, Number); is(opacity, Number)
+		--: is(mixing_space, images.MixingSpace)
+		--: is(offset, Number); is(red, Number); is(green, Number); is(blue, Number); is(opacity, Number)
 		--: returns()
 		red, green, blue, opacity = max(0, min(1, red)), max(0, min(1, green)), max(0, min(1, blue)), max(0, min(1, opacity))
-		if mixing == "light" then red, green, blue = images.stored(red), images.stored(green), images.stored(blue) end
-		values:set(i, floor(red * 65535 + 0.5))
-		values:set(i + 1, floor(green * 65535 + 0.5))
-		values:set(i + 2, floor(blue * 65535 + 0.5))
-		values:set(i + 3, floor(opacity * 65535 + 0.5))
+		if mixing_space == "linear" then red, green, blue = pixel_buffer.srgb_from_linear(red), pixel_buffer.srgb_from_linear(green), pixel_buffer.srgb_from_linear(blue) end
+		values:set(offset, floor(red * 65535 + 0.5))
+		values:set(offset + 1, floor(green * 65535 + 0.5))
+		values:set(offset + 2, floor(blue * 65535 + 0.5))
+		values:set(offset + 3, floor(opacity * 65535 + 0.5))
 	end
 
-	local function closed(colors, frame, mixing, pause)
-		--: is(colors, Floats)
-		--: is(frame, images.Frame)
-		--: is(mixing, pictures.Mixing)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local out, width = images.new(memory, frame), frame.width_px
-		for y = 0, frame.height_px - 1 do
-			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
-				local opacity = colors:get(i + 3)
-				if opacity > 1e-7 then put(out.values, i, colors:get(i) / opacity, colors:get(i + 1) / opacity, colors:get(i + 2) / opacity, opacity, mixing) end
+	local function unmultiply(premultiplied, bounds, mixing_space, yield)
+		--: is(premultiplied, Floats)
+		--: is(bounds, pixel_buffer.ImageBounds)
+		--: is(mixing_space, images.MixingSpace)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local rgba_image, width = pixel_buffer.create_image(memory, bounds), bounds.width_px
+		for y = 0, bounds.height_px - 1 do
+			for offset = y * width * 4, (y + 1) * width * 4 - 1, 4 do
+				local opacity = premultiplied:get(offset + 3)
+				if opacity > 1e-7 then write_pixel(rgba_image.rgba_values, offset, premultiplied:get(offset) / opacity, premultiplied:get(offset + 1) / opacity, premultiplied:get(offset + 2) / opacity, opacity, mixing_space) end
 			end
-			pause()
+			yield()
 		end
-		return out
+		return rgba_image
 	end
 
-	-- Each of `count` rows of so many pixels: the new pixels along it, by the weights of the old ones. step: how far one pixel is from the next along it; row: from one
-	-- row to the next, in the old and the new.
-	local function mix_along(from, old_count, old_step, old_row, to, new_count, new_step, new_row, count, spans, pause)
-		--: is(from, Floats)
-		--: is(to, Floats)
-		--: is(spans, Function({ Number }, { kernels.Span }))
-		--: is(pause, Function({}, {}))
-		--: is(old_count, Number); is(old_step, Number); is(old_row, Number); is(new_count, Number); is(new_step, Number)
-		--: is(new_row, Number); is(count, Number)
+	-- Convolves row_count rows. get_weighted_range: the weights of the input pixels for an output pixel. …_step: the distance between
+	-- neighboring pixels of a row. …_row_step: the distance between two rows.
+	local function convolve(input, input_count, input_step, input_row_step, output, output_count, output_step, output_row_step, row_count, get_weighted_range, yield)
+		--: is(input, Floats)
+		--: is(output, Floats)
+		--: is(get_weighted_range, Function({ Number }, { kernels.WeightedRange }))
+		--: is(yield, Function({}, {}))
+		--: is(input_count, Number); is(input_step, Number); is(input_row_step, Number); is(output_count, Number); is(output_step, Number)
+		--: is(output_row_step, Number); is(row_count, Number)
 		--: returns()
-		for new = 0, new_count - 1 do
-			local span = spans(new)
-			for row = 0, count - 1 do
-				local a, b, c, d = 0, 0, 0, 0
-				for k, weight in ipairs(span.weights) do
-					local i = old_row * row + old_step * max(0, min(old_count - 1, span.first + k - 1))
-					a, b, c, d = a + weight * from:get(i), b + weight * from:get(i + 1), c + weight * from:get(i + 2), d + weight * from:get(i + 3)
+		for output_pixel = 0, output_count - 1 do
+			local weighted_range = get_weighted_range(output_pixel)
+			for row = 0, row_count - 1 do
+				local red, green, blue, opacity = 0, 0, 0, 0
+				for weight_number, weight in ipairs(weighted_range.weights) do
+					local offset = input_row_step * row + input_step * max(0, min(input_count - 1, weighted_range.first_pixel + weight_number - 1))
+					red, green, blue, opacity = red + weight * input:get(offset), green + weight * input:get(offset + 1), blue + weight * input:get(offset + 2), opacity + weight * input:get(offset + 3)
 				end
-				local o = new_row * row + new_step * new
-				to:set(o, a)
-				to:set(o + 1, b)
-				to:set(o + 2, c)
-				to:set(o + 3, d)
+				local output_offset = output_row_step * row + output_step * output_pixel
+				output:set(output_offset, red)
+				output:set(output_offset + 1, green)
+				output:set(output_offset + 2, blue)
+				output:set(output_offset + 3, opacity)
 			end
-			pause()
+			yield()
 		end
 	end
 
-	local function separate(image, frame, mixing, across, down, pause)
-		--: is(image, Image)
-		--: is(frame, images.Frame)
-		--: is(across, Function({ Number }, { kernels.Span }))
-		--: is(down, Function({ Number }, { kernels.Span }))
-		--: is(pause, Function({}, {}))
-		--: is(mixing, pictures.Mixing)
-		--: returns(Image)
-		local w, h, width, height = image.frame.width_px, image.frame.height_px, frame.width_px, frame.height_px
-		local between, last = memory.Floats(width * h * 4), memory.Floats(width * height * 4)
-		mix_along(opened(image, mixing, pause), w, 4, w * 4, between, width, 4, width * 4, h, across, pause)
-		mix_along(between, h, width * 4, 4, last, height, width * 4, 4, width, down, pause)
-		return closed(last, frame, mixing, pause)
+	local function convolve_both_ways(image, bounds, mixing_space, get_horizontal_range, get_vertical_range, yield)
+		--: is(image, RgbaImage)
+		--: is(bounds, pixel_buffer.ImageBounds)
+		--: is(get_horizontal_range, Function({ Number }, { kernels.WeightedRange }))
+		--: is(get_vertical_range, Function({ Number }, { kernels.WeightedRange }))
+		--: is(yield, Function({}, {}))
+		--: is(mixing_space, images.MixingSpace)
+		--: returns(RgbaImage)
+		local input_width, input_height, width, height = image.bounds.width_px, image.bounds.height_px, bounds.width_px, bounds.height_px
+		local half_convolved, convolved = memory.Floats(width * input_height * 4), memory.Floats(width * height * 4)
+		convolve(premultiply(image, mixing_space, yield), input_width, 4, input_width * 4, half_convolved, width, 4, width * 4, input_height, get_horizontal_range, yield)
+		convolve(half_convolved, input_height, width * 4, 4, convolved, height, width * 4, 4, width, get_vertical_range, yield)
+		return unmultiply(convolved, bounds, mixing_space, yield)
 	end
 
-	local function blurred(step, pause)
-		--: is(step, painting.BlurredStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local weights, reach = kernels.gaussian(step.standard_deviation_px)
-		local list = {} --: is(list, List(Number))
-		for i = -reach, reach do list[#list + 1] = weights[i] or 0 end
-		local function span(new)
-			--: is(new, Number)
-			--: returns(kernels.Span)
-			return { first = new - reach, weights = list }
+	local function blur(step, yield)
+		--: is(step, rendering.BlurStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local weights, radius = kernels.create_integrated_gaussian(step.standard_deviation_px)
+		local weight_list = {} --: is(weight_list, List(Number))
+		for offset = -radius, radius do weight_list[#weight_list + 1] = weights[offset] or 0 end
+		local function get_range(output_pixel)
+			--: is(output_pixel, Number)
+			--: returns(kernels.WeightedRange)
+			return { first_pixel = output_pixel - radius, weights = weight_list }
 		end
-		return separate(step.image, step.frame, step.mixing, span, span, pause)
+		return convolve_both_ways(step.image, step.bounds, step.mixing_space, get_range, get_range, yield)
 	end
 
-	local function resized(step, pause)
-		--: is(step, painting.ResizedStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local across, down = kernels.resizing(step.kernel, step.image.frame.width_px, step.frame.width_px), kernels.resizing(step.kernel, step.image.frame.height_px, step.frame.height_px)
-		local none = { first = 0, weights = {} } --: is(none, kernels.Span)
-		return separate(step.image, step.frame, step.mixing, function(new) return across[new] or none end, function(new) return down[new] or none end, pause)
+	local function resize(step, yield)
+		--: is(step, rendering.ResizeStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local horizontal_ranges, vertical_ranges = kernels.create_resizing_weights(step.kernel, step.image.bounds.width_px, step.bounds.width_px), kernels.create_resizing_weights(step.kernel, step.image.bounds.height_px, step.bounds.height_px)
+		local no_range = { first_pixel = 0, weights = {} } --: is(no_range, kernels.WeightedRange)
+		return convolve_both_ways(step.image, step.bounds, step.mixing_space, function(output_pixel) return horizontal_ranges[output_pixel] or no_range end, function(output_pixel) return vertical_ranges[output_pixel] or no_range end, yield)
 	end
 
-	local function moved(step, pause)
-		--: is(step, painting.MovedStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local own, frame, colors = step.image.frame, step.frame, opened(step.image, step.mixing, pause)
-		local out, width, height = memory.Floats(frame.width_px * frame.height_px * 4), own.width_px, own.height_px
+	local function transform(step, yield)
+		--: is(step, rendering.TransformStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local image_bounds, bounds, premultiplied = step.image.bounds, step.bounds, premultiply(step.image, step.mixing_space, yield)
+		local transformed, width, height = memory.Floats(bounds.width_px * bounds.height_px * 4), image_bounds.width_px, image_bounds.height_px
 		local cos, sin = math.cos(math.rad(step.degrees_clockwise)), math.sin(math.rad(step.degrees_clockwise))
-		for y = 0, frame.height_px - 1 do
-			for x = 0, frame.width_px - 1 do
-				local right, down = frame.left_px + x + 0.5 - step.right_px - step.around_x_px, frame.top_px + y + 0.5 - step.down_px - step.around_y_px
-				-- From the middle of the first pixel on.
-				local u, v = right * cos + down * sin + step.around_x_px - own.left_px - 0.5, down * cos - right * sin + step.around_y_px - own.top_px - 0.5
-				local x0, y0 = floor(u), floor(v)
-				local o = (y * frame.width_px + x) * 4
+		for y = 0, bounds.height_px - 1 do
+			for x = 0, bounds.width_px - 1 do
+				local x_from_center, y_from_center = bounds.left_px + x + 0.5 - step.x_offset_px - step.center_x_px, bounds.top_px + y + 0.5 - step.y_offset_px - step.center_y_px
+				-- Relative to the center of the first pixel.
+				local source_x, source_y = x_from_center * cos + y_from_center * sin + step.center_x_px - image_bounds.left_px - 0.5, y_from_center * cos - x_from_center * sin + step.center_y_px - image_bounds.top_px - 0.5
+				local left_pixel, top_pixel = floor(source_x), floor(source_y)
+				local output_offset = (y * bounds.width_px + x) * 4
 				for corner = 0, 3 do
-					local cx, cy = x0 + corner % 2, y0 + floor(corner / 2)
-					local weight = (corner % 2 == 1 and u - x0 or 1 - u + x0) * (corner > 1 and v - y0 or 1 - v + y0)
-					if weight > 0 and cx >= 0 and cx < width and cy >= 0 and cy < height then
-						local i = (cy * width + cx) * 4
-						for channel = 0, 3 do out:set(o + channel, out:get(o + channel) + weight * colors:get(i + channel)) end
+					local corner_x, corner_y = left_pixel + corner % 2, top_pixel + floor(corner / 2)
+					local weight = (corner % 2 == 1 and source_x - left_pixel or 1 - source_x + left_pixel) * (corner > 1 and source_y - top_pixel or 1 - source_y + top_pixel)
+					if weight > 0 and corner_x >= 0 and corner_x < width and corner_y >= 0 and corner_y < height then
+						local offset = (corner_y * width + corner_x) * 4
+						for channel = 0, 3 do transformed:set(output_offset + channel, transformed:get(output_offset + channel) + weight * premultiplied:get(offset + channel)) end
 					end
 				end
 			end
-			pause()
+			yield()
 		end
-		return closed(out, frame, step.mixing, pause)
+		return unmultiply(transformed, bounds, step.mixing_space, yield)
 	end
 
-	local function calculated(step, pause)
-		--: is(step, painting.CalculatedStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local frame, out = step.frame, images.new(memory, step.frame)
-		local red, green, blue, opacity = formulas.compiled(step.red), formulas.compiled(step.green), formulas.compiled(step.blue), formulas.compiled(step.opacity)
-		local lit, colors = light_table(), {}
-		--: is(colors, List(Number))
-		for y = 0, frame.height_px - 1 do
-			local y_px = (frame.top_px + y + 0.5) / step.px_per_unit
-			for x = 0, frame.width_px - 1 do
-				local i = (y * frame.width_px + x) * 4
-				for n, image in ipairs(step.images) do
+	local function calculate_pixels(step, yield)
+		--: is(step, rendering.CalculationStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local bounds, rgba_image = step.bounds, pixel_buffer.create_image(memory, step.bounds)
+		local red, green, blue, opacity = formulas.compile(step.red), formulas.compile(step.green), formulas.compile(step.blue), formulas.compile(step.opacity)
+		local linear_by_srgb, channel_values = get_linear_values(), {}
+		--: is(channel_values, List(Number))
+		for y = 0, bounds.height_px - 1 do
+			local y_px = (bounds.top_px + y + 0.5) / step.scale
+			for x = 0, bounds.width_px - 1 do
+				local offset = (y * bounds.width_px + x) * 4
+				for image_number, image in ipairs(step.images) do
 					for channel = 0, 3 do
-						local value = image.values:get(i + channel)
-						colors[(n - 1) * 4 + channel + 1] = channel < 3 and step.mixing == "light" and lit:get(value) or value / 65535
+						local value = image.rgba_values:get(offset + channel)
+						channel_values[(image_number - 1) * 4 + channel + 1] = channel < 3 and step.mixing_space == "linear" and linear_by_srgb:get(value) or value / 65535
 					end
 				end
-				local x_px = (frame.left_px + x + 0.5) / step.px_per_unit
-				put(out.values, i, red(x_px, y_px, colors), green(x_px, y_px, colors), blue(x_px, y_px, colors), opacity(x_px, y_px, colors), step.mixing)
+				local x_px = (bounds.left_px + x + 0.5) / step.scale
+				write_pixel(rgba_image.rgba_values, offset, red(x_px, y_px, channel_values), green(x_px, y_px, channel_values), blue(x_px, y_px, channel_values), opacity(x_px, y_px, channel_values), step.mixing_space)
 			end
-			pause()
+			yield()
 		end
-		return out
+		return rgba_image
 	end
 
-	local function mixed(step, pause)
-		--: is(step, painting.MixedStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local from, to, mask, width = opened(step.from, step.mixing, pause), opened(step.to, step.mixing, pause), step.mask, step.frame.width_px
-		for y = 0, step.frame.height_px - 1 do
-			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
+	local function mix(step, yield)
+		--: is(step, rendering.ImageMixStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local from_values, to_values, mask, width = premultiply(step.from, step.mixing_space, yield), premultiply(step.to, step.mixing_space, yield), step.mask, step.bounds.width_px
+		for y = 0, step.bounds.height_px - 1 do
+			for offset = y * width * 4, (y + 1) * width * 4 - 1, 4 do
 				local share = step.share
 				if mask then
-					local values = mask.values
-					share = share * values:get(i + 3) / 65535 * (0.2126 * values:get(i) + 0.7152 * values:get(i + 1) + 0.0722 * values:get(i + 2)) / 65535
+					local values = mask.rgba_values
+					share = share * values:get(offset + 3) / 65535 * (0.2126 * values:get(offset) + 0.7152 * values:get(offset + 1) + 0.0722 * values:get(offset + 2)) / 65535
 				end
-				for o = i, i + 3 do from:set(o, from:get(o) * (1 - share) + to:get(o) * share) end
+				for output_offset = offset, offset + 3 do from_values:set(output_offset, from_values:get(output_offset) * (1 - share) + to_values:get(output_offset) * share) end
 			end
-			pause()
+			yield()
 		end
-		return closed(from, step.frame, step.mixing, pause)
+		return unmultiply(from_values, step.bounds, step.mixing_space, yield)
 	end
 
-	local function laid(step, pause)
-		--: is(step, painting.LaidStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local below, above, blend, width = opened(step.below, step.mixing, pause), opened(step.above, step.mixing, pause), step.blend, step.frame.width_px
-		for y = 0, step.frame.height_px - 1 do
-			for i = y * width * 4, (y + 1) * width * 4 - 1, 4 do
-				local opacity_above, opacity_below = above:get(i + 3), below:get(i + 3)
-				for o = i, i + 3 do
-					local a, b = above:get(o), below:get(o)
+	local function overlay(step, yield)
+		--: is(step, rendering.OverlayStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local below, above, blend_mode, width = premultiply(step.below, step.mixing_space, yield), premultiply(step.above, step.mixing_space, yield), step.blend_mode, step.bounds.width_px
+		for y = 0, step.bounds.height_px - 1 do
+			for offset = y * width * 4, (y + 1) * width * 4 - 1, 4 do
+				local opacity_above, opacity_below = above:get(offset + 3), below:get(offset + 3)
+				for output_offset = offset, offset + 3 do
+					local value_above, value_below = above:get(output_offset), below:get(output_offset)
 					local value
-					if blend == "normal" then value = a + b * (1 - opacity_above)
-					elseif blend == "screen" then value = a + b - a * b
-					elseif blend == "add" then value = a + b
-					elseif o == i + 3 then value = a + b - a * b
-					else value = a * b + a * (1 - opacity_below) + b * (1 - opacity_above) end
-					below:set(o, min(1, value))
+					if blend_mode == "normal" then value = value_above + value_below * (1 - opacity_above)
+					elseif blend_mode == "screen" then value = value_above + value_below - value_above * value_below
+					elseif blend_mode == "add" then value = value_above + value_below
+					elseif output_offset == offset + 3 then value = value_above + value_below - value_above * value_below
+					else value = value_above * value_below + value_above * (1 - opacity_below) + value_below * (1 - opacity_above) end
+					below:set(output_offset, min(1, value))
 				end
 			end
-			pause()
+			yield()
 		end
-		return closed(below, step.frame, step.mixing, pause)
+		return unmultiply(below, step.bounds, step.mixing_space, yield)
 	end
 
-	local function noise(step, pause)
-		--: is(step, painting.NoiseStep)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local out, width = images.new(memory, step.frame), step.frame.width_px
-		-- Park and Miller, "Random number generators: good ones are hard to find", 1988: no number is larger than 2^53.
+	local function create_noise(step, yield)
+		--: is(step, rendering.NoiseStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local rgba_image, width = pixel_buffer.create_image(memory, step.bounds), step.bounds.width_px
+		-- Park and Miller, "Random number generators: good ones are hard to find", 1988. All products are below 2^53, so they're exact.
 		local state = step.seed % 2147483646 + 1
-		local function next_one()
+		local function get_next_random()
 			state = state * 48271 % 2147483647
 			return state / 2147483647
 		end
-		for _ = 1, 10 do next_one() end
-		for y = 0, step.frame.height_px - 1 do
+		for _ = 1, 10 do get_next_random() end
+		for y = 0, step.bounds.height_px - 1 do
 			for x = 0, width - 1, 2 do
-				-- Box and Muller, 1958: two at a time.
-				local far, angle = math.sqrt(-2 * math.log(next_one())) * step.standard_deviation, 2 * math.pi * next_one()
+				-- The Box-Muller transform, which creates two numbers at a time.
+				local radius, angle = math.sqrt(-2 * math.log(get_next_random())) * step.standard_deviation, 2 * math.pi * get_next_random()
 				for n = 0, min(1, width - 1 - x) do
-					local value = step.mean + far * (n == 0 and math.cos(angle) or math.sin(angle))
-					put(out.values, (y * width + x + n) * 4, value, value, value, 1, "sRGB")
+					local value = step.mean + radius * (n == 0 and math.cos(angle) or math.sin(angle))
+					write_pixel(rgba_image.rgba_values, (y * width + x + n) * 4, value, value, value, 1, "sRGB")
 				end
 			end
-			pause()
+			yield()
 		end
-		return out
+		return rgba_image
 	end
 
-	local function written(step, letters, pause)
-		--: is(step, painting.TextStep)
-		--: is(letters, harfbuzz.M)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		local file = held(memory.view(step.font.content))
-		local fonts = fonts_of({ hb = letters, locale = "C", system = nil, files = { open = function() return file, nil end } })
-		local face, why = fonts.face("the font")
-		if not face then error(why or "this isn't a font", 0) end
-		local line = layouts.new(step.text, { fonts = fonts.list({ face }), size = step.size_px }).lines[1]
-		local frame, out, cover = step.frame, images.new(memory, step.frame), covers.new(memory, step.frame.width_px)
-		local row = memory.Doubles(max(1, frame.width_px))
-		if not line then return out end
+	local function draw_text(step, font_shaping_library, yield)
+		--: is(step, rendering.TextStep)
+		--: is(font_shaping_library, harfbuzz.HarfBuzz)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		local font_content_file = create_content_file(memory.view(step.font.content))
+		local font_loader = font_loading({ harfbuzz = font_shaping_library, locale = "C", system_fonts = nil, files = { open = function() return font_content_file, nil end } })
+		local face, error_message = font_loader.load_face("the font")
+		if not face then error(error_message or "this isn't a font", 0) end
+		local text_line = text_layout.create_layout(step.text, { fonts = font_loader.create_font_list({ face }), size = step.size_px }).lines[1]
+		local bounds, rgba_image, shape_coverage_calculator = step.bounds, pixel_buffer.create_image(memory, step.bounds), shape_coverage.new(memory, step.bounds.width_px)
+		local coverage_row = memory.Doubles(max(1, bounds.width_px))
+		if not text_line then return rgba_image end
 		local red, green, blue = floor(step.color.red * 65535 + 0.5), floor(step.color.green * 65535 + 0.5), floor(step.color.blue * 65535 + 0.5)
-		for _, run in ipairs(line.glyph_runs) do
-			local scale, x = step.size_px / run.face.units, step.left_px + run.x - frame.left_px
+		for _, run in ipairs(text_line.glyph_runs) do
+			local scale, glyph_x = step.size_px / run.face.units_per_em, step.left_px + run.x - bounds.left_px
 			for _, glyph in ipairs(run.glyphs) do
-				local shift, contours = glyph.shift, run.face.font:outline(glyph.gid)
+				local glyph_offset, contours = glyph.drawing_offset, run.face.harfbuzz_font:get_outline(glyph.glyph_id)
 				if contours then
-					local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-					local left, base = x + (shift and shift.x or 0), step.baseline_px - frame.top_px + (shift and shift.y or 0)
+					local min_x, min_y, max_x, max_y = math.huge, math.huge, -math.huge, -math.huge
+					local origin_x, origin_y = glyph_x + (glyph_offset and glyph_offset.x or 0), step.baseline_px - bounds.top_px + (glyph_offset and glyph_offset.y or 0)
 					for _, contour in ipairs(contours) do
 						for _, point in ipairs(contour) do
-							x0, x1 = min(x0, left + point[1] * scale), max(x1, left + point[1] * scale)
-							y0, y1 = min(y0, base - point[2] * scale), max(y1, base - point[2] * scale)
+							min_x, max_x = min(min_x, origin_x + point[1] * scale), max(max_x, origin_x + point[1] * scale)
+							min_y, max_y = min(min_y, origin_y - point[2] * scale), max(max_y, origin_y - point[2] * scale)
 						end
 					end
-					x0, y0, x1, y1 = max(0, floor(x0)), max(0, floor(y0)), min(frame.width_px, math.ceil(x1)), min(frame.height_px, math.ceil(y1))
-					if x0 < x1 and y0 < y1 then
-						local source = cover:outline(contours, { a = scale, b = 0, c = 0, d = -scale, e = left, f = base }, x0, y0, x1, y1)
-						for y = y0, y1 - 1 do
-							local a, b, m0, m1, all = source:row(y, row, x0, x1)
-							for at = a, b - 1 do
-								local covered = at >= m0 and at < m1 and all or row:get(at)
-								local i = (y * frame.width_px + at) * 4
-								-- Letters that touch cover what neither has covered yet.
-								local opacity = 1 - (1 - out.values:get(i + 3) / 65535) * (1 - max(0, min(1, covered)) * step.color.opacity)
-								out.values:set(i, red)
-								out.values:set(i + 1, green)
-								out.values:set(i + 2, blue)
-								out.values:set(i + 3, floor(opacity * 65535 + 0.5))
+					min_x, min_y, max_x, max_y = max(0, floor(min_x)), max(0, floor(min_y)), min(bounds.width_px, math.ceil(max_x)), min(bounds.height_px, math.ceil(max_y))
+					if min_x < max_x and min_y < max_y then
+						local outline_coverage = shape_coverage_calculator:create_outline(contours, { a = scale, b = 0, c = 0, d = -scale, e = origin_x, f = origin_y }, min_x, min_y, max_x, max_y)
+						for y = min_y, max_y - 1 do
+							local covered_start, covered_end, full_start, full_end, full_coverage = outline_coverage:write_row(y, coverage_row, min_x, max_x)
+							for pixel_x = covered_start, covered_end - 1 do
+								local coverage = pixel_x >= full_start and pixel_x < full_end and full_coverage or coverage_row:get(pixel_x)
+								local value_index = (y * bounds.width_px + pixel_x) * 4
+								-- Where glyphs overlap, the opacities are combined, so nothing is covered twice.
+								local opacity = 1 - (1 - rgba_image.rgba_values:get(value_index + 3) / 65535) * (1 - max(0, min(1, coverage)) * step.color.opacity)
+								rgba_image.rgba_values:set(value_index, red)
+								rgba_image.rgba_values:set(value_index + 1, green)
+								rgba_image.rgba_values:set(value_index + 2, blue)
+								rgba_image.rgba_values:set(value_index + 3, floor(opacity * 65535 + 0.5))
 							end
 						end
 					end
 				end
-				x = x + glyph.adv
-				pause()
+				glyph_x = glyph_x + glyph.advance
+				yield()
 			end
 		end
-		return out
+		return rgba_image
 	end
 
-	local function why_not(step)
-		--: is(step, painting.Step)
+	local function find_unsupported_reason(step)
+		--: is(step, rendering.RenderingStep)
 		--: returns(Optional(String))
 		if step.discriminator == "SVG" then return "it can't draw SVG" end
-		if step.discriminator == "text" and not hb then return "it has nothing that knows fonts" end
+		if step.discriminator == "text" and not harfbuzz_library then return "it has nothing that knows fonts" end
 		return nil
 	end
 
-	local function calculate(step, pause)
-		--: is(step, painting.Step)
-		--: is(pause, Function({}, {}))
-		--: returns(Image)
-		if step.discriminator == "blurred" then return blurred(step, pause)
-		elseif step.discriminator == "resized" then return resized(step, pause)
-		elseif step.discriminator == "moved" then return moved(step, pause)
-		elseif step.discriminator == "calculated" then return calculated(step, pause)
-		elseif step.discriminator == "mixed" then return mixed(step, pause)
-		elseif step.discriminator == "laid" then return laid(step, pause)
-		elseif step.discriminator == "noise" then return noise(step, pause)
+	local function carry_out_step(step, yield)
+		--: is(step, rendering.RenderingStep)
+		--: is(yield, Function({}, {}))
+		--: returns(RgbaImage)
+		if step.discriminator == "blurred" then return blur(step, yield)
+		elseif step.discriminator == "resized" then return resize(step, yield)
+		elseif step.discriminator == "transformed" then return transform(step, yield)
+		elseif step.discriminator == "calculated" then return calculate_pixels(step, yield)
+		elseif step.discriminator == "mixed" then return mix(step, yield)
+		elseif step.discriminator == "overlaid" then return overlay(step, yield)
+		elseif step.discriminator == "noise" then return create_noise(step, yield)
 		elseif step.discriminator == "text" then
-			local letters = hb
-			if letters then return written(step, letters, pause) end
+			local font_shaping_library = harfbuzz_library
+			if font_shaping_library then return draw_text(step, font_shaping_library, yield) end
 			error("it has nothing that knows fonts", 0)
 		else error("it can't draw SVG", 0) end
 	end
 
-	return { name = "our own", most_off = 1 / 65535, why_not = why_not, paint = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
+	return { name = "our own", max_error = 1 / 65535, find_unsupported_reason = find_unsupported_reason, render_step = function(step, callback) return sliced_computation.run_in_slices(event_loop, function(yield) return carry_out_step(step, yield) end, callback) end }
 end

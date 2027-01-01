@@ -6,7 +6,7 @@
 -- through: over other programs and the background. Beside another program's window it also shows what that hides of ours. This program's popups stay as they are, and get the pointer themselves. The windows leave out what lies under it, since most of them aren't opaque, and it would be seen twice.
 --
 -- When the desktop doesn't answer, or not as expected, it goes on inside of one window, and stays with that until the program ends.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local in_window = require("lens.window_lens")
 local keeping = require("ui.persistent_state")
@@ -23,7 +23,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Screen = standings.DesktopScreen
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
---: Options = { windows = shows.Windows, get_desktop_window_service = Function({}, { Optional(standings.DesktopWindowService) }), person = elements.Person, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), get_lens_options = Function({}, { lenses.LensOptions }) }
+--: Options = { windows = shows.Windows, get_desktop_window_service = Function({}, { Optional(standings.DesktopWindowService) }), person = elements.UserPreferences, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), get_lens_options = Function({}, { lenses.LensOptions }) }
 -- Its window on one screen. x, y: where the top left of that is. at_x, at_y: of the lens's box, as it was drawn last. dirty: what of the lens is to be drawn again. count: of the lens, as it was drawn last. taken: where it gets the pointer, as text
 --: Pane = { screen = Screen, opened = Optional(shows.WindowContentHandle), inside = Optional(shows.WindowContext), x = Number, y = Number, at_x = Number, at_y = Number, dirty = List(standings.DesktopWindow), count = Number, taken = String, is_stale = Boolean }
 -- What a window leaves out: a circle around x, y in it, as it's to be and as it was drawn last. is_in: whether that reaches into it. stand: nil: it isn't visible
@@ -70,7 +70,7 @@ local function without_hole(list, box)
 	--: is(list, display.DisplayList); is(box, Stand)
 	--: returns(display.DisplayList)
 	local new = display.new()
-	new:group(list, { clip_shape = { x = -FAR, y = -FAR, w = 2 * FAR, h = 2 * FAR, hole = { x = box.x, y = box.y, w = box.w, h = box.h } } })
+	new:group(list, { clip_shape = { x = -FAR, y = -FAR, width = 2 * FAR, height = 2 * FAR, hole = { x = box.x, y = box.y, width = box.w, height = box.h } } })
 	return new
 end
 
@@ -91,7 +91,7 @@ end
 
 local function empty()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} }
 end
 
 -- closed(): it's gone. failed(why, inside): it can't go on, and is gone; inside: the window that it was over, if there is one. -> close
@@ -131,7 +131,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		mine = {}
 		local count = 0
 		for _, inside in ipairs(o.windows:list_window_contexts()) do
-			local tag = inside.win.tag
+			local tag = inside.window.tag
 			if not is_pane(inside) then count = count + 1 end
 			if tag then mine[tag] = inside end
 		end
@@ -155,7 +155,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local inside = mine_of(stand)
 			local boxes = {} --: is(boxes, List(Stand))
 			if inside then
-				for _, one in ipairs(desktop.has_popups_above_pinned_windows and {} or inside.win:list_visible_popups()) do
+				for _, one in ipairs(desktop.has_popups_above_pinned_windows and {} or inside.window:list_visible_popups()) do
 					local box = { tag = nil, x = stand.x + one.box.x, y = stand.y + one.box.y, w = one.box.w, h = one.box.h } --: is(box, Stand)
 					if is_reached(box) then
 						local before = above[#over + 1]
@@ -217,8 +217,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local all = display.new()
 		for _, stand in ipairs(standing.windows) do
 			local inside = mine_of(stand)
-			local list = inside and inside.list()
-			if list then all:group(list, { translation_xy = { stand.x, stand.y }, clip_rect = { x = 0, y = 0, w = stand.w, h = stand.h } }) end
+			local list = inside and inside.get_display_list()
+			if list then all:group(list, { translation_x = stand.x, translation_y = stand.y, clip_rect = { x = 0, y = 0, width = stand.w, height = stand.h } }) end
 		end
 		shown = all
 		return all
@@ -246,12 +246,12 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function hole_in(inside, hole)
 		--: is(inside, shows.WindowContext); is(hole, Hole)
-		--: returns(shows.Overlay)
+		--: returns(shows.WindowOverlay)
 		local r = lens:covers()
 		local function around(x, y)
 			--: is(x, Number); is(y, Number)
-			--: returns(regions.Rect)
-			local s, win = inside.win.scale, inside.win
+			--: returns(regions.PixelBounds)
+			local s, win = inside.window.scale, inside.window
 			return { max(0, floor((x - r) * s) - 1), max(0, floor((y - r) * s) - 1), min(win.w, ceil((x + r) * s) + 1), min(win.h, ceil((y + r) * s) + 1) }
 		end
 		local overlay = { uses_pointer = false, on_unhandled_key = function(e)
@@ -259,16 +259,16 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			if e.key ~= "escape" then return false end
 			close()
 			return true
-		end, cursor = function(wanted) return wanted end, event = function(e)
+		end, choose_cursor_shape = function(wanted) return wanted end, filter_event = function(e)
 			--: is(e, windows.WindowEvent)
 			-- In a window that it isn't over, only when nothing there has a use for the key.
-			if not hole.is_in or e.discriminator ~= "key" or not lenses.is_closed_by(e, inside.win) then return e end
+			if not hole.is_in or e.discriminator ~= "key" or not lenses.is_closed_by(e, inside.window) then return e end
 			close()
 			return nil
-		end, is_stale = function() return hole.x ~= hole.drawn_x or hole.y ~= hole.drawn_y end,
-			wrap = function(list, changed)
-				--: is(list, display.DisplayList); is(changed, List(regions.Rect))
-				local s, all, was_x = inside.win.scale, {}, hole.drawn_x --: is(all, List(regions.Rect))
+		end, is_redraw_needed = function() return hole.x ~= hole.drawn_x or hole.y ~= hole.drawn_y end,
+			draw_over = function(list, changed)
+				--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
+				local s, all, was_x = inside.window.scale, {}, hole.drawn_x --: is(all, List(regions.PixelBounds))
 				for _, one in ipairs(changed) do all[#all + 1] = one end
 				if list ~= hole.list then
 					hole.list, shown = list, nil
@@ -283,14 +283,14 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 					all[#all + 1] = around(hole.x, hole.y)
 				end
 				hole.drawn_x, hole.drawn_y = hole.x, hole.y
-				local seen = {} --: is(seen, List(regions.Rect))
+				local seen = {} --: is(seen, List(regions.PixelBounds))
 				for _, one in ipairs(all) do if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then seen[#seen + 1] = one end end
 				if not hole.is_in then return list, seen end
 				local out = display.new()
-				out:group(list, { clip_shape = { x = 0, y = 0, w = inside.win.w / s, h = inside.win.h / s, hole = { x = hole.x - r, y = hole.y - r, w = 2 * r, h = 2 * r, corner_radius = r } } })
+				out:group(list, { clip_shape = { x = 0, y = 0, width = inside.window.w / s, height = inside.window.h / s, hole = { x = hole.x - r, y = hole.y - r, width = 2 * r, height = 2 * r, corner_radius = r } } })
 				return out, seen
 			end }
-		--: is(overlay, shows.Overlay)
+		--: is(overlay, shows.WindowOverlay)
 		return overlay
 	end
 
@@ -377,11 +377,11 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function draw(pane, win)
 		--: is(pane, Pane); is(win, windows.Window)
-		--: returns(display.DisplayList, List(regions.Rect))
-		local screen, changed = pane.screen, {} --: is(changed, List(regions.Rect))
+		--: returns(display.DisplayList, List(regions.PixelBounds))
+		local screen, changed = pane.screen, {} --: is(changed, List(regions.PixelBounds))
 		-- What is at the center says how large it is.
 		local under, stand = window_at(lens.x, lens.y)
-		lens:say(under and stand and under.scale_at((lens.x - stand.x) * under.win.scale, (lens.y - stand.y) * under.win.scale))
+		lens:say(under and stand and under.get_pixels_per_unit_at((lens.x - stand.x) * under.window.scale, (lens.y - stand.y) * under.window.scale))
 		local x, y = begins(screen)
 		local at_x, at_y = corner()
 		if x ~= pane.x or y ~= pane.y then changed = { { 0, 0, win.w, win.h } }
@@ -390,7 +390,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local function add(from_x, from_y)
 				--: is(from_x, Number); is(from_y, Number)
 				--: returns()
-				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.Rect)
+				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.PixelBounds)
 				if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then changed[#changed + 1] = one end
 			end
 			add(pane.at_x, pane.at_y)
@@ -414,13 +414,13 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		for _, box in ipairs(clear) do all = without_hole(all, box) end
 		if #above > 0 then
 			local popups_in = display.new()
-			for _, popup in ipairs(above) do popups_in:group(popup.list, { translation_xy = { popup.x, popup.y } }) end
+			for _, popup in ipairs(above) do popups_in:group(popup.list, { translation_x = popup.x, translation_y = popup.y }) end
 			lens:cut_to(all, popups_in)
 		end
 		lens:draw_frame(all)
 		local out = display.new()
 		-- Some desktops show it beyond its screen, where the window on the next one is as well.
-		out:group(all, { translation_xy = { -x, -y }, clip_rect = { x = screen.x, y = screen.y, w = screen.w, h = screen.h } })
+		out:group(all, { translation_x = -x, translation_y = -y, clip_rect = { x = screen.x, y = screen.y, width = screen.w, height = screen.h } })
 		return out, changed
 	end
 
@@ -445,7 +445,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		--: returns(Number, Number)
 		local u, v = lens:content_at(at_x, at_y)
 		for _, stand in ipairs(standing.windows) do
-			if stand.tag == to.tag then return (u - stand.x) * to.inside.win.scale, (v - stand.y) * to.inside.win.scale end
+			if stand.tag == to.tag then return (u - stand.x) * to.inside.window.scale, (v - stand.y) * to.inside.window.scale end
 		end
 		return 0, 0
 	end
@@ -556,7 +556,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			if to then
 				local x, y = place_in(to)
 				-- By how the pointer's device counts, which is in the pixels of this window.
-				local by = to.inside.win.scale / win.scale
+				local by = to.inside.window.scale / win.scale
 				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time_ms = e.time_ms, popup = nil })
 			elseif lens:part_at(at_x, at_y) ~= "inside" then
 				lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED))
@@ -610,22 +610,22 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local where = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
 			width = w, height = h, reserved_space_mode = { discriminator = "ignores" }, screen = screen.name, keyboard_focus_mode = "never" }
 		--: is(where, places.PinnedWindow)
-		local opened, why = o.windows:open({ title = kind.label, person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return w, h end, min_w = 1, min_h = 1, frame = function(root) return root end,
-			paused = function() end, log = o.log, root = empty, on_closed = function()
+		local opened, why = o.windows:open_window({ title = kind.label, user_preferences = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return w, h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
+			on_focus_lost = function() end, log = o.log, create_root_element = empty, on_closed = function()
 				panes[screen.name] = nil
 				if not next(panes) then close() end
 			end, create_extension = function(inside)
 				--: is(inside, shows.WindowContext)
-				local win = inside.win
+				local win = inside.window
 				pane.inside = inside
-				local overlay = { uses_pointer = true, cursor = function(wanted)
+				local overlay = { uses_pointer = true, choose_cursor_shape = function(wanted)
 					local to = target
-					return cursor or to and to.inside.wanted_cursor() or wanted
-				end, on_unhandled_key = function() return false end, event = function(e) return event(pane, win, e) end, wrap = function() return draw(pane, win) end, is_stale = function() return pane.is_stale end }
-				--: is(overlay, shows.Overlay)
+					return cursor or to and to.inside.get_cursor_shape() or wanted
+				end, on_unhandled_key = function() return false end, filter_event = function(e) return event(pane, win, e) end, draw_over = function() return draw(pane, win) end, is_redraw_needed = function() return pane.is_stale end }
+				--: is(overlay, shows.WindowOverlay)
 				inside.set_overlay(overlay)
-				return { event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() if on_show then on_show() end end, is_drawn = function() return true end, next_ms = function() return max(0, look_at - o.now_ms()) end,
-					close = function() end, field = function() return nil, 0, 0, nil end }
+				return { handle_event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() if on_show then on_show() end end, is_drawn = function() return true end, get_ms_until_next_event = function() return max(0, look_at - o.now_ms()) end,
+					close = function() end, get_focused_text_field = function() return nil, 0, 0, nil end }
 			end }, where)
 		pane.opened = opened
 		if not opened then fail(why or "the lens has no window") end
@@ -672,7 +672,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		look_at_holes()
 		-- Its content changed the pointer.
 		local to = target
-		if to and not cursor then for _, pane in pairs(panes) do if pane.inside then pane.inside.cursor(to.inside.wanted_cursor()) end end end
+		if to and not cursor then for _, pane in pairs(panes) do if pane.inside then pane.inside.set_cursor_shape(to.inside.get_cursor_shape()) end end end
 		local asked = asked_at
 		if asked and o.now_ms() - asked >= ANSWER_MS then return fail("the desktop doesn't answer") end
 		if not asked and o.now_ms() >= look_at then
@@ -713,9 +713,9 @@ return function(o, kind)
 	local tool = { id = kind.id, run = function(inside)
 		local old = close
 		if old then return old() end
-		local desktop, tag = o.get_desktop_window_service(), inside.win.tag
+		local desktop, tag = o.get_desktop_window_service(), inside.window.tag
 		if is_asked then return end
-		if is_inside or not desktop or not tag or o.windows:problem_with(PINNED) then return inner.run(inside) end
+		if is_inside or not desktop or not tag or o.windows:find_window_role_error(PINNED) then return inner.run(inside) end
 		is_asked = true
 		o.schedule(function()
 			if not is_asked then return end

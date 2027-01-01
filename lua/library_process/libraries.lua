@@ -38,7 +38,7 @@ local values = require("library_process.protocol")
 --   semaphores: those of System V, which all programs of the person share, as JACK needs them
 --   may_be_open: also where the kernel can't limit files. For systems without Landlock, and never for files of strangers
 --: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, semaphores = Boolean, environment = Map(String, String), may_be_open = Boolean }
--- how: "gir" with a typelib, "headers" with C's headers, "archives" for libarchive (lua/library_process/archives.lua), or "alsa" (audio_io.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
+-- how: "gir" with a typelib, "headers" with C's headers, "archives" for libarchive (lua/library_process/archives.lua), or "alsa" (audio_io.alsa_process). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
 --   are, or headers. library: a file by which the right C library is found, or "" for the usual. more: what only one of them needs
 --: LibraryDescription = { adapter_name = String, name = String, version = String, path = String, directories = List(String), library = String, permissions = May, adapter_options = Map(String, List(String)) }
 --: Trouble = { discriminator = String, text = String, domain = String, code = Number }

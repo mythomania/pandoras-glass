@@ -16,7 +16,7 @@ local PAGES = "lua/annotated_lua/javascript/tests/page"
 local MADE = "annotated_lua/javascript/tests/page"
 -- What runs in the page.
 local FILES = {}
-for name in ("arrange bar behaviors choice elements list markup menu person place select timer type_ahead"):gmatch("%S+") do FILES[#FILES + 1] = "lua/ui/" .. name .. ".lua" end
+for name in ("bar behaviors choice elements layout_functions list markup menu scroll_position select timer type_ahead user_preferences"):gmatch("%S+") do FILES[#FILES + 1] = "lua/ui/" .. name .. ".lua" end
 for name in ("arranged basics marked numbers steps"):gmatch("%S+") do FILES[#FILES + 1] = PAGES .. "/" .. name .. ".lua" end
 -- Module of page/ here, first and last seed, steps for each.
 local PROGRAMS = { { "basics", "1", "100", "300" }, { "steps", "1", "200", "500" }, { "arranged", "1", "50", "1000" }, { "marked", "1", "200", "1" }, { "numbers", "1", "60", "100" } }

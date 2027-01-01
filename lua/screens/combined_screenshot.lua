@@ -1,52 +1,67 @@
--- One picture of several that were taken of screens (screens.capturing), each where its screen is.
---
---   joined(memory, parts) -> image, is_resampled; or nil if there is no part. image: premultiplied 0xAARRGGBB, transparent where no screen is
---     One part is returned as it is. Several are drawn at the scale of the densest screen among them, so that one's pixels stay as they are; a screen with another scale is resampled (the nearest pixel), and
---     is_resampled says so. Parts without a place are put side by side, from left to right.
-local capturing = require("screens.capturing")
+-- Combines the images of several screens (screens.screen_capture) into one, as the screens are arranged.
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
+local screen_capture = require("screens.screen_capture")
 
 local floor, max, min = math.floor, math.max, math.min
 
-return function(memory, parts)
-	--: is(memory, memories.Memory); is(parts, List(capturing.ScreenImage))
-	local first = parts[1]
-	if not first then return nil, false end
-	if #parts == 1 then return first.picture, false end
-	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.ScreenRectangle }))
-	for _, one in ipairs(parts) do if not one.logical_rectangle then beside = beside + 1 end end
-	local next_x = 0
-	for _, one in ipairs(parts) do
-		-- If the system says of some where they are and of others not, nothing is known about how they lie to each other.
-		local place = beside == 0 and one.logical_rectangle or { x = next_x, y = 0, w = one.picture.w, h = one.picture.h } --: is(place, capturing.ScreenRectangle)
-		next_x = next_x + one.picture.w
-		if place.w > 0 and place.h > 0 then placed[#placed + 1] = { picture = one.picture, place = place } end
+local M = {}
+
+--: PlacedScreenImage = { captured_image = pixel_images.PixelImage, rectangle = screen_capture.ScreenRectangle }
+
+-- Returns the combined image, which is transparent where no screen is, and whether a screen was resampled. The scale is that of the densest
+-- screen, so that its pixels stay as they are. Screens with another scale are resampled by taking the nearest pixel.
+-- If the position of any screen is unknown, they are put side by side. nil: there are no images.
+function M.combine_screen_images(memory, screen_images)
+	--: is(memory, memories.Memory); is(screen_images, List(screen_capture.ScreenImage))
+	--: returns(Optional(pixel_images.PixelImage), Boolean)
+	local first_image = screen_images[1]
+	if not first_image then return nil, false end
+	if #screen_images == 1 then return first_image.image, false end
+	local has_all_positions = true
+	for _, screen_image in ipairs(screen_images) do has_all_positions = has_all_positions and screen_image.logical_rectangle ~= nil end
+	local placed_images, next_x = {}, 0 --: is(placed_images, List(PlacedScreenImage))
+	for _, screen_image in ipairs(screen_images) do
+		local image = screen_image.image
+		local rectangle = has_all_positions and screen_image.logical_rectangle
+			or { x = next_x, y = 0, width = image.width, height = image.height }
+		--: is(rectangle, screen_capture.ScreenRectangle)
+		next_x = next_x + image.width
+		if rectangle.width > 0 and rectangle.height > 0 then
+			placed_images[#placed_images + 1] = { captured_image = image, rectangle = rectangle }
+		end
 	end
-	if #placed == 0 then return first.picture, false end
+	if #placed_images == 0 then return first_image.image, false end
 	local scale, left, top, right, bottom = 0, math.huge, math.huge, -math.huge, -math.huge
-	for _, one in ipairs(placed) do
-		local place = one.place
-		scale = max(scale, one.picture.w / place.w)
-		left, top, right, bottom = min(left, place.x), min(top, place.y), max(right, place.x + place.w), max(bottom, place.y + place.h)
+	for _, placed_image in ipairs(placed_images) do
+		local rectangle = placed_image.rectangle
+		scale = max(scale, placed_image.captured_image.width / rectangle.width)
+		left, top = min(left, rectangle.x), min(top, rectangle.y)
+		right, bottom = max(right, rectangle.x + rectangle.width), max(bottom, rectangle.y + rectangle.height)
 	end
-	local w, h = max(1, floor((right - left) * scale + 0.5)), max(1, floor((bottom - top) * scale + 0.5))
-	local px, is_resampled = memory.UInt32s(w * h), false
-	px:fill(0, w * h, 0)
-	for _, one in ipairs(placed) do
-		local from, place = one.picture, one.place
-		local x0, y0 = floor((place.x - left) * scale + 0.5), floor((place.y - top) * scale + 0.5)
-		local to_w, to_h = min(w - x0, floor(place.w * scale + 0.5)), min(h - y0, floor(place.h * scale + 0.5))
-		if to_w == from.w and to_h == from.h then
-			for y = 0, to_h - 1 do px:copy((y0 + y) * w + x0, from.px, y * from.w, to_w) end
+	local width, height = max(1, floor((right - left) * scale + 0.5)), max(1, floor((bottom - top) * scale + 0.5))
+	local pixels, is_resampled = memory.UInt32s(width * height), false
+	pixels:fill(0, width * height, 0)
+	for _, placed_image in ipairs(placed_images) do
+		local source, rectangle = placed_image.captured_image, placed_image.rectangle
+		local x0, y0 = floor((rectangle.x - left) * scale + 0.5), floor((rectangle.y - top) * scale + 0.5)
+		local scaled_width = min(width - x0, floor(rectangle.width * scale + 0.5))
+		local scaled_height = min(height - y0, floor(rectangle.height * scale + 0.5))
+		if scaled_width == source.width and scaled_height == source.height then
+			for y = 0, scaled_height - 1 do pixels:copy((y0 + y) * width + x0, source.pixels, y * source.width, scaled_width) end
 		else
 			is_resampled = true
-			for y = 0, to_h - 1 do
-				local row, to = min(from.h - 1, floor((y + 0.5) * from.h / to_h)) * from.w, (y0 + y) * w + x0
-				for x = 0, to_w - 1 do px:set(to + x, from.px:get(row + min(from.w - 1, floor((x + 0.5) * from.w / to_w)))) end
+			for y = 0, scaled_height - 1 do
+				local source_offset = min(source.height - 1, floor((y + 0.5) * source.height / scaled_height)) * source.width
+				local target_offset = (y0 + y) * width + x0
+				for x = 0, scaled_width - 1 do
+					local source_x = min(source.width - 1, floor((x + 0.5) * source.width / scaled_width))
+					pixels:set(target_offset + x, source.pixels:get(source_offset + source_x))
+				end
 			end
 		end
 	end
-	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
-	return image, is_resampled
+	return { pixels = pixels, width = width, height = height }, is_resampled
 end
+
+return M

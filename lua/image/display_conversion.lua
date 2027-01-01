@@ -1,136 +1,148 @@
--- The last steps from a picture as it's stored to one that can be drawn: smaller, its colors for the screen, times its alpha, and turned.
--- Here and not where it's decoded, since Lua is slow there. A picture can be large, so all of it goes on for a while and then again.
---
---   finish(from, alpha, count, change, to, at, right, is_stored): from: count pixels in a row (as bind.memory's UInt32s, 0xAARRGGBB, not
---     premultiplied). They go to `to`, premultiplied, the first one to at and each next one `right` further. alpha: their alpha
---     from another picture, or nil. change: of image.colors, or nil. is_stored (optional): not premultiplied and no color changed
---   is_mixed(from, count): whether one of these pixels is neither opaque nor fully transparent
---   reducer(memory, w, h, to_w, to_h) -> Reducer, which makes a picture smaller. Each new pixel is the mean of the old ones
---     that it covers, by how much, and by how opaque they are. So what is transparent gives its neighbors no color:
---     row(from, alpha): the next row; px: the new picture, not premultiplied, there after the last one
+-- Converts stored pixels into pixels that can be drawn: reduces their size, converts their colors, premultiplies them and applies the
+-- orientation. Runs here and not in the decoder's sandbox because Lua is slow there. An image can be large, so callers do this a few rows
+-- at a time.
 local colors = require("image.colors")
 local memories = require("bind.memory")
 
 local floor, min = math.floor, math.min
 
 
-local function finish(from, alpha, count, change, to, at, right, is_stored)
-	--: is(is_stored, Optional(Boolean))
-	--: is(from, memories.UInt32s)
+-- write_displayed_row(source, alpha, count, color_conversion, destination, offset, destination_step): Converts `count` stored pixels to
+-- premultiplied sRGB, and writes them to destination[offset], destination[offset + destination_step] and so on.
+--   source: 0xAARRGGBB, not premultiplied. alpha: The alpha if it's stored separately, or nil. color_conversion: nil if the colors are
+--   already sRGB.
+local function write_displayed_row(source, alpha, count, color_conversion, destination, offset, destination_step)
+	--: is(source, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
 	--: is(count, Number)
-	--: is(change, Optional(colors.Change))
-	--: is(to, memories.UInt32s)
-	--: is(at, Number)
-	--: is(right, Number)
+	--: is(color_conversion, Optional(colors.ColorConversion))
+	--: is(destination, memories.UInt32s)
+	--: is(offset, Number)
+	--: is(destination_step, Number)
 	--: returns()
 	for i = 0, count - 1 do
-		local v = from:get(i)
-		local a = alpha and alpha:get(i) or floor(v / 2 ^ 24)
-		if is_stored then
-			if alpha then v = v % 2 ^ 24 + a * 2 ^ 24 end
-		elseif a == 255 and not alpha then
-			if change then v = 255 * 2 ^ 24 + colors.srgb_from_profile_rgb(change, v % 2 ^ 24) end
+		local color = source:get(i)
+		local a = alpha and alpha:get(i) or floor(color / 2 ^ 24)
+		if a == 255 and not alpha then
+			if color_conversion then color = 255 * 2 ^ 24 + colors.srgb_from_profile_rgb(color_conversion, color % 2 ^ 24) end
 		else
-			local r, g, b = floor(v / 65536) % 256, floor(v / 256) % 256, v % 256
-			if change then r, g, b = colors.apply(change, r, g, b) end
+			local r, g, b = floor(color / 65536) % 256, floor(color / 256) % 256, color % 256
+			if color_conversion then r, g, b = colors.convert_channels(color_conversion, r, g, b) end
 			if a < 255 then r, g, b = floor(r * a / 255 + 0.5), floor(g * a / 255 + 0.5), floor(b * a / 255 + 0.5) end
-			v = a * 2 ^ 24 + r * 65536 + g * 256 + b
+			color = a * 2 ^ 24 + r * 65536 + g * 256 + b
 		end
-		to:set(at + i * right, v)
+		destination:set(offset + i * destination_step, color)
 	end
 end
 
-local function is_mixed(from, count)
-	--: is(from, memories.UInt32s); is(count, Number)
+-- write_stored_row(source, alpha, count, destination, offset, destination_step): Writes the pixels in the same way without converting the
+-- colors.
+local function write_stored_row(source, alpha, count, destination, offset, destination_step)
+	--: is(source, memories.UInt32s); is(alpha, Optional(memories.Bytes)); is(count, Number); is(destination, memories.UInt32s); is(offset, Number); is(destination_step, Number)
+	--: returns()
+	for i = 0, count - 1 do
+		local color = source:get(i)
+		if alpha then color = color % 2 ^ 24 + alpha:get(i) * 2 ^ 24 end
+		destination:set(offset + i * destination_step, color)
+	end
+end
+
+-- has_partial_transparency(source, count): Returns whether one of the pixels is neither opaque nor fully transparent.
+local function has_partial_transparency(source, count)
+	--: is(source, memories.UInt32s); is(count, Number)
 	--: returns(Boolean)
 	for i = 0, count - 1 do
-		local v = from:get(i)
-		if v >= 2 ^ 24 and v < 255 * 2 ^ 24 then return true end
+		local color = source:get(i)
+		if color >= 2 ^ 24 and color < 255 * 2 ^ 24 then return true end
 	end
 	return false
 end
 
-local Reducer = {}
-Reducer.__index = Reducer
+local ImageReducer = {}
+ImageReducer.__index = ImageReducer
 
--- The row that is complete, and an empty one.
-local function put(self)
-	--: is(self, Reducer)
+-- Stores the completed output row and clears the sums.
+local function finish_output_row(self)
+	--: is(self, ImageReducer)
 	--: returns()
-	local sums, px, to_w = self.sums, self.px, self.to_w
-	local area, first = self.w / to_w * self.h / self.to_h, self.to_y * to_w
-	for x = 0, to_w - 1 do
-		local a = sums:get(x * 4)
+	local pixel_sums, px, output_width = self.pixel_sums, self.output_pixels, self.output_width
+	local source_pixels_per_output_pixel, first_offset = self.source_width / output_width * self.source_height / self.output_height, self.next_output_row * output_width
+	for x = 0, output_width - 1 do
+		local a = pixel_sums:get(x * 4)
 		if a > 0 then
-			-- The sums of the colors are times the alpha.
-			local r, g, b = floor(sums:get(x * 4 + 1) / a + 0.5), floor(sums:get(x * 4 + 2) / a + 0.5), floor(sums:get(x * 4 + 3) / a + 0.5)
-			px:set(first + x, min(255, floor(a / area + 0.5)) * 2 ^ 24 + min(255, r) * 65536 + min(255, g) * 256 + min(255, b))
+			-- The color sums are multiplied by the alpha.
+			local r, g, b = floor(pixel_sums:get(x * 4 + 1) / a + 0.5), floor(pixel_sums:get(x * 4 + 2) / a + 0.5), floor(pixel_sums:get(x * 4 + 3) / a + 0.5)
+			px:set(first_offset + x, min(255, floor(a / source_pixels_per_output_pixel + 0.5)) * 2 ^ 24 + min(255, r) * 65536 + min(255, g) * 256 + min(255, b))
 		end
 	end
-	for i = 0, to_w * 4 - 1 do sums:set(i, 0) end
-	self.to_y = self.to_y + 1
+	for i = 0, output_width * 4 - 1 do pixel_sums:set(i, 0) end
+	self.next_output_row = self.next_output_row + 1
 end
 
--- Adds a row of pixels to the new row, by that share of its height.
-local function add(self, from, alpha, share)
-	--: is(self, Reducer)
-	--: is(from, memories.UInt32s)
+-- Adds a source row to the current output row. row_share: The part of the source row that is in the output row.
+local function add_weighted_row(self, source_row, alpha, row_share)
+	--: is(self, ImageReducer)
+	--: is(source_row, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
-	--: is(share, Number)
+	--: is(row_share, Number)
 	--: returns()
-	local sums, by, to_w = self.sums, self.to_w / self.w, self.to_w
-	for x = 0, self.w - 1 do
-		local v = from:get(x)
-		local a = alpha and alpha:get(x) or floor(v / 2 ^ 24)
+	local pixel_sums, horizontal_scale, output_width = self.pixel_sums, self.output_width / self.source_width, self.output_width
+	for x = 0, self.source_width - 1 do
+		local color = source_row:get(x)
+		local a = alpha and alpha:get(x) or floor(color / 2 ^ 24)
 		if a > 0 then
-			local r, g, b = floor(v / 65536) % 256, floor(v / 256) % 256, v % 256
-			local left, right = x * by, (x + 1) * by
+			local r, g, b = floor(color / 65536) % 256, floor(color / 256) % 256, color % 256
+			local left, right = x * horizontal_scale, (x + 1) * horizontal_scale
 			local column = floor(left)
-			-- At most two new pixels, as they're at least as wide.
-			local over = right - column - 1
-			if over < 1e-9 or column + 1 >= to_w then over = 0 end
-			local weight = a * share * (right - left - over) / by
+			-- A source pixel overlaps at most two output pixels, because these are at least as wide.
+			local next_column_share = right - column - 1
+			if next_column_share < 1e-9 or column + 1 >= output_width then next_column_share = 0 end
+			local weight = a * row_share * (right - left - next_column_share) / horizontal_scale
 			local i = column * 4
-			sums:set(i, sums:get(i) + weight) sums:set(i + 1, sums:get(i + 1) + weight * r)
-			sums:set(i + 2, sums:get(i + 2) + weight * g) sums:set(i + 3, sums:get(i + 3) + weight * b)
-			if over > 0 then
-				weight, i = a * share * over / by, i + 4
-				sums:set(i, sums:get(i) + weight) sums:set(i + 1, sums:get(i + 1) + weight * r)
-				sums:set(i + 2, sums:get(i + 2) + weight * g) sums:set(i + 3, sums:get(i + 3) + weight * b)
+			pixel_sums:set(i, pixel_sums:get(i) + weight) pixel_sums:set(i + 1, pixel_sums:get(i + 1) + weight * r)
+			pixel_sums:set(i + 2, pixel_sums:get(i + 2) + weight * g) pixel_sums:set(i + 3, pixel_sums:get(i + 3) + weight * b)
+			if next_column_share > 0 then
+				weight, i = a * row_share * next_column_share / horizontal_scale, i + 4
+				pixel_sums:set(i, pixel_sums:get(i) + weight) pixel_sums:set(i + 1, pixel_sums:get(i + 1) + weight * r)
+				pixel_sums:set(i + 2, pixel_sums:get(i + 2) + weight * g) pixel_sums:set(i + 3, pixel_sums:get(i + 3) + weight * b)
 			end
 		end
 	end
 end
 
-function Reducer:row(from, alpha)
-	--: is(from, memories.UInt32s)
+-- add_row(source_row, alpha): Adds the next row of the source. alpha: The alpha of its pixels if it's stored separately, or nil.
+-- After the last row, output_pixels has the reduced image, not premultiplied.
+function ImageReducer:add_row(source_row, alpha)
+	--: is(source_row, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
 	--: returns()
-	local top, bottom = self.y * self.to_h / self.h, (self.y + 1) * self.to_h / self.h
-	self.y = self.y + 1
-	local over = bottom - self.to_y - 1
-	if self.y == self.h then over = 0 end
-	local by = self.to_h / self.h
-	if over > -1e-9 then
-		if over < 1e-9 then over = 0 end
-		add(self, from, alpha, (bottom - top - over) / by)
-		put(self)
-		if over > 0 then add(self, from, alpha, over / by) end
+	local top, bottom = self.next_source_row * self.output_height / self.source_height, (self.next_source_row + 1) * self.output_height / self.source_height
+	self.next_source_row = self.next_source_row + 1
+	local next_row_share = bottom - self.next_output_row - 1
+	if self.next_source_row == self.source_height then next_row_share = 0 end
+	local vertical_scale = self.output_height / self.source_height
+	if next_row_share > -1e-9 then
+		if next_row_share < 1e-9 then next_row_share = 0 end
+		add_weighted_row(self, source_row, alpha, (bottom - top - next_row_share) / vertical_scale)
+		finish_output_row(self)
+		if next_row_share > 0 then add_weighted_row(self, source_row, alpha, next_row_share / vertical_scale) end
 	else
-		add(self, from, alpha, 1)
+		add_weighted_row(self, source_row, alpha, 1)
 	end
 end
 
-local function reducer(memory, w, h, to_w, to_h)
+-- create_image_reducer(memory, source_width, source_height, output_width, output_height): Returns an ImageReducer. Each output pixel is the
+-- mean of the source pixels that it covers, weighted by the covered area and by opacity. Transparent pixels don't affect the color of their
+-- neighbors.
+local function create_image_reducer(memory, source_width, source_height, output_width, output_height)
 	--: is(memory, memories.Memory)
-	--: is(w, Number)
-	--: is(h, Number)
-	--: is(to_w, Number)
-	--: is(to_h, Number)
-	--: returns(Reducer)
-	-- sums: of the new row to_y: for each pixel the alpha, and red, green and blue times it. y: which row comes next.
-	return setmetatable({ w = w, h = h, to_w = to_w, to_h = to_h, y = 0, to_y = 0, sums = memory.Doubles(to_w * 4), px = memory.UInt32s(to_w * to_h) }, Reducer)
+	--: is(source_width, Number)
+	--: is(source_height, Number)
+	--: is(output_width, Number)
+	--: is(output_height, Number)
+	--: returns(ImageReducer)
+	-- pixel_sums: For each pixel of the current output row, the sums of alpha, and of red, green and blue multiplied by alpha.
+	return setmetatable({ source_width = source_width, source_height = source_height, output_width = output_width, output_height = output_height, next_source_row = 0, next_output_row = 0, pixel_sums = memory.Doubles(output_width * 4), output_pixels = memory.UInt32s(output_width * output_height) }, ImageReducer)
 end
 
-return { finish = finish, is_mixed = is_mixed, reducer = reducer }
+return { write_displayed_row = write_displayed_row, write_stored_row = write_stored_row, has_partial_transparency = has_partial_transparency, create_image_reducer = create_image_reducer }

@@ -8,9 +8,9 @@
 --   pane.shown: the list that it showed last, or nil
 --   pane:close()
 local bit = require("bit")
-local frame = require("draw.frame")
+local partial_redraw = require("draw.partial_redraw")
 local images = require("text.glyphs")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local desks = require("windows.window_events")
 local memories = require("bind.memory")
 local passings = require("windows.data_exchange")
@@ -21,7 +21,7 @@ local turns_of = require("windows.event_loop")
 local win = require("c.win")
 local windows = require("window.window")
 
---: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, glyphs = images.M, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, glyphs = images.GlyphImages, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local Pane = {}
 Pane.__index = Pane
@@ -54,20 +54,20 @@ function Pane:ready() return not self.is_pending and not self.is_closed end
 function Pane:framed() self.is_pending = false end
 
 function Pane:show(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.is_closed then return end
 	if self.is_pending then error("a frame can only be shown when ready() is true", 0) end
 	local c, surface, w, h = self.sys.c, self.surface, self.w, self.h
 	local rects = region.clip_to_size(changed, w, h)
 	if not surface then
-		surface = raster.new(self.sys.memory, w, h)
+		surface = raster.create_surface(self.sys.memory, w, h)
 		self.surface = surface
 		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end
-	frame(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
+	partial_redraw.redraw_rectangles(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
 	for _, r in ipairs(rects) do
-		local ok, code = c.win_window_draw(self.window, surface.px, w, h, r[1], r[2], r[3], r[4])
+		local ok, code = c.win_window_draw(self.window, surface.pixels, w, h, r[1], r[2], r[3], r[4])
 		if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
 	end
 	if c.win_window_present(self.window) then self.is_pending = true end

@@ -16,7 +16,7 @@ local function expect(name, condition, message)
 	end
 end
 
-local files = { "lua/a.lua", "lua/geom.lua", "lua/draw/list.lua", "lua/dotted.name.lua", "tests/support.lua",
+local files = { "lua/a.lua", "lua/geom.lua", "lua/draw/display_list.lua", "lua/dotted.name.lua", "tests/support.lua",
 	"tests/geom.lua", "lua/start.lua" }
 local data = {
 	provided = provided,
@@ -88,7 +88,7 @@ for _, case in ipairs({
 	{ "--: local type\nlocal a = type --: a = type", "type>type a>22 type>11" },
 	{ "--: is(List)", "is>is List>List" },
 	{ "--: --: is(type)", "is>is type>type" },
-	{ "local is\n--: is()", "is>7" },
+	{ "local is\n--: is()", "is>is" },
 	{ "local function f(a) --: is(a)\nend", "is>is a>18" },
 	{ "do --: local a\n--: a = 1\nend local a --: a = 2", "a>14 a>36" },
 	{ "local a repeat --: local a\nuntil a\n--: a = 1", "a>7 a>7" },
@@ -160,11 +160,11 @@ end
 
 -- require -----------------------------------------------------------------------------------------------------------
 for _, case in ipairs({
-	{ "local g = require('geom') local l = require 'draw.list'", "geom.lua 0 11, draw/list.lua 0 37" },
+	{ "local g = require('geom') local l = require 'draw.display_list'", "geom.lua 0 11, draw/display_list.lua 0 37" },
 	{ "--: local geom = require('geom') is(geom.Point)", "geom.lua 1 18" },
 	{ "--: is(require('geom').Point)", "geom.lua 1 8" }, { "--: --: is(require('geom').Point)", "geom.lua 2 12" },
-	{ "return (require)('geom').x(require('draw.list'))", "geom.lua 0 8, draw/list.lua 0 28" },
-	{ "return require('geom'):f().x + require('draw.list')", "geom.lua 0 8, draw/list.lua 0 32" },
+	{ "return (require)('geom').x(require('draw.display_list'))", "geom.lua 0 8, draw/display_list.lua 0 28" },
+	{ "return require('geom'):f().x + require('draw.display_list')", "geom.lua 0 8, draw/display_list.lua 0 32" },
 	{ "local bit = require('bit')", "" },
 	{ "local require = type require('no.' .. 'module')", "" },
 }) do
@@ -190,7 +190,7 @@ for _, case in ipairs({
 	{ "return require(('geom'))", "require(('geom'))", literal }, { "return require { 'geom' }", "require { 'geom' }", literal },
 	{ "return require('nowhere')", "'nowhere'", "not a module" },
 	{ "return require('support')", "'support'", "not a module" },
-	{ "return require('draw/list')", "'draw/list'", "not a module" },
+	{ "return require('draw/display_list')", "'draw/display_list'", "not a module" },
 	{ "return require('dotted.name')", "'dotted.name'", "not a module" },
 	{ "return require('string')", "'string'", "not a module" },
 	{ "return require('start')", "'start'", "can't be required: lua/start.lua is outside the program" },

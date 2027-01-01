@@ -1,7 +1,7 @@
 -- Chromium as a pages.web_engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol, https://chromedevtools.github.io/devtools-protocol/
 -- Tried with 158.
 --
---   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png. place: a folder of its own to
+--   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png_decoder. place: a folder of its own to
 --     write to. What is left in it is of no use once no page is open. arguments: more for the program, such as "--no-sandbox" where a wall (linux.commands)
 --     around it doesn't let it make its own
 --
@@ -13,14 +13,14 @@ local commands = require("commands.process_runner")
 local engine = require("pages.web_engine")
 local hash = require("web.hash")
 local json = require("web.json")
+local pixel_images = require("draw.pixel_image")
 local places = require("commands.path_capabilities")
-local raster = require("draw.raster")
 local results = require("results")
 local steering = require("pages.engine_control")
 
 local list, number, object, text = asking.list, asking.number, asking.object, asking.text
 
---: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
+--: Png = { decode = Function({ String, Optional(Number) }, { Optional(pixel_images.PixelImage), Optional(String) }) }
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, png = Png, arguments = Optional(List(String)) }
 
 local ARGUMENTS = { "--headless", "--remote-debugging-pipe", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",

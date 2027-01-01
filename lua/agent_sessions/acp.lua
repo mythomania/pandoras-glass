@@ -21,10 +21,10 @@ local kept = require("agent_sessions.persistent_sessions")
 local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local rpc_talking = require("persistent_processes.json_rpc_client")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 local talking = require("persistent_processes.message_client")
 
@@ -46,7 +46,7 @@ local M = {}
 --: DueAnswer = { due_key = String, due_text = String }
 --: EarlyUpdate = { early_update = Fields, update_message = kept_programs.KeptMessage }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 local MOST_JUNK, WAITS_FOR_IDLE_MS = 100, 5000
 local NO_METHOD, CANCELLED = -32601, -32800

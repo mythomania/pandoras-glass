@@ -96,7 +96,7 @@ function M.new(o)
 					if i % 256 == 0 and tools.now_ms() >= until_ms then
 						return tools.schedule(function() if steps.is_canceled() then next_(false) else fold(i) end end, tools.now_ms())
 					end
-					local folded = texts.fold(entry.name)
+					local folded = texts.lowercase_ascii(entry.name)
 					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
 					if entry.discriminator == "folder" then is_folder[i], inner[#inner + 1] = true, entry
 					elseif entry.discriminator == "file" and titled then
@@ -130,7 +130,7 @@ function M.new(o)
 				local title_lines, title_starts, title_at = { "" }, {}, 2 --: is(title_lines, List(String)); is(title_starts, List(Number))
 				if next(titles) then
 					for i = 1, #names do
-						local folded = titles[i] and texts.fold(titles[i] or ""):gsub("\n", " ") or ""
+						local folded = titles[i] and texts.lowercase_ascii(titles[i] or ""):gsub("\n", " ") or ""
 						title_lines[i + 1], title_starts[i], title_at = folded, title_at, title_at + #folded + 1
 					end
 				end

@@ -140,7 +140,7 @@ function M.new(o)
 		if #begun > 0 then o.wake(begin_more, o.now_ms() + (journal:is_behind() and BEHIND_MS or 1)) end
 	end
 	local function begin(one, state)
-		--: is(one, Live); is(state, edits.State)
+		--: is(one, Live); is(state, edits.SavedTextState)
 		--: returns()
 		local entry = entry_of(one.key)
 		finish(entry.texts[one.name])
@@ -262,15 +262,18 @@ function M.new(o)
 			end
 			if how == "anew" then
 				one.waiting = nil
-				if one.number then begin(one, field.edited_text:state()) end
+				local state = field.edited_text:create_saved_state()
+				if one.number and state then begin(one, state) end
 				return
 			end
 			if not one.number then
-				local state = field.edited_text:state()
+				local state = field.edited_text:create_saved_state()
+				-- A password is never written to disk.
+				if not state then return end
 				if how == "new" then
 					-- Save the state from before this step.
 					table.remove(state.undo_stack)
-					state.content = edits.taken_back(state.content, edit)
+					state.content = edits.undo_edit_in_content(state.content, edit)
 					local before = edit.selections_before[#edit.selections_before]
 					if before then state.anchor, state.caret = before.anchor, before.caret end
 					wait(one, { discriminator = "new", edit = edit })

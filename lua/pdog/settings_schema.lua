@@ -265,7 +265,7 @@ end
 local MODES = "fit: scaled to fit inside the window. cover: scaled to fill the window, edges cropped. stretch: stretched to the window. center: original size. tile: repeated. mirrored_tile: repeated, every second copy mirrored. "
 	.. "nine_patch: corners keep their size, the rest is stretched. tiled_nine_patch: corners keep their size, the rest is repeated."
 local EDGES = "Nine-patch edge widths, in pixels of the image: top, right, bottom, left. Default: the marks of a .9.png file, otherwise a third of the shorter side."
-local MODE, FOUR_EDGES = choice(filling.MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.ValueType(List(Number)))
+local MODE, FOUR_EDGES = choice(filling.FIT_MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.ValueType(List(Number)))
 
 local Picture = {}
 Picture.__index = Picture

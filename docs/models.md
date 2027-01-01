@@ -25,7 +25,7 @@ Marks: [R] read in the code or a specification, [E] estimated from sizes and kno
 
 | | is a function | exists |
 |---|---|---|
-| a picture | position → color | `lua/picture`, the user's "images are fields" |
+| a picture | position → color | `lua/image`, the user's "images are fields" |
 | a film | time → picture | `lua/film` |
 | a scene | camera, time → picture | this |
 
@@ -126,7 +126,7 @@ settings:
 |---|---|---|
 | memory and CPU time of the reader's process | 512 MiB, 20 s | "Can't read this model: its description is too large." |
 | geometry on the card | 256 MiB | the model isn't loaded. The window says how large it is and offers "Show anyway" |
-| a texture's longer side | 2048 pixels | decoded smaller (`read_picture`'s `fit`) |
+| a texture's longer side | 2048 pixels | decoded smaller (`max_output_size` of `read_image`) |
 | all textures of a model | 256 MiB | the largest is halved until it fits, and the window says so. Textures are decoded one after the other, so what is held never exceeds this by more than one texture |
 | a file for a small preview | 64 MiB, as for all previews today [R] | no preview |
 
@@ -140,9 +140,9 @@ settings:
   leaves out the primitives that need it.
 - `data:` addresses are decoded from base64 by the reader, into a made buffer.
 
-**Textures** are decoded by `sys.read_picture`, each in its own locked FFmpeg process as any picture [R], from a path or from bytes of the file. PNG
+**Textures** are decoded by `sys.read_image`, each in its own locked FFmpeg process as any picture [R], from a path or from bytes of the file. PNG
 and JPEG are what glTF allows; whatever else FFmpeg recognizes works without further code. Textures that aren't colors (normals, roughness) are
-asked for with `is_stored`, so no color conversion or alpha multiplication touches them. The model appears with its plain colors first, and
+asked for with `should_keep_stored_colors`, so no color conversion or alpha multiplication touches them. The model appears with its plain colors first, and
 textures arrive one by one.
 
 ## What is shown instead of what we don't have
@@ -253,7 +253,7 @@ where a file brings no lights, or go.
 - **Choosing:** the Way `model` stands before `table` and `data` in `startup/viewers.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
   or whose name ends in `.gltf` and whose JSON has `asset.version`. A `.gltf` is taken by `data` as JSON today [R]; that stays reachable as "Show
   as text" and "Show as tree".
-- **The page** is a `document` element with a `drawing` and its own `controls.Is`, as tables and trees have (`ui/grid_shown.lua`) [R], because a
+- **The page** is a `document` element with a `drawing` and its own `control`, as tables and trees have (`ui/grid_view.lua`) [R], because a
   `plane` has no report of a drag. The frame is drawn with `list:image`.
 - **Frames only when something changed.** A new view asks the drawer for a frame. One order is on its way at a time, and the newest view replaces
   the one that waits. Nothing is drawn at rest, and nothing while the window is hidden. As a film does, the view keeps the last frames until the
