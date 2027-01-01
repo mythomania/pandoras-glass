@@ -132,6 +132,35 @@ do
 		return good and found or nil
 	end
 end
+-- The files that say of a type of another file what it extends. The checker only knows of that in a file that requires them, and here it counts everywhere.
+do
+	local list, parts = {}, {}
+	for _, path in ipairs(files) do
+		local source = read(path)
+		if source:find("extends(", 1, true) and world.is_typed(path) then
+			local says = {}
+			for lower in source:gmatch("%f[%w_]extends%(%s*([%w_.]+)") do
+				if lower:find(".", 1, true) or not source:find("%f[%w_]" .. lower .. "%s*=") or source:find("local " .. lower .. "%s*=") then says[1] = path end
+			end
+			if says[1] then
+				list[#list + 1] = path
+				for text in source:gmatch("%f[%w_]extends%b()") do says[#says + 1] = text end
+				-- What the names in it stand for
+				for line in source:gmatch("[^\n]+") do
+					if line:find("^%s*local .*require") or line:find("^%s*%-%-:.*local ") then says[#says + 1] = line end
+				end
+				parts[#parts + 1] = table.concat(says, "\n")
+			end
+		end
+	end
+	world.extensions_id = hex(outside.sha256(table.concat(parts, "\0")))
+	world.know_extensions = function(own_check)
+		for _, path in ipairs(list) do
+			own_check(path)
+			own_check.know_extensions(path)
+		end
+	end
+end
 local meaning = new_meaning(world)
 local changes = new_changes(meaning, world)
 
@@ -144,17 +173,42 @@ local function find_kept(paths)
 	end, take_facts = function() end, find_failed = function() end, keep_failed = function() end, pause = function() end })
 	probe.find_kept(paths)
 end
--- Stands for all files, for what depends on a file that the checker has found errors in
-local all_sources_key
-local function all_sources()
-	if not all_sources_key then
-		local parts = {}
-		for index, one in ipairs(files) do parts[index] = select(2, read(one)) end
-		all_sources_key = outside.sha256(table.concat(parts))
+-- Which file a module's name stands for depends on which files there are.
+local paths_id = outside.sha256(table.concat(files, "\0"))
+local required = {}
+local function requires_of(path)
+	if not required[path] then
+		local source, hash = read(path)
+		local key = store.entry_key("change.lua requires " .. path, own_version, paths_id, hash)
+		local list = store.get(key)
+		if not list then
+			list = {}
+			local chunk = syntax.parse(source)
+			for index, one in ipairs(chunk and find_names(path, chunk).requires or {}) do list[index] = one.file end
+			store.put(key, list)
+		end
+		required[path] = list
 	end
-	return all_sources_key
+	return required[path]
 end
-local function answers_key(path) return store.entry_key("change.lua answers " .. path, own_version, kept_at[path] or all_sources()) end
+-- What stands for a file and all that its types depend on. The checker keeps nothing of a file with errors, and most files without types have some.
+local function at_of(path)
+	if not kept_at[path] then
+		local has, waiting = { [path] = true }, { path }
+		while waiting[1] do
+			for _, other in ipairs(requires_of(table.remove(waiting))) do
+				if not has[other] then has[other], waiting[#waiting + 1] = true, other end
+			end
+		end
+		local parts = { paths_id, path }
+		for _, one in ipairs(files) do
+			if has[one] then parts[#parts + 1] = select(2, read(one)) end
+		end
+		kept_at[path] = outside.sha256(table.concat(parts))
+	end
+	return kept_at[path]
+end
+local function answers_key(path) return store.entry_key("change.lua answers " .. path, own_version, at_of(path)) end
 local function facts_of(path)
 	if not check or checked_count >= FILES_PER_CHECKER or check.is_done(path) then
 		check, checked_count = new_checker(repository, outside.names, files, read, false, store, {
@@ -205,7 +259,7 @@ local change
 -- Stands for the change and for the modules that it names
 local change_id
 local function look_at(path)
-	local key = store.entry_key("change.lua found " .. path, own_version, change_id, kept_at[path] or all_sources())
+	local key = store.entry_key("change.lua found " .. path, own_version, change_id, at_of(path))
 	local known = store.get(key)
 	if known then return known end
 	local source = world.read(path)
@@ -273,6 +327,7 @@ do
 		local path = world.resolve(change_label, module) or world.resolve("lua/", module)
 		parts[#parts + 1] = name .. " " .. path .. " " .. world.hash_of(path)
 	end
+	parts[#parts + 1] = world.extensions_id
 	change_id = outside.sha256(table.concat(parts, "\0"))
 end
 

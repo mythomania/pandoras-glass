@@ -17,6 +17,7 @@
 --   check.forget(path): makes it as if this file hadn't been checked, so that it can be checked again with another source. Only for the one that was walked
 --     last, if none of the others requires it, directly or not
 --   check.file_of(object): of interface.lua, for the types in facts
+-- check.know_extensions(path): for check.types, what this file, which was checked, says about what types of others extend counts from now on. Not for the files that are walked
 -- check.types: of types.lua, for the types in facts, with string_library: what a String has as fields
 -- check.file(path) -> { type_names(), type_named(name) } of a file that was checked: what it declares, for those that require it
 -- check(path); check.errors() -> all errors so far, in the form of lua/annotated_lua/source_file.lua, sorted
@@ -632,7 +633,13 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		end
 	end
 
-	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, is_done = function(path)
+	-- See the head.
+	local function know_extensions(path)
+		with_types(path)
+		know({ [path] = true })
+	end
+
+	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, know_extensions = know_extensions, is_done = function(path)
 		return results[path] ~= nil
 	end, forget = forget, file_of = interface.file_of, types = types, file = function(path)
 		return results[path] and results[path].is_checked and with_types(path).file

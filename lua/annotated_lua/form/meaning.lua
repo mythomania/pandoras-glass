@@ -3,7 +3,8 @@
 -- meaning(world) -> M. world:
 --   read(path) -> the source of a file. resolve(path, name) -> the file that `require(name)` finds there, or nil
 --   is_typed(path) -> whether the types of a file are checked. find_names(path, chunk) -> the result of names.lua. globals: { [name] = true }: what the language provides
---   check() -> the checker that the facts of the current file came from
+--   check() -> the checker that the facts of the current file came from. know_extensions(check): makes it know everything that any file says about what extends what
+--   extensions_id: a text that stands for all of that
 -- M.open(file): the file that all questions are about from now on:
 --   { path, source, chunk, facts, is_typed, answers, has_new_answers }. facts: of facts.lua for this chunk, false if there are none, or nil if nobody has looked
 --   answers: { [question] = { answers, reason } }: what needed facts, of an earlier time when the file and all that its types depend on was the same
@@ -367,13 +368,16 @@ return function(world)
 			-- What the type is can change without the file that is asked about.
 			keys[index] = symbol.key .. "@" .. world.hash_of(symbol.path)
 		end
-		return name .. " " .. text .. " " .. table.concat(keys, " "), text, symbols
+		return name .. " " .. text .. " " .. table.concat(keys, " ") .. " " .. world.extensions_id, text, symbols
 	end
 
 	local resolved, resolved_for = {}, nil
 	local function resolve_type(question, text, symbols)
 		local check = world.check()
-		if resolved_for ~= check then resolved, resolved_for = {}, check end
+		if resolved_for ~= check then
+			resolved, resolved_for = {}, check
+			world.know_extensions(check)
+		end
 		if resolved[question] then return resolved[question] end
 		local function fail(message) error("in the type " .. text .. ": " .. message, 0) end
 		local read = assert(syntax.read_pattern(text))

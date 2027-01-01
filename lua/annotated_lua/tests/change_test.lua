@@ -144,6 +144,17 @@ expect("nothing is written unless asked", { ["lua/shapes.lua"] = shapes, ["lua/u
 expect("a type under condition", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$o.size", where = "is($o, shapes.Square)", write = "$o.sides" } } }', { ["lua/user.lua"] = user:gsub("square%.size", "square.sides") })
 
+local circles, holders = "--: Circle = { size = Number }\nlocal M = {}\nreturn M\n", "--: Shape = { size = Number }\nlocal M = {}\nreturn M\n"
+expect("extends that only a third file says", { ["lua/circles.lua"] = circles, ["lua/holders.lua"] = holders,
+	["lua/all.lua"] = "local circles = require(\"circles\")\nlocal holders = require(\"holders\")\n--: extends(circles.Circle, holders.Shape)\nreturn {}\n",
+	["lua/a.lua"] = "local circles = require(\"circles\")\nreturn { size_of = function(circle)\n\t--: is(circle, circles.Circle)\n\t--: returns(Number)\n\treturn circle.size\nend }\n" },
+	'return { modules = { holders = "holders" }, steps = { { find = "$o.size", where = "is($o, holders.Shape)", write = "($o.size + 0)" } } }',
+	{}, { "1 places in 1 files" }, { arguments = {} })
+expect("extends inside of another type", { ["lua/circles.lua"] = circles, ["lua/holders.lua"] = holders,
+	["lua/all.lua"] = "local circles = require(\"circles\")\nlocal holders = require(\"holders\")\n--: extends(circles.Circle, holders.Shape)\nreturn {}\n",
+	["lua/a.lua"] = "local circles = require(\"circles\")\nreturn { first = function(list)\n\t--: is(list, Optional(circles.Circle))\n\t--: returns(Optional(circles.Circle))\n\treturn list\nend, run = function(give)\n\t--: is(give, Function({}, { circles.Circle }))\n\t--: returns(circles.Circle)\n\treturn give()\nend }\n" },
+	'return { modules = { holders = "holders" }, steps = { { find = "return $o", where = "is($o, Optional(holders.Shape))", write = "return ($o)" }, { find = "$give()", where = "is($give, Function({}, { holders.Shape }))", write = "($give)()" } } }',
+	{}, { "3 places in 1 files" }, { arguments = {} })
 local raw = "local json = require(\"json\")\nlocal function read(value)\n\t--: is(value, json.Json)\n\treturn type(value) == \"table\" and value.size or nil\nend\nreturn { read = read }\n"
 local json = "--: Json = OneOf(String, Number, Map(String, Json))\nreturn {}\n"
 expect("raw data and files without types are listed", { ["lua/shapes.lua"] = shapes, ["lua/json.lua"] = json, ["lua/raw.lua"] = raw, ["lua/pdog_tests/untyped.lua"] = "return function(thing) return thing.size end\n" },
