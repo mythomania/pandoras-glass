@@ -3,7 +3,7 @@
 -- meaning(world) -> M. world:
 --   read(path) -> the source of a file. resolve(path, name) -> the file that `require(name)` finds there, or nil
 --   is_typed(path) -> whether the types of a file are checked. find_names(path, chunk) -> the result of names.lua. globals: { [name] = true }: what the language provides
---   check() -> the checker that the facts of the current file came from. know_extensions(check): makes it know everything that any file says about what extends what
+--   check() -> the checker that the facts of the current file came from. above: { ["path:Name"] = "path:Name"[] }: what all files say about which type extends which
 --   extensions_id: a text that stands for all of that
 -- M.open(file): the file that all questions are about from now on:
 --   { path, source, chunk, facts, is_typed, answers, has_new_answers }. facts: of facts.lua for this chunk, false if there are none, or nil if nobody has looked
@@ -317,25 +317,56 @@ return function(world)
 		return file.modules
 	end
 
+	local function key_of_type(one)
+		one = one.view_of or one
+		one = one.bound or one
+		one = one.constructor or one
+		return one.name and one.file and one.file .. ":" .. one.name or nil
+	end
 	-- Whether one declared type extends another, whichever file says so
 	local function extends(lower, upper, seen)
-		if lower == upper or (lower.constructor or lower) == upper then return true end
-		if seen[lower] then return false end
+		if lower == upper then return true end
+		if not lower or not upper or seen[lower] then return false end
 		seen[lower] = true
-		for _, parent in ipairs((lower.constructor or lower).parents or {}) do
+		for _, parent in ipairs(world.above[lower] or {}) do
 			if extends(parent, upper, seen) then return true end
+		end
+		return false
+	end
+	-- The declared types that a type is made of
+	local function keys_in(whole)
+		local keys, seen, left = {}, {}, { whole }
+		while left[1] do
+			local one = table.remove(left)
+			if not seen[one] then
+				seen[one] = true
+				keys[#keys + 1] = key_of_type(one)
+				for _, argument in ipairs(one.args or one.kind == "union" and one.members or {}) do left[#left + 1] = argument end
+				world.check().types.each_part(one, function(part) left[#left + 1] = part end)
+			end
+		end
+		return keys
+	end
+	-- Whether types inside of these two extend each other. The checker compares only with what the file itself can know.
+	local function may_extend_inside(one, other)
+		local others = keys_in(other)
+		for _, key in ipairs(others[1] and keys_in(one) or {}) do
+			for _, other_key in ipairs(others) do
+				if key ~= other_key and (extends(key, other_key, {}) or extends(other_key, key, {})) then return true end
+			end
 		end
 		return false
 	end
 
 	-- true, false, or nil if that isn't known
-	local function fits(one, wanted)
+	local fits
+	function fits(one, wanted)
 		if one.kind == "table" then
 			one = one.view_of or one
 			one = one.bound or one
 			local target = wanted.view_of or wanted
 			if target.kind == "table" and target.declared and not target.args then
-				if extends(one, target, {}) then return true end
+				if one == target or extends(key_of_type(one), key_of_type(target), {}) then return true end
 				if one.declared then return false end
 				return file.is_typed and false or nil
 			end
@@ -343,6 +374,12 @@ return function(world)
 		if one.kind == "top" and wanted.kind ~= "top" or one.kind == "param" then return nil end
 		local good, result = pcall(world.check().types.would_fit, one, wanted)
 		if not good then return nil end
+		if result == false and may_extend_inside(one, wanted) then
+			for _, member in ipairs(wanted.kind == "union" and wanted.members or {}) do
+				if fits(one, member) then return true end
+			end
+			return nil
+		end
 		return result
 	end
 
@@ -374,10 +411,7 @@ return function(world)
 	local resolved, resolved_for = {}, nil
 	local function resolve_type(question, text, symbols)
 		local check = world.check()
-		if resolved_for ~= check then
-			resolved, resolved_for = {}, check
-			world.know_extensions(check)
-		end
+		if resolved_for ~= check then resolved, resolved_for = {}, check end
 		if resolved[question] then return resolved[question] end
 		local function fail(message) error("in the type " .. text .. ": " .. message, 0) end
 		local read = assert(syntax.read_pattern(text))

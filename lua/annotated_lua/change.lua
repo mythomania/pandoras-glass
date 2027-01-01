@@ -22,7 +22,7 @@ local loaded_by_check = {}
 for _, path in ipairs(outside.program_files()) do loaded_by_check[path] = true end
 
 local names_program = outside.load(outside.directory .. "check_names.lua")
-require("annotated_lua.declared")
+local declared = require("annotated_lua.declared")
 require("annotated_lua.signatures_below")
 local find_names_of = require("annotated_lua.names")
 local new_changes = require("annotated_lua.form.changes")
@@ -132,34 +132,31 @@ do
 		return good and found or nil
 	end
 end
--- The files that say of a type of another file what it extends. The checker only knows of that in a file that requires them, and here it counts everywhere.
+-- Which file a module's name stands for depends on which files there are.
+local paths_id = outside.sha256(table.concat(files, "\0"))
+-- What all files say about which type extends which. The checker only counts what a file and those that it requires say, and here it counts everywhere.
 do
-	local list, parts = {}, {}
+	local above, parts = {}, {}
 	for _, path in ipairs(files) do
-		local source = read(path)
+		local source, hash = read(path)
 		if source:find("extends(", 1, true) and world.is_typed(path) then
-			local says = {}
-			for lower in source:gmatch("%f[%w_]extends%(%s*([%w_.]+)") do
-				if lower:find(".", 1, true) or not source:find("%f[%w_]" .. lower .. "%s*=") or source:find("local " .. lower .. "%s*=") then says[1] = path end
+			local key = store.entry_key("change.lua extends " .. path, own_version, paths_id, hash)
+			local list = store.get(key)
+			if not list then
+				local all, chunk = declared.start(), syntax.parse(source)
+				if chunk then all.add(path, chunk, (find_names(path, chunk)), false) end
+				list = {}
+				for index, one in ipairs(all.extensions()) do list[index] = { one[1] .. ":" .. one[2], one[3] .. ":" .. one[4] } end
+				store.put(key, list)
 			end
-			if says[1] then
-				list[#list + 1] = path
-				for text in source:gmatch("%f[%w_]extends%b()") do says[#says + 1] = text end
-				-- What the names in it stand for
-				for line in source:gmatch("[^\n]+") do
-					if line:find("^%s*local .*require") or line:find("^%s*%-%-:.*local ") then says[#says + 1] = line end
-				end
-				parts[#parts + 1] = table.concat(says, "\n")
+			for _, one in ipairs(list) do
+				above[one[1]] = above[one[1]] or {}
+				table.insert(above[one[1]], one[2])
+				parts[#parts + 1] = one[1] .. " " .. one[2]
 			end
 		end
 	end
-	world.extensions_id = hex(outside.sha256(table.concat(parts, "\0")))
-	world.know_extensions = function(own_check)
-		for _, path in ipairs(list) do
-			own_check(path)
-			own_check.know_extensions(path)
-		end
-	end
+	world.above, world.extensions_id = above, hex(outside.sha256(table.concat(parts, "\0")))
 end
 local meaning = new_meaning(world)
 local changes = new_changes(meaning, world)
@@ -173,8 +170,6 @@ local function find_kept(paths)
 	end, take_facts = function() end, find_failed = function() end, keep_failed = function() end, pause = function() end })
 	probe.find_kept(paths)
 end
--- Which file a module's name stands for depends on which files there are.
-local paths_id = outside.sha256(table.concat(files, "\0"))
 local required = {}
 local function requires_of(path)
 	if not required[path] then

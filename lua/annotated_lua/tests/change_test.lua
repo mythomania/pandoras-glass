@@ -154,7 +154,7 @@ expect("extends inside of another type", { ["lua/circles.lua"] = circles, ["lua/
 	["lua/all.lua"] = "local circles = require(\"circles\")\nlocal holders = require(\"holders\")\n--: extends(circles.Circle, holders.Shape)\nreturn {}\n",
 	["lua/a.lua"] = "local circles = require(\"circles\")\nreturn { first = function(list)\n\t--: is(list, Optional(circles.Circle))\n\t--: returns(Optional(circles.Circle))\n\treturn list\nend, run = function(give)\n\t--: is(give, Function({}, { circles.Circle }))\n\t--: returns(circles.Circle)\n\treturn give()\nend }\n" },
 	'return { modules = { holders = "holders" }, steps = { { find = "return $o", where = "is($o, Optional(holders.Shape))", write = "return ($o)" }, { find = "$give()", where = "is($give, Function({}, { holders.Shape }))", write = "($give)()" } } }',
-	{}, { "3 places in 1 files" }, { arguments = {} })
+	{}, { "2 places in 1 files", "give()" }, { arguments = {} })
 local raw = "local json = require(\"json\")\nlocal function read(value)\n\t--: is(value, json.Json)\n\treturn type(value) == \"table\" and value.size or nil\nend\nreturn { read = read }\n"
 local json = "--: Json = OneOf(String, Number, Map(String, Json))\nreturn {}\n"
 expect("raw data and files without types are listed", { ["lua/shapes.lua"] = shapes, ["lua/json.lua"] = json, ["lua/raw.lua"] = raw, ["lua/pdog_tests/untyped.lua"] = "return function(thing) return thing.size end\n" },
