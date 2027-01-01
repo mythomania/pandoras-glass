@@ -780,7 +780,6 @@ lua/ui/toolbar.lua: Waveform
 lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
 lua/wayland/data_exchange.lua: Selection
-lua/wayland/window.lua: System
 lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read

@@ -319,7 +319,7 @@ return function(opts)
 		--: returns(Optional(String))
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
+		return window.find_role_error(connection, descriptor.close, pins_by_tags, where)
 	end
 
 	-- Its process starts with the first window.
@@ -377,7 +377,7 @@ return function(opts)
 			get_environment_variable = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_locale_folder = opts.root .. "/data/x11-locale" }
 		--: is(compose_options, compose_files.ComposeFileOptions)
-		return window.open({
+		return window.open_window({
 			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop_adapter = desktops.other(), can_attach_popups = attaches, can_read_toplevel_tags = pins_by_tags, connection = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyph_images = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
@@ -387,9 +387,9 @@ return function(opts)
 					return t
 				end)
 			end,
-			cursor_image = cursor_theme.create_cursor_loader(
+			load_cursor_image = cursor_theme.create_cursor_loader(
 				variables("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
-			input_method = function(callbacks)
+			create_input_method = function(callbacks)
 				return input_method.create_client({
 					program_name = opts.app_id, now_ms = process.now_ms,
 					connect_session_bus = session_bus,

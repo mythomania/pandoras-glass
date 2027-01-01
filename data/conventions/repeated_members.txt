@@ -4384,7 +4384,7 @@ lua/call_observer.lua ReturnValue: value
 lua/call_observer.lua CallLogEntry: call call_number
 lua/call_observer.lua ObservedDataLoss: lost_item_description content reason
 lua/call_observer.lua ObservedWithDataLosses: value data_losses
-lua/wayland/cursor.lua PointerCursorOptions: compositor_id compositor_version shm_id memory create_shared_memory
+lua/wayland/cursor.lua PointerCursorOptions: compositor_id compositor_version shm_id memory create_shared_memory load_cursor_image
 lua/wayland/cursor.lua CursorBuffer: hotspot_x hotspot_y
 lua/wayland/cursor_theme.lua CursorImage: width height pixels hotspot_x hotspot_y
 lua/wayland/dmabuf.lua TestImage: card id
@@ -4422,17 +4422,16 @@ lua/wayland/text_input.lua TextInputOptions: connection emit
 lua/wayland/touch.lua TouchPoint: id surface popup x y
 lua/wayland/touch.lua QueuedTouchEvent: event
 lua/wayland/touch.lua TouchHandlerOptions: get_pressed_modifiers emit
-lua/wayland/window.lua System: app_id hyprland memory now_ms log glyph_images card read_keymap connection
 lua/wayland/window.lua EventQueue: events callbacks
 lua/wayland/window.lua Seat: id version
 lua/wayland/window.lua ModifierState: group
 lua/wayland/window.lua HeldKey: keycode
 lua/wayland/window.lua ToplevelSession: manager_id session_id desktop_session_id
 lua/wayland/window.lua PendingConfigure: width height is_size_determined_by_desktop is_maximized
-lua/wayland/window.lua PendingScroll: delta_x delta_y steps_x steps_y source time_ms
-lua/wayland/window.lua LogicalSize: width height
-lua/wayland/window.lua CurrentSurface: surface
+lua/wayland/window.lua PendingScroll: delta_x delta_y steps_x steps_y source time_ms has_ended_x has_ended_y
 lua/wayland/window.lua PointerTarget: surface popup
+lua/wayland/window.lua WaylandWindowSystem: app_id connection hyprland memory now_ms log glyph_images card read_keymap load_cursor_image
+lua/wayland/window.lua LogicalSize: width height
 lua/wayland/wire_format.lua Global: name interface version
 lua/web/call_registry.lua CallRegistryOptions: now_ms random_bytes schedule_processing
 lua/web/codec.lua EncodedSuccess: discriminator value sensitivity
@@ -4549,7 +4548,7 @@ lua/window/window.lua PointerMoveEvent: discriminator origin x y time_ms popup
 lua/window/window.lua PointerLeaveEvent: discriminator popup
 lua/window/window.lua WindowMoveResponseEvent: discriminator popup
 lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup is_pressed
-lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup delta_x delta_y
+lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup delta_x delta_y has_ended_x has_ended_y
 lua/window/window.lua KeyPressEvent: discriminator key_name text time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed is_repeat
 lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms

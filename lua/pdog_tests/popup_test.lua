@@ -319,7 +319,7 @@ end
 
 function T.an_input_method_of_its_own()
 	local states = {}
-	local comp, win = shown(nil, { input_method = function()
+	local comp, win = shown(nil, { create_input_method = function()
 		return { set_window_focused = function() end, close = function() end, get_answer_deadline_ms = function() end, expire_unanswered_keys = function() end,
 			set_text_input_state = function(_, state) states[#states + 1] = state or false end }
 	end })

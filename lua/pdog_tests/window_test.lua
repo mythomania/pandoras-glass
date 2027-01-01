@@ -270,7 +270,7 @@ end
 function T.the_pointers_shape()
 	local comp = compositor.new({ globals = { wl_seat = 8, wl_compositor = 6 } })
 	local asked = {}
-	local win = comp:open({ cursor_image = function(shape, scale)
+	local win = comp:open({ load_cursor_image = function(shape, scale)
 		asked[#asked + 1] = shape .. "@" .. scale
 		local size = 24 * scale
 		return { width = size, height = size, hotspot_x = 6, hotspot_y = 4, pixels = ("\0"):rep(size * size * 4) }
@@ -464,6 +464,33 @@ function T.a_held_key_repeats()
 	local after = win:poll(5000)
 	eq(#after, 1, "events after the release")
 	eq(after[1].discriminator, "key_up")
+end
+
+-- As on GNOME. Returns the compositor, the window and the id of the wl_output.
+local function open_pinned_by_tag()
+	local comp = compositor.new({ globals = { xdg_toplevel_tag_manager_v1 = 1, wl_output = 4, wl_seat = 8 } })
+	local win = comp:open({ can_read_toplevel_tags = function() return true end, window_role = { discriminator = "pinned", level = "above windows",
+		edges = { top = true, right = false, bottom = false, left = false }, width = 70, height = 30,
+		reserved_space_mode = { discriminator = "ignores" }, screen = "DP-1", keyboard_focus_mode = "never" } })
+	eq(win.is_waiting_for_screen, true)
+	eq(comp:find("xdg_wm_base", 2), nil, "no toplevel without the screen")
+	local output = comp:id("wl_output")
+	comp:event(output, 4, wire.string("DP-1")) comp:event(output, 2)
+	win:poll(0)
+	eq(win.is_waiting_for_screen, false)
+	return comp, win, output
+end
+
+function T.a_tag_pins_a_window_before_it_is_shown()
+	local comp = open_pinned_by_tag()
+	local tag = assert(comp:find("xdg_toplevel_tag_manager_v1", 1), "set_toplevel_tag")
+	eq(wire.read_u32(tag.payload, 0), comp:id("xdg_toplevel"))
+	assert(wire.read_string(tag.payload, 4):find('"width":70,"height":30', 1, true), "its size")
+	local tagged_at, committed_at
+	for i, r in ipairs(comp.requests) do
+		if r == tag then tagged_at = i elseif r.interface == "wl_surface" and r.opcode == 6 then committed_at = committed_at or i end
+	end
+	assert(tagged_at < committed_at, "the tag is there at the first commit")
 end
 
 function T.the_connection_ending_closes_the_window()
