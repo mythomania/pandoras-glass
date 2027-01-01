@@ -28,13 +28,13 @@ end
 
 function T.parses_the_nearest_size_and_first_frame()
 	local bytes = xcursor_file({ { size = 24, hot = 3, pixel = 0xff112233 }, { size = 48, hot = 6, pixel = 0xff445566 } })
-	local a = assert(xcursor.parse(bytes, 22))
-	assert(a.width == 24 and a.height == 24 and a.xhot == 3 and a.yhot == 3, a.width .. " " .. a.xhot)
+	local a = assert(xcursor.parse_xcursor_file(bytes, 22))
+	assert(a.width == 24 and a.height == 24 and a.hotspot_x == 3 and a.hotspot_y == 3, a.width .. " " .. a.hotspot_x)
 	assert(a.pixels == string.rep(u32(0xff112233), 24 * 24), "first frame of size 24")
-	local b = assert(xcursor.parse(bytes, 40))
-	assert(b.width == 48 and b.xhot == 6 and b.pixels:sub(1, 4) == u32(0xff445566))
-	assert(xcursor.parse("not a cursor", 24) == nil)
-	assert(xcursor.parse(bytes:sub(1, 200), 24) == nil, "a truncated file has no image")
+	local b = assert(xcursor.parse_xcursor_file(bytes, 40))
+	assert(b.width == 48 and b.hotspot_x == 6 and b.pixels:sub(1, 4) == u32(0xff445566))
+	assert(xcursor.parse_xcursor_file("not a cursor", 24) == nil)
+	assert(xcursor.parse_xcursor_file(bytes:sub(1, 200), 24) == nil, "a truncated file has no image")
 end
 
 function T.finds_shapes_through_names_inheritance_and_the_default_theme()
@@ -53,12 +53,12 @@ function T.finds_shapes_through_names_inheritance_and_the_default_theme()
 	cursor(root, "default", "not-allowed", 4)
 	local dirs = { root, other }
 	local function pixel(im) return im and im.pixels:sub(1, 4) end
-	assert(pixel(xcursor.load(read_file, "text", "child", 24, dirs)) == u32(1), "a legacy name in the theme itself")
-	assert(pixel(xcursor.load(read_file, "pointer", "child", 24, dirs)) == u32(2), "inherited, from another directory")
-	assert(pixel(xcursor.load(read_file, "not_allowed", "child", 24, dirs)) == u32(4), "the default theme last")
-	assert(pixel(xcursor.load(read_file, "default", "nowhere", 24, dirs)) == u32(3), "a missing theme falls back to default")
-	assert(xcursor.load(read_file, "wait", "child", 24, dirs) == nil, "no theme has it")
-	assert(xcursor.load(read_file, "no_such_shape", "child", 24, dirs) == nil)
+	assert(pixel(xcursor.load_cursor_image(read_file, "text", "child", 24, dirs)) == u32(1), "a legacy name in the theme itself")
+	assert(pixel(xcursor.load_cursor_image(read_file, "pointer", "child", 24, dirs)) == u32(2), "inherited, from another directory")
+	assert(pixel(xcursor.load_cursor_image(read_file, "not_allowed", "child", 24, dirs)) == u32(4), "the default theme last")
+	assert(pixel(xcursor.load_cursor_image(read_file, "default", "nowhere", 24, dirs)) == u32(3), "a missing theme falls back to default")
+	assert(xcursor.load_cursor_image(read_file, "wait", "child", 24, dirs) == nil, "no theme has it")
+	assert(xcursor.load_cursor_image(read_file, "no_such_shape", "child", 24, dirs) == nil)
 end
 
 function T.the_shape_or_the_default_at_the_scale()
@@ -67,7 +67,7 @@ function T.the_shape_or_the_default_at_the_scale()
 		["/i/t/cursors/default"] = xcursor_file({ { size = 24, hot = 1, pixel = 3 } }),
 	}
 	local vars = { XCURSOR_PATH = "/i", XCURSOR_THEME = "t" }
-	local image = xcursor.new(function(name) return vars[name] end, function(p) return files[p] end)
+	local image = xcursor.create_cursor_loader(function(name) return vars[name] end, function(p) return files[p] end)
 	assert(image("text", 1).width == 24 and image("text", 2).width == 48)
 	assert(image("wait", 1).pixels:sub(1, 4) == u32(3), "a shape the theme lacks shows as the default")
 end

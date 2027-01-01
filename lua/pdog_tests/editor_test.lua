@@ -123,7 +123,7 @@ end
 function T.preedit()
 	local ed = new("ab")
 	ed:move_left()
-	ed:handle_input_method_update({ preedit = { text = "にほん", cursor_begin = 3,
+	ed:handle_input_method_update({ preedit = { text = "にほん", cursor_start_byte = 3,
 		segments = { { start_byte = 3, end_byte = 9, style = "highlight" } } } })
 	eq(ed.edited_text:text(), "ab") eq(ed:get_displayed_text(), "aにほんb")
 	local x = ed:get_caret_rectangle()
@@ -134,10 +134,10 @@ function T.preedit()
 	eq(ed:get_position_at(1000, 0), 2, "positions are the text's")
 	ed:handle_input_method_update({ preedit = { text = "日本" } })
 	eq(ed:get_displayed_text(), "a日本b") eq(ed:get_caret_rectangle(), nil, "the caret is hidden")
-	ed:handle_input_method_update({ commit = "日本" })
+	ed:handle_input_method_update({ committed_text = "日本" })
 	eq(state(ed), "a日本|b") eq(ed:get_displayed_text(), ed.edited_text:text())
 	-- A click within it drops it where it was.
-	ed:handle_input_method_update({ preedit = { text = "xyz", cursor_begin = 3 } })
+	ed:handle_input_method_update({ preedit = { text = "xyz", cursor_start_byte = 3 } })
 	ed:start_pointer_selection(0, 0, "char")
 	eq(ed:get_displayed_text(), "a日本b") eq(ed.edited_text.caret, 0)
 	-- Preedit replaces the selection, which undo gives back.
@@ -150,7 +150,7 @@ function T.an_input_method_deletes_around_the_selection()
 		for _, backward in ipairs({ false, true }) do
 			local ed = new("abcdefg")
 			if backward then ed.edited_text:select(4, 2) else ed.edited_text:select(2, 4) end
-			ed:handle_input_method_update({ delete = { before_length = d[1], after_length = d[2] } })
+			ed:handle_input_method_update({ surrounding_deletion = { before_length_bytes = d[1], after_length_bytes = d[2] } })
 			local a, b = math.min(ed.edited_text.anchor, ed.edited_text.caret), math.max(ed.edited_text.anchor, ed.edited_text.caret)
 			eq(ed.edited_text:text():sub(1, a) .. "[" .. ed.edited_text:text():sub(a + 1, b) .. "]" .. ed.edited_text:text():sub(b + 1), d[3], "deleted " .. d[1] .. ", " .. d[2])
 			eq(ed.edited_text.caret < ed.edited_text.anchor, backward, "which end the caret is at")
@@ -161,10 +161,10 @@ function T.an_input_method_deletes_around_the_selection()
 	-- What is committed with it takes the selection's place.
 	local ed = new("abcdefg")
 	ed.edited_text:select(2, 4)
-	ed:handle_input_method_update({ delete = { before_length = 0, after_length = 2 }, commit = "X" })
+	ed:handle_input_method_update({ surrounding_deletion = { before_length_bytes = 0, after_length_bytes = 2 }, committed_text = "X" })
 	eq(state(ed), "abX|g")
 	-- Never part of a character.
-	ed = new("aé") ed:handle_input_method_update({ delete = { before_length = 1, after_length = 0 } }) eq(ed.edited_text:text(), "a")
+	ed = new("aé") ed:handle_input_method_update({ surrounding_deletion = { before_length_bytes = 1, after_length_bytes = 0 } }) eq(ed.edited_text:text(), "a")
 end
 
 function T.what_the_input_method_is_told()

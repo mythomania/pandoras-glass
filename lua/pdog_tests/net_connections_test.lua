@@ -342,11 +342,11 @@ return {
 	-- With a stand-in for win.dll, which can't run here.
 	windows_refuses_a_connection_with_an_address_filter = function()
 		local waiting, connects = {}, 0
-		local turns = { wake = function(callback, at_ms) waiting[callback] = at_ms end, watch = function() return function() end end }
+		local event_loop = { schedule = function(callback, at_ms) waiting[callback] = at_ms end, watch = function() return function() end end }
 		local network = require("windows.network")({ c = { win_connect = function()
 				connects = connects + 1
 				return nil, 1
-			end, win_message = function() return 0 end }, memory = support.memory, turns = turns, now_ms = function() return 0 end, now_unix_seconds = function() return 0 end, certificates = function() return nil end, log = error })
+			end, win_message = function() return 0 end }, memory = support.memory, event_loop = event_loop, now_ms = function() return 0 end, now_unix_seconds = function() return 0 end, certificates = function() return nil end, log = error })
 		local function run_waiting()
 			local callbacks = waiting
 			waiting = {}

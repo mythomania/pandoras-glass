@@ -7,7 +7,7 @@ local property_observer = require("search.property_observer")
 
 --: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: TrashRow = { key = String, name = String, properties = List(property_observer.Property) }
---: TrashRowChanges = { changed_rows = List(TrashRow), gone = List(String) }
+--: TrashRowChanges = { changed_rows = List(TrashRow), removed_keys = List(String) }
 --: TrashListing_list = { does = "trash_rows.TrashListing.list", on = trash_rows.TrashListing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(TrashRow))) }
 --: TrashListing_find_row_by_key = { does = "trash_rows.TrashListing.find_row_by_key", on = trash_rows.TrashListing, given = String, result = Optional(results.Result(Optional(TrashRow))) }
 --: TrashListing_subscribe_to_changes = { does = "trash_rows.TrashListing.subscribe_to_changes", on = trash_rows.TrashListing, heard = Optional(call_observer.SubscriptionEvent(TrashRowChanges)) }
@@ -66,7 +66,7 @@ function kinds.TrashRowChanges(watcher)
 	local function create_observed_value(value)
 		--: is(value, trash_rows.TrashRowChanges)
 		--: returns(TrashRowChanges)
-		local own = { changed_rows = call_observer.create_list_wrapper(kinds.TrashRow(watcher)).create_observed_value(value.changed_rows), gone = value.gone } --: is(own, TrashRowChanges)
+		local own = { changed_rows = call_observer.create_list_wrapper(kinds.TrashRow(watcher)).create_observed_value(value.changed_rows), removed_keys = value.removed_keys } --: is(own, TrashRowChanges)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -74,7 +74,7 @@ end
 function texts.TrashRowChanges(value)
 	--: is(value, TrashRowChanges)
 	--: returns(String)
-	return call_observer.format_record("TrashRowChanges", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.TrashRow)(value.changed_rows)) .. call_observer.format_field("gone", call_observer.create_list_formatter(call_observer.quote_text)(value.gone)))
+	return call_observer.format_record("TrashRowChanges", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.TrashRow)(value.changed_rows)) .. call_observer.format_field("removed_keys", call_observer.create_list_formatter(call_observer.quote_text)(value.removed_keys)))
 end
 
 function kinds.TrashListing(watcher)

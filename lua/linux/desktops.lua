@@ -35,11 +35,11 @@ local wire_format = require("wayland.wire_format")
 -- get_other_desktop(): Returns the desktop if it's another supported one, or nil.
 -- get_desktop_window_service, set_windows_hidden, list_desktop_windows: As in computer.platform_interface.
 --: Desktops = {
---:   get_hyprland = Function({ Boolean }, { Optional(hyprland_ipc.Hyprland) }),
---:   get_other_desktop = Function({}, { Optional(window_positions.Desktop) }),
+--:   get_hyprland = Function({ Boolean }, { Optional(hyprland_ipc.HyprlandClient) }),
+--:   get_other_desktop = Function({}, { Optional(window_positions.DesktopAdapter) }),
 --:   get_desktop_window_service = Function({}, { Optional(desktop_window_positions.DesktopWindowService) }),
 --:   set_windows_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}),
---:   list_desktop_windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--:   list_desktop_windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --: }
 
 local MAX_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -117,7 +117,7 @@ function M.connect_to_desktops(dependencies)
 		end, on_ended = function() callback(received_byte_count < MAX_RESPONSE_BYTES and received_byte_count > 0 and table.concat(chunks) or nil) end })
 	end
 	--: is(send_hyprland_request, hyprland_ipc.HyprlandRequestFunction)
-	local hyprland = runtime_folder_path and hyprland_ipc.new({ pid = c.getpid(), log = dependencies.log, ask = send_hyprland_request, subscribe_to_window_changes = function(callback)
+	local hyprland = runtime_folder_path and hyprland_ipc.create_hyprland_client({ process_id = c.getpid(), log = dependencies.log, send_request = send_hyprland_request, subscribe_to_window_changes = function(callback)
 		--: is(callback, Function({}, {}))
 		window_change_callbacks[#window_change_callbacks + 1] = callback
 		connect_to_hyprland_events()
@@ -156,7 +156,7 @@ function M.connect_to_desktops(dependencies)
 		end, on_ended = function() callback(nil) end })
 	end
 	--: is(send_sway_request, sway.SwayRequestFunction)
-	local other_desktop = sway_socket_path and sway.new({ pid = c.getpid(), log = dependencies.log, ask = send_sway_request }) or nil
+	local other_desktop = sway_socket_path and sway.create_desktop_adapter({ process_id = c.getpid(), log = dependencies.log, send_request = send_sway_request }) or nil
 
 	-- Only for sway, because users of this service send up to 60 requests per second. That's too much for KWin, where each request is a
 	-- script, and untested on GNOME.
@@ -167,11 +167,11 @@ function M.connect_to_desktops(dependencies)
 	if not other_desktop and desktop_names:find(":KDE:", 1, true) and runtime_folder_path then
 		local script, read_error = files.read_file(dependencies.desktop_scripts_path .. "/kwin/placing.js")
 		if script then
-			other_desktop = desktop_script_positions.new({ name = "KWin", tells_front = true, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = dependencies.log, ask = kwin_desktop.create_kwin_script_request_function({ kwin_bus = dependencies.connect_to_session_bus(), script = script,
+			other_desktop = desktop_script_positions.create_desktop_adapter({ name = "KWin", can_report_focused_app = true, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, has_popups_above_all_windows = false, log = dependencies.log, send_request = kwin_desktop.create_kwin_script_request_function({ kwin_bus = dependencies.connect_to_session_bus(), script = script,
 				files = files, script_folder_path = runtime_folder_path, process_id = c.getpid(), schedule = socket_event_loop.schedule, now_ms = dependencies.now_ms }) })
 		else dependencies.log(read_error or "") end
 	elseif not other_desktop and desktop_names:find(":GNOME:", 1, true) then
-		other_desktop = desktop_script_positions.new({ name = "GNOME", tells_front = false, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = dependencies.log, ask = gnome_desktop.create_gnome_script_request_function(dependencies.connect_to_session_bus()) })
+		other_desktop = desktop_script_positions.create_desktop_adapter({ name = "GNOME", can_report_focused_app = false, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, has_popups_above_all_windows = false, log = dependencies.log, send_request = gnome_desktop.create_gnome_script_request_function(dependencies.connect_to_session_bus()) })
 	end
 
 	return { get_hyprland = function(has_restarted)
@@ -180,14 +180,14 @@ function M.connect_to_desktops(dependencies)
 		connect_to_hyprland_events()
 		return hyprland_signature and hyprland or nil
 	end, get_other_desktop = function() return other_desktop end, list_desktop_windows = function(callback)
-		if hyprland_signature and runtime_folder_path then return send_hyprland_request("j/clients", function(response) callback(response and other_windows.of_hyprland(response) or nil) end) end
-		if sway_socket_path then return send_sway_request(SWAY_GET_TREE, "", function(response) callback(response and other_windows.of_sway(response) or nil) end) end
+		if hyprland_signature and runtime_folder_path then return send_hyprland_request("j/clients", function(response) callback(response and other_windows.parse_hyprland_clients(response) or nil) end) end
+		if sway_socket_path then return send_sway_request(SWAY_GET_TREE, "", function(response) callback(response and other_windows.parse_sway_tree(response) or nil) end) end
 		callback(nil)
 	end, get_desktop_window_service = function()
 		if hyprland_signature and hyprland then return hyprland.desktop_window_service end
 		return sway_window_service
 	end, set_windows_hidden = function(is_hidden, callback)
-		local set_hidden = hyprland_signature and hyprland and hyprland.desktop_window_service.set_windows_hidden or other_desktop and other_desktop.set_hidden
+		local set_hidden = hyprland_signature and hyprland and hyprland.desktop_window_service.set_windows_hidden or other_desktop and other_desktop.set_windows_hidden
 		if not set_hidden then return callback(false, "not supported on this desktop") end
 		-- Without the extension, GNOME can't show a hidden window again.
 		local unsupported_reason = other_desktop and other_desktop.name == "GNOME" and "needs the app's GNOME Shell extension" or nil

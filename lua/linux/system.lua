@@ -18,13 +18,13 @@ local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local databases = require("linux.databases")
-local input_dbus = require("input.dbus")
+local polled_connection = require("dbus.polled_connection")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
 local disk_folder = require("folders.disk_folder")
 local watcher = require("linux.watcher")
 local dbus_service = require("dbus.service")
-local dbus_value = require("input.dbus_value")
+local dbus_value = require("dbus.variant_values")
 local descriptors = require("linux.descriptors")
 local linux_files = require("linux.files")
 local ffmpeg_media = require("linux.ffmpeg_media")
@@ -35,7 +35,7 @@ local glyphs = require("text.glyphs")
 local http = require("net.http")
 local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
-local input_method = require("input.input_method")
+local input_method = require("input.dbus_input_method")
 local keyboard = require("input.keyboard")
 local languages = require("writing.languages")
 local libc = require("c.libc")
@@ -48,7 +48,8 @@ local single_instance = require("linux.single_instance")
 local glyph_rasterizer = require("text.glyph_rasterizer")
 local color_glyphs = require("text.color_glyphs")
 local file_system = require("files.file_system")
-local app_folders = require("linux.app_folders")
+local app_folders = require("files.app_folders")
+local linux_app_folders = require("linux.app_folders")
 local save_queue = require("files.save_queue")
 local path = require("path")
 local png_decoder = require("draw.png_decoder")
@@ -64,7 +65,7 @@ local termination_signals = require("linux.termination_signals")
 local trash = require("linux.trash")
 local time_zones = require("times.time_zones")
 local desktop_color_scheme = require("ui.desktop_color_scheme")
-local portal_keys = require("keys.portal_keys")
+local portal_global_shortcuts = require("keys.portal_global_shortcuts")
 local result_types = require("results")
 local desktop_reduced_motion = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
@@ -85,7 +86,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --   contains native/ and data/. app_id: For the compositor, input methods and the sound server. mixer_name: How volume controls display the
 --   program. nil: app_id. name: Of the program's own folders. nil: none, so the list of the system's fonts isn't cached.
 -- DRAWS_ON in the environment is a value for select_gpu of linux.gpu_process, and has priority over gpu_selector.
---: SystemOptions = {
+--: LinuxSystemOptions = {
 --:   collector = idle_garbage_collection.LuaCollector,
 --:   index_keeping = Optional(String),
 --:   c = libc.Library,
@@ -102,7 +103,6 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   name = Optional(String),
 --:   log = Function({ String }, {}),
 --: }
---: AppFolderName = OneOf("state", "cache", "data", "settings")
 --: extends(linux_connections.SocketConnection, web_server.Connection)
 --: extends(listeners.SocketListener, web_server.Listener)
 --: extends(inflate.Decoder, http.ContentDecoder)
@@ -122,7 +122,7 @@ end
 local M = {}
 
 function M.create_computer(options)
-	--: is(options, SystemOptions)
+	--: is(options, LinuxSystemOptions)
 	--: returns(platform_interface.Computer)
 	local log, memory = options.log, options.memory
 	local process_functions, file_functions = processes.create_process_functions(options.c), linux_files(options.c, memory)
@@ -149,17 +149,17 @@ function M.create_computer(options)
 		end
 	end
 	local home_folder_path, own_name = get_nonempty_variable("HOME") or "/", options.name
-	local own_app_folders = app_folders(options.c, memory, file_functions, options.getenv, own_name)
+	local own_app_folders = linux_app_folders(options.c, memory, file_functions, options.getenv, own_name)
 	local get_base_folder_path, resolve_app_folder = own_app_folders.get_base_directory, own_app_folders.resolve_app_folder
 	local function find_app_folder_path(folder_name)
-		--: is(folder_name, AppFolderName)
+		--: is(folder_name, app_folders.AppFolderKind)
 		--: returns(Optional(String), Optional(String))
 		local app_folder, error_message = resolve_app_folder(folder_name)
 		return app_folder and app_folder.path, error_message
 	end
 
 	local function create_app_folder(folder_name)
-		--: is(folder_name, AppFolderName)
+		--: is(folder_name, app_folders.AppFolderKind)
 		--: returns(Optional(String), Optional(String))
 		local folder_path, find_error = find_app_folder_path(folder_name)
 		if not folder_path then return nil, find_error end
@@ -191,12 +191,12 @@ function M.create_computer(options)
 
 	local function read_file(file_path) return (file_functions.read_file(file_path)) end
 
-	local input_bus_client = input_dbus({ connect = function(address, is_abstract) if is_abstract then return socket_event_loop.connect_to_abstract_name(address) end return socket_event_loop.connect_to_path(address) end, watch = function(fd, handler) socket_event_loop.watch_descriptor(fd, handler) end,
-		uid = process_functions.get_user_id(), now_ms = process_functions.now_ms, memory = memory })
+	local input_bus_client = polled_connection({ connect_socket = function(address, is_abstract) if is_abstract then return socket_event_loop.connect_to_abstract_name(address) end return socket_event_loop.connect_to_path(address) end, watch_descriptor = function(fd, handler) socket_event_loop.watch_descriptor(fd, handler) end,
+		user_id = process_functions.get_user_id(), now_ms = process_functions.now_ms, memory = memory })
 	local function connect_input_bus(address)
 		--: is(address, Optional(String))
-		--: returns(Optional(input_dbus.Conn))
-		return address and (input_bus_client.connect(address, BUS_RESPONSE_TIMEOUT_MS))
+		--: returns(Optional(polled_connection.PolledConnection))
+		return address and (input_bus_client.open_connection(address, BUS_RESPONSE_TIMEOUT_MS))
 	end
 	local function connect_input_session_bus() return connect_input_bus(get_nonempty_variable("DBUS_SESSION_BUS_ADDRESS")) end
 
@@ -219,11 +219,11 @@ function M.create_computer(options)
 		local session_bus = not address and connect_input_session_bus()
 		if session_bus then
 			local has_reply = false
-			session_bus:call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
-				--: is(reply, input_dbus.Reply)
-				has_reply, address = true, reply.ok and dbus_value.as_text(reply.body[1]) or nil
+			session_bus:call_method("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
+				--: is(reply, polled_connection.IncomingReply)
+				has_reply, address = true, reply.is_success and dbus_value.as_text(reply.body[1]) or nil
 			end)
-			session_bus:pump_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
+			session_bus:dispatch_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
 			session_bus:close()
 		end
 		return connect_input_bus(address)
@@ -301,11 +301,11 @@ function M.create_computer(options)
 		local session_bus, is_running, has_reply = connect_input_session_bus(), false, false
 		if not session_bus then return false end
 		local arguments = { dbus_value.text(toplevel_tag_pinning.BUS_NAME) } --: is(arguments, List(dbus_value.Value))
-		session_bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", arguments, function(reply)
-			--: is(reply, input_dbus.Reply)
-			has_reply, is_running = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		session_bus:call_method("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", arguments, function(reply)
+			--: is(reply, polled_connection.IncomingReply)
+			has_reply, is_running = true, reply.is_success and dbus_value.as_flag(reply.body[1]) == true
 		end)
-		session_bus:pump_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
+		session_bus:dispatch_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
 		session_bus:close()
 		return is_running
 	end
@@ -317,7 +317,7 @@ function M.create_computer(options)
 	local function attaches_popups_to_window()
 		--: returns(Boolean)
 		local other_desktop = desktops.get_other_desktop()
-		return popup_mode == "part_of_window" or popup_mode == "by_desktop" and other_desktop ~= nil and other_desktop.popups_over_windows
+		return popup_mode == "part_of_window" or popup_mode == "by_desktop" and other_desktop ~= nil and other_desktop.has_popups_above_all_windows
 	end
 
 	local function find_window_role_error(window_role_to_check)
@@ -325,7 +325,7 @@ function M.create_computer(options)
 		--: returns(Optional(String))
 		local connection, connect_error = connect_to_compositor()
 		if not connection then return connect_error or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor_functions.close, is_pinning_extension_running, window_role_to_check)
+		return window.find_role_error(connection, descriptor_functions.close, is_pinning_extension_running, window_role_to_check)
 	end
 
 	-- Started with the first window.
@@ -358,10 +358,10 @@ function M.create_computer(options)
 		if not compositor_socket then return nil, connect_error end
 		local connection = wayland_connection(compositor_socket, descriptor_functions.close)
 		-- A window serves its connection while it waits. This serves it while other windows wait, and after its window was closed.
-		if compositor_socket.fd then socket_event_loop.watch_descriptor(compositor_socket.fd, function() connection:serve() end) end
+		if compositor_socket.fd then socket_event_loop.watch_descriptor(compositor_socket.fd, function() connection:dispatch_while_kept_open() end) end
 		for index = #open_connections, 1, -1 do
 			local other_connection = open_connections[index]
-			if other_connection and other_connection.dead then table.remove(open_connections, index) end
+			if other_connection and other_connection.disconnect_reason then table.remove(open_connections, index) end
 		end
 		open_connections[#open_connections + 1] = connection
 		return connection
@@ -371,7 +371,7 @@ function M.create_computer(options)
 		local has_clipboard_content = false
 		for index = #open_connections, 1, -1 do
 			local connection = open_connections[index]
-			if connection and connection.dead then table.remove(open_connections, index) elseif connection and connection.lends and connection.should_stay_connected then has_clipboard_content = true end
+			if connection and connection.disconnect_reason then table.remove(open_connections, index) elseif connection and connection.owns_clipboard and connection.should_stay_connected then has_clipboard_content = true end
 		end
 		return has_clipboard_content
 	end
@@ -379,27 +379,28 @@ function M.create_computer(options)
 		--: is(connection, wayland_connection.Connection); is(has_reconnected, Boolean)
 		--: is(window_options, windows.WindowOptions)
 		--: is(role, Optional(window_role.WindowRole))
-		connection:await()
-		local compose_file_reader = compose_files({ locale = locale, read_file = read_file,
-			getenv = create_variable_reader("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
-			decompress = function(compressed_data, max_bytes) return (decompressor.decompress(compressed_data, max_bytes)) end, copy = options.root .. "/data/x11-locale" })
-		return window.open({
-			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop = desktops.get_other_desktop(), attaches = attaches_popups_to_window, reads_tags = is_pinning_extension_running, conn = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
-			glyphs = glyph_cache, card = get_window_gpu_process(),
+		connection:wait_until_ready()
+		local compose_options = { locale_name = locale, read_file = read_file,
+			get_environment_variable = create_variable_reader("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
+			decompress = function(compressed_data, max_bytes) return (decompressor.decompress(compressed_data, max_bytes)) end, bundled_locale_folder = options.root .. "/data/x11-locale" }
+		--: is(compose_options, compose_files.ComposeFileOptions)
+		return window.open_window({
+			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
+			glyph_images = glyph_cache, card = get_window_gpu_process(),
 			read_keymap = function(keymap_text)
-				return keyboard.from_text(keymap_text, function()
-					local compose_table, compose_error = compose_file_reader.load()
+				return keyboard.keyboard_from_keymap_text(keymap_text, function()
+					local compose_table, compose_error = compose_files.load_compose_table(compose_options)
 					if not compose_table then log("no Compose sequences: " .. tostring(compose_error)) end
 					return compose_table
 				end)
 			end,
-			cursor_image = cursor_theme.new(
+			load_cursor_image = cursor_theme.create_cursor_loader(
 				create_variable_reader("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
-			input_method = function(callbacks)
-				return input_method.new({
-					program = options.app_id, now_ms = process_functions.now_ms,
-					session_bus = connect_input_session_bus,
-					ibus = function()
+			create_input_method = function(callbacks)
+				return input_method.create_client({
+					program_name = options.app_id, now_ms = process_functions.now_ms,
+					connect_session_bus = connect_input_session_bus,
+					connect_ibus = function()
 						local get_ibus_variable = create_variable_reader("IBUS_ADDRESS IBUS_ADDRESS_FILE WAYLAND_DISPLAY XDG_CONFIG_HOME HOME")
 						return connect_input_bus(ibus_address(get_ibus_variable, file_functions.read_file, process_functions.is_process_alive))
 					end,
@@ -557,16 +558,16 @@ function M.create_computer(options)
 		end,
 		-- Modules are required here, because this function already uses as many outer variables as LuaJIT allows.
 		create_terminal_process_starter = function() return require("linux.terminal_programs").create_terminal_process_starter({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, watch_process = require("linux.watcher").create_watcher({ c = options.c, memory = memory, socket_event_loop = socket_event_loop }).watch_process }) end,
-		connect_global_shortcuts = function() return portal_keys({ now_ms = process_functions.now_ms, schedule = socket_event_loop.schedule }, connect_dbus("session").service("org.freedesktop.portal.Desktop"), options.app_id) end,
+		connect_global_shortcuts = function() return portal_global_shortcuts({ now_ms = process_functions.now_ms, schedule = socket_event_loop.schedule }, connect_dbus("session").service("org.freedesktop.portal.Desktop"), options.app_id) end,
 		capture_all_screens = function(callback)
 			--: is(callback, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 			local connection, connect_error = connect_to_wayland()
 			if not connection then return callback(nil, connect_error) end
-			require("wayland.screen_pictures").capture_screens({ conn = connection, shared_memory = function(size) return descriptor_functions.create_shared_memory("screen", size) end, memory = memory }, callback)
+			require("wayland.screen_pictures").capture_screens({ connection = connection, create_shared_memory = function(size) return descriptor_functions.create_shared_memory("screen", size) end, memory = memory }, callback)
 		end,
 		is_serving_clipboard = is_serving_clipboard,
 		create_screen_capturer = function()
-			return require("wayland.screen_pictures").capturing(connect_to_wayland, function(size) return descriptor_functions.create_shared_memory("screen", size) end, memory)
+			return require("wayland.screen_pictures").create_screen_capturer(connect_to_wayland, function(size) return descriptor_functions.create_shared_memory("screen", size) end, memory)
 		end,
 		pick_color = function(callback)
 			--: is(callback, Function({ Optional(Number), Optional(String) }, {}))

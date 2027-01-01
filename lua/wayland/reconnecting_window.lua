@@ -1,414 +1,459 @@
--- A window that survives a compositor restart: when the connection ends without
--- a protocol error, it reconnects and opens the window again. The program keeps
--- the same Window object and only sees events.
+-- A window that survives a restart of the compositor: if the connection ends without a protocol error, it reconnects and opens the window
+-- again. The program keeps the same Window object and only receives events.
 --
---   lasting(system, opts, where) -> a Window (window.window), or nil and why
---     system: { connect, open, now_ms, wait }
---       connect() -> wayland.connection, or nil and why. It can still be connecting
---       open(conn, opts, where, again) -> a window (wayland.window), or nil and why. again: whether the compositor has restarted since the last call
---       wait(ms): as in linux.sockets, whole numbers
---     opts, where: as window.window has them
+-- While it's disconnected, can_draw_frame() returns false and there are no events. The size, title, cursor, input region and session are
+-- restored after reconnecting. Popups are closed, and clipboard data that this window offers is lost. If the compositor isn't back in time,
+-- the window gets the event "close", and disconnect_reason is set.
 --
--- While disconnected, ready() is false and there are no events. Size, title,
--- cursor, input region and session are set again after reconnecting. Popups are
--- closed, and clipboard contents offered by this window are lost. If the
--- compositor isn't back in time, the window gets a "close" event, with the reason
--- in `dead`.
---
--- KWin's wrapper process keeps the socket open while KWin restarts
--- (kwin/src/helpers/wayland_wrapper), so connecting works at once, and the answer
--- comes when KWin runs again. The window waits for it in poll() without blocking,
--- and without a time limit: when KWin gives up, the connection ends.
-local connection = require("wayland.connection")
-local lists = require("draw.display_list")
-local placed = require("window.saved_position")
-local places = require("window.window_role")
+-- KWin's wrapper process keeps the socket open while KWin restarts (kwin/src/helpers/wayland_wrapper), so connecting works at once, and the
+-- answer comes when KWin runs again. poll() waits for it without blocking and without a time limit, because the connection ends if KWin
+-- doesn't come back.
+local connections = require("wayland.connection")
+local data_exchange = require("window.data_exchange")
+local display_lists = require("draw.display_list")
 local popups = require("window.popup")
 local region = require("draw.region")
-local selections = require("window.data_exchange")
-local wayland = require("wayland.window")
+local saved_positions = require("window.saved_position")
+local wayland_windows = require("wayland.window")
+local window_roles = require("window.window_role")
 local windows = require("window.window")
 
---: local Inner = wayland.Window
---: local Options = windows.WindowOptions
---: local Event = windows.WindowEvent
---: local Where = places.WindowRole
---: local Connection = connection.Connection
---: OpenWindowFunction = Function({ Connection, Options, Optional(Where), Boolean }, { Optional(Inner), Optional(String) })
---: System = { connect = Function({}, { Optional(Connection), Optional(String) }), open = OpenWindowFunction, now_ms = Function({}, { Number }), wait = Function({ Number }, { Boolean }) }
+--: local Connection = connections.Connection
+--: local WindowEvent = windows.WindowEvent
+--: local WindowOptions = windows.WindowOptions
+--: local WindowRole = window_roles.WindowRole
+-- Receives a connection, the options and role of the window, and whether the compositor has restarted since the last call. Returns nil and
+-- an error message if the window can't be opened.
+--: OpenWindowFunction = Function({ Connection, WindowOptions, Optional(WindowRole), Boolean },
+--:   { Optional(wayland_windows.Window), Optional(String) })
+-- connect(): Returns a connection that may not be ready yet, or nil and an error message.
+-- wait(duration_ms): As in linux.sockets. Only takes integers.
+--: ReconnectingWindowSystem = {
+--:   connect = Function({}, { Optional(Connection), Optional(String) }), open = OpenWindowFunction, now_ms = Function({}, { Number }),
+--:   wait = Function({ Number }, { Boolean }),
+--: }
+-- What the compositor has reported last.
+-- placement: For compositors without sessions.
+--: SessionState = { desktop_session_id = Optional(String), placement = Optional(saved_positions.WindowPlacement) }
 
--- How long to try reconnecting, and the interval between attempts (ms). After a logout, a program that isn't ended otherwise goes on running for this long.
-local LONGEST, EACH = 10000, 250
--- If the compositor ends again this soon after a reconnect (ms), this window may be what crashes it, so it doesn't try again.
-local TOO_SOON = 5000
+-- After a logout, a program that isn't ended otherwise continues to run for RECONNECT_TIMEOUT_MS.
+local RECONNECT_TIMEOUT_MS, RECONNECT_INTERVAL_MS = 10000, 250
+-- If the compositor ends again within this time after a reconnect, this window may be the reason, so it doesn't reconnect again.
+local MIN_CONNECTED_MS = 5000
 
--- name: the session's id, as the compositor gave it. place: where the window was last, for compositors that have no sessions.
---: Named = { name = Optional(String), place = Optional(placed.WindowPlacement) }
+local DISCONNECTED_ERROR = "the compositor is gone"
 
--- opts for opening the window again with its current size, title and session.
-local function remembering(opts, w, h, title, named)
-	--: is(opts, Options); is(w, Number); is(h, Number); is(title, String); is(named, Named)
-	--: returns(Options)
-	local session = opts.session
-	local like = nil --: is(like, Optional(windows.WindowSession))
+-- Returns the options for opening the window again with its current size, title and session. The session's callbacks also update
+-- session_state.
+local function create_reopen_options(options, width, height, title, session_state)
+	--: is(options, WindowOptions); is(width, Number); is(height, Number); is(title, String); is(session_state, SessionState)
+	--: returns(WindowOptions)
+	local session = options.session
+	local reopen_session = nil --: is(reopen_session, Optional(windows.WindowSession))
 	if session then
-		local began = function(name)
-			--: is(name, String)
+		local function on_session_id_received(desktop_session_id)
+			--: is(desktop_session_id, String)
 			--: returns()
-			named.name = name
-			session.on_session_id_received(name)
+			session_state.desktop_session_id = desktop_session_id
+			session.on_session_id_received(desktop_session_id)
 		end
-		local moved = function(place)
-			--: is(place, placed.WindowPlacement)
+		local function on_placement_changed(placement)
+			--: is(placement, saved_positions.WindowPlacement)
 			--: returns()
-			named.place = place
-			session.on_placement_changed(place)
+			session_state.placement = placement
+			session.on_placement_changed(placement)
 		end
-		like = { desktop_session_id = named.name, on_session_id_received = began, saved_placement = named.place, initial_position = not named.place and session.initial_position or nil, on_placement_changed = moved, on_placement_restored = session.on_placement_restored }
+		reopen_session = { desktop_session_id = session_state.desktop_session_id, on_session_id_received = on_session_id_received,
+			saved_placement = session_state.placement, initial_position = not session_state.placement and session.initial_position or nil,
+			on_placement_changed = on_placement_changed, on_placement_restored = session.on_placement_restored }
 	end
-	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, compute_initial_size = nil, constrain_size = opts.constrain_size, session = like, should_report_touch_events = opts.should_report_touch_events,
-		is_undecorated_and_transparent = opts.is_undecorated_and_transparent, prefers_floating = opts.prefers_floating }
-	--: is(again, Options)
-	return again
+	local reopen_options = { title = title, width = width, height = height, min_width = options.min_width, min_height = options.min_height,
+		compute_initial_size = nil, constrain_size = options.constrain_size, session = reopen_session,
+		should_report_touch_events = options.should_report_touch_events,
+		is_undecorated_and_transparent = options.is_undecorated_and_transparent, prefers_floating = options.prefers_floating }
+	--: is(reopen_options, WindowOptions)
+	return reopen_options
 end
 
-local Lasting = {}
-Lasting.__index = Lasting
+local ReconnectingWindow = {}
+ReconnectingWindow.__index = ReconnectingWindow
 
--- Copies the public fields of the current window.
-function Lasting:mirror()
-	local inner = self.inner
-	self.w, self.h, self.scale, self.uses_client_side_decorations, self.needs_client_side_resize_edges = inner.w, inner.h, inner.scale, inner.uses_client_side_decorations, inner.needs_client_side_resize_edges
-	self.is_size_determined_by_desktop, self.can_blur, self.is_maximized, self.window_role = inner.is_size_determined_by_desktop, inner.can_blur, inner.is_maximized, inner.window_role
-	self.tag = inner.tag
-	self.is_waiting_for_screen = inner.is_waiting_for_screen or self.lost_at ~= nil
+-- Copies the public fields of the current window, which callers read from this object.
+function ReconnectingWindow:copy_public_fields()
+	--: returns()
+	local window = self.current_window
+	self.device_width, self.device_height, self.scale = window.device_width, window.device_height, window.scale
+	self.uses_client_side_decorations = window.uses_client_side_decorations
+	self.needs_client_side_resize_edges = window.needs_client_side_resize_edges
+	self.is_size_determined_by_desktop, self.is_maximized = window.is_size_determined_by_desktop, window.is_maximized
+	self.can_blur, self.window_role, self.tag = window.can_blur, window.window_role, window.tag
+	self.is_waiting_for_screen = window.is_waiting_for_screen or self.disconnected_at_ms ~= nil
 end
 
--- A protocol error is a bug on our side and would only happen again.
-local function is_lost(why)
-	--: is(why, Optional(String))
+-- A protocol error is a bug of this program and would only happen again.
+local function should_reconnect_after(disconnect_reason)
+	--: is(disconnect_reason, Optional(String))
 	--: returns(Boolean)
-	return why ~= nil and not why:find("^Wayland error")
+	return disconnect_reason ~= nil and not disconnect_reason:find("^Wayland error")
 end
 
-function Lasting:lose()
-	--: returns(List(Event))
-	local inner, now = self.inner, self.system.now_ms()
-	self.lost_at, self.look_at = now, now
-	self.kept_w, self.kept_h = inner:get_unconstrained_size()
-	local events = inner:lose()
-	self:mirror()
+function ReconnectingWindow:handle_disconnect()
+	--: returns(List(WindowEvent))
+	local window, now_ms = self.current_window, self.system.now_ms()
+	self.disconnected_at_ms, self.next_attempt_at_ms = now_ms, now_ms
+	self.reopen_width, self.reopen_height = window:get_unconstrained_size()
+	local events = window:close_after_disconnect()
+	self:copy_public_fields()
 	return events
 end
 
--- Tries to reconnect. Returns whether it worked.
-function Lasting:come_back()
-	local system, conn, why = self.system, self.conn, nil
-	--: is(why, Optional(String))
-	if not conn then
-		conn, why = system.connect()
-		self.conn = conn
+-- Returns whether the window is open again. If not, a connection that isn't ready yet is kept for the next call.
+function ReconnectingWindow:try_reconnect()
+	--: returns(Boolean)
+	local system, connection, connect_error = self.system, self.pending_connection, nil --: is(connect_error, Optional(String))
+	if not connection then
+		connection, connect_error = system.connect()
+		self.pending_connection = connection
 	end
-	self.look_at = system.now_ms() + EACH
-	if conn and not conn.dead and not conn.is_ready then conn:dispatch(0) end
-	if not conn then
-		self.why = why
+	self.next_attempt_at_ms = system.now_ms() + RECONNECT_INTERVAL_MS
+	if connection and not connection.disconnect_reason and not connection.is_ready then connection:dispatch_events(0) end
+	if not connection then
+		self.last_connect_error = connect_error
 		return false
-	elseif conn.dead then
-		self.why = conn.dead
-		conn:close()
-		self.conn = nil
+	elseif connection.disconnect_reason then
+		self.last_connect_error = connection.disconnect_reason
+		connection:close()
+		self.pending_connection = nil
 		return false
-	elseif not conn.is_ready then return false end
-	self.conn = nil
-	local inner, problem = system.open(conn, remembering(self.opts, self.kept_w, self.kept_h, self.title, self.named), self.window_role, true)
-	if not inner then
-		self.why = problem
+	elseif not connection.is_ready then
 		return false
 	end
-	self.inner, self.lost_at, self.back_at = inner, nil, self.system.now_ms()
-	local shape, rects = self.shape, self.taking
-	if shape then inner:set_cursor(shape) else inner:hide_cursor() end
-	if rects then inner:set_input_region(rects) end
-	if self.is_edgeless then inner:set_borderless(true) end
-	if self.keeps_shape then inner:set_aspect_ratio_lock(true) end
-	self:mirror()
+	self.pending_connection = nil
+	local options = create_reopen_options(self.options, self.reopen_width, self.reopen_height, self.title, self.session_state)
+	local window, open_error = system.open(connection, options, self.window_role, true)
+	if not window then
+		self.last_connect_error = open_error
+		return false
+	end
+	self.current_window, self.disconnected_at_ms, self.reconnected_at_ms = window, nil, self.system.now_ms()
+	local cursor_shape, input_region = self.cursor_shape, self.input_region
+	if cursor_shape then window:set_cursor_shape(cursor_shape) else window:hide_cursor() end
+	if input_region then window:set_input_region(input_region) end
+	if self.is_borderless then window:set_borderless(true) end
+	if self.has_aspect_ratio_lock then window:set_aspect_ratio_lock(true) end
+	self:copy_public_fields()
 	return true
 end
 
-function Lasting:poll(timeout_ms)
+function ReconnectingWindow:poll(timeout_ms)
 	--: is(timeout_ms, Number)
-	--: returns(List(Event))
-	local lost_at, now = self.lost_at, self.system.now_ms()
-	if not lost_at then
-		local events = self.inner:poll(timeout_ms)
-		local back_at = self.back_at
-		if is_lost(self.inner.disconnect_reason) and not (back_at and self.system.now_ms() - back_at < TOO_SOON) then
-			local left = {}
-			--: is(left, List(Event))
-			for _, one in ipairs(events) do
-				if one.discriminator == "close" then
-					-- It's from the lost connection.
-				else left[#left + 1] = one end
+	--: returns(List(WindowEvent))
+	local disconnected_at_ms, now_ms = self.disconnected_at_ms, self.system.now_ms()
+	if not disconnected_at_ms then
+		local window_events = self.current_window:poll(timeout_ms)
+		local reconnected_at_ms = self.reconnected_at_ms
+		local has_just_reconnected = reconnected_at_ms and self.system.now_ms() - reconnected_at_ms < MIN_CONNECTED_MS
+		if should_reconnect_after(self.current_window.disconnect_reason) and not has_just_reconnected then
+			local events = {} --: is(events, List(WindowEvent))
+			for _, event in ipairs(window_events) do
+				if event.discriminator == "close" then
+					-- This is only about the lost connection.
+				else
+					events[#events + 1] = event
+				end
 			end
-			for _, one in ipairs(self:lose()) do left[#left + 1] = one end
-			return left
+			for _, event in ipairs(self:handle_disconnect()) do events[#events + 1] = event end
+			return events
 		end
-		self.disconnect_reason = self.inner.disconnect_reason
-		self:mirror()
-		return events
+		self.disconnect_reason = self.current_window.disconnect_reason
+		self:copy_public_fields()
+		return window_events
 	end
-	local none = {}
-	--: is(none, List(Event))
-	if now >= self.look_at or self.conn then
-		if self:come_back() then
-			return { { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }, { discriminator = "scale", scale = self.scale }, { discriminator = "resize", w = self.w, h = self.h } }
-		elseif not self.conn and now - lost_at >= LONGEST then
-			self.disconnect_reason = self.why or "the compositor is gone"
+	if now_ms >= self.next_attempt_at_ms or self.pending_connection then
+		if self:try_reconnect() then
+			return { { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations },
+				{ discriminator = "scale", scale = self.scale },
+				{ discriminator = "resize", device_width = self.device_width, device_height = self.device_height } }
+		elseif not self.pending_connection and now_ms - disconnected_at_ms >= RECONNECT_TIMEOUT_MS then
+			self.disconnect_reason = self.last_connect_error or DISCONNECTED_ERROR
 			return { { discriminator = "close" } }
 		end
 	end
-	local left = math.max(0, math.ceil(self.look_at - self.system.now_ms()))
-	self.system.wait(timeout_ms < 0 and left or math.min(timeout_ms, left))
-	return none
+	local remaining_ms = math.max(0, math.ceil(self.next_attempt_at_ms - self.system.now_ms()))
+	self.system.wait(timeout_ms < 0 and remaining_ms or math.min(timeout_ms, remaining_ms))
+	return {}
 end
 
-function Lasting:get_next_poll_deadline_ms()
+function ReconnectingWindow:get_next_poll_deadline_ms()
 	--: returns(Optional(Number))
-	if self.lost_at then return self.look_at end
-	return self.inner:get_next_poll_deadline_ms()
+	if self.disconnected_at_ms then return self.next_attempt_at_ms end
+	return self.current_window:get_next_poll_deadline_ms()
 end
 
-function Lasting:can_draw_frame() return not self.lost_at and self.inner:can_draw_frame() end
+function ReconnectingWindow:can_draw_frame()
+	--: returns(Boolean)
+	return not self.disconnected_at_ms and self.current_window:can_draw_frame()
+end
 
-function Lasting:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
+function ReconnectingWindow:present_frame(display_list, changed_rects)
+	--: is(display_list, display_lists.DisplayList); is(changed_rects, List(region.PixelBounds))
 	--: returns()
-	if not self.lost_at then self.inner:present_frame(list, changed) end
+	if not self.disconnected_at_ms then self.current_window:present_frame(display_list, changed_rects) end
 end
 
-function Lasting:close()
-	-- lose() has closed it already.
-	if not self.lost_at then self.inner:close() end
-	if self.conn then self.conn:close() end
+function ReconnectingWindow:close()
+	--: returns()
+	-- handle_disconnect has already closed a window that is disconnected.
+	if not self.disconnected_at_ms then self.current_window:close() end
+	if self.pending_connection then self.pending_connection:close() end
 end
 
--- Set again after reconnecting ---------------------------------------------------------------
-
-function Lasting:set_title(title)
+function ReconnectingWindow:set_title(title)
 	--: is(title, String)
 	--: returns()
 	self.title = title
-	if not self.lost_at then self.inner:set_title(title) end
+	if not self.disconnected_at_ms then self.current_window:set_title(title) end
 end
 
-function Lasting:set_cursor(shape)
-	--: is(shape, String)
+function ReconnectingWindow:set_cursor_shape(shape)
+	--: is(shape, windows.MouseCursorShape)
 	--: returns()
-	self.shape = shape
-	if not self.lost_at then self.inner:set_cursor(shape) end
+	self.cursor_shape = shape
+	if not self.disconnected_at_ms then self.current_window:set_cursor_shape(shape) end
 end
 
-function Lasting:hide_cursor()
-	self.shape = nil
-	if not self.lost_at then self.inner:hide_cursor() end
-end
-
-function Lasting:set_input_region(rects)
-	--: is(rects, Optional(List(popups.Rect)))
+function ReconnectingWindow:hide_cursor()
 	--: returns()
-	self.taking = rects
-	if not self.lost_at then self.inner:set_input_region(rects) end
+	self.cursor_shape = nil
+	if not self.disconnected_at_ms then self.current_window:hide_cursor() end
 end
 
-function Lasting:set_borderless(whether)
-	--: is(whether, Boolean)
+function ReconnectingWindow:set_input_region(rects)
+	--: is(rects, List(display_lists.LogicalRect))
 	--: returns()
-	self.is_edgeless = whether
-	if not self.lost_at then self.inner:set_borderless(whether) end
+	self.input_region = rects
+	if not self.disconnected_at_ms then self.current_window:set_input_region(rects) end
 end
 
-function Lasting:set_aspect_ratio_lock(whether)
-	--: is(whether, Boolean)
+function ReconnectingWindow:reset_input_region()
 	--: returns()
-	self.keeps_shape = whether
-	if not self.lost_at then self.inner:set_aspect_ratio_lock(whether) end
+	self.input_region = nil
+	if not self.disconnected_at_ms then self.current_window:reset_input_region() end
 end
 
--- Not kept -------------------------------------------------------------
+function ReconnectingWindow:set_borderless(is_borderless)
+	--: is(is_borderless, Boolean)
+	--: returns()
+	self.is_borderless = is_borderless
+	if not self.disconnected_at_ms then self.current_window:set_borderless(is_borderless) end
+end
 
-local GONE = "the compositor is gone"
+function ReconnectingWindow:set_aspect_ratio_lock(is_locked)
+	--: is(is_locked, Boolean)
+	--: returns()
+	self.has_aspect_ratio_lock = is_locked
+	if not self.disconnected_at_ms then self.current_window:set_aspect_ratio_lock(is_locked) end
+end
 
-function Lasting:set_window_role(where)
-	--: is(where, Where)
+function ReconnectingWindow:set_window_role(window_role)
+	--: is(window_role, WindowRole)
 	--: returns(Boolean, Optional(String))
-	if self.lost_at then return false, GONE end
-	local can, why = self.inner:set_window_role(where)
-	self:mirror()
-	return can, why
+	if self.disconnected_at_ms then return false, DISCONNECTED_ERROR end
+	local has_succeeded, error_message = self.current_window:set_window_role(window_role)
+	self:copy_public_fields()
+	return has_succeeded, error_message
 end
 
-function Lasting:find_role_error(where)
-	--: is(where, Where)
+function ReconnectingWindow:find_role_error(window_role)
+	--: is(window_role, WindowRole)
 	--: returns(Optional(String))
-	if self.lost_at then return GONE end
-	return self.inner:find_role_error(where)
+	if self.disconnected_at_ms then return DISCONNECTED_ERROR end
+	return self.current_window:find_role_error(window_role)
 end
 
-function Lasting:resize(w, h)
-	--: is(w, Number); is(h, Number)
+function ReconnectingWindow:resize(width, height)
+	--: is(width, Number); is(height, Number)
 	--: returns(Boolean)
-	if self.lost_at then return false end
-	local did = self.inner:resize(w, h)
-	self:mirror()
-	return did
+	if self.disconnected_at_ms then return false end
+	local has_resized = self.current_window:resize(width, height)
+	self:copy_public_fields()
+	return has_resized
 end
 
-function Lasting:open_popup(place)
-	--: is(place, popups.PopupPlacement)
+function ReconnectingWindow:open_popup(placement)
+	--: is(placement, popups.PopupPlacement)
 	--: returns(Optional(popups.Popup), Optional(String))
-	if self.lost_at then return nil, GONE end
-	return self.inner:open_popup(place)
+	if self.disconnected_at_ms then return nil, DISCONNECTED_ERROR end
+	return self.current_window:open_popup(placement)
 end
 
-function Lasting:create_activation_token()
+function ReconnectingWindow:create_activation_token()
 	--: returns(Optional(String))
-	if self.lost_at then return nil end
-	return self.inner:create_activation_token()
+	if self.disconnected_at_ms then return nil end
+	return self.current_window:create_activation_token()
 end
 
-function Lasting:set_background_blur(w, h, round)
-	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
+function ReconnectingWindow:set_background_blur(rounded_rects)
+	--: is(rounded_rects, List(popups.RoundedRect))
 	--: returns(Boolean)
-	return not self.lost_at and self.inner:set_background_blur(w, h, round)
+	return not self.disconnected_at_ms and self.current_window:set_background_blur(rounded_rects)
 end
 
-function Lasting:set_pinned_gaps(left, top)
+function ReconnectingWindow:set_pinned_gaps(left, top)
 	--: is(left, Number); is(top, Number)
 	--: returns()
-	if not self.lost_at then self.inner:set_pinned_gaps(left, top) end
+	if not self.disconnected_at_ms then self.current_window:set_pinned_gaps(left, top) end
 end
-function Lasting:list_visible_popups()
+
+function ReconnectingWindow:list_visible_popups()
 	--: returns(List(windows.VisiblePopup))
-	if self.lost_at then return {} end
-	return self.inner:list_visible_popups()
+	if self.disconnected_at_ms then return {} end
+	return self.current_window:list_visible_popups()
 end
 
-function Lasting:begin_move() return not self.lost_at and self.inner:begin_move() end
-
-function Lasting:start_drag(offered, icon, popup)
-	--: is(offered, selections.DataSource); is(icon, Optional(windows.DragIcon)); is(popup, Optional(popups.Popup))
+function ReconnectingWindow:begin_move()
 	--: returns(Boolean)
-	return not self.lost_at and self.inner:start_drag(offered, icon, popup)
+	return not self.disconnected_at_ms and self.current_window:begin_move()
 end
 
-function Lasting:get_data_offer(which)
-	--: is(which, String)
-	--: returns(Optional(selections.DataOffer))
-	if self.lost_at then return nil end
-	return self.inner:get_data_offer(which)
+function ReconnectingWindow:start_drag(data_source, icon, popup)
+	--: is(data_source, data_exchange.DataSource); is(icon, Optional(windows.DragIcon)); is(popup, Optional(popups.Popup))
+	--: returns(Boolean)
+	return not self.disconnected_at_ms and self.current_window:start_drag(data_source, icon, popup)
 end
 
-function Lasting:read_clipboard_text(which, fn)
-	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
+function ReconnectingWindow:get_data_offer(selection_name)
+	--: is(selection_name, data_exchange.SelectionName)
+	--: returns(Optional(data_exchange.DataOffer))
+	if self.disconnected_at_ms then return nil end
+	return self.current_window:get_data_offer(selection_name)
+end
+
+function ReconnectingWindow:read_clipboard_text(selection_name, callback)
+	--: is(selection_name, data_exchange.SelectionName); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
-	if self.lost_at then return fn(nil) end
-	self.inner:read_clipboard_text(which, fn)
+	if self.disconnected_at_ms then return callback(nil) end
+	self.current_window:read_clipboard_text(selection_name, callback)
 end
 
-function Lasting:set_text_input(state)
-	--: is(state, Optional(windows.FocusedTextField))
+function ReconnectingWindow:set_focused_text_field(text_field)
+	--: is(text_field, Optional(windows.FocusedTextField))
 	--: returns()
-	if not self.lost_at then self.inner:set_text_input(state) end
+	if not self.disconnected_at_ms then self.current_window:set_focused_text_field(text_field) end
 end
 
-function Lasting:set_clipboard_text(which, text)
-	--: is(which, String); is(text, Optional(String))
+function ReconnectingWindow:set_data_source(selection_name, data_source)
+	--: is(selection_name, data_exchange.SelectionName); is(data_source, data_exchange.DataSource)
 	--: returns()
-	if not self.lost_at then self.inner:set_clipboard_text(which, text) end
+	if not self.disconnected_at_ms then self.current_window:set_data_source(selection_name, data_source) end
 end
 
-function Lasting:set_data_source(which, offered)
-	--: is(which, String); is(offered, Optional(selections.DataSource))
+function ReconnectingWindow:clear_selection(selection_name)
+	--: is(selection_name, data_exchange.SelectionName)
 	--: returns()
-	if not self.lost_at then self.inner:set_data_source(which, offered) end
+	if not self.disconnected_at_ms then self.current_window:clear_selection(selection_name) end
 end
 
-function Lasting:get_available_size()
+function ReconnectingWindow:get_available_size()
 	--: returns(Optional(Number), Optional(Number))
-	return self.inner:get_available_size()
+	return self.current_window:get_available_size()
 end
-function Lasting:get_available_popup_size(can_span_monitors)
+
+function ReconnectingWindow:get_available_popup_size(can_span_monitors)
 	--: is(can_span_monitors, Boolean)
 	--: returns(Optional(Number), Optional(Number))
-	return self.inner:get_available_popup_size(can_span_monitors)
+	return self.current_window:get_available_popup_size(can_span_monitors)
 end
-function Lasting:get_unconstrained_size()
+
+function ReconnectingWindow:get_unconstrained_size()
 	--: returns(Number, Number)
-	return self.inner:get_unconstrained_size()
+	return self.current_window:get_unconstrained_size()
 end
-function Lasting:get_pressed_modifiers()
-	--: returns(selections.PressedModifiers)
-	return self.inner:get_pressed_modifiers()
+
+function ReconnectingWindow:get_pressed_modifiers()
+	--: returns(data_exchange.PressedModifiers)
+	return self.current_window:get_pressed_modifiers()
 end
-function Lasting:discard_saved_position() self.inner:discard_saved_position() end
-function Lasting:report_placement_change()
-	if not self.lost_at then self.inner:report_placement_change() end
-end
-function Lasting:move_and_resize(within, cannot)
-	--: is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
+
+function ReconnectingWindow:discard_saved_position()
 	--: returns()
-	if self.lost_at then return cannot() end
-	self.inner:move_and_resize(within, cannot)
+	self.current_window:discard_saved_position()
 end
-function Lasting:switch_to_window()
-	if not self.lost_at then self.inner:switch_to_window() end
+
+function ReconnectingWindow:report_placement_change()
+	--: returns()
+	if not self.disconnected_at_ms then self.current_window:report_placement_change() end
 end
-function Lasting:request_activation(token)
+
+function ReconnectingWindow:move_and_resize(compute_rect, on_unsupported)
+	--: is(compute_rect, windows.WindowRectCallback); is(on_unsupported, Function({}, {}))
+	--: returns()
+	if self.disconnected_at_ms then return on_unsupported() end
+	self.current_window:move_and_resize(compute_rect, on_unsupported)
+end
+
+function ReconnectingWindow:switch_to_window()
+	--: returns()
+	if not self.disconnected_at_ms then self.current_window:switch_to_window() end
+end
+
+function ReconnectingWindow:request_activation(token)
 	--: is(token, String)
 	--: returns()
-	if not self.lost_at then self.inner:request_activation(token) end
+	if not self.disconnected_at_ms then self.current_window:request_activation(token) end
 end
-function Lasting:set_maximized(is_maximized)
+
+function ReconnectingWindow:set_maximized(is_maximized)
 	--: is(is_maximized, Boolean)
 	--: returns()
-	self.inner:set_maximized(is_maximized)
+	self.current_window:set_maximized(is_maximized)
 end
-function Lasting:toggle_maximized()
+
+function ReconnectingWindow:toggle_maximized()
 	--: returns()
-	self.inner:toggle_maximized()
+	self.current_window:toggle_maximized()
 end
-function Lasting:show_window_menu(x, y)
+
+function ReconnectingWindow:show_window_menu(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns()
-	self.inner:show_window_menu(x, y)
+	self.current_window:show_window_menu(x, y)
 end
-function Lasting:begin_resize(edge, shape)
-	--: is(edge, String); is(shape, Optional(Number))
-	--: returns()
-	self.inner:begin_resize(edge, shape)
-end
---: extends(Lasting, windows.Window)
 
-return function(system, opts, where)
-	--: is(system, System)
-	--: is(opts, Options)
-	--: is(where, Optional(Where))
-	local session = opts.session
-	local named = { name = session and session.desktop_session_id, place = session and session.saved_placement }
-	--: is(named, Named)
-	local first = remembering(opts, opts.width, opts.height, opts.title, named)
-	first.compute_initial_size = opts.compute_initial_size
-	local conn, reason = system.connect()
-	if not conn then return nil, reason end
-	local inner, why = system.open(conn, first, where, false)
-	if not inner then return nil, why end
-	-- shape: of the cursor, nil: hidden. lost_at: when the connection ended, nil while connected. look_at: when to try next. conn: one that isn't ready yet. back_at: when it last reconnected
-	local self = setmetatable({ conn = nil, system = system, opts = opts, inner = inner, title = opts.title, named = named, shape = "default", taking = nil,
-		is_edgeless = false, keeps_shape = false, lost_at = nil, back_at = nil, look_at = 0, kept_w = opts.width, kept_h = opts.height, why = nil, disconnect_reason = nil,
-		w = inner.w, h = inner.h, scale = inner.scale, uses_client_side_decorations = inner.uses_client_side_decorations, needs_client_side_resize_edges = inner.needs_client_side_resize_edges, is_size_determined_by_desktop = inner.is_size_determined_by_desktop, can_blur = inner.can_blur,
-		is_maximized = inner.is_maximized, window_role = inner.window_role, tag = inner.tag, is_waiting_for_screen = inner.is_waiting_for_screen }, Lasting)
-	--: is(self.shape, Optional(String)); is(self.taking, Optional(List(popups.Rect))); is(self.why, Optional(String)); is(self.disconnect_reason, Optional(String))
-	--: is(self.conn, Optional(Connection)); is(self.lost_at, Optional(Number)); is(self.back_at, Optional(Number))
-	return self
+function ReconnectingWindow:begin_resize(edge, aspect_ratio)
+	--: is(edge, windows.ResizeEdge); is(aspect_ratio, Optional(Number))
+	--: returns()
+	self.current_window:begin_resize(edge, aspect_ratio)
+end
+--: extends(ReconnectingWindow, windows.Window)
+
+-- Returns the window, or nil and an error message.
+return function(system, options, window_role)
+	--: is(system, ReconnectingWindowSystem); is(options, WindowOptions); is(window_role, Optional(WindowRole))
+	--: returns(Optional(ReconnectingWindow), Optional(String))
+	local session = options.session
+	local session_state = { desktop_session_id = session and session.desktop_session_id, placement = session and session.saved_placement }
+	--: is(session_state, SessionState)
+	local open_options = create_reopen_options(options, options.width, options.height, options.title, session_state)
+	open_options.compute_initial_size = options.compute_initial_size
+	local connection, connect_error = system.connect()
+	if not connection then return nil, connect_error end
+	local window, open_error = system.open(connection, open_options, window_role, false)
+	if not window then return nil, open_error end
+	-- pending_connection: One that isn't ready yet.
+	-- cursor_shape: nil: The cursor is hidden.
+	-- disconnected_at_ms: nil: The window is connected.
+	local self = setmetatable({ system = system, options = options, session_state = session_state, current_window = window,
+		pending_connection = nil, disconnected_at_ms = nil, reconnected_at_ms = nil, next_attempt_at_ms = 0, last_connect_error = nil,
+		reopen_width = options.width, reopen_height = options.height, title = options.title, cursor_shape = "default", input_region = nil,
+		is_borderless = false, has_aspect_ratio_lock = false, disconnect_reason = nil, device_width = window.device_width,
+		device_height = window.device_height, scale = window.scale, uses_client_side_decorations = window.uses_client_side_decorations,
+		needs_client_side_resize_edges = window.needs_client_side_resize_edges,
+		is_size_determined_by_desktop = window.is_size_determined_by_desktop, can_blur = window.can_blur, is_maximized = window.is_maximized,
+		window_role = window.window_role, tag = window.tag, is_waiting_for_screen = window.is_waiting_for_screen }, ReconnectingWindow)
+	--: is(self.pending_connection, Optional(Connection)); is(self.disconnected_at_ms, Optional(Number))
+	--: is(self.reconnected_at_ms, Optional(Number)); is(self.last_connect_error, Optional(String))
+	--: is(self.cursor_shape, Optional(windows.MouseCursorShape)); is(self.input_region, Optional(List(display_lists.LogicalRect)))
+	--: is(self.disconnect_reason, Optional(String))
+	return self, nil
 end

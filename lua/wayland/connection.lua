@@ -1,14 +1,4 @@
--- A connection to a Wayland compositor: objects, requests and events, and
--- the globals of its registry.
---
---   connection(socket, close_fd) -> conn
---     socket: a connected linux.sockets socket; close_fd(fd)
---   conn:await(): waits until the globals are known. Nothing else can be used
---     before that. To do it without blocking, dispatch until conn.is_ready
---   conn:stay(is_wanted): used instead of close if the connection still has to answer the compositor, such as for the clipboard. It stays open without a window, and closes when
---     is_wanted() is false. conn:serve(): processes what has arrived for such a connection; call it when its socket is readable. It does nothing for others
---   conn.dead: why the connection ended, or nil while it works.
---   conn.lends: it stays because something that was copied in its window is still a selection: the program has to go on for that
+-- A client connection to a Wayland compositor: objects, requests, events and the globals of the registry.
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
 local wire = require("wayland.wire_format")
@@ -16,216 +6,239 @@ local wire = require("wayland.wire_format")
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
 --: local Descriptor = libc.Descriptor
+-- Receives the opcode, the payload and the file descriptor of an event.
+--: EventHandler = Function({ Number, String, Optional(Descriptor) }, {})
 
+-- disconnect_reason: Set when the connection has ended.
+-- owns_clipboard: Whether it stays open because the clipboard still has what was copied in its window. The program can't exit until then.
 local Connection = {}
 Connection.__index = Connection
 
--- The ids of the objects that exist from the start.
-local DISPLAY, REGISTRY = 1, 2
+-- The objects that exist from the start.
+local DISPLAY_ID, REGISTRY_ID = 1, 2
 
--- Creates an id for a new object. handler(opcode, payload, fd) receives its events.
--- fd_events: the set of opcodes of its events that carry a file descriptor,
--- which the handler has to close; nil: none.
+-- Returns the id for a new object.
+-- descriptor_events: The opcodes of events that carry a file descriptor, which the handler has to close.
 --
--- An id and its fd_events stay reserved until the compositor confirms that the object
--- is gone (wl_display.delete_id), so that descriptors for an object that was already
--- destroyed here are still removed from the queue. After that, the id is
--- reused, because libwayland's server refuses ids above 15.7 million. It also requires
--- new ids in order, so the request that creates an object has to be sent before
--- the next new_id.
-function Connection:new_id(handler, fd_events)
-	--: is(handler, Optional(Function({ Number, String, Optional(Descriptor) }, {})))
-	--: is(fd_events, Optional(Map(Number, Boolean)))
+-- An id and its descriptor_events stay reserved until the compositor confirms that the object is gone (wl_display.delete_id), so that
+-- descriptors for a destroyed object are still removed from the queue. After that, the id is reused, because libwayland's server refuses
+-- ids above 15.7 million. The server also requires new ids in order: send the request that creates an object before you call new_id again.
+function Connection:new_id(handler, descriptor_events)
+	--: is(handler, Optional(EventHandler)); is(descriptor_events, Optional(Map(Number, Boolean)))
 	--: returns(Number)
 	local id = table.remove(self.free_ids)
 	if not id then
 		self.last_id = self.last_id + 1
 		id = self.last_id
 	end
-	self.handlers[id], self.fd_events[id] = handler, fd_events
+	self.handlers[id], self.descriptor_events[id] = handler, descriptor_events
 	return id
 end
 
--- Sets the handler of an object that was created by an event (a new_id argument), or
--- whose handler needs its id.
-function Connection:adopt(id, handler)
-	--: is(handler, Function({ Number, String, Optional(Descriptor) }, {}))
+-- Sets the handler of an object that an event created (a new_id argument), or whose handler needs its id.
+function Connection:set_event_handler(object_id, handler)
+	--: is(object_id, Number); is(handler, EventHandler)
 	--: returns()
-	self.handlers[id] = handler
+	self.handlers[object_id] = handler
 end
 
--- Ignores the events of obj from now on.
-function Connection:forget(obj)
-	self.handlers[obj] = nil
-end
-
--- Destroys obj with its destructor request.
-function Connection:destroy(obj, opcode)
-	self:send(obj, opcode)
-	self:forget(obj)
-end
-
-function Connection:send(obj, opcode, payload, fds)
-	--: is(payload, Optional(String))
+function Connection:remove_event_handler(object_id)
+	--: is(object_id, Number)
 	--: returns()
-	if self.dead then return end
+	self.handlers[object_id] = nil
+end
+
+-- Destroys an object with its destructor request, which must not have arguments.
+function Connection:destroy(object_id, opcode)
+	--: is(object_id, Number); is(opcode, Number)
+	--: returns()
+	self:send(object_id, opcode)
+	self:remove_event_handler(object_id)
+end
+
+-- Sends a request. Does nothing if the connection has ended.
+function Connection:send(object_id, opcode, payload, descriptors)
+	--: is(object_id, Number); is(opcode, Number); is(payload, Optional(String)); is(descriptors, Optional(List(Descriptor)))
+	--: returns()
+	if self.disconnect_reason then return end
 	payload = payload or ""
-	local ok, err = self.socket:send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
+	local ok, error_message = self.socket:send(u32(object_id) .. u32((8 + #payload) * 65536 + opcode) .. payload, descriptors)
 	if not ok then
 		-- If the compositor ended the connection, it sent the reason before.
-		self.dead = err
-		while self:dispatch(0) do end
+		self.disconnect_reason = error_message
+		while self:dispatch_events(0) do end
 	end
 end
 
--- Reads and dispatches what arrives within timeout_ms (-1: until something
--- does). Returns whether anything did, and whether other descriptors watched by
--- linux.sockets were served meanwhile.
-function Connection:dispatch(timeout_ms)
-	local got, why = self.socket:receive(65536, timeout_ms)
-	if not got then
-		self.dead = self.dead or why
+-- Calls the handlers of the events that arrive within timeout_ms. -1: Waits until something arrives.
+-- Returns whether anything arrived, and whether linux.sockets served other descriptors meanwhile.
+function Connection:dispatch_events(timeout_ms)
+	--: is(timeout_ms, Number)
+	--: returns(Boolean, Boolean)
+	local received, error_message = self.socket:receive(65536, timeout_ms)
+	if not received then
+		self.disconnect_reason = self.disconnect_reason or error_message
 		return false, false
 	end
-	for _, f in ipairs(got.received_descriptors) do self.fds[#self.fds + 1] = f end
-	self.input = self.input .. got.data
+	for _, descriptor in ipairs(received.received_descriptors) do self.received_descriptors[#self.received_descriptors + 1] = descriptor end
+	self.input = self.input .. received.data
 	while #self.input >= 8 do
 		local size = math.floor(read_u32(self.input, 4) / 65536)
 		if size < 8 or #self.input < size then break end
-		local obj, opcode = read_u32(self.input, 0), read_u32(self.input, 4) % 65536
+		local object_id, opcode = read_u32(self.input, 0), read_u32(self.input, 4) % 65536
 		local payload = self.input:sub(9, size)
 		self.input = self.input:sub(size + 1)
-		local fd_events = self.fd_events[obj]
-		local fd = fd_events and fd_events[opcode] and table.remove(self.fds, 1) or nil
-		local handler = self.handlers[obj]
+		local descriptor_events = self.descriptor_events[object_id]
+		local descriptor = descriptor_events and descriptor_events[opcode] and table.remove(self.received_descriptors, 1) or nil
+		local handler = self.handlers[object_id]
 		-- For a closed connection, only the reason is relevant.
-		if self.dead and obj ~= DISPLAY then handler = nil end
+		if self.disconnect_reason and object_id ~= DISPLAY_ID then handler = nil end
 		if handler then
-			handler(opcode, payload, fd)
-		elseif fd then
-			self.close_fd(fd)
+			handler(opcode, payload, descriptor)
+		elseif descriptor then
+			self.close_descriptor(descriptor)
 		end
 	end
-	return got.data ~= "", got.has_served_others
+	return received.data ~= "", received.has_served_others
 end
 
-function Connection:await()
-	while not self.is_ready and not self.dead do self:dispatch(-1) end
+-- Waits until the globals are known. Nothing else can be used before. To do this without blocking, call dispatch_events until is_ready.
+function Connection:wait_until_ready()
+	--: returns()
+	while not self.is_ready and not self.disconnect_reason do self:dispatch_events(-1) end
 end
 
 -- Waits until the compositor has processed everything that was sent.
 function Connection:roundtrip()
-	local done = false
-	local callback = self:new_id(function() done = true end)
-	self:send(DISPLAY, 0, u32(callback)) -- sync
-	while not done and not self.dead do self:dispatch(-1) end
-end
-
--- Calls fn once the compositor has processed everything that was sent, without waiting.
-function Connection:after_all(fn)
-	--: is(fn, Function({}, {}))
 	--: returns()
-	local callback = self:new_id(function() fn() end)
-	self:send(DISPLAY, 0, u32(callback)) -- sync
+	local is_processed = false
+	local callback_id = self:new_id(function() is_processed = true end)
+	self:send(DISPLAY_ID, 0, u32(callback_id)) -- sync
+	while not is_processed and not self.disconnect_reason do self:dispatch_events(-1) end
 end
 
--- Binds a global with the given version, or the compositor's if that is lower; returns the
--- object and its version.
-function Connection:bind(global, version, handler)
-	--: is(global, wire.Global)
+-- Calls on_processed when the compositor has processed everything that was sent.
+function Connection:call_after_sync(on_processed)
+	--: is(on_processed, Function({}, {}))
+	--: returns()
+	local callback_id = self:new_id(function() on_processed() end)
+	self:send(DISPLAY_ID, 0, u32(callback_id)) -- sync
+end
+
+-- Binds a global. Returns the object's id and its version: max_version, or the compositor's if that is lower.
+function Connection:bind(global, max_version, handler)
+	--: is(global, wire.Global); is(max_version, Number); is(handler, Optional(EventHandler))
 	--: returns(Number, Number)
-	version = math.min(version, global.version)
+	local version = math.min(max_version, global.version)
 	local id = self:new_id(handler)
-	self:send(REGISTRY, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
+	self:send(REGISTRY_ID, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
 	return id, version
 end
 
--- The first global of interface, { name, interface, version }, or nil.
-function Connection:global(interface)
-	for _, g in ipairs(self.globals) do
-		if g.interface == interface then return g end
+-- Returns the first global of an interface.
+function Connection:find_global(interface)
+	--: is(interface, String)
+	--: returns(Optional(wire.Global))
+	for _, global in ipairs(self.globals) do
+		if global.interface == interface then return global end
 	end
 	return nil
 end
 
--- Calls added(global) for every existing and future global of interface,
--- and removed(global) when one is removed.
-function Connection:each_global(interface, added, removed)
-	--: is(added, Function({ wire.Global }, {}))
-	--: is(removed, Function({ wire.Global }, {}))
+-- Calls on_added for every existing and future global of an interface, and on_removed when one is removed. An interface has one watcher.
+function Connection:watch_globals(interface, on_added, on_removed)
+	--: is(interface, String); is(on_added, Function({ wire.Global }, {})); is(on_removed, Function({ wire.Global }, {}))
 	--: returns()
-	self.watchers[interface] = { added = added, removed = removed }
-	for _, g in ipairs({ unpack(self.globals) }) do
-		if g.interface == interface then added(g) end
+	self.watchers[interface] = { on_added = on_added, on_removed = on_removed }
+	for _, global in ipairs({ unpack(self.globals) }) do
+		if global.interface == interface then on_added(global) end
 	end
 end
 
-function Connection:registry_event(opcode, payload)
+function Connection:handle_registry_event(opcode, payload)
+	--: is(opcode, Number); is(payload, String)
+	--: returns()
 	local name = read_u32(payload, 0)
-	if opcode == 0 then
-		local interface, o = read_string(payload, 4)
-		local g = { name = name, interface = interface, version = read_u32(payload, o) }
-		--: is(g, wire.Global)
-		self.globals[#self.globals + 1] = g
+	if opcode == 0 then -- global
+		local interface, version_offset = read_string(payload, 4)
+		local global = { name = name, interface = interface, version = read_u32(payload, version_offset) }
+		--: is(global, wire.Global)
+		self.globals[#self.globals + 1] = global
 		local watcher = self.watchers[interface]
-		if watcher then watcher.added(g) end
-	elseif opcode == 1 then
-		for i, g in ipairs(self.globals) do
-			if g.name == name then
+		if watcher then watcher.on_added(global) end
+	elseif opcode == 1 then -- global_remove
+		for i, global in ipairs(self.globals) do
+			if global.name == name then
 				table.remove(self.globals, i)
-				local watcher = self.watchers[g.interface]
-				if watcher then watcher.removed(g) end
+				local watcher = self.watchers[global.interface]
+				if watcher then watcher.on_removed(global) end
 				break
 			end
 		end
 	end
 end
 
-function Connection:display_event(opcode, payload)
-	if opcode == 0 then
-		self.dead = "Wayland error " .. read_u32(payload, 4) .. ": " .. (read_string(payload, 8))
+function Connection:handle_display_event(opcode, payload)
+	--: is(opcode, Number); is(payload, String)
+	--: returns()
+	if opcode == 0 then -- error
+		self.disconnect_reason = "Wayland error " .. read_u32(payload, 4) .. ": " .. (read_string(payload, 8))
 	elseif opcode == 1 then -- delete_id
 		local id = read_u32(payload, 0)
-		self.handlers[id], self.fd_events[id] = nil, nil
+		self.handlers[id], self.descriptor_events[id] = nil, nil
 		self.free_ids[#self.free_ids + 1] = id
 	end
 end
 
-function Connection:stay(is_wanted)
-	--: is(is_wanted, Function({}, { Boolean }))
+-- Call this instead of close if the connection still has to answer the compositor, such as for the clipboard. It closes when is_needed()
+-- returns false.
+function Connection:keep_open_while(is_needed)
+	--: is(is_needed, Function({}, { Boolean }))
 	--: returns()
-	self.should_stay_connected = is_wanted
+	self.should_stay_connected = is_needed
 end
 
-function Connection:serve()
-	local is_wanted = self.should_stay_connected
-	--: is(is_wanted, Optional(Function({}, { Boolean })))
-	if not is_wanted then return end
-	self:dispatch(0)
-	if self.dead or not is_wanted() then
+-- Handles the events that have arrived if keep_open_while was called. Call this when the socket is readable.
+function Connection:dispatch_while_kept_open()
+	--: returns()
+	local is_needed = self.should_stay_connected
+	if not is_needed then return end
+	self:dispatch_events(0)
+	if self.disconnect_reason or not is_needed() then
 		self.should_stay_connected = nil
 		self:close()
 	end
 end
 
 function Connection:close()
-	for _, fd in ipairs(self.fds) do self.close_fd(fd) end
-	self.fds = {}
+	--: returns()
+	for _, descriptor in ipairs(self.received_descriptors) do self.close_descriptor(descriptor) end
+	self.received_descriptors = {}
 	self.socket:close()
-	self.dead = self.dead or "closed"
-	-- They hold the window that it was for, and whoever still has the connection would keep that.
+	self.disconnect_reason = self.disconnect_reason or "closed"
+	-- The handlers reference the window, which would otherwise live as long as the connection.
 	self.handlers, self.watchers = {}, {}
 end
 
-return function(socket, close_fd)
-	--: is(socket, sockets.Socket)
-	--: is(close_fd, Function({ Descriptor }, {}))
-	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
-		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, should_stay_connected = nil, lends = false }, Connection)
+-- socket: Connected to the compositor.
+return function(socket, close_descriptor)
+	--: is(socket, sockets.Socket); is(close_descriptor, Function({ Descriptor }, {}))
+	--: returns(Connection)
+	local self = setmetatable({ socket = socket, close_descriptor = close_descriptor, disconnect_reason = nil, input = "",
+		received_descriptors = {}, last_id = REGISTRY_ID, is_ready = false, free_ids = {}, handlers = {}, descriptor_events = {}, globals = {},
+		watchers = {}, should_stay_connected = nil, owns_clipboard = false }, Connection)
 	--: is(self.should_stay_connected, Optional(Function({}, { Boolean })))
-	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
-	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
-	self:send(DISPLAY, 1, u32(REGISTRY)) -- get_registry
-	self:after_all(function() self.is_ready = true end)
+	self.handlers[DISPLAY_ID] = function(opcode, payload)
+		--: is(opcode, Number); is(payload, String)
+		--: returns()
+		self:handle_display_event(opcode, payload)
+	end
+	self.handlers[REGISTRY_ID] = function(opcode, payload)
+		--: is(opcode, Number); is(payload, String)
+		--: returns()
+		self:handle_registry_event(opcode, payload)
+	end
+	self:send(DISPLAY_ID, 1, u32(REGISTRY_ID)) -- get_registry
+	self:call_after_sync(function() self.is_ready = true end)
 	return self
 end

@@ -33,7 +33,7 @@ return function(native_root, modules)
 	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = is_windows and { "win" } or nil })
 	local c, memory = is_windows and system.libraries.win or system.c, system.memory
 	local system_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
-	local files = is_windows and system_files.on_disk or system_files.get_file_system()
+	local files = is_windows and system_files.files or system_files.get_file_system()
 	local path, hash = modules.require("path"), modules.require("web.hash")
 	local script_host = { files = files, memory = memory, c = c, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
@@ -138,7 +138,7 @@ return function(native_root, modules)
 	if is_windows then
 		ffi.cdef("int _putenv(const char *);")
 		local event_loop = modules.require("windows.event_loop")(c, function(message) io.stderr:write(message, "\n") end)
-		local start_program = modules.require("windows.starting")(c, memory, event_loop).program
+		local start_native_process = modules.require("windows.starting")(c, memory, event_loop).start_process
 		function wait_ms(ms) event_loop.wait(ms) end
 		-- Returns the path of a program found through PATH, or nil.
 		function script_host.find_program(name)
@@ -161,7 +161,7 @@ return function(native_root, modules)
 				previous_values[name] = os.getenv(name) or ""
 				ffi.C._putenv(name .. "=" .. (value or ""))
 			end
-			local process, error_message = start_program({ path = program_path, words = { unpack(command, 2) }, directory = options.working_directory or require_value(files.get_working_directory()), most_bytes = options.max_memory_bytes, pipes = c.WIN_USUAL_PIPES })
+			local process, error_message = start_native_process({ program_path = program_path, arguments = { unpack(command, 2) }, working_directory_path = options.working_directory or require_value(files.get_working_directory()), max_memory_bytes = options.max_memory_bytes, pipe_mode = c.WIN_USUAL_PIPES })
 			for name, value in pairs(previous_values) do ffi.C._putenv(name .. "=" .. value) end
 			if not process then
 				io.stderr:write(error_message, "\n")
@@ -171,11 +171,11 @@ return function(native_root, modules)
 			local remaining_input, output_parts, is_timed_out = options.input or "", {}, false
 			local function write_input()
 				if remaining_input ~= "" then
-					local written_byte_count = process.to:write(remaining_input)
+					local written_byte_count = process.input:write(remaining_input)
 					-- A write fails if the program has closed its input, which is no error.
 					remaining_input = written_byte_count and remaining_input:sub(written_byte_count + 1) or ""
 				end
-				if remaining_input == "" then process.to:close() else process.to:watch(write_input, "write") end
+				if remaining_input == "" then process.input:close() else process.input:watch(write_input, "write") end
 			end
 			local open_pipe_count = 2
 			-- The C library on Windows writes "\n" as "\r\n", in the program and again in this process, so "\r\n" becomes "\n" here.
@@ -198,17 +198,17 @@ return function(native_root, modules)
 			end
 			local output = options.output
 			local output_file = type(output) == "table" and assert(io.open(script_host.native_path_from_path(output[1]), "wb"))
-			forward_output(process.from, output, output == "error" and io.stderr or output_file or io.stdout)
+			forward_output(process.output, output, output == "error" and io.stderr or output_file or io.stdout)
 			-- With "output", the two streams still use separate pipes, so their relative order may be lost.
 			local stderr_file = type(options.stderr) == "table" and assert(io.open(script_host.native_path_from_path(options.stderr[1]), "wb"))
-			if options.stderr == "output" then forward_output(process.said, output, output == "error" and io.stderr or output_file or io.stdout) else forward_output(process.said, options.stderr, stderr_file or io.stderr) end
+			if options.stderr == "output" then forward_output(process.stderr, output, output == "error" and io.stderr or output_file or io.stdout) else forward_output(process.stderr, options.stderr, stderr_file or io.stderr) end
 			write_input()
 			return function(is_blocking)
 				repeat
-					local exit_code = c.win_program_result(process.own)
+					local exit_code = c.win_program_result(process.win_program)
 					if deadline_ms and exit_code < 0 and c.win_now_ms() >= deadline_ms then
 						is_timed_out, deadline_ms = true, nil
-						c.win_end(process.own)
+						c.win_end(process.win_program)
 					end
 					if exit_code >= 0 and open_pipe_count == 0 or is_timed_out then
 						process.close()
@@ -431,7 +431,7 @@ return function(native_root, modules)
 	-- Creates a folder that only this user can access. parent_folder defaults to the folder for temporary files.
 	function script_host.create_temporary_folder(parent_folder)
 		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.find_environment_variable("TMPDIR") or "/tmp"))
-		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes(system_files.random(8))
+		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes((is_windows and system_files.random_bytes or system_files.random)(8))
 		require_value(files.create_private_directories(folder))
 		return folder
 	end

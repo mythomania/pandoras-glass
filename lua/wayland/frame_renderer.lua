@@ -1,18 +1,25 @@
--- The interface of what draws the frames of a surface. wayland.buffers implements it.
---
---   available(w, h) -> whether draw can be called, which requires a buffer of that size that the compositor doesn't use
---   draw(list, changed, w, h, scale, done): list and changed: as in window.window's show. w, h: device pixels. done(buffer, rects) is called when the
---     frame is finished, immediately or in a later poll: the wl_buffer, and the parts that differ from the previous frame
---   begin_later(): from now on, slow work for the CPU (draw.resampled_image's Later) isn't done while drawing, but in go_on
---   go_on(now_ms): does some of it, for a few ms
---   has_later(): whether there is some left
---   is_made(): whether all of it is finished, so that drawing again will show it
---   close(): done isn't called anymore
-local lists = require("draw.display_list")
+-- The interface of what draws the frames of a surface. wayland.buffer_pool implements it.
+local display_lists = require("draw.display_list")
 local region = require("draw.region")
 
---: Done = Function({ Number, List(region.PixelBounds) }, {})
---: Pictures = { available = Method({ Number, Number }, { Boolean }), draw = Method({ lists.DisplayList, List(region.PixelBounds), Number, Number, Number, Done }, {}), close = Method({}, {}),
---:     begin_later = Method({}, {}), go_on = Method({ Function({}, { Number }) }, {}), has_later = Method({}, { Boolean }), is_made = Method({}, { Boolean }) }
+-- Called when a frame is finished, immediately or in a later poll. Receives the id of the wl_buffer, and the parts that differ from the
+-- previous frame in device pixels.
+--: FrameDrawnCallback = Function({ Number, List(region.PixelBounds) }, {})
+
+-- has_free_buffer(device_width, device_height): Returns whether draw can be called. It needs a buffer of that size that the compositor
+-- doesn't use.
+-- draw(display_list, changed_rects, device_width, device_height, scale, on_drawn): changed_rects is as in window.window's present_frame.
+-- enable_deferred_rendering(): From now on, draw leaves out slow CPU work (draw.resampled_image's DeferredRenderTask).
+-- run_deferred_work(now_ms): Does some of the work that was left out, for a few ms.
+-- has_deferred_work(): Returns whether some of it remains.
+-- has_finished_deferred_work(): Returns whether all of it is done and the next draw will show the results.
+-- close(): on_drawn isn't called afterward.
+--: FrameRenderer = {
+--:   has_free_buffer = Method({ Number, Number }, { Boolean }),
+--:   draw = Method({ display_lists.DisplayList, List(region.PixelBounds), Number, Number, Number, FrameDrawnCallback }, {}),
+--:   enable_deferred_rendering = Method({}, {}), run_deferred_work = Method({ Function({}, { Number }) }, {}),
+--:   has_deferred_work = Method({}, { Boolean }), has_finished_deferred_work = Method({}, { Boolean }),
+--:   close = Method({}, {}),
+--: }
 
 return {}

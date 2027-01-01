@@ -113,7 +113,7 @@ function M.new(o)
 		end
 		local going = running({ on_started = function() end, on_event = function(changed)
 			if pass.state ~= "running" then return end
-			for _, key in ipairs(changed.deleted_keys) do pass.uses[key_of(key)] = nil end
+			for _, key in ipairs(changed.removed_keys) do pass.uses[key_of(key)] = nil end
 			for _, row in ipairs(changed.changed_rows) do
 				local use = space_use.disk_usage_entry_from_row(row)
 				use.key = key_of(use.key)

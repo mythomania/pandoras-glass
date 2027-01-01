@@ -19,9 +19,9 @@ local M = {}
 function M.with_marker_type(offered, mark)
 	--: is(offered, selections.DataSource); is(mark, String)
 	--: returns(selections.DataSource)
-	local types = { unpack(offered.types) } --: is(types, List(String))
+	local types = { unpack(offered.media_types) } --: is(types, List(String))
 	types[#types + 1] = mark
-	return { types = types, types_to_store = offered.types_to_store, on_offer_ended = offered.on_offer_ended, provide_data = function(type_, give)
+	return { media_types = types, media_types_to_store = offered.media_types_to_store, on_offer_ended = offered.on_offer_ended, provide_data = function(type_, give)
 		if type_ == mark then return give("") end
 		offered.provide_data(type_, give)
 	end }

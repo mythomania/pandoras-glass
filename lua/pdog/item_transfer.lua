@@ -59,10 +59,10 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	if #addresses > 0 or #loose > 0 then types = { M.OWN, "text/uri-list", "x-special/gnome-copied-files" } end
 	if picture and picture_path then types[#types + 1] = picture end
 	local text = #paths > 0 and selections.create_text_source(table.concat(paths, "\n")) or nil
-	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
-	local keeps, plain = { M.OWN }, text and text.types[1] --: is(keeps, List(String))
+	for _, mime in ipairs(text and text.media_types or {}) do types[#types + 1] = mime end
+	local keeps, plain = { M.OWN }, text and text.media_types[1] --: is(keeps, List(String))
 	if plain then keeps[#keeps + 1] = plain end
-	return { allows_move = verb == "carry" and #addresses > 0, types = types, types_to_store = keeps, provide_data = function(mime, give)
+	return { allows_move = verb == "carry" and #addresses > 0, media_types = types, media_types_to_store = keeps, provide_data = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then as_files(function(files) give(files and table.concat(files, "\r\n") .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then as_files(function(files) give(files and (verb == "take" and "cut" or "copy") .. "\n" .. table.concat(files, "\n")) end)
@@ -77,7 +77,7 @@ function M.instead(offered, given, address)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
 	--: returns(selections.DataSource)
-	return { types = { M.OWN, "text/uri-list", given.type }, types_to_store = { M.OWN, given.type }, provide_data = function(mime, give)
+	return { media_types = { M.OWN, "text/uri-list", given.type }, media_types_to_store = { M.OWN, given.type }, provide_data = function(mime, give)
 		if mime == M.OWN then return offered.provide_data(mime, give) end
 		given.write(function(content)
 			if not content or mime == given.type then return give(content) end

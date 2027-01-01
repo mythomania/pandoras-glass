@@ -18,7 +18,7 @@ The read part of a Folder (`list`, `find_one`, `subscribe_to_changes`), for thin
 
 ```
 Row(T)     = { key = Key(String), properties = List(property.Property), thing = T }
-Changes(T) = { rows = List(Row(T)), gone = List(String) }
+Changes(T) = { changed_rows = List(Row(T)), removed_keys = List(String) }
 Listing(T) = {
   list           = ReadOnly(Function({ Told(Part(Row(T))) }, { Running })),
   find_one       = ReadOnly(Function({ String, Told(Optional(Row(T))) }, { Running })),

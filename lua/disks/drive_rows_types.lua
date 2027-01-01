@@ -20,7 +20,7 @@ local own_types = {
 	["disks.drive_rows.ListChanges"] = { discriminator = "record",
 		fields = {
 			{ name = "changed_rows", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "disks.drive_rows.Row" } } },
-			{ name = "deleted_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "removed_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key_field_name = nil, extended_type_names = {  } },

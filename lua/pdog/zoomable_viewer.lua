@@ -81,10 +81,10 @@ function M.new(around, id, fill_behind)
 		frame.schedule_after(0, function()
 			frame.move_and_resize(function(room)
 				local own = plane.view_size
-				local by = math.min(own.width / w, own.height / h, room.w / w, room.h / h)
+				local by = math.min(own.width / w, own.height / h, room.width / w, room.height / h)
 				local wide, high = math.max(LEAST, math.floor(w * by + 0.5)), math.max(LEAST, math.floor(h * by + 0.5))
 				if own.width - wide <= 1 and own.height - high <= 1 then return nil end
-				return { x = 0, y = 0, w = wide, h = high }
+				return { x = 0, y = 0, width = wide, height = high }
 			end, function() end)
 		end)
 	end, pictures = function(name) return images[name] end, close = function() look_behind(nil) end, page = function(w, h, behind, marks, over, filled)

@@ -4,7 +4,7 @@
 --
 --   open(options) -> a computer.platform_interface Computer, as linux.system creates it
 --
--- options: SystemOptions of linux.system without those that are set here, and:
+-- options: LinuxSystemOptions of linux.system without those that are set here, and:
 --   libraries: names of further libraries of native/ (bind.libraries) to open, or nil. "sqlite" is needed for open_store. NAME=PATH opens
 --     that file instead of the one in native/. With only_c, the result has them in `libraries`, by name.
 --   only_c: returns only c, memory, architecture and libraries, for a process that needs no more (sandboxed_process/child_start.lua)

@@ -1,11 +1,7 @@
--- Lets the compositor blur what is behind a translucent window, through ext-background-effect-v1 (wayland-protocols, staging) or KWin's older org_kde_kwin_blur (plasma-wayland-protocols).
---
---   blur.new({ conn, compositor, told }) -> a Blur, or nil if the compositor doesn't support it. told(can): called when the support changes. The compositor may still not blur anything, such as Hyprland if blur is disabled
---     in its settings
---   blur:set(surface, parts, but) -> whether this is a change: blurs what is behind these parts of the surface, except for the rectangle `but`, from its next commit on. parts nil: no blur
---   blur:another() -> a Blur for another surface of the same connection
---   blur:leave(): the surface is about to be destroyed, and there can be another one
-local connection = require("wayland.connection")
+-- Lets the compositor blur what is behind a translucent window, through ext-background-effect-v1 (wayland-protocols, staging) or KWin's
+-- older org_kde_kwin_blur (plasma-wayland-protocols).
+local connections = require("wayland.connection")
+local display_lists = require("draw.display_list")
 local popups = require("window.popup")
 local wire = require("wayland.wire_format")
 
@@ -14,106 +10,123 @@ local ceil, floor, min, sqrt = math.ceil, math.floor, math.min, math.sqrt
 
 local M = {}
 
-local EXT, KDE = "ext_background_effect_manager_v1", "org_kde_kwin_blur_manager"
+local EXT_INTERFACE, KDE_INTERFACE = "ext_background_effect_manager_v1", "org_kde_kwin_blur_manager"
 
---: Options = { conn = connection.Connection, compositor = Number, told = Function({ Boolean }, {}) }
---: local Part = popups.RoundedRect
+-- on_support_changed: Receives whether the compositor can blur. Even then it may not blur anything, such as Hyprland if blur is disabled in
+-- its settings.
+--: BackgroundBlurOptions = {
+--:   connection = connections.Connection, compositor_id = Number, on_support_changed = Function({ Boolean }, {}),
+--: }
 
-local Blur = {}
-Blur.__index = Blur
+-- The blur of one surface.
+local BackgroundBlur = {}
+BackgroundBlur.__index = BackgroundBlur
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Optional(Blur))
-	local conn = o.conn
-	local ext, kde = conn:global(EXT), conn:global(KDE)
-	local global = ext or kde
+-- Returns nil if the compositor doesn't support blur.
+function M.create_background_blur(options)
+	--: is(options, BackgroundBlurOptions)
+	--: returns(Optional(BackgroundBlur))
+	local connection = options.connection
+	local ext_global, kde_global = connection:find_global(EXT_INTERFACE), connection:find_global(KDE_INTERFACE)
+	local global = ext_global or kde_global
 	if not global then return nil end
-	local self = setmetatable({ conn = conn, compositor = o.compositor, manager = (conn:bind(global, 1)), is_kde = ext == nil, effect = nil, last = nil, can = ext == nil }, Blur)
-	if ext then
-		conn:adopt(self.manager, function(opcode, m)
-			--: is(m, String)
+	local self = setmetatable({ connection = connection, compositor_id = options.compositor_id, manager_id = (connection:bind(global, 1)),
+		is_kde = ext_global == nil, effect_id = nil, sent_areas = nil, is_supported = ext_global == nil }, BackgroundBlur)
+	--: is(self.effect_id, Optional(Number)); is(self.sent_areas, Optional(String))
+	if ext_global then
+		connection:set_event_handler(self.manager_id, function(opcode, payload)
 			if opcode ~= 0 then return end -- capabilities
-			local can = read_u32(m, 0) % 2 == 1
-			if can == self.can then return end
-			self.can = can
-			o.told(can)
+			local is_supported = read_u32(payload, 0) % 2 == 1
+			if is_supported == self.is_supported then return end
+			self.is_supported = is_supported
+			options.on_support_changed(is_supported)
 		end)
 	end
 	return self
 end
 
-function Blur:another()
-	--: returns(Blur)
-	return setmetatable({ conn = self.conn, compositor = self.compositor, manager = self.manager, is_kde = self.is_kde, effect = nil, last = nil, can = self.can }, Blur)
+function BackgroundBlur:create_for_another_surface()
+	--: returns(BackgroundBlur)
+	return setmetatable({ connection = self.connection, compositor_id = self.compositor_id, manager_id = self.manager_id, is_kde = self.is_kde,
+		effect_id = nil, sent_areas = nil, is_supported = self.is_supported }, BackgroundBlur)
 end
 
--- Regions consist of rectangles, so rounded corners need one per row of pixels.
-local function region_of(self, parts, but)
-	--: is(self, Blur)
-	--: is(parts, List(Part)); is(but, Optional(popups.Rect))
+-- Returns the id of a wl_region. Regions consist of rectangles, so rounded corners need one per row of pixels.
+local function create_region(self, rounded_rects, excluded_rect)
+	--: is(self, BackgroundBlur); is(rounded_rects, List(popups.RoundedRect)); is(excluded_rect, Optional(display_lists.LogicalRect))
 	--: returns(Number)
-	local conn = self.conn
-	local region = conn:new_id()
-	conn:send(self.compositor, 1, u32(region)) -- create_region
-	local function add(x, y, wide, high)
-		--: is(x, Number); is(y, Number); is(wide, Number); is(high, Number)
+	local connection = self.connection
+	local region_id = connection:new_id()
+	connection:send(self.compositor_id, 1, u32(region_id)) -- create_region
+	local function add(x, y, width, height)
+		--: is(x, Number); is(y, Number); is(width, Number); is(height, Number)
 		--: returns()
-		if wide > 0 and high > 0 then conn:send(region, 1, u32(x) .. u32(y) .. u32(wide) .. u32(high)) end
+		if width > 0 and height > 0 then connection:send(region_id, 1, u32(x) .. u32(y) .. u32(width) .. u32(height)) end
 	end
-	for _, one in ipairs(parts) do
-		local x, y = ceil(one.x), ceil(one.y)
-		local w, h = floor(one.x + one.w) - x, floor(one.y + one.h) - y
-		local rows = floor(min(one.corner_radius_px, w / 2, h / 2))
-		for i = 0, rows - 1 do
-			local off = rows - i - 0.5
-			local in_by = ceil(rows - sqrt(rows * rows - off * off))
-			add(x + in_by, y + i, w - 2 * in_by, 1)
-			add(x + in_by, y + h - 1 - i, w - 2 * in_by, 1)
+	for _, rect in ipairs(rounded_rects) do
+		local x, y = ceil(rect.x), ceil(rect.y)
+		local width, height = floor(rect.x + rect.width) - x, floor(rect.y + rect.height) - y
+		local radius = floor(min(rect.corner_radius_px, width / 2, height / 2))
+		for row = 0, radius - 1 do
+			local distance = radius - row - 0.5
+			local inset = ceil(radius - sqrt(radius * radius - distance * distance))
+			add(x + inset, y + row, width - 2 * inset, 1)
+			add(x + inset, y + height - 1 - row, width - 2 * inset, 1)
 		end
-		add(x, y + rows, w, h - 2 * rows)
+		add(x, y + radius, width, height - 2 * radius)
 	end
-	if but then conn:send(region, 2, u32(floor(but.x)) .. u32(floor(but.y)) .. u32(ceil(but.w)) .. u32(ceil(but.h))) end -- subtract
-	return region
+	if excluded_rect then
+		connection:send(region_id, 2, u32(floor(excluded_rect.x)) .. u32(floor(excluded_rect.y)) .. u32(ceil(excluded_rect.width))
+			.. u32(ceil(excluded_rect.height))) -- subtract
+	end
+	return region_id
 end
 
-function Blur:set(surface, parts, but)
-	--: is(surface, Number); is(parts, Optional(List(Part))); is(but, Optional(popups.Rect))
+-- Blurs what is behind these areas of the surface, in logical pixels, from its next commit on. An empty list turns the blur off.
+-- Returns whether this is a change.
+function BackgroundBlur:set_blurred_areas(surface_id, rounded_rects, excluded_rect)
+	--: is(surface_id, Number); is(rounded_rects, List(popups.RoundedRect)); is(excluded_rect, Optional(display_lists.LogicalRect))
 	--: returns(Boolean)
-	local conn, now = self.conn, ""
-	for _, one in ipairs(parts or {}) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.w, one.h, one.corner_radius_px) end
-	if parts and but then now = now .. ("but %g %g %g %g"):format(but.x, but.y, but.w, but.h) end
-	if now == self.last then return false end
-	self.last = now
-	if not parts and self.is_kde then
-		local before = self.effect
-		if not before then return false end
-		conn:send(self.manager, 1, u32(surface)) -- unset
-		conn:destroy(before, 2)
-		self.effect = nil
+	local connection, areas = self.connection, ""
+	for _, rect in ipairs(rounded_rects) do
+		areas = areas .. ("%g %g %g %g %g "):format(rect.x, rect.y, rect.width, rect.height, rect.corner_radius_px)
+	end
+	if #rounded_rects > 0 and excluded_rect then
+		areas = areas .. ("except %g %g %g %g"):format(excluded_rect.x, excluded_rect.y, excluded_rect.width, excluded_rect.height)
+	end
+	if areas == self.sent_areas then return false end
+	self.sent_areas = areas
+	if #rounded_rects == 0 and self.is_kde then
+		local old_effect_id = self.effect_id
+		if not old_effect_id then return false end
+		connection:send(self.manager_id, 1, u32(surface_id)) -- unset
+		connection:destroy(old_effect_id, 2)
+		self.effect_id = nil
 		return true
 	end
 	-- An empty region is different from none: without one, Hyprland blurs the window according to its settings.
-	local effect = self.effect
-	if not effect then
-		effect = conn:new_id()
-		conn:send(self.manager, self.is_kde and 0 or 1, u32(effect) .. u32(surface)) -- create, get_background_effect
-		conn:adopt(effect, function() end)
-		self.effect = effect
+	local effect_id = self.effect_id
+	if not effect_id then
+		effect_id = connection:new_id()
+		connection:send(self.manager_id, self.is_kde and 0 or 1, u32(effect_id) .. u32(surface_id)) -- create, get_background_effect
+		connection:set_event_handler(effect_id, function() end)
+		self.effect_id = effect_id
 	end
-	local region = region_of(self, parts or {}, but)
-	conn:send(effect, 1, u32(region)) -- set_region, set_blur_region
-	if self.is_kde then conn:send(effect, 0) end -- commit
-	conn:destroy(region, 0)
+	local region_id = create_region(self, rounded_rects, excluded_rect)
+	connection:send(effect_id, 1, u32(region_id)) -- set_region, set_blur_region
+	if self.is_kde then connection:send(effect_id, 0) end -- commit
+	connection:destroy(region_id, 0)
 	return true
 end
 
-function Blur:leave()
-	local effect = self.effect
-	if effect then self.conn:destroy(effect, self.is_kde and 2 or 0) end
-	self.effect, self.last = nil, nil
+-- Call this before the surface is destroyed. It can be used for another surface afterward.
+function BackgroundBlur:release_surface()
+	--: returns()
+	local effect_id = self.effect_id
+	if effect_id then self.connection:destroy(effect_id, self.is_kde and 2 or 0) end
+	self.effect_id, self.sent_areas = nil, nil
 end
 
-M.Blur = Blur
+M.BackgroundBlur = BackgroundBlur
 
 return M

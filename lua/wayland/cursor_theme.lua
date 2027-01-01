@@ -1,34 +1,16 @@
--- Pointer images from the desktop's cursor theme, found and read in the same way as in
--- libXcursor and libwayland-cursor, for compositors without
+-- Loads pointer images from the desktop's cursor theme in the same way as libXcursor and libwayland-cursor, for compositors without
 -- cursor-shape-v1.
---
---   new(getenv, read_file) -> image(shape, scale) -> image or nil: the shape from
---     the desktop's theme, or its default shape, at scale times the
---     desktop's cursor size. read_file(path) -> bytes or nil
---   settings(getenv) -> theme name, size (logical pixels): XCURSOR_THEME
---     and XCURSOR_SIZE, otherwise "default" and 24.
---   search_path(getenv) -> the directories to search for themes, in this
---     order: XCURSOR_PATH (colon-separated), otherwise
---     $XDG_DATA_HOME/icons, ~/.icons, each of $XDG_DATA_DIRS/icons and
---     /usr/share/pixmaps.
---   load(read_file, shape, theme, size, dirs) -> image or nil: the image whose
---     nominal size is closest to size, for the first of the shape's names (see NAMES)
---     that is found in the theme, the themes it inherits from (Inherits
---     in its index.theme, depth first), or the default theme. image: {
---     width, height, xhot, yhot, pixels (width × height 32-bit
---     premultiplied ARGB, little-endian, rows from top to bottom) }. For animated
---     cursors, the first frame.
---   parse(bytes, size) -> image or nil: the image from an Xcursor file.
 local path = require("path")
 
---: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
+-- pixels: width × height premultiplied ARGB values of 32 bits, little-endian, rows from top to bottom.
+--: CursorImage = { width = Number, height = Number, hotspot_x = Number, hotspot_y = Number, pixels = String }
+-- read_file, in all functions: Receives a path. Returns nil if the file can't be read.
 
 local M = {}
 
--- The file names of each shape in themes: the CSS name first, then
--- the X11 core cursor names and other legacy names that themes still use, as
--- in the fallbacks of GTK's backends.
-M.NAMES = {
+-- The file names of each shape in themes: the CSS name first, then the X11 core cursor names and other legacy names that themes still use,
+-- as in the fallbacks of GTK's backends.
+local THEME_FILE_NAMES = {
 	default = { "default", "left_ptr", "arrow", "top_left_arrow" },
 	context_menu = { "context-menu", "left_ptr" },
 	help = { "help", "question_arrow", "whats_this", "left_ptr_help" },
@@ -64,133 +46,150 @@ M.NAMES = {
 	zoom_in = { "zoom-in", "zoom_in" },
 	zoom_out = { "zoom-out", "zoom_out" },
 }
---: is(M.NAMES, Map(String, List(String)))
+--: is(THEME_FILE_NAMES, Map(String, List(String)))
 
-function M.settings(getenv)
-	--: is(getenv, Function({ String }, { Optional(String) }))
+-- Returns the theme's name and the size of cursors in logical pixels.
+local function read_settings(get_environment_variable)
+	--: is(get_environment_variable, Function({ String }, { Optional(String) }))
 	--: returns(String, Number)
-	local theme = getenv("XCURSOR_THEME")
-	local size = tonumber(getenv("XCURSOR_SIZE") or "")
-	if not theme or theme == "" then theme = "default" end
+	local theme_name = get_environment_variable("XCURSOR_THEME")
+	local size = tonumber(get_environment_variable("XCURSOR_SIZE") or "")
+	if not theme_name or theme_name == "" then theme_name = "default" end
 	if not size or size <= 0 then size = 24 end
-	return theme, size
+	return theme_name, size
 end
 
--- Splits s at colons.
-local function split(s)
-	--: is(s, String)
+local function split_at_colons(text)
+	--: is(text, String)
 	--: returns(List(String))
-	local out = {}
-	for part in s:gmatch("[^:]+") do out[#out + 1] = part end
-	return out
+	local parts = {}
+	for part in text:gmatch("[^:]+") do parts[#parts + 1] = part end
+	return parts
 end
 
-function M.search_path(getenv)
-	--: is(getenv, Function({ String }, { Optional(String) }))
+-- Returns the directories to search for themes: $XCURSOR_PATH, otherwise the icon directories of the XDG Base Directory Specification.
+local function list_theme_directories(get_environment_variable)
+	--: is(get_environment_variable, Function({ String }, { Optional(String) }))
 	--: returns(List(String))
-	local listed = getenv("XCURSOR_PATH")
-	if listed and listed ~= "" then return split(listed) end
-	local home = getenv("HOME") or ""
-	local dirs = {}
-	local data_home = getenv("XDG_DATA_HOME")
+	local cursor_path = get_environment_variable("XCURSOR_PATH")
+	if cursor_path and cursor_path ~= "" then return split_at_colons(cursor_path) end
+	local home = get_environment_variable("HOME") or ""
+	local directories = {} --: is(directories, List(String))
+	local data_home = get_environment_variable("XDG_DATA_HOME")
 	if not data_home or data_home == "" then data_home = home ~= "" and path.join(home, ".local/share") or nil end
-	if data_home then dirs[#dirs + 1] = path.join(data_home, "icons") end
-	if home ~= "" then dirs[#dirs + 1] = path.join(home, ".icons") end
-	local data_dirs = getenv("XDG_DATA_DIRS")
-	if not data_dirs or data_dirs == "" then data_dirs = "/usr/local/share:/usr/share" end
-	for _, d in ipairs(split(data_dirs)) do dirs[#dirs + 1] = path.join(d, "icons") end
-	dirs[#dirs + 1] = "/usr/share/pixmaps"
-	return dirs
+	if data_home then directories[#directories + 1] = path.join(data_home, "icons") end
+	if home ~= "" then directories[#directories + 1] = path.join(home, ".icons") end
+	local data_directories = get_environment_variable("XDG_DATA_DIRS")
+	if not data_directories or data_directories == "" then data_directories = "/usr/local/share:/usr/share" end
+	for _, directory in ipairs(split_at_colons(data_directories)) do directories[#directories + 1] = path.join(directory, "icons") end
+	directories[#directories + 1] = "/usr/share/pixmaps"
+	return directories
 end
 
--- The number at byte o, or nil if s ends before it.
-local function u32(s, o)
-	--: is(s, String)
+-- Returns nil if the bytes end too early.
+local function read_u32(bytes, offset)
+	--: is(bytes, String); is(offset, Number)
 	--: returns(Optional(Number))
-	local a, b, c, d = s:byte(o + 1, o + 4)
+	local a, b, c, d = bytes:byte(offset + 1, offset + 4)
 	return a and b and c and d and a + b * 256 + c * 65536 + d * 16777216
 end
 
-local MAGIC, IMAGE = 0x72756358, 0xfffd0002
+-- The magic number of Xcursor files ("Xcur"), and the type of chunks with images.
+local FILE_MAGIC, IMAGE_TYPE = 0x72756358, 0xfffd0002
 
--- The image whose chunk begins at byte `at`, or nil.
-local function image_at(bytes, at)
-	--: is(bytes, String); is(at, Number)
-	--: returns(Optional(Image))
-	local header, type = u32(bytes, at), u32(bytes, at + 4)
-	local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
-	local xhot, yhot, delay = u32(bytes, at + 24), u32(bytes, at + 28), u32(bytes, at + 32)
-	if not (header and w and h and xhot and yhot and delay) or type ~= IMAGE then return nil end
-	local start = at + header
-	if w == 0 or h == 0 or w > 0x7fff or h > 0x7fff or #bytes < start + w * h * 4 then return nil end
-	return { width = w, height = h, xhot = math.min(xhot, w - 1), yhot = math.min(yhot, h - 1),
-		pixels = bytes:sub(start + 1, start + w * h * 4) }
+-- Returns the image of a chunk, or nil if the chunk isn't valid.
+local function read_image_chunk(bytes, offset)
+	--: is(bytes, String); is(offset, Number)
+	--: returns(Optional(CursorImage))
+	local header_size, chunk_type = read_u32(bytes, offset), read_u32(bytes, offset + 4)
+	local width, height = read_u32(bytes, offset + 16), read_u32(bytes, offset + 20)
+	local hotspot_x, hotspot_y, delay_ms = read_u32(bytes, offset + 24), read_u32(bytes, offset + 28), read_u32(bytes, offset + 32)
+	if not (header_size and width and height and hotspot_x and hotspot_y and delay_ms) or chunk_type ~= IMAGE_TYPE then return nil end
+	local pixels_offset = offset + header_size
+	if width == 0 or height == 0 or width > 0x7fff or height > 0x7fff or #bytes < pixels_offset + width * height * 4 then return nil end
+	return { width = width, height = height, hotspot_x = math.min(hotspot_x, width - 1), hotspot_y = math.min(hotspot_y, height - 1),
+		pixels = bytes:sub(pixels_offset + 1, pixels_offset + width * height * 4) }
 end
 
-function M.parse(bytes, size)
-	--: is(bytes, String)
-	--: returns(Optional(Image))
-	local header, ntoc = u32(bytes, 4), u32(bytes, 12)
-	if not header or not ntoc or u32(bytes, 0) ~= MAGIC or #bytes < header + ntoc * 12 then return nil end
-	-- The first image with the closest nominal size, and its position.
-	local best, best_at = nil, nil
-	for i = 0, ntoc - 1 do
-		local o = header + i * 12
-		local type, nominal, at = u32(bytes, o), u32(bytes, o + 4), u32(bytes, o + 8)
-		if type == IMAGE and nominal and (not best or math.abs(nominal - size) < math.abs(best - size)) then
-			best, best_at = nominal, at
+-- Returns the first image with the nominal size closest to nominal_size, or nil if the file isn't valid.
+function M.parse_xcursor_file(bytes, nominal_size)
+	--: is(bytes, String); is(nominal_size, Number)
+	--: returns(Optional(CursorImage))
+	local header_size, entry_count = read_u32(bytes, 4), read_u32(bytes, 12)
+	if not header_size or not entry_count or read_u32(bytes, 0) ~= FILE_MAGIC or #bytes < header_size + entry_count * 12 then return nil end
+	local best_size, best_offset = nil, nil --: is(best_size, Optional(Number)); is(best_offset, Optional(Number))
+	for i = 0, entry_count - 1 do
+		local entry_offset = header_size + i * 12
+		local chunk_type, size, chunk_offset = read_u32(bytes, entry_offset), read_u32(bytes, entry_offset + 4), read_u32(bytes, entry_offset + 8)
+		if chunk_type == IMAGE_TYPE and size and (not best_size or math.abs(size - nominal_size) < math.abs(best_size - nominal_size)) then
+			best_size, best_offset = size, chunk_offset
 		end
 	end
-	return best_at and image_at(bytes, best_at)
+	return best_offset and read_image_chunk(bytes, best_offset)
 end
 
--- The themes that a theme inherits from, by its index.theme in the first
--- directory that has one.
-local function inherits(read_file, theme, dirs)
-	--: is(read_file, Function({ String }, { Optional(String) }))
-	for _, d in ipairs(dirs) do
-		local text = read_file(path.join(d, theme, "index.theme"))
+-- Returns the themes of the Inherits key in the theme's index.theme. The first directory that has one counts.
+local function read_inherited_themes(read_file, theme_name, directories)
+	--: is(read_file, Function({ String }, { Optional(String) })); is(theme_name, String); is(directories, List(String))
+	--: returns(List(String))
+	for _, directory in ipairs(directories) do
+		local text = read_file(path.join(directory, theme_name, "index.theme"))
 		if text then
-			local list = text:match("\n%s*Inherits%s*=%s*([^\r\n]*)") or text:match("^%s*Inherits%s*=%s*([^\r\n]*)")
-			local themes = {}
-			for name in (list or ""):gmatch("[^,; \t]+") do themes[#themes + 1] = name end
-			return themes
+			local names = text:match("\n%s*Inherits%s*=%s*([^\r\n]*)") or text:match("^%s*Inherits%s*=%s*([^\r\n]*)")
+			local theme_names = {} --: is(theme_names, List(String))
+			for name in (names or ""):gmatch("[^,; \t]+") do theme_names[#theme_names + 1] = name end
+			return theme_names
 		end
 	end
 	return {}
 end
 
-local function find(read_file, theme, names, size, dirs, seen)
-	--: is(read_file, Function({ String }, { Optional(String) }))
-	--: returns(Optional(Image))
-	if seen[theme] then return nil end
-	seen[theme] = true
-	for _, name in ipairs(names) do
-		for _, d in ipairs(dirs) do
-			local bytes = read_file(path.join(d, theme, "cursors", name))
-			local image = bytes and M.parse(bytes, size)
+-- Searches the theme and the themes it inherits from, depth first. Adds them to visited_themes.
+local function find_cursor_image(read_file, theme_name, file_names, nominal_size, directories, visited_themes)
+	--: is(read_file, Function({ String }, { Optional(String) })); is(theme_name, String); is(file_names, List(String)); is(nominal_size, Number)
+	--: is(directories, List(String)); is(visited_themes, Map(String, Boolean))
+	--: returns(Optional(CursorImage))
+	if visited_themes[theme_name] then return nil end
+	visited_themes[theme_name] = true
+	for _, file_name in ipairs(file_names) do
+		for _, directory in ipairs(directories) do
+			local bytes = read_file(path.join(directory, theme_name, "cursors", file_name))
+			local image = bytes and M.parse_xcursor_file(bytes, nominal_size)
 			if image then return image end
 		end
 	end
-	for _, parent in ipairs(inherits(read_file, theme, dirs)) do
-		local image = find(read_file, parent, names, size, dirs, seen)
+	for _, inherited_theme in ipairs(read_inherited_themes(read_file, theme_name, directories)) do
+		local image = find_cursor_image(read_file, inherited_theme, file_names, nominal_size, directories, visited_themes)
 		if image then return image end
 	end
 	return nil
 end
 
-function M.load(read_file, shape, theme, size, dirs)
-	local names = M.NAMES[shape]
-	if not names then return nil end
-	local seen = {}
-	return find(read_file, theme, names, size, dirs, seen) or find(read_file, "default", names, size, dirs, seen)
+-- Returns the image of a shape from the theme, a theme it inherits from, or the default theme. The first of the shape's names that exists
+-- counts. Of animated cursors, returns the first frame. Returns nil if there is none.
+function M.load_cursor_image(read_file, shape, theme_name, nominal_size, directories)
+	--: is(read_file, Function({ String }, { Optional(String) })); is(shape, String); is(theme_name, String); is(nominal_size, Number)
+	--: is(directories, List(String))
+	--: returns(Optional(CursorImage))
+	local file_names = THEME_FILE_NAMES[shape]
+	if not file_names then return nil end
+	local visited_themes = {} --: is(visited_themes, Map(String, Boolean))
+	return find_cursor_image(read_file, theme_name, file_names, nominal_size, directories, visited_themes)
+		or find_cursor_image(read_file, "default", file_names, nominal_size, directories, visited_themes)
 end
 
-function M.new(getenv, read_file)
+-- Returns a function that loads the image of a shape from the desktop's theme at the desktop's cursor size times an integer scale. It
+-- returns the default shape if the theme doesn't have the shape, and nil if it has neither.
+function M.create_cursor_loader(get_environment_variable, read_file)
+	--: is(get_environment_variable, Function({ String }, { Optional(String) })); is(read_file, Function({ String }, { Optional(String) }))
+	--: returns(Function({ String, Number }, { Optional(CursorImage) }))
 	return function(shape, scale)
-		local theme, size = M.settings(getenv)
-		local dirs = M.search_path(getenv)
-		return M.load(read_file, shape, theme, size * scale, dirs) or M.load(read_file, "default", theme, size * scale, dirs)
+		--: is(shape, String); is(scale, Number)
+		--: returns(Optional(CursorImage))
+		local theme_name, size = read_settings(get_environment_variable)
+		local directories = list_theme_directories(get_environment_variable)
+		return M.load_cursor_image(read_file, shape, theme_name, size * scale, directories)
+			or M.load_cursor_image(read_file, "default", theme_name, size * scale, directories)
 	end
 end
 

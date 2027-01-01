@@ -1,17 +1,13 @@
--- Pictures of what the screens show, with zwlr_screencopy_manager_v1 (https://wayland.app/protocols/wlr-screencopy-unstable-v1). Supported by wlroots-based compositors, Hyprland and niri, but not by Mutter, KWin and COSMIC.
+-- Takes screenshots with zwlr_screencopy_manager_v1 (https://wayland.app/protocols/wlr-screencopy-unstable-v1). Compositors based on
+-- wlroots, Hyprland and niri support it. Mutter, KWin and COSMIC don't.
 --
---   screen_pictures.take({ conn, shared_memory, memory }, told): conn: a new wayland.connection, which this closes. shared_memory(size): as in linux.descriptors. told(pictures, why) is called once, not
---     before this returns: a picture for each screen by name, without the pointer; or nil and why. With wl_output older than version 4, screens have no names and there's nothing to tell them apart by, so that is an error, too
---   screen_pictures.capturing(connect, shared_memory, memory) -> a screens.screen_capture ScreenCapturer. connect() -> a new connection, or nil and why. A part's place is what xdg-output says (zxdg_output_manager_v1), or else
---     wl_output's position and the picture's size divided by wl_output's scale, which is wrong for a fractional scale
---
--- A picture is upright, whatever the screen's rotation, and has the pixels that the screen shows, 0xAARRGGBB, all of them opaque.
-local screen_capture = require("screens.screen_capture")
-local connection = require("wayland.connection")
+-- The images are upright, whatever the transform of the output is. They have the physical pixels of the output as opaque 0xAARRGGBB.
+local connections = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
+local screen_capture = require("screens.screen_capture")
 local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
@@ -19,219 +15,301 @@ local floor = math.floor
 
 local M = {}
 
---: Options = { conn = connection.Connection, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memory = memories.Memory }
---: Offer = { format = Number, w = Number, h = Number, stride = Number }
--- x, y, scale: wl_output's. logical: xdg-output's position and size, where there is one.
---: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(pixel_images.PixelImage), x = Number, y = Number, scale = Number, logical = Optional(screen_capture.ScreenRectangle) }
+--: CreateSharedMemoryFunction = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) })
+-- connection: A new one, which the capture closes.
+-- create_shared_memory: As in linux.descriptors.
+--: ScreencopyOptions = {
+--:   connection = connections.Connection, create_shared_memory = CreateSharedMemoryFunction, memory = memories.Memory,
+--: }
+-- format: A value of wl_shm.format.
+--: BufferFormat = { format = Number, width = Number, height = Number, bytes_per_row = Number }
+-- x, y, scale, transform: From wl_output.
+-- logical_rect: From xdg-output. nil: The compositor doesn't support that.
+--: CapturedOutput = {
+--:   id = Number, name = String, transform = Number, buffer_format = Optional(BufferFormat), is_y_inverted = Boolean,
+--:   shared_memory = Optional(descriptors.SharedMemory), image = Optional(pixel_images.PixelImage), x = Number, y = Number, scale = Number,
+--:   logical_rect = Optional(screen_capture.ScreenRectangle),
+--: }
+-- How a pixel format stores the color channels in a 32-bit word.
+--: ChannelLayout = { red_shift = Number, green_shift = Number, blue_shift = Number, bits_per_channel = Number }
 
-local MANAGER, OUTPUT, SHM, PLACES = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm", "zxdg_output_manager_v1"
--- wl_output: the event `name` came with this version.
-local NAMED = 4
--- With this version of the manager, the compositor says when all formats have been offered. Before, there's only one.
-local OFFERS_END = 3
--- wl_shm's formats, by how the channels are ordered in a word: how far each has to be moved to the right, and how many bits it has.
---: Channels = { r = Number, g = Number, b = Number, bits = Number }
-local ARGB, ABGR, ARGB_10, ABGR_10 = { r = 16, g = 8, b = 0, bits = 8 }, { r = 0, g = 8, b = 16, bits = 8 }, { r = 20, g = 10, b = 0, bits = 10 }, { r = 0, g = 10, b = 20, bits = 10 }
---: is(ARGB, Channels); is(ABGR, Channels); is(ARGB_10, Channels); is(ABGR_10, Channels)
-local FORMATS = { [0] = ARGB, [1] = ARGB, [0x34324241] = ABGR, [0x34324258] = ABGR, [0x30335241] = ARGB_10, [0x30335258] = ARGB_10, [0x30334241] = ABGR_10, [0x30334258] = ABGR_10 }
---: is(FORMATS, Map(Number, Channels))
+local MANAGER_INTERFACE, OUTPUT_INTERFACE, SHM_INTERFACE = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm"
+local XDG_OUTPUT_MANAGER_INTERFACE = "zxdg_output_manager_v1"
+-- The first version of wl_output with the event "name".
+local OUTPUT_VERSION = 4
+-- The first version of the manager with the event "buffer_done", which follows the offered formats. Older versions offer only one format.
+local MANAGER_VERSION_WITH_BUFFER_DONE = 3
 
--- Copies the compositor's pixels, upright. turn: wl_output's transform: how the content is turned on the screen's own pixels, counterclockwise in quarters; from 4 on it was mirrored before.
-local function upright(new, from, offer, channels, turn, is_upside_down)
-	--: is(new, memories.Memory); is(from, memories.UInt32s); is(offer, Offer); is(channels, Channels); is(turn, Number); is(is_upside_down, Boolean)
+local ARGB = { red_shift = 16, green_shift = 8, blue_shift = 0, bits_per_channel = 8 } --: is(ARGB, ChannelLayout)
+local ABGR = { red_shift = 0, green_shift = 8, blue_shift = 16, bits_per_channel = 8 } --: is(ABGR, ChannelLayout)
+local ARGB_10_BIT = { red_shift = 20, green_shift = 10, blue_shift = 0, bits_per_channel = 10 } --: is(ARGB_10_BIT, ChannelLayout)
+local ABGR_10_BIT = { red_shift = 0, green_shift = 10, blue_shift = 20, bits_per_channel = 10 } --: is(ABGR_10_BIT, ChannelLayout)
+-- By wl_shm.format. Of each layout, the first format has an alpha channel, and the second has unused bits instead.
+local CHANNEL_LAYOUTS = { [0] = ARGB, [1] = ARGB, [0x34324241] = ABGR, [0x34324258] = ABGR, [0x30335241] = ARGB_10_BIT,
+	[0x30335258] = ARGB_10_BIT, [0x30334241] = ABGR_10_BIT, [0x30334258] = ABGR_10_BIT }
+--: is(CHANNEL_LAYOUTS, Map(Number, ChannelLayout))
+
+-- Copies the pixels of a buffer, and reverts the transform of the output.
+-- transform: As in wl_output.transform: the counterclockwise rotation in quarter turns. From 4 on, the image was mirrored before that.
+local function copy_upright(memory, buffer_pixels, buffer_format, channels, transform, is_y_inverted)
+	--: is(memory, memories.Memory); is(buffer_pixels, memories.UInt32s); is(buffer_format, BufferFormat); is(channels, ChannelLayout)
+	--: is(transform, Number); is(is_y_inverted, Boolean)
 	--: returns(pixel_images.PixelImage)
-	local w, h, row = offer.w, offer.h, offer.stride / 4
-	local quarters, is_mirrored = turn % 4, turn >= 4
-	local out_w, out_h = w, h
-	if quarters % 2 == 1 then out_w, out_h = h, w end
-	local px = new.UInt32s(out_w * out_h)
-	local r_at, g_at, b_at, more = 2 ^ channels.r, 2 ^ channels.g, 2 ^ channels.b, 2 ^ (channels.bits - 8)
-	-- The place in the buffer of the first pixel, and the steps to the next one to the right and below.
-	local function place(x, y)
+	local buffer_width, buffer_height, pixels_per_row = buffer_format.width, buffer_format.height, buffer_format.bytes_per_row / 4
+	local quarter_turns, is_mirrored = transform % 4, transform >= 4
+	local width, height = buffer_width, buffer_height
+	if quarter_turns % 2 == 1 then width, height = buffer_height, buffer_width end
+	local pixels = memory.UInt32s(width * height)
+	local red_divisor, green_divisor, blue_divisor = 2 ^ channels.red_shift, 2 ^ channels.green_shift, 2 ^ channels.blue_shift
+	-- Reduces a channel to 8 bits.
+	local depth_divisor = 2 ^ (channels.bits_per_channel - 8)
+	-- Returns the index of an image position in the buffer.
+	local function get_buffer_index(x, y)
 		--: is(x, Number); is(y, Number)
 		--: returns(Number)
-		if is_mirrored then x = out_w - 1 - x end
-		local u, v = x, y
-		if quarters == 1 then u, v = y, h - 1 - x elseif quarters == 2 then u, v = w - 1 - x, h - 1 - y elseif quarters == 3 then u, v = w - 1 - y, x end
-		if is_upside_down then v = h - 1 - v end
-		return v * row + u
+		if is_mirrored then x = width - 1 - x end
+		local buffer_x, buffer_y = x, y
+		if quarter_turns == 1 then
+			buffer_x, buffer_y = y, buffer_height - 1 - x
+		elseif quarter_turns == 2 then
+			buffer_x, buffer_y = buffer_width - 1 - x, buffer_height - 1 - y
+		elseif quarter_turns == 3 then
+			buffer_x, buffer_y = buffer_width - 1 - y, x
+		end
+		if is_y_inverted then buffer_y = buffer_height - 1 - buffer_y end
+		return buffer_y * pixels_per_row + buffer_x
 	end
-	local first, right, down = place(0, 0), place(1, 0) - place(0, 0), place(0, 1) - place(0, 0)
-	for y = 0, out_h - 1 do
-		local at, to = first + y * down, y * out_w
-		for x = 0, out_w - 1 do
-			local v = from:get(at)
-			local r, g, b = floor(v / r_at / more) % 256, floor(v / g_at / more) % 256, floor(v / b_at / more) % 256
-			px:set(to + x, 0xff000000 + r * 65536 + g * 256 + b)
-			at = at + right
+	local first_index = get_buffer_index(0, 0)
+	local column_step, row_step = get_buffer_index(1, 0) - first_index, get_buffer_index(0, 1) - first_index
+	for y = 0, height - 1 do
+		local buffer_index, row_start = first_index + y * row_step, y * width
+		for x = 0, width - 1 do
+			local pixel = buffer_pixels:get(buffer_index)
+			local red = floor(pixel / red_divisor / depth_divisor) % 256
+			local green = floor(pixel / green_divisor / depth_divisor) % 256
+			local blue = floor(pixel / blue_divisor / depth_divisor) % 256
+			pixels:set(row_start + x, 0xff000000 + red * 65536 + green * 256 + blue)
+			buffer_index = buffer_index + column_step
 		end
 	end
-	return { pixels = px, width = out_w, height = out_h }
+	return { pixels = pixels, width = width, height = height }
 end
 
--- told(outputs), each with its picture; or nil and why. -> stop(): gives up, and told isn't called.
-local function take_all(o, with_pointer, told)
-	--: is(o, Options); is(with_pointer, Boolean); is(told, Function({ Optional(List(Output)), Optional(String) }, {}))
+-- Captures all outputs. callback receives them with their images, or nil and an error message. It isn't called before this returns.
+-- Returns a function that cancels the capture. callback isn't called after that.
+local function capture_outputs(options, includes_pointer, callback)
+	--: is(options, ScreencopyOptions); is(includes_pointer, Boolean)
+	--: is(callback, Function({ Optional(List(CapturedOutput)), Optional(String) }, {}))
 	--: returns(Function({}, {}))
-	local conn, outputs, is_over = o.conn, {}, false --: is(outputs, List(Output))
-	local function finish(all, why)
-		--: is(all, Optional(List(Output))); is(why, Optional(String))
+	local connection, outputs, is_finished = options.connection, {}, false --: is(outputs, List(CapturedOutput))
+	local function free_shared_memory()
 		--: returns()
-		if is_over then return end
-		is_over = true
-		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
-		told(all, why)
+		for _, output in ipairs(outputs) do
+			if output.shared_memory then output.shared_memory:free() end
+		end
 	end
-	local function look_if_done()
-		for _, one in ipairs(outputs) do if not one.picture then return end end
+	local function finish(captured_outputs, error_message)
+		--: is(captured_outputs, Optional(List(CapturedOutput))); is(error_message, Optional(String))
+		--: returns()
+		if is_finished then return end
+		is_finished = true
+		free_shared_memory()
+		callback(captured_outputs, error_message)
+	end
+	local function finish_if_complete()
+		--: returns()
+		for _, output in ipairs(outputs) do
+			if not output.image then return end
+		end
 		finish(outputs, nil)
 	end
 
-	local function capture(output, manager, version, shm)
-		--: is(output, Output); is(manager, Number); is(version, Number); is(shm, Number)
+	local function capture_output(output, manager_id, manager_version, shm_id)
+		--: is(output, CapturedOutput); is(manager_id, Number); is(manager_version, Number); is(shm_id, Number)
 		--: returns()
-		local frame = conn:new_id()
-		local function copy()
-			local offer = output.offer
-			if not offer then return finish(nil, "the desktop offers no supported screenshot format") end
-			local room, why = o.shared_memory(offer.stride * offer.h)
-			if not room then return finish(nil, why) end
-			output.room = room
-			local pool, buffer = conn:new_id(), conn:new_id()
-			conn:send(shm, 0, u32(pool) .. u32(room.size), { room.fd }) -- create_pool
-			conn:send(pool, 0, u32(buffer) .. u32(0) .. u32(offer.w) .. u32(offer.h) .. u32(offer.stride) .. u32(offer.format)) -- create_buffer
-			conn:destroy(pool, 1)
-			conn:send(frame, 0, u32(buffer)) -- copy
+		local frame_id = connection:new_id()
+		local function request_copy()
+			--: returns()
+			local format = output.buffer_format
+			if not format then return finish(nil, "the desktop offers no supported screenshot format") end
+			local shared_memory, error_message = options.create_shared_memory(format.bytes_per_row * format.height)
+			if not shared_memory then return finish(nil, error_message) end
+			output.shared_memory = shared_memory
+			local pool_id, buffer_id = connection:new_id(), connection:new_id()
+			connection:send(shm_id, 0, u32(pool_id) .. u32(shared_memory.size), { shared_memory.fd }) -- create_pool
+			connection:send(pool_id, 0, u32(buffer_id) .. u32(0) .. u32(format.width) .. u32(format.height) .. u32(format.bytes_per_row)
+				.. u32(format.format)) -- create_buffer
+			connection:destroy(pool_id, 1)
+			connection:send(frame_id, 0, u32(buffer_id)) -- copy
 		end
-		conn:adopt(frame, function(event, content)
-			if is_over then return end
-			if event == 0 then -- buffer
-				local offer = { format = read_u32(content, 0), w = read_u32(content, 4), h = read_u32(content, 8), stride = read_u32(content, 12) } --: is(offer, Offer)
-				if FORMATS[offer.format] and offer.stride % 4 == 0 then output.offer = offer end
-				if version < OFFERS_END then copy() end
-			elseif event == 6 then copy() -- buffer_done
-			elseif event == 1 then output.is_upside_down = read_u32(content, 0) % 2 == 1 -- flags
-			elseif event == 2 then -- ready
-				local offer, room = output.offer, output.room
-				local channels, px = offer and FORMATS[offer.format], room and room:map_pixels()
-				if not offer or not channels or not px then return finish(nil, "the screenshot can't be read") end
-				output.picture = upright(o.memory, px, offer, channels, output.turn, output.is_upside_down)
-				look_if_done()
-			elseif event == 3 then finish(nil, "the desktop refused the screenshot") end -- failed
+		connection:set_event_handler(frame_id, function(opcode, payload)
+			if is_finished then return end
+			if opcode == 0 then -- buffer
+				local format = { format = read_u32(payload, 0), width = read_u32(payload, 4), height = read_u32(payload, 8),
+					bytes_per_row = read_u32(payload, 12) }
+				--: is(format, BufferFormat)
+				if CHANNEL_LAYOUTS[format.format] and format.bytes_per_row % 4 == 0 then output.buffer_format = format end
+				if manager_version < MANAGER_VERSION_WITH_BUFFER_DONE then request_copy() end
+			elseif opcode == 6 then -- buffer_done
+				request_copy()
+			elseif opcode == 1 then -- flags
+				output.is_y_inverted = read_u32(payload, 0) % 2 == 1
+			elseif opcode == 2 then -- ready
+				local format, shared_memory = output.buffer_format, output.shared_memory
+				local channels, buffer_pixels = format and CHANNEL_LAYOUTS[format.format], shared_memory and shared_memory:map_pixels()
+				if not format or not channels or not buffer_pixels then return finish(nil, "the screenshot can't be read") end
+				output.image = copy_upright(options.memory, buffer_pixels, format, channels, output.transform, output.is_y_inverted)
+				finish_if_complete()
+			elseif opcode == 3 then -- failed
+				finish(nil, "the desktop refused the screenshot")
+			end
 		end)
-		conn:send(manager, 0, u32(frame) .. u32(with_pointer and 1 or 0) .. u32(output.id)) -- capture_output; overlay_cursor
+		connection:send(manager_id, 0, u32(frame_id) .. u32(includes_pointer and 1 or 0) .. u32(output.id)) -- capture_output
 	end
 
-	-- After the registry's first answer.
-	conn:after_all(function()
-		local manager, shm = conn:global(MANAGER), conn:global(SHM)
-		if not manager or not shm then return finish(nil, "this desktop doesn't support screenshots by apps") end
-		for _, global in ipairs(conn.globals) do if global.interface == OUTPUT then
-			if global.version < NAMED then return finish(nil, "this desktop doesn't name its screens") end
-			local output = { id = 0, name = "", turn = 0, offer = nil, is_upside_down = false, room = nil, picture = nil, x = 0, y = 0, scale = 1, logical = nil } --: is(output, Output)
-			output.id = conn:bind(global, NAMED, function(event, content)
-				if event == 0 then -- geometry
-					output.x, output.y = read_i32(content, 0), read_i32(content, 4)
-					local _, after = wire.read_string(content, 20)
-					_, after = wire.read_string(content, after)
-					output.turn = read_u32(content, after)
-				elseif event == 3 then output.scale = math.max(1, read_i32(content, 0))
-				elseif event == 4 then output.name = wire.read_string(content, 0) end
-			end)
-			outputs[#outputs + 1] = output
-		end end
-		if #outputs == 0 then return finish(nil, "no screen found") end
-		local places = conn:global(PLACES)
-		if places then
-			local places_id = conn:bind(places, 1)
-			for _, output in ipairs(outputs) do
-				local x, y = 0, 0
-				local id = conn:new_id(function(event, content)
-					if event == 0 then x, y = read_i32(content, 0), read_i32(content, 4) -- logical_position
-					elseif event == 1 then output.logical = { x = x, y = y, width = read_i32(content, 0), height = read_i32(content, 4) } end -- logical_size, which comes after it
+	local function bind_outputs()
+		--: returns(Optional(String))
+		for _, global in ipairs(connection.globals) do
+			if global.interface == OUTPUT_INTERFACE then
+				-- Without names, there is no way to tell the outputs apart.
+				if global.version < OUTPUT_VERSION then return "this desktop doesn't name its screens" end
+				local output = { id = 0, name = "", transform = 0, buffer_format = nil, is_y_inverted = false, shared_memory = nil, image = nil,
+					x = 0, y = 0, scale = 1, logical_rect = nil }
+				--: is(output, CapturedOutput)
+				output.id = connection:bind(global, OUTPUT_VERSION, function(opcode, payload)
+					if opcode == 0 then -- geometry
+						output.x, output.y = read_i32(payload, 0), read_i32(payload, 4)
+						local _, make_end = wire.read_string(payload, 20)
+						local _, model_end = wire.read_string(payload, make_end)
+						output.transform = read_u32(payload, model_end)
+					elseif opcode == 3 then -- scale
+						output.scale = math.max(1, read_i32(payload, 0))
+					elseif opcode == 4 then -- name
+						output.name = wire.read_string(payload, 0)
+					end
 				end)
-				conn:send(places_id, 1, u32(id) .. u32(output.id)) -- get_xdg_output
+				outputs[#outputs + 1] = output
 			end
 		end
-		local shm_id = conn:bind(shm, 1)
-		local manager_id, version = conn:bind(manager, OFFERS_END)
-		conn:after_all(function() for _, output in ipairs(outputs) do capture(output, manager_id, version, shm_id) end end)
+		return #outputs == 0 and "no screen found" or nil
+	end
+
+	local function request_logical_rects(xdg_output_manager_global)
+		--: is(xdg_output_manager_global, wire.Global)
+		--: returns()
+		local xdg_output_manager_id = connection:bind(xdg_output_manager_global, 1)
+		for _, output in ipairs(outputs) do
+			local x, y = 0, 0
+			local xdg_output_id = connection:new_id(function(opcode, payload)
+				if opcode == 0 then -- logical_position
+					x, y = read_i32(payload, 0), read_i32(payload, 4)
+				elseif opcode == 1 then -- logical_size, which follows logical_position
+					output.logical_rect = { x = x, y = y, width = read_i32(payload, 0), height = read_i32(payload, 4) }
+				end
+			end)
+			connection:send(xdg_output_manager_id, 1, u32(xdg_output_id) .. u32(output.id)) -- get_xdg_output
+		end
+	end
+
+	-- The globals are known after the first roundtrip, and the properties of the outputs after the second.
+	connection:call_after_sync(function()
+		local manager_global, shm_global = connection:find_global(MANAGER_INTERFACE), connection:find_global(SHM_INTERFACE)
+		if not manager_global or not shm_global then return finish(nil, "this desktop doesn't support screenshots by apps") end
+		local error_message = bind_outputs()
+		if error_message then return finish(nil, error_message) end
+		local xdg_output_manager_global = connection:find_global(XDG_OUTPUT_MANAGER_INTERFACE)
+		if xdg_output_manager_global then request_logical_rects(xdg_output_manager_global) end
+		local shm_id = connection:bind(shm_global, 1)
+		local manager_id, manager_version = connection:bind(manager_global, MANAGER_VERSION_WITH_BUFFER_DONE)
+		connection:call_after_sync(function()
+			for _, output in ipairs(outputs) do capture_output(output, manager_id, manager_version, shm_id) end
+		end)
 	end)
-	-- It's asked each time something has arrived, and closes the connection.
-	conn:stay(function()
-		if conn.dead then finish(nil, conn.dead) end
-		return not is_over
+	-- The connection calls this whenever it has received something, and closes once it returns false.
+	connection:keep_open_while(function()
+		if connection.disconnect_reason then finish(nil, connection.disconnect_reason) end
+		return not is_finished
 	end)
 	return function()
-		if is_over then return end
-		is_over = true
-		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
+		if is_finished then return end
+		is_finished = true
+		free_shared_memory()
 	end
 end
 
-function M.capture_screens(o, told)
-	--: is(o, Options); is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
+-- Takes a screenshot of each output without the pointer. callback is called once: with the images by output name, or with nil and an error
+-- message. It isn't called before this returns.
+function M.capture_screens(options, callback)
+	--: is(options, ScreencopyOptions); is(callback, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 	--: returns()
-	take_all(o, false, function(outputs, why)
-		if not outputs then return told(nil, why) end
-		local all = {} --: is(all, Map(String, pixel_images.PixelImage))
-		for _, one in ipairs(outputs) do all[one.name] = one.picture end
-		told(all, nil)
+	capture_outputs(options, false, function(outputs, error_message)
+		if not outputs then return callback(nil, error_message) end
+		local image_by_output_name = {} --: is(image_by_output_name, Map(String, pixel_images.PixelImage))
+		for _, output in ipairs(outputs) do image_by_output_name[output.name] = output.image end
+		callback(image_by_output_name, nil)
 	end)
 end
 
-function M.capturing(connect, shared_memory, memory)
-	--: is(connect, Function({}, { Optional(connection.Connection), Optional(String) }))
-	--: is(shared_memory, Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) })); is(memory, memories.Memory)
+-- connect: Returns a new connection, or nil and an error message.
+-- The logical rectangles are those of xdg-output. If the compositor doesn't support that, they are calculated with the scale of wl_output,
+-- which is wrong for a fractional scale.
+function M.create_screen_capturer(connect, create_shared_memory, memory)
+	--: is(connect, Function({}, { Optional(connections.Connection), Optional(String) }))
+	--: is(create_shared_memory, CreateSharedMemoryFunction); is(memory, memories.Memory)
 	--: returns(screen_capture.ScreenCapturer)
-	local function describe(told)
-		--: is(told, Function({ screen_capture.CaptureCapabilities }, {}))
+	local function get_capabilities(callback)
+		--: is(callback, Function({ screen_capture.CaptureCapabilities }, {}))
 		--: returns()
-		local conn = connect()
-		if not conn then return told({ screen_capture_prompt = nil, can_include_pointer = false }) end
-		local is_known = false
-		conn:after_all(function()
-			local has = conn:global(MANAGER) ~= nil and conn:global(SHM) ~= nil
-			is_known = true
-			told({ screen_capture_prompt = has and "never" or nil, can_include_pointer = has })
+		local connection = connect()
+		if not connection then return callback({ screen_capture_prompt = nil, can_include_pointer = false }) end
+		local is_finished = false
+		connection:call_after_sync(function()
+			local is_supported = connection:find_global(MANAGER_INTERFACE) ~= nil and connection:find_global(SHM_INTERFACE) ~= nil
+			is_finished = true
+			callback({ screen_capture_prompt = is_supported and "never" or nil, can_include_pointer = is_supported })
 		end)
-		conn:stay(function()
-			if conn.dead and not is_known then
-				is_known = true
-				told({ screen_capture_prompt = nil, can_include_pointer = false })
+		connection:keep_open_while(function()
+			if connection.disconnect_reason and not is_finished then
+				is_finished = true
+				callback({ screen_capture_prompt = nil, can_include_pointer = false })
 			end
-			return not is_known
+			return not is_finished
 		end)
 	end
-	local function take(wanted, told)
-		--: is(wanted, screen_capture.CaptureRequest); is(told, Function({ Optional(screen_capture.ScreenCapture), Optional(String) }, {}))
+
+	local function capture(request, callback)
+		--: is(request, screen_capture.CaptureRequest)
+		--: is(callback, Function({ Optional(screen_capture.ScreenCapture), Optional(String) }, {}))
 		--: returns(results.Operation)
-		local nothing = { cancel = function() end } --: is(nothing, results.Operation)
-		if wanted.capture_source ~= "screens" then
-			told(nil, "only all screens together can be captured here")
-			return nothing
+		local finished_operation = { cancel = function() end } --: is(finished_operation, results.Operation)
+		if request.capture_source ~= "screens" then
+			callback(nil, "only all screens together can be captured here")
+			return finished_operation
 		end
-		local conn, why = connect()
-		if not conn then
-			told(nil, why or "there is no connection to the desktop")
-			return nothing
+		local connection, connect_error = connect()
+		if not connection then
+			callback(nil, connect_error or "there is no connection to the desktop")
+			return finished_operation
 		end
-		local stop = take_all({ conn = conn, shared_memory = shared_memory, memory = memory }, wanted.includes_pointer, function(outputs, trouble)
-			if not outputs then return told(nil, trouble or "the screen can't be read") end
-			local parts = {} --: is(parts, List(screen_capture.ScreenImage))
-			for _, one in ipairs(outputs) do
-				local picture = one.picture
-				if picture then
-					local place = one.logical or { x = one.x, y = one.y, width = picture.width / one.scale, height = picture.height / one.scale } --: is(place, screen_capture.ScreenRectangle)
-					parts[#parts + 1] = { image = picture, screen_name = one.name, logical_rectangle = place }
+		local options = { connection = connection, create_shared_memory = create_shared_memory, memory = memory }
+		--: is(options, ScreencopyOptions)
+		return { cancel = capture_outputs(options, request.includes_pointer, function(outputs, error_message)
+			if not outputs then return callback(nil, error_message or "the screen can't be read") end
+			local screen_images = {} --: is(screen_images, List(screen_capture.ScreenImage))
+			for _, output in ipairs(outputs) do
+				local image = output.image
+				if image then
+					local logical_rect = output.logical_rect
+						or { x = output.x, y = output.y, width = image.width / output.scale, height = image.height / output.scale }
+					--: is(logical_rect, screen_capture.ScreenRectangle)
+					screen_images[#screen_images + 1] = { image = image, screen_name = output.name, logical_rectangle = logical_rect }
 				end
 			end
-			told({ screen_images = parts }, nil)
-		end)
-		return { cancel = stop }
+			callback({ screen_images = screen_images }, nil)
+		end) }
 	end
-	local out = { get_capabilities = describe, capture = take } --: is(out, screen_capture.ScreenCapturer)
-	return out
+
+	return { get_capabilities = get_capabilities, capture = capture }
 end
 
 return M

@@ -215,7 +215,7 @@ function M.create_drive_list_service(dependencies)
 	local function replace_listed_volumes(current_volumes)
 		--: is(current_volumes, List(ListedVolume))
 		--: returns()
-		local changes, current_volumes_by_key, was_listed = { changed_rows = {}, deleted_keys = {} }, {}, is_listed --: is(changes, drive_rows.ListChanges); is(current_volumes_by_key, Map(String, ListedVolume))
+		local changes, current_volumes_by_key, was_listed = { changed_rows = {}, removed_keys = {} }, {}, is_listed --: is(changes, drive_rows.ListChanges); is(current_volumes_by_key, Map(String, ListedVolume))
 		local new_volumes = {} --: is(new_volumes, List(ListedVolume))
 		for _, listed_volume in ipairs(current_volumes) do
 			local key = listed_volume.row.key
@@ -226,10 +226,10 @@ function M.create_drive_list_service(dependencies)
 				if not previous_volume and listed_volume.is_announced then new_volumes[#new_volumes + 1] = listed_volume end
 			end
 		end
-		for key in pairs(listed_volumes_by_key) do if not current_volumes_by_key[key] then changes.deleted_keys[#changes.deleted_keys + 1] = key end end
+		for key in pairs(listed_volumes_by_key) do if not current_volumes_by_key[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 		listed_volumes_by_key, is_listed = current_volumes_by_key, true
 		if not was_listed then return end
-		if #changes.changed_rows > 0 or #changes.deleted_keys > 0 then for _, listener in ipairs({ unpack(change_listeners) }) do listener.on_event(changes) end end
+		if #changes.changed_rows > 0 or #changes.removed_keys > 0 then for _, listener in ipairs({ unpack(change_listeners) }) do listener.on_event(changes) end end
 		for _, new_volume in ipairs(new_volumes) do for _, new_volume_callback in ipairs({ unpack(new_volume_callbacks) }) do new_volume_callback(new_volume.row.key, new_volume.row.name) end end
 	end
 

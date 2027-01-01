@@ -57,9 +57,9 @@ function M.new(browser, activated)
 		--: returns()
 		local one = stack:find_window(id)
 		if not one or not dock.grows or dock.grown or one.is_filling then return end
-		local w = math.max(one.w, math.min(one.w + dock.width() + BETWEEN, page.clientWidth))
-		dock.before, dock.grown = one.w, w
-		stack:resize_window(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
+		local w = math.max(one.width, math.min(one.width + dock.width() + BETWEEN, page.clientWidth))
+		dock.before, dock.grown = one.width, w
+		stack:resize_window(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.height)
 	end
 	-- It gives that back, if nobody has resized the window since.
 	local function shrink(id, dock)
@@ -67,7 +67,7 @@ function M.new(browser, activated)
 		--: returns()
 		local now, grown = stack:find_window(id), dock.grown
 		dock.grown = nil
-		if now and grown and now.w == grown then stack:resize_window(id, now.x, now.y, dock.before, now.h) end
+		if now and grown and now.width == grown then stack:resize_window(id, now.x, now.y, dock.before, now.height) end
 	end
 	local held = nil --: is(held, Optional(Held))
 
@@ -101,18 +101,18 @@ function M.new(browser, activated)
 				put("top", at.y .. "px")
 				local dock = dock_of(id)
 				for _, other in ipairs(docks[id] or {}) do if other ~= dock then other.inside.hidden = true end end
-				local docked = dock and docked_width(dock, at.w) or 0
-				put("width", (dock and at.w - docked - BETWEEN or at.w) .. "px")
+				local docked = dock and docked_width(dock, at.width) or 0
+				put("width", (dock and at.width - docked - BETWEEN or at.width) .. "px")
 				if dock then
 					local own = dock.inside.style
 					dock.inside.hidden = is_single or not at.is_visible
-					own.setProperty("left", at.x + at.w - docked .. "px")
+					own.setProperty("left", at.x + at.width - docked .. "px")
 					own.setProperty("top", at.y .. "px")
 					own.setProperty("width", docked .. "px")
-					own.setProperty("height", at.h .. "px")
+					own.setProperty("height", at.height .. "px")
 					own.setProperty("z-index", tostring(at.order))
 				end
-				put("height", at.h .. "px")
+				put("height", at.height .. "px")
 				put("z-index", tostring(at.order))
 				if is_single and at.is_visible and not one.is_shown then page.scrollTop = one.y end
 				one.is_shown = is_single and at.is_visible
@@ -148,8 +148,8 @@ function M.new(browser, activated)
 		local x, y, found = e.clientX, e.clientY, nil --: is(found, Optional(Edge))
 		for id in pairs(all) do
 			local at = stack:get_window_geometry(id)
-			if at and not at.is_filling and not (found and found.at.order > at.order) and x >= at.x - EDGE and x <= at.x + at.w + EDGE and y >= at.y - EDGE and y <= at.y + at.h + EDGE then
-				found = { id = id, at = at, across = x < at.x and -1 or x > at.x + at.w and 1 or 0, down = y < at.y and -1 or y > at.y + at.h and 1 or 0 }
+			if at and not at.is_filling and not (found and found.at.order > at.order) and x >= at.x - EDGE and x <= at.x + at.width + EDGE and y >= at.y - EDGE and y <= at.y + at.height + EDGE then
+				found = { id = id, at = at, across = x < at.x and -1 or x > at.x + at.width and 1 or 0, down = y < at.y and -1 or y > at.y + at.height and 1 or 0 }
 			end
 		end
 		return found
@@ -161,8 +161,8 @@ function M.new(browser, activated)
 		if browser.Element.of(e.target) ~= node or stack:shows_single_window() then return nil, nil end
 		for id in pairs(docks) do
 			local at, dock = stack:get_window_geometry(id), dock_of(id)
-			local x = at and dock and at.x + at.w - docked_width(dock, at.w) or 0
-			if at and dock and e.clientX >= x - BETWEEN and e.clientX <= x and e.clientY >= at.y and e.clientY <= at.y + at.h then return id, dock end
+			local x = at and dock and at.x + at.width - docked_width(dock, at.width) or 0
+			if at and dock and e.clientX >= x - BETWEEN and e.clientX <= x and e.clientY >= at.y and e.clientY <= at.y + at.height then return id, dock end
 		end
 		return nil, nil
 	end
@@ -184,10 +184,10 @@ function M.new(browser, activated)
 		local docked_to, dock = between_at(e)
 		if docked_to and dock and e.button == 0 then
 			local at = stack:get_window_geometry(docked_to)
-			local before = docked_width(dock, at and at.w or 0)
+			local before = docked_width(dock, at and at.width or 0)
 			activate(docked_to)
 			return hold(e, function(dx) dock.dragged = before - dx end, function()
-				local width = docked_width(dock, at and at.w or 0)
+				local width = docked_width(dock, at and at.width or 0)
 				dock.dragged = nil
 				dock.resized(width)
 			end)
@@ -196,7 +196,7 @@ function M.new(browser, activated)
 		if not edge then return end
 		local id, at, across, down = edge.id, edge.at, edge.across, edge.down
 		activate(id)
-		hold(e, function(dx, dy) stack:resize_window(id, across < 0 and at.x + dx or at.x, down < 0 and at.y + dy or at.y, at.w + across * dx, at.h + down * dy) end, function()
+		hold(e, function(dx, dy) stack:resize_window(id, across < 0 and at.x + dx or at.x, down < 0 and at.y + dy or at.y, at.width + across * dx, at.height + down * dy) end, function()
 			local own = all[id]
 			if own then own.moved() end
 		end)

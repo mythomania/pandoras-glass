@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "50088b28"
+local TYPES_HASH = "5f55a3bb"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, drive_rows.Row))
@@ -98,13 +98,13 @@ function M.ListChanges(endpoint)
 		--: is(value, drive_rows.ListChanges)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("deleted_keys", codec.list(codec.text, endpoint).write(value.deleted_keys, path .. "/deleted_keys")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("removed_keys", codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(drive_rows.ListChanges)
 		local fields = json_validation.expect_fields(value)
-		return { changed_rows = codec.list(M.Row(endpoint), endpoint).read(fields.changed_rows), deleted_keys = codec.list(codec.text, endpoint).read(fields.deleted_keys) }
+		return { changed_rows = codec.list(M.Row(endpoint), endpoint).read(fields.changed_rows), removed_keys = codec.list(codec.text, endpoint).read(fields.removed_keys) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))

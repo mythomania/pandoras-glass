@@ -16,7 +16,7 @@
 --     open_place(address, told): the folder on another machine at this address (folders.remote_folders), for pdog.remote_file_transfer; nil: none are reached
 --     open_inside: pdog.resource_opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.local_file_operations
 --     packing: files.archive_writer's, for "Compress…"; nil: no archives are made here
---     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.global_shortcuts' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
+--     anywhere: for calling up the search window while another program has the keyboard. keys(): a keys.global_shortcuts.GlobalShortcuts, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (pdog.palette_sources); nil: nothing
 --     history: the record of what was done and can be undone (pdog.history), which the windows tell of their steps; nil: there is none
@@ -129,7 +129,7 @@ local M = {}
 --: local Thing = thing.Resource
 --: local Own = thing_windows.ResourceWindow
 --: Shipped = {
---:   anywhere = Map(String, global_keys.Preferred),
+--:   anywhere = Map(String, global_keys.ShortcutTrigger),
 --:   sources = Map(String, shipped.Source),
 --:   most_buttons = Number,
 --:   changes = List(String),
@@ -147,7 +147,7 @@ local M = {}
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 -- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
---: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = Function({ String, Optional(String), Optional(global_keys.Preferred) }, { String }) }
+--: Anywhere = { keys = Optional(Function({}, { global_keys.GlobalShortcuts })), hint = Function({ String, Optional(String), Optional(global_keys.ShortcutTrigger) }, { String }) }
 -- first: the same as run, and it tells when what must be over before other windows open is over.
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 -- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
@@ -171,7 +171,7 @@ local M = {}
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: pdog.download_origin'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
 -- is_gone(at): pdog.address_resolution's: nothing was at this address when it was looked for last; nil: nobody looks
--- stands(): window.desktop_window_positions' Stands, or nil
+-- stands(): window.desktop_window_positions' DesktopWindowService, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
 -- loses_changes(): whether what is changed now is gone when the computer starts anew (pdog.startup.main)
 --: Options = {
@@ -764,7 +764,7 @@ function M.new(o)
 						new.is_over()
 						return nil
 					end
-					local box, is_over = next_to(room, { x = room.x - from.x, y = room.y - from.y, w = wide, h = high }, w, h)
+					local box, is_over = next_to(room, { x = room.x - from.x, y = room.y - from.y, width = wide, height = high }, w, h)
 					if is_over then new.is_over() end
 					return box
 				end, again)
@@ -1061,7 +1061,7 @@ function M.new(o)
 		local taken = {} --: is(taken, List(placed.WindowPlacement))
 		for _, one in ipairs(all) do
 			local its = placed.placement_from_json(values.expect_fields(one.serialize_state()).place)
-			if its and its.monitor_connector_name == place.monitor_connector_name and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
+			if its and its.monitor_connector_name == place.monitor_connector_name and its.workspace == place.workspace and math.abs(its.width - place.width) <= 1 and math.abs(its.height - place.height) <= 1 then taken[#taken + 1] = its end
 		end
 		local is_free = false
 		while not is_free do
@@ -1178,7 +1178,7 @@ function M.new(o)
 		--: is(given, selections.DataOffer); is(folder, Optional(Thing)); is(from, Optional(Own))
 		--: is(is_read, Optional(Function({}, {})))
 		--: returns()
-		if into and given.types[handed.OWN] then
+		if into and given.media_types[handed.OWN] then
 			return given.read(handed.OWN, function(text)
 				given.finish_reading()
 				local _, ats = handed.read(text or "")
@@ -1198,18 +1198,18 @@ function M.new(o)
 				if is_read then is_read() end
 			end)
 		end
-		local many_ones, many_verb = manys.find_offered_selection(given.types)
+		local many_ones, many_verb = manys.find_offered_selection(given.media_types)
 		if many_ones and folder_at then
 			given.finish_reading()
 			pasted.put_list(many_ones, many_verb, folder_at, from, does)
 			if is_read then is_read() end
 			return
 		end
-		if given.types[handed.OWN] then
+		if given.media_types[handed.OWN] then
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.finish_reading()
-				if text and folder_at and given.types[shelves.MARK] then o.shelf.handed(text, does) end
+				if text and folder_at and given.media_types[shelves.MARK] then o.shelf.handed(text, does) end
 				if text then pasted.insert_transferred_items(text, folder_at, from, spot, does) end
 				opening = opening - 1
 				if is_read then is_read() end
@@ -1271,7 +1271,7 @@ function M.new(o)
 	local function takes(given)
 		--: is(given, selections.DataOffer)
 		--: returns(Optional(String))
-		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
+		return given.media_types[handed.OWN] and handed.OWN or taking.type_of(given.media_types)
 	end
 	take_as = takes
 
@@ -1428,7 +1428,7 @@ function M.new(o)
 	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
 	-- Nobody waits for what a key starts: what went wrong is said here.
 	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
-	local FIND = { name = "find", description = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.ShortcutRequest)
+	local FIND = { shortcut_id = "find", description = "Search files and actions", preferred_trigger = { key_name = "space", has_shift = false, has_ctrl = false, has_alt = false, has_super = true } } --: is(FIND, global_keys.ShortcutRequest)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
 		--: returns()
@@ -1441,25 +1441,25 @@ function M.new(o)
 		if has_key then wishes[1] = FIND end
 		for _, id in ipairs(shortcuts) do
 			local person = o.shipped.people[id]
-			if person then wishes[#wishes + 1] = { name = id, description = person.label, preferred = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
+			if person then wishes[#wishes + 1] = { shortcut_id = id, description = person.label, preferred_trigger = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
 		end
 		local function hint()
 			for _, wish in ipairs(wishes) do
-				if wish.name == is_new then notice(anywhere.hint(wish.description, wish.name ~= FIND.name and wish.name or nil, wish.preferred), nil) end
+				if wish.shortcut_id == is_new then notice(anywhere.hint(wish.description, wish.shortcut_id ~= FIND.shortcut_id and wish.shortcut_id or nil, wish.preferred_trigger), nil) end
 			end
 			is_new = nil
 		end
 		local keys = anywhere.keys
 		if not keys then return hint() end
 		if #wishes == 0 then return end
-		key_running = keys().follow(wishes, { on_started = function() end, on_interrupted = function(why)
+		key_running = keys().bind_shortcuts(wishes, { on_started = function() end, on_interrupted = function(why)
 			--: is(why, String)
 			o.log("No key from anywhere: " .. why)
 			hint()
 		end, on_event = function(heard)
-			local name = heard.shortcut_request.name
+			local name = heard.shortcut_request.shortcut_id
 			if heard.discriminator == "pressed" then
-				if name ~= FIND.name then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
+				if name ~= FIND.shortcut_id then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
 			-- Only the key that somebody turned on just now is told.
 			elseif name ~= is_new then return
 			elseif heard.trigger_description then
@@ -1484,7 +1484,7 @@ function M.new(o)
 	local function set_key(is_on)
 		--: is(is_on, Boolean)
 		--: returns()
-		wants_key = is_on and FIND.name or nil
+		wants_key = is_on and FIND.shortcut_id or nil
 		change(o.settings.now().desktop.global_search_shortcut.create_change(is_on))
 		wants_key = nil
 	end

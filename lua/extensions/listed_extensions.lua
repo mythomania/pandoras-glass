@@ -80,7 +80,7 @@ return function(tools, programs)
 					was[one.extension_id] = nil
 				end
 				for id in pairs(was) do gone[#gone + 1] = key_of(program, id) end
-				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.on_event({ changed_rows = changed, deleted_keys = gone }) end end
+				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.on_event({ changed_rows = changed, removed_keys = gone }) end end
 			end
 			told(listed)
 		end)

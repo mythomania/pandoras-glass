@@ -175,11 +175,11 @@ return function(o, of)
 			local changes = json.parse_surrogateescape(event.value)
 			if type(changes) ~= "table" or changes.discriminator ~= "object" or not is_listed then return end
 			local others = {} --: is(others, List(String))
-			for _, row in ipairs(values.is_list(changes.fields.rows) and values.expect_items(changes.fields.rows) or {}) do
+			for _, row in ipairs(values.is_list(changes.fields.changed_rows) and values.expect_items(changes.fields.changed_rows) or {}) do
 				local key, is_other = take(row)
 				if key and is_other then others[#others + 1] = key end
 			end
-			for _, key in ipairs(values.is_list(changes.fields.deleted_keys) and values.expect_items(changes.fields.deleted_keys) or {}) do
+			for _, key in ipairs(values.is_list(changes.fields.removed_keys) and values.expect_items(changes.fields.removed_keys) or {}) do
 				if type(key) == "string" and drop(key) then others[#others + 1] = key end
 			end
 			if #others > 0 then shown.changed(others) end

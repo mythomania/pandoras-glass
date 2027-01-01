@@ -242,7 +242,7 @@ One command, `program.find()`, which exists and opens the search window [C]. Thr
 | X11 | not built | an ordinary window, kept above |
 | Windows | topmost; focus once, lost with a click elsewhere (screens.md) | PowerToys Run notes that it "might not get focus when triggered from an elevated window" [S] |
 
-`windows:problem_with(where)` says what a desktop can't do, and then it opens as today. Which screen: the desktop decides unless a place names one; with several screens this isn't tried.
+`windows:find_window_role_error(window_role)` says what a desktop can't do, and then it opens as today. Which screen: the desktop decides unless a place names one; with several screens this isn't tried.
 
 **Pressing the key while it's open** closes it. Albert, Ulauncher and the reference's shell all toggle.
 
@@ -322,7 +322,7 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
 **Summoning.**
 - A second start of `bin/pdog` took 69 to 78 ms until it returned (LuaJIT alone starts in 4 to 6 ms), nearly all of it loading the system module. Now a start looks for the running instance with the C library alone (`linux/notify_running_instance.lua`), after it has written what is to be opened: 14 to 18 ms without a path, 25 to 33 ms with one (94 before). `state=`, `web=` and `change=` take the long way.
 - It now closes the search window if that is open.
-- "Open search with a key from anywhere" in the search window turns on following `keys.global_shortcuts` (`sys.keys`, the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for. Nothing is written into any desktop's settings.
+- "Open search with a key from anywhere" in the search window binds a global shortcut (`keys.global_shortcuts`, through the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for. Nothing is written into any desktop's settings.
 - **On Hyprland** the message has the line in both forms, as Hyprland reads `hyprland.lua` from 0.55 and no `hyprland.conf` from 0.57: `hl.bind("SUPER + space", hl.dsp.exec_cmd("…/bin/pdog"))` and `bind = SUPER, space, exec, …/bin/pdog`.
 - **The portal, tried in a private Hyprland 0.57.2** with xdg-desktop-portal 1.22.1 and xdg-desktop-portal-hyprland 1.5.0 on a bus of its own:
   - Without an application entry `pdog.desktop` the portal refuses: "An app id is required". “Add Pandora's Glass to the applications menu” writes it (screens.md, "The entry in the applications menu"); until then the app falls back to the message with the command. The reason is in the log.

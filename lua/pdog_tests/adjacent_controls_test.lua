@@ -18,7 +18,7 @@ local PADDING_PX, GAP_PX = 4, 5
 local WIDTH, HEIGHT = 400, 300
 
 local function monitor(name, x, y, w, h)
-	return { name = name, monitor_description = "", x = x, y = y, w = w, h = h, work_area = { x = x, y = y, w = w, h = h }, is_active = false }
+	return { name = name, monitor_description = "", x = x, y = y, width = w, height = h, work_area = { x = x, y = y, width = w, height = h }, is_active = false }
 end
 local MONITORS = { monitor("a", 0, 0, 1200, 900), monitor("b", 1200, 0, 1200, 900), monitor("c", 2400, 0, 1200, 900) }
 
@@ -30,18 +30,18 @@ local function compute_popup_placement(request)
 	local anchor, gravity, dx, dy = ANCHORS[control.placement][1], ANCHORS[control.placement][2], 0, 0
 	if past then
 		if ((gravity:find("top") ~= nil) ~= (inner ~= nil and no_room)) ~= request.is_on_other_side then gravity, dy = gravity:gsub("bottom", "top"), past.y - GAP_PX
-		else gravity, dy = gravity:gsub("top", "bottom"), past.y + past.h + GAP_PX end
+		else gravity, dy = gravity:gsub("top", "bottom"), past.y + past.height + GAP_PX end
 		if anchor:find("bottom") then dy = dy - HEIGHT end
 	elseif before then
 		if inner and no_room then gravity = gravity:gsub("bottom", "top") end
-		dx = before.x + before.w + GAP_PX
-		dy = (gravity:find("top") and before.y + before.h or before.y) - (anchor:find("top") and 0 or HEIGHT)
+		dx = before.x + before.width + GAP_PX
+		dy = (gravity:find("top") and before.y + before.height or before.y) - (anchor:find("top") and 0 or HEIGHT)
 	elseif inner then
-		if no_room or inner.y + inner.h <= HEIGHT + 1 then gravity, dy = gravity:gsub("bottom", "top"), inner.y - HEIGHT - GAP_PX
-		else dy = inner.y + inner.h - HEIGHT + GAP_PX end
+		if no_room or inner.y + inner.height <= HEIGHT + 1 then gravity, dy = gravity:gsub("bottom", "top"), inner.y - HEIGHT - GAP_PX
+		else dy = inner.y + inner.height - HEIGHT + GAP_PX end
 	elseif control.placement == "top_right" then dx = GAP_PX
 	else dy = gravity:find("top") and -GAP_PX or GAP_PX end
-	return { anchor_rect = { x = 0, y = 0, w = WIDTH, h = HEIGHT }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
+	return { anchor_rect = { x = 0, y = 0, width = WIDTH, height = HEIGHT }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 end
 
 local function draw_box(list, w, h) list:fill(0, 0, w, h, 0xff336699) end
@@ -58,11 +58,11 @@ local function create_desktop(x, y, options)
 		local top = desk.y + (TOP[anchor] and ry or BOTTOM[anchor] and ry + rh or ry + rh / 2) - (TOP[gravity] and h or BOTTOM[gravity] and 0 or h / 2) + read_i32(p[6], 4)
 		local best, least = nil, math.huge
 		for _, m in ipairs(desk.monitors) do
-			local away = math.max(m.x - desk.x, desk.x - m.x - m.w + 1, 0) + math.max(m.y - desk.y, desk.y - m.y - m.h + 1, 0)
+			local away = math.max(m.x - desk.x, desk.x - m.x - m.width + 1, 0) + math.max(m.y - desk.y, desk.y - m.y - m.height + 1, 0)
 			if away < least then best, least = m.work_area, away end
 		end
-		if adjustments % 2 == 1 then left = math.max(best.x + PADDING_PX, math.min(left, best.x + best.w - PADDING_PX - w)) end
-		if math.floor(adjustments / 2) % 2 == 1 then top = math.max(best.y + PADDING_PX, math.min(top, best.y + best.h - PADDING_PX - h)) end
+		if adjustments % 2 == 1 then left = math.max(best.x + PADDING_PX, math.min(left, best.x + best.width - PADDING_PX - w)) end
+		if math.floor(adjustments / 2) % 2 == 1 then top = math.max(best.y + PADDING_PX, math.min(top, best.y + best.height - PADDING_PX - h)) end
 		return math.floor(left - desk.x), math.floor(top - desk.y)
 	end })
 	local win = comp:open({ width = WIDTH, height = HEIGHT })
@@ -70,13 +70,13 @@ local function create_desktop(x, y, options)
 	compositor.draw(win)
 	win:poll(0)
 	-- Hyprland tells where the window will be, not where it is.
-	local placer = { around = function(told)
+	local positioner = { read_covered_work_areas = function(told)
 		desk.questions = desk.questions + 1
-		local areas = placed.list_covered_work_areas({ x = desk.goal_x, y = desk.goal_y, w = WIDTH, h = HEIGHT }, desk.monitors, nil)
+		local areas = placed.list_covered_work_areas({ x = desk.goal_x, y = desk.goal_y, width = WIDTH, height = HEIGHT }, desk.monitors, nil)
 		desk.answers[#desk.answers + 1] = { at = comp.now + (options.answer_ms or 3), told = function() told(#areas > 0 and areas or nil) end }
-	end, let_through = function() return { step = function() end, stop = function() end } end }
-	win.system.attaches = function() return false end
-	if options.does_tell_positions then win.own, win.placer = placer, placer end
+	end, pass_pointer_through = function() return { step = function() end, stop = function() end } end }
+	win.system.can_attach_popups = function() return false end
+	if options.does_tell_positions then win.hyprland_window, win.window_positioner = positioner, positioner end
 
 	local size = { copy = { 24, 24 }, save = { 60, 24 }, name = { 110, 40 }, items = { 0, 24 }, edit = { 60, 24 }, sort = { 90, 24 }, handle = { 20, 30 } }
 	local function control(key, placement)
@@ -92,7 +92,7 @@ local function create_desktop(x, y, options)
 		find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
 		open_popup = function(one, placement, on_pointer_event)
 			return attached_popup.open({ window = win, copy_text = function() end, user_preferences = preferences, now_ms = now_ms, ui_state = state:get_scoped_state(one.key), create_content = one.create_content,
-				placement = placement, set_cursor = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end })
+				placement = placement, set_cursor_shape = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end })
 		end })
 	-- on_step(): called every 10 ms.
 	function desk.run(ms, on_step)
@@ -228,7 +228,7 @@ function T.a_panel_or_monitor_appears()
 	desk.run(2000)
 	local with_space = desk.describe()
 	desk.monitors = { monitor("a", 0, 0, 1200, 1400) }
-	desk.monitors[1].work_area = { x = 0, y = 0, w = 1200, h = 870 }
+	desk.monitors[1].work_area = { x = 0, y = 0, width = 1200, height = 870 }
 	desk.run(1500)
 	assert(desk.describe() ~= with_space, "they avoid it")
 	desk.monitors = { monitor("a", 0, 0, 1200, 1400) }

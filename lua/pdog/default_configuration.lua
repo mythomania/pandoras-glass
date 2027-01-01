@@ -839,9 +839,9 @@ M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color =
 --: is(M.palette, List(color_choosers.NamedColor))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
-M.default_global_shortcuts = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
-	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
---: is(M.default_global_shortcuts, Map(String, global_keys.Preferred))
+M.default_global_shortcuts = { capture_screen = { key_name = "print", has_shift = false, has_ctrl = false, has_alt = false, has_super = false }, shelf = { key_name = "s", has_shift = false, has_ctrl = true, has_alt = true, has_super = false },
+	hide_all_windows = { key_name = "h", has_shift = false, has_ctrl = true, has_alt = true, has_super = false } }
+--: is(M.default_global_shortcuts, Map(String, global_keys.ShortcutTrigger))
 -- The menu of the tray icon, in groups: actions that need no window, and "find".
 M.tray = { { "find", "shelf", "capture_screen", "hide_all_windows" }, { "hide_tray_icon", "quit" } }
 --: is(M.tray, List(List(String)))

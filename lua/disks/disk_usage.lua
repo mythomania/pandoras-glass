@@ -341,15 +341,15 @@ function M.create_disk_usage_listing(start_measurement)
 		local steps, known_entries_by_key = results.create_operation_sequence_with_progress(), {} --: is(known_entries_by_key, Map(String, DiskUsageEntry))
 		listener.on_started({ can_have_missed_events = false })
 		local stop_measurement = start_measurement(function(measurement)
-			local changed_rows, deleted_keys, current_entries_by_key = {}, {}, {} --: is(changed_rows, List(item_list.Row)); is(deleted_keys, List(String)); is(current_entries_by_key, Map(String, DiskUsageEntry))
+			local changed_rows, removed_keys, current_entries_by_key = {}, {}, {} --: is(changed_rows, List(item_list.Row)); is(removed_keys, List(String)); is(current_entries_by_key, Map(String, DiskUsageEntry))
 			for _, entry in ipairs(measurement.entries) do
 				local known_entry = known_entries_by_key[entry.key]
 				current_entries_by_key[entry.key] = entry
 				if not known_entry or not has_same_values(known_entry, entry) then changed_rows[#changed_rows + 1] = row_from_entry(entry) end
 			end
-			for key in pairs(known_entries_by_key) do if not current_entries_by_key[key] then deleted_keys[#deleted_keys + 1] = key end end
+			for key in pairs(known_entries_by_key) do if not current_entries_by_key[key] then removed_keys[#removed_keys + 1] = key end end
 			known_entries_by_key = current_entries_by_key
-			if #changed_rows > 0 or #deleted_keys > 0 then listener.on_event({ changed_rows = changed_rows, deleted_keys = deleted_keys }) end
+			if #changed_rows > 0 or #removed_keys > 0 then listener.on_event({ changed_rows = changed_rows, removed_keys = removed_keys }) end
 			if measurement.is_finished and not measurement.error_message then last_entries = measurement.entries end
 			local error_message = measurement.error_message
 			if error_message then listener.on_interrupted(error_message) end

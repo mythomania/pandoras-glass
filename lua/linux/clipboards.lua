@@ -13,7 +13,7 @@ local wayland_data_exchange = require("wayland.data_exchange")
 local window_positions = require("wayland.window_positions")
 local x11_clipboard = require("x11.clipboard")
 
---: extends(wayland_connection.Connection, wayland_data_exchange.Connection); extends(linux_connections.SocketConnection, x11_clipboard.Stream)
+--: extends(linux_connections.SocketConnection, x11_clipboard.Stream)
 -- app_id: Of this program. other_desktop: May know which window has the focus. connect_to_wayland: Returns a connection of its own, which
 -- is served by the event loop, or nil and an error message.
 --: ClipboardDependencies = {
@@ -25,7 +25,7 @@ local x11_clipboard = require("x11.clipboard")
 --:   getenv = Function({ String }, { Optional(String) }),
 --:   files = file_system.FileSystem,
 --:   app_id = String,
---:   other_desktop = Optional(window_positions.Desktop),
+--:   other_desktop = Optional(window_positions.DesktopAdapter),
 --:   connect_to_wayland = Function({}, { Optional(wayland_connection.Connection), Optional(String) }),
 --:   descriptor_functions = descriptors.DescriptorFunctions,
 --: }
@@ -41,16 +41,16 @@ function M.create_system_clipboards(dependencies)
 		--: returns(Optional(system_clipboard.SystemClipboard))
 		local connection = dependencies.connect_to_wayland()
 		if not connection then return nil end
-		connection:await()
-		local seat = connection:global("wl_seat")
+		connection:wait_until_ready()
+		local seat = connection:find_global("wl_seat")
 		local seat_id = seat and connection:bind(seat, 1)
-		local get_focused_app_id = focused_window.new(connection)
-		local clipboard = seat_id and wayland_data_exchange.of_desktop(connection, seat_id, dependencies.descriptor_functions, function(callback) socket_event_loop.schedule(callback, dependencies.now_ms()) end, function()
+		local get_focused_app_id = focused_window.watch_focused_app_id(connection)
+		local clipboard = seat_id and wayland_data_exchange.create_system_clipboard(connection, seat_id, dependencies.descriptor_functions, function(callback) socket_event_loop.schedule(callback, dependencies.now_ms()) end, function()
 			-- Read now, because a password manager can hide its window directly after copying.
 			local focused_app_id = get_focused_app_id and get_focused_app_id()
 			return function(callback)
 				local other_desktop = dependencies.other_desktop
-				local find_focused_program = other_desktop and other_desktop.in_front
+				local find_focused_program = other_desktop and other_desktop.read_focused_program
 				-- Copies of this program are recognized elsewhere. So if its own window has the focus, a program in the background has
 				-- copied.
 				if get_focused_app_id or not find_focused_program then return callback(focused_app_id ~= dependencies.app_id and focused_app_id or nil, true) end
@@ -62,12 +62,12 @@ function M.create_system_clipboards(dependencies)
 			return nil
 		end
 		local is_open = true
-		connection:stay(function() return is_open end)
+		connection:keep_open_while(function() return is_open end)
 		local close_clipboard = clipboard.close
 		clipboard.close = function()
 			close_clipboard()
 			is_open = false
-			if not connection.dead then connection:close() end
+			if not connection.disconnect_reason then connection:close() end
 		end
 		return clipboard
 	end

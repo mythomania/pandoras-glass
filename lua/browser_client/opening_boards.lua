@@ -124,7 +124,7 @@ return function(o)
 			end)
 			reader.readAsDataURL(file)
 		end
-		if all[1] or not selections.find_text_type(given.types) then return go(1) end
+		if all[1] or not selections.find_text_type(given.media_types) then return go(1) end
 		selections.read_text(given, function(text)
 			if text then add("", text, nil, 0, 0) end
 			told(out, nil)

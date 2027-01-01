@@ -16,7 +16,7 @@ local results = require("results")
 --: extends(TrashRow, item_list.Row)
 --: TrashRowChanges = {
 --:   changed_rows = List(TrashRow),
---:   gone = List(String),
+--:   removed_keys = List(String),
 --: }
 --: TrashListing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(TrashRow)) }, { Operation })),

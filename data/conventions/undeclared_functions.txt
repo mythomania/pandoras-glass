@@ -96,16 +96,8 @@ lua/gpu/triangle_pipeline.lua: M.glsl
 lua/gpu/vulkan_device.lua: return Room_.bytes Nothing_.wait Card.allocate Card.filled Card.buffer Card.room Card.picture Card.run finish
 lua/graphs/drawing.lua: Shown.draw
 lua/inflate.lua: return
-lua/input/compose.lua: M.locale_file nfc State.feed State.reset
-lua/input/compose_files.lua: return
-lua/input/dbus.lua: Conn.call Conn.signal Conn.route Conn.pump Conn.pump_until Conn.close return
-lua/input/ibus_address.lua: return
-lua/input/input_method.lua: IM.active IM.search IM.try_ibus IM.try_fcitx IM.attach_fcitx IM.attach_ibus IM.ic_call IM.sync IM.send_rect IM.focus IM.next_event IM.send_pending IM.fcitx_preedit IM.ibus_preedit IM.flush IM.key IM.deadline IM.tick IM.close
-lua/input/keyboard.lua: M.from_text Kb.set_state Kb.modifiers Kb.mods_mask Kb.key_repeats Kb.keysym Kb.compose_state Kb.shortcut Kb.press Kb.keysym_event
-lua/input/xkb.lua: Keymap.key_for_symbol Keymap.resolve Keymap.mapped Keymap.unbound Keymap.canonicalize Keymap.effective Keymap.wrap_group Keymap.vmod_mask Keymap.lookup M.parse
 lua/kernel/sysfs_documentation.lua: return
 lua/kernel/yaml.lua: return
-lua/keys/portal_keys.lua: return
 lua/language_models/anthropic.lua: return
 lua/language_models/openai.lua: return
 lua/lens/desktop_lens.lua: return
@@ -296,38 +288,5 @@ lua/terminals/screen.lua: Screen.is_alternate Screen.is_drawing Screen.end_drawi
 lua/terminals/server.lua: return
 lua/terminals/terminal_element.lua: Part.ask Part.close
 lua/text/harfbuzz.lua: return
-lua/wayland/background_blur.lua: Blur.leave
-lua/wayland/buffers.lua: Pool.available Pool.add Pool.take Pool.draw_here Pool.draw_on_card Pool.begin_later Pool.has_later Pool.is_made Pool.leave_card Pool.draw Pool.close return
-lua/wayland/connection.lua: Connection.adopt Connection.forget Connection.destroy Connection.send Connection.dispatch Connection.await Connection.roundtrip Connection.bind Connection.global Connection.each_global Connection.registry_event Connection.display_event Connection.serve Connection.close return
-lua/wayland/cursor.lua: Cursor.set_pointer Cursor.entered Cursor.set_scale Cursor.hide Cursor.themed Cursor.apply return
-lua/wayland/cursor_theme.lua: M.parse M.load M.new
-lua/wayland/data_exchange.lua: Selections.keys_changed Selections.device_event Selections.drop_offer Selections.set Selections.get M.new
-lua/wayland/dmabuf.lua: Dmabuf.close return
-lua/wayland/layer.lua: Layer.close
-lua/wayland/popup.lua: Popups.open Popups.find Popups.own Popups.may_be_misplaced Popup.offset Popup.tell_margin Popup.get_position Popup.can_draw_frame Popup.move_later Popup.open_popup Popup.close return
-lua/wayland/reconnecting_window.lua: Lasting.mirror Lasting.come_back Lasting.can_draw_frame Lasting.close Lasting.hide_cursor Lasting.begin_move Lasting.discard_saved_position Lasting.report_placement_change Lasting.switch_to_window return
-lua/wayland/surface.lua: Surface.event Surface.update_scale Surface.set_scale Surface.resize Surface.resized Surface.ready Surface.present Surface.has_more Surface.commit Surface.close return
-lua/wayland/text_input.lua: TextInput.leave TextInput.event TextInput.update return
-lua/wayland/touch.lua: Touch.at Touch.frame Touch.are_down Touch.cancel Touch.event return
-lua/wayland/window.lua: M.open Window.hear_surface Window.leave_session Window.discard_saved_position Window.may_have_moved Window.tell_extent Window.look_around Window.report_placement_change Window.put_back Window.switch_to_window Window.move_and_resize Window.take_place Window.drop_surface Window.lost_screen Window.look_for_screen Window.shift_now Window.know_origin Window.toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.seat_capabilities Window.pointed Window.pointer_moved Window.pointer_event Window.scrolled Window.set_cursor Window.hide_cursor Window.keyboard_event Window.keyboard_focus Window.drain Window.route_key Window.push_key Window.run_repeat Window.set_text_input Window.tell_input_method Window.set_clipboard_text Window.read_clipboard_text Window.can_draw_frame Window.let_grow Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
-lua/wayland/wire_format.lua: M.u32 M.read_u32 M.read_i32 M.read_fixed M.read_string
 lua/web/json_validation.lua: M.reject
-lua/windows/buffer_strings.lua: return
-lua/windows/commands.lua: return
-lua/windows/data_exchange.lua: return
-lua/windows/event_loop.lua: return
-lua/windows/file_watcher.lua: return
-lua/windows/files.lua: return
-lua/windows/formats.lua: return
-lua/windows/native_window.lua: Pane.look Pane.ready Pane.framed Pane.close return
 lua/windows/network.lua: return
-lua/windows/popup.lua: Popups.pressed_elsewhere Popups.follow Popup.get_position Popup.can_draw_frame Popup.open_popup Popup.measure Popup.close return
-lua/windows/sandboxed_process.lua: return
-lua/windows/sound_lines.lua: return
-lua/windows/standing.lua: return
-lua/windows/starting.lua: return
-lua/windows/streams.lua: return Stream.close Stream.drop
-lua/windows/system.lua: return
-lua/windows/window.lua: Window.go_to_desktop Window.may_have_moved Window.report_placement_change Window.tell_least Window.be_in_sight Window.switch_to_window Window.shift_now Window.discard_saved_position Window.screen_now Window.screens_changed Window.leave_place Window.open_popup Window.begin_move Window.settle Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
-lua/windows/window_events.lua: return
-lua/windows/worker_process.lua: M.new M.inside

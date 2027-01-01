@@ -64,7 +64,7 @@ function M.create_trash_listing(o)
 		--: is(callback, Function({ List(Row) }, {}))
 		--: returns()
 		list_trash_items(function(trash_items)
-			local new_row_by_key, rows, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(new_row_by_key, Map(String, ListedRow)); is(rows, List(Row)); is(changes, Changes)
+			local new_row_by_key, rows, changes = {}, {}, { changed_rows = {}, removed_keys = {} } --: is(new_row_by_key, Map(String, ListedRow)); is(rows, List(Row)); is(changes, Changes)
 			for index, trash_info in ipairs(trash_items) do
 				local listed_row = create_row(trash_info)
 				local key, previous_row = listed_row.row.key, listed_row_by_key[listed_row.row.key]
@@ -72,12 +72,12 @@ function M.create_trash_listing(o)
 				if previous_row and previous_row.version_tag == listed_row.version_tag then listed_row = previous_row else changes.changed_rows[#changes.changed_rows + 1] = listed_row.row end
 				new_row_by_key[key], rows[index] = listed_row, listed_row.row
 			end
-			for key in pairs(listed_row_by_key) do if not new_row_by_key[key] then changes.gone[#changes.gone + 1] = key end end
+			for key in pairs(listed_row_by_key) do if not new_row_by_key[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 			local was_listed = is_listed
 			listed_row_by_key, is_listed = new_row_by_key, true
-			if was_listed and (#changes.changed_rows > 0 or #changes.gone > 0) then
+			if was_listed and (#changes.changed_rows > 0 or #changes.removed_keys > 0) then
 				for start_index = 1, math.max(#changes.changed_rows, 1), PAGE_SIZE do
-					local event = { changed_rows = {}, gone = start_index == 1 and changes.gone or {} } --: is(event, Changes)
+					local event = { changed_rows = {}, removed_keys = start_index == 1 and changes.removed_keys or {} } --: is(event, Changes)
 					for i = start_index, math.min(start_index + PAGE_SIZE - 1, #changes.changed_rows) do event.changed_rows[#event.changed_rows + 1] = changes.changed_rows[i] end
 					for _, subscriber in ipairs({ unpack(subscribers) }) do subscriber.on_event(event) end
 				end

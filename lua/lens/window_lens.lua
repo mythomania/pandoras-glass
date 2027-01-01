@@ -24,7 +24,7 @@ local function open(inside, kind, own)
 	-- Asked each time, since a window can be resized while it's open.
 	local function size()
 		--: returns(Number, Number)
-		return win.w / win.scale, win.h / win.scale
+		return win.device_width / win.scale, win.device_height / win.scale
 	end
 	local first_w, first_h = size()
 	local lens = lenses.new(kind, first_w / 2, first_h / 2, min(RADIUS, MOST * min(first_w, first_h)), own)
@@ -33,7 +33,7 @@ local function open(inside, kind, own)
 	local from_x, from_y, held, is_mapped, is_out = nil, 0, 0, false, false
 	--: is(from_x, Optional(Number)); is(from_y, Number); is(held, Number)
 	-- The pointer's over the lens; nil: that of the content
-	local cursor = nil --: is(cursor, Optional(String))
+	local cursor = nil --: is(cursor, Optional(windows.MouseCursorShape))
 	-- As it was drawn last.
 	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.PixelBounds))
 
@@ -41,7 +41,7 @@ local function open(inside, kind, own)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 		--: returns(regions.PixelBounds)
 		local s = win.scale
-		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.w, ceil(x1 * s) + 1), min(win.h, ceil(y1 * s) + 1) }
+		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.device_width, ceil(x1 * s) + 1), min(win.device_height, ceil(y1 * s) + 1) }
 	end
 	-- Whether that part is the lens's own and not the content's.
 	local function is_own(part)
@@ -122,7 +122,7 @@ local function open(inside, kind, own)
 		--: returns(Optional(windows.WindowEvent))
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
-			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
+			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.delta_y / win.scale / lenses.SCROLLED)) end
 			return nil
 		end
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end

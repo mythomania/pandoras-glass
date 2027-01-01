@@ -248,8 +248,8 @@ end
 function M.is_closed_by(e, win)
 	--: is(e, windows.KeyPressEvent); is(win, windows.Window)
 	--: returns(Boolean)
-	if e.key ~= "escape" then return false end
-	for _, popup in ipairs(win:list_visible_popups()) do if popup.grab then return false end end
+	if e.key_name ~= "escape" then return false end
+	for _, popup in ipairs(win:list_visible_popups()) do if popup.has_grab then return false end end
 	return true
 end
 

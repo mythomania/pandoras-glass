@@ -24,7 +24,7 @@ local M = {}
 --: Options = {
 --:   tools = results.EventLoop,
 --:   graph = sound_graph.SoundGraph,
---:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
 -- sign: another one when the row is another.
@@ -130,7 +130,7 @@ function M.listing(options)
 	end
 
 	local function rows_of(graph, windows)
-		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.Window))
+		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.WindowIdentity))
 		--: returns(List(Known))
 		local laid = sound_connections.layout_graph(sound_connections.filter_visible_graph(sound_connections.replace_program_names(others_of(graph), options.called), true, {}), {}, windows)
 		local is_busy = {} --: is(is_busy, Map(String, Boolean))
@@ -187,19 +187,19 @@ function M.listing(options)
 			options.windows(function(windows)
 				if is_over then return end
 				is_over = true
-				local new, rows, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(new, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
+				local new, rows, changes = {}, {}, { changed_rows = {}, removed_keys = {} } --: is(new, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
 				for i, one in ipairs(rows_of(sound_connections.graph_of(looked.value), windows or {})) do
 					local before = known[one.row.key]
 					-- The row that was told stays the one that is found, so that its functions are the ones that were handed out.
 					if before and before.sign == one.sign then one = before else changes.changed_rows[#changes.changed_rows + 1] = one.row end
 					new[one.row.key], rows[i] = one, one.row
 				end
-				for key in pairs(known) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
+				for key in pairs(known) do if not new[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 				local was_listed = is_listed
 				known, is_listed = new, true
-				if was_listed and (#changes.changed_rows > 0 or #changes.gone > 0) then
+				if was_listed and (#changes.changed_rows > 0 or #changes.removed_keys > 0) then
 					for from = 1, math.max(#changes.changed_rows, 1), PART do
-						local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+						local part = { changed_rows = {}, removed_keys = from == 1 and changes.removed_keys or {} } --: is(part, Changes)
 						for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 						for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 					end

@@ -7,7 +7,7 @@ local property_observer = require("search.property_observer")
 
 --: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property) }
---: ListChanges = { changed_rows = List(Row), deleted_keys = List(String) }
+--: ListChanges = { changed_rows = List(Row), removed_keys = List(String) }
 --: Listing_list = { does = "item_list.Listing.list", on = item_list.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
 --: Listing_find_row_by_key = { does = "item_list.Listing.find_row_by_key", on = item_list.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
 --: Listing_subscribe_to_changes = { does = "item_list.Listing.subscribe_to_changes", on = item_list.Listing, heard = Optional(call_observer.SubscriptionEvent(ListChanges)) }
@@ -66,7 +66,7 @@ function kinds.ListChanges(watcher)
 	local function create_observed_value(value)
 		--: is(value, item_list.ListChanges)
 		--: returns(ListChanges)
-		local own = { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.changed_rows), deleted_keys = value.deleted_keys } --: is(own, ListChanges)
+		local own = { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.changed_rows), removed_keys = value.removed_keys } --: is(own, ListChanges)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -74,7 +74,7 @@ end
 function texts.ListChanges(value)
 	--: is(value, ListChanges)
 	--: returns(String)
-	return call_observer.format_record("ListChanges", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.Row)(value.changed_rows)) .. call_observer.format_field("deleted_keys", call_observer.create_list_formatter(call_observer.quote_text)(value.deleted_keys)))
+	return call_observer.format_record("ListChanges", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.Row)(value.changed_rows)) .. call_observer.format_field("removed_keys", call_observer.create_list_formatter(call_observer.quote_text)(value.removed_keys)))
 end
 
 function kinds.Listing(watcher)
