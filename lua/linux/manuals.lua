@@ -7,8 +7,8 @@ local path = require("path")
 -- decompress(data, max_bytes): Of gzip (inflate). manual_folder_paths: Such as /usr/share/man. They contain man1, man8 and so on.
 --: ManualPageDependencies = { manual_files = file_system.FileSystem, decompress = Function({ String, Number }, { Optional(String), Optional(String) }), manual_folder_paths = List(String) }
 -- list_page_names(): Returns the names of all pages about commands, sorted.
--- read_commands(program): Returns the descriptions of the program and its subcommands, and the error messages of pages that couldn't be read.
---   Both are empty if there is no page. `git` includes git-log and so on.
+-- read_commands(program): Returns the descriptions of the program and its subcommands, and the error messages of pages that couldn't be
+--   read. Both are empty if there is no page. `git` includes git-log and so on.
 --: ManualPages = { list_page_names = Function({}, { List(String) }), read_commands = Function({ String }, { List(command_description.Command), List(String) }) }
 
 -- The sections about commands: user commands, games and system administration (man-pages.7).
@@ -52,7 +52,8 @@ function M.create_manual_pages(dependencies)
 		return bytes
 	end
 
-	-- The path after .so in a page, such as "man1/other.1", is relative to the manual folder and doesn't have the extension of a compressed file.
+	-- The path after .so in a page, such as "man1/other.1", is relative to the manual folder and doesn't have the extension of a compressed
+	-- file.
 	local function read_included_page(included_path)
 		--: is(included_path, String)
 		--: returns(Optional(String))

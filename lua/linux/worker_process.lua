@@ -66,8 +66,8 @@ function M.create_worker_process_starter(dependencies)
 	return start_worker_process
 end
 
--- For use in a worker process. Returns its context and event loop, or nil if the process that started it has already ended. From then on, the
--- worker process is killed when that process ends, so its work can stop at any point.
+-- For use in a worker process. Returns its context and event loop, or nil if the process that started it has already ended. From then on,
+-- the worker process is killed when that process ends, so its work can stop at any point.
 function M.create_worker_context(c, memory, parent_process_id, architecture, root)
 	--: is(architecture, String); is(root, String)
 	--: is(c, libc.Library)

@@ -68,8 +68,8 @@ function M.connect_to_desktops(dependencies)
 	end
 
 	local runtime_folder_path = getenv("XDG_RUNTIME_DIR")
-	-- Returns the signature of the running Hyprland with the socket in WAYLAND_DISPLAY, or nil. Its hyprland.lock contains its process ID and
-	-- the name of its Wayland socket (Compositor.cpp, createLockFile).
+	-- Returns the signature of the running Hyprland with the socket in WAYLAND_DISPLAY, or nil. Its hyprland.lock contains its process ID
+	-- and the name of its Wayland socket (Compositor.cpp, createLockFile).
 	local function find_hyprland_signature()
 		--: returns(Optional(String))
 		local wayland_display = getenv("WAYLAND_DISPLAY")
@@ -77,7 +77,8 @@ function M.connect_to_desktops(dependencies)
 		local newest_start_time, newest_signature = -1, nil --: is(newest_signature, Optional(String))
 		for _, entry in ipairs(files.list_directory(runtime_folder_path .. "/hypr") or {}) do
 			local process_id_digits, socket_name = (files.read_file(runtime_folder_path .. "/hypr/" .. entry.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
-			-- The signature is {commit}_{start time in s}_{random number}. After a crash, the file remains and another process can get the ID.
+			-- The signature is {commit}_{start time in s}_{random number}. After a crash, the file remains and another process can get the
+			-- ID.
 			local process_id, start_time = tonumber(process_id_digits), tonumber((entry.name:match("_(%d+)_%d+$"))) or 0
 			if process_id and socket_name == wayland_display:match("[^/]*$") and dependencies.is_process_alive(process_id) and start_time > newest_start_time then newest_start_time, newest_signature = start_time, entry.name end
 		end
@@ -157,8 +158,8 @@ function M.connect_to_desktops(dependencies)
 	--: is(send_sway_request, sway.SwayRequestFunction)
 	local other_desktop = sway_socket_path and sway.new({ pid = c.getpid(), log = dependencies.log, ask = send_sway_request }) or nil
 
-	-- Only for sway, because users of this service send up to 60 requests per second. That's too much for KWin, where each request is a script,
-	-- and untested on GNOME.
+	-- Only for sway, because users of this service send up to 60 requests per second. That's too much for KWin, where each request is a
+	-- script, and untested on GNOME.
 	local sway_window_service = other_desktop and window_positions.create_desktop_window_service(other_desktop) or nil
 
 	-- Names separated by colons (Desktop Entry Specification, OnlyShowIn).

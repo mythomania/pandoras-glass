@@ -1,5 +1,5 @@
--- Properties of the storage of a file or folder: whether it's encrypted or removable, for deciding where data about the files may be stored,
--- such as an index (search.indexed_source) or thumbnails (image.thumbnails).
+-- Properties of the storage of a file or folder: whether it's encrypted or removable, for deciding where data about the files may be
+-- stored, such as an index (search.indexed_source) or thumbnails (image.thumbnails).
 local file_system = require("files.file_system")
 local indexed_source = require("search.indexed_source")
 local permanent_drives_type = require("files.permanent_drives")
@@ -11,9 +11,9 @@ local UUID_LINKS_PATH = "/dev/disk/by-uuid"
 
 local M = {}
 
--- Returns get_storage_properties(path, index_folder, permanent_drives). It only reports what path has and index_folder, where the data would
---   be stored, doesn't have: if both are on the same encrypted or removable disk, they are only available together. Properties that the kernel
---   doesn't know are nil, for example of network file systems. Drives in permanent_drives don't count as removable.
+-- Returns get_storage_properties(path, index_folder, permanent_drives). It only reports what path has and index_folder, where the data
+--   would be stored, doesn't have: if both are on the same encrypted or removable disk, they are only available together. Properties that
+--   the kernel doesn't know are nil, for example of network file systems. Drives in permanent_drives don't count as removable.
 function M.create_storage_properties_function(files)
 	--: is(files, file_system.FileSystem)
 	--: returns(indexed_source.GetStorageProperties)
@@ -53,8 +53,8 @@ function M.create_storage_properties_function(files)
 		local device_link = "/sys/class/block/" .. device_name
 		local device_path, underlying_devices = files.realpath(device_link) or "", files.list_directory(device_link .. "/slaves") or {}
 		if read_line(device_link .. "/dm/uuid"):sub(1, 6) == "CRYPT-" then storage_properties.is_encrypted = true end
-		-- "removable" is 0 for USB disks, because it means that the medium can be taken out of the drive. Virtual devices that consist of no other
-		-- device are mounted image files or memory.
+		-- "removable" is 0 for USB disks, because it means that the medium can be taken out of the drive. Virtual devices that consist of
+		-- no other device are mounted image files or memory.
 		if read_line(device_link .. "/removable") == "1" or device_path:find("/usb%d") or read_line(device_link .. "/device/type") == "SD" or device_path:find("/devices/virtual/", 1, true) and #underlying_devices == 0 then storage_properties.is_removable = true end
 		for _, underlying_device in ipairs(underlying_devices) do add_device_properties(underlying_device.name, storage_properties) end
 		if read_line(device_link .. "/partition") ~= "" then
@@ -99,8 +99,8 @@ function M.create_storage_properties_function(files)
 			storage_properties.is_encrypted, storage_properties.is_removable = false, false
 			add_device_properties(device_name, storage_properties)
 		end
-		-- Folders that the file system itself encrypts can be locked while the rest is accessible. If index_folder is in one too, it's assumed to
-		-- be the same, such as an encrypted home folder.
+		-- Folders that the file system itself encrypts can be locked while the rest is accessible. If index_folder is in one too, it's
+		-- assumed to be the same, such as an encrypted home folder.
 		if storage_properties.is_encrypted == false then
 			local is_encrypted = files.is_encrypted_individually(path)
 			if is_encrypted == nil then storage_properties.is_encrypted = nil elseif is_encrypted and not files.is_encrypted_individually(index_folder) then storage_properties.is_encrypted = true end

@@ -3,8 +3,8 @@
 --
 --   daemon_start.lua ROOT KEPT_ITEMS DAEMON_FOLDER_PATH EXIT_WHEN_IDLE_MS MAX_KEPT_BYTES
 --
--- KEPT_ITEMS: "programs" or "terminals". Descriptor 3 is a socket to the process that started this one. It gets one message: empty if a daemon
--- accepts connections, or an error message.
+-- KEPT_ITEMS: "programs" or "terminals". Descriptor 3 is a socket to the process that started this one. It gets one message: empty if a
+-- daemon accepts connections, or an error message.
 --
 -- Everything that the daemon ever needs has to be required at the start, because the files can be those of a later version afterwards.
 local root, kept_items, daemon_folder_path, exit_when_idle_ms, max_kept_bytes = ...

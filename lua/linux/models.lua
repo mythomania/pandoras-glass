@@ -20,8 +20,8 @@ local memories = require("bind.memory")
 --:   reader_options = create_model_reader.ModelReaderOptions,
 --: }
 -- read_3d_model(source, callback): The callback gets a model, which the receiver has to close, or nil and an error message for the user.
--- select_gpu(gpu): To be called with the graphics card that draws the windows, as in linux.gpu_process. Models are drawn on the same one, or
---   with the software driver if the CPU draws the windows or the graphics card can't be used.
+-- select_gpu(gpu): To be called with the graphics card that draws the windows, as in linux.gpu_process. Models are drawn on the same one,
+--   or with the software driver if the CPU draws the windows or the graphics card can't be used.
 -- set_3d_model_limits(max_memory_bytes, max_cpu_ms): For the models that are read from now on.
 --: ModelSupport = {
 --:   read_3d_model = Function({ media_source.MediaSource, create_model_reader.ModelReadCallback }, { create_model_reader.Request }),

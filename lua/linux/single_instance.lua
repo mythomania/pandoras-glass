@@ -12,8 +12,8 @@ local MAX_PENDING_CONNECTIONS = 8
 local M = {}
 
 -- create_single_instance_function(c, memory, socket_event_loop, log): Returns acquire_single_instance(program_name, on_started_again).
---   acquire_single_instance: Returns a function that releases the name, or nil and an error message if an instance is already running, which
---   is notified. on_started_again(): Called when the program was started again.
+--   acquire_single_instance: Returns a function that releases the name, or nil and an error message if an instance is already running,
+--   which is notified. on_started_again(): Called when the program was started again.
 function M.create_single_instance_function(c, memory, socket_event_loop, log)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)

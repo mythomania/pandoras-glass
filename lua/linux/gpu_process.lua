@@ -1,5 +1,5 @@
--- Starts and controls the process that uses the graphics card (gpu/gpu_process_start.lua), which draws all windows of the program. While there
--- is none, because it isn't ready yet or the driver has crashed, the CPU draws, so nobody waits.
+-- Starts and controls the process that uses the graphics card (gpu/gpu_process_start.lua), which draws all windows of the program. While
+-- there is none, because it isn't ready yet or the driver has crashed, the CPU draws, so nobody waits.
 local drivers = require("gpu.drivers")
 local gpu_list = require("gpu.gpu_list")
 local gpu_painter = require("draw.gpu_painter")
@@ -19,7 +19,8 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --: SubmittedCommands = { callback = CommandsCallback, command_file = CommandFile }
 -- The halves of a DRM format modifier (drm_fourcc.h).
 --: FormatModifier = { modifier_hi = Number, modifier_lo = Number }
--- fd: A dma-buf, which the receiver has to close. offset, pitch: In bytes. max_width_px, max_height_px: The largest image with this modifier.
+-- fd: A dma-buf, which the receiver has to close. offset, pitch: In bytes. max_width_px, max_height_px: The largest image with this
+--   modifier.
 --: ExportedImage = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = FormatModifier, max_width_px = Number, max_height_px = Number }
 --: ExportCallback = Function({ Optional(ExportedImage) }, {})
 -- Creates drawing commands in place of draw.gpu_painter, in a GpuProcess that doesn't draw windows.
@@ -27,8 +28,8 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 -- get_shader_cache_path: Returns the folder for shaders that the driver has compiled, or nil to not store them.
 -- on_unusable(error_message, has_drawn): Called when the selected graphics card can't be used. The CPU draws until another one is selected.
 --   has_drawn: Whether it has drawn anything since it was selected.
--- create_command_writer: If set, submit_commands sends the commands of the writer that it returned, and none of get_painter's. Called for each
---   new process with the costs of drawing on it.
+-- create_command_writer: If set, submit_commands sends the commands of the writer that it returned, and none of get_painter's. Called for
+--   each new process with the costs of drawing on it.
 -- first_start_delay_ms: The time from the first call of get_painter until the process starts. nil: none.
 --: GpuProcessOptions = {
 --:   c = libc.Library,
@@ -173,8 +174,8 @@ function GpuProcess:send_message(word, id, values, descriptors)
 	connection:send(protocol.write({ word = word, id = id, name = "", values = values }), descriptors)
 end
 
--- Kills the process and answers all open requests. error_message: "" if nothing failed. failure: "start_failed": it has never worked with this
--- driver, so the next driver is used. "crashed": the process is started again later.
+-- Kills the process and answers all open requests. error_message: "" if nothing failed. failure: "start_failed": it has never worked with
+-- this driver, so the next driver is used. "crashed": the process is started again later.
 function GpuProcess:end_process(error_message, failure)
 	--: is(error_message, String); is(failure, OneOf("none", "start_failed", "crashed"))
 	--: returns()
@@ -229,8 +230,8 @@ local function read_number(value)
 	return type(value) == "number" and value or 0
 end
 
--- Returns the device numbers (major, minor) of the files in /dev/dri that belong to the graphics card of the process, or nil if it can't share
--- images.
+-- Returns the device numbers (major, minor) of the files in /dev/dri that belong to the graphics card of the process, or nil if it can't
+-- share images.
 local function read_shared_nodes(fields)
 	--: is(fields, Map(String, Value))
 	--: returns(Optional(List(List(Number))))
@@ -316,8 +317,8 @@ function GpuProcess:get_painter()
 	return self.painter
 end
 
--- Sets the device number of the file in /dev/dri of the graphics card that the compositor uses, for select_gpu("auto"), which waits for this. nil,
--- nil: The compositor doesn't say it.
+-- Sets the device number of the file in /dev/dri of the graphics card that the compositor uses, for select_gpu("auto"), which waits for
+-- this. nil, nil: The compositor doesn't say it.
 function GpuProcess:set_compositor_gpu(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
 	--: returns()
@@ -331,8 +332,8 @@ function GpuProcess:get_compositor_gpu()
 	return self.compositor_major, self.compositor_minor
 end
 
--- gpu: "none": The CPU draws. This is the initial state. "auto": The one that the compositor uses. "software": A Vulkan driver that runs on the
--- CPU. Otherwise a PCI ID, such as "1002:744c". Another one is never used instead.
+-- gpu: "none": The CPU draws. This is the initial state. "auto": The one that the compositor uses. "software": A Vulkan driver that runs on
+-- the CPU. Otherwise a PCI ID, such as "1002:744c". Another one is never used instead.
 function GpuProcess:select_gpu(gpu)
 	--: is(gpu, String)
 	--: returns()
@@ -341,8 +342,8 @@ function GpuProcess:select_gpu(gpu)
 	self.selected_gpu, self.driver_paths, self.driver_index, self.gpu, self.attempt_count, self.restart_at_ms, self.has_drawn = gpu, {}, 1, nil, 0, 0, false
 end
 
--- Returns whether images can be shared with a program that draws on the graphics card with this device number. nil, nil: With a program that
--- doesn't say which one it uses.
+-- Returns whether images can be shared with a program that draws on the graphics card with this device number. nil, nil: With a program
+-- that doesn't say which one it uses.
 function GpuProcess:can_share_images(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
 	--: returns(Boolean)
@@ -355,9 +356,9 @@ function GpuProcess:can_share_images(major, minor)
 	return false
 end
 
--- Creates an image that other programs can display. image_id: From allocate_image_id. Commands can use it immediately. modifiers: The ones that
--- the receiver supports. Calls back with nil if it fails, in which case the process is ended, and otherwise before the callbacks of the
--- commands that use the image.
+-- Creates an image that other programs can display. image_id: From allocate_image_id. Commands can use it immediately. modifiers: The ones
+-- that the receiver supports. Calls back with nil if it fails, in which case the process is ended, and otherwise before the callbacks of
+-- the commands that use the image.
 function GpuProcess:export_image(image_id, width_px, height_px, modifiers, callback)
 	--: is(image_id, Number); is(width_px, Number); is(height_px, Number)
 	--: is(modifiers, List(FormatModifier))
@@ -416,8 +417,8 @@ function GpuProcess:take_command_file(size)
 	return command_file
 end
 
--- Runs the commands that were added to the painter, or to the command writer if there is one. target: The memory that gets the pixels that the
--- commands read back. nil: None are. callback(has_succeeded): Called after the process has run the commands, or after they failed.
+-- Runs the commands that were added to the painter, or to the command writer if there is one. target: The memory that gets the pixels that
+-- the commands read back. nil: None are. callback(has_succeeded): Called after the process has run the commands, or after they failed.
 function GpuProcess:submit_commands(target, callback)
 	--: is(target, Optional(libc.Descriptor))
 	--: is(callback, CommandsCallback)

@@ -1,5 +1,5 @@
--- What the kernel shows of this computer in /proc and /sys: processes, devices, sensors, disks. Only reads. Reading some sensors takes a few
--- milliseconds, and the program waits for that.
+-- What the kernel shows of this computer in /proc and /sys: processes, devices, sensors, disks. Only reads. Reading some sensors takes a
+-- few milliseconds, and the program waits for that.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
 local memories = require("bind.memory")
@@ -7,8 +7,8 @@ local sysfs_documentation = require("kernel.sysfs_documentation")
 
 -- documentation_facts: The content of data/kernel/facts.tsv. With "", no attribute has a unit.
 --: KernelInfoDependencies = { c = libc.Library, memory = memories.Memory, documentation_facts = String }
--- text: The content without the end of the line. value: In the unit, or as it is in the file if the documentation doesn't name a unit, which is
---   then ""; nil if it isn't a number. can_write: Whether the attribute is meant to be written.
+-- text: The content without the end of the line. value: In the unit, or as it is in the file if the documentation doesn't name a unit,
+--   which is then ""; nil if it isn't a number. can_write: Whether the attribute is meant to be written.
 --: SysfsAttribute = { text = String, value = Optional(Number), unit = String, can_write = Boolean }
 -- Temperature, fan speed, voltage, current or power. path: Of the attribute.
 --: Sensor = { chip_name = String, sensor_label = String, path = String, value = Number, unit = String }

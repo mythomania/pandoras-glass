@@ -1,6 +1,6 @@
--- Limits this process to system calls for operation it has already opened, and for its own memory, threads and time. This also applies to code
--- that a malicious file injects, unless it uses a vulnerability of the kernel. docs/media.md, "What it may still do", says operation was tested.
--- It hasn't been attacked by anybody who wants to get out.
+-- Limits this process to system calls for what it has already opened, and for its own memory, threads and time. This also applies to
+-- code that a malicious file injects, unless it uses a vulnerability of the kernel. docs/media.md, "What it may still do", says what
+-- was tested. It hasn't been attacked by anybody who wants to get out.
 local bit = require("bit")
 local libc = require("c.libc")
 local processes = require("sandboxed_process.process")

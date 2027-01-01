@@ -1,5 +1,5 @@
--- Network access for the modules in lua/net (net.network). Whoever has this can connect to any computer, so only the part of the program that
--- decides who may connect where gets it. Other parts get Connectors, or what was created with one.
+-- Network access for the modules in lua/net (net.network). Whoever has this can connect to any computer, so only the part of the program
+-- that decides who may connect where gets it. Other parts get Connectors, or what was created with one.
 local c_tls = require("c.tls")
 local libc = require("c.libc")
 local memories = require("bind.memory")

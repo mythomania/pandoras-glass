@@ -1,5 +1,5 @@
--- Requests from other processes over a socket file: one line, and a response that can take any time. Each side notices when the other is gone.
--- Every process that can access the folder of the file can connect, so it has to be a private folder.
+-- Requests from other processes over a socket file: one line, and a response that can take any time. Each side notices when the other is
+-- gone. Every process that can access the folder of the file can connect, so it has to be a private folder.
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
@@ -8,14 +8,14 @@ local sockets = require("linux.sockets")
 -- set_disconnect_callback(callback): Called once if the other side closes the connection before one of these was called.
 -- client_process_id: The ID of the process that connected, or nil if it's unknown.
 --: RequestConnection = { send_response = Function({ String }, {}), end_unanswered = Function({}, {}), set_disconnect_callback = Function({ Function({}, {}) }, {}), client_process_id = Optional(Number) }
--- serve_requests(socket_path, on_request): on_request(request_line, request_connection): request_line: Without the newline. Returns a function
---   that has to be called when the program exits, or nil and an error message. Replaces an existing file, so the caller has to make sure that
---   no other process uses the path.
+-- serve_requests(socket_path, on_request): on_request(request_line, request_connection): request_line: Without the newline. Returns a
+--   function that has to be called when the program exits, or nil and an error message. Replaces an existing file, so the caller has to
+--   make sure that no other process uses the path.
 --: ServeRequests = Function({ String, Function({ String, RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) })
 -- "nobody_listens": Within the timeout. "failed": The connection failed, or was closed without a response.
 --: RequestErrorCode = OneOf("nobody_listens", "failed")
--- send_request_and_wait(socket_path, request_line, connect_timeout_ms): Returns the response, or nil, an error message and an error code. The
---   timeout doesn't include the response. Handlers of the event loop run only until it's connected.
+-- send_request_and_wait(socket_path, request_line, connect_timeout_ms): Returns the response, or nil, an error message and an error code.
+--   The timeout doesn't include the response. Handlers of the event loop run only until it's connected.
 --: SendRequestAndWait = Function({ String, String, Number }, { Optional(String), Optional(String), Optional(RequestErrorCode) })
 
 local MAX_PENDING_CONNECTIONS = 8

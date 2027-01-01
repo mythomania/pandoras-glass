@@ -201,8 +201,8 @@ function M.create_terminal_process_starter(dependencies)
 		local _, attributes = c.posix_spawnattr_init()
 		local errno = nil --: is(errno, Optional(Number))
 		-- The first terminal that a session leader opens for reading becomes its controlling terminal (Linux 7.3.5, drivers/tty/tty_io.c,
-		-- tty_open). This requires opening it by its path, which is only possible for reading (docs/c.md, "Files that lead into memory"). So the
-		-- program uses terminal_descriptors for reading and writing.
+		-- tty_open). This requires opening it by its path, which is only possible for reading (docs/c.md, "Files that lead into memory").
+		-- So the program uses terminal_descriptors for reading and writing.
 		has_succeeded, errno = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_addopen(actions, 0, terminal_path, c.O_RDONLY, 0) end
 		for index, terminal_descriptor in ipairs(terminal_descriptors) do if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, terminal_descriptor, index - 1) end end

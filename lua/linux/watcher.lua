@@ -8,10 +8,10 @@ local sockets = require("linux.sockets")
 --: local Descriptor = libc.Descriptor
 --: local FileSystemEventCallback = file_system.FileSystemEventCallback
 --: WatcherDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop }
--- watch_file(path, on_event): Calls on_event(event_name, name) for each change of the file, or of the folder and what is directly in it. name:
---   In the folder, or "" for path itself. event_name: "made", "removed", "changed" (written to), "finished" (closed after writing), "named"
---   (metadata changed), "came" and "went" (moved), "gone" (path no longer exists, no events follow) or "lost" (events were lost, so read
---   everything again). Not notified: changes in subfolders, and those that another computer makes in a network file system.
+-- watch_file(path, on_event): Calls on_event(event_name, name) for each change of the file, or of the folder and what is directly in it.
+--   name: In the folder, or "" for path itself. event_name: "made", "removed", "changed" (written to), "finished" (closed after writing),
+--   "named" (metadata changed), "came" and "went" (moved), "gone" (path no longer exists, no events follow) or "lost" (events were lost, so
+--   read everything again). Not notified: changes in subfolders, and those that another computer makes in a network file system.
 -- watch_process(process_id, on_ended): Calls on_ended once when the process has ended, also for processes of other users.
 --   Both return a function that stops watching, or nil and an error message.
 --: Watcher = {
@@ -22,8 +22,8 @@ local sockets = require("linux.sockets")
 --: FileWatch = { on_event = FileSystemEventCallback }
 
 local READ_BUFFER_BYTES = 65536
--- The time between two reads. The kernel merges equal events that follow each other unread, so a file that is written to all the time causes at
--- most 20 reads per second. The first event after a pause is delivered immediately.
+-- The time between two reads. The kernel merges equal events that follow each other unread, so a file that is written to all the time
+-- causes at most 20 reads per second. The first event after a pause is delivered immediately.
 local READ_INTERVAL_MS = 50
 -- struct inotify_event: wd, mask, cookie and len, then the name.
 local EVENT_HEADER_BYTES = 16

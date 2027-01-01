@@ -23,8 +23,8 @@ local MAX_PORT_ATTEMPTS = 20
 
 local M = {}
 
--- create_listen_function(c, memory, socket_event_loop, log): Returns listen(port, on_connection, host_or_path), which returns a SocketListener,
---   or nil and an error message. log is called with errors that don't end a listener.
+-- create_listen_function(c, memory, socket_event_loop, log): Returns listen(port, on_connection, host_or_path), which returns a
+--   SocketListener, or nil and an error message. log is called with errors that don't end a listener.
 -- port: 0 for any free port.
 -- on_connection(connection): Called with each new SocketConnection of linux.connections.
 -- host_or_path: "localhost" if nil. Otherwise an IP address of this computer, "0.0.0.0" for all of its IPv4 addresses, "::" for all

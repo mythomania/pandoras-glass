@@ -1,5 +1,5 @@
--- Reads and writes images in a worker process, as linux.system does in the main process. The sandboxed processes that this starts end with the
--- worker process.
+-- Reads and writes images in a worker process, as linux.system does in the main process. The sandboxed processes that this starts end with
+-- the worker process.
 local c_harfbuzz = require("c.harfbuzz")
 local conversion_worker = require("image.conversion_worker")
 local fonts = require("text.fonts")

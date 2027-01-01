@@ -28,8 +28,8 @@ local min = math.min
 -- create_pipe(): Returns nil and an error message if it fails. Both ends are close-on-exec. Only the read end is non-blocking, because the
 --   write end is for another process.
 -- write(fd, bytes): Writes as much as fits into a non-blocking pipe or socket. Returns the number of bytes, or nil and errno.
--- write_all_and_close(fd, data, callback): Writes data to a pipe or socket and closes it. Calls back with whether everything was written. If
---   the reader closes its end, that is false, without a SIGPIPE.
+-- write_all_and_close(fd, data, callback): Writes data to a pipe or socket and closes it. Calls back with whether everything was written.
+--   If the reader closes its end, that is false, without a SIGPIPE.
 -- read_all_and_close(fd, callback, max_bytes): Reads fd to its end and closes it. Calls back with the data, or with nil if reading fails or
 --   there are more than max_bytes. max_bytes: nil for no limit. Returns a function that stops reading and closes fd, without calling back.
 --: DescriptorFunctions = {

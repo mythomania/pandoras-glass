@@ -1,5 +1,5 @@
--- The common part of the daemons that keep terminals or processes running for all programs of this user: listening on a socket, and exiting.
--- There is one daemon per folder. linux.daemon_launcher starts it and connects to it.
+-- The common part of the daemons that keep terminals or processes running for all programs of this user: listening on a socket, and
+-- exiting. There is one daemon per folder. linux.daemon_launcher starts it and connects to it.
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local linux_files = require("linux.files")
@@ -9,19 +9,20 @@ local results = require("results")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
 
--- serve_connection(stream, on_ended): Owns the connection from then on, and calls on_ended once when it has ended. end_all_kept(): Has ended
---   everything when it returns.
+-- serve_connection(stream, on_ended): Owns the connection from then on, and calls on_ended once when it has ended. end_all_kept(): Has
+--   ended everything when it returns.
 --: DaemonService = { serve_connection = Function({ streams.Stream, Function({}, {}) }, {}), end_all_kept = Function({}, {}) }
--- daemon_folder_path: Contains the socket, named "socket". The daemon creates the folder if necessary, and allows only this user to access it.
+-- daemon_folder_path: Contains the socket, named "socket". The daemon creates the folder if necessary, and allows only this user to access
+--   it.
 -- exit_when_idle_ms: The daemon exits after nothing was kept and nobody was connected for this long.
 -- max_kept_bytes: The most output that is kept: of each process for linux.process_daemon, and of each terminal what has scrolled away for
 --   linux.terminal_daemon.
 --: DaemonOptions = { daemon_folder_path = String, exit_when_idle_ms = Number, max_kept_bytes = Number }
--- create_service(socket_event_loop, event_loop, on_kept_count_changed): on_kept_count_changed(count): To be called with the number of things
---   that are kept now.
+-- create_service(socket_event_loop, event_loop, on_kept_count_changed): on_kept_count_changed(count): To be called with the number of
+--   things that are kept now.
 --: CreateDaemonService = Function({ sockets.SocketEventLoop, results.EventLoop, Function({ Number }, {}) }, { DaemonService })
--- on_started(error_message): Called once: with nil when a daemon accepts connections, which can be another one that already exists, or with the
---   error.
+-- on_started(error_message): Called once: with nil when a daemon accepts connections, which can be another one that already exists, or with
+--   the error.
 --: DaemonStartedCallback = Function({ Optional(String) }, {})
 
 local MAX_PENDING_CONNECTIONS = 32

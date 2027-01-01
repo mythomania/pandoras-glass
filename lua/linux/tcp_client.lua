@@ -1,8 +1,9 @@
 -- Opens TCP connections.
 --
--- Names are resolved by asking the name servers of resolv.conf directly, because getaddrinfo would block. So names that only other sources of
--- nsswitch.conf know (mDNS, NIS) are only found if the name server knows them, as systemd-resolved does. It asks over TCP, which name servers
--- have to support (RFC 7766, section 5). Some small routers don't. UDP would need datagram sockets, which data/c/claims doesn't have yet.
+-- Names are resolved by asking the name servers of resolv.conf directly, because getaddrinfo would block. So names that only other sources
+-- of nsswitch.conf know (mDNS, NIS) are only found if the name server knows them, as systemd-resolved does. It asks over TCP, which name
+-- servers have to support (RFC 7766, section 5). Some small routers don't. UDP would need datagram sockets, which data/c/claims doesn't
+-- have yet.
 local connections = require("linux.connections")
 local dns = require("net.dns")
 local libc = require("c.libc")
@@ -13,8 +14,9 @@ local streams = require("net.streams")
 --: TcpClientDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
 -- Gets the addresses as bytes, or nil and an error message.
 --: ResolveCallback = Function({ Optional(List(String)), Optional(String) }, {})
--- create_tcp_connector(host, port, is_address_allowed): Only connects when open is called. host: A name or an IP address. is_address_allowed:
---   Gets each address of the host as 4 or 16 bytes, and returns whether connecting to it is allowed. nil: All are allowed.
+-- create_tcp_connector(host, port, is_address_allowed): Only connects when open is called. host: A name or an IP address.
+--   is_address_allowed: Gets each address of the host as 4 or 16 bytes, and returns whether connecting to it is allowed. nil: All are
+--   allowed.
 --: CreateTcpConnector = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { streams.Connector })
 
 -- Happy Eyeballs (RFC 8305, section 5): The next address is tried in parallel after this time.

@@ -21,10 +21,10 @@ local sockets = require("linux.sockets")
 --: MessageListener = Function({ String, Fields }, {})
 --: SubscribedCallback = Function({ Optional(NetlinkError) }, {})
 -- A connection with the permissions of this user.
--- send_netlink_request(operation_name, request_mode, fields, callback): request_mode: "one", "all" or "new". The callback gets the replies, or nil and
---   the error.
--- subscribe_to_group(group_name, on_message, callback): Calls on_message for each message to this multicast group. The callback gets nil once
---   it is subscribed, or the error.
+-- send_netlink_request(operation_name, request_mode, fields, callback): request_mode: "one", "all" or "new". The callback gets the replies,
+--   or nil and the error.
+-- subscribe_to_group(group_name, on_message, callback): Calls on_message for each message to this multicast group. The callback gets nil
+--   once it is subscribed, or the error.
 -- close(): Ends the open requests with an error.
 --: NetlinkConnection = {
 --:   send_netlink_request = Method({ String, String, Map(String, Value), NetlinkReplyCallback }, {}),

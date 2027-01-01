@@ -28,7 +28,8 @@ local streams = require("net.streams")
 
 local M = {}
 
--- create_connection_factory(c, memory, socket_event_loop): Returns a function that makes a SocketConnection from a non-blocking stream socket.
+-- create_connection_factory(c, memory, socket_event_loop): Returns a function that makes a SocketConnection from a non-blocking stream
+--   socket.
 function M.create_connection_factory(c, memory, socket_event_loop)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)

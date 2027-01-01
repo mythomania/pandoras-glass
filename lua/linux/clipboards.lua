@@ -14,8 +14,8 @@ local window_positions = require("wayland.window_positions")
 local x11_clipboard = require("x11.clipboard")
 
 --: extends(wayland_connection.Connection, wayland_data_exchange.Connection); extends(linux_connections.SocketConnection, x11_clipboard.Stream)
--- app_id: Of this program. other_desktop: May know which window has the focus. connect_to_wayland: Returns a connection of its own, which is
--- served by the event loop, or nil and an error message.
+-- app_id: Of this program. other_desktop: May know which window has the focus. connect_to_wayland: Returns a connection of its own, which
+-- is served by the event loop, or nil and an error message.
 --: ClipboardDependencies = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
@@ -51,7 +51,8 @@ function M.create_system_clipboards(dependencies)
 			return function(callback)
 				local other_desktop = dependencies.other_desktop
 				local find_focused_program = other_desktop and other_desktop.in_front
-				-- Copies of this program are recognized elsewhere. So if its own window has the focus, a program in the background has copied.
+				-- Copies of this program are recognized elsewhere. So if its own window has the focus, a program in the background has
+				-- copied.
 				if get_focused_app_id or not find_focused_program then return callback(focused_app_id ~= dependencies.app_id and focused_app_id or nil, true) end
 				find_focused_program(function(program) callback(program ~= dependencies.app_id and program or nil, true) end)
 			end

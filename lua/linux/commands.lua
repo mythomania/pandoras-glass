@@ -15,8 +15,8 @@ local termination_signals = require("linux.termination_signals")
 --: local RunOptions = process_runner.RunOptions
 --: local ResourceLimits = process_runner.ResourceLimits
 --: local ProcessResult = process_runner.ProcessResult
--- bubblewrap_path: The executable bwrap. always_readable_paths: Files and folders that every program can read, such as those with libraries. Missing
---   ones are ignored.
+-- bubblewrap_path: The executable bwrap. always_readable_paths: Files and folders that every program can read, such as those with
+--   libraries. Missing ones are ignored.
 --: BubblewrapSandbox = { bubblewrap_path = String, always_readable_paths = List(String) }
 -- environment: The variables that every program gets, each as "NAME=value". sandbox: nil: programs can do everything that the user can.
 -- watch_process: That of linux.watcher. nil: running programs are polled.
@@ -110,8 +110,8 @@ function M.create_command_runner(dependencies)
 		return { changed_files = changed_files, is_complete = before.is_complete and after.is_complete }
 	end
 
-	-- Returns the read end and the write end, or nil, nil and an errno. Only our end is non-blocking: the write end for input, the read end for
-	-- output. Programs expect blocking descriptors.
+	-- Returns the read end and the write end, or nil, nil and an errno. Only our end is non-blocking: the write end for input, the read end
+	-- for output. Programs expect blocking descriptors.
 	local function create_pipe(pipe_usage)
 		--: is(pipe_usage, OneOf("input", "output"))
 		--: returns(Optional(libc.Descriptor), Optional(libc.Descriptor), Optional(Number))
@@ -121,8 +121,8 @@ function M.create_command_runner(dependencies)
 		return read_end, write_end, nil
 	end
 
-	-- Returns the arguments of bubblewrap, including its name and the program. The arguments of the program follow. The program can only access
-	-- what sandbox and valid_capabilities contain.
+	-- Returns the arguments of bubblewrap, including its name and the program. The arguments of the program follow. The program can only
+	-- access what sandbox and valid_capabilities contain.
 	local function create_bubblewrap_arguments(sandbox, program_path, options, valid_capabilities)
 		--: is(sandbox, BubblewrapSandbox)
 		--: is(program_path, String)
@@ -197,7 +197,8 @@ function M.create_command_runner(dependencies)
 	end
 	function RunningProcess:get_buffered_byte_count() return self.queued_byte_count end
 
-	-- Also reads output that has no listener, because the program would block otherwise. output_index: 1: standard output. 2: standard error.
+	-- Also reads output that has no listener, because the program would block otherwise. output_index: 1: standard output. 2: standard
+	-- error.
 	local function read_output(running_process, output_index)
 		--: is(running_process, RunningProcess)
 		--: is(output_index, Number)
@@ -281,8 +282,8 @@ function M.create_command_runner(dependencies)
 			for _, fd in ipairs(opened_descriptors) do c.close(fd) end
 			return nil, failed_operation .. ": " .. (errno and c.strerror(errno) or "unknown error"), start_error_code_from_errno(errno)
 		end
-		-- With separate pipes, the program gets its pipes as 3 and 4. A pipe of ours with one of these numbers would be replaced before the program
-		-- gets it. So if these numbers are free, this pipe occupies them.
+		-- With separate pipes, the program gets its pipes as 3 and 4. A pipe of ours with one of these numbers would be replaced before the
+		-- program gets it. So if these numbers are free, this pipe occupies them.
 		local placeholder_read_end, placeholder_write_end = nil, nil --: is(placeholder_read_end, Optional(libc.Descriptor)); is(placeholder_write_end, Optional(libc.Descriptor))
 		if options.uses_separate_pipes then
 			local placeholder_errno
@@ -308,8 +309,8 @@ function M.create_command_runner(dependencies)
 
 		local _, actions = c.posix_spawn_file_actions_init()
 		local _, attributes = c.posix_spawnattr_init()
-		-- With a session of its own, the program can be ended together with everything that it started, and nothing can ask for a password on the
-		-- terminal from which this process was started.
+		-- With a session of its own, the program can be ended together with everything that it started, and nothing can ask for a password
+		-- on the terminal from which this process was started.
 		local has_succeeded, errno = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if has_succeeded then
 			if stdin_read_end and not options.uses_separate_pipes then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stdin_read_end, 0)
