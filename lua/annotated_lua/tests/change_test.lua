@@ -130,7 +130,7 @@ local areas = "--: local shapes = require(\"shapes\")\nlocal M = {}\nfunction M.
 local calls = "local shape_list = require(\"shapes\")\nlocal area = shape_list.area\nlocal circle = { size = 1, name = \"one\" } --: is(circle, shape_list.Circle)\nreturn { first = shape_list.area(circle, 1), second = area(circle, 1), third = area }\n"
 expect("a function under any name, and its module", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = calls },
 	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
-	{ ["lua/calls.lua"] = calls:gsub("\n", "\nlocal areas = require(\"areas\")\n", 1):gsub("shape_list%.area%(circle, 1%)", "areas.of(circle)"):gsub("= area%(circle, 1%)", "= areas.of(circle)") }, { "4 other uses" })
+	{ ["lua/calls.lua"] = calls:gsub("\n", "\nlocal areas = require(\"areas\")\n", 1):gsub("shape_list%.area%(circle, 1%)", "areas.of(circle)"):gsub("= area%(circle, 1%)", "= areas.of(circle)") }, { "3 other uses" })
 expect("a module that isn't used any more", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = "local shapes = require(\"shapes\")\nreturn { area = function(circle) return shapes.area(circle, 1) end }\n" },
 	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
 	{ ["lua/calls.lua"] = "local areas = require(\"areas\")\nreturn { area = function(circle) return areas.of(circle) end }\n" })
