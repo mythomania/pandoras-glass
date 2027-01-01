@@ -637,14 +637,14 @@ return function(outside, options)
 		local found = by_state[path] and by_state[path].state == state and fields_to(path, by_state[path].list, name, targets) or nil
 		if not found then
 			local _, facts, at, check = check_file(USES, path, nil, function(at)
-				found = at and fields_to(path, cache.get(cache.key("uses", at)), name, targets)
+				found = at and fields_to(path, cache.get(cache.beside(at, "uses")), name, targets)
 				return not found
 			end)
 			if not found and facts then
 				local whole = new_naming(path, facts.chunk, (texts.find_names(path, facts.chunk)), { facts = facts, file_of = check.file_of, parts_of = parts_of, library = library })
 				local list = list_fields(path, whole)
 				if at then
-					cache.put(cache.key("uses", at), list)
+					cache.put(cache.beside(at, "uses"), list)
 				else
 					by_state[path] = { state = state, list = list }
 				end

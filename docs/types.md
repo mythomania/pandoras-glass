@@ -508,17 +508,25 @@ packs just that into one flat list of numbers and strings, and everything else b
 
 ## Checking only what changed
 
-`check.lua` keeps results between runs in `~/.cache/pdog-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. The
-folder can be deleted at any time.
+`check.lua` keeps results between runs in `~/.cache/pdog-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. It's one
+SQLite database and its journal, and can be deleted at any time.
 
 - **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the parts of those files that it
-  used. A hash of all that is the name under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
+  used. A hash of all that is the key under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
   simultaneous runs share the entries.
 - **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle. Functions without declared types aren't
   such errors: they are kept with the result of their file, and compared with the list of exceptions in each run ("Our conventions").
 - **What is read:** a run always reads and hashes all sources, once. The types of a file are only read when a file that requires it is walked.
-- **Size:** about 60 MB for the whole repository. Entries that are written or used are in `new`. When that exceeds 256 MB it replaces `old`, so there are never
-  more than two such generations. An entry begins with its own hash, and a damaged one counts as missing.
+- **What is removed** goes by frecency, how often and how recently a result was used, and recent is counted in new results, not in days. For each file, a use
+  counts half as much after 16 newer results for that file, and a result whose uses count less than 1/2 together is deleted. So a result that was used n
+  times stays for 16 × (1 + log2(n)) newer ones. Nothing goes because time passes, because a checkout is gone, or because much is kept: only new results for
+  the same file push out its old ones.
+- **Size:** about 38 MB for one version of the whole repository. Each change of the checker makes another one. There is no limit in bytes: the size follows from
+  how many versions of each file are still in use. The results of files that don't exist anymore stay. Space that becomes free is used again, but the file
+  doesn't shrink.
+- **What is written:** a run that finds everything mostly writes nothing. Uses are counted by chance, each time for more than one, so few are written.
+- **Damage:** nothing waits for the disk. A killed run leaves the database whole. After a power failure it can be damaged: a value is kept with its SHA-256, and a
+  database that SQLite can't use is deleted. A run that can't write goes on without the cache.
 - `kept.lua` decides what is looked up and kept, `cache.lua` stores it, `interface.lua` divides a file into units, `uses.lua` finds which fields a file reads.
 
 `to_js.lua` keeps nothing between runs, since it needs the types of all expressions.
@@ -748,8 +756,10 @@ from an empty cache and over a kept one, and with a cache that loses entries whi
 `cache.lua`, and a process is `check.lua --worker` as a coroutine that stands still at any use of the cache, in an order that the seed decides. It also
 counts what the output can't show: no file is walked that can't have another result, a file is parsed once (twice in or above a circle), a process is told
 a file once those that it requires are done, and some written steps name the files that are walked. `bin/pdog start=annotated_lua.run tests/kept.lua` repeats the written steps with files
-in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
-nor two real processes writing at the same instant.
+in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way.
+
+`lua/annotated_lua/tests/cache_test.lua` guards `cache.lua` itself: what goes and what stays, that the database stops growing, and that no value is ever wrong
+while many processes use one database at once, some are killed, and its pages are damaged.
 
 `lua/annotated_lua/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and one of each folder with files without types with a wrong name, and each
 has to be found (3 s, only when the checker or the folders are others). `lua/annotated_lua/all.lua` also counts the files itself and compares that with how many were checked for names and for types, and `check.lua`

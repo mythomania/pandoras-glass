@@ -78,7 +78,7 @@ local function extended()
 	end
 	local programs
 	outside.programs = function()
-		programs = programs or dofile(root .. "/lua/script_host.lua")(root, modules)
+		programs = programs or dofile(root .. "/lua/script_host.lua")(root, modules, true)
 		return programs
 	end
 	outside.luajit = {

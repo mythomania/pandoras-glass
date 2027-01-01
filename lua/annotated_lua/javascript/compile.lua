@@ -122,7 +122,7 @@ return function(options)
 	-- What `make` gives, of that file alone: { failed?, problems?, ... }, perhaps from an earlier run; or nil if a file has an error. Then its key, if it has one.
 	-- names: what else it depends on. All values in it are texts, numbers, booleans and tables.
 	local function kept(what, path, names, make)
-		local key = store and store.key(what, key_of(path), unpack(names))
+		local key = store and store.entry_key(what .. " " .. path, what, key_of(path), unpack(names))
 		local found = key and store.get(key)
 		if found then return found, key end
 		if not look_at(path) then return nil end
