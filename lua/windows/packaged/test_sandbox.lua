@@ -22,7 +22,7 @@ file:write("of the person")
 file:close()
 
 c.win_let_ours_read("/" .. root)
-local container = assert(c.win_shut_tight("pdog.tried." .. c.win_process_id()))
+local container = assert(c.win_shut_tight("pdog.tried." .. c.win_process_id(), ""))
 local program, code = c.win_start_locked("/" .. root .. "/bin/luajit.exe", ('"luajit.exe" "%s/lua/windows/packaged/test_sandbox_child.lua" "%s" %d "%s"'):format(root, root, c.win_process_id(), private_file_path), "/" .. root, container,
 	assert(c.win_open("/" .. private_file_path, c.WIN_READ)), 2 ^ 28, 2 ^ 20)
 c.win_unshut(container)
