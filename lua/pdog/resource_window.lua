@@ -897,7 +897,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local tabbing, as_tab = program.tabs, own
 		if verb == "carry" and tabbing and as_tab then
 			local carried = offered
-			offered.on_offer_ended = function(_, is_let_go) if is_let_go then tabbing.let_go(as_tab, carried) end end
+			offered.on_offer_ended = function(reason) if reason == "dropped outside" then tabbing.let_go(as_tab, carried) end end
 		end
 		-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
 		if verb == "carry" and tabbing and as_tab and not inside and #what == 1 and what[1] == mine then
@@ -2006,7 +2006,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- What isn't a text, pasted while one is being typed: that is nothing for the text.
 		out["put beside"] = { run = function()
 			local given, to = clipboard(), own
-			if not given or not to or selections.find_text_type(given.types) then return false end
+			if not given or not to or selections.find_text_type(given.media_types) then return false end
 			program.handle_drop_or_paste(given, nil, to, nil)
 			return true
 		end }
@@ -2579,7 +2579,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				show_held(given)
 				local as, to = program.find_accepted_media_type(given), target()
 				local shows, does = given.set_drop_effect, program.drop_actions.verb(given, to)
-				if shows and does then shows(does == "put" and "copy" or does) end
+				if shows and does then shows((does == "move" or does == "trash") and "move" or does == "link" and "link" or "copy") end
 				show_drop(as and program.drop_actions.text(given, to) or "")
 				return as
 			end, on_drag_over_changed = function(is_over)
@@ -2855,17 +2855,17 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local before_w, before_h = one.size()
 			local dx, dy, now_w, now_h = 0, 0, before_w, before_h
 			one.move_and_resize(function(room)
-				now_w, now_h = math.max(before_w, math.min(w, room.w)), math.max(before_h, math.min(h, room.h))
+				now_w, now_h = math.max(before_w, math.min(w, room.width)), math.max(before_h, math.min(h, room.height))
 				if now_w == before_w and now_h == before_h then return nil end
 				-- Its top left corner stays unless the screen ends there.
-				dx, dy = math.min(0, math.max(room.x, room.x + room.w - now_w)), math.min(0, math.max(room.y, room.y + room.h - now_h))
-				return { x = dx, y = dy, w = now_w, h = now_h }
+				dx, dy = math.min(0, math.max(room.x, room.x + room.width - now_w)), math.min(0, math.max(room.y, room.y + room.height - now_h))
+				return { x = dx, y = dy, width = now_w, height = now_h }
 			end, function() end)
 			return function()
 				if opened ~= one or now_w == before_w and now_h == before_h then return end
 				local is_w, is_h = one.size()
 				if math.abs(is_w - now_w) > 1 or math.abs(is_h - now_h) > 1 then return end
-				one.move_and_resize(function() return { x = -dx, y = -dy, w = before_w, h = before_h } end, function() end)
+				one.move_and_resize(function() return { x = -dx, y = -dy, width = before_w, height = before_h } end, function() end)
 			end
 		end
 		local function copied(hear)

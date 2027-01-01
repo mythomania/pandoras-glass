@@ -324,6 +324,12 @@ Time, windows and actions:
 | `check_interval_ms`, `retry_ms`, `retry_after_ms` | how often a source without notifications is checked; the delay before a retry; when an unavailable operation can be tried again, nil if unknown |
 | `window role`, `reserved space` | ordinary or pinned to the screen; what a pinned window keeps free at an edge |
 | client-side decorations | title bar and border that the program draws |
+| `native_window` | on Windows: a Win32 window, as opposed to `window`, which is a window of the program and can get another `native_window` |
+| `monitor`, `work_area` | a screen, as desktops and the Win32 API call it; its area without what the desktop keeps free, such as bars and the taskbar |
+| `ResizeEdge` | the edge or corner of a window that a resize moves: `"n"`, `"ne"`, `"e"` and so on, clockwise |
+| `DropEffect` | what happens to dragged or copied data at its target, as in the HTML and Win32 APIs: `"copy"`, `"move"` or `"link"` |
+| `show_state` | on Windows, as in the Win32 API: `"normal"`, `"minimized"` or `"maximized"` |
+| `app bar`, virtual desktop, container | on Windows, as in the Win32 API: a window for which an edge of a monitor is kept free; what the Task View switches; an AppContainer |
 | cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
 
 Drawing, images and screens:
@@ -499,6 +505,21 @@ Help while editing and highlighting, with the terms of tree-sitter and the Langu
 | `language_id` | what the protocol calls a language, as opposed to the name in `writing.languages` |
 | `shebang` | the first line of a script, starting with `#!` |
 
+Keyboard, input methods and global shortcuts:
+
+| Term | Meaning |
+|---|---|
+| `keycode` | the number of a physical key, as in the keymap: evdev's + 8 |
+| `keysym` | the number of what a key means, such as a letter or Escape, as in xkbcommon. `key_name` is our name of a key in events and shortcuts |
+| `layout` | one of the layouts of a keymap, such as German. Keymaps and the Wayland protocol call it a group. `layout_index` is from 0, `layout_number` from 1 |
+| `level` | which keysyms a key has with certain modifiers, such as with Shift |
+| real modifier, virtual modifier | one of the eight modifiers of the X protocol; one that a keymap declares and maps to real ones, such as Alt |
+| `modifier_mask` | modifiers as bits. `effective_modifier_mask`: the pressed, latched and locked ones together |
+| Compose sequence, dead key | keys that type a character together, as listed in a Compose file; a key that changes the next letter, such as an accent |
+| `locale_data` | the X locale data, which contains the Compose files |
+| `committed_text`, `surrounding_deletion` | text that an input method inserts; how much text around the selection it deletes |
+| `trigger` | the keys of a global shortcut, as the XDG portal calls them |
+
 In all parts:
 
 | Term | Meaning |
@@ -536,7 +557,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `visits`, `travel` | `navigation_history`, `navigation` |
 | `doing` | `file_operations`, `undoable_actions` |
 | `drafted`, `written` | `draft_file`, `open_text_store` |
-| `passing` | `single_instance` in pdog/starting; `temporary_files` in files; `clipboard` in windows |
+| `passing` | `single_instance` in pdog/starting; `temporary_files` in files; `data_exchange` in windows |
 | `leading` | `link_resolution` |
 | `stand_ins` | `fallback_folders` |
 | `left_out` | `ignore_rules` |

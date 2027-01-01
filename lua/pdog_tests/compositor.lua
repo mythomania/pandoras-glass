@@ -9,8 +9,8 @@
 --     choice), decoration (its mode, 1 client side, 2 server side),
 --     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0 }
 --   comp:open(opts) -> window: a window.window on it; opts: { width, height,
---     touch, and any of the window's read_keymap, cursor_image and
---     input_method }
+--     touch, window_role, and any of the window's read_keymap, load_cursor_image,
+--     create_input_method and can_read_toplevel_tags }
 --   comp.requests: { { interface, id, opcode, payload } }, all it got
 --   comp:find(interface, opcode) -> the last such request, or nil
 --   comp:id(interface) -> the newest object of interface; comp.surface: the
@@ -28,7 +28,7 @@
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
 local list = require("draw.display_list")
-local connection = require("wayland.connection")
+local connections = require("wayland.connection")
 local window = require("wayland.window")
 local wire = require("wayland.wire_format")
 local support = ...
@@ -313,9 +313,9 @@ end
 function Compositor:open(opts)
 	opts = opts or {}
 	self.logical = { opts.width or 100, opts.height or 80 }
-	return assert(window.open({
-		app_id = "org.example.Test", conn = connection(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
-		log = function(message) error(message) end, glyphs = support.glyphs(),
+	return assert(window.open_window({
+		app_id = "org.example.Test", connection = connections(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
+		log = function(message) error(message) end, glyph_images = support.glyphs(),
 		descriptors = {
 			shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)
@@ -328,15 +328,16 @@ function Compositor:open(opts)
 			read_and_close = function(fd) return fd end,
 			close = function() end,
 		},
-		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,
+		read_keymap = opts.read_keymap, load_cursor_image = opts.load_cursor_image or function() end, create_input_method = opts.create_input_method,
+		can_read_toplevel_tags = opts.can_read_toplevel_tags,
 	}, { title = "Test", width = opts.width or 100,
-		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch }))
+		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch }, opts.window_role))
 end
 
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
 	assert(win:can_draw_frame(), "a frame can be drawn")
-	win:present_frame(list.new(), { { 0, 0, win.w, win.h } })
+	win:present_frame(list.new(), { { 0, 0, win.device_width, win.device_height } })
 end
 
 -- The first event of type among events, or nil.

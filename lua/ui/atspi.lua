@@ -6,7 +6,7 @@
 -- requested before, and sends events for their changes.
 local scroll_bars = require("ui.bar")
 local change_tracking = require("object_store.change_tracking")
-local dbus = require("input.dbus")
+local dbus = require("dbus.polled_connection")
 local text_edit = require("text.edit")
 local editor = require("text.editor")
 local controls = require("ui.control")
@@ -17,7 +17,7 @@ local element_trees = require("ui.element_tree")
 local text_field_renderer = require("ui.text_field_renderer")
 local piece_tree = require("text.piece_tree")
 local utf8 = require("unicode.utf8")
-local dbus_value = require("input.dbus_value")
+local dbus_value = require("dbus.variant_values")
 
 local M = {}
 
@@ -110,8 +110,8 @@ end
 local function create_object_reference(self, path)
 	--: is(self, AtspiServer)
 	--: is(path, Optional(String))
-	--: returns(dbus_value.Items)
-	return dbus_value.items({ dbus_value.text(path and self.connection.name or ""), dbus_value.text(path or NULL_PATH) })
+	--: returns(dbus_value.ItemsValue)
+	return dbus_value.items({ dbus_value.text(path and self.connection.unique_name or ""), dbus_value.text(path or NULL_PATH) })
 end
 
 local function get_atspi_role(control)
@@ -349,7 +349,7 @@ local function create_string_list_reply(strings)
 end
 local function create_string_map(map)
 	--: is(map, Map(String, String))
-	--: returns(dbus_value.Items)
+	--: returns(dbus_value.ItemsValue)
 	local values = {}
 	--: is(values, Values)
 	for key, value in pairs(map) do values[#values + 1] = dbus_value.items({ dbus_value.text(key), dbus_value.text(value) }) end
@@ -971,8 +971,8 @@ end
 local function create_error_reply(name, error_message)
 	--: is(name, String)
 	--: is(error_message, String)
-	--: returns(dbus.MethodReply)
-	return { signature = "s", body = { dbus_value.text(error_message) }, error = "org.freedesktop.DBus.Error." .. name }
+	--: returns(dbus.OutgoingReply)
+	return { signature = "s", body = { dbus_value.text(error_message) }, error_name = "org.freedesktop.DBus.Error." .. name }
 end
 
 local function call_method(self, served_object, interface, member, args)
@@ -996,10 +996,10 @@ end
 
 local function handle_call(self, call)
 	--: is(self, AtspiServer)
-	--: is(call, dbus.Call)
-	--: returns(dbus.MethodReply)
-	local path, member, args = call.path, call.member, call.body
-	local interface_name = call.interface or ""
+	--: is(call, dbus.IncomingCall)
+	--: returns(dbus.OutgoingReply)
+	local path, member, args = call.object_path, call.method_name, call.arguments
+	local interface_name = call.interface_name or ""
 	if member == "Introspect" then return { signature = "s", body = { dbus_value.text("<node/>") } } end
 	if path == CACHE_PATH and member == "GetItems" then
 		-- An empty cache. Clients then request objects when they need them, because there can be any number.
@@ -1029,7 +1029,7 @@ local function handle_call(self, call)
 		elseif member == "GetAll" then
 			answered = create_property_map_reply(PROPERTY_NAMES_BY_INTERFACE[interface:gsub("^org%.a11y%.atspi%.", "")] or {}, function(property_name) return find_requested_property(interface, property_name) end)
 		elseif member == "Set" then
-			local value = dbus_value.as_number(dbus_value.as_variant(args[3]))
+			local value = dbus_value.as_number(dbus_value.as_variant_value(args[3]))
 			local bar = served_object and served_object.accessible_object.control.wheel_scroll_bar
 			if is_root and name == "Id" and value then
 				self.application_id = value
@@ -1061,7 +1061,7 @@ local function send_event(self, window, id, class, member, detail, detail1, deta
 	--: is(detail2, Number)
 	--: is(value, Optional(dbus_value.Variant))
 	--: returns()
-	self.connection:signal(format_object_path(window, id), INTERFACE_PREFIX .. "Event." .. class, member, "siiva{sv}", { dbus_value.text(detail), dbus_value.number(detail1), dbus_value.number(detail2),
+	self.connection:emit_signal(format_object_path(window, id), INTERFACE_PREFIX .. "Event." .. class, member, "siiva{sv}", { dbus_value.text(detail), dbus_value.number(detail1), dbus_value.number(detail2),
 		value or dbus_value.variant("s", dbus_value.text("")), dbus_value.items({}) })
 end
 
@@ -1191,7 +1191,7 @@ end
 -- Must be called after anything in the windows may have changed. Sends events for the changes if a client is registered for any.
 function AtspiServer:report_changes()
 	--: returns()
-	if self.listener_count == 0 or self.connection.dead then return end
+	if self.listener_count == 0 or self.connection.disconnect_reason then return end
 	for _, window in ipairs(self.windows) do
 		local is_active = window.element_tree.tree_state.is_window_active
 		if is_active ~= window.was_reported_active then
@@ -1223,7 +1223,7 @@ end
 
 -- connection: a connection to the accessibility bus.
 function M.new(connection, application_name)
-	--: is(connection, dbus.Conn)
+	--: is(connection, dbus.PolledConnection)
 	--: is(application_name, String)
 	--: returns(AtspiServer)
 	local windows_by_number, order = {}, {}
@@ -1233,26 +1233,26 @@ function M.new(connection, application_name)
 	-- events for which clients are registered.
 	local self = setmetatable({ connection = connection, name = application_name, windows_by_number = windows_by_number, windows = order, last_window_number = 0, application_id = 0, desktop_reference = nil,
 		listener_count = 0 }, AtspiServer)
-	connection:serve(function(call) return handle_call(self, call) end)
-	connection:watch(function()
-		while connection:pump(0) do end
-		if connection.dead then connection:watch(nil) end
+	connection:set_method_call_handler(function(call) return handle_call(self, call) end)
+	connection:set_readable_callback(function()
+		while connection:read_and_dispatch(0) do end
+		if connection.disconnect_reason then connection:set_readable_callback(nil) end
 	end)
-	connection:subscribe({ sender = nil, interface = REGISTRY_NAME, member = "EventListenerRegistered" },
+	connection:subscribe_to_signal({ sender_name = nil, interface_name = REGISTRY_NAME, signal_name = "EventListenerRegistered" },
 		function() self.listener_count = self.listener_count + 1 end)
-	connection:subscribe({ sender = nil, interface = REGISTRY_NAME, member = "EventListenerDeregistered" }, function()
+	connection:subscribe_to_signal({ sender_name = nil, interface_name = REGISTRY_NAME, signal_name = "EventListenerDeregistered" }, function()
 		self.listener_count = max(0, self.listener_count - 1)
 		if self.listener_count == 0 then
 			for _, window in ipairs(self.windows) do window.reported_objects, window.reported_focused_id, window.reported_text = {}, nil, nil end
 		end
 	end)
-	connection:call(REGISTRY_NAME, REGISTRY_PATH, REGISTRY_NAME, "GetRegisteredEvents", "", {}, function(reply)
-		local addresses = reply.ok and dbus_value.as_items(reply.body[1])
+	connection:call_method(REGISTRY_NAME, REGISTRY_PATH, REGISTRY_NAME, "GetRegisteredEvents", "", {}, function(reply)
+		local addresses = reply.is_success and dbus_value.as_items(reply.body[1])
 		if addresses then self.listener_count = self.listener_count + #addresses end
 	end)
-	connection:call(REGISTRY_NAME, ROOT_PATH, INTERFACE_PREFIX .. "Socket", "Embed", "(so)", { create_object_reference(self, ROOT_PATH) }, function(reply)
+	connection:call_method(REGISTRY_NAME, ROOT_PATH, INTERFACE_PREFIX .. "Socket", "Embed", "(so)", { create_object_reference(self, ROOT_PATH) }, function(reply)
 		local values = dbus_value.as_items(reply.body[1])
-		if reply.ok and values then self.desktop_reference = dbus_value.items(values) end
+		if reply.is_success and values then self.desktop_reference = dbus_value.items(values) end
 	end)
 	return self
 end
@@ -1268,7 +1268,7 @@ function AtspiServer:add_window(element_tree, title)
 	self.windows_by_number[self.last_window_number] = window
 	self.windows[#self.windows + 1] = window
 	if self.listener_count > 0 then
-		self.connection:signal(ROOT_PATH, INTERFACE_PREFIX .. "Event.Object", "ChildrenChanged", "siiva{sv}", { dbus_value.text("add"), dbus_value.number(#self.windows - 1),
+		self.connection:emit_signal(ROOT_PATH, INTERFACE_PREFIX .. "Event.Object", "ChildrenChanged", "siiva{sv}", { dbus_value.text("add"), dbus_value.number(#self.windows - 1),
 			dbus_value.number(0), dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, ""))), dbus_value.items({}) })
 	end
 end
@@ -1288,7 +1288,7 @@ function AtspiServer:remove_window(element_tree)
 			table.remove(self.windows, i)
 			self.windows_by_number[window.number] = nil
 			if self.listener_count > 0 then
-				self.connection:signal(ROOT_PATH, INTERFACE_PREFIX .. "Event.Object", "ChildrenChanged", "siiva{sv}", { dbus_value.text("remove"), dbus_value.number(i - 1),
+				self.connection:emit_signal(ROOT_PATH, INTERFACE_PREFIX .. "Event.Object", "ChildrenChanged", "siiva{sv}", { dbus_value.text("remove"), dbus_value.number(i - 1),
 					dbus_value.number(0), dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, ""))), dbus_value.items({}) })
 			end
 			return
@@ -1298,7 +1298,7 @@ end
 
 function AtspiServer:close()
 	--: returns()
-	self.connection:watch(nil)
+	self.connection:set_readable_callback(nil)
 	self.connection:close()
 end
 

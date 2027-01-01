@@ -306,7 +306,7 @@ function T.input_rectangles_tell_everywhere_from_nowhere()
 	for y = 10, 39 do for x = 20, 39 do s.pixels:set(y * W + x, BLACK) end end
 	local rectangles = find(s)
 	eq(#rectangles, 1)
-	eq(("%d %d %d %d"):format(rectangles[1].x, rectangles[1].y, rectangles[1].w, rectangles[1].h), "20 10 20 30")
+	eq(("%d %d %d %d"):format(rectangles[1].x, rectangles[1].y, rectangles[1].width, rectangles[1].height), "20 10 20 30")
 end
 
 return T

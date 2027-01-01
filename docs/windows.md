@@ -50,7 +50,7 @@ What has no such wall refuses: nothing runs with all rights because the wall was
 
 **Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_sound_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
 
-**Windows** (`data/c/win/source/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
+**Windows** (`data/c/win/source/windows.c`, `lua/windows/{native_window,popup,window,window_events}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
 happens is put in a queue that Lua reads in `poll`; the thread wakes the one port. It waits for Lua in only one case, below.
 - Pixels go to the window as a copy (`BitBlt`), and to one that isn't opaque with `UpdateLayeredWindow`. Nothing needs the GPU for that. `lua/gpu` needs only a loader for Vulkan, which is `vulkan-1.dll` there.
 - Windows sends the pointer to what is behind exactly where such a window has an alpha of 0. So what is empty in a picture lets clicks through, and in a wholly transparent folder all but the things in it. Where the pointer is wanted, 0 becomes 1 of 255, which nobody sees.
@@ -60,10 +60,10 @@ happens is put in a queue that Lua reads in `poll`; the thread wakes the one por
 - A window comes back to its place, size, screen (by the name of the monitor) and virtual desktop. Windows says on which desktop a window is, and moves the program's own ones (`IVirtualDesktopManager`), but only once they are shown: so it's hidden from the screen (`DWMWA_CLOAK`) until it has got there.
   A desktop that is gone means the one in front. Nothing that is documented switches desktops; a window that is activated does.
 - Popups are windows that never get the keyboard. Windows doesn't place them, so `window/popup_positioning.lua` does, by the rules that Wayland's compositors have. A menu closes when the title bar or another program is pressed.
-- What is pinned to an edge and keeps it free is an AppBar. The keyboard can't be kept for oneself (`keyboard = "all"`), and `problem_with` says that.
+- What is pinned to an edge and keeps it free is an AppBar. The keyboard can't be kept for oneself (`keyboard_focus_mode = "all"`), and `find_role_error` says that.
 - Keys come with what they type. Repeating, dead keys and the choice among layouts are Windows'. Input methods go through IMM32; where their list lies is told, but not the text around the caret.
 
-**The clipboard and dragging** (`data/c/win/source/passing.c`, `lua/windows/{passing,formats}.lua`): both offer types, and the bytes are only made when somebody asks. Then the windows' thread waits for Lua, at most 10 s. `formats.lua` turns
+**The clipboard and dragging** (`data/c/win/source/passing.c`, `lua/windows/{data_exchange,formats}.lua`): both offer types, and the bytes are only made when somebody asks. Then the windows' thread waits for Lua, at most 10 s. `formats.lua` turns
 MIME types into what Windows' programs know: text into UTF-16, HTML with its head, lists of files into `CF_HDROP`, .bmp into a DIB, PNG, JPEG, GIF and RTF by their names there; anything else goes by its MIME type. When the last window closes, what is on the clipboard is
 handed over to Windows, so it's still there. There's no selection that middle click pastes. Things are only copied by dragging, never moved.
 
@@ -79,7 +79,7 @@ Where nobody has looked at a grammar, as with a person's own, it isn't loaded: o
 **The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
 Each is unpacked into `%LOCALAPPDATA%\pdog\cache\languages` when a text first needs it (`lua/writing/grammar_unpacker.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
-**The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
+**The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`open_item_handle`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
 
 **The lens over all windows** (docs/screens.md, "Lenses"): `EnumWindows` says where all windows are, from front to back (`lua/windows/standing.lua`), and `UpdateLayeredWindow` moves the lens and shows its new picture at once. Each message of the pointer comes with where the lens was at that time.
 It needs the same density on all screens; otherwise the lens stays inside of one window. Other programs' windows stay clear in it, as on Linux.
@@ -146,12 +146,12 @@ Run it again after a large update of Windows.
 | Drawing with the GPU | a DXGI swap chain with DirectComposition | in C, as it's COM |
 
 - Libraries of the system in a process of their own (`lua/apart`) stay on Linux: what they serve there (ALSA, GObject's descriptions, disks) doesn't exist on Windows.
-- Small images are only kept for files on the same disk as the program's own folders (`place_of`).
+- Small images are only kept for files on the same disk as the program's own folders (`get_storage_properties`).
 - Files that are dragged out of a mail program or a browser without lying on the disk (`CFSTR_FILECONTENTS`) aren't read.
 - A press on the shadow of a popup is swallowed if another program's window is below it.
 
 **macOS** needs the same list with other names (AppKit windows, `CVDisplayLink`, `NSPasteboard`, kqueue, FSEvents), and what it doesn't have here:
-- All about windows has to be on the first thread of the process, and in its loop. Here it's the other way around: the windows' thread is ours and Lua has the first. So either Lua moves to a second thread, or `wait` runs their loop; the second fits `turns`.
+- All about windows has to be on the first thread of the process, and in its loop. Here it's the other way around: the windows' thread is ours and Lua has the first. So either Lua moves to a second thread, or `wait` runs their loop; the second fits `lua/windows/event_loop.lua`.
 - No room can be kept free at an edge, and the menu bar on top isn't a part of any window: the program needs a menu there, for which there's no interface yet.
 - Shutting in: the sandbox of a signed app, or `sandbox_init`, which is declared deprecated. There is no job object, so what a program started has to be found and ended one by one.
 - A program has to be a signed and notarized bundle, or people can't open it. The user is asked before it reads some folders, sees the screen or hears keys from anywhere, and it has to live with a no.
@@ -160,7 +160,7 @@ Run it again after a large update of Windows.
 
 ## What still names one system above the interfaces
 
-- `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `input/dbus.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
+- `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `dbus/polled_connection.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus.
 - Paths written out: `media/ffmpeg_live_media.lua`, `pages/chromium.lua`, `pages/webkit.lua`.

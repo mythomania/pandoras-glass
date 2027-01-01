@@ -20,8 +20,8 @@ function M.offer(all, verb, download)
 	for _, one in ipairs(all) do names[#names + 1], at[#at + 1] = one.name, one.versioned_address end
 	local text, own = selections.create_text_source(table.concat(names, "\n")), json.serialize_surrogateescape({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
 	if download then types[#types + 1] = M.DOWNLOAD end
-	for _, mime in ipairs(text.types) do types[#types + 1] = mime end
-	return { types = types, provide_data = function(mime, give)
+	for _, mime in ipairs(text.media_types) do types[#types + 1] = mime end
+	return { media_types = types, provide_data = function(mime, give)
 		if mime == handed.OWN then give(own) elseif mime == M.DOWNLOAD then give(download) else text.provide_data(mime, give) end
 	end }
 end

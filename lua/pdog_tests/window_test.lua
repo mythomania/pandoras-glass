@@ -4,7 +4,7 @@ local latin1 = require("window.latin1")
 local lists = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
-local xkb = require("input.xkb")
+local xkb = require("input.xkb_keymap")
 local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
@@ -18,12 +18,12 @@ local T = {}
 function T.opens_at_the_size_asked_for_or_given()
 	local comp = compositor.new()
 	local win = comp:open({ width = 300, height = 200 })
-	eq(win.w, 300) eq(win.h, 200) eq(win.scale, 1)
+	eq(win.device_width, 300) eq(win.device_height, 200) eq(win.scale, 1)
 	eq(win.uses_client_side_decorations, true, "without a decoration protocol the program draws its own")
 	local e = pick(win:poll(0), "resize")
-	eq(e.w, 300) eq(e.h, 200)
+	eq(e.device_width, 300) eq(e.device_height, 200)
 	win = compositor.new({ width = 640, height = 480, states = { 1 } }):open()
-	eq(win.w, 640) eq(win.h, 480)
+	eq(win.device_width, 640) eq(win.device_height, 480)
 	eq(win:resize(100, 100), false, "a maximized window keeps its size")
 end
 
@@ -55,7 +55,7 @@ function T.a_buffer_shows_the_picture()
 			comp:release()
 			win:poll(0)
 		end
-		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.w, win.h) end
+		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.device_width, win.device_height) end
 		local before, rects = comp:shown(), {}
 		local was = before and before:bytes():text(0, before:size() * 4)
 		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do
@@ -173,7 +173,7 @@ function T.a_fractional_scale()
 	comp:event(comp:id("wl_surface"), 2, u32(2)) -- preferred_buffer_scale, which doesn't apply then
 	local events = win:poll(-1)
 	eq(pick(events, "scale").scale, 1.5)
-	eq(win.w, 152, "101 x 1.5 = 151.5, rounded up") eq(win.h, 90)
+	eq(win.device_width, 152, "101 x 1.5 = 151.5, rounded up") eq(win.device_height, 90)
 	draw(win)
 	local buffer = comp:find("wl_shm_pool", 0).payload
 	eq(read_u32(buffer, 8), 152, "the buffer's width")
@@ -218,7 +218,7 @@ function T.a_wheel_scrolls_both_ways_in_steps()
 	eq(#events, 1, "one event per frame")
 	local e = events[1]
 	eq(e.discriminator, "scroll") eq(e.source, "wheel")
-	eq(e.dx, 30) eq(e.dy, -7.5) eq(e.steps_x, 2) eq(e.steps_y, -0.5)
+	eq(e.delta_x, 30) eq(e.delta_y, -7.5) eq(e.steps_x, 2) eq(e.steps_y, -0.5)
 	eq(e.x, 5) eq(e.y, 6)
 	-- Before version 8 whole steps come as axis_discrete.
 	comp, win, pointer = with_pointer(5)
@@ -230,7 +230,7 @@ function T.a_wheel_scrolls_both_ways_in_steps()
 	comp, win, pointer = with_pointer(4)
 	comp:event(pointer, 4, u32(0) .. u32(0) .. fixed(10))
 	e = pick(win:poll(-1), "scroll")
-	eq(e.dy, 10) eq(e.steps_y, nil)
+	eq(e.delta_y, 10) eq(e.steps_y, nil)
 end
 
 function T.a_touchpad_scrolls_by_distance_and_tells_the_end()
@@ -240,12 +240,12 @@ function T.a_touchpad_scrolls_by_distance_and_tells_the_end()
 	comp:event(pointer, 5)
 	local e = pick(win:poll(-1), "scroll")
 	eq(e.time_ms, 0)
-	eq(e.source, "finger") eq(e.dy, 2.25) eq(e.steps_y, nil) eq(e.stop_y, nil)
+	eq(e.source, "finger") eq(e.delta_y, 2.25) eq(e.steps_y, nil) eq(e.has_ended_y, nil)
 	comp:event(pointer, 6, u32(1))
 	comp:event(pointer, 7, u32(0) .. u32(0))
 	comp:event(pointer, 5)
 	e = pick(win:poll(-1), "scroll")
-	eq(e.stop_y, true) eq(e.stop_x, nil) eq(e.dy, 0)
+	eq(e.has_ended_y, true) eq(e.has_ended_x, nil) eq(e.delta_y, 0)
 end
 
 function T.resizing_and_moving_by_mouse()
@@ -270,26 +270,26 @@ end
 function T.the_pointers_shape()
 	local comp = compositor.new({ globals = { wl_seat = 8, wl_compositor = 6 } })
 	local asked = {}
-	local win = comp:open({ cursor_image = function(shape, scale)
+	local win = comp:open({ load_cursor_image = function(shape, scale)
 		asked[#asked + 1] = shape .. "@" .. scale
 		local size = 24 * scale
-		return { width = size, height = size, xhot = 6, yhot = 4, pixels = ("\0"):rep(size * size * 4) }
+		return { width = size, height = size, hotspot_x = 6, hotspot_y = 4, pixels = ("\0"):rep(size * size * 4) }
 	end })
 	comp:event(comp:id("wl_seat"), 0, u32(1))
 	comp:event(comp.surface, 2, u32(2)) -- preferred_buffer_scale
 	win:poll(0)
 	comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. fixed(5) .. fixed(6))
 	win:poll(0)
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	eq(asked[#asked], "text@2")
 	local r = comp:find("wl_pointer", 0).payload
 	eq(read_u32(r, 0), 7, "the serial of entering") eq(read_u32(r, 8), 3, "the hot spot is logical") eq(read_u32(r, 12), 2)
 	local before = #comp.requests
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	eq(#comp.requests, before, "requests for the shape it has")
 	win:hide_cursor()
 	eq(read_u32(comp:find("wl_pointer", 0).payload, 4), 0, "no surface")
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	assert(read_u32(comp:find("wl_pointer", 0).payload, 4) ~= 0, "shown again")
 end
 
@@ -304,7 +304,7 @@ function T.outputs_that_come_and_go()
 	comp:event(output, 2) -- done
 	comp:event(comp:id("wl_surface"), 0, u32(output)) -- enter
 	eq(pick(win:poll(-1), "scale").scale, 2)
-	eq(win.w, 200)
+	eq(win.device_width, 200)
 	draw(win)
 	eq(read_i32(comp:find("wl_surface", 8).payload, 0), 2, "the buffer's scale")
 	comp:remove_global(name)
@@ -350,17 +350,17 @@ xkb_keymap {
 
 function T.a_type_may_have_any_number_of_levels()
 	local many = KEYMAP:gsub("map%[Shift%] = 2", "map[Shift] = Level2000000000")
-	local km = assert(xkb.parse(many))
-	local a = km:lookup(38, 0, 0)
+	local km = assert(xkb.parse_keymap(many))
+	local a = km:find_keysyms(38, 0, 0)
 	eq(a[1], 0x61)
-	local syms, level = km:lookup(38, 1, 0)
+	local syms, level = km:find_keysyms(38, 1, 0)
 	eq(syms, nil) eq(level, 1999999999)
 end
 
 local function with_keyboard(opts)
 	local comp = compositor.new({ globals = { wl_seat = 8 } })
 	opts = opts or {}
-	opts.read_keymap = function(text) return keyboard.from_text(text, function() end) end
+	opts.read_keymap = function(text) return keyboard.keyboard_from_keymap_text(text, function() end) end
 	local win = comp:open(opts)
 	comp:event(comp:id("wl_seat"), 0, u32(2))
 	win:poll(0)
@@ -378,15 +378,15 @@ function T.keys_and_modifiers()
 	local comp, win, key, kb = with_keyboard()
 	key(38, true)
 	local e = pick(win:poll(-1), "key")
-	eq(e.key, "a") eq(e.text, "a") eq(e.shift, false) eq(e["repeat"], nil)
+	eq(e.key_name, "a") eq(e.text, "a") eq(e.is_shift_pressed, false) eq(e.is_repeat, nil)
 	key(38, false)
 	comp:event(kb, 4, u32(5) .. u32(1) .. u32(0) .. u32(0) .. u32(0))
 	key(38, true)
 	e = pick(win:poll(-1), "key")
-	eq(e.key, "a") eq(e.text, "A") eq(e.shift, true)
+	eq(e.key_name, "a") eq(e.text, "A") eq(e.is_shift_pressed, true)
 	key(9, true)
 	e = pick(win:poll(-1), "key")
-	eq(e.key, "escape") eq(e.text, nil)
+	eq(e.key_name, "escape") eq(e.text, nil)
 end
 
 -- As a tool that types makes a keyboard for each key, and as a program sees it that was busy meanwhile.
@@ -397,7 +397,7 @@ function T.a_keyboard_that_comes_and_goes_in_one_go()
 	local function leave() comp:event(kb, 2, u32(5) .. u32(surface)) comp:event(seat, 0, u32(0)) end
 	local function keys()
 		local all = {}
-		for _, e in ipairs(win:poll(0)) do if e.discriminator == "key" then all[#all + 1] = e.key end end
+		for _, e in ipairs(win:poll(0)) do if e.discriminator == "key" then all[#all + 1] = e.key_name end end
 		return table.concat(all, " ")
 	end
 	press(38, true) press(38, false) press(9, true) press(9, false) leave()
@@ -420,7 +420,7 @@ function T.dead_keys_compose_without_a_compose_table()
 	local _, win, key = with_keyboard()
 	key(48, true) key(48, false) key(38, true)
 	local e = pick(win:poll(-1), "key")
-	eq(e.text, "á") eq(e.key, "a")
+	eq(e.text, "á") eq(e.key_name, "a")
 end
 
 function T.a_key_has_its_place()
@@ -456,7 +456,7 @@ function T.a_held_key_repeats()
 	key(38, true)
 	win:poll(-1)
 	local e = pick(win:poll(-1), "key")
-	eq(e["repeat"], true) eq(e.text, "a") eq(e.time_ms, 600)
+	eq(e.is_repeat, true) eq(e.text, "a") eq(e.time_ms, 600)
 	assert(comp.now >= 600 and comp.now < 602, "after the delay: " .. comp.now)
 	win:poll(-1)
 	assert(comp.now >= 640 and comp.now < 642, "then at the rate: " .. comp.now)
@@ -464,6 +464,45 @@ function T.a_held_key_repeats()
 	local after = win:poll(5000)
 	eq(#after, 1, "events after the release")
 	eq(after[1].discriminator, "key_up")
+end
+
+-- As on GNOME. Returns the compositor, the window and the id of the wl_output.
+local function open_pinned_by_tag()
+	local comp = compositor.new({ globals = { xdg_toplevel_tag_manager_v1 = 1, wl_output = 4, wl_seat = 8 } })
+	local win = comp:open({ can_read_toplevel_tags = function() return true end, window_role = { discriminator = "pinned", level = "above windows",
+		edges = { top = true, right = false, bottom = false, left = false }, width = 70, height = 30,
+		reserved_space_mode = { discriminator = "ignores" }, screen = "DP-1", keyboard_focus_mode = "never" } })
+	eq(win.is_waiting_for_screen, true)
+	eq(comp:find("xdg_wm_base", 2), nil, "no toplevel without the screen")
+	local output = comp:id("wl_output")
+	comp:event(output, 4, wire.string("DP-1")) comp:event(output, 2)
+	win:poll(0)
+	eq(win.is_waiting_for_screen, false)
+	return comp, win, output
+end
+
+function T.a_tag_pins_a_window_before_it_is_shown()
+	local comp = open_pinned_by_tag()
+	local tag = assert(comp:find("xdg_toplevel_tag_manager_v1", 1), "set_toplevel_tag")
+	eq(wire.read_u32(tag.payload, 0), comp:id("xdg_toplevel"))
+	assert(wire.read_string(tag.payload, 4):find('"width":70,"height":30', 1, true), "its size")
+	local tagged_at, committed_at
+	for i, r in ipairs(comp.requests) do
+		if r == tag then tagged_at = i elseif r.interface == "wl_surface" and r.opcode == 6 then committed_at = committed_at or i end
+	end
+	assert(tagged_at < committed_at, "the tag is there at the first commit")
+end
+
+function T.a_window_without_its_screen_opens_no_popup()
+	local comp, win = open_pinned_by_tag()
+	draw(win)
+	for _, global in ipairs(comp.globals) do if global.interface == "wl_output" then comp:remove_global(global.name) end end
+	win:poll(0)
+	eq(win.is_waiting_for_screen, true)
+	local popup, why = win:open_popup({ anchor_rect = { x = 1, y = 1, width = 5, height = 5 }, device_width = 20, device_height = 20, anchor = "bottom",
+		gravity = "bottom" })
+	eq(popup, nil) assert(why)
+	eq(comp:find("xdg_surface", 2), nil, "no get_popup for a parent that is gone")
 end
 
 function T.the_connection_ending_closes_the_window()

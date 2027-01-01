@@ -22,7 +22,7 @@ end
 local function given(all)
 	local types, over = {}, { count = 0 }
 	for mime in pairs(all) do types[mime] = true end
-	local from = { types = types, read = function(mime, fn) fn(all[mime]) end, accept_type = function() end, finish_reading = function() over.count = over.count + 1 end }
+	local from = { media_types = types, read = function(mime, fn) fn(all[mime]) end, set_accepted_type = function() end, finish_reading = function() over.count = over.count + 1 end }
 	--: is(from, selections.DataOffer)
 	return from, over
 end
@@ -86,7 +86,7 @@ function T.what_others_ask_for_is_made_once_and_only_then()
 			done("/x/a b.gif")
 		end })
 	eq(made, 0)
-	for _, mime in ipairs(offered.types) do offered.provide_data(mime, function(bytes) got[mime] = bytes end) end
+	for _, mime in ipairs(offered.media_types) do offered.provide_data(mime, function(bytes) got[mime] = bytes end) end
 	eq(made, 1)
 	eq(got["text/uri-list"], "file:///x/a%20b.gif\r\n") eq(got["x-special/gnome-copied-files"], "copy\nfile:///x/a%20b.gif")
 	eq(got["image/gif"], "bytes of /x/a b.gif") eq(got["image/png"], "P")

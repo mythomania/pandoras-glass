@@ -34,13 +34,13 @@ local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local databases = require("linux.databases")
-local dbus = require("input.dbus")
+local dbus = require("dbus.polled_connection")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
 local folders = require("folders.disk_folder")
 local watching = require("linux.watcher")
 local dbus_service = require("dbus.service")
-local dbus_value = require("input.dbus_value")
+local dbus_value = require("dbus.variant_values")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
@@ -51,7 +51,7 @@ local glyphs = require("text.glyphs")
 local http = require("net.http")
 local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
-local input_method = require("input.input_method")
+local input_method = require("input.dbus_input_method")
 local keyboard = require("input.keyboard")
 local languages = require("writing.languages")
 local libc = require("c.libc")
@@ -82,7 +82,7 @@ local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.time_zones")
 local desktop_shade = require("ui.desktop_color_scheme")
-local portal_keys = require("keys.portal_keys")
+local portal_global_shortcuts = require("keys.portal_global_shortcuts")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
@@ -187,12 +187,12 @@ return function(opts)
 
 	local function read_file(p) return (file.read_file(p)) end
 
-	local bus = dbus({ connect = function(place, abstract) return socket.connect(place, abstract) end, watch = function(fd, handler) socket.watch(fd, handler) end,
-		uid = process.uid(), now_ms = process.now_ms, memory = memory })
+	local bus = dbus({ connect_socket = function(place, abstract) return socket.connect(place, abstract) end, watch_descriptor = function(fd, handler) socket.watch(fd, handler) end,
+		user_id = process.uid(), now_ms = process.now_ms, memory = memory })
 	local function connect_bus(address)
 		--: is(address, Optional(String))
-		--: returns(Optional(dbus.Conn))
-		return address and (bus.connect(address, BUS_MS))
+		--: returns(Optional(dbus.PolledConnection))
+		return address and (bus.open_connection(address, BUS_MS))
 	end
 	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
 
@@ -214,11 +214,11 @@ return function(opts)
 		local session = not address and session_bus()
 		if session then
 			local answered = false
-			session:call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
-				--: is(reply, dbus.Reply)
-				answered, address = true, reply.ok and dbus_value.as_text(reply.body[1]) or nil
+			session:call_method("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
+				--: is(reply, dbus.IncomingReply)
+				answered, address = true, reply.is_success and dbus_value.as_text(reply.body[1]) or nil
 			end)
-			session:pump_until(function() return answered end, BUS_MS)
+			session:dispatch_until(function() return answered end, BUS_MS)
 			session:close()
 		end
 		return connect_bus(address)
@@ -295,11 +295,11 @@ return function(opts)
 		local bus, is_there, is_answered = session_bus(), false, false
 		if not bus then return false end
 		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
-		bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
-			--: is(reply, dbus.Reply)
-			is_answered, is_there = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		bus:call_method("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
+			--: is(reply, dbus.IncomingReply)
+			is_answered, is_there = true, reply.is_success and dbus_value.as_flag(reply.body[1]) == true
 		end)
-		bus:pump_until(function() return is_answered end, BUS_MS)
+		bus:dispatch_until(function() return is_answered end, BUS_MS)
 		bus:close()
 		return is_there
 	end
@@ -311,7 +311,7 @@ return function(opts)
 	local function attaches()
 		--: returns(Boolean)
 		local other = desktops.other()
-		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.popups_over_windows
+		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.has_popups_above_all_windows
 	end
 
 	local function problem_with_window(where)
@@ -319,7 +319,7 @@ return function(opts)
 		--: returns(Optional(String))
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
+		return window.find_role_error(connection, descriptor.close, pins_by_tags, where)
 	end
 
 	-- Its process starts with the first window.
@@ -351,10 +351,10 @@ return function(opts)
 		if not connection then return nil, err end
 		local conn = connections_to(connection, descriptor.close)
 		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
-		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		if connection.fd then socket.watch(connection.fd, function() conn:dispatch_while_kept_open() end) end
 		for i = #connected, 1, -1 do
 			local one = connected[i]
-			if one and one.dead then table.remove(connected, i) end
+			if one and one.disconnect_reason then table.remove(connected, i) end
 		end
 		connected[#connected + 1] = conn
 		return conn
@@ -364,7 +364,7 @@ return function(opts)
 		local is_so = false
 		for i = #connected, 1, -1 do
 			local conn = connected[i]
-			if conn and conn.dead then table.remove(connected, i) elseif conn and conn.lends and conn.should_stay_connected then is_so = true end
+			if conn and conn.disconnect_reason then table.remove(connected, i) elseif conn and conn.owns_clipboard and conn.should_stay_connected then is_so = true end
 		end
 		return is_so
 	end
@@ -372,27 +372,28 @@ return function(opts)
 		--: is(conn, connections_to.Connection); is(again, Boolean)
 		--: is(o, windows.WindowOptions)
 		--: is(where, Optional(places.WindowRole))
-		conn:await()
-		local compose = compose_files({ locale = locale, read_file = read_file,
-			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
-			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, copy = opts.root .. "/data/x11-locale" })
-		return window.open({
-			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
-			glyphs = images_of_glyphs, card = card_of_all(),
+		conn:wait_until_ready()
+		local compose_options = { locale_name = locale, read_file = read_file,
+			get_environment_variable = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
+			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_locale_folder = opts.root .. "/data/x11-locale" }
+		--: is(compose_options, compose_files.ComposeFileOptions)
+		return window.open_window({
+			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop_adapter = desktops.other(), can_attach_popups = attaches, can_read_toplevel_tags = pins_by_tags, connection = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyph_images = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
-				return keyboard.from_text(text, function()
-					local t, why = compose.load()
+				return keyboard.keyboard_from_keymap_text(text, function()
+					local t, why = compose_files.load_compose_table(compose_options)
 					if not t then log("no Compose sequences: " .. tostring(why)) end
 					return t
 				end)
 			end,
-			cursor_image = cursor_theme.new(
+			load_cursor_image = cursor_theme.create_cursor_loader(
 				variables("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
-			input_method = function(callbacks)
-				return input_method.new({
-					program = opts.app_id, now_ms = process.now_ms,
-					session_bus = session_bus,
-					ibus = function()
+			create_input_method = function(callbacks)
+				return input_method.create_client({
+					program_name = opts.app_id, now_ms = process.now_ms,
+					connect_session_bus = session_bus,
+					connect_ibus = function()
 						local vars = variables("IBUS_ADDRESS IBUS_ADDRESS_FILE WAYLAND_DISPLAY XDG_CONFIG_HOME HOME")
 						return connect_bus(ibus_address(vars, file.read_file, process.alive))
 					end,
@@ -549,16 +550,16 @@ return function(opts)
 		end,
 		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
 		create_terminal_process_starter = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
-		connect_global_shortcuts = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		connect_global_shortcuts = function() return portal_global_shortcuts({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		capture_all_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 			local conn, why = start_connection()
 			if not conn then return told(nil, why) end
-			require("wayland.screen_pictures").capture_screens({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+			require("wayland.screen_pictures").capture_screens({ connection = conn, create_shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
 		end,
 		is_serving_clipboard = is_lending,
 		create_screen_capturer = function()
-			return require("wayland.screen_pictures").capturing(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
+			return require("wayland.screen_pictures").create_screen_capturer(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))

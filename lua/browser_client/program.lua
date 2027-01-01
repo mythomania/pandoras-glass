@@ -518,7 +518,7 @@ return function(browser, parts)
 		local folder_at = to and to.versioned_address
 		local does = drops.verb(given, to)
 		local beside = from and thing.split_entry_address(from.resource.address)
-		if given.types[handed.OWN] then
+		if given.media_types[handed.OWN] then
 			given.read(handed.OWN, function(own) if own then pasted.insert_transferred_items(own, folder_at, from, nil, does) end end)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Image " .. stamp())) then
 			selections.read_text(given, function(content)
@@ -717,7 +717,7 @@ return function(browser, parts)
 			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, find_accepted_media_type = function(given)
 			if not first.can_arrange then return nil end
-			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.types)
+			return given.media_types[handed.OWN] and handed.OWN or given.media_types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.media_types)
 		end, on_window_closed = ended, quit = function() end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end } --: is_whole(program, thing_windows.Program)
 	for_inside = program
 

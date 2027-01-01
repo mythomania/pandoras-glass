@@ -1070,8 +1070,8 @@ local function create_selection_data_source(self, is_cut)
 	local types = { clipboard_cells.OWN, "text/html" }
 	--: is(types, List(String))
 	local text = data_exchange.create_text_source("")
-	for _, text_type in ipairs(text.types) do types[#types + 1] = text_type end
-	return { types = types, types_to_store = { clipboard_cells.OWN, text.types[1] or "" }, on_offer_ended = id and function()
+	for _, text_type in ipairs(text.media_types) do types[#types + 1] = text_type end
+	return { media_types = types, media_types_to_store = { clipboard_cells.OWN, text.media_types[1] or "" }, on_offer_ended = id and function()
 		grid:end_cut(id)
 		local current_cut = last_cut
 		if current_cut and current_cut.id == id then last_cut = nil end
@@ -1104,7 +1104,7 @@ function GridView:paste_data(data_offer)
 		--: returns()
 		data_exchange.read_text(data_offer, function(text) if text then grid:paste(text) end end)
 	end
-	if data_offer.types[clipboard_cells.OWN] then
+	if data_offer.media_types[clipboard_cells.OWN] then
 		return data_offer.read(clipboard_cells.OWN, function(text)
 			local rows, id = nil, nil --: is(rows, Optional(List(List(tables.Value)))); is(id, Optional(String))
 			if text then rows, id = clipboard_cells.read(text) end
@@ -1113,7 +1113,7 @@ function GridView:paste_data(data_offer)
 			elseif rows then grid:paste_values(rows, nil) else as_text() end
 		end)
 	end
-	if not data_offer.types["text/html"] then return as_text() end
+	if not data_offer.media_types["text/html"] then return as_text() end
 	data_offer.read("text/html", function(text)
 		local cells = text and html_cells.read(text)
 		if cells then grid:paste_values(cells.rows, cells.is_typed_input) else as_text() end

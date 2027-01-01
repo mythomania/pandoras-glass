@@ -1,69 +1,69 @@
--- The tray of Windows: an icon in the notification area (data/c/win/source/tray.c). Windows has a place for one icon with a menu for each program here, so there is one at a time.
---
---   notification_icon(c, memory, turns, now_ms) -> tray.DesktopTray; as windows.system has them
--- Windows keeps an icon under those that aren't always seen until the person drags it out. A press has no token: whoever is pressed may come to the front.
+-- Implements tray.tray with the notification area of Windows (data/c/win/source/tray.c, which supports one icon per program). Until the
+-- user drags the icon out, Windows only shows it in the overflow area. Presses have no activation token, because Windows lets the program
+-- of a pressed icon activate its windows.
 local memories = require("bind.memory")
 local tray = require("tray.tray")
-local turns_of = require("windows.event_loop")
+local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
--- Windows scales what isn't the size of small icons at the density of the taskbar's screen: down from this one, which is that of 200 %.
-local SIDE = 32
+-- The size of small icons at a scale of 200 %. Windows scales it down if the monitor of the taskbar has a smaller scale.
+local PREFERRED_SIDE_PX = 32
 
-return function(c, memory, turns, now_ms)
-	--: is(c, win.Library); is(memory, memories.Memory); is(turns, turns_of.M); is(now_ms, Function({}, { Number }))
+-- Only the icon that was shown last is visible.
+return function(c, memory, event_loop, now_ms)
+	--: is(c, win.Library); is(memory, memories.Memory); is(event_loop, event_loops.WindowsEventLoop); is(now_ms, Function({}, { Number }))
 	--: returns(tray.DesktopTray)
-	local own = { show_icon = function(what)
-		local is_over, came = false, c.WIN_TRAY_NOTHING
-		-- The ids of the menu that is open, or was last; a line between two items has none.
-		local shown = {} --: is(shown, Map(Number, String))
-		local function draw()
+	local desktop_tray = { show_icon = function(icon_to_show)
+		local is_removed, tray_event = false, c.WIN_TRAY_NOTHING
+		-- For the menu that was opened last. Separators have a position, but no id.
+		local item_id_by_position = {} --: is(item_id_by_position, Map(Number, String))
+		local function show_icon_image()
 			--: returns()
-			local best = nil --: is(best, Optional(tray.TrayPicture))
-			for _, one in ipairs(what.icon_pictures) do if one.picture_side == SIDE or not best then best = one end end
-			if not best then return end
-			local size = best.picture_side
-			local bytes = memory.Bytes(size * size * 4)
-			for i, pixel in ipairs(best.unmultiplied_argb_pixels) do
-				local at = (i - 1) * 4
-				bytes:set(at, pixel % 256)
-				bytes:set(at + 1, math.floor(pixel / 256) % 256)
-				bytes:set(at + 2, math.floor(pixel / 65536) % 256)
-				bytes:set(at + 3, math.floor(pixel / 2 ^ 24) % 256)
+			local best_picture = nil --: is(best_picture, Optional(tray.TrayPicture))
+			for _, icon_picture in ipairs(icon_to_show.icon_pictures) do if icon_picture.picture_side == PREFERRED_SIDE_PX or not best_picture then best_picture = icon_picture end end
+			if not best_picture then return end
+			local side_px = best_picture.picture_side
+			local bgra_pixels = memory.Bytes(side_px * side_px * 4)
+			for pixel_index, argb_pixel in ipairs(best_picture.unmultiplied_argb_pixels) do
+				local offset = (pixel_index - 1) * 4
+				bgra_pixels:set(offset, argb_pixel % 256)
+				bgra_pixels:set(offset + 1, math.floor(argb_pixel / 256) % 256)
+				bgra_pixels:set(offset + 2, math.floor(argb_pixel / 65536) % 256)
+				bgra_pixels:set(offset + 3, math.floor(argb_pixel / 2 ^ 24) % 256)
 			end
-			-- Without a taskbar it's added once there is one; nothing else can be done about a failure.
-			c.win_tray_show(memory.view(bytes:text(0, size * size * 4)), size, what.icon_title)
+			-- Ignore failures: without a taskbar, win.dll adds the icon as soon as there is one.
+			c.win_tray_show(memory.view(bgra_pixels:text(0, side_px * side_px * 4)), side_px, icon_to_show.icon_title)
 		end
 		local function open_menu()
 			--: returns()
-			local parts, number = {}, 0 --: is(parts, List(String))
-			shown = {}
-			for _, item in ipairs(what.menu_items()) do
-				if item.begins_group then parts[#parts + 1], number = "\n", number + 1 end
-				shown[number] = item.item_id
-				parts[#parts + 1], number = item.item_label:gsub("\n", " ") .. "\n", number + 1
+			local parts, item_position = {}, 0 --: is(parts, List(String))
+			item_id_by_position = {}
+			for _, item in ipairs(icon_to_show.menu_items()) do
+				if item.begins_group then parts[#parts + 1], item_position = "\n", item_position + 1 end
+				item_id_by_position[item_position] = item.item_id
+				parts[#parts + 1], item_position = item.item_label:gsub("\n", " ") .. "\n", item_position + 1
 			end
 			c.win_tray_menu(table.concat(parts))
 		end
-		turns.wake(draw, now_ms())
-		local stop = turns.watch(function()
-			if came == c.WIN_TRAY_NOTHING then came = c.win_tray_next() end
-			return came ~= c.WIN_TRAY_NOTHING
+		event_loop.schedule(show_icon_image, now_ms())
+		local stop_watching = event_loop.watch(function()
+			if tray_event == c.WIN_TRAY_NOTHING then tray_event = c.win_tray_next() end
+			return tray_event ~= c.WIN_TRAY_NOTHING
 		end, function()
-			local now = came
-			came = c.WIN_TRAY_NOTHING
-			if now == c.WIN_TRAY_PRESSED then return what.icon_pressed(nil) end
-			if now == c.WIN_TRAY_MENU then return open_menu() end
-			local id = shown[now - c.WIN_TRAY_CHOSEN]
-			if id then what.item_chosen(id, nil) end
+			local received_event = tray_event
+			tray_event = c.WIN_TRAY_NOTHING
+			if received_event == c.WIN_TRAY_PRESSED then return icon_to_show.icon_pressed(nil) end
+			if received_event == c.WIN_TRAY_MENU then return open_menu() end
+			local item_id = item_id_by_position[received_event - c.WIN_TRAY_CHOSEN]
+			if item_id then icon_to_show.item_chosen(item_id, nil) end
 		end)
 		return { items_changed = function() end, remove_icon = function()
-			if is_over then return end
-			is_over = true
-			stop()
-			turns.wake(draw, nil)
+			if is_removed then return end
+			is_removed = true
+			stop_watching()
+			event_loop.schedule(show_icon_image, nil)
 			c.win_tray_remove()
 		end }
-	end } --: is(own, tray.DesktopTray)
-	return own
+	end } --: is(desktop_tray, tray.DesktopTray)
+	return desktop_tray
 end

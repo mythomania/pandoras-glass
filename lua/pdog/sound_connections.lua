@@ -170,12 +170,12 @@ end
 
 -- The title of the window that a thing's sound belongs to: of its process, or the only one of its application.
 local function window_of(thing, windows)
-	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	--: is(thing, Thing); is(windows, List(other_windows.WindowIdentity))
 	--: returns(Optional(String))
 	local id, file, only, count = (thing.application_id or ""):lower(), (thing.program_file or ""):lower(), nil, 0 --: is(only, Optional(String))
 	for _, one in ipairs(windows) do
 		if one.title ~= "" then
-			if thing.process_number and one.process_number == thing.process_number then return one.title end
+			if thing.process_number and one.process_id == thing.process_number then return one.title end
 			local theirs = (one.application_id or ""):lower()
 			if theirs ~= "" and (theirs == id or theirs == file) then only, count = one.title, count + 1 end
 		end
@@ -184,7 +184,7 @@ local function window_of(thing, windows)
 end
 
 function M.get_title_and_subtitle(thing, windows)
-	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	--: is(thing, Thing); is(windows, List(other_windows.WindowIdentity))
 	--: returns(String, Optional(String))
 	local name, about = thing.name, said(thing)
 	if thing.kind == "monitor" then return name, "Monitor" end
@@ -371,7 +371,7 @@ local function is_above(a, b, row_a, row_b)
 end
 
 local function tile_of(one, column, wide, windows)
-	--: is(one, Thing); is(column, Number); is(wide, Number); is(windows, List(other_windows.Window))
+	--: is(one, Thing); is(column, Number); is(wide, Number); is(windows, List(other_windows.WindowIdentity))
 	--: returns(Tile)
 	local title, small = M.get_title_and_subtitle(one, windows)
 	local tile = { key = one.key, thing = one, members = { one.key }, gives_key = one.gives and one.key or nil, takes_key = not one.gives and one.key or nil, column = column, title = title, small = small, group = nil, x = 0, y = 0, w = wide, h = M.HIGH } --: is(tile, Tile)
@@ -379,7 +379,7 @@ local function tile_of(one, column, wide, windows)
 end
 
 function M.layout_graph(shown, before, windows)
-	--: is(shown, Shown); is(before, Map(String, Number)); is(windows, List(other_windows.Window))
+	--: is(shown, Shown); is(before, Map(String, Number)); is(windows, List(other_windows.WindowIdentity))
 	--: returns(Laid)
 	local laid = { tiles = {}, by_key = {}, of_thing = {}, lines = {}, line_by_key = {}, groups = {}, w = 2 * M.EDGE + 2 * M.WIDE + M.BETWEEN, h = 0 } --: is(laid, Laid)
 	local things = {} --: is(things, Map(String, Thing))

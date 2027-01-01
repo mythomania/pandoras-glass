@@ -3,7 +3,7 @@
 --
 --   tabs.new(options) -> Tabs
 --     open(at, name, state, into, told, wanted, spot): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why). spot: where a window of its own should be
---     stands(): window.desktop_window_positions' Stands, or nil: for where the pointer is when a tab is dropped on nothing
+--     stands(): window.desktop_window_positions' DesktopWindowService, or nil: for where the pointer is when a tab is dropped on nothing
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing, as_place): what the settings say about where it opens from another window; as_place: if it turns out to be gone through like a folder
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
@@ -211,7 +211,7 @@ function M.new(o)
 			if not x then return told(nil) end
 			desktop.read_desktop_snapshot(function(standing)
 				for _, screen in ipairs(standing and standing.screens or {}) do
-					if x >= screen.x and y >= screen.y and x < screen.x + screen.w and y < screen.y + screen.h then return told({ monitor_connector_name = screen.name, x = x - screen.x, y = y - screen.y }) end
+					if x >= screen.x and y >= screen.y and x < screen.x + screen.width and y < screen.y + screen.height then return told({ monitor_connector_name = screen.name, x = x - screen.x, y = y - screen.y }) end
 				end
 				told(nil)
 			end)
@@ -250,10 +250,10 @@ function M.new(o)
 		--: returns()
 		local shown = own
 		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
-		shown.drag_tab({ types = { TAB }, provide_data = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(is_taken)
+		shown.drag_tab({ media_types = { TAB }, provide_data = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(reason)
 			-- Dropped where nothing takes a tab: it becomes a window, at the pointer if the desktop tells where that is.
-			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
-		end, allows_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
+			if reason ~= "accepted" and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
+		end, allows_move = nil --[=[ it's no file ]=], media_types_to_store = nil --[=[ never on the clipboard ]=] })
 	end
 	-- steps: of the place that it's opened from (pdog.neighbor_navigation). view: as thing_window's Wanted has it.
 	local function open_in(at, name, own, steps, view)
@@ -290,14 +290,14 @@ function M.new(o)
 			out[i] = { label = one.resource.name, is_active = one.is_shown_tab(), is_unsaved = one.is_unsaved(), activate = function() show(one) end, close = one.close, drag = function() drag(one) end }
 		end
 		return out
-	end, takes = function(given) return given.types[TAB] and TAB or o.find_accepted_media_type(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
+	end, takes = function(given) return given.media_types[TAB] and TAB or o.find_accepted_media_type(given) end, joins = function(given) return given.media_types[TAB] == true end, carries = function(own, offered)
 		local types = { TAB } --: is(types, List(String))
-		for _, one in ipairs(offered.types) do types[#types + 1] = one end
-		return { types = types, provide_data = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.provide_data(type_, give) end end, on_offer_ended = offered.on_offer_ended, allows_move = offered.allows_move, types_to_store = offered.types_to_store }
+		for _, one in ipairs(offered.media_types) do types[#types + 1] = one end
+		return { media_types = types, provide_data = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.provide_data(type_, give) end end, on_offer_ended = offered.on_offer_ended, allows_move = offered.allows_move, media_types_to_store = offered.media_types_to_store }
 	end, let_go = function(own, offered)
 		find_pointer(function(spot) offered.provide_data(handed.OWN, function(text) if text then o.open_dragged_items_in_new_windows(text, own, spot) end end) end)
 	end, take = function(given, onto, index)
-		if not given.types[TAB] then return o.open_dropped_files_as_tabs(given, onto) end
+		if not given.media_types[TAB] then return o.open_dropped_files_as_tabs(given, onto) end
 		given.read(TAB, function(text)
 			local own = text and o.find_window_by_id(id_in(text))
 			-- A window's thing that was dragged from something that is no window of its own (a preview beside a folder) is opened as a file.

@@ -203,7 +203,7 @@ function M.new(o)
 			end)
 		end
 		local things = o.things
-		if not things or not given.types[handed.OWN] then return take_rest({}) end
+		if not things or not given.media_types[handed.OWN] then return take_rest({}) end
 		given.read(handed.OWN, function(text)
 			local _, addresses = handed.read(text or "")
 			local loose, has_files, out = {}, false, {} --: is(loose, List(String)); is(out, List(clipboards.PastedItem))

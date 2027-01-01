@@ -105,7 +105,7 @@ function M.new(browser, bridge, shared)
 		local before = copied
 		copied = offered
 		local ended = before and before.on_offer_ended
-		if ended then ended(false, false) end
+		if ended then ended("replaced") end
 	end
 	document.listen.copy(function() set_copied(nil) end)
 	document.listen.cut(function() set_copied(nil) end)
@@ -520,7 +520,7 @@ function M.new(browser, bridge, shared)
 			local row = browser.Element.of(e.target)
 			local link = row and browser.HTMLAnchorElement.of(row.querySelector("a[href]"))
 			if link then data.setData("text/uri-list", link.href) end
-			for _, mime in ipairs(offered.types) do
+			for _, mime in ipairs(offered.media_types) do
 				if mime:find("/x-", 1, true) or mime == offering.DOWNLOAD then offered.provide_data(mime, function(text) if text then data.setData(mime, text) end end) end
 			end
 		end, { signal = signal })
@@ -529,7 +529,7 @@ function M.new(browser, bridge, shared)
 			if not data then return end
 			local given = transfer.given_of(browser, data, e)
 			-- Over what isn't a folder; otherwise takes() says it.
-			data.dropEffect = given.types[transfer.FILES] and "copy" or "move"
+			data.dropEffect = given.media_types[transfer.FILES] and "copy" or "move"
 			if not passing.find_accepted_media_type(given, true) then return end
 			e.preventDefault()
 			passing.on_drag_over_changed(true)
@@ -603,7 +603,7 @@ function M.new(browser, bridge, shared)
 		end, size = function()
 			if docked then return root.clientWidth, root.clientHeight end
 			local one = desk.stands(id)
-			return one and one.w or 0, one and one.h or 0
+			return one and one.width or 0, one and one.height or 0
 		end,
 			-- The person says how large windows are here, and not what is in them.
 			move_and_resize = function(_, cannot) cannot() end,

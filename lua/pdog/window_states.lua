@@ -10,7 +10,7 @@
 --     look(): windows may be elsewhere now. move(): one may be moving, so it looks again and again until they have been still for STILL_MS
 --   State: names: the states it's in, as pdog.settings_schema names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
 --
--- Nothing looks while nothing happens: a look follows what the desktop tells (Stands' `changed`), and what the program's own windows hear.
+-- Nothing looks while nothing happens: a look follows what the desktop tells (DesktopWindowService's `subscribe_to_window_changes`), and what the program's own windows hear.
 local changes = require("object_store.change_tracking")
 local faded = require("ui.window_fade")
 local stands = require("window.desktop_window_positions")
@@ -69,21 +69,21 @@ function M.new(o)
 		local windows, places, overs, holes = standing and standing.windows or {}, {}, {}, {}
 		--: is(places, List(String)); is(overs, Set(String)); is(holes, Map(String, List(Hole)))
 		for i, win in ipairs(windows) do
-			places[i] = ("%g %g %g %g"):format(win.x, win.y, win.w, win.h)
+			places[i] = ("%g %g %g %g"):format(win.x, win.y, win.width, win.height)
 			local tag = win.tag
 			local member = tag and members[tag]
 			if tag and member then
 				local cover = nil --: is(cover, Optional(Cover))
 				for j = 1, i - 1 do
 					local under = windows[j]
-					if under and win.x < under.x + under.w and under.x < win.x + win.w and win.y < under.y + under.h and under.y < win.y + win.h then
+					if under and win.x < under.x + under.width and under.x < win.x + win.width and win.y < under.y + under.height and under.y < win.y + win.height then
 						overs[tag] = true
 						local below = under.tag
 						if below and members[below] then
 							cover = cover or member.covers()
 							for _, rect in ipairs(cover.fade > 0 and cover.rects or {}) do
 								local x0, y0 = max(win.x + max(0, rect.x), under.x), max(win.y + max(0, rect.y), under.y)
-								local x1, y1 = min(win.x + min(win.w, rect.x + rect.w), under.x + under.w), min(win.y + min(win.h, rect.y + rect.h), under.y + under.h)
+								local x1, y1 = min(win.x + min(win.width, rect.x + rect.w), under.x + under.width), min(win.y + min(win.height, rect.y + rect.h), under.y + under.height)
 								local list = holes[below] or {}
 								local hole = { x = x0 - under.x, y = y0 - under.y, width = x1 - x0, height = y1 - y0, fade_amount = cover.fade } --: is(hole, Hole)
 								if x0 < x1 and y0 < y1 then list[#list + 1] = hole end

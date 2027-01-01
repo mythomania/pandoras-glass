@@ -16,7 +16,7 @@ lua/agent_sessions/waiting_notifications.lua: Options Shown
 lua/agent_sessions/writers.lua: Writer
 lua/library_process/libraries.lua: May Trouble Done Heard Changed
 lua/library_process/typelib.lua: Type Parameter Function_ Field Property Entry
-lua/library_process/protocol.lua: Items Fields Thing File Value Message
+lua/library_process/protocol.lua: Fields Thing File Value Message
 lua/applications/desktop_entries.lua: Start Place Options
 lua/applications/icon_files.lua: Options Names
 lua/applications/on_linux.lua: Options
@@ -31,7 +31,7 @@ lua/bind/core.lua: Link Layout Memory Running Shown Region File Callable Value R
 lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
-lua/bind/expressions.lua: Value Cursor Type Param Field Record Types
+lua/bind/expressions.lua: Value Cursor Type Param Field Record
 lua/bind/fields.lua: Index Level Only Said Condition Within Field About Found
 lua/bind/handle_ids.lua: Owner Kind Kept
 lua/bind/binding_cache.lua: Entry Span Asking
@@ -49,7 +49,7 @@ lua/boards/canvas.lua: Read
 lua/boards/window_renderer.lua: Kept Drawn
 lua/boards/excalidraw.lua: Element Words Read
 lua/boards/json_items.lua: Fields Wanted
-lua/boards/json_places.lua: Place Changes Pending
+lua/boards/json_places.lua: Place Changes
 lua/boards/item_renderer.lua: Box Words Part Colors Sources Block
 lua/boards/selection_tool.lua: Options Plan Handle
 lua/bookmarks/firefox.lua: Folder
@@ -119,7 +119,7 @@ lua/dbus/messages.lua: Message
 lua/dbus/call_errors.lua: Problem
 lua/dbus/service.lua: Rule Ask Service Name Limits
 lua/dbus/signature_types.lua: Type
-lua/dbus/variant_values.lua: NumberValue TextValue Variant Value
+lua/dbus/variant_values.lua: NumberValue TextValue Value
 lua/dbus/xml.lua: Element
 lua/declarative_configuration/ansible.lua: Options Found
 lua/declarative_configuration/nixos.lua: Options
@@ -204,7 +204,7 @@ lua/pdog/link_targets.lua: Offer
 lua/pdog/list_neighbors.lua: Options
 lua/pdog/list_view.lua: Options Feed Said Has Order Shown
 lua/pdog/folder_snapshot.lua: Glance Known Listed
-lua/pdog/local_folder_snapshot.lua: Disk Options Here
+lua/pdog/local_folder_snapshot.lua: Disk Options
 lua/pdog/sound_stream_list.lua: Options Known
 lua/pdog/listing_source.lua: Options Fitting
 lua/pdog/appearance.lua: Options
@@ -356,7 +356,7 @@ lua/pdog/window_states.lua: Rect Member State Options
 lua/pdog/display_text.lua: Options Words
 lua/pdog/edited_texts.lua: Entry Live Options
 lua/executable_files/elf.lua: Section Found
-lua/executable_files/pe.lua: Pair Version Section Found Element Mapped Entry
+lua/executable_files/pe.lua: Pair Version Section Found Element Entry
 lua/executable_files/executable_metadata.lua: Options Found
 lua/executable_files/random_access_reader.lua: View
 lua/feeds/feed.lua: About Entry Feed
@@ -380,7 +380,7 @@ lua/files/formats/zip_parts.lua: Entry
 lua/files/gitignore.lua: Token Piece Rule Rules
 lua/files/container_formats.lua: Inside Format
 lua/files/file_categories.lua: Kind
-lua/files/link_resolution.lua: Place Files Watched
+lua/files/link_resolution.lua: Place Files
 lua/files/libarchive.lua: Entry Got Archive Start
 lua/files/trash_list.lua: Options Known
 lua/files/move_items.lua: Options
@@ -433,12 +433,12 @@ lua/browser_client/background_image.lua: Wanted Placed
 lua/browser_client/navigation.lua: How Options Going
 lua/browser_client/browser_appearance.lua: Options Look
 lua/browser_client/dom_update.lua: Origin Native Matcher
-lua/browser_client/menus.lua: Options Opened Way Hold Over
+lua/browser_client/menus.lua: Options Opened Way Hold
 lua/browser_client/opening_boards.lua: Options Embedded
 lua/browser_client/opening_fonts.lua: Options
 lua/browser_client/opening_models.lua: Options Card Frame Pictured
 lua/browser_client/opening_images.lua: Options
-lua/browser_client/javascript_modules.lua: Above Named Shared Shown Region Difference Color Parts
+lua/browser_client/javascript_modules.lua: Named Shared Shown Region Difference Color Parts
 lua/browser_client/remote_images.lua: Opened Found Shown Options Pictures
 lua/browser_client/planes.lua: Native Options At One Held Last Pinch
 lua/browser_client/playing.lua: From
@@ -448,7 +448,7 @@ lua/browser_client/program.lua: Open
 lua/browser_client/table_rows.lua: Line Place Group Ids Options
 lua/browser_client/search.lua: Found Options Search
 lua/browser_client/sheets.lua: Known Shared
-lua/browser_client/dom_renderer.lua: Written Native Options Showing Shown Described Row Left Pressed
+lua/browser_client/dom_renderer.lua: Written Native Options Showing Shown Described Row Left
 lua/browser_client/side_preview.lua: Options
 lua/browser_client/image_tiles.lua: Shown One
 lua/browser_client/event_stream_client.lua: Followed Waiting Told
@@ -456,17 +456,10 @@ lua/browser_client/data_transfer.lua: Listed Came
 lua/browser_client/unsaved_changes.lua: Kept Options Unsaved
 lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
-lua/input/compose.lua: Source Options Token Node Table Range
-lua/input/compose_files.lua: Options
-lua/input/dbus.lua: Options Reply Match Listener Call Message MethodReply
-lua/input/dbus_value.lua: Text Items Variant Value
-lua/input/input_method.lua: System Segment Preedit Update Rect Field Key Waiting Told Attribute
-lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
+lua/input/xkb_keymap.lua: Modifier
 lua/kernel/sysfs_documentation.lua: Fact
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
-lua/keys/global_shortcuts.lua: Pressed Heard Keys
 lua/language_models/anthropic.lua: Options
 lua/language_models/events.lua: Options Heard
 lua/language_models/model.lua: Text Picture Speaker Message Question Piece Model Models Answer
@@ -507,7 +500,7 @@ lua/linux/socket_files.lua: Options
 lua/linux/stdio_stream.lua: Options
 lua/linux/steam_plays.lua: Options Seen
 lua/linux/power_supplies.lua: Machine
-lua/linux/system.lua: Options Which
+lua/linux/system.lua: Options
 lua/linux/terminal_programs.lua: Options
 lua/linux/trash.lua: Options Place
 lua/linux/watcher.lua: Watch Options
@@ -623,7 +616,7 @@ lua/pdf/libraries.lua: Library Options Fetching Member
 lua/pdf/open_pdf.lua: Options Opening
 lua/pdf/pdf.lua: Font Target Letters Link Entry Document Opened Reader Options Question Started
 lua/pdf/view.lua: Screen Options Layer Wanted Spot Point Range Match Drawn
-lua/pdf/sandboxed_pdf_reader.lua: System Font Open Turned
+lua/pdf/sandboxed_pdf_reader.lua: System Font Open
 lua/people/mail_contacts.lua: Options
 lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
@@ -694,7 +687,7 @@ lua/software/nix.lua: Options
 lua/software/nixos_configuration.lua: Options Names Token Frame Binding
 lua/software/pacman.lua: Options
 lua/software/software_rows.lua: Row Changes Listing
-lua/software/software_source.lua: Package Update Source Disk
+lua/software/software_source.lua: Package Source Disk
 lua/audio_io/pulse_sound_output.lua: Options
 lua/audio_io/alsa_devices.lua: Options
 lua/audio_io/port_connections.lua: Port
@@ -740,7 +733,6 @@ lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
 lua/text/difference.lua: Region Range
 lua/text/edit.lua: Selection Edit Options
-lua/text/editor.lua: Preedit
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: Value Rule Options TextValue NumberValue FileAccess
 lua/text/fonts.lua: Options Fonts FileAccess
@@ -751,7 +743,7 @@ lua/text/source_edits.lua: Edit
 lua/text/system_fonts.lua: Options FileAccess
 lua/object_store/fragment_selectors.lua: Area
 lua/object_store/store.lua: Author Content Store
-lua/ui/atspi.lua: Property MethodReply
+lua/ui/atspi.lua: Property
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
@@ -771,47 +763,14 @@ lua/ui/text_commands.lua: Command
 lua/ui/toolbar.lua: Waveform
 lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
-lua/wayland/background_blur.lua: Options
-lua/wayland/buffers.lua: Connection Buffer
-lua/wayland/cursor.lua: Connection Options
-lua/wayland/cursor_theme.lua: Image
-lua/wayland/hyprland_ipc.lua: Options Away Found Shape Glance Own Layout
-lua/wayland/reconnecting_window.lua: System Named
-lua/wayland/layer.lua: Place Heard
-lua/wayland/other_windows.lua: Window
-lua/wayland/frame_renderer.lua: Done Pictures
-lua/wayland/window_positions.lua: Shown Seen
-lua/wayland/screen_pictures.lua: Options Offer Output
-lua/wayland/desktop_script_positions.lua: Options
-lua/wayland/data_exchange.lua: Connection Kind Selection Over
-lua/wayland/surface.lua: Output Shared
-lua/wayland/sway.lua: Options Above Beside Away Layout
-lua/wayland/text_input.lua: Connection Sent
-lua/wayland/touch.lua: Event Waiting
-lua/wayland/window.lua: System Queue Held Pending Size Here Target
+lua/wayland/data_exchange.lua: Selection
 lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
-lua/window/popup.lua: Rect Popup
+lua/window/popup.lua: Popup
 lua/window/window.lua: WindowOptions WindowRectCallback Window
-lua/windows/commands.lua: Options Seen Snapshot
-lua/windows/worker_process.lua: Options
-lua/windows/window_events.lua: Event Heard Screen Desk
-lua/windows/formats.lua: Turned Known
-lua/windows/sandboxed_process.lua: Options
-lua/windows/sandboxed_process_child.lua: Read System
 lua/windows/network.lua: Options
-lua/windows/native_window.lua: System
-lua/windows/data_exchange.lua: M Offer
-lua/windows/sound_lines.lua: Options
-lua/windows/standing.lua: System
-lua/windows/starting.lua: What Program
-lua/windows/system.lua: Which Options
-lua/windows/trash.lua: Options
-lua/windows/event_loop.lua: Watched M
-lua/windows/file_watcher.lua: Options
-lua/windows/window.lua: Queue
 lua/writing/languages.lua: Grammar Language
 lua/writing/sandboxed_tree_sitter.lua: System
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client

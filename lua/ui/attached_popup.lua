@@ -8,6 +8,7 @@ local text_fields = require("ui.text_field")
 local input_handlers = require("ui.input")
 local effect_interface = require("backdrop.effect_interface")
 local persistent_state = require("ui.persistent_state")
+local data_exchange = require("window.data_exchange")
 local popups = require("window.popup")
 local element_tree = require("ui.element_tree")
 local windows = require("window.window")
@@ -27,18 +28,18 @@ local PLACEMENT_TIMEOUT_MS = 300
 -- of constraint_adjustments.
 -- is_pointer_transparent, can_span_monitors: as in PopupPlacement of window.popup.
 --: AttachedPopupPlacement = {
---:   anchor_rect = popups.Rect, anchor = String, gravity = String, offset_x = Optional(Number), offset_y = Optional(Number),
---:   constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean),
+--:   anchor_rect = popups.DeviceRect, anchor = popups.PopupAlignment, gravity = popups.PopupAlignment, offset_x = Optional(Number), offset_y = Optional(Number),
+--:   constraint_adjustments = Optional(List(popups.ConstraintAdjustment)), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean),
 --: }
 -- Called for pointer events before the content receives them. Returns whether it handled the event. The arguments are "enter", "move",
 -- "leave", "press" or "release", the position relative to the top left corner of the window in logical pixels, and the event.
 --: PointerEventCallback = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
 -- get_backdrop_effects: returns the effects for what is behind the backgrounds of the popup. copy_text(selection, text): as in ui.window.
--- ui_state: that of the content. set_cursor: called when the shape of the pointer changes.
+-- ui_state: that of the content. set_cursor_shape: called when the shape of the pointer changes.
 --: AttachedPopupOptions = {
---:   get_backdrop_effects = Function({}, { List(effect_interface.Effect) }), copy_text = Function({ String, String }, {}), window = windows.Window,
+--:   get_backdrop_effects = Function({}, { List(effect_interface.Effect) }), copy_text = Function({ data_exchange.SelectionName, String }, {}), window = windows.Window,
 --:   user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), ui_state = persistent_state.UiState,
---:   create_content = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, set_cursor = Function({ String }, {}),
+--:   create_content = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, set_cursor_shape = Function({ windows.MouseCursorShape }, {}),
 --:   on_pointer_event = Optional(PointerEventCallback),
 --: }
 
@@ -51,9 +52,9 @@ AttachedPopup.__index = AttachedPopup
 -- Returns the adjustments of the placement and those for moving the popup along the edge. Without them, a popup without enough space on
 -- either side of its anchor would extend beyond the screen.
 local function add_slide_adjustments(adjust)
-	--: is(adjust, Optional(List(String)))
-	--: returns(List(String))
-	local slide_adjustments, has_x, has_y = {}, false, false --: is(slide_adjustments, List(String))
+	--: is(adjust, Optional(List(popups.ConstraintAdjustment)))
+	--: returns(List(popups.ConstraintAdjustment))
+	local slide_adjustments, has_x, has_y = {}, false, false --: is(slide_adjustments, List(popups.ConstraintAdjustment))
 	for i, name in ipairs(adjust or {}) do
 		slide_adjustments[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
 	end
@@ -65,7 +66,7 @@ end
 local function create_popup_placement(placement, width, height, trailing_space_px)
 	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(trailing_space_px, Number)
 	--: returns(popups.PopupPlacement)
-	return { reserved_right_px = ceil(trailing_space_px), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(trailing_space_px), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, can_span_monitors = placement.can_span_monitors, grab = false, is_translucent = true }
+	return { reserved_right_device_width = ceil(trailing_space_px), anchor_rect = placement.anchor_rect, device_width = max(1, ceil(width)) + ceil(trailing_space_px), device_height = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, offset_x = placement.offset_x, offset_y = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, can_span_monitors = placement.can_span_monitors, has_grab = false, is_translucent = true }
 end
 
 -- Returns nil and an error message if the popup can't be opened.
@@ -120,7 +121,7 @@ end
 local function update_cursor(self)
 	--: is(self, AttachedPopup)
 	--: returns()
-	self.options.set_cursor(self.input:get_cursor_shape())
+	self.options.set_cursor_shape(self.input:get_cursor_shape())
 end
 
 -- Returns whether the event was for this popup.
@@ -128,7 +129,7 @@ function AttachedPopup:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, on_pointer_event = self.popup, self.input, self.options.on_pointer_event
-	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
+	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
 	-- The window handles drags and touches, also those over the popup.
 	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
 	if event.popup ~= popup then return false end
@@ -138,8 +139,8 @@ function AttachedPopup:handle_event(event)
 		--: returns(Boolean)
 		return on_pointer_event ~= nil and on_pointer_event(event_type, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
 	end
-	if event.discriminator == "popup_done" then self.is_closed = true
-	elseif event.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
+	if event.discriminator == "popup_closed" then self.is_closed = true
+	elseif event.discriminator == "resize" then self.ui:resize(popup.device_width / popup.scale, popup.device_height / popup.scale, popup.scale)
 	elseif event.discriminator == "pointer_move" then
 		local is_new = not self.is_pointer_inside
 		self.is_pointer_inside = true
@@ -155,10 +156,10 @@ function AttachedPopup:handle_event(event)
 	elseif event.discriminator == "pointer_button" then
 		if report_pointer_event(event.is_pressed and "press" or "release", event.x, event.y) then return true end
 		local x, y, name = event.x / popup.scale, event.y / popup.scale, BUTTON_NAMES[event.button]
-		local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
+		local modifiers = { device = "mouse", is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
 		if name and event.is_pressed then input:press_button(x, y, name, modifiers) elseif name then input:release_button(x, y, name) end
 	elseif event.discriminator == "scroll" then
-		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.dy / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.dx / popup.scale)
+		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.delta_y / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.delta_x / popup.scale)
 	else return true end
 	return true
 end
@@ -184,11 +185,11 @@ end
 -- Returns the box of the popup in device pixels, relative to the top left corner of the window, or nil if the compositor hasn't reported it
 -- yet.
 function AttachedPopup:get_box()
-	--: returns(Optional(popups.Rect))
+	--: returns(Optional(popups.DeviceRect))
 	local popup = self.popup
 	if self.is_closed or not popup:can_draw_frame() then return nil end
 	local x, y = popup:get_position()
-	return { x = x, y = y, w = ceil(self.width * self.window.scale), h = popup.h }
+	return { x = x, y = y, width = ceil(self.width * self.window.scale), height = popup.device_height }
 end
 
 -- Adds the areas of the window that are behind the backgrounds of the popup, for backdrop.backdrop_renderer.
@@ -222,9 +223,9 @@ end
 -- Returns what get_box() will return after set_placement(placement), or nil if only the desktop can tell.
 function AttachedPopup:predict_box(placement)
 	--: is(placement, AttachedPopupPlacement)
-	--: returns(Optional(popups.Rect))
+	--: returns(Optional(popups.DeviceRect))
 	local x, y = self.popup:predict_position(create_current_popup_placement(self, placement))
-	return x and { x = x, y = y, w = ceil(self.width * self.window.scale), h = ceil(self.height * self.window.scale) } or nil
+	return x and { x = x, y = y, width = ceil(self.width * self.window.scale), height = ceil(self.height * self.window.scale) } or nil
 end
 
 -- Returns whether get_box() returns the current box, and not one from before the popup was moved.
@@ -264,7 +265,7 @@ function AttachedPopup:draw_if_changed()
 	end
 	local parts = {} --: is(parts, List(popups.RoundedRect))
 	if effects.asks_blur(self.options.get_backdrop_effects()) then
-		for i, background in ipairs(ui:list_backgrounds()) do parts[i] = { x = background.x, y = background.y, w = background.width, h = background.height, corner_radius_px = background.corner_radius_px } end
+		for i, background in ipairs(ui:list_backgrounds()) do parts[i] = { x = background.x, y = background.y, width = background.width, height = background.height, corner_radius_px = background.corner_radius_px } end
 	end
 	if popup:set_background_blur(parts) then ui.tree_state.is_redraw_needed = true end
 	local display_list, changed_areas = ui:create_frame()
