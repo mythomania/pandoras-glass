@@ -17,8 +17,8 @@ local M = {}
 
 --: local Json = json.Json
 --: local Screen = placed.MonitorGeometry
---: local Shown = placing.Shown
---: local Seen = placing.Seen
+--: local Shown = placing.DesktopWindowState
+--: local Seen = placing.DesktopState
 --: SwayRequestFunction = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = SwayRequestFunction, pid = Number, log = Function({ String }, {}) }
 -- How a tiled container stands in its parent. outer: with sway's border, which is what sway's commands size and move. before, after: the ids of the containers beside it; nil: none.
@@ -75,7 +75,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(placing.Desktop)
+	--: returns(placing.DesktopAdapter)
 	local complained = {} --: is(complained, Set(String))
 	local function complain(what)
 		--: is(what, String)
@@ -112,7 +112,7 @@ function M.new(o)
 			-- Its rect includes the border.
 			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
 			local new = { id = ("%d"):format(values.expect_number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
-				x = outer.x + inner.x, y = outer.y + inner.y, width = inner.width, height = inner.height, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
+				x = outer.x + inner.x, y = outer.y + inner.y, width = inner.width, height = inner.height, screen_name = output, workspace = workspace, is_floating = kind == "floating_con", is_sticky = f.sticky == true, is_fullscreen = is_full } --: is(new, Shown)
 			local to = is_full and full or into
 			to[#to + 1] = new
 		end
@@ -125,7 +125,7 @@ function M.new(o)
 		focus, in_use, shown = nil, nil, {}
 		local on = {} --: is(on, Map(String, String))
 		-- The scratchpad counts as visible, because the user has put the window there deliberately and knows where it is.
-		local now = { screens = {}, on = nil, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
+		local now = { screens = {}, screen_name_by_workspace = nil, visible_workspaces = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
 		for _, each in ipairs(values.expect_items(values.expect_fields(tree).nodes)) do
 			local f = values.expect_fields(each)
 			local name, box, current = values.expect_text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
@@ -136,7 +136,7 @@ function M.new(o)
 				local workspace = values.expect_text(inside.name)
 				if is_screen then
 					on[workspace] = name
-					if workspace == current then now.visible[workspace], shown[name], work = true, workspace, box_of(inside.rect) end
+					if workspace == current then now.visible_workspaces[workspace], shown[name], work = true, workspace, box_of(inside.rect) end
 				end
 				gather(one, is_screen and name or nil, workspace, now.windows, full)
 				for _, own in ipairs(full) do now.windows[#now.windows + 1] = own end
@@ -146,14 +146,14 @@ function M.new(o)
 				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, width = box.width, height = box.height, work_area = work, is_active = in_use ~= was }
 			end
 		end
-		now.on = on
+		now.screen_name_by_workspace = on
 		-- Put away by set_hidden: its place is the one it comes back to.
 		for _, kept in ipairs(away or {}) do
 			local was = kept.shown
 			for i, one in ipairs(now.windows) do
 				if one.id == was.id and one.workspace == SCRATCH then
-					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, width = was.width, height = was.height, at = was.at, workspace = was.workspace, floats = was.floats,
-						is_sticky = was.is_sticky, is_full = was.is_full }
+					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, width = was.width, height = was.height, screen_name = was.screen_name, workspace = was.workspace, is_floating = was.is_floating,
+						is_sticky = was.is_sticky, is_fullscreen = was.is_fullscreen }
 				end
 			end
 		end
@@ -173,23 +173,23 @@ function M.new(o)
 	end
 
 	local function put(own, to, done)
-		--: is(own, Shown); is(to, placing.To); is(done, Function({}, {}))
+		--: is(own, Shown); is(to, placing.WindowChange); is(done, Function({}, {}))
 		--: returns()
 		-- after: commands that don't apply to this window.
-		local own_words, after, workspace, box, screen = {}, {}, to.workspace, to.box, to.on --: is(own_words, List(String)); is(after, List(String))
+		local own_words, after, workspace, box, screen = {}, {}, to.workspace, to.box, to.screen --: is(own_words, List(String)); is(after, List(String))
 		local function add(text)
 			--: is(text, String)
 			--: returns()
 			own_words[#own_words + 1] = text
 		end
-		if to.floats ~= nil and to.floats ~= own.floats then add("floating " .. (to.floats and "enable" or "disable")) end
+		if to.is_floating ~= nil and to.is_floating ~= own.is_floating then add("floating " .. (to.is_floating and "enable" or "disable")) end
 		-- Before the workspace, because moving a floating window also moves it to the workspace that is visible at the new position.
 		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.width, box.height, box.x, box.y)) end
 		if workspace == SCRATCH then add("move scratchpad")
 		elseif workspace and not workspace:find('["\\%c]') then
 			add('move --no-auto-back-and-forth container to workspace "' .. workspace .. '"')
 			-- Only this window is on a new workspace, which sway created on the output in use. Moving it to another output makes it visible and focuses it, so that is reverted afterwards.
-			if to.is_new and screen and not screen.is_active then
+			if to.is_new_workspace and screen and not screen.is_active then
 				add('move workspace to output "' .. screen.name .. '"')
 				-- sway deletes an empty workspace once it isn't visible. This command creates it again on the focused output, which is the same one.
 				for _, name in ipairs({ shown[screen.name] or false, in_use or false }) do
@@ -318,12 +318,12 @@ function M.new(o)
 		end
 		local active = nil --: is(active, Optional(String))
 		for _, s in ipairs(seen.screens) do if s.is_active then active = s.name end end
-		local on = seen.on or {}
+		local on = seen.screen_name_by_workspace or {}
 		for _, one in ipairs(list) do
 			local was, beside = one.shown, one.beside
 			local outer = beside.outer
 			local own = "[con_id=" .. was.id .. "] "
-			local workspace, screen = was.workspace, was.at
+			local workspace, screen = was.workspace, was.screen_name
 			-- "current": a workspace whose name can't be written in a command.
 			local to = "move --no-auto-back-and-forth container to workspace " .. (quoted(workspace) or "current")
 			local each = { to } --: is(each, List(String))
@@ -333,7 +333,7 @@ function M.new(o)
 				is_made[workspace] = true
 				for _, s in ipairs(seen.screens) do if s.name == screen then each[#each + 1] = "move workspace to output " .. output end end
 			end
-			if not was.floats then
+			if not was.is_floating then
 				each[#each + 1] = "floating disable"
 				words[#words + 1] = own .. table.concat(each, ", ")
 				local before, next_one, parent = beside.before, beside.after, beside.up[1]
@@ -368,16 +368,16 @@ function M.new(o)
 						size(own, above.layout, above.outer)
 					end
 				end
-				if not was.is_full then size(own, beside.layout, outer) end
+				if not was.is_fullscreen then size(own, beside.layout, outer) end
 			else
 				-- Only tiling a window takes it out of the scratchpad, where a "scratchpad show" of the person would hide it again.
 				if not beside.was_kept then each[#each + 1] = "floating disable, floating enable" end
 				-- Moving it also moves it to the workspace that is shown at the new position, so the workspace is said again.
-				if not was.is_full then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.width, outer.height, outer.x, outer.y, to) end
+				if not was.is_fullscreen then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.width, outer.height, outer.x, outer.y, to) end
 				if was.is_sticky then each[#each + 1] = "sticky enable" end
 				words[#words + 1] = own .. table.concat(each, ", ")
 			end
-			if was.is_full then words[#words + 1] = own .. "fullscreen enable" end
+			if was.is_fullscreen then words[#words + 1] = own .. "fullscreen enable" end
 			is_back[was.id] = true
 		end
 		for _, one in ipairs(sizes) do words[#words + 1] = one end
@@ -386,7 +386,7 @@ function M.new(o)
 		local used, is_focused = last, false
 		for _, one in ipairs(list) do
 			local workspace = one.shown.workspace
-			if one.shown.id == used and workspace and seen.visible[workspace] then
+			if one.shown.id == used and workspace and seen.visible_workspaces[workspace] then
 				words[#words + 1] = "[con_id=" .. one.shown.id .. "] focus"
 				is_focused = true
 			end
@@ -453,7 +453,7 @@ function M.new(o)
 			for _, one in ipairs(seen.windows) do
 				local beside = one.is_own and layout.by[one.id] or nil
 				if beside then
-					local to = one.floats and floating or tiled
+					local to = one.is_floating and floating or tiled
 					to[#to + 1] = { shown = one, beside = beside }
 					words[#words + 1] = "[con_id=" .. one.id .. "] move scratchpad"
 				end
@@ -479,7 +479,7 @@ function M.new(o)
 		end)
 	end
 
-	return { name = "sway", keeps_press = true, popups_above = true, popups_over_windows = true, set_hidden = set_hidden, look = look, put = put, focus = function(id)
+	return { name = "sway", has_press_relative_pointer_positions = true, has_popups_above_pinned_windows = true, has_popups_above_all_windows = true, set_windows_hidden = set_hidden, read_state = look, change_window = put, focus_window = function(id)
 		read(RUN, "[con_id=" .. id .. "] focus", function() end)
 	end }
 end

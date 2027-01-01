@@ -30,7 +30,7 @@ lua/agent_sessions/codex_saved_sessions.lua Outcome: how result files
 lua/agent_sessions/codex_saved_sessions.lua State: seen said point
 lua/agent_sessions/codex_saved_sessions.lua -: place payload
 lua/agent_sessions/known.lua Id: session id point at_unix_seconds
-lua/agent_sessions/known.lua Known: session text action notice unknown
+lua/agent_sessions/known.lua Known: session text action notice unknown session_id
 lua/agent_sessions/jsonl_files.lua Source: folder name
 lua/agent_sessions/jsonl_files.lua Line: text from_byte
 lua/agent_sessions/jsonl_files.lua Lines: lines more
@@ -134,7 +134,7 @@ lua/library_process/libraries.lua Trouble: discriminator text domain code
 lua/library_process/libraries.lua LibraryStarterOptions: c memory architecture root socket now_ms log
 lua/library_process/loaders.lua -: from at size
 lua/library_process/typelib.lua Type: tag name of length count
-lua/library_process/typelib.lua Parameter: name type is_in is_out is_place is_optional gives scope data destroy
+lua/library_process/typelib.lua Parameter: name type is_in is_out is_place is_optional gives scope data
 lua/library_process/typelib.lua Function_: name symbol parameters result is_deprecated
 lua/library_process/typelib.lua Field: name type offset bits is_readable is_writable
 lua/library_process/typelib.lua Property: name type is_readable is_writable gives
@@ -184,7 +184,7 @@ lua/bind/core.lua Links: memories handles texts functions
 lua/bind/core.lua Tail: kind ending
 lua/bind/core.lua Carrier: room prepare take
 lua/bind/core.lua Layout: name size links records start check
-lua/bind/core.lua Memory: layout store p length links handles extent
+lua/bind/core.lua Memory: layout store p length links handles
 lua/bind/core.lua Loaded: kinds layouts endings empties callbacks texts ids has_threads starts find
 lua/bind/core.lua Running: library given failed message
 lua/bind/core.lua Shown: given list
@@ -197,6 +197,7 @@ lua/bind/core.lua Outside: uncompiled
 lua/bind/core.lua Core: state digest count open load view memory share result_of tools channel_test all
 lua/bind/core.lua Taken: from size is_written
 lua/bind/core.lua Lent: memory index link before cell
+lua/bind/core.lua State: is_in_use
 lua/bind/declarations.lua Attribute: name arguments
 lua/bind/declarations.lua Function_: name type symbol from to attributes is_inline
 lua/bind/declarations.lua Declarator: name type at
@@ -244,7 +245,7 @@ lua/bind/library_file.lua File: system machine name needs symbols build
 lua/bind/memory.lua Int16s: size get set fill copy subarray bytes
 lua/bind/memory.lua UInt16s: size get set fill copy subarray bytes
 lua/bind/memory.lua Int32s: size get set fill copy subarray bytes
-lua/bind/memory.lua UInt32s: size get set fill copy subarray bytes floats
+lua/bind/memory.lua UInt32s: size get set fill copy subarray bytes
 lua/bind/memory.lua Int64s: size get set fill copy subarray bytes
 lua/bind/memory.lua UInt64s: size get set fill copy subarray bytes
 lua/bind/memory.lua Floats: size get set fill copy subarray bytes
@@ -425,8 +426,8 @@ lua/clipboard/history.lua Options: disk memory settings now_unix_seconds hour no
 lua/clipboard/history.lua How: name title only_copies
 lua/clipboard/history.lua History: hide erase erase_all pause follow tidy
 lua/clipboard/rule_kind.lua Rule: when remember days said
-lua/clipboard/rules.lua History: enabled rules
-lua/clipboard/rules.lua Settings: rules most_bytes
+lua/clipboard/rules.lua History: rules
+lua/clipboard/rules.lua Settings: rules most_bytes is_enabled
 lua/clipboard/rules.lua About: types origin program is_encrypted is_removable hour
 lua/clipboard/clipboard_history_store.lua Format: media_type size read
 lua/clipboard/clipboard_history_store.lua Copy: id name title text formats program is_guess origin left_out bytes is_on_shelf is_dropped only_copies
@@ -478,6 +479,12 @@ lua/commands/process_runner.lua ProgramOpener: open
 lua/commands/argument_list.lua Argument: words
 lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
+lua/wayland/background_blur.lua BackgroundBlurOptions: connection compositor_id
+lua/wayland/buffer_pool.lua SurfaceBuffer: id width height shared_memory pixels card painter is_in_use
+lua/wayland/buffer_pool.lua BufferPoolOptions: connection shm_id memory glyph_images card dmabuf is_translucent create_shared_memory
+lua/wayland/buffer_pool.lua GpuImage: card id width height painter
+lua/wayland/layer.lua LayerSurfaceOptions: connection surface_id on_closed namespace
+lua/wayland/other_windows.lua WindowIdentity: title process_id application_id
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
 lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
@@ -635,7 +642,7 @@ lua/disks/disk_usage.lua DiskUsageAccumulator: fail list_entries files bytes
 lua/disks/disk_usage.lua ListedItem: name is_folder bytes
 lua/disks/disk_usage.lua State: entries files bytes error_message is_finished
 lua/disks/disk_usage.lua Within: key all at
-lua/disks/udisks.lua FileSystemSpace: size free available
+lua/disks/udisks.lua FileSystemSpace: size free
 lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
 lua/disks/udisks.lua Mounted: path at
 lua/disks/udisks.lua Place: path identity part
@@ -769,7 +776,7 @@ lua/downloads/aria2.lua Options: tools ask secret folder directory poll_ms
 lua/downloads/aria2.lua Known: id state next_id is_over
 lua/downloads/download.lua LoadedFile: path size_bytes done_bytes
 lua/downloads/download.lua State: stage why name done_bytes total_bytes is_shared files
-lua/downloads/download.lua Download: follow pause go_on remove
+lua/downloads/download.lua Download: follow pause go_on remove read_state
 lua/downloads/download.lua Downloads: start list
 lua/downloads/folder_download.lua Options: tools visitor folder kept
 lua/downloads/folder_download.lua Piece: at file
@@ -845,7 +852,7 @@ lua/draw/png_decoder.lua InterlacePass: width height layout
 lua/draw/png_decoder.lua ImageHeader: width height bit_depth color_type passes
 lua/draw/png_decoder.lua SampleFormat: color_type bit_depth palette
 lua/draw/png_decoder.lua PngDecoder: decode
-lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory deferred_render_tasks
+lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory deferred_render_tasks painter
 lua/draw/raster.lua Segment: top bottom end_x start_x start_y
 lua/draw/resampled_image.lua TileImage: tile image tile_placement
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
@@ -906,7 +913,7 @@ lua/pdog/external_questions.lua Ask: path name how since is_gone
 lua/pdog/external_questions.lua Options: path_of read_file forget write_out changed now_unix_seconds now_ms wake
 lua/pdog/external_questions.lua Asks: begin row closed seen list says
 lua/pdog/board_files.lua One: there thing
-lua/pdog/board_files.lua Wanted: id path x y w h is_seen
+lua/pdog/board_files.lua Wanted: id path x y w h
 lua/pdog/board_files.lua Live: path nest
 lua/pdog/board_files.lua BoardFiles: held enter file look open close
 lua/pdog/board_views.lua What: file text format
@@ -949,7 +956,7 @@ lua/pdog/disk.lua Inside: path within names
 lua/pdog/disk.lua Place: address names
 lua/pdog/document_formats.lua Reading: reader format
 lua/pdog/undoable_actions.lua BackPlace: thing folder_at name
-lua/pdog/undoable_actions.lua Files: trashed carry key is_in_trash put_in_trash put_back copy pack
+lua/pdog/undoable_actions.lua Files: trashed key is_in_trash put_in_trash put_back copy pack
 lua/pdog/undoable_actions.lua NewItem: name is_folder write
 lua/pdog/undoable_actions.lua Options: files resource_client types path_of many move_all
 lua/pdog/undoable_actions.lua UndoableActions: link unpack pack actions_of move copy remove create_file add_all put_in_trash put_back again
@@ -1448,7 +1455,7 @@ lua/pdog/resource_window.lua Placing: label name got
 lua/pdog/resource_window.lua Asking: says question is_new accept give_up
 lua/pdog/resource_window.lua Places: now changed show add
 lua/pdog/resource_window.lua PlaceAction: id run
-lua/pdog/resource_window.lua ResourceWindow: visits steps hand select against write_out is_shared through find_in_files reshape size is_over text go_to_text is_unsaved save way id requested_viewer_id resource renamed check_for_changes go_to serialize_state view close actions folder
+lua/pdog/resource_window.lua ResourceWindow: visits steps hand select against write_out is_shared through find_in_files size is_over text go_to_text is_unsaved save way id requested_viewer_id resource renamed check_for_changes go_to serialize_state view close actions folder
 lua/pdog/resource_window.lua OpenWith: is_on set
 lua/pdog/resource_window.lua Cutting: has begin stop
 lua/pdog/resource_window.lua Origin: address is_link is_converted
@@ -1462,7 +1469,7 @@ lua/pdog/resource_window.lua Apart: saved_state opened
 lua/pdog/resource_window.lua ViewRequest: view views
 lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare save_as is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
 lua/pdog/resource_window.lua Offered: id what
-lua/pdog/resource_window.lua Lent: is_made content make
+lua/pdog/resource_window.lua Lent: content make
 lua/pdog/resource_window.lua Typed: at is_wide label field got
 lua/pdog/resource_window.lua -: actions run x y
 lua/pdog/address_resolution.lua Found: discriminator name thing why
@@ -2033,7 +2040,7 @@ lua/browser_client/color_dialog.lua Dialogs: dialog pick_color
 lua/browser_client/derived_views.lua Options: documents file_of after
 lua/browser_client/derived_views.lua Derived: format as action endings cant open first
 lua/browser_client/derived_views.lua Asked: answer hear
-lua/browser_client/derived_views.lua DerivedViews: other ahead
+lua/browser_client/derived_views.lua DerivedViews: other
 lua/browser_client/window_layout.lua Entry: root keep moved y is_shown
 lua/browser_client/window_layout.lua At: x y is_filling
 lua/browser_client/window_layout.lua Held: pointer x y by done
@@ -2164,7 +2171,7 @@ lua/input/dbus_input_method.lua ScaledTextInputState: scale
 lua/input/dbus_input_method.lua InputMethodKeyEvent: keysym keycode time_ms is_repeat
 lua/input/dbus_input_method.lua Waiting: answered
 lua/input/dbus_input_method.lua Context: kind conn path stops
-lua/input/dbus_input_method.lua Told: focus surrounding rect
+lua/input/dbus_input_method.lua Told: focus
 lua/input/dbus_input_method.lua Attribute: type value start finish
 lua/input/keyboard.lua InterpretedKeyPress: key_name text keysym
 lua/input/xkb_keymap.lua Modifier: name real
@@ -2205,7 +2212,7 @@ lua/kernel/netlink.lua Attribute: name number type node
 lua/kernel/netlink.lua Attributes: by_name
 lua/kernel/netlink.lua Operation: name doc does request reply set header takes group
 lua/kernel/netlink.lua Message: flags number body
-lua/kernel/netlink.lua Family: name version operations groups sets ask answer
+lua/kernel/netlink.lua Family: name version operations groups sets ask answer protocol
 lua/kernel/yaml.lua Node: text items fields order
 lua/keys/global_shortcuts.lua ShortcutTrigger: key shift ctrl alt super
 lua/keys/global_shortcuts.lua ShortcutRequest: description
@@ -2251,7 +2258,7 @@ lua/linux/gpu_process.lua Sent: done file
 lua/linux/gpu_process.lua Export: fd offset pitch modifier max_width_px
 lua/linux/gpu_process.lua Options: c memory architecture root socket now_ms log files getenv kept_in told
 lua/linux/gpu_process.lua Writer: finish
-lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list log pipes wake now_ms
+lua/linux/clipboards.lua Options: app_id connect c memory socket getenv read_file list log pipes wake now_ms
 lua/linux/commands.lua Wall: path reads
 lua/linux/commands.lua Options: c memory socket now_ms environment
 lua/linux/commands.lua Seen: size mtime mtime_nsec
@@ -2313,7 +2320,7 @@ lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
 lua/sandboxed_process/child.lua OpenedLibraries: c memory architecture libraries
 lua/sandboxed_process/child.lua ModulePlatform: memory input_file readable_files shared_memory now_ms write_bytes libraries
-lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms write_bytes
+lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms write_bytes create_shared_memory
 lua/sandboxed_process/message.lua Message: numbers text
 lua/sandboxed_process/process.lua SandboxLimits: max_memory_bytes
 lua/sandboxed_process/process.lua ProcessHandle: read write close
@@ -3064,7 +3071,7 @@ lua/pages/properties.lua Corner: across down
 lua/pages/properties.lua Shadow: x y blur color is_inside
 lua/pages/properties.lua Decoration: line style color size offset
 lua/pages/properties.lua Piece: discriminator text
-lua/pages/properties.lua Style: display is_rtl width height least_w most_w least_h most_h color background families weight is_italic align indent transform raised is_collapsed spacing_x spacing_y is_visible opacity shadows pieces canvas float clear is_moved line_color
+lua/pages/properties.lua Style: display is_rtl width height most_w most_h color background families weight is_italic align indent transform raised is_collapsed spacing_x spacing_y is_visible opacity shadows pieces canvas float clear is_moved line_color
 lua/pages/properties.lua Making: style parent w h is_dark zero text_px density is_old
 lua/pages/properties.lua Said: name set
 lua/pages/properties.lua Property: read copy
@@ -3184,7 +3191,7 @@ lua/pdf/sandboxed_pdf_reader.lua Font: file face bytes
 lua/pdf/sandboxed_pdf_reader.lua Open: document pages index page
 lua/pdf/sandboxed_pdf_reader.lua Turned: a b c d e f
 lua/pdf/sandboxed_pdf_reader.lua -: file bytes
-lua/pdog_tests/handed.lua Support: architecture platform clock now_ms files remove sqlite harfbuzz hb fonts root read directory run program setting memory libc png glyphs style compositor new connections
+lua/pdog_tests/handed.lua Support: architecture platform clock now_ms files remove sqlite harfbuzz hb fonts root read directory run program setting memory libc png glyphs style new connections
 lua/pdog_tests/png_test.lua PngCase: name w h png px crc
 lua/people/mail_contacts.lua Options: name my_addresses
 lua/people/vcard_address_book.lua AddressBookDependencies: random_bytes
@@ -4158,7 +4165,7 @@ lua/ui/control.lua SelectionFrame: fill_color line_color on_cancel
 lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable get_pixels_per_unit table_cells
 lua/ui/control.lua ItemSource: count_items
 lua/ui/control.lua Box: x y width height
-lua/ui/desktop_reduced_motion.lua Source: key is_still
+lua/ui/desktop_reduced_motion.lua Source: key is_still namespace
 lua/ui/window_styles.lua WindowStylerOptions: user_preferences interaction_state find_picture
 lua/ui/window_styles.lua InheritedTextStyle: font_size_rem text_color font_weight text_align text_halo
 lua/ui/window_styles.lua StyleContext: element_kind style_name path is_selected_or_checked is_open is_disabled state_names
@@ -4414,68 +4421,59 @@ lua/call_observer.lua ReturnValue: value
 lua/call_observer.lua CallLogEntry: call call_number
 lua/call_observer.lua ObservedDataLoss: lost_item_description content reason
 lua/call_observer.lua ObservedWithDataLosses: value data_losses
-lua/wayland/background_blur.lua Options: conn compositor told
-lua/wayland/buffers.lua Connection: new_id adopt send destroy
-lua/wayland/buffers.lua OnCard: card writer id w h
-lua/wayland/buffers.lua Buffer: id w h memory px place busy stale card writer
-lua/wayland/cursor.lua Connection: new_id send destroy global bind
-lua/wayland/cursor.lua Options: compositor compositor_version shm image memory shared_memory
-lua/wayland/cursor_theme.lua Image: width height pixels
-lua/wayland/dmabuf.lua Trial: card id
+lua/wayland/cursor.lua PointerCursorOptions: compositor_id compositor_version shm_id memory create_shared_memory
+lua/wayland/cursor.lua CursorBuffer: hotspot_x hotspot_y
+lua/wayland/cursor_theme.lua CursorImage: width height pixels hotspot_x hotspot_y
+lua/wayland/dmabuf.lua TestImage: card id
 lua/wayland/hyprland_ipc.lua Options: ask pid log subscribe_to_window_changes
-lua/wayland/hyprland_ipc.lua Away: address workspace screen is_seen
-lua/wayland/hyprland_ipc.lua Found: address floats
-lua/wayland/hyprland_ipc.lua Carry: step stop
-lua/wayland/hyprland_ipc.lua Shape: shape least_w least_h
-lua/wayland/hyprland_ipc.lua Glance: x y left top workspace floats
-lua/wayland/hyprland_ipc.lua Own: carry bare place prepare put reshape rest go_to around
-lua/wayland/hyprland_ipc.lua Layout: screens by_id on seen
-lua/wayland/hyprland_ipc.lua Hyprland: window
+lua/wayland/hyprland_ipc.lua HiddenWindow: address workspace screen_name
+lua/wayland/hyprland_ipc.lua HyprlandWindow: address is_floating
+lua/wayland/hyprland_ipc.lua PointerFollower: update stop
+lua/wayland/hyprland_ipc.lua AspectRatioLimits: min_width min_height
+lua/wayland/hyprland_ipc.lua PointerAndWindowPosition: pointer_x pointer_y workspace is_floating
+lua/wayland/hyprland_ipc.lua HyprlandWindowController: set_borderless read_placement set_target_placement apply_target_placement move_and_resize end_resizing switch_to_window read_covered_work_areas read_pointer_position set_aspect_ratio_lock
+lua/wayland/hyprland_ipc.lua Layout: screens by_id screen_name_by_workspace visible_workspaces
 lua/wayland/reconnecting_window.lua System: connect open now_ms wait
-lua/wayland/reconnecting_window.lua Named: name place
-lua/wayland/layer.lua Place: conn manager version surface name output
-lua/wayland/other_windows.lua Window: title process_number application_id
-lua/wayland/frame_renderer.lua Pictures: available draw close go_on is_made
-lua/wayland/window_positions.lua Shown: id title tag is_own is_visible at workspace floats is_sticky
-lua/wayland/window_positions.lua Seen: screens on windows
-lua/wayland/window_positions.lua To: box workspace is_new on floats is_sticky
-lua/wayland/window_positions.lua Desktop: name popups_above popups_over_windows look put focus set_hidden
-lua/wayland/window_positions.lua Placer: place prepare put reshape rest go_to around
-lua/wayland/popup.lua Wm: id version
-lua/wayland/popup.lua Configured: x y w h
-lua/wayland/screen_pictures.lua Options: conn shared_memory memory
-lua/wayland/screen_pictures.lua Offer: format w h stride
-lua/wayland/screen_pictures.lua Output: id name turn offer room picture x y scale
-lua/wayland/screen_pictures.lua Channels: r g b bits
-lua/wayland/desktop_script_positions.lua Options: name has_press_relative_pointer_positions popups_above popups_over_windows ask log
-lua/wayland/data_exchange.lua Connection: new_id adopt send destroy global bind
-lua/wayland/data_exchange.lua Kind: global version receive
-lua/wayland/data_exchange.lua Selection: kind manager version device offers offer source ours changed
-lua/wayland/data_exchange.lua Over: offer serial on x y given taken action is_dropped keys
-lua/wayland/surface.lua Output: global id version scale name extent w h
-lua/wayland/surface.lua Shared: conn compositor compositor_version shm outputs memory shared_memory glyphs card
-lua/wayland/surface.lua Frames: handler
+lua/wayland/reconnecting_window.lua SessionState: desktop_session_id placement
+lua/wayland/frame_renderer.lua FrameRenderer: draw close
+lua/wayland/window_positions.lua DesktopWindowState: id title tag is_own is_visible screen_name workspace is_floating is_sticky
+lua/wayland/window_positions.lua DesktopState: screens screen_name_by_workspace windows visible_workspaces
+lua/wayland/window_positions.lua WindowChange: box workspace screen is_floating is_sticky
+lua/wayland/window_positions.lua DesktopAdapter: name has_popups_above_pinned_windows has_popups_above_all_windows read_state focus_window set_windows_hidden has_press_relative_pointer_positions
+lua/wayland/window_positions.lua WindowPositioner: read_placement set_target_placement apply_target_placement move_and_resize end_resizing switch_to_window read_covered_work_areas
+lua/wayland/popup.lua XdgWmBase: id version
+lua/wayland/popup.lua ConfiguredRect: x y width height
+lua/wayland/screen_pictures.lua ScreencopyOptions: create_shared_memory memory connection
+lua/wayland/screen_pictures.lua BufferFormat: format width height
+lua/wayland/screen_pictures.lua CapturedOutput: id name transform shared_memory image x y scale
+lua/wayland/screen_pictures.lua ChannelLayout: bits_per_channel
+lua/wayland/desktop_script_positions.lua DesktopScriptOptions: name has_press_relative_pointer_positions has_popups_above_pinned_windows has_popups_above_all_windows send_request log
+lua/wayland/data_exchange.lua Selection: protocol manager_id version offer_id
+lua/wayland/data_exchange.lua DropTarget: offer_id surface_id x y data_offer action is_dropped
+lua/wayland/surface.lua Output: id version scale name width height
+lua/wayland/surface.lua SurfaceContext: compositor_id compositor_version shm_id outputs memory create_shared_memory glyph_images card connection dmabuf
+lua/wayland/surface.lua FrameEvents: handler
 lua/wayland/sway.lua Options: ask pid log
 lua/wayland/sway.lua Above: id outer before after layout
 lua/wayland/sway.lua Beside: outer before after layout up
 lua/wayland/sway.lua Away: shown beside
 lua/wayland/sway.lua Layout: by there recent
-lua/wayland/toplevel_tag_pinning.lua On: conn manager
-lua/wayland/text_input.lua Connection: new_id adopt send global bind
-lua/wayland/text_input.lua Sent: enabled surrounding content rect
-lua/wayland/touch.lua Finger: id surface popup x y told up
-lua/wayland/touch.lua Waiting: event
-lua/wayland/window.lua System: app_id hyprland desktop conn memory now_ms log glyphs card read_keymap
-lua/wayland/window.lua Queue: events callbacks
+lua/wayland/text_input.lua SentTextInputState: is_enabled content_type
+lua/wayland/text_input.lua TextInputOptions: connection emit
+lua/wayland/touch.lua TouchPoint: id surface popup x y
+lua/wayland/touch.lua QueuedTouchEvent: event
+lua/wayland/touch.lua TouchHandlerOptions: get_pressed_modifiers emit
+lua/wayland/window.lua System: app_id hyprland memory now_ms log glyph_images card read_keymap connection
+lua/wayland/window.lua EventQueue: events callbacks
 lua/wayland/window.lua Seat: id version
-lua/wayland/window.lua Modifiers: group
-lua/wayland/window.lua Held: code at ahead
-lua/wayland/window.lua Remembered: manager id name
-lua/wayland/window.lua Pending: w h
-lua/wayland/window.lua Scrolling: x y steps_x steps_y source time
-lua/wayland/window.lua Size: w h
-lua/wayland/window.lua Here: surface
-lua/wayland/window.lua Target: surface popup
+lua/wayland/window.lua ModifierState: group
+lua/wayland/window.lua HeldKey: keycode
+lua/wayland/window.lua ToplevelSession: manager_id session_id desktop_session_id
+lua/wayland/window.lua PendingConfigure: width height is_size_determined_by_desktop is_maximized
+lua/wayland/window.lua PendingScroll: delta_x delta_y steps_x steps_y source time_ms
+lua/wayland/window.lua LogicalSize: width height
+lua/wayland/window.lua CurrentSurface: surface
+lua/wayland/window.lua PointerTarget: surface popup
 lua/wayland/wire_format.lua Global: name interface version
 lua/web/call_registry.lua CallRegistryOptions: now_ms random_bytes schedule_processing
 lua/web/codec.lua EncodedSuccess: discriminator value sensitivity
@@ -4486,7 +4484,7 @@ lua/web/codec.lua RegisteredObject: address type_name sensitivity
 lua/web/codec.lua CallRequest: address side_effects types_hash
 lua/web/codec.lua DecodedSuccess: discriminator value type_name
 lua/web/codec.lua DecodedEvent: discriminator value
-lua/web/codec.lua Endpoint: find_object subscribe_to_events
+lua/web/codec.lua Endpoint: find_object subscribe_to_events send_request
 lua/web/codec.lua JsonCodec: write read types_hash
 lua/web/device_connection_view.lua DeviceConnectionViewOptions: timers memory
 lua/web/type_descriptions.lua TextType: discriminator sensitivity
@@ -4559,7 +4557,7 @@ lua/window/window_role.lua PinnedWindow: discriminator level edges gaps width he
 lua/window/popup.lua DeviceRect: x y width height
 lua/window/popup.lua RoundedRect: x y width height corner_radius_px
 lua/window/popup.lua Margin: top right bottom left
-lua/window/popup.lua PopupPlacement: anchor_rect device_width device_height anchor gravity offset_x offset_y constraint_adjustments has_grab margin is_pointer_transparent can_span_monitors
+lua/window/popup.lua PopupPlacement: anchor_rect device_width device_height anchor gravity offset_x offset_y constraint_adjustments has_grab margin is_pointer_transparent can_span_monitors is_translucent
 lua/window/popup.lua Popup: device_width device_height scale margin can_draw_frame present_frame open_popup move set_background_blur close
 lua/window/data_exchange.lua DataSource: media_types
 lua/window/data_exchange.lua PressedModifiers: is_ctrl_pressed is_shift_pressed is_alt_pressed is_super_pressed
@@ -4569,13 +4567,13 @@ lua/window/window_stack.lua StackedWindow: id x y width height is_filling
 lua/window/desktop_window_positions.lua DesktopScreen: name x y width height
 lua/window/desktop_window_positions.lua DesktopWindow: tag x y width height
 lua/window/desktop_window_positions.lua DesktopSnapshot: screens windows
-lua/window/desktop_window_positions.lua DesktopWindowService: subscribe_to_window_changes set_windows_hidden has_press_relative_pointer_positions
+lua/window/desktop_window_positions.lua DesktopWindowService: subscribe_to_window_changes set_windows_hidden has_press_relative_pointer_positions focus_window has_popups_above_pinned_windows read_pointer_position
 lua/window/text_input.lua TextInputState: text cursor_byte anchor_byte caret_rect multiline purpose
 lua/window/text_input.lua InputMethodEvent: discriminator
 lua/window/window.lua WindowOptions: title width height min_width min_height session prefers_floating
 lua/window/window.lua FocusedTextField: text cursor_byte anchor_byte caret_rect multiline purpose popup
 lua/window/window.lua DragIcon: width height display_list
-lua/window/window.lua DataDragEvent: discriminator x y popup
+lua/window/window.lua DataDragEvent: discriminator x y popup data_offer
 lua/window/window.lua TouchDownEvent: discriminator id x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup
 lua/window/window.lua TouchUpEvent: discriminator id x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
@@ -4592,12 +4590,13 @@ lua/window/window.lua PointerMoveEvent: discriminator origin x y time_ms popup
 lua/window/window.lua PointerLeaveEvent: discriminator popup
 lua/window/window.lua WindowMoveResponseEvent: discriminator popup
 lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup is_pressed
-lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup
+lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup delta_x delta_y
 lua/window/window.lua KeyPressEvent: discriminator key_name text time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed is_repeat
 lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms
 lua/window/window.lua VisiblePopup: has_grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag
+lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag set_borderless is_size_determined_by_desktop is_maximized set_aspect_ratio_lock
+lua/window/window.lua WindowSession: desktop_session_id
 lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole

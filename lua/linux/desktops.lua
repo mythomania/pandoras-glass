@@ -27,7 +27,7 @@ local wire = require("wayland.wire_format")
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.DesktopAdapter) }), windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -151,10 +151,10 @@ local function desktops(o)
 	if not other and names:find(":KDE:", 1, true) and runtime_directory then
 		local script, why = o.files.read_file(o.scripts .. "/kwin/placing.js")
 		if script then
-			other = scripted.new({ name = "KWin", tells_front = true, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.schedule, now_ms = o.now_ms }) })
+			other = scripted.create_desktop_adapter({ name = "KWin", can_report_focused_app = true, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, has_popups_above_all_windows = false, log = o.log, send_request = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.schedule, now_ms = o.now_ms }) })
 		else o.log(why or "") end
 	elseif not other and names:find(":GNOME:", 1, true) then
-		other = scripted.new({ name = "GNOME", tells_front = false, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
+		other = scripted.create_desktop_adapter({ name = "GNOME", can_report_focused_app = false, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, has_popups_above_all_windows = false, log = o.log, send_request = gnome_desktop({ bus = o.bus() }) })
 	end
 
 	return { hyprland = function(again)
@@ -163,14 +163,14 @@ local function desktops(o)
 		listen()
 		return signature and desktop or nil
 	end, other = function() return other end, windows = function(told)
-		if signature and runtime_directory then return ask_hyprland("j/clients", function(answer) told(answer and other_windows.of_hyprland(answer) or nil) end) end
-		if sway_at then return ask_sway(SWAY_TREE, "", function(answer) told(answer and other_windows.of_sway(answer) or nil) end) end
+		if signature and runtime_directory then return ask_hyprland("j/clients", function(answer) told(answer and other_windows.parse_hyprland_clients(answer) or nil) end) end
+		if sway_at then return ask_sway(SWAY_TREE, "", function(answer) told(answer and other_windows.parse_sway_tree(answer) or nil) end) end
 		told(nil)
 	end, stands = function()
 		if signature and desktop then return desktop.desktop_window_service end
 		return other_stands
 	end, set_hidden = function(so, done)
-		local set = signature and desktop and desktop.desktop_window_service.set_windows_hidden or other and other.set_hidden
+		local set = signature and desktop and desktop.desktop_window_service.set_windows_hidden or other and other.set_windows_hidden
 		if not set then return done(false, "not supported on this desktop") end
 		-- GNOME itself has no way to bring a window back; the extension has.
 		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil

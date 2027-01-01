@@ -1,7 +1,7 @@
 -- Which program has the window with the focus (wlr-foreign-toplevel-management-unstable-v1, version 1): Sway, Hyprland and other compositors based on wlroots tell every program.
 --
 --   front.new(conn) -> program() -> the app id of that window's program, or nil: none has it, or it has no app id. nil instead of the function: this compositor doesn't have the protocol
-local selections = require("wayland.data_exchange")
+local connections = require("wayland.connection")
 local wire = require("wayland.wire_format")
 
 local M = {}
@@ -12,17 +12,17 @@ local APP_ID, STATE, DONE, CLOSED = 1, 4, 5, 6
 local DESTROY = 7
 local ACTIVATED = 2
 
-function M.new(conn)
-	--: is(conn, selections.Connection)
+function M.watch_focused_app_id(connection)
+	--: is(connection, connections.Connection)
 	--: returns(Optional(Function({}, { Optional(String) })))
-	local global = conn:global(MANAGER)
+	local global = connection:find_global(MANAGER)
 	if not global then return nil end
 	local active, name = nil, nil --: is(active, Optional(Number)); is(name, Optional(String))
-	conn:bind(global, 1, function(opcode, payload)
+	connection:bind(global, 1, function(opcode, payload)
 		if opcode ~= 0 then return end
 		local id = wire.read_u32(payload, 0)
 		local own, is_active = nil, false --: is(own, Optional(String))
-		conn:adopt(id, function(event, data)
+		connection:set_event_handler(id, function(event, data)
 			if event == APP_ID then own = wire.read_string(data, 0)
 			elseif event == STATE then
 				is_active = false
@@ -32,7 +32,7 @@ function M.new(conn)
 				if is_active then active, name = id, own elseif active == id then active, name = nil, nil end
 			elseif event == CLOSED then
 				if active == id then active, name = nil, nil end
-				conn:destroy(id, DESTROY)
+				connection:destroy(id, DESTROY)
 			end
 		end)
 	end)

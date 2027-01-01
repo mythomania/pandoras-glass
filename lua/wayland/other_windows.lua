@@ -8,16 +8,16 @@ local values = require("web.json_validation")
 local M = {}
 
 --: local Json = json.Json
---: Window = {
+--: WindowIdentity = {
 --:   title = String,
---:   process_number = Optional(Number),
+--:   process_id = Optional(Number),
 --:   application_id = Optional(String),
 --: }
 
-function M.of_sway(text)
+function M.parse_sway_tree(text)
 	--: is(text, String)
-	--: returns(List(Window))
-	local out = {} --: is(out, List(Window))
+	--: returns(List(WindowIdentity))
+	local out = {} --: is(out, List(WindowIdentity))
 	local function gather(node)
 		--: is(node, Optional(Json))
 		--: returns()
@@ -28,7 +28,7 @@ function M.of_sway(text)
 		if type(pid) == "number" and type(name) == "string" and (kind == "con" or kind == "floating_con") then
 			local properties = f.window_properties
 			local class = type(properties) == "table" and properties.discriminator == "object" and properties.fields.class or nil
-			out[#out + 1] = { title = name, process_number = pid, application_id = type(id) == "string" and id or type(class) == "string" and class or nil }
+			out[#out + 1] = { title = name, process_id = pid, application_id = type(id) == "string" and id or type(class) == "string" and class or nil }
 		end
 		for _, part in ipairs({ f.nodes, f.floating_nodes }) do
 			if values.is_list(part) then for _, one in ipairs(values.expect_items(part)) do gather(one) end end
@@ -38,14 +38,14 @@ function M.of_sway(text)
 	return out
 end
 
-function M.of_hyprland(text)
+function M.parse_hyprland_clients(text)
 	--: is(text, String)
-	--: returns(List(Window))
-	local out, all = {}, json.parse_surrogateescape(text) --: is(out, List(Window))
+	--: returns(List(WindowIdentity))
+	local out, all = {}, json.parse_surrogateescape(text) --: is(out, List(WindowIdentity))
 	for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local title, pid, class = f and f.title, f and f.pid, f and f.class
-		if type(title) == "string" then out[#out + 1] = { title = title, process_number = type(pid) == "number" and pid > 0 and pid or nil, application_id = type(class) == "string" and class ~= "" and class or nil } end
+		if type(title) == "string" then out[#out + 1] = { title = title, process_id = type(pid) == "number" and pid > 0 and pid or nil, application_id = type(class) == "string" and class ~= "" and class or nil } end
 	end
 	return out
 end

@@ -28,7 +28,7 @@
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
 local list = require("draw.display_list")
-local connection = require("wayland.connection")
+local connections = require("wayland.connection")
 local window = require("wayland.window")
 local wire = require("wayland.wire_format")
 local support = ...
@@ -314,8 +314,8 @@ function Compositor:open(opts)
 	opts = opts or {}
 	self.logical = { opts.width or 100, opts.height or 80 }
 	return assert(window.open({
-		app_id = "org.example.Test", conn = connection(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
-		log = function(message) error(message) end, glyphs = support.glyphs(),
+		app_id = "org.example.Test", connection = connections(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
+		log = function(message) error(message) end, glyph_images = support.glyphs(),
 		descriptors = {
 			shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)

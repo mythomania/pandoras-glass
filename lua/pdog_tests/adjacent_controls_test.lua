@@ -70,13 +70,13 @@ local function create_desktop(x, y, options)
 	compositor.draw(win)
 	win:poll(0)
 	-- Hyprland tells where the window will be, not where it is.
-	local placer = { around = function(told)
+	local positioner = { read_covered_work_areas = function(told)
 		desk.questions = desk.questions + 1
 		local areas = placed.list_covered_work_areas({ x = desk.goal_x, y = desk.goal_y, width = WIDTH, height = HEIGHT }, desk.monitors, nil)
 		desk.answers[#desk.answers + 1] = { at = comp.now + (options.answer_ms or 3), told = function() told(#areas > 0 and areas or nil) end }
-	end, let_through = function() return { step = function() end, stop = function() end } end }
-	win.system.attaches = function() return false end
-	if options.does_tell_positions then win.own, win.placer = placer, placer end
+	end, pass_pointer_through = function() return { step = function() end, stop = function() end } end }
+	win.system.can_attach_popups = function() return false end
+	if options.does_tell_positions then win.hyprland_window, win.window_positioner = positioner, positioner end
 
 	local size = { copy = { 24, 24 }, save = { 60, 24 }, name = { 110, 40 }, items = { 0, 24 }, edit = { 60, 24 }, sort = { 90, 24 }, handle = { 20, 30 } }
 	local function control(key, placement)

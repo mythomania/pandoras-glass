@@ -259,7 +259,7 @@ local windows = require("window.window")
 --:   get_desktop_window_service = Function({}, { Optional(desktop_window_positions.DesktopWindowService) }),
 --:   popup_mode_selector = Optional({ select_popup_mode = Function({ String }, {}) }),
 --:   set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {})),
---:   list_desktop_windows = Optional(Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {})),
+--:   list_desktop_windows = Optional(Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {})),
 --:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}) }, {})),
 --:   create_screen_capturer = Optional(Function({}, { screen_capture.ScreenCapturer })),
 --:   pick_color = Optional(Function({ Function({ Optional(Number), Optional(String) }, {}) }, {})),

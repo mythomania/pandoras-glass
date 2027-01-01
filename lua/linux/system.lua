@@ -311,7 +311,7 @@ return function(opts)
 	local function attaches()
 		--: returns(Boolean)
 		local other = desktops.other()
-		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.popups_over_windows
+		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.has_popups_above_all_windows
 	end
 
 	local function problem_with_window(where)
@@ -351,10 +351,10 @@ return function(opts)
 		if not connection then return nil, err end
 		local conn = connections_to(connection, descriptor.close)
 		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
-		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		if connection.fd then socket.watch(connection.fd, function() conn:dispatch_while_kept_open() end) end
 		for i = #connected, 1, -1 do
 			local one = connected[i]
-			if one and one.dead then table.remove(connected, i) end
+			if one and one.disconnect_reason then table.remove(connected, i) end
 		end
 		connected[#connected + 1] = conn
 		return conn
@@ -364,7 +364,7 @@ return function(opts)
 		local is_so = false
 		for i = #connected, 1, -1 do
 			local conn = connected[i]
-			if conn and conn.dead then table.remove(connected, i) elseif conn and conn.lends and conn.should_stay_connected then is_so = true end
+			if conn and conn.disconnect_reason then table.remove(connected, i) elseif conn and conn.owns_clipboard and conn.should_stay_connected then is_so = true end
 		end
 		return is_so
 	end
@@ -372,14 +372,14 @@ return function(opts)
 		--: is(conn, connections_to.Connection); is(again, Boolean)
 		--: is(o, windows.WindowOptions)
 		--: is(where, Optional(places.WindowRole))
-		conn:await()
+		conn:wait_until_ready()
 		local compose_options = { locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_folder = opts.root .. "/data/x11-locale" }
 		--: is(compose_options, compose_files.ComposeFileOptions)
 		return window.open({
-			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
-			glyphs = images_of_glyphs, card = card_of_all(),
+			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop_adapter = desktops.other(), can_attach_popups = attaches, can_read_toplevel_tags = pins_by_tags, connection = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyph_images = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.keyboard_from_keymap_text(text, function()
 					local t, why = compose_files.load_compose_table(compose_options)
@@ -387,7 +387,7 @@ return function(opts)
 					return t
 				end)
 			end,
-			cursor_image = cursor_theme.new(
+			cursor_image = cursor_theme.create_cursor_loader(
 				variables("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
 			input_method = function(callbacks)
 				return input_method.create_client({
@@ -555,11 +555,11 @@ return function(opts)
 			--: is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 			local conn, why = start_connection()
 			if not conn then return told(nil, why) end
-			require("wayland.screen_pictures").capture_screens({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+			require("wayland.screen_pictures").capture_screens({ connection = conn, create_shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
 		end,
 		is_serving_clipboard = is_lending,
 		create_screen_capturer = function()
-			return require("wayland.screen_pictures").capturing(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
+			return require("wayland.screen_pictures").create_screen_capturer(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))

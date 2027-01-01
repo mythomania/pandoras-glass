@@ -24,7 +24,7 @@ local M = {}
 --: Options = {
 --:   tools = results.EventLoop,
 --:   graph = sound_graph.SoundGraph,
---:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
 -- sign: another one when the row is another.
@@ -130,7 +130,7 @@ function M.listing(options)
 	end
 
 	local function rows_of(graph, windows)
-		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.Window))
+		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.WindowIdentity))
 		--: returns(List(Known))
 		local laid = sound_connections.layout_graph(sound_connections.filter_visible_graph(sound_connections.replace_program_names(others_of(graph), options.called), true, {}), {}, windows)
 		local is_busy = {} --: is(is_busy, Map(String, Boolean))

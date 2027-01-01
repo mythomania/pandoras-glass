@@ -84,7 +84,7 @@ local way = require("pdog.viewer")
 --: }
 --: Options = {
 --:   icon = Function({ icon_files.Names, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
---:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
 --: Of = {
@@ -275,7 +275,7 @@ return function(o, of)
 		-- flows: by the key of a line, how far its stripes have moved, in units of the plane. flowed_ms: when they last moved.
 		local flows, flowed_ms = {}, nil --: is(flows, Map(String, Number)); is(flowed_ms, Optional(Number))
 		-- windows: of all programs, as they were told last. asked_ms: when they were asked for. icons: by what a thing says of itself; icons_asked: those that were asked for.
-		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.Window)); is(asked_ms, Optional(Number))
+		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.WindowIdentity)); is(asked_ms, Optional(Number))
 		local icons, icons_asked = {}, {} --: is(icons, Map(String, pixel_images.PixelImage)); is(icons_asked, Set(String))
 		local lay_again = function() end
 

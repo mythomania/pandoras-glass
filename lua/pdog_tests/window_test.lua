@@ -273,7 +273,7 @@ function T.the_pointers_shape()
 	local win = comp:open({ cursor_image = function(shape, scale)
 		asked[#asked + 1] = shape .. "@" .. scale
 		local size = 24 * scale
-		return { width = size, height = size, xhot = 6, yhot = 4, pixels = ("\0"):rep(size * size * 4) }
+		return { width = size, height = size, hotspot_x = 6, hotspot_y = 4, pixels = ("\0"):rep(size * size * 4) }
 	end })
 	comp:event(comp:id("wl_seat"), 0, u32(1))
 	comp:event(comp.surface, 2, u32(2)) -- preferred_buffer_scale

@@ -984,7 +984,7 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | `lua/draw/resampled_image.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
 | `lua/linux/gpu_process.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
 | `lua/gpu/gpu_process_start.lua` | that process |
-| `lua/wayland/buffers.lua` | who draws a window's picture, and hands it to the compositor |
+| `lua/wayland/buffer_pool.lua` | who draws a window's picture, and hands it to the compositor |
 | `lua/wayland/dmabuf.lua` | passes buffers that lie on the card to the compositor (`zwp_linux_dmabuf_v1`) |
 | `lua/wayland/reconnecting_window.lua` | reconnects a window after a compositor restart |
 | `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |

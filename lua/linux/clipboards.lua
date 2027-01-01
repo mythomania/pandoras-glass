@@ -19,8 +19,8 @@ local streams = require("linux.connections")
 local system_clipboard = require("clipboard.system_clipboard")
 local x11 = require("x11.clipboard")
 
---: extends(connections.Connection, selections.Connection); extends(streams.Connection, x11.Stream)
---: Options = { app_id = String, desktop = Optional(placing.Desktop), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
+--: extends(streams.Connection, x11.Stream)
+--: Options = { app_id = String, desktop = Optional(placing.DesktopAdapter), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 return function(o)
@@ -29,16 +29,16 @@ return function(o)
 		--: returns(Optional(system_clipboard.SystemClipboard))
 		local conn = o.connect()
 		if not conn then return nil end
-		conn:await()
-		local seat = conn:global("wl_seat")
+		conn:wait_until_ready()
+		local seat = conn:find_global("wl_seat")
 		local id = seat and conn:bind(seat, 1)
-		local in_front = fronts.new(conn)
-		local found = id and selections.of_desktop(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end, function()
+		local in_front = fronts.watch_focused_app_id(conn)
+		local found = id and selections.create_system_clipboard(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end, function()
 			-- A password manager may hide its window right after copying.
 			local now = in_front and in_front()
 			return function(told)
 				local desktop = o.desktop
-				local ask = desktop and desktop.in_front
+				local ask = desktop and desktop.read_focused_program
 				-- Our own copies are recognized, so with our window in front it's from a program in the background.
 				if in_front or not ask then return told(now ~= o.app_id and now or nil, true) end
 				ask(function(program) told(program ~= o.app_id and program or nil, true) end)
@@ -49,12 +49,12 @@ return function(o)
 			return nil
 		end
 		local is_open = true
-		conn:stay(function() return is_open end)
+		conn:keep_open_while(function() return is_open end)
 		local close = found.close
 		found.close = function()
 			close()
 			is_open = false
-			if not conn.dead then conn:close() end
+			if not conn.disconnect_reason then conn:close() end
 		end
 		return found
 	end
