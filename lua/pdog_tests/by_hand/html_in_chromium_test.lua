@@ -115,10 +115,10 @@ function T.random_pages_are_what_chromium_makes_of_them()
 	local trees, wrong = read_by_browser(pages, "chromium", "CHROMIUM", "chromium"), {}
 	--: is(wrong, List(String))
 	for i, source in ipairs(pages) do
-		local page, contents = html.read(source)
-		local top = tree.element("", {}, -1, "html")
+		local page, contents = html.parse_page(source)
+		local top = tree.create_element("", {}, -1, "html")
 		tree.append_child(top, page.root)
-		local got = (page.quirks == "quirks" and "BackCompat" or "CSS1Compat") .. "\n" .. joined(lines_of(top, contents, 0))
+		local got = (page.quirks_mode == "quirks" and "BackCompat" or "CSS1Compat") .. "\n" .. joined(lines_of(top, contents, 0))
 		if got ~= trees[i] then wrong[#wrong + 1] = source .. "\n" .. got .. "\nand not\n" .. (trees[i] or "") end
 	end
 	eq((table.concat(wrong, "\n\n"):gsub("%z", "\\0")), "", #wrong .. " of the pages")
@@ -142,17 +142,17 @@ function T.a_quieted_page_is_quiet_in_chromium()
 	local pages, loud, before = random_pages(), {}, 0
 	--: is(loud, List(String))
 	for i, source in ipairs(pages) do
-		local page = html.read(source)
-		local top = tree.element("", {}, -1, "html")
+		local page = html.parse_page(source)
+		local top = tree.create_element("", {}, -1, "html")
 		tree.append_child(top, page.root)
 		if ("\n" .. joined(lines_of(top, {}, 0))):find("\n *<script>") then before = before + 1 end
-		pages[i] = html.serialize(html.quieted(page).root)
+		pages[i] = html.serialize(html.sanitize_page(page).root)
 	end
 	assert(before > 0, "no page has a script")
 	-- Ways around it that were found in others: what is text in one place is a tag in another.
 	for _, source in ipairs({ '<form><math><mtext></form><form><mglyph><style></math><img src onerror=x()>', '<svg></p><style><a title="</style><img src onerror=x()>">', '<noscript><p title="</noscript><img src onerror=x()>">',
 		'<math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src onerror=x()&gt;">', '<xmp><p title="</xmp><script>x()</script>">', '<svg><style>&lt;/style>&lt;script>x()&lt;/script>', '<plaintext><script>x()</script>',
-		'<svg><a><animate attributeName=href values=javascript:x() /></a>', '<svg:script>x()</svg:script>', '<style>a::after { content: "</styl" "<script>x()" }</style>' }) do pages[#pages + 1] = html.serialize(html.quieted((html.read(source))).root) end
+		'<svg><a><animate attributeName=href values=javascript:x() /></a>', '<svg:script>x()</svg:script>', '<style>a::after { content: "</styl" "<script>x()" }</style>' }) do pages[#pages + 1] = html.serialize(html.sanitize_page((html.parse_page(source))).root) end
 	for i, lines in ipairs(read_by_browser(pages, "chromium", "CHROMIUM", "chromium")) do
 		for line in lines:gmatch("[^\n]+") do
 			if is_loud(line) then loud[#loud + 1] = line .. " in " .. (pages[i] or "") end

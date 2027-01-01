@@ -1,19 +1,18 @@
--- What Chromium 158 and Firefox 160 know of CSS by name, as they said themselves (data/browsers/names.mjs). What neither knows, both leave out, and so do we. What one of them
--- knows and we don't is outside of what we show (pages.unsupported_features). Left out are the names that begin with -moz-, which only Firefox knows.
---
---   known.properties, known.pseudo_classes, known.pseudo_elements: Set(String)
+-- The names of CSS properties, pseudo-classes and pseudo-elements that Chromium 158 or Firefox 160 support, as printed by
+-- data/browsers/names.mjs. Browsers ignore rules with any other name, and so do we. Names that begin with -moz-, which only Firefox
+-- supports, are left out.
 local M = {}
 
-local function set(text)
-	--: is(text, String)
+local function parse_set(names)
+	--: is(names, String)
 	--: returns(Set(String))
-	local all = {}
-	--: is(all, Set(String))
-	for one in text:gmatch("%S+") do all[one] = true end
-	return all
+	local name_set = {}
+	--: is(name_set, Set(String))
+	for name in names:gmatch("%S+") do name_set[name] = true end
+	return name_set
 end
 
-M.properties = set(
+M.properties = parse_set(
 	"-epub-caption-side -epub-text-combine -epub-text-emphasis -epub-text-emphasis-color -epub-text-emphasis-style -epub-text-orientation -epub-text-transform -epub-word-break " ..
 	"-epub-writing-mode -webkit-align-content -webkit-align-items -webkit-align-self -webkit-animation -webkit-animation-delay -webkit-animation-direction -webkit-animation-duration " ..
 	"-webkit-animation-fill-mode -webkit-animation-iteration-count -webkit-animation-name -webkit-animation-play-state -webkit-animation-timing-function -webkit-app-region " ..
@@ -91,13 +90,13 @@ M.properties = set(
 	"vector-effect vertical-align view-timeline view-timeline-axis view-timeline-inset view-timeline-name view-transition-class view-transition-group view-transition-name " ..
 	"view-transition-scope visibility white-space white-space-collapse widows width will-change window-drag word-break word-spacing word-wrap writing-mode x y z-index zoom")
 
-M.pseudo_classes = set(
+M.pseudo_classes = parse_set(
 	"-webkit-any -webkit-any-link -webkit-autofill -webkit-drag -webkit-full-screen active any-link autofill buffering checked current default defined dir disabled empty enabled " ..
 	"first-child first-of-type focus focus-visible focus-within fullscreen future has host host-context hover in-range indeterminate invalid is lang last-child last-of-type link modal " ..
 	"muted not nth-child nth-last-child nth-last-of-type nth-of-type only-child only-of-type open optional out-of-range past paused picture-in-picture placeholder-shown playing " ..
 	"popover-open read-only read-write required root scope seeking stalled state target target-current user-invalid user-valid valid visited volume-locked where xr-overlay")
 
-M.pseudo_elements = set(
+M.pseudo_elements = parse_set(
 	"-webkit-input-placeholder -webkit-scrollbar after backdrop before checkmark column cue details-content file-selector-button first-letter first-line grammar-error highlight marker " ..
 	"part picker picker-icon placeholder scroll-button scroll-marker selection slotted spelling-error target-text view-transition")
 

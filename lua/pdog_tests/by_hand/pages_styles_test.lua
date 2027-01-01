@@ -20,8 +20,8 @@ local T = {}
 
 local function setting_of(w)
 	--: is(w, Number)
-	--: returns(media.Setting)
-	return { w = w, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = function(families) return families[1] == "monospace" and 0.602 or 0.5 end }
+	--: returns(media.MediaEnvironment)
+	return { viewport_width = w, viewport_height = 600, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1, prefers_dark = false, default_font_size = 16, get_zero_width_ratio = function(families) return families[1] == "monospace" and 0.602 or 0.5 end }
 end
 
 local function random_from(seed)
@@ -55,9 +55,9 @@ local function length(value, none)
 	--: is(value, Optional(values.Length)); is(none, String)
 	--: returns(String)
 	if not value then return none end
-	if value.percent == 0 then return number(value.px) .. "px" end
-	if value.px == 0 then return number(value.percent) .. "%" end
-	return "calc(" .. number(value.percent) .. "% + " .. number(value.px) .. "px)"
+	if value.percentage == 0 then return number(value.px) .. "px" end
+	if value.px == 0 then return number(value.percentage) .. "%" end
+	return "calc(" .. number(value.percentage) .. "% + " .. number(value.px) .. "px)"
 end
 local function color(value)
 	--: is(value, Number)
@@ -71,24 +71,24 @@ local function shadows(all, own)
 	local out = {}
 	--: is(out, List(String))
 	for i, one in ipairs(all) do
-		out[i] = color(one.color or own.color) .. " " .. number(one.x) .. "px " .. number(one.y) .. "px " .. number(one.blur) .. "px" .. (one.spread ~= math.huge and " " .. number(one.spread) .. "px" or "") .. (one.is_inside and " inset" or "")
+		out[i] = color(one.color or own.color) .. " " .. number(one.x) .. "px " .. number(one.y) .. "px " .. number(one.blur) .. "px" .. (one.spread ~= math.huge and " " .. number(one.spread) .. "px" or "") .. (one.is_inset and " inset" or "")
 	end
 	return table.concat(out, ", ")
 end
 local function corner(value)
-	--: is(value, properties.Corner)
+	--: is(value, properties.CornerRadius)
 	--: returns(String)
-	local across, down = length(value.across, ""), length(value.down, "")
+	local across, down = length(value.horizontal, ""), length(value.vertical, "")
 	return across == down and across or across .. " " .. down
 end
 
 local function pieces(style, is_beside)
 	--: is(style, Optional(Style)); is(is_beside, Boolean)
 	--: returns(String)
-	if not style or not style.pieces then return is_beside and "none" or "normal" end
+	if not style or not style.content_items then return is_beside and "none" or "normal" end
 	local out = {}
 	--: is(out, List(String))
-	for i, one in ipairs(style.pieces) do out[i] = one.discriminator == "text" and '"' .. one.text:gsub('[\\"]', "\\%0") .. '"' or one.discriminator .. "-quote" end
+	for i, one in ipairs(style.content_items) do out[i] = one.discriminator == "text" and '"' .. one.text:gsub('[\\"]', "\\%0") .. '"' or one.discriminator end
 	return table.concat(out, " ")
 end
 
@@ -117,30 +117,30 @@ local function written(style)
 	local plain = number
 	return { ["margin-top"] = length(style.margin_top, "auto"), ["margin-right"] = length(style.margin_right, "auto"), ["margin-bottom"] = length(style.margin_bottom, "auto"), ["margin-left"] = length(style.margin_left, "auto"),
 		["padding-top"] = length(style.padding_top, ""), ["padding-right"] = length(style.padding_right, ""), ["padding-bottom"] = length(style.padding_bottom, ""), ["padding-left"] = length(style.padding_left, ""),
-		width = length(style.width, "auto"), height = length(style.height, "auto"), ["min-width"] = length(style.least_w, ""), ["min-height"] = length(style.least_h, ""), ["max-width"] = length(style.most_w, "none"),
-		["max-height"] = length(style.most_h, "none"), ["border-top-left-radius"] = corner(style.corner_top_left), ["border-bottom-right-radius"] = corner(style.corner_bottom_right),
-		["font-size"] = plain(properties.shown_size(style)) .. "px", ["line-height"] = style.line_factor and plain(style.line_factor) or style.line_px and plain(style.line_px) .. "px" or "normal", ["text-indent"] = length(style.indent, ""),
-		["letter-spacing"] = plain(style.letter_px) .. "px", ["word-spacing"] = plain(style.word_px) .. "px", ["vertical-align"] = style.vertical_align == "length" and length(style.raised, "") or style.vertical_align,
-		["tab-size"] = style.tab_px and plain(style.tab_px) .. "px" or plain(style.tab), ["text-underline-offset"] = style.line_offset and plain(style.line_offset) .. "px" or "auto",
-		color = color(style.color), ["background-color"] = color(style.background), ["border-top-color"] = color(style.border_top.color or style.color), ["border-right-color"] = color(style.border_right.color or style.color),
-		["border-bottom-color"] = color(style.border_bottom.color or style.color), ["border-left-color"] = color(style.border_left.color or style.color), ["text-decoration-color"] = color(style.line_color or style.color),
-		display = style.display, direction = style.is_rtl and "rtl" or "ltr", ["box-sizing"] = style.has_border_box and "border-box" or "content-box", ["font-weight"] = plain(style.weight), ["font-style"] = style.is_italic and "italic" or "normal",
-		["font-family"] = families(style.families), visibility = style.is_visible and "visible" or "hidden", ["overflow-x"] = style.overflow_x, ["overflow-y"] = style.overflow_y,
-		["text-align"] = (style.is_centered_inside and "-webkit-" or "") .. style.align, ["text-transform"] = style.transform, ["text-decoration-line"] = lines(style.own_lines),
-		["text-decoration-style"] = style.line_style, ["white-space"] = style.white_space, ["overflow-wrap"] = style.wrap_anywhere, ["word-break"] = style.word_break,
-		["list-style-type"] = style.bullet == "text" and '"' .. style.bullet_text .. '"' or style.bullet, ["list-style-position"] = style.is_bullet_inside and "inside" or "outside",
-		["border-collapse"] = style.is_collapsed and "collapse" or "separate", ["border-spacing"] = plain(style.spacing_x) .. "px" .. (style.spacing_x ~= style.spacing_y and " " .. plain(style.spacing_y) .. "px" or ""), ["caption-side"] = style.is_caption_below and "bottom" or "top",
-		["empty-cells"] = style.hides_empty and "hide" or "show", ["table-layout"] = style.is_fixed_table and "fixed" or "auto", position = style.is_positioned and "relative" or "static", opacity = plain(style.opacity),
-		["unicode-bidi"] = style.isolates, ["border-top-style"] = style.border_top.style, ["border-right-style"] = style.border_right.style, ["border-bottom-style"] = style.border_bottom.style,
+		width = length(style.width, "auto"), height = length(style.height, "auto"), ["min-width"] = length(style.min_width, ""), ["min-height"] = length(style.min_height, ""), ["max-width"] = length(style.max_width, "none"),
+		["max-height"] = length(style.max_height, "none"), ["border-top-left-radius"] = corner(style.border_top_left_radius), ["border-bottom-right-radius"] = corner(style.border_bottom_right_radius),
+		["font-size"] = plain(properties.get_used_font_size(style)) .. "px", ["line-height"] = style.line_height_factor and plain(style.line_height_factor) or style.line_height_px and plain(style.line_height_px) .. "px" or "normal", ["text-indent"] = length(style.text_indent, ""),
+		["letter-spacing"] = plain(style.letter_spacing) .. "px", ["word-spacing"] = plain(style.word_spacing) .. "px", ["vertical-align"] = style.vertical_align == "length" and length(style.vertical_align_offset, "") or style.vertical_align,
+		["tab-size"] = style.tab_size_px and plain(style.tab_size_px) .. "px" or plain(style.tab_size), ["text-underline-offset"] = style.text_underline_offset and plain(style.text_underline_offset) .. "px" or "auto",
+		color = color(style.color), ["background-color"] = color(style.background_color), ["border-top-color"] = color(style.border_top.color or style.color), ["border-right-color"] = color(style.border_right.color or style.color),
+		["border-bottom-color"] = color(style.border_bottom.color or style.color), ["border-left-color"] = color(style.border_left.color or style.color), ["text-decoration-color"] = color(style.text_decoration_color or style.color),
+		display = style.display, direction = style.is_rtl and "rtl" or "ltr", ["box-sizing"] = style.has_border_box and "border-box" or "content-box", ["font-weight"] = plain(style.font_weight), ["font-style"] = style.is_italic and "italic" or "normal",
+		["font-family"] = families(style.font_families), visibility = style.is_visible and "visible" or "hidden", ["overflow-x"] = style.overflow_x, ["overflow-y"] = style.overflow_y,
+		["text-align"] = (style.aligns_descendant_blocks and "-webkit-" or "") .. style.text_align, ["text-transform"] = style.text_transform, ["text-decoration-line"] = lines(style.text_decoration_lines),
+		["text-decoration-style"] = style.text_decoration_style, ["white-space"] = style.white_space, ["overflow-wrap"] = style.overflow_wrap, ["word-break"] = style.word_break,
+		["list-style-type"] = style.list_style_type == "text" and '"' .. style.list_style_text .. '"' or style.list_style_type, ["list-style-position"] = style.is_marker_inside and "inside" or "outside",
+		["border-collapse"] = style.has_collapsed_borders and "collapse" or "separate", ["border-spacing"] = plain(style.border_spacing_x) .. "px" .. (style.border_spacing_x ~= style.border_spacing_y and " " .. plain(style.border_spacing_y) .. "px" or ""), ["caption-side"] = style.is_caption_at_bottom and "bottom" or "top",
+		["empty-cells"] = style.hides_empty_cells and "hide" or "show", ["table-layout"] = style.has_fixed_table_layout and "fixed" or "auto", position = style.is_relatively_positioned and "relative" or "static", opacity = plain(style.opacity),
+		["unicode-bidi"] = style.unicode_bidi, ["border-top-style"] = style.border_top.style, ["border-right-style"] = style.border_right.style, ["border-bottom-style"] = style.border_bottom.style,
 		["border-left-style"] = style.border_left.style, ["border-top-width"] = plain(style.border_top.width) .. "px", ["border-left-width"] = plain(style.border_left.width) .. "px",
-		["box-shadow"] = shadows(style.shadows, style), content = pieces(style, false) }
+		["box-shadow"] = shadows(style.box_shadows, style), content = pieces(style, false) }
 end
 
 -- What a mark is about, so that a difference there is no surprise. nil: it can be anything.
 local function about(mark, into)
-	--: is(mark, styles.Mark); is(into, Set(String))
+	--: is(mark, styles.UnsupportedFeature); is(into, Set(String))
 	--: returns()
-	local name, value = mark.what:match("^([%w%-_]+): ?(.*)$")
+	local name, value = mark.description:match("^([%w%-_]+): ?(.*)$")
 	if type(name) ~= "string" or type(value) ~= "string" then
 		into["*"] = true
 		return
@@ -148,9 +148,9 @@ local function about(mark, into)
 	name = name:lower()
 	if name:sub(1, 2) == "--" or name == "all" or value:find("var(", 1, true) then into["*"] = true end
 	into[name] = true
-	for _, one in ipairs(properties.read(name, css.tokenize(value, 0), true)) do
-		into[properties.physical(one.name, false)] = true
-		into[properties.physical(one.name, true)] = true
+	for _, one in ipairs(properties.parse_declaration(name, css.tokenize(value), true)) do
+		into[properties.get_physical_property(one.name, false)] = true
+		into[properties.get_physical_property(one.name, true)] = true
 	end
 	if into["font-size"] or into["font-family"] or into.direction or into["color-scheme"] then into["*"] = true end
 	if into.float or into.position then for _, one in ipairs({ "display", "vertical-align", "margin-left", "margin-right" }) do into[one] = true end end
@@ -208,7 +208,7 @@ local function random_value(name, random)
 	return table.concat(out, " ")
 end
 
-local NAMES = properties.names()
+local NAMES = properties.list_property_names()
 
 local function random_declarations(random, most)
 	--: is(random, Function({ Number }, { Number })); is(most, Number)
@@ -310,27 +310,27 @@ function T.random_styles_are_what_chromium_says()
 	local wanted_marks = {}
 	--: is(wanted_marks, List(String))
 	-- What we make of them.
-	--: Made = { element = tree.Element, computed = styles.Computed, styling = styles.Styling }
+	--: Made = { element = tree.Element, computed = styles.ComputedStyle, styling = styles.Styling }
 	local made = {}
 	--: is(made, List(List(Made)))
 	local marks_seen = {}
 	--: is(marks_seen, Set(String))
 	for i, source in ipairs(pages) do
-		local page = html.read(source)
-		local styling = styles.create_styling(styles.open(page, {}), setting_of(800))
+		local page = html.parse_page(source)
+		local styling = styles.create_styling(styles.load(page, {}), setting_of(800))
 		local list = {}
 		--: is(list, List(Made))
 		local all = { page.root }
 		--: is(all, List(tree.Element))
-		for _, one in ipairs(tree.list_elements_by_name(page.root)) do all[#all + 1] = one end
+		for _, one in ipairs(tree.list_descendant_elements(page.root)) do all[#all + 1] = one end
 		for k, element in ipairs(all) do
-			local computed = styling.of(element)
+			local computed = styling.get_computed_style(element)
 			list[k] = { element = element, computed = computed, styling = styling }
-			for _, mark in ipairs(computed.marks) do
-				local name, value = mark.what:match("^([%w%-_]+): ?(.*)$")
-				if type(name) == "string" and type(value) == "string" and mark.why == "" and not value:find("var(", 1, true) and not value:find(";", 1, true) and not mark.what:find("; ", 1, true) and not marks_seen[mark.what] and page.quirks ~= "quirks" then
-					marks_seen[mark.what] = true
-					asked[#asked + 1], wanted_marks[#wanted_marks + 1] = "[" .. json.serialize_text(name) .. "," .. json.serialize_text(value) .. "]", mark.what
+			for _, mark in ipairs(computed.unsupported_features) do
+				local name, value = mark.description:match("^([%w%-_]+): ?(.*)$")
+				if type(name) == "string" and type(value) == "string" and mark.condition == "" and not value:find("var(", 1, true) and not value:find(";", 1, true) and not mark.description:find("; ", 1, true) and not marks_seen[mark.description] and page.quirks_mode ~= "quirks" then
+					marks_seen[mark.description] = true
+					asked[#asked + 1], wanted_marks[#wanted_marks + 1] = "[" .. json.serialize_text(name) .. "," .. json.serialize_text(value) .. "]", mark.description
 				end
 			end
 		end
@@ -359,14 +359,14 @@ function T.random_styles_are_what_chromium_says()
 			local parent = element.parent
 			-- Everything can come from what is around it: "inherit" is said of anything.
 			for name in pairs(parent and unsure[parent] or {}) do not_sure[name] = true end
-			for _, mark in ipairs(one.computed.marks) do about(mark, not_sure) end
+			for _, mark in ipairs(one.computed.unsupported_features) do about(mark, not_sure) end
 			local style = one.computed.style
 			local got = written(style)
 			for _, which in ipairs({ "before", "after" }) do
-				local beside = one.styling.beside(element, which == "before" and "before" or "after")
+				local beside = one.styling.get_pseudo_element_style(element, which == "before" and "before" or "after")
 				got[which] = pieces(beside and beside.style, true)
-				for _, mark in ipairs(beside and beside.marks or {}) do
-					if mark.what:find("^content") or mark.what:find("^all") or mark.what:find("^%-%-") then not_sure[which] = true end
+				for _, mark in ipairs(beside and beside.unsupported_features or {}) do
+					if mark.description:find("^content") or mark.description:find("^all") or mark.description:find("^%-%-") then not_sure[which] = true end
 				end
 			end
 			unsure[element] = not_sure

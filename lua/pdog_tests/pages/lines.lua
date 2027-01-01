@@ -48,14 +48,14 @@ local function lines_of(root, contents, depth)
 	local function look(element, at)
 		--: is(element, tree.Element); is(at, Number)
 		--: returns()
-		for i, node in ipairs(element.nodes) do
-			eq(node.index, i, "the index of a node")
+		for i, node in ipairs(element.child_nodes) do
+			eq(node.child_index, i, "the index of a node")
 			assert(node.parent == element, "a node doesn't know its parent")
 			if node.discriminator == "text" then add(at, node.text, true) else
-				add(at, "<" .. (node.kind == "html" and "" or node.kind .. " ") .. node.name .. ">", false)
+				add(at, "<" .. (node.element_namespace == "html" and "" or node.element_namespace .. " ") .. node.name .. ">", false)
 				local attributes = {}
 				--: is(attributes, List(String))
-				for name, value in pairs(node.attributes) do attributes[#attributes + 1] = (node.kind ~= "html" and NAMESPACED[name] or name) .. '="' .. value .. '"' end
+				for name, value in pairs(node.attributes) do attributes[#attributes + 1] = (node.element_namespace ~= "html" and NAMESPACED[name] or name) .. '="' .. value .. '"' end
 				table.sort(attributes)
 				for _, attribute in ipairs(attributes) do add(at + 1, attribute, false) end
 				local content = contents[node]

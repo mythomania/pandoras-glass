@@ -249,6 +249,7 @@ Search and indexes:
 |---|---|
 | `pass` | one complete listing of a source to update its index |
 | `change_set`, `changed_item` | what changed in a source since a previous state |
+| `changed_rows`, `removed_keys` | what changed in a list that is shown: the rows that are new or different, and the keys of those that are no longer in it. Not `deleted_keys`: the program may have ended, or the drive may be unplugged |
 | `candidate`, `cursor` | an item that an index finds and that still has to be checked; reads candidates in batches |
 | `matches_conditions` | whether properties match a list of conditions |
 | `property_type` | the type of a property, not its "kind" |
@@ -444,6 +445,27 @@ Sound, video and media:
 | `mixing_space` | whether colors are mixed as linear light or as encoded sRGB |
 | `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
 | `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
+
+HTML pages and formulas, with the terms of the HTML and DOM standards, CSS, MathML Core and OpenType where they exist:
+
+| Term | Meaning |
+|---|---|
+| `quirks_mode`, `is_quirks_mode` | the mode of a page as in the HTML standard; whether it's "quirks", as opposed to "limited" |
+| `token`, `insertion_mode`, `active formatting element` | as in the HTML standard's parsing algorithm |
+| `declaration`, `cascade`, `computed style` | as in CSS: a property with its value; how the winning one is chosen; the result for an element |
+| `box`, `box_fragment` | a box before layout, without a size; a box or a part of one after layout |
+| `inline formatting context`, `line box`, `atomic inline` | as in CSS |
+| `replaced element`, `natural_size` | as in CSS: an element whose content comes from outside of CSS, such as an image; the image's own size |
+| `text_block` | the text of one inline formatting context. A position in a page is a `text_block_index` and a `byte_offset` |
+| `leaf` | a part of a page that is laid out and drawn by itself, one below the other |
+| `activatable` | what a press activates: a link or the `<summary>` of a `<details>` |
+| `unsupported_feature` | a use of HTML, CSS or MathML that isn't supported, with its place in the source |
+| user agent style sheet | the default styles of elements |
+| web engine, `EngineView` | a browser engine in its own process that draws a page; a page that it shows |
+| `PageLoader` | loads a web page to read its text, links and forms, without showing it |
+| structured data, item, property | as in microdata. Also for JSON-LD and Open Graph |
+| `stretchy` operator, `glyph_assembly`, `italic_correction` | as in MathML Core and the MATH table of OpenType |
+| `element_box` | where an element of a formula is, by its baseline |
 
 Documents:
 

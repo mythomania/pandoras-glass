@@ -253,7 +253,7 @@ return function(o)
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_drawing = require("pdog.drawn_document")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds }, colorer = coloring.colorer, languages = function() return sys.syntax_languages end,
-		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
+		path_of = on_disk.path_of, screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)
 			if not about or about.file_type ~= "file" then return done(nil, "No file at this path.") end

@@ -1,1198 +1,1197 @@
--- A document that is shown: what there is to see of it, what is selected in it and what was searched for. It is the same where we draw it (pages.document_element) and in a web page (pages.sandboxed_iframe), and says `changes`.
---
---   viewing.new(options) -> Viewing
---     options.fonts: pages.fonts'. options.math_families: with letters for formulas
---     options.look: how a Document looks (from_document.Look), for the light or dark look; asked for again after viewing:restyle()
---     options.is_dark(): whether the dark look is wanted; a page of HTML is asked for that one
---     options.load: gets what a page asks for. nil: nothing is loaded, and viewing:unloaded() says what was asked for. It is never asked for scripts, frames, sound or video
---     options.picture: reads the bytes of a picture. nil: none is shown
---     options.image(address, told): reads the picture at an address itself, instead of `load` and `picture`. nil: these two do. What is in the document itself is always read by these
---     options.colored: how code is built (from_document)
---     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells what stands where in it (writing.syntax_highlighter), once or never. color(name): of
---       a mark with this name, nil: as the text
---     options.halo(): around all letters, or nil. options.is_clear: a page without a background of its own has none, instead of a white one
---     options.instead: links instead of pictures (from_document); nil: none
---     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
---   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
---     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
---     source: { discriminator = "page", html } or { discriminator = "document", document }
---   viewing:fit(w, h, screen_w, screen_h, density): how much room there is. Whoever shows it says so before it asks for anything
---   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same. viewing:index_of(key) -> index, is_there
---   viewing:piece(key) -> Piece, laid out for the room that there is; its y begins at the end of the piece before
---   viewing:draw(key, list): draws it
---   viewing:point(key, x, y) -> Point: the letter there, or the one next to it. viewing:link_at(key, x, y) -> Lead, or nil
---   viewing:select(from, to), viewing:select_word(point), viewing:select_block(point), viewing:select_all(), viewing:unselect(); viewing:selected() -> the text, "" if nothing is
---   viewing:beside(point, how) -> Point: one letter or line further. viewing:key_with(number) -> the key of the piece that a text is in. viewing:has_text(key)
---   viewing:find(wanted, ignores_case): from now on this is marked; "" ends it. viewing:find_more() -> whether that was all: looks through some more of the texts, as all of a book can take
---     longer than a frame. After the document has changed it begins anew
---   viewing:found_now() -> count, at, is_done: how many by now, and which of them is selected, or nil
---   viewing:begins(), viewing:has_found_from(point), viewing:around_found(at): where what is selected begins, whether one is known from there on, what is written around one of them
---   viewing:next(by, from) -> the key of the piece with the one that is so many further, round the end, or nil; it is selected then. by 0: the first from `from` on, a Point.
---     Otherwise `from` is where to begin if nothing is selected
---   viewing:go(name) -> the key of the piece in which the element with this id is, or nil. viewing:headings() -> those of the page with an id, in their order
---   viewing:block_at(key) -> the block of the document that this piece shows, or the next one after it that has a text; nil: none, or this is a page
---   viewing:press(lead): what a link or a summary does; the key of a piece to go to, if it leads there
---   viewing:outside() -> outside.Report. viewing:missing() -> a line for people on what isn't shown as it is meant to be, or nil
---   viewing:unloaded() -> what was asked for and not loaded
---   viewing:html() -> all of it as a page for pages.sandboxed_iframe or a web engine, with how it looks in it
-local boxes = require("pages.box_tree")
-local changes = require("object_store.change_tracking")
-local colorers = require("writing.syntax_highlighter")
+-- What a person sees of a document: its layout, selection and search matches. pages.document_element shows it in a window. Whoever reads
+-- its state is told of changes through `changes`.
+local box_tree = require("pages.box_tree")
+local change_tracking = require("object_store.change_tracking")
+local syntax_highlighter = require("writing.syntax_highlighter")
 local documents = require("documents.document")
-local fonts = require("pages.fonts")
+local page_fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
 local from_document = require("pages.from_document")
 local hash = require("web.hash")
 local html = require("pages.html")
-local inline = require("pages.inline_formatting")
-local laid = require("pages.page_layout")
-local laying = require("pages.formulas.formula_layout")
-local lists = require("draw.display_list")
+local inline_formatting = require("pages.inline_formatting")
+local page_layout = require("pages.page_layout")
+local formula_layout = require("pages.formulas.formula_layout")
+local display_lists = require("draw.display_list")
 local media = require("pages.media")
-local outside = require("pages.unsupported_features")
-local paint = require("pages.page_painter")
+local unsupported_features = require("pages.unsupported_features")
+local page_painter = require("pages.page_painter")
 local pixel_images = require("draw.pixel_image")
-local placed = require("pages.layout_boxes")
+local box_fragments = require("pages.box_fragments")
 local properties = require("pages.properties")
 local results = require("results")
-local segment = require("unicode.segmentation")
+local segmentation = require("unicode.segmentation")
 local styles = require("pages.styles")
 local syntax = require("documents.syntax")
-local tree = require("pages.dom_tree")
+local dom_tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
---: local Element = tree.Element
---: local Placed = placed.Placed
+--: local Element = dom_tree.Element
+--: local BoxFragment = box_fragments.BoxFragment
 --: PageSource = { discriminator = "page", html = results.Content(String) }
 --: DocumentSource = { discriminator = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
---: Loaded = { content = results.Content(String) }
---: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
---: ReadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
---: Highlight = { marks = Function({ documents.CodeBlock, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
---: Heading = { level = Number, name = String, id = String }
---: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
--- text: its number on the page. byte: in it.
---: Point = { text = Number, byte = Number }
--- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
---: Lead = { element = Element, to = Optional(String), name = String, rects = List(inline.Rect), is_open = Optional(Boolean) }
--- What of a piece is to be said: role as in ARIA. level: of a heading.
---: Said = { role = String, name = String }
--- h: with the room above it. wide: how far what's in it reaches, which can be further than the room. leads: in their order. said: what it is for those who can't see it.
---: Piece = { h = Number, wide = Number, space_above = Number, body = Placed, behind = List(Placed), number = Number, leads = List(Lead), said = Said, from = Number, to = Number }
---: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
---: Found = { text = Number, from = Number, to = Number }
--- image, bytes: nil while they are on their way, or if there are none.
+--: LoadResource = Function({ unsupported_features.RequestedResource, results.ResultCallback(results.Content(String)) }, { results.Operation })
+--: LoadImage = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
+-- request_highlighting: called when a code block is drawn for the first time. Calls its callback once or never.
+-- get_color: returns the color of a range with this name, or nil for the color of the text.
+--: SyntaxHighlighting = { request_highlighting = Function({ documents.CodeBlock, Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, {}), get_color = Function({ String }, { Optional(Number) }) }
+--: Heading = { level = Number, text = String, id = String }
+-- load_resource: loads what a page asks for. Without it, nothing is loaded. It's never asked for scripts, frames, audio or video.
+-- decode_image: decodes the bytes of an image. Without it, no image is drawn.
+-- load_image: loads the image at a URL instead of load_resource and decode_image. Those still load what is in the document itself.
+-- get_syntax_tree, get_image_replacement: see pages.from_document.
+-- get_text_halo: returns the halo around all text.
+-- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
+-- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
+--: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
+-- text_block_index: index in BoxTree.text_blocks.
+--: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
+-- A link, or the <summary> of a <details>, which has is_expanded instead of url. rectangles: relative to the leaf.
+--: Activatable = { element = Element, url = Optional(String), accessible_name = String, rectangles = List(inline_formatting.Rectangle), is_expanded = Optional(Boolean) }
+-- role: an ARIA role.
+--: Accessibility = { role = String, name = String }
+-- A leaf of the page's flow (pages.page_layout), laid out for the viewport. y is relative to the end of the leaf before.
+-- height: includes space_above. scrollable_width: can be larger than the viewport.
+--: LeafLayout = { height = Number, scrollable_width = Number, space_above = Number, fragment = BoxFragment, container_fragments = List(BoxFragment), leaf_index = Number, activatables = List(Activatable), accessibility = Accessibility, first_text_block_index = Number, last_text_block_index = Number }
+-- Sizes in logical pixels.
+--: Viewport = { width = Number, height = Number, screen_width = Number, screen_height = Number, device_pixel_ratio = Number }
+--: SearchMatch = { text_block_index = Number, start_byte = Number, end_byte = Number }
+-- image, bytes: nil while they load and if loading fails.
 -- has_load_failed: The image can't be loaded or decoded.
---: Held = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
+--: LoadedImage = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
 
-local SELECTED, FOUND = 0x663584E4, 0x66F5C211
+local SELECTION_COLOR, SEARCH_MATCH_COLOR = 0x663584E4, 0x66F5C211
 
-local Viewing = {}
-Viewing.__index = Viewing
+local ViewedDocument = {}
+ViewedDocument.__index = ViewedDocument
 
---: Laid = { styling = styles.Styling, boxed = boxes.Tree, layer = laid.Layer, flow = laid.Flow, keys = List(String), index = Map(String, Number), canvas = Number, bare = Optional(Element), marked_w = List(Number), w = Number }
+--: LayoutState = { styling = styles.Styling, page_boxes = box_tree.BoxTree, layout = page_layout.PageLayout, flow = page_layout.Flow, leaf_keys = List(String), leaf_index_by_key = Map(String, Number), canvas_color = Number, canvas_background_element = Optional(Element), width_breakpoints = List(Number), width = Number }
 
-function M.new(options)
+function M.create(options)
 	--: is(options, Options)
-	--: returns(Viewing)
-	local page = { root = tree.element("html", {}, -1), quirks = "no" }
-	--: is(page, tree.Page)
-	local texts, pieces, held, former, sheets_held, opened, waiting, old, found, found_in = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Operation)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
-	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
-	--: is(room, Room)
-	local sources, tints = {}, {} --: is(sources, Map(Element, documents.DocumentBlock)); is(tints, Map(documents.CodeBlock, List(paint.Tint)))
-	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.create_change_log(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
-		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
-	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
+	--: returns(ViewedDocument)
+	local page = { root = dom_tree.create_element("html", {}, -1), quirks_mode = "no" }
+	--: is(page, dom_tree.Page)
+	local text_by_block_index, leaf_layouts, loaded_images, previous_images, loaded_style_sheets, is_expanded_by_details, pending_operations, previous_leaf_keys, search_matches, matches_by_text_block = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	--: is(text_by_block_index, Map(Number, String)); is(leaf_layouts, Map(String, LeafLayout)); is(loaded_images, Map(String, LoadedImage)); is(previous_images, Map(String, LoadedImage)); is(loaded_style_sheets, Map(String, String)); is(is_expanded_by_details, Map(Element, Boolean)); is(pending_operations, List(results.Operation)); is(previous_leaf_keys, List(String)); is(search_matches, List(SearchMatch)); is(matches_by_text_block, Map(Number, List(SearchMatch)))
+	local viewport = { width = 600, height = 400, screen_width = 600, screen_height = 400, device_pixel_ratio = 1 }
+	--: is(viewport, Viewport)
+	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(text_colors_by_code, Map(documents.CodeBlock, List(page_painter.TextColorRange)))
+	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, loaded_images = loaded_images, previous_images = previous_images, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
+		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
+	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
 end
 
-local function wrote(self)
-	--: is(self, Viewing)
+local function record_new_version(self)
+	--: is(self, ViewedDocument)
 	--: returns()
 	self.version = self.version + 1
 	self.changes:record_change("")
 end
 
--- What the page asks for ---------------------------------------------------------------------------------------------------------
+-- Resources ----------------------------------------------------------------------------------------------------------------------
 
--- The bytes that are in an address itself (RFC 2397); nil: there are none.
-local function bytes_of(address)
-	--: is(address, String)
+-- Returns the content of a data: URL (RFC 2397), or nil for any other URL.
+local function decode_data_url(url)
+	--: is(url, String)
 	--: returns(Optional(String))
-	local head, rest = address:match("^%s*[dD][aA][tT][aA]:([^,]*),(.*)$")
-	if not head or not rest then return nil end
-	rest = rest:gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
-	if head:lower():find(";%s*base64%s*$") then return hash.bytes_from_base64((rest:gsub("%s+", ""))) end
-	return rest
+	local metadata, data = url:match("^%s*[dD][aA][tT][aA]:([^,]*),(.*)$")
+	if not metadata or not data then return nil end
+	data = data:gsub("%%(%x%x)", function(hex_digits) return string.char(tonumber(hex_digits, 16) or 0) end)
+	if metadata:lower():find(";%s*base64%s*$") then return hash.bytes_from_base64((data:gsub("%s+", ""))) end
+	return data
 end
 
--- Asks once; heard gets the bytes, if they ever come. on_missing is called if they can't be loaded.
-local function ask(self, address, what, heard, on_missing)
-	--: is(self, Viewing); is(address, String); is(what, OneOf("picture", "style")); is(heard, Function({ String }, {})); is(on_missing, Function({}, {}))
+-- Calls on_loaded at most once, and on_missing instead if the resource can't be loaded.
+local function request_resource(self, url, resource_type, on_loaded, on_missing)
+	--: is(self, ViewedDocument); is(url, String); is(resource_type, OneOf("image", "style")); is(on_loaded, Function({ String }, {})); is(on_missing, Function({}, {}))
 	--: returns()
-	local load, source = self.options.load, self.source
-	local own = bytes_of(address)
-	if own then return heard(own) end
-	local function told(result)
+	local load_resource, source = self.options.load_resource, self.source
+	local data_url_content = decode_data_url(url)
+	if data_url_content then return on_loaded(data_url_content) end
+	local function callback(result)
 		--: is(result, results.Result(results.Content(String)))
-		-- What was asked for by something that isn't shown any more is nobody's.
+		-- The resource belongs to the source that asked for it.
 		if self.source ~= source then return end
-		if result.discriminator == "done" then heard(result.value) elseif result.discriminator ~= "stopped" then on_missing() else end
+		if result.discriminator == "done" then on_loaded(result.value) elseif result.discriminator ~= "stopped" then on_missing() else end
 	end
-	--: is(told, results.ResultCallback(results.Content(String)))
-	local wish = { address = address, what = what }
-	--: is(wish, outside.Wanted)
-	if source and what == "picture" then
-		local read = nil
-		--: is(read, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
-		if source.discriminator == "document" then read = source.document.read_embedded_image else end
-		if read then
-			local picture = { discriminator = "image", start_byte = 0, end_byte = 0, destination = address, title = nil }
-			--: is(picture, documents.ImageMark)
-			self.pending_operations[#self.pending_operations + 1] = read(picture, function(result)
+	--: is(callback, results.ResultCallback(results.Content(String)))
+	local request = { url = url, resource_type = resource_type }
+	--: is(request, unsupported_features.RequestedResource)
+	if source and resource_type == "image" then
+		local read_embedded_image = nil
+		--: is(read_embedded_image, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+		if source.discriminator == "document" then read_embedded_image = source.document.read_embedded_image else end
+		if read_embedded_image then
+			local image_mark = { discriminator = "image", start_byte = 0, end_byte = 0, destination = url, title = nil }
+			--: is(image_mark, documents.ImageMark)
+			self.pending_operations[#self.pending_operations + 1] = read_embedded_image(image_mark, function(result)
 				--: is(result, results.Result(results.Content(String)))
-				if result.discriminator == "done" then told(result) else
-					if load and self.source == source then self.pending_operations[#self.pending_operations + 1] = load(wish, told) else told(result) end
+				if result.discriminator == "done" then callback(result) else
+					if load_resource and self.source == source then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else callback(result) end
 				end
 			end)
 			return
 		end
 	end
-	if load then self.pending_operations[#self.pending_operations + 1] = load(wish, told) else on_missing() end
+	if load_resource then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else on_missing() end
 end
 
-local function image_of(self, element)
-	--: is(self, Viewing); is(element, Element)
+local function get_image(self, element)
+	--: is(self, ViewedDocument); is(element, Element)
 	--: returns(Optional(pixel_images.PixelImage))
-	local address, read = element.attributes.src or "", self.options.picture
-	local known = self.held[address]
-	if known then return known.image end
-	-- Until it has arrived, the one of the version before, so that nothing jumps.
-	local before = self.former[address]
-	local own = { image = before and before.image, bytes = before and before.bytes, has_load_failed = address == "" }
-	--: is(own, Held)
-	self.held[address] = own
-	-- Until image_of returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
+	local url, decode_image = element.attributes.src or "", self.options.decode_image
+	local known_image = self.loaded_images[url]
+	if known_image then return known_image.image end
+	-- The image of the previous version stays until the new one is loaded, so that the layout doesn't jump.
+	local previous_image = self.previous_images[url]
+	local loaded_image = { image = previous_image and previous_image.image, bytes = previous_image and previous_image.bytes, has_load_failed = url == "" }
+	--: is(loaded_image, LoadedImage)
+	self.loaded_images[url] = loaded_image
+	-- Until get_image returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
 	local is_starting = true
 	local function set_missing()
 		--: returns()
-		if self.held[address] ~= own then return end
-		own.has_load_failed = true
+		if self.loaded_images[url] ~= loaded_image then return end
+		loaded_image.has_load_failed = true
 		if is_starting then return end
-		self.laid, self.pieces = nil, {}
-		wrote(self)
+		self.layout_state, self.leaf_layouts = nil, {}
+		record_new_version(self)
 	end
-	local function shows(image)
+	local function show_image(image)
 		--: is(image, pixel_images.PixelImage)
 		--: returns()
-		if self.held[address] ~= own then return end
-		own.image = image
-		self.laid, self.pieces = nil, {}
-		wrote(self)
+		if self.loaded_images[url] ~= loaded_image then return end
+		loaded_image.image = image
+		self.layout_state, self.leaf_layouts = nil, {}
+		record_new_version(self)
 	end
-	local direct = self.options.image
-	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
-		self.pending_operations[#self.pending_operations + 1] = direct(address, function(result)
+	local load_image = self.options.load_image
+	if load_image and url ~= "" and not url:find("^%s*[dD][aA][tT][aA]:") then
+		self.pending_operations[#self.pending_operations + 1] = load_image(url, function(result)
 			--: is(result, results.Result(pixel_images.PixelImage))
-			if result.discriminator == "done" then shows(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
+			if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 		end)
-	elseif address ~= "" then
-		ask(self, address, "picture", function(bytes)
-			if self.held[address] ~= own then return end
-			own.bytes = bytes
-			if not read then return wrote(self) end
-			self.pending_operations[#self.pending_operations + 1] = read(bytes, function(result)
+	elseif url ~= "" then
+		request_resource(self, url, "image", function(bytes)
+			if self.loaded_images[url] ~= loaded_image then return end
+			loaded_image.bytes = bytes
+			if not decode_image then return record_new_version(self) end
+			self.pending_operations[#self.pending_operations + 1] = decode_image(bytes, function(result)
 				--: is(result, results.Result(pixel_images.PixelImage))
-				if result.discriminator == "done" then shows(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
+				if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 			end)
 		end, set_missing)
 	end
 	is_starting = false
-	return own.image
+	return loaded_image.image
 end
 
--- Laying out ---------------------------------------------------------------------------------------------------------------------
+-- Layout -------------------------------------------------------------------------------------------------------------------------
 
-local function setting_of(self)
-	--: is(self, Viewing)
-	--: returns(media.Setting)
-	local room, own = self.room, self.options.fonts
-	local function zero(families)
+local function get_media_environment(self)
+	--: is(self, ViewedDocument)
+	--: returns(media.MediaEnvironment)
+	local viewport, fonts_of_page = self.viewport, self.options.fonts
+	local function get_zero_width_ratio(families)
 		--: is(families, List(String))
 		--: returns(Number)
-		return own.of(families, 400, false).metrics(1000).zero / 1000
+		return fonts_of_page.find_font(families, 400, false).get_metrics(1000).zero_width / 1000
 	end
-	local setting = { w = room.w, h = room.h, screen_w = room.screen_w, screen_h = room.screen_h, density = room.density, is_dark = self.options.is_dark(), text_px = 16, zero = zero }
-	--: is(setting, media.Setting)
-	return setting
+	local environment = { viewport_width = viewport.width, viewport_height = viewport.height, screen_width = viewport.screen_width, screen_height = viewport.screen_height, device_pixel_ratio = viewport.device_pixel_ratio, prefers_dark = self.options.is_dark(), default_font_size = 16, get_zero_width_ratio = get_zero_width_ratio }
+	--: is(environment, media.MediaEnvironment)
+	return environment
 end
 
-local function reopen(self)
-	--: is(self, Viewing)
+local function reload_style_sheets(self)
+	--: is(self, ViewedDocument)
 	--: returns()
-	local own = { self.sheet }
-	--: is(own, List(String))
-	self.sheets = styles.open(self.page, { sheets = self.sheet ~= "" and own or nil, found = function(address)
-		return self.sheets_held[address]
+	local additional_sheets = { self.document_style_sheet }
+	--: is(additional_sheets, List(String))
+	self.style_sheets = styles.load(self.page, { additional_sheets = self.document_style_sheet ~= "" and additional_sheets or nil, find_style_sheet = function(url)
+		return self.loaded_style_sheets[url]
 	end })
-	self.laid, self.pieces, self.report = nil, {}, nil
+	self.layout_state, self.leaf_layouts, self.report = nil, {}, nil
 end
 
--- A number for what a piece says, as its name must not be as long as itself.
-local function sum_of(text)
+-- Returns a short key for a leaf's text.
+local function hash_text(text)
 	--: is(text, String)
 	--: returns(String)
-	local a, b = 5381, 52711
+	local first_hash, second_hash = 5381, 52711
 	for i = 1, #text do
-		local one = text:byte(i) or 0
-		a, b = (a * 33 + one) % 4294967296, (b * 31 + one) % 4294967291
+		local byte = text:byte(i) or 0
+		first_hash, second_hash = (first_hash * 33 + byte) % 4294967296, (second_hash * 31 + byte) % 4294967291
 	end
-	return ("%x%x"):format(a, b)
+	return ("%x%x"):format(first_hash, second_hash)
 end
 
-local function text_of(self, number)
-	--: is(self, Viewing); is(number, Number)
+local function get_text(self, text_block_index)
+	--: is(self, ViewedDocument); is(text_block_index, Number)
 	--: returns(String)
-	local known, own = self.texts[number], self.laid
-	if known then return known end
-	local made = own and number <= #own.boxed.texts and own.layer.text(number).text or ""
-	self.texts[number] = made
-	return made
+	local known_text, layout_state = self.text_by_block_index[text_block_index], self.layout_state
+	if known_text then return known_text end
+	local text = layout_state and text_block_index <= #layout_state.page_boxes.text_blocks and layout_state.layout.get_formatting_context(text_block_index).text or ""
+	self.text_by_block_index[text_block_index] = text
+	return text
 end
 
-local function lay(self)
-	--: is(self, Viewing)
-	--: returns(Laid)
-	local room, known = self.room, self.laid
-	if known then
-		if known.w == room.w then return known end
-		-- Another width, with the same rules: only the lines are others.
-		local is_other = false
-		for _, w in ipairs(known.marked_w) do is_other = is_other or (known.w < w) ~= (room.w < w) end
-		if not is_other then
-			known.flow, known.w = known.layer.flow(room.w, room.h), room.w
-			self.pieces = {}
-			return known
+local function update_layout(self)
+	--: is(self, ViewedDocument)
+	--: returns(LayoutState)
+	local viewport, known_state = self.viewport, self.layout_state
+	if known_state then
+		if known_state.width == viewport.width then return known_state end
+		-- If no media query changes its result, the boxes stay the same at another width.
+		local crosses_breakpoint = false
+		for _, breakpoint in ipairs(known_state.width_breakpoints) do crosses_breakpoint = crosses_breakpoint or (known_state.width < breakpoint) ~= (viewport.width < breakpoint) end
+		if not crosses_breakpoint then
+			known_state.flow, known_state.width = known_state.layout.layout_flow(viewport.width, viewport.height), viewport.width
+			self.leaf_layouts = {}
+			return known_state
 		end
 	end
-	local setting = setting_of(self)
-	local styling = styles.create_styling(self.sheets, setting)
-	local boxed = boxes.create(self.page, styling, { is_open = function(element)
+	local environment = get_media_environment(self)
+	local styling = styles.create_styling(self.style_sheets, environment)
+	local page_boxes = box_tree.create(self.page, styling, { is_details_open = function(element)
 		--: is(element, Element)
-		local own = self.opened[element]
-		if own == nil then return element.attributes.open ~= nil end
-		return own
+		local is_expanded = self.is_expanded_by_details[element]
+		if is_expanded == nil then return element.attributes.open ~= nil end
+		return is_expanded
 	end })
-	local formulas_made = weak_map()
-	--: is(formulas_made, Map(Element, laying.Laid))
-	local function formula(element, style)
+	local formula_layouts = weak_map()
+	--: is(formula_layouts, Map(Element, formula_layout.FormulaLayout))
+	local function get_formula_layout(element, style)
 		--: is(element, Element); is(style, properties.Style)
-		--: returns(laying.Laid)
-		local made = formulas_made[element]
-		if not made then
-			made = formulas.laid(element, { size = style.font_size, fonts = function(weight, is_italic)
+		--: returns(formula_layout.FormulaLayout)
+		local layout = formula_layouts[element]
+		if not layout then
+			layout = formulas.layout_formula(element, { font_size_px = style.font_size, get_fonts = function(weight, is_italic)
 				--: is(weight, Number); is(is_italic, Boolean)
-				return self.options.fonts.of(self.options.math_families, weight, is_italic).list
+				return self.options.fonts.find_font(self.options.math_font_families, weight, is_italic).font_list
 			end })
-			formulas_made[element] = made
+			formula_layouts[element] = layout
 		end
-		return made
+		return layout
 	end
 	local source = self.source
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", scales_limited_pictures = source ~= nil and source.discriminator == "document", formula = formula, picture = function(element)
+	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", scales_limited_images = source ~= nil and source.discriminator == "document", get_formula_layout = get_formula_layout, get_natural_size = function(element)
 		--: is(element, Element)
-		local image = image_of(self, element)
+		local image = get_image(self, element)
 		if not image then return nil end
 		local size = { image.width, image.height }
-		--: is(size, laid.Two)
+		--: is(size, page_layout.NaturalSize)
 		return size
-	end, is_picture_missing = function(element)
+	end, is_image_missing = function(element)
 		--: is(element, Element)
-		local held = self.held[element.attributes.src or ""]
-		return held ~= nil and held.has_load_failed
+		local loaded_image = self.loaded_images[element.attributes.src or ""]
+		return loaded_image ~= nil and loaded_image.has_load_failed
 	end })
-	local flow = layer.flow(room.w, room.h)
-	local color, bare = paint.canvas(self.page, styling)
-	local own = { styling = styling, boxed = boxed, layer = layer, flow = flow, keys = {}, index = {}, canvas = color, bare = bare, marked_w = styles.list_width_breakpoints(self.sheets, setting), w = room.w }
-	--: is(own, Laid)
+	local flow = layout.layout_flow(viewport.width, viewport.height)
+	local canvas_color, canvas_background_element = page_painter.find_canvas_background(self.page, styling)
+	local layout_state = { styling = styling, page_boxes = page_boxes, layout = layout, flow = flow, leaf_keys = {}, leaf_index_by_key = {}, canvas_color = canvas_color, canvas_background_element = canvas_background_element, width_breakpoints = styles.list_width_breakpoints(self.style_sheets, environment), width = viewport.width }
+	--: is(layout_state, LayoutState)
 	local counts = {}
 	--: is(counts, Map(String, Number))
 	for i, leaf in ipairs(flow.leaves) do
-		local parts = { leaf.element and leaf.element.name or "" }
-		--: is(parts, List(String))
-		-- As it's written, which is there without looking at how lines can be broken.
-		for number = leaf.from, leaf.to do
-			local text = boxed.texts[number]
-			for _, piece in ipairs(text and text.lines.pieces or {}) do if piece.discriminator == "text" then parts[#parts + 1] = piece.text else end end
-			parts[#parts + 1] = "\n"
+		local key_parts = { leaf.element and leaf.element.name or "" }
+		--: is(key_parts, List(String))
+		-- The text before white space processing, as getting the processed text would create the inline formatting context of each leaf.
+		for text_block_index = leaf.first_text_block_index, leaf.last_text_block_index do
+			local text_block = page_boxes.text_blocks[text_block_index]
+			for _, item in ipairs(text_block and text_block.content.items or {}) do if item.discriminator == "text" then key_parts[#key_parts + 1] = item.text else end end
+			key_parts[#key_parts + 1] = "\n"
 		end
-		local name = sum_of(table.concat(parts))
-		local count = (counts[name] or 0) + 1
-		counts[name] = count
-		-- Those that say the same are told apart by their order.
-		if count > 1 then name = name .. "." .. count end
-		own.keys[i], own.index[name] = name, i
+		local key = hash_text(table.concat(key_parts))
+		local count = (counts[key] or 0) + 1
+		counts[key] = count
+		-- Leaves with the same text get their number in the key.
+		if count > 1 then key = key .. "." .. count end
+		layout_state.leaf_keys[i], layout_state.leaf_index_by_key[key] = key, i
 	end
-	self.laid, self.texts, self.pieces, self.formula = own, {}, {}, formula
-	return own
+	self.layout_state, self.text_by_block_index, self.leaf_layouts, self.get_formula_layout = layout_state, {}, {}, get_formula_layout
+	return layout_state
 end
 
-function Viewing:fit(w, h, screen_w, screen_h, density)
-	--: is(w, Number); is(h, Number); is(screen_w, Number); is(screen_h, Number); is(density, Number)
+-- Set the viewport before you read anything that depends on the layout.
+function ViewedDocument:set_viewport(viewport)
+	--: is(viewport, Viewport)
 	--: returns()
-	local room = self.room
-	if w == room.w and h == room.h and density == room.density and screen_w == room.screen_w and screen_h == room.screen_h then return end
-	local new = { w = w, h = h, screen_w = screen_w, screen_h = screen_h, density = density }
-	--: is(new, Room)
-	self.room = new
-	-- Heights only count where a page asks for them, and then it's laid out anew.
-	if density ~= room.density or h ~= room.h then self.laid = nil end
-	self.pieces = {}
-	-- Whoever shows a piece has it as it was in the other room: whether it's too wide, and what is in it.
+	local old_viewport = self.viewport
+	if viewport.width == old_viewport.width and viewport.height == old_viewport.height and viewport.device_pixel_ratio == old_viewport.device_pixel_ratio and viewport.screen_width == old_viewport.screen_width and viewport.screen_height == old_viewport.screen_height then return end
+	self.viewport = viewport
+	-- Media queries and viewport units can depend on the height and the device pixel ratio.
+	if viewport.device_pixel_ratio ~= old_viewport.device_pixel_ratio or viewport.height ~= old_viewport.height then self.layout_state = nil end
+	self.leaf_layouts = {}
 	self.changes:record_change("")
 end
 
-function Viewing:restyle()
-	local source = self.source
-	if source then self:set_source(source) end
-end
-
-local function unfolding(self)
-	--: is(self, Viewing)
-	--: returns(List(Element))
-	local out = {}
-	--: is(out, List(Element))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
-	return out
-end
-
-function Viewing:set_source(source, is_newer)
-	--: is(source, Source); is(is_newer, Optional(Boolean))
+-- Asks for the document style again and applies it.
+function ViewedDocument:reload_styles()
 	--: returns()
-	local before, from, to = self.laid, self.from, self.to
-	-- Where the ends of what is selected were, by what they are in.
-	--: Kept = { key = String, nth = Number, byte = Number, text = String }
-	local function keep(point)
-		--: is(point, Optional(Point))
-		--: returns(Optional(Kept))
-		if not point or not before then return nil end
-		for i, leaf in ipairs(before.flow.leaves) do
-			if point.text >= leaf.from and point.text <= leaf.to then return { key = before.keys[i] or "", nth = point.text - leaf.from, byte = point.byte, text = text_of(self, point.text) } end
+	local source = self.source
+	if source then self:set_source(source, false) end
+end
+
+local function list_details_elements(self)
+	--: is(self, ViewedDocument)
+	--: returns(List(Element))
+	local details_elements = {}
+	--: is(details_elements, List(Element))
+	for _, element in ipairs(dom_tree.list_descendant_elements(self.page.root)) do if element.name == "details" then details_elements[#details_elements + 1] = element end end
+	return details_elements
+end
+
+-- Shows another document. The scroll position and the selection stay at the same leaves as long as these exist.
+-- is_new_version: the document is a new version of the one shown now. Then expanded <details> stay expanded, and each image stays until
+-- its new version is loaded.
+function ViewedDocument:set_source(source, is_new_version)
+	--: is(source, Source); is(is_new_version, Boolean)
+	--: returns()
+	local old_layout_state, old_anchor, old_focus = self.layout_state, self.selection_anchor, self.selection_focus
+	--: SavedPosition = { leaf_key = String, text_block_offset = Number, byte_offset = Number, text = String }
+	local function save_position(position)
+		--: is(position, Optional(TextBlockPosition))
+		--: returns(Optional(SavedPosition))
+		if not position or not old_layout_state then return nil end
+		for i, leaf in ipairs(old_layout_state.flow.leaves) do
+			if position.text_block_index >= leaf.first_text_block_index and position.text_block_index <= leaf.last_text_block_index then return { leaf_key = old_layout_state.leaf_keys[i] or "", text_block_offset = position.text_block_index - leaf.first_text_block_index, byte_offset = position.byte_offset, text = get_text(self, position.text_block_index) } end
 		end
 		return nil
 	end
-	local kept_from, kept_to = keep(from), keep(to)
-	for _, one in ipairs(self.pending_operations) do one.cancel() end
-	self.pending_operations, self.old = {}, before and before.keys or {}
-	local is_same = self.source == source
-	self.source, self.from, self.to = source, nil, nil
-	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} else
-		-- Those that were still being read were stopped above, so they are asked for again.
-		for address, one in pairs(self.held) do if not one.image and not one.bytes then self.held[address] = nil end end
+	local saved_anchor, saved_focus = save_position(old_anchor), save_position(old_focus)
+	for _, operation in ipairs(self.pending_operations) do operation.cancel() end
+	self.pending_operations, self.previous_leaf_keys = {}, old_layout_state and old_layout_state.leaf_keys or {}
+	local is_same_source = self.source == source
+	self.source, self.selection_anchor, self.selection_focus = source, nil, nil
+	if not is_same_source then self.previous_images, self.loaded_images, self.loaded_style_sheets = is_new_version and self.loaded_images or {}, {}, {} else
+		-- The operations that loaded the others were canceled above, so they're requested again.
+		for url, loaded_image in pairs(self.loaded_images) do if not loaded_image.image and not loaded_image.bytes then self.loaded_images[url] = nil end end
 	end
-	-- What somebody has opened or closed: by how many of them are before it, as the elements will be others.
-	local opened = {}
-	--: is(opened, Map(Number, Boolean))
-	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
-	self.opened = {}
-	local sources = {} --: is(sources, Map(Element, documents.DocumentBlock))
-	if source.discriminator == "page" then self.page, self.sheet = html.read(source.html), ""
+	-- By their number in the page, as the new tree has other elements.
+	local is_expanded_by_index = {}
+	--: is(is_expanded_by_index, Map(Number, Boolean))
+	if is_same_source or is_new_version then for i, details in ipairs(list_details_elements(self)) do is_expanded_by_index[i] = self.is_expanded_by_details[details] end end
+	self.is_expanded_by_details = {}
+	local blocks_by_element = {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock))
+	if source.discriminator == "page" then self.page, self.document_style_sheet = html.parse_page(source.html), ""
 	else
-		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
-		self.sheet = from_document.sheet(self.options.get_document_style())
+		self.page, blocks_by_element = from_document.create_page(source.document, { get_syntax_tree = self.options.get_syntax_tree, get_image_replacement = self.options.get_image_replacement })
+		self.document_style_sheet = from_document.create_style_sheet(self.options.get_document_style())
 	end
-	self.sources, self.tints = sources, {}
-	for i, one in ipairs(unfolding(self)) do
-		local is_open = opened[i]
-		self.opened[one] = is_open
-		if is_open ~= nil then one.attributes.open = is_open and "" or nil end
+	self.blocks_by_element, self.text_colors_by_code = blocks_by_element, {}
+	for i, details in ipairs(list_details_elements(self)) do
+		local is_expanded = is_expanded_by_index[i]
+		self.is_expanded_by_details[details] = is_expanded
+		if is_expanded ~= nil then details.attributes.open = is_expanded and "" or nil end
 	end
-	reopen(self)
-	for _, address in ipairs(self.sheets.missing) do
-		ask(self, address, "style", function(bytes)
-			self.sheets_held[address] = bytes
-			self.old = self.laid and self.laid.keys or self.old
-			reopen(self)
-			wrote(self)
+	reload_style_sheets(self)
+	for _, url in ipairs(self.style_sheets.missing_urls) do
+		request_resource(self, url, "style", function(bytes)
+			self.loaded_style_sheets[url] = bytes
+			self.previous_leaf_keys = self.layout_state and self.layout_state.leaf_keys or self.previous_leaf_keys
+			reload_style_sheets(self)
+			record_new_version(self)
 		end, function() end)
 	end
-	if kept_from and kept_to then
-		local after = lay(self)
-		local function back(one)
-			--: is(one, Kept)
-			--: returns(Optional(Point))
-			local leaf = after.flow.leaves[after.index[one.key] or 0]
-			local number = leaf and leaf.from + one.nth or 0
-			if not leaf or number > leaf.to or text_of(self, number) ~= one.text then return nil end
-			return { text = number, byte = one.byte }
+	if saved_anchor and saved_focus then
+		local new_layout_state = update_layout(self)
+		local function restore_position(saved_position)
+			--: is(saved_position, SavedPosition)
+			--: returns(Optional(TextBlockPosition))
+			local leaf = new_layout_state.flow.leaves[new_layout_state.leaf_index_by_key[saved_position.leaf_key] or 0]
+			local text_block_index = leaf and leaf.first_text_block_index + saved_position.text_block_offset or 0
+			if not leaf or text_block_index > leaf.last_text_block_index or get_text(self, text_block_index) ~= saved_position.text then return nil end
+			return { text_block_index = text_block_index, byte_offset = saved_position.byte_offset }
 		end
-		local first, last = back(kept_from), back(kept_to)
-		if first and last then self.from, self.to = first, last end
+		local new_anchor, new_focus = restore_position(saved_anchor), restore_position(saved_focus)
+		if new_anchor and new_focus then self.selection_anchor, self.selection_focus = new_anchor, new_focus end
 	end
-	if self.wanted ~= "" then self:find(self.wanted, self.ignores_case) end
-	wrote(self)
+	if self.search_text ~= "" then self:set_search_text(self.search_text, self.ignores_case) end
+	record_new_version(self)
 end
 
--- What is shown now, as it was given.
-function Viewing:now()
+function ViewedDocument:get_source()
 	--: returns(Optional(Source))
 	self.changes:record_read("")
 	return self.source
 end
 
--- Its pieces ---------------------------------------------------------------------------------------------------------------------
+-- Leaves -------------------------------------------------------------------------------------------------------------------------
 
-function Viewing:keys()
+-- Returns the keys of the leaves in the order of the page. A leaf keeps its key as long as its text stays the same.
+function ViewedDocument:list_leaf_keys()
+	--: returns(List(String))
 	self.changes:record_read("")
-	return lay(self).keys
+	return update_layout(self).leaf_keys
 end
 
-function Viewing:index_of(key)
+-- Returns the index of the leaf and true. If the leaf no longer exists, returns the index where it was and false.
+function ViewedDocument:find_leaf_index(key)
 	--: is(key, String)
 	--: returns(Number, Boolean)
-	local own = lay(self)
-	local index = own.index[key]
+	local layout_state = update_layout(self)
+	local index = layout_state.leaf_index_by_key[key]
 	if index then return index, true end
-	-- One that was there before the last change: right after the nearest one before it that is still there.
-	local at = 0
-	for i, one in ipairs(self.old) do if one == key then at = i end end
-	for i = at - 1, 0, -1 do
-		local still = own.index[self.old[i] or ""]
-		if still or i == 0 then
-			-- As far after it as it was, but not beyond the next one that is still there.
-			local most = #own.keys
-			for k = at + 1, #self.old do
-				local after = own.index[self.old[k] or ""]
-				if after then
-					most = after
+	-- The leaf was there before the last change. Start at the nearest leaf before it that still exists.
+	local previous_index = 0
+	for i, previous_key in ipairs(self.previous_leaf_keys) do if previous_key == key then previous_index = i end end
+	for i = previous_index - 1, 0, -1 do
+		local present_index = layout_state.leaf_index_by_key[self.previous_leaf_keys[i] or ""]
+		if present_index or i == 0 then
+			-- Keep the distance to that leaf, but don't go past the next leaf that still exists.
+			local max_index = #layout_state.leaf_keys
+			for later_index = previous_index + 1, #self.previous_leaf_keys do
+				local next_present_index = layout_state.leaf_index_by_key[self.previous_leaf_keys[later_index] or ""]
+				if next_present_index then
+					max_index = next_present_index
 					break
 				end
 			end
-			return max(1, min((still or 0) + at - i, most)), false
+			return max(1, min((present_index or 0) + previous_index - i, max_index)), false
 		end
 	end
 	return 1, false
 end
 
--- All texts in it, with where they are.
---: Shown = { number = Number, laid = inline.Laid, x = Number, y = Number, w = Number, h = Number }
-local function shown_in(one, x, y, out, is_whole)
-	--: is(one, Placed); is(x, Number); is(y, Number); is(out, List(Shown)); is(is_whole, Boolean)
+-- The inline layout of a text block, with its position in the leaf.
+--: PlacedText = { text_block_index = Number, inline_layout = inline_formatting.InlineLayout, x = Number, y = Number, width = Number, height = Number }
+local function collect_placed_texts(fragment, x, y, placed_texts, includes_markers)
+	--: is(fragment, BoxFragment); is(x, Number); is(y, Number); is(placed_texts, List(PlacedText)); is(includes_markers, Boolean)
 	--: returns()
-	x, y = x + one.x, y + one.y
-	local content = one.content
-	if content and content.discriminator == "lines" then
-		local cx, cy = x + one.content_x, y + one.content_y
-		if content.number > 0 or is_whole then out[#out + 1] = { number = content.number, laid = content.laid, x = cx, y = cy, w = max(one.content_w, content.laid.w), h = content.laid.h } end
-		for bit, inner in pairs(content.atoms) do shown_in(inner, cx + bit.x, cy + bit.y, out, is_whole) end
+	x, y = x + fragment.x, y + fragment.y
+	local content = fragment.content
+	if content and content.discriminator == "inline" then
+		local content_x, content_y = x + fragment.content_x, y + fragment.content_y
+		if content.text_block_index > 0 or includes_markers then placed_texts[#placed_texts + 1] = { text_block_index = content.text_block_index, inline_layout = content.inline_layout, x = content_x, y = content_y, width = max(fragment.content_width, content.inline_layout.content_width), height = content.inline_layout.height } end
+		for atomic_fragment, inner_fragment in pairs(content.fragments_by_atomic_inline) do collect_placed_texts(inner_fragment, content_x + atomic_fragment.x, content_y + atomic_fragment.y, placed_texts, includes_markers) end
 	else end
-	for _, child in ipairs(one.children) do shown_in(child, x, y, out, is_whole) end
+	for _, child in ipairs(fragment.children) do collect_placed_texts(child, x, y, placed_texts, includes_markers) end
 end
 
--- How far everything in it reaches. A box that would have a scroll bar of its own is made as wide as what's in it, as the whole piece is moved from side to side.
-local function extent(one, x)
-	--: is(one, Placed); is(x, Number)
+-- Returns the right edge of the fragment's scrollable overflow. Widens fragments that would get a scroll bar of their own to their content,
+-- as the whole leaf is scrolled sideways instead.
+local function get_scrollable_right(fragment, x)
+	--: is(fragment, BoxFragment); is(x, Number)
 	--: returns(Number)
-	x = x + one.x
-	local right, content, style = x + one.w, one.content, one.style
-	local scrolls = one.is_cut and style ~= nil and style.overflow_x == "auto"
-	if one.is_cut and not scrolls then return right end
-	local reach = 0
-	if content and content.discriminator == "lines" then reach = x + one.content_x + content.laid.w else end
-	for _, child in ipairs(one.children) do reach = max(reach, extent(child, x)) end
-	if not scrolls or not style then return max(right, reach) end
-	local after = placed.resolve_length(style.padding_right, one.w) + placed.get_used_border_width(style.border_right)
-	if reach + after > right + 0.5 then
-		right = reach + after
-		one.w = right - x
+	x = x + fragment.x
+	local right, content, style = x + fragment.width, fragment.content, fragment.style
+	local is_scrollable = fragment.clips_overflow and style ~= nil and style.overflow_x == "auto"
+	if fragment.clips_overflow and not is_scrollable then return right end
+	local content_right = 0
+	if content and content.discriminator == "inline" then content_right = x + fragment.content_x + content.inline_layout.content_width else end
+	for _, child in ipairs(fragment.children) do content_right = max(content_right, get_scrollable_right(child, x)) end
+	if not is_scrollable or not style then return max(right, content_right) end
+	local right_edge_width = box_fragments.resolve_length(style.padding_right, fragment.width) + box_fragments.get_used_border_width(style.border_right)
+	if content_right + right_edge_width > right + 0.5 then
+		right = content_right + right_edge_width
+		fragment.width = right - x
 	end
 	return right
 end
 
-local HEADINGS = { h1 = "heading", h2 = "heading", h3 = "heading", h4 = "heading", h5 = "heading", h6 = "heading", table = "table", blockquote = "blockquote", pre = "code", hr = "separator", img = "img", math = "math" }
---: is(HEADINGS, Map(String, String))
+local ROLES_BY_ELEMENT = { h1 = "heading", h2 = "heading", h3 = "heading", h4 = "heading", h5 = "heading", h6 = "heading", table = "table", blockquote = "blockquote", pre = "code", hr = "separator", img = "img", math = "math" }
+--: is(ROLES_BY_ELEMENT, Map(String, String))
 
--- The nearest around an element that can be pressed.
-local function lead_of(element)
+-- Returns the element or its nearest ancestor that is a link or the <summary> of a <details>.
+local function find_activatable_element(element)
 	--: is(element, Optional(Element))
 	--: returns(Optional(Element))
-	local at = element
-	while at do
-		if at.name == "a" and at.attributes.href or at.name == "summary" and at.parent and at.parent.name == "details" then return at end
-		at = at.parent
+	local ancestor = element
+	while ancestor do
+		if ancestor.name == "a" and ancestor.attributes.href or ancestor.name == "summary" and ancestor.parent and ancestor.parent.name == "details" then return ancestor end
+		ancestor = ancestor.parent
 	end
 	return nil
 end
 
-local OBJECT = "\239\191\188"
--- A part of a text, with what is said instead of a picture or a formula in it. Of a picture only to who can't see it.
-local function readable(self, number, from, to, has_pictures)
-	--: is(self, Viewing); is(number, Number); is(from, Number); is(to, Number); is(has_pictures, Boolean)
+local OBJECT_REPLACEMENT_CHARACTER = "\239\191\188"
+-- Returns a part of a text block with the text alternatives of formulas in it, and of images if includes_images.
+local function get_readable_text(self, text_block_index, start_byte, end_byte, includes_images)
+	--: is(self, ViewedDocument); is(text_block_index, Number); is(start_byte, Number); is(end_byte, Number); is(includes_images, Boolean)
 	--: returns(String)
-	local text, own = text_of(self, number), lay(self).boxed.texts[number]
-	local labels, nth = {}, 0
+	local text, text_block = get_text(self, text_block_index), update_layout(self).page_boxes.text_blocks[text_block_index]
+	local labels, label_index = {}, 0
 	--: is(labels, List(String))
-	if own and text:find(OBJECT, 1, true) then
-		for _, piece in ipairs(own.lines.pieces) do
-			if piece.discriminator == "atom" then
-				local what, label = piece.box.what, ""
-				local element = piece.element
-				local written = element and element.attributes["data-written"]
-				-- A placeholder is copied as it is written.
-				if written then label = written elseif what.discriminator == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
+	if text_block and text:find(OBJECT_REPLACEMENT_CHARACTER, 1, true) then
+		for _, item in ipairs(text_block.content.items) do
+			if item.discriminator == "atomic_inline" then
+				local content, label = item.box.content, ""
+				local element = item.element
+				local placeholder = element and element.attributes["data-written"]
+				-- See create_mark_element in pages.from_document.
+				if placeholder then label = placeholder elseif content.discriminator == "replaced" then if content.replaced_kind == "formula" or includes_images and content.replaced_kind == "image" then label = content.label end else end
 				labels[#labels + 1] = label
 			else end
 		end
-		local _, before = text:sub(1, from):gsub(OBJECT, "")
-		nth = before
+		local _, preceding_count = text:sub(1, start_byte):gsub(OBJECT_REPLACEMENT_CHARACTER, "")
+		label_index = preceding_count
 	end
-	return (inline.plain(text:sub(from + 1, to)):gsub(OBJECT, function()
-		nth = nth + 1
-		return labels[nth] or ""
+	return (inline_formatting.remove_control_characters(text:sub(start_byte + 1, end_byte)):gsub(OBJECT_REPLACEMENT_CHARACTER, function()
+		label_index = label_index + 1
+		return labels[label_index] or ""
 	end))
 end
 
-function Viewing:get_block_layout(key)
+function ViewedDocument:get_leaf_layout(key)
 	--: is(key, String)
-	--: returns(Optional(Piece))
+	--: returns(Optional(LeafLayout))
 	self.changes:record_read("")
-	local own = lay(self)
-	local known = self.pieces[key]
-	if known then return known end
-	local number = own.index[key] or 0
-	local leaf = own.flow.leaves[number]
+	local layout_state = update_layout(self)
+	local known_layout = self.leaf_layouts[key]
+	if known_layout then return known_layout end
+	local leaf_index = layout_state.leaf_index_by_key[key] or 0
+	local leaf = layout_state.flow.leaves[leaf_index]
 	if not leaf then return nil end
-	local body = leaf.lay()
-	local h = leaf.above + body.y + body.h + (number == #own.flow.leaves and own.flow.below or 0)
-	local all, leads, by_element = {}, {}, {}
-	--: is(all, List(Shown)); is(leads, List(Lead)); is(by_element, Map(Element, Lead))
-	shown_in(body, 0, leaf.above, all, false)
-	table.sort(all, function(a, b)
-		--: is(a, Shown); is(b, Shown)
-		return a.number < b.number
+	local fragment = leaf.layout()
+	local height = leaf.space_above + fragment.y + fragment.height + (leaf_index == #layout_state.flow.leaves and layout_state.flow.space_below or 0)
+	local placed_texts, activatables, activatables_by_element = {}, {}, {}
+	--: is(placed_texts, List(PlacedText)); is(activatables, List(Activatable)); is(activatables_by_element, Map(Element, Activatable))
+	collect_placed_texts(fragment, 0, leaf.space_above, placed_texts, false)
+	table.sort(placed_texts, function(a, b)
+		--: is(a, PlacedText); is(b, PlacedText)
+		return a.text_block_index < b.text_block_index
 	end)
-	local function add(element, rect)
-		--: is(element, Optional(Element)); is(rect, inline.Rect)
+	local function add_rectangle(element, rectangle)
+		--: is(element, Optional(Element)); is(rectangle, inline_formatting.Rectangle)
 		--: returns()
-		local around = lead_of(element)
-		if not around then return end
-		local known = by_element[around]
-		local lead = known
-		if not lead then
-			local is_link, details = around.name == "a", around.parent
-			local is_open = nil
-			--: is(is_open, Optional(Boolean))
+		local activatable_element = find_activatable_element(element)
+		if not activatable_element then return end
+		local known_activatable = activatables_by_element[activatable_element]
+		local activatable = known_activatable
+		if not activatable then
+			local is_link, details = activatable_element.name == "a", activatable_element.parent
+			local is_expanded = nil
+			--: is(is_expanded, Optional(Boolean))
 			if not is_link and details then
-				is_open = self.opened[details]
-				if is_open == nil then is_open = details.attributes.open ~= nil end
+				is_expanded = self.is_expanded_by_details[details]
+				if is_expanded == nil then is_expanded = details.attributes.open ~= nil end
 			end
-			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
-			--: is(lead, Lead)
+			activatable = { element = activatable_element, url = is_link and activatable_element.attributes.href or nil, accessible_name = inline_formatting.remove_control_characters(dom_tree.get_text_content(activatable_element)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rectangles = {}, is_expanded = is_expanded }
+			--: is(activatable, Activatable)
 		end
-		lead.rects[#lead.rects + 1] = rect
-		if not known then by_element[around], leads[#leads + 1] = lead, lead end
+		activatable.rectangles[#activatable.rectangles + 1] = rectangle
+		if not known_activatable then activatables_by_element[activatable_element], activatables[#activatables + 1] = activatable, activatable end
 	end
-	for _, one in ipairs(all) do
-		for _, line in ipairs(one.laid.lines) do
-			for _, bit in ipairs(line.texts) do
-				local metrics = bit.font.metrics(bit.size)
-				add(bit.element, { x = one.x + bit.x, y = one.y + bit.y - metrics.ascent, w = bit.w, h = metrics.ascent + metrics.descent })
+	for _, placed_text in ipairs(placed_texts) do
+		for _, line_box in ipairs(placed_text.inline_layout.lines) do
+			for _, text_fragment in ipairs(line_box.text_fragments) do
+				local metrics = text_fragment.font.get_metrics(text_fragment.font_size)
+				add_rectangle(text_fragment.element, { x = placed_text.x + text_fragment.x, y = placed_text.y + text_fragment.baseline - metrics.ascent, width = text_fragment.width, height = metrics.ascent + metrics.descent })
 			end
-			for _, bit in ipairs(line.atoms) do add(bit.element, { x = one.x + bit.x, y = one.y + bit.y, w = bit.w, h = bit.h }) end
+			for _, atomic_fragment in ipairs(line_box.atomic_fragments) do add_rectangle(atomic_fragment.element, { x = placed_text.x + atomic_fragment.x, y = placed_text.y + atomic_fragment.y, width = atomic_fragment.width, height = atomic_fragment.height }) end
 		end
 	end
-	-- What it is: the nearest around it that says so.
-	local first_text = own.boxed.texts[leaf.from]
-	local role, at = "paragraph", leaf.element or first_text and leaf.to >= leaf.from and first_text.box.element or nil
-	while at do
-		local found = HEADINGS[at.name]
-		if found then
-			role = found
+	local first_text_block = layout_state.page_boxes.text_blocks[leaf.first_text_block_index]
+	local role, ancestor = "paragraph", leaf.element or first_text_block and leaf.last_text_block_index >= leaf.first_text_block_index and first_text_block.box.element or nil
+	while ancestor do
+		local found_role = ROLES_BY_ELEMENT[ancestor.name]
+		if found_role then
+			role = found_role
 			break
 		end
-		if at.name == "li" then
+		if ancestor.name == "li" then
 			role = "listitem"
 			break
 		end
-		at = at.parent
+		ancestor = ancestor.parent
 	end
-	local parts = {}
-	--: is(parts, List(String))
-	for one = leaf.from, leaf.to do parts[#parts + 1] = readable(self, one, 0, #text_of(self, one), true) end
-	if #parts == 0 then
-		local content = body.content
-		if content and content.discriminator == "thing" then parts[1] = content.label else end
+	local readable_texts = {}
+	--: is(readable_texts, List(String))
+	for text_block_index = leaf.first_text_block_index, leaf.last_text_block_index do readable_texts[#readable_texts + 1] = get_readable_text(self, text_block_index, 0, #get_text(self, text_block_index), true) end
+	if #readable_texts == 0 then
+		local content = fragment.content
+		if content and content.discriminator == "replaced" then readable_texts[1] = content.label else end
 	end
-	local said = { role = role, name = table.concat(parts, "\n") }
-	--: is(said, Said)
-	-- Whole pixels, so that a piece looks the same wherever it has been scrolled to.
-	h = max(0, floor(h + 0.5))
-	local made = { h = h, wide = extent(body, 0), space_above = leaf.above, body = body, behind = laid.layout_container_backgrounds(own.flow, number, body.y + body.h), number = number, leads = leads, said = said, from = leaf.from, to = leaf.to }
-	--: is(made, Piece)
-	self.pieces[key] = made
-	return made
+	local accessibility = { role = role, name = table.concat(readable_texts, "\n") }
+	--: is(accessibility, Accessibility)
+	-- Whole pixels, so that a leaf looks the same at every scroll position.
+	height = max(0, floor(height + 0.5))
+	local leaf_layout = { height = height, scrollable_width = get_scrollable_right(fragment, 0), space_above = leaf.space_above, fragment = fragment, container_fragments = page_layout.layout_container_backgrounds(layout_state.flow, leaf_index, fragment.y + fragment.height), leaf_index = leaf_index, activatables = activatables, accessibility = accessibility, first_text_block_index = leaf.first_text_block_index, last_text_block_index = leaf.last_text_block_index }
+	--: is(leaf_layout, LeafLayout)
+	self.leaf_layouts[key] = leaf_layout
+	return leaf_layout
 end
 
--- From the first to the last.
-local function ordered(a, b)
-	--: is(a, Point); is(b, Point)
-	--: returns(Point, Point)
-	if b.text < a.text or b.text == a.text and b.byte < a.byte then return b, a end
+-- Returns the two positions in the order of the page.
+local function order_positions(a, b)
+	--: is(a, TextBlockPosition); is(b, TextBlockPosition)
+	--: returns(TextBlockPosition, TextBlockPosition)
+	if b.text_block_index < a.text_block_index or b.text_block_index == a.text_block_index and b.byte_offset < a.byte_offset then return b, a end
 	return a, b
 end
 
-local function ranges(self, number)
-	--: is(self, Viewing); is(number, Number)
-	--: returns(List(paint.Range))
-	local out, from, to = {}, self.from, self.to
-	--: is(out, List(paint.Range))
-	if self.wanted ~= "" then
-		for _, one in ipairs(self.found_in[number] or {}) do out[#out + 1] = { from = one.from, to = one.to, color = FOUND, ink = nil } end
+local function list_highlights(self, text_block_index)
+	--: is(self, ViewedDocument); is(text_block_index, Number)
+	--: returns(List(page_painter.Highlight))
+	local highlights, selection_start, selection_end = {}, self.selection_anchor, self.selection_focus
+	--: is(highlights, List(page_painter.Highlight))
+	if self.search_text ~= "" then
+		for _, match in ipairs(self.matches_by_text_block[text_block_index] or {}) do highlights[#highlights + 1] = { start_byte = match.start_byte, end_byte = match.end_byte, background_color = SEARCH_MATCH_COLOR, text_color = nil } end
 	end
-	if from and to then
-		from, to = ordered(from, to)
-		if number >= from.text and number <= to.text then
-			local first, last = number == from.text and from.byte or 0, number == to.text and to.byte or #text_of(self, number)
-			if last > first then out[#out + 1] = { from = first, to = last, color = SELECTED, ink = nil } end
+	if selection_start and selection_end then
+		selection_start, selection_end = order_positions(selection_start, selection_end)
+		if text_block_index >= selection_start.text_block_index and text_block_index <= selection_end.text_block_index then
+			local start_byte, end_byte = text_block_index == selection_start.text_block_index and selection_start.byte_offset or 0, text_block_index == selection_end.text_block_index and selection_end.byte_offset or #get_text(self, text_block_index)
+			if end_byte > start_byte then highlights[#highlights + 1] = { start_byte = start_byte, end_byte = end_byte, background_color = SELECTION_COLOR, text_color = nil } end
 		end
 	end
-	return out
+	return highlights
 end
 
--- The colors of code; asks for them if nobody has yet.
-local function tints_of(self, number)
-	--: is(self, Viewing); is(number, Number)
-	--: returns(Optional(List(paint.Tint)))
-	local by, own = self.options.highlight, lay(self).boxed.texts[number]
-	if not by or not own then return nil end
-	local at = own.box.element
-	while at and at.name ~= "pre" do at = at.parent end
-	local block = at and self.sources[at]
+-- Returns nil if the text block isn't code or its highlighting isn't there yet. Requests the highlighting the first time.
+local function get_text_colors(self, text_block_index)
+	--: is(self, ViewedDocument); is(text_block_index, Number)
+	--: returns(Optional(List(page_painter.TextColorRange)))
+	local syntax_highlighting, text_block = self.options.syntax_highlighting, update_layout(self).page_boxes.text_blocks[text_block_index]
+	if not syntax_highlighting or not text_block then return nil end
+	local ancestor = text_block.box.element
+	while ancestor and ancestor.name ~= "pre" do ancestor = ancestor.parent end
+	local block = ancestor and self.blocks_by_element[ancestor]
 	if not block then return nil end
 	if block.discriminator ~= "code" then return nil else end
-	local code, known = block, self.tints[block]
-	if known then return known end
-	self.tints[code] = {}
-	by.marks(code, function(marks)
-		--: is(marks, List(colorers.HighlightedRange))
-		if not self.tints[code] then return end
-		local out = {} --: is(out, List(paint.Tint))
-		for _, one in ipairs(marks) do
-			local color = by.color(one.highlight_name)
-			if color then out[#out + 1] = { from = one.start_byte, to = one.end_byte, color = color } end
+	local code, known_colors = block, self.text_colors_by_code[block]
+	if known_colors then return known_colors end
+	self.text_colors_by_code[code] = {}
+	syntax_highlighting.request_highlighting(code, function(highlighted_ranges)
+		--: is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
+		if not self.text_colors_by_code[code] then return end
+		local text_colors = {} --: is(text_colors, List(page_painter.TextColorRange))
+		for _, highlighted_range in ipairs(highlighted_ranges) do
+			local color = syntax_highlighting.get_color(highlighted_range.highlight_name)
+			if color then text_colors[#text_colors + 1] = { start_byte = highlighted_range.start_byte, end_byte = highlighted_range.end_byte, color = color } end
 		end
-		self.tints[code] = out
-		wrote(self)
+		self.text_colors_by_code[code] = text_colors
+		record_new_version(self)
 	end)
 	return nil
 end
 
-function Viewing:draw(key, list, is_behind, is_body)
-	--: is(key, String); is(list, lists.DisplayList); is(is_behind, Boolean); is(is_body, Boolean)
+--: LeafPart = OneOf("all", "container backgrounds", "content")
+function ViewedDocument:draw_leaf(key, display_list, leaf_part)
+	--: is(key, String); is(display_list, display_lists.DisplayList); is(leaf_part, LeafPart)
 	--: returns()
-	local one, own, formula = self:get_block_layout(key), lay(self), self.formula
-	if not one or not formula then return end
-	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.get_text_halo and self.options.get_text_halo() or nil, bare = own.bare }
-	--: is(options, paint.Options)
-	if is_behind then for _, around in ipairs(one.behind) do paint.draw(list, around, 0, one.space_above, options) end end
-	if is_body then paint.draw(list, one.body, 0, one.space_above, options) end
+	local leaf_layout, layout_state, get_formula_layout = self:get_leaf_layout(key), update_layout(self), self.get_formula_layout
+	if not leaf_layout or not get_formula_layout then return end
+	local options = { get_image = function(element) return get_image(self, element) end, get_formula_layout = get_formula_layout, get_highlights = function(text_block_index) return list_highlights(self, text_block_index) end, get_text_colors = function(text_block_index) return get_text_colors(self, text_block_index) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = layout_state.canvas_background_element }
+	--: is(options, page_painter.Options)
+	if leaf_part ~= "content" then for _, container_fragment in ipairs(leaf_layout.container_fragments) do page_painter.paint(display_list, container_fragment, 0, leaf_layout.space_above, options) end end
+	if leaf_part ~= "container backgrounds" then page_painter.paint(display_list, leaf_layout.fragment, 0, leaf_layout.space_above, options) end
 end
 
--- The color behind all of it: white if the page says nothing, as in browsers.
-function Viewing:canvas()
+function ViewedDocument:get_canvas_color()
+	--: returns(Number)
 	self.changes:record_read("")
-	local color = lay(self).canvas
-	return color >= 0x1000000 and color or self.options.is_clear and 0 or 0xFFFFFFFF
+	local color = update_layout(self).canvas_color
+	return color >= 0x1000000 and color or self.options.has_transparent_canvas and 0 or 0xFFFFFFFF
 end
 
--- What of a piece looks different from before, as numbers.
-function Viewing:stamp(key)
+-- Returns numbers that change whenever the leaf looks different.
+function ViewedDocument:get_leaf_version(key)
 	--: is(key, String)
 	--: returns(List(Number))
 	self.changes:record_read("")
 	self.changes:record_read("selection")
-	local one, from, to = self:get_block_layout(key), self.from, self.to
-	if not one then return { 0 } end
-	local out = { self.version }
-	--: is(out, List(Number))
-	if from and to then
-		from, to = ordered(from, to)
-		if from.text <= one.to and to.text >= one.from then
-			out[2], out[3] = from.text >= one.from and from.text or 0, from.text >= one.from and from.byte or 0
-			out[4], out[5] = to.text <= one.to and to.text or huge, to.text <= one.to and to.byte or 0
+	local leaf_layout, selection_start, selection_end = self:get_leaf_layout(key), self.selection_anchor, self.selection_focus
+	if not leaf_layout then return { 0 } end
+	local version_numbers = { self.version }
+	--: is(version_numbers, List(Number))
+	if selection_start and selection_end then
+		selection_start, selection_end = order_positions(selection_start, selection_end)
+		if selection_start.text_block_index <= leaf_layout.last_text_block_index and selection_end.text_block_index >= leaf_layout.first_text_block_index then
+			version_numbers[2], version_numbers[3] = selection_start.text_block_index >= leaf_layout.first_text_block_index and selection_start.text_block_index or 0, selection_start.text_block_index >= leaf_layout.first_text_block_index and selection_start.byte_offset or 0
+			version_numbers[4], version_numbers[5] = selection_end.text_block_index <= leaf_layout.last_text_block_index and selection_end.text_block_index or huge, selection_end.text_block_index <= leaf_layout.last_text_block_index and selection_end.byte_offset or 0
 		end
 	end
-	return out
+	return version_numbers
 end
 
--- Pointing and selecting ----------------------------------------------------------------------------------------------------------
+-- Selection ----------------------------------------------------------------------------------------------------------------------
 
-function Viewing:point(key, x, y)
+-- Returns the text position nearest to a point in the leaf, or nil if the leaf has no text.
+function ViewedDocument:find_position_at_point(key, x, y)
 	--: is(key, String); is(x, Number); is(y, Number)
-	--: returns(Optional(Point))
-	local one = self:get_block_layout(key)
-	if not one then return nil end
-	local all, best, nearest = {}, nil, huge
-	--: is(all, List(Shown)); is(best, Optional(Shown))
-	shown_in(one.body, 0, one.space_above, all, false)
-	for _, own in ipairs(all) do
-		local dy, dx = max(own.y - y, y - own.y - own.h, 0), max(own.x - x, x - own.x - own.w, 0)
-		local far = dy * 1000 + dx
-		if far < nearest then best, nearest = own, far end
+	--: returns(Optional(TextBlockPosition))
+	local leaf_layout = self:get_leaf_layout(key)
+	if not leaf_layout then return nil end
+	local placed_texts, best, nearest = {}, nil, huge
+	--: is(placed_texts, List(PlacedText)); is(best, Optional(PlacedText))
+	collect_placed_texts(leaf_layout.fragment, 0, leaf_layout.space_above, placed_texts, false)
+	for _, placed_text in ipairs(placed_texts) do
+		local dy, dx = max(placed_text.y - y, y - placed_text.y - placed_text.height, 0), max(placed_text.x - x, x - placed_text.x - placed_text.width, 0)
+		local distance = dy * 1000 + dx
+		if distance < nearest then best, nearest = placed_text, distance end
 	end
 	if not best then return nil end
-	return { text = best.number, byte = inline.find_byte_at_point(best.laid, x - best.x, y - best.y) }
+	return { text_block_index = best.text_block_index, byte_offset = inline_formatting.find_byte_at_point(best.inline_layout, x - best.x, y - best.y) }
 end
 
-function Viewing:link_at(key, x, y)
+function ViewedDocument:find_activatable_at_point(key, x, y)
 	--: is(key, String); is(x, Number); is(y, Number)
-	--: returns(Optional(Lead))
-	local one = self:get_block_layout(key)
-	for _, lead in ipairs(one and one.leads or {}) do
-		for _, rect in ipairs(lead.rects) do if x >= rect.x and x < rect.x + rect.w and y >= rect.y and y < rect.y + rect.h then return lead end end
+	--: returns(Optional(Activatable))
+	local leaf_layout = self:get_leaf_layout(key)
+	for _, activatable in ipairs(leaf_layout and leaf_layout.activatables or {}) do
+		for _, rectangle in ipairs(activatable.rectangles) do if x >= rectangle.x and x < rectangle.x + rectangle.width and y >= rectangle.y and y < rectangle.y + rectangle.height then return activatable end end
 	end
 	return nil
 end
 
-function Viewing:select(from, to)
-	--: is(from, Optional(Point)); is(to, Optional(Point))
+function ViewedDocument:set_selection(anchor, focus)
+	--: is(anchor, TextBlockPosition); is(focus, TextBlockPosition)
 	--: returns()
-	self.from, self.to = from, to
+	self.selection_anchor, self.selection_focus = anchor, focus
 	self.changes:record_change("selection")
 end
 
-function Viewing:unselect() if self.from then self:select(nil, nil) end end
-
-function Viewing:select_word(point)
-	--: is(point, Point)
+function ViewedDocument:clear_selection()
 	--: returns()
-	local text = text_of(self, point.text)
-	local cps, offsets = utf8.decode_lossy(text)
-	local ends, from = segment.find_word_boundaries(cps), 0
-	for i in ipairs(cps) do
-		local after = offsets[i + 1] or #text
-		if ends[i] then
-			if point.byte < after or after == #text then return self:select({ text = point.text, byte = from }, { text = point.text, byte = after }) end
-			from = after
+	if not self.selection_anchor then return end
+	self.selection_anchor, self.selection_focus = nil, nil
+	self.changes:record_change("selection")
+end
+
+function ViewedDocument:select_word(position)
+	--: is(position, TextBlockPosition)
+	--: returns()
+	local text = get_text(self, position.text_block_index)
+	local code_points, offsets = utf8.decode_lossy(text)
+	local word_boundaries, word_start = segmentation.find_word_boundaries(code_points), 0
+	for i in ipairs(code_points) do
+		local next_byte = offsets[i + 1] or #text
+		if word_boundaries[i] then
+			if position.byte_offset < next_byte or next_byte == #text then return self:set_selection({ text_block_index = position.text_block_index, byte_offset = word_start }, { text_block_index = position.text_block_index, byte_offset = next_byte }) end
+			word_start = next_byte
 		end
 	end
 end
 
-function Viewing:select_block(point)
-	--: is(point, Point)
+function ViewedDocument:select_text_block(position)
+	--: is(position, TextBlockPosition)
 	--: returns()
-	self:select({ text = point.text, byte = 0 }, { text = point.text, byte = #text_of(self, point.text) })
+	self:set_selection({ text_block_index = position.text_block_index, byte_offset = 0 }, { text_block_index = position.text_block_index, byte_offset = #get_text(self, position.text_block_index) })
 end
 
-function Viewing:select_all()
-	local count = #lay(self).boxed.texts
-	if count > 0 then self:select({ text = 1, byte = 0 }, { text = count, byte = #text_of(self, count) }) end
+function ViewedDocument:select_all()
+	--: returns()
+	local text_block_count = #update_layout(self).page_boxes.text_blocks
+	if text_block_count > 0 then self:set_selection({ text_block_index = 1, byte_offset = 0 }, { text_block_index = text_block_count, byte_offset = #get_text(self, text_block_count) }) end
 end
 
-local ROWS = { td = true, th = true }
---: is(ROWS, Set(String))
--- The cell that a text is in, and its row.
-local function cell_of(self, number)
-	--: is(self, Viewing); is(number, Number)
+local IS_TABLE_CELL = { td = true, th = true }
+--: is(IS_TABLE_CELL, Set(String))
+-- Returns the table cell that a text block is in and the row of this cell.
+local function find_table_cell(self, text_block_index)
+	--: is(self, ViewedDocument); is(text_block_index, Number)
 	--: returns(Optional(Element), Optional(Element))
-	local own = lay(self).boxed.texts[number]
-	local at = own and own.box.element
-	while at do
-		if ROWS[at.name] then return at, at.parent end
-		at = at.parent
+	local text_block = update_layout(self).page_boxes.text_blocks[text_block_index]
+	local ancestor = text_block and text_block.box.element
+	while ancestor do
+		if IS_TABLE_CELL[ancestor.name] then return ancestor, ancestor.parent end
+		ancestor = ancestor.parent
 	end
 	return nil, nil
 end
 
-function Viewing:selected()
+-- Returns "" if nothing is selected.
+function ViewedDocument:get_selected_text()
 	--: returns(String)
 	self.changes:record_read("selection")
-	local from, to = self.from, self.to
-	if not from or not to then return "" end
-	from, to = ordered(from, to)
-	local out = {}
-	--: is(out, List(String))
-	for number = from.text, to.text do
-		local part = readable(self, number, number == from.text and from.byte or 0, number == to.text and to.byte or #text_of(self, number), false)
-		if number > from.text then
-			-- As browsers do it: a tab between two cells of a row.
-			local cell, row = cell_of(self, number)
-			local before, row_before = cell_of(self, number - 1)
-			out[#out + 1] = cell and before and cell ~= before and row == row_before and "\t" or "\n"
+	local selection_start, selection_end = self.selection_anchor, self.selection_focus
+	if not selection_start or not selection_end then return "" end
+	selection_start, selection_end = order_positions(selection_start, selection_end)
+	local parts = {}
+	--: is(parts, List(String))
+	for text_block_index = selection_start.text_block_index, selection_end.text_block_index do
+		local part = get_readable_text(self, text_block_index, text_block_index == selection_start.text_block_index and selection_start.byte_offset or 0, text_block_index == selection_end.text_block_index and selection_end.byte_offset or #get_text(self, text_block_index), false)
+		if text_block_index > selection_start.text_block_index then
+			-- Like browsers, separate the cells of a row with tabs.
+			local cell, row = find_table_cell(self, text_block_index)
+			local previous_cell, previous_row = find_table_cell(self, text_block_index - 1)
+			parts[#parts + 1] = cell and previous_cell and cell ~= previous_cell and row == previous_row and "\t" or "\n"
 		end
-		out[#out + 1] = part
+		parts[#parts + 1] = part
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
--- Searching and going -----------------------------------------------------------------------------------------------------------
+-- Search and navigation ----------------------------------------------------------------------------------------------------------
 
--- So many texts at once: some milliseconds, also if a common letter is wanted.
-local TEXTS = 64
+-- Searching this many text blocks takes a few milliseconds even if they have many matches.
+local TEXT_BLOCKS_PER_STEP = 64
 
-function Viewing:find(wanted, ignores_case)
-	--: is(wanted, String); is(ignores_case, Boolean)
+-- Starts a new search. "" ends the search. After the document changes, the search starts again by itself.
+function ViewedDocument:set_search_text(search_text, ignores_case)
+	--: is(search_text, String); is(ignores_case, Boolean)
 	--: returns()
-	local by_text = {}
-	--: is(by_text, Map(Number, List(Found)))
-	self.wanted, self.ignores_case, self.found, self.found_in, self.looked = wanted, ignores_case, {}, by_text, 0
-	wrote(self)
+	local matches_by_text_block = {}
+	--: is(matches_by_text_block, Map(Number, List(SearchMatch)))
+	self.search_text, self.ignores_case, self.search_matches, self.matches_by_text_block, self.searched_text_block_count = search_text, ignores_case, {}, matches_by_text_block, 0
+	record_new_version(self)
 end
 
-function Viewing:find_more()
-	local all, blocks, numbers = lay(self).boxed.texts, {}, {}
-	--: is(blocks, List(documents.DocumentBlock)); is(numbers, Map(documents.TextBlock, Number))
-	if self.wanted == "" or self.looked >= #all then return true end
-	local last, before = min(self.looked + TEXTS, #all), #self.found
-	for number = self.looked + 1, last do
-		local block = { discriminator = "paragraph", text = text_of(self, number), marks = {} }
-		--: is(block, documents.ParagraphBlock)
-		blocks[#blocks + 1], numbers[block] = block, number
-	end
-	for _, one in ipairs(documents.list_matching_passages(blocks, self.wanted, self.ignores_case)) do
-		local number = numbers[one.block] or 0
-		local place, own = { text = number, from = one.start_byte, to = one.end_byte }, self.found_in[number] or {}
-		--: is(place, Found)
-		self.found[#self.found + 1], own[#own + 1], self.found_in[number] = place, place, own
-	end
-	self.looked = last
-	if #self.found > before or last == #all then wrote(self) end
-	return last == #all
-end
-
--- How much is said on each side of what was found (bytes).
-local AROUND = 40
-
--- What is written around it, in whole words.
-function Viewing:around_found(at)
-	--: is(at, Number)
-	--: returns(String)
-	local one = self.found[at]
-	if not one then return "" end
-	local text = text_of(self, one.text)
-	local from, to = one.from, one.to
-	if from <= AROUND then from = 0 else from = (text:find("%s", from - AROUND + 1) or from + 1) - 1 end
-	from = min(from, one.from)
-	if #text - to <= AROUND then to = #text else while to > one.to - 1 and to < #text and to < one.to + AROUND and text:find("%s", to + 1) do
-		local space = text:find("%s", to + 1) or #text
-		if space - 1 > one.to + AROUND then break end
-		to = space
-	end end
-	return (readable(self, one.text, from, to, true):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
-end
-
--- Whether one is known that begins there or after it.
-function Viewing:has_found_from(point)
-	--: is(point, Point)
+-- Searches the next TEXT_BLOCKS_PER_STEP text blocks, as searching a whole book can take longer than a frame. Returns whether the search is
+-- complete.
+function ViewedDocument:continue_search()
 	--: returns(Boolean)
-	local last = self.found[#self.found]
-	return last ~= nil and (last.text > point.text or last.text == point.text and last.from >= point.byte)
+	local text_blocks, blocks, text_block_index_by_block = update_layout(self).page_boxes.text_blocks, {}, {}
+	--: is(blocks, List(documents.DocumentBlock)); is(text_block_index_by_block, Map(documents.TextBlock, Number))
+	if self.search_text == "" or self.searched_text_block_count >= #text_blocks then return true end
+	local last_index, previous_match_count = min(self.searched_text_block_count + TEXT_BLOCKS_PER_STEP, #text_blocks), #self.search_matches
+	for text_block_index = self.searched_text_block_count + 1, last_index do
+		local block = { discriminator = "paragraph", text = get_text(self, text_block_index), marks = {} }
+		--: is(block, documents.ParagraphBlock)
+		blocks[#blocks + 1], text_block_index_by_block[block] = block, text_block_index
+	end
+	for _, text_range in ipairs(documents.list_matching_passages(blocks, self.search_text, self.ignores_case)) do
+		local text_block_index = text_block_index_by_block[text_range.block] or 0
+		local match, text_block_matches = { text_block_index = text_block_index, start_byte = text_range.start_byte, end_byte = text_range.end_byte }, self.matches_by_text_block[text_block_index] or {}
+		--: is(match, SearchMatch)
+		self.search_matches[#self.search_matches + 1], text_block_matches[#text_block_matches + 1], self.matches_by_text_block[text_block_index] = match, match, text_block_matches
+	end
+	self.searched_text_block_count = last_index
+	if #self.search_matches > previous_match_count or last_index == #text_blocks then record_new_version(self) end
+	return last_index == #text_blocks
 end
 
--- The first that begins there or after it, which can be one more than there are.
-local function first_from(self, point)
-	--: is(self, Viewing); is(point, Point)
+-- On each side of the match.
+local MATCH_CONTEXT_BYTES = 40
+
+-- Returns the match with the words around it.
+function ViewedDocument:get_match_context(match_index)
+	--: is(match_index, Number)
+	--: returns(String)
+	local match = self.search_matches[match_index]
+	if not match then return "" end
+	local text = get_text(self, match.text_block_index)
+	local start_byte, end_byte = match.start_byte, match.end_byte
+	if start_byte <= MATCH_CONTEXT_BYTES then start_byte = 0 else start_byte = (text:find("%s", start_byte - MATCH_CONTEXT_BYTES + 1) or start_byte + 1) - 1 end
+	start_byte = min(start_byte, match.start_byte)
+	if #text - end_byte <= MATCH_CONTEXT_BYTES then end_byte = #text else while end_byte > match.end_byte - 1 and end_byte < #text and end_byte < match.end_byte + MATCH_CONTEXT_BYTES and text:find("%s", end_byte + 1) do
+		local space_position = text:find("%s", end_byte + 1) or #text
+		if space_position - 1 > match.end_byte + MATCH_CONTEXT_BYTES then break end
+		end_byte = space_position
+	end end
+	return (get_readable_text(self, match.text_block_index, start_byte, end_byte, true):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+-- Returns whether the search has already found a match that starts at the position or after it.
+function ViewedDocument:has_match_from(position)
+	--: is(position, TextBlockPosition)
+	--: returns(Boolean)
+	local last_match = self.search_matches[#self.search_matches]
+	return last_match ~= nil and (last_match.text_block_index > position.text_block_index or last_match.text_block_index == position.text_block_index and last_match.start_byte >= position.byte_offset)
+end
+
+-- Returns the index of the first match that starts at the position or after it, or #search_matches + 1.
+local function find_match_index_from(self, position)
+	--: is(self, ViewedDocument); is(position, TextBlockPosition)
 	--: returns(Number)
-	local low, high = 1, #self.found + 1
+	local low, high = 1, #self.search_matches + 1
 	while low < high do
 		local middle = floor((low + high) / 2)
-		local one = self.found[middle]
-		if one and (one.text < point.text or one.text == point.text and one.from < point.byte) then low = middle + 1 else high = middle end
+		local match = self.search_matches[middle]
+		if match and (match.text_block_index < position.text_block_index or match.text_block_index == position.text_block_index and match.start_byte < position.byte_offset) then low = middle + 1 else high = middle end
 	end
 	return low
 end
 
--- Where what is selected begins.
-function Viewing:begins()
-	--: returns(Optional(Point))
-	local from, to = self.from, self.to
-	if not from or not to then return nil end
-	return (ordered(from, to))
+function ViewedDocument:get_selection_start()
+	--: returns(Optional(TextBlockPosition))
+	local anchor, focus = self.selection_anchor, self.selection_focus
+	if not anchor or not focus then return nil end
+	return (order_positions(anchor, focus))
 end
 
--- Which one is selected.
-local function selected_one(self)
-	--: is(self, Viewing)
+local function get_selected_match_index(self)
+	--: is(self, ViewedDocument)
 	--: returns(Optional(Number))
-	local from, to = self.from, self.to
-	if not from or not to then return nil end
-	from, to = ordered(from, to)
-	local at = first_from(self, from)
-	local one = self.found[at]
-	return one and one.text == from.text and one.from == from.byte and to.text == one.text and to.byte == one.to and at or nil
+	local selection_start, selection_end = self.selection_anchor, self.selection_focus
+	if not selection_start or not selection_end then return nil end
+	selection_start, selection_end = order_positions(selection_start, selection_end)
+	local match_index = find_match_index_from(self, selection_start)
+	local match = self.search_matches[match_index]
+	return match and match.text_block_index == selection_start.text_block_index and match.start_byte == selection_start.byte_offset and selection_end.text_block_index == match.text_block_index and selection_end.byte_offset == match.end_byte and match_index or nil
 end
 
-function Viewing:found_now()
+-- Returns the number of matches found so far, the index of the selected match, and whether the search is complete.
+function ViewedDocument:get_search_state()
 	--: returns(Number, Optional(Number), Boolean)
 	self.changes:record_read("")
 	self.changes:record_read("selection")
-	return #self.found, selected_one(self), self.wanted == "" or self.looked >= #lay(self).boxed.texts
+	return #self.search_matches, get_selected_match_index(self), self.search_text == "" or self.searched_text_block_count >= #update_layout(self).page_boxes.text_blocks
 end
 
-local function key_with(self, number)
-	--: is(self, Viewing); is(number, Number)
+function ViewedDocument:find_leaf_key_of_text_block(text_block_index)
+	--: is(text_block_index, Number)
 	--: returns(Optional(String))
-	local own = lay(self)
-	for i, leaf in ipairs(own.flow.leaves) do if number >= leaf.from and number <= leaf.to then return own.keys[i] end end
+	local layout_state = update_layout(self)
+	for i, leaf in ipairs(layout_state.flow.leaves) do if text_block_index >= leaf.first_text_block_index and text_block_index <= leaf.last_text_block_index then return layout_state.leaf_keys[i] end end
 	return nil
 end
 
-function Viewing:key_with(number)
-	--: is(number, Number)
-	--: returns(Optional(String))
-	return key_with(self, number)
-end
-
-function Viewing:has_text(key)
+function ViewedDocument:has_text(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	local own = lay(self)
-	local leaf = own.flow.leaves[own.index[key] or 0]
-	return leaf ~= nil and leaf.to >= leaf.from
+	local layout_state = update_layout(self)
+	local leaf = layout_state.flow.leaves[layout_state.leaf_index_by_key[key] or 0]
+	return leaf ~= nil and leaf.last_text_block_index >= leaf.first_text_block_index
 end
 
--- Where a text is in its piece.
-local function shown_text(self, number)
-	--: is(self, Viewing); is(number, Number)
-	--: returns(Optional(Shown))
-	local key = key_with(self, number)
-	local one = key and self:get_block_layout(key)
-	if not one then return nil end
-	local all = {}
-	--: is(all, List(Shown))
-	shown_in(one.body, 0, one.space_above, all, false)
-	for _, own in ipairs(all) do if own.number == number then return own end end
+local function find_placed_text(self, text_block_index)
+	--: is(self, ViewedDocument); is(text_block_index, Number)
+	--: returns(Optional(PlacedText))
+	local key = self:find_leaf_key_of_text_block(text_block_index)
+	local leaf_layout = key and self:get_leaf_layout(key)
+	if not leaf_layout then return nil end
+	local placed_texts = {}
+	--: is(placed_texts, List(PlacedText))
+	collect_placed_texts(leaf_layout.fragment, 0, leaf_layout.space_above, placed_texts, false)
+	for _, placed_text in ipairs(placed_texts) do if placed_text.text_block_index == text_block_index then return placed_text end end
 	return nil
 end
 
--- The place one letter "before" or "after" this one, in the line "above" or "below", or at the "first" or "last" of its line; nil: there is none.
-function Viewing:beside(point, how)
-	--: is(point, Point); is(how, String)
-	--: returns(Optional(Point))
-	local count = #lay(self).boxed.texts
-	local text = text_of(self, point.text)
-	if how == "before" or how == "after" then
-		local cps, offsets = utf8.decode_lossy(text)
-		local ends, at = segment.find_grapheme_cluster_boundaries(cps), 0
-		for i in ipairs(cps) do
-			local after = offsets[i + 1] or #text
-			if ends[i] then
-				if how == "after" and after > point.byte then return { text = point.text, byte = after } end
-				if how == "before" and after >= point.byte and at < point.byte then return { text = point.text, byte = at } end
-				at = after
+-- "before", "after": by one grapheme cluster. "above", "below": by one line. "first", "last": the start or end of the line.
+--: Direction = OneOf("before", "after", "above", "below", "first", "last")
+-- Returns nil at the end of the document.
+function ViewedDocument:find_adjacent_position(position, direction)
+	--: is(position, TextBlockPosition); is(direction, Direction)
+	--: returns(Optional(TextBlockPosition))
+	local text_block_count = #update_layout(self).page_boxes.text_blocks
+	local text = get_text(self, position.text_block_index)
+	if direction == "before" or direction == "after" then
+		local code_points, offsets = utf8.decode_lossy(text)
+		local cluster_boundaries, previous_byte = segmentation.find_grapheme_cluster_boundaries(code_points), 0
+		for i in ipairs(code_points) do
+			local next_byte = offsets[i + 1] or #text
+			if cluster_boundaries[i] then
+				if direction == "after" and next_byte > position.byte_offset then return { text_block_index = position.text_block_index, byte_offset = next_byte } end
+				if direction == "before" and next_byte >= position.byte_offset and previous_byte < position.byte_offset then return { text_block_index = position.text_block_index, byte_offset = previous_byte } end
+				previous_byte = next_byte
 			end
 		end
-		local other = point.text + (how == "after" and 1 or -1)
-		if other < 1 or other > count then return nil end
-		return { text = other, byte = how == "after" and 0 or #text_of(self, other) }
+		local adjacent_index = position.text_block_index + (direction == "after" and 1 or -1)
+		if adjacent_index < 1 or adjacent_index > text_block_count then return nil end
+		return { text_block_index = adjacent_index, byte_offset = direction == "after" and 0 or #get_text(self, adjacent_index) }
 	end
-	local own = shown_text(self, point.text)
-	local lines = own and own.laid.lines
-	if not own or not lines then return nil end
-	local at = 1
-	for i, line in ipairs(lines) do if line.from <= point.byte then at = i end end
-	local line = lines[at]
+	local placed_text = find_placed_text(self, position.text_block_index)
+	local lines = placed_text and placed_text.inline_layout.lines
+	if not placed_text or not lines then return nil end
+	local line_index = 1
+	for i, line in ipairs(lines) do if line.start_byte <= position.byte_offset then line_index = i end end
+	local line = lines[line_index]
 	if not line then return nil end
-	if how == "first" then return { text = point.text, byte = line.from } elseif how == "last" then return { text = point.text, byte = line.to } end
-	local rects = inline.get_range_rectangles(own.laid, max(line.from, min(point.byte, line.to - 1)), max(line.from, min(point.byte, line.to - 1)) + 1)
-	local rect = rects[1]
-	local x = rect and own.x + (point.byte >= line.to and rect.x + rect.w or rect.x) or own.x
-	local next_line = lines[at + (how == "below" and 1 or -1)]
-	if next_line then return { text = point.text, byte = inline.find_byte_at_point(own.laid, x - own.x, next_line.top + next_line.h / 2) } end
-	local other = point.text + (how == "below" and 1 or -1)
-	local there = other >= 1 and other <= count and shown_text(self, other) or nil
-	if not there then return nil end
-	local edge = there.laid.lines[how == "below" and 1 or #there.laid.lines]
-	return { text = other, byte = edge and inline.find_byte_at_point(there.laid, x - there.x, edge.top + edge.h / 2) or 0 }
+	if direction == "first" then return { text_block_index = position.text_block_index, byte_offset = line.start_byte } elseif direction == "last" then return { text_block_index = position.text_block_index, byte_offset = line.end_byte } end
+	local rectangles = inline_formatting.get_range_rectangles(placed_text.inline_layout, max(line.start_byte, min(position.byte_offset, line.end_byte - 1)), max(line.start_byte, min(position.byte_offset, line.end_byte - 1)) + 1)
+	local rectangle = rectangles[1]
+	local x = rectangle and placed_text.x + (position.byte_offset >= line.end_byte and rectangle.x + rectangle.width or rectangle.x) or placed_text.x
+	local next_line = lines[line_index + (direction == "below" and 1 or -1)]
+	if next_line then return { text_block_index = position.text_block_index, byte_offset = inline_formatting.find_byte_at_point(placed_text.inline_layout, x - placed_text.x, next_line.top + next_line.height / 2) } end
+	local adjacent_index = position.text_block_index + (direction == "below" and 1 or -1)
+	local adjacent_text = adjacent_index >= 1 and adjacent_index <= text_block_count and find_placed_text(self, adjacent_index) or nil
+	if not adjacent_text then return nil end
+	local adjacent_line = adjacent_text.inline_layout.lines[direction == "below" and 1 or #adjacent_text.inline_layout.lines]
+	return { text_block_index = adjacent_index, byte_offset = adjacent_line and inline_formatting.find_byte_at_point(adjacent_text.inline_layout, x - adjacent_text.x, adjacent_line.top + adjacent_line.height / 2) or 0 }
 end
 
-function Viewing:next(by, from)
-	--: is(by, Number); is(from, Optional(Point))
+-- Selects a match and returns the key of its leaf, or nil if there are no matches. Continues at the other end of the document.
+-- offset: 1 selects the next match, -1 the previous one, and 0 the first match from start_position on.
+-- start_position: where the search starts if nothing is selected. Without it, the start of the document.
+function ViewedDocument:select_match(offset, start_position)
+	--: is(offset, Number); is(start_position, Optional(TextBlockPosition))
 	--: returns(Optional(String))
-	local count, own, own_end = #self.found, self.from, self.to
-	if count == 0 then return nil end
-	if own and own_end and (by ~= 0 or not from) then from = (ordered(own, own_end)) end
-	local at = selected_one(self)
-	if at and by ~= 0 then at = at + by
+	local match_count, anchor, focus = #self.search_matches, self.selection_anchor, self.selection_focus
+	if match_count == 0 then return nil end
+	if anchor and focus and (offset ~= 0 or not start_position) then start_position = (order_positions(anchor, focus)) end
+	local match_index = get_selected_match_index(self)
+	if match_index and offset ~= 0 then match_index = match_index + offset
 	else
-		at = first_from(self, from or { text = 1, byte = 0 })
-		if by > 0 then at = at + by - 1 else at = at + by end
+		match_index = find_match_index_from(self, start_position or { text_block_index = 1, byte_offset = 0 })
+		if offset > 0 then match_index = match_index + offset - 1 else match_index = match_index + offset end
 	end
-	local one = self.found[(at - 1) % count + 1]
-	if not one then return nil end
-	self:select({ text = one.text, byte = one.from }, { text = one.text, byte = one.to })
-	return key_with(self, one.text)
+	local match = self.search_matches[(match_index - 1) % match_count + 1]
+	if not match then return nil end
+	self:set_selection({ text_block_index = match.text_block_index, byte_offset = match.start_byte }, { text_block_index = match.text_block_index, byte_offset = match.end_byte })
+	return self:find_leaf_key_of_text_block(match.text_block_index)
 end
 
-function Viewing:go(name)
-	--: is(name, String)
+-- Returns the key of the leaf that the element with this id is in, or of the next leaf if the element has no content.
+function ViewedDocument:find_leaf_key_of_element_id(element_id)
+	--: is(element_id, String)
 	--: returns(Optional(String))
-	local wanted = nil
-	--: is(wanted, Optional(Element))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if not wanted and (element.attributes.id == name or element.name == "a" and element.attributes.name == name) then wanted = element end end
-	if not wanted then return nil end
-	local own = lay(self)
-	-- The first text in it, or after it.
-	local order, at = {}, 0
-	--: is(order, Map(Element, Number))
-	for i, element in ipairs(tree.list_elements_by_name(self.page.root)) do order[element] = i end
-	local from = order[wanted] or 0
-	for i, leaf in ipairs(own.flow.leaves) do
-		local last = leaf.element and order[leaf.element] or 0
-		for number = leaf.from, leaf.to do
-			local text = own.boxed.texts[number]
-			for _, piece in ipairs(text and text.lines.pieces or {}) do
+	local target = nil
+	--: is(target, Optional(Element))
+	for _, element in ipairs(dom_tree.list_descendant_elements(self.page.root)) do if not target and (element.attributes.id == element_id or element.name == "a" and element.attributes.name == element_id) then target = element end end
+	if not target then return nil end
+	local layout_state = update_layout(self)
+	local document_order, last_leaf_index = {}, 0
+	--: is(document_order, Map(Element, Number))
+	for i, element in ipairs(dom_tree.list_descendant_elements(self.page.root)) do document_order[element] = i end
+	local target_order = document_order[target] or 0
+	for i, leaf in ipairs(layout_state.flow.leaves) do
+		local last_order = leaf.element and document_order[leaf.element] or 0
+		for text_block_index = leaf.first_text_block_index, leaf.last_text_block_index do
+			local text_block = layout_state.page_boxes.text_blocks[text_block_index]
+			for _, item in ipairs(text_block and text_block.content.items or {}) do
 				local element = nil
 				--: is(element, Optional(Element))
-				if piece.discriminator == "text" then element = piece.element elseif piece.discriminator == "open" then element = piece.element elseif piece.discriminator == "atom" then element = piece.element else end
-				last = max(last, element and order[element] or 0)
+				if item.discriminator == "text" then element = item.element elseif item.discriminator == "box_start" then element = item.element elseif item.discriminator == "atomic_inline" then element = item.element else end
+				last_order = max(last_order, element and document_order[element] or 0)
 			end
 		end
-		if last >= from then return own.keys[i] end
-		at = i
+		if last_order >= target_order then return layout_state.leaf_keys[i] end
+		last_leaf_index = i
 	end
-	return own.keys[at]
+	return layout_state.leaf_keys[last_leaf_index]
 end
 
-function Viewing:headings()
+-- Returns the headings that have an id, in the order of the page.
+function ViewedDocument:list_headings()
 	--: returns(List(Heading))
-	local out = {} --: is(out, List(Heading))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do
+	local headings = {} --: is(headings, List(Heading))
+	for _, element in ipairs(dom_tree.list_descendant_elements(self.page.root)) do
 		local level, id = element.name:match("^h([1-6])$"), element.attributes.id
-		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.get_text_content(element)), id = id } end
+		if level and id then headings[#headings + 1] = { level = tonumber(level) or 1, text = inline_formatting.remove_control_characters(dom_tree.get_text_content(element)), id = id } end
 	end
-	return out
+	return headings
 end
 
-function Viewing:block_at(key)
+-- Returns the document's block that this leaf shows, or the next one after it that has text. Returns nil for a PageSource.
+function ViewedDocument:find_document_block(key)
 	--: is(key, String)
 	--: returns(Optional(documents.TextBlock))
-	local own = lay(self)
-	for i = own.index[key] or 1, #own.flow.leaves do
-		local leaf = own.flow.leaves[i]
-		local first = leaf and own.boxed.texts[leaf.from]
-		local at = leaf and (leaf.element or first and leaf.to >= leaf.from and first.box.element) or nil
-		while at do
-			local block = self.sources[at]
+	local layout_state = update_layout(self)
+	for i = layout_state.leaf_index_by_key[key] or 1, #layout_state.flow.leaves do
+		local leaf = layout_state.flow.leaves[i]
+		local first_text_block = leaf and layout_state.page_boxes.text_blocks[leaf.first_text_block_index]
+		local ancestor = leaf and (leaf.element or first_text_block and leaf.last_text_block_index >= leaf.first_text_block_index and first_text_block.box.element) or nil
+		while ancestor do
+			local block = self.blocks_by_element[ancestor]
 			if block and (block.discriminator == "paragraph" or block.discriminator == "heading" or block.discriminator == "code") then return block else end
-			at = at.parent
+			ancestor = ancestor.parent
 		end
 	end
 	return nil
 end
 
-function Viewing:press(lead)
-	--: is(lead, Lead)
+-- Follows a link, or expands or collapses a <details>. If the link leads to a place in the document, returns the key of the leaf to scroll
+-- to.
+function ViewedDocument:activate(activatable)
+	--: is(activatable, Activatable)
 	--: returns(Optional(String))
-	local to = lead.to
-	if not to then
-		local details = lead.element.parent
+	local url = activatable.url
+	if not url then
+		local details = activatable.element.parent
 		if details then
-			self.opened[details] = not lead.is_open
-			-- So that its style follows, such as the sign before the summary.
-			details.attributes.open = not lead.is_open and "" or nil
-			self.old, self.laid, self.pieces = lay(self).keys, nil, {}
-			-- There are other texts now.
-			self:find(self.wanted, self.ignores_case)
+			self.is_expanded_by_details[details] = not activatable.is_expanded
+			-- For selectors such as details[open], and the list marker of the summary.
+			details.attributes.open = not activatable.is_expanded and "" or nil
+			self.previous_leaf_keys, self.layout_state, self.leaf_layouts = update_layout(self).leaf_keys, nil, {}
+			-- The text blocks have other indexes now.
+			self:set_search_text(self.search_text, self.ignores_case)
 		end
 		return nil
 	end
-	to = to:match("^%s*(.-)%s*$") or ""
-	if to:sub(1, 1) == "#" then
-		return self:go((to:sub(2):gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)))
+	url = url:match("^%s*(.-)%s*$") or ""
+	if url:sub(1, 1) == "#" then
+		return self:find_leaf_key_of_element_id((url:sub(2):gsub("%%(%x%x)", function(hex_digits) return string.char(tonumber(hex_digits, 16) or 0) end)))
 	end
-	-- A tab or line in a scheme counts for nothing to browsers, so what has one isn't what it seems to be.
-	local scheme = to:gsub("%c", ""):match("^([%a][%w+.-]*):")
+	-- Browsers ignore tabs and line breaks in a scheme, so a URL that contains one isn't what it seems to be.
+	local scheme = url:gsub("%c", ""):match("^([%a][%w+.-]*):")
 	scheme = scheme and scheme:lower()
-	if to ~= "" and not to:find("%c") and (not scheme or scheme == "http" or scheme == "https" or scheme == "mailto") then self.options.follow(to) end
+	if url ~= "" and not url:find("%c") and (not scheme or scheme == "http" or scheme == "https" or scheme == "mailto") then self.options.open_link(url) end
 	return nil
 end
 
--- What isn't there ----------------------------------------------------------------------------------------------------------------
+-- Unsupported features and export ------------------------------------------------------------------------------------------------
 
-function Viewing:outside()
-	--: returns(outside.Report)
+function ViewedDocument:find_unsupported_features()
+	--: returns(unsupported_features.Report)
 	self.changes:record_read("")
-	local known = self.report
-	if not known then
-		known = outside.find(self.page, self.sheets, { setting = setting_of(self), is_any_width = true, is_any_look = true })
-		self.report = known
+	local known_report = self.report
+	if not known_report then
+		known_report = unsupported_features.find(self.page, self.style_sheets, { environment = get_media_environment(self), checks_all_widths = true, checks_both_color_schemes = true })
+		self.report = known_report
 	end
-	return known
+	return known_report
 end
 
-function Viewing:missing() return outside.summarize(self:outside()) end
-
-function Viewing:unloaded()
-	--: returns(List(outside.Wanted))
-	local out = {}
-	--: is(out, List(outside.Wanted))
-	for _, one in ipairs(self:outside().wanted) do
-		local held = self.held[one.address]
-		local is_here = one.what == "picture" and held ~= nil and held.image ~= nil or one.what == "style" and self.sheets_held[one.address] ~= nil
-		if not is_here then out[#out + 1] = one end
-	end
-	return out
+-- Returns a line for people about what looks different from what the page's author intended, or nil if nothing does.
+function ViewedDocument:describe_unsupported_features()
+	--: returns(Optional(String))
+	return unsupported_features.summarize(self:find_unsupported_features())
 end
 
-local KINDS = { ["\137PNG"] = "png", ["\255\216\255"] = "jpeg", ["GIF8"] = "gif", ["RIFF"] = "webp", ["BM"] = "bmp" }
---: is(KINDS, Map(String, String))
--- An address that has the bytes in it. What isn't one of these kinds isn't given to a browser: SVG could ask for more.
-local function as_address(bytes)
+-- Returns the resources that the page asks for and that aren't loaded.
+function ViewedDocument:list_unloaded_resources()
+	--: returns(List(unsupported_features.RequestedResource))
+	local unloaded_resources = {}
+	--: is(unloaded_resources, List(unsupported_features.RequestedResource))
+	for _, resource in ipairs(self:find_unsupported_features().requested_resources) do
+		local loaded_image = self.loaded_images[resource.url]
+		local is_loaded = resource.resource_type == "image" and loaded_image ~= nil and loaded_image.image ~= nil or resource.resource_type == "style" and self.loaded_style_sheets[resource.url] ~= nil
+		if not is_loaded then unloaded_resources[#unloaded_resources + 1] = resource end
+	end
+	return unloaded_resources
+end
+
+local IMAGE_TYPES_BY_SIGNATURE = { ["\137PNG"] = "png", ["\255\216\255"] = "jpeg", ["GIF8"] = "gif", ["RIFF"] = "webp", ["BM"] = "bmp" }
+--: is(IMAGE_TYPES_BY_SIGNATURE, Map(String, String))
+-- Returns a data: URL, or nil if the bytes are none of these image types. In particular, SVG isn't passed to a browser, as it could load
+-- more resources.
+local function create_image_data_url(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(String))
-	for start, kind in pairs(KINDS) do if bytes:sub(1, #start) == start then return "data:image/" .. kind .. ";base64," .. hash.base64_from_bytes(bytes) end end
+	for signature, image_type in pairs(IMAGE_TYPES_BY_SIGNATURE) do if bytes:sub(1, #signature) == signature then return "data:image/" .. image_type .. ";base64," .. hash.base64_from_bytes(bytes) end end
 	if bytes:sub(5, 12) == "ftypavif" then return "data:image/avif;base64," .. hash.base64_from_bytes(bytes) end
 	return nil
 end
 
-function Viewing:html()
-	--: returns(tree.Page)
+-- Returns a new tree of the whole document with its style sheets and images in it, for pages.sandboxed_iframe or a web engine.
+function ViewedDocument:create_page()
+	--: returns(dom_tree.Page)
 	self.changes:record_read("")
-	-- A tree of its own, as whoever gets it changes it.
-	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
-	--: is(own, tree.Page)
+	local page, source = { root = dom_tree.create_element("html", {}, -1), quirks_mode = "no" }, self.source
+	--: is(page, dom_tree.Page)
 	if source then
-		if source.discriminator == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
+		if source.discriminator == "page" then page = html.parse_page(source.html) else page = from_document.create_page(source.document, { get_syntax_tree = self.options.get_syntax_tree, get_image_replacement = self.options.get_image_replacement }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))
-	for _, element in ipairs(tree.list_elements_by_name(own.root)) do
+	for _, element in ipairs(dom_tree.list_descendant_elements(page.root)) do
 		local attributes = element.attributes
 		if element.name == "head" then head = head or element
 		elseif element.name == "img" then
-			image_of(self, element)
-			local held = self.held[attributes.src or ""]
-			local bytes = held and held.bytes
-			local address = bytes and as_address(bytes)
-			if address then attributes.src = address end
+			get_image(self, element)
+			local loaded_image = self.loaded_images[attributes.src or ""]
+			local bytes = loaded_image and loaded_image.bytes
+			local data_url = bytes and create_image_data_url(bytes)
+			if data_url then attributes.src = data_url end
 		elseif element.name == "link" then
-			local text = self.sheets_held[attributes.href or ""]
+			local text = self.loaded_style_sheets[attributes.href or ""]
 			local parent = element.parent
 			if text and parent then
-				local style = tree.element("style", { media = attributes.media or "all" }, -1)
-				-- Nothing in it can end the element early.
-				tree.append_child(style, tree.text((text:gsub("<", "\\3c "))))
-				tree.insert(parent, style, element)
-				tree.remove(element)
+				local style = dom_tree.create_element("style", { media = attributes.media or "all" }, -1)
+				-- Without a "<", the text can't end the <style> element.
+				dom_tree.append_child(style, dom_tree.create_text((text:gsub("<", "\\3c "))))
+				dom_tree.insert_before(parent, style, element)
+				dom_tree.remove_node(element)
 			end
 		end
 	end
-	if self.sheet ~= "" and head then
-		local style = tree.element("style", {}, -1)
-		tree.append_child(style, tree.text(self.sheet))
-		tree.append_child(head, style)
+	if self.document_style_sheet ~= "" and head then
+		local style = dom_tree.create_element("style", {}, -1)
+		dom_tree.append_child(style, dom_tree.create_text(self.document_style_sheet))
+		dom_tree.append_child(head, style)
 	end
-	return own
+	return page
 end
 
-M.Viewing = Viewing
+M.ViewedDocument = ViewedDocument
 
 return M

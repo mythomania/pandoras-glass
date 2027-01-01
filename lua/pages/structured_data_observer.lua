@@ -8,38 +8,38 @@ local call_observer = require("call_observer")
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
 
-function kinds.SaidText(_)
+function kinds.StructuredDataText(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(structured_data.SaidText, structured_data.SaidText))
+	--: returns(call_observer.ValueWrapper(structured_data.StructuredDataText, structured_data.StructuredDataText))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.SaidText(value)
-	--: is(value, structured_data.SaidText)
+function texts.StructuredDataText(value)
+	--: is(value, structured_data.StructuredDataText)
 	--: returns(String)
-	return call_observer.format_record("SaidText", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("text", call_observer.quote_text(value.text)))
+	return call_observer.format_record("StructuredDataText", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("text", call_observer.quote_text(value.text)))
 end
 
-function kinds.SaidThing(_)
+function kinds.NestedStructuredData(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(structured_data.SaidThing, structured_data.SaidThing))
+	--: returns(call_observer.ValueWrapper(structured_data.NestedStructuredData, structured_data.NestedStructuredData))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.SaidThing(value)
-	--: is(value, structured_data.SaidThing)
+function texts.NestedStructuredData(value)
+	--: is(value, structured_data.NestedStructuredData)
 	--: returns(String)
-	return call_observer.format_record("SaidThing", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("nested_item", texts.StructuredDataItem(value.nested_item)))
+	return call_observer.format_record("NestedStructuredData", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("nested_item", texts.StructuredDataItem(value.nested_item)))
 end
 
-function kinds.Said(_)
+function kinds.StructuredDataProperty(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(structured_data.Said, structured_data.Said))
+	--: returns(call_observer.ValueWrapper(structured_data.StructuredDataProperty, structured_data.StructuredDataProperty))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Said(value)
-	--: is(value, structured_data.Said)
+function texts.StructuredDataProperty(value)
+	--: is(value, structured_data.StructuredDataProperty)
 	--: returns(String)
-		if value.discriminator == "text" then return texts.SaidText(value)
-		else return texts.SaidThing(value) end
+		if value.discriminator == "text" then return texts.StructuredDataText(value)
+		else return texts.NestedStructuredData(value) end
 end
 
 function kinds.StructuredDataItem(_)
@@ -50,7 +50,7 @@ end
 function texts.StructuredDataItem(value)
 	--: is(value, structured_data.StructuredDataItem)
 	--: returns(String)
-	return call_observer.format_record("StructuredDataItem", call_observer.format_field("kinds", call_observer.create_list_formatter(call_observer.quote_text)(value.kinds)) .. call_observer.format_field("properties", call_observer.create_list_formatter(texts.Said)(value.properties)))
+	return call_observer.format_record("StructuredDataItem", call_observer.format_field("item_types", call_observer.create_list_formatter(call_observer.quote_text)(value.item_types)) .. call_observer.format_field("properties", call_observer.create_list_formatter(texts.StructuredDataProperty)(value.properties)))
 end
 
 -- For the wrapper modules of interfaces that use these types.

@@ -254,10 +254,10 @@ end
 function tests.what_a_page_announces()
 	local world = neighbors.new(support)
 	local html, xml_names = require("pages.html"), support.read(support.root .. "/data/net/html-entities.txt")
-	local root = html.reader(xml_names)([[<script type="application/ld+json">[{"@type":"MusicEvent","name":"Concert","startDate":"2026-03-02T20:00+01:00","endDate":"2026-03-02T22:30:00+0100","url":"https://hall.example/1",
+	local root = html.create_xml_tree_parser(xml_names)([[<script type="application/ld+json">[{"@type":"MusicEvent","name":"Concert","startDate":"2026-03-02T20:00+01:00","endDate":"2026-03-02T22:30:00+0100","url":"https://hall.example/1",
 		"location":{"@type":"Place","name":"Hall","address":{"@type":"PostalAddress","streetAddress":"Way 1","addressLocality":"Smalltown"}}},{"@type":"Festival","name":"Fair","startDate":"2026-03-05","endDate":"2026-03-07"},
 		{"@type":"Event","name":"Tea","startDate":"2026-03-04T16:00"},{"@type":"Event","name":"Some day","startDate":"soon"},{"@type":"Product","name":"Cup"}]</script>]])
-	local found = require("calendars.schema_org_events")({ address = "https://hall.example/", facts = require("pages.structured_data").extract_items(root) })
+	local found = require("calendars.schema_org_events")({ url = "https://hall.example/", structured_data_items = require("pages.structured_data").extract_items(root) })
 	eq(#found, 3)
 	eq(found[1].place, "Hall, Way 1, Smalltown")
 	eq(found[1].link, "https://hall.example/1")
