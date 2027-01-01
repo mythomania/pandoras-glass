@@ -42,7 +42,7 @@ local function parse_desktop_state(answer)
 	for _, each in ipairs(values.expect_items(f.windows)) do
 		local w, box = values.expect_fields(each), parse_rect(each)
 		local new = { id = values.expect_text(w.id), title = values.expect_text(w.title), tag = get_optional_text(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, width = box.width, height = box.height, screen_name = get_optional_text(w.at), workspace = get_optional_text(w.workspace), is_floating = w.floats == true,
-			is_sticky = w.is_sticky == true, is_fullscreen = w.is_full == true } --: is(new, placing.DesktopWindowState)
+			is_sticky = w.is_sticky == true, is_maximized_or_fullscreen = w.is_full == true } --: is(new, placing.DesktopWindowState)
 		out.windows[#out.windows + 1] = new
 	end
 	return out

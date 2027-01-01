@@ -112,7 +112,7 @@ function M.new(o)
 			-- Its rect includes the border.
 			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
 			local new = { id = ("%d"):format(values.expect_number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
-				x = outer.x + inner.x, y = outer.y + inner.y, width = inner.width, height = inner.height, screen_name = output, workspace = workspace, is_floating = kind == "floating_con", is_sticky = f.sticky == true, is_fullscreen = is_full } --: is(new, Shown)
+				x = outer.x + inner.x, y = outer.y + inner.y, width = inner.width, height = inner.height, screen_name = output, workspace = workspace, is_floating = kind == "floating_con", is_sticky = f.sticky == true, is_maximized_or_fullscreen = is_full } --: is(new, Shown)
 			local to = is_full and full or into
 			to[#to + 1] = new
 		end
@@ -153,7 +153,7 @@ function M.new(o)
 			for i, one in ipairs(now.windows) do
 				if one.id == was.id and one.workspace == SCRATCH then
 					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, width = was.width, height = was.height, screen_name = was.screen_name, workspace = was.workspace, is_floating = was.is_floating,
-						is_sticky = was.is_sticky, is_fullscreen = was.is_fullscreen }
+						is_sticky = was.is_sticky, is_maximized_or_fullscreen = was.is_maximized_or_fullscreen }
 				end
 			end
 		end
@@ -368,16 +368,16 @@ function M.new(o)
 						size(own, above.layout, above.outer)
 					end
 				end
-				if not was.is_fullscreen then size(own, beside.layout, outer) end
+				if not was.is_maximized_or_fullscreen then size(own, beside.layout, outer) end
 			else
 				-- Only tiling a window takes it out of the scratchpad, where a "scratchpad show" of the person would hide it again.
 				if not beside.was_kept then each[#each + 1] = "floating disable, floating enable" end
 				-- Moving it also moves it to the workspace that is shown at the new position, so the workspace is said again.
-				if not was.is_fullscreen then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.width, outer.height, outer.x, outer.y, to) end
+				if not was.is_maximized_or_fullscreen then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.width, outer.height, outer.x, outer.y, to) end
 				if was.is_sticky then each[#each + 1] = "sticky enable" end
 				words[#words + 1] = own .. table.concat(each, ", ")
 			end
-			if was.is_fullscreen then words[#words + 1] = own .. "fullscreen enable" end
+			if was.is_maximized_or_fullscreen then words[#words + 1] = own .. "fullscreen enable" end
 			is_back[was.id] = true
 		end
 		for _, one in ipairs(sizes) do words[#words + 1] = one end

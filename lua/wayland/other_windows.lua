@@ -1,53 +1,56 @@
--- The windows of all programs, as compositors tell them over their own sockets to anybody of the session: for saying which window a program's sound belongs to.
---
---   other_windows.of_sway(text) -> the windows in the answer to sway's GET_TREE (sway-ipc(7)); other_windows.of_hyprland(text) -> those in Hyprland's answer to "j/clients"
---   Window: title. process_number: of the program that has it. application_id: as the program gave it (Wayland's app_id, or the class of an X11 window); nil where there is none
+-- Reads the windows of all programs from the answers of compositors to their IPC.
 local json = require("web.json")
 local values = require("web.json_validation")
 
 local M = {}
 
 --: local Json = json.Json
---: WindowIdentity = {
---:   title = String,
---:   process_id = Optional(Number),
---:   application_id = Optional(String),
---: }
+-- process_id: Of the program that the window belongs to.
+-- application_id: Wayland's app_id, or the class of an X11 window.
+--: WindowIdentity = { title = String, process_id = Optional(Number), application_id = Optional(String) }
 
-function M.parse_sway_tree(text)
-	--: is(text, String)
+-- tree_json: The answer to GET_TREE, as in sway-ipc(7).
+function M.parse_sway_tree(tree_json)
+	--: is(tree_json, String)
 	--: returns(List(WindowIdentity))
-	local out = {} --: is(out, List(WindowIdentity))
-	local function gather(node)
+	local windows = {} --: is(windows, List(WindowIdentity))
+	local function collect_windows(node)
 		--: is(node, Optional(Json))
 		--: returns()
 		if type(node) ~= "table" or node.discriminator ~= "object" then return end
-		local f = node.fields
-		local pid, name, id, kind = f.pid, f.name, f.app_id, f.type
+		local fields = node.fields
+		local process_id, title, app_id, node_type = fields.pid, fields.name, fields.app_id, fields.type
 		-- Only views have a pid.
-		if type(pid) == "number" and type(name) == "string" and (kind == "con" or kind == "floating_con") then
-			local properties = f.window_properties
+		if type(process_id) == "number" and type(title) == "string" and (node_type == "con" or node_type == "floating_con") then
+			local properties = fields.window_properties
 			local class = type(properties) == "table" and properties.discriminator == "object" and properties.fields.class or nil
-			out[#out + 1] = { title = name, process_id = pid, application_id = type(id) == "string" and id or type(class) == "string" and class or nil }
+			windows[#windows + 1] = { title = title, process_id = process_id,
+				application_id = type(app_id) == "string" and app_id or type(class) == "string" and class or nil }
 		end
-		for _, part in ipairs({ f.nodes, f.floating_nodes }) do
-			if values.is_list(part) then for _, one in ipairs(values.expect_items(part)) do gather(one) end end
+		for _, children in ipairs({ fields.nodes, fields.floating_nodes }) do
+			if values.is_list(children) then
+				for _, child in ipairs(values.expect_items(children)) do collect_windows(child) end
+			end
 		end
 	end
-	gather(json.parse_surrogateescape(text))
-	return out
+	collect_windows(json.parse_surrogateescape(tree_json))
+	return windows
 end
 
-function M.parse_hyprland_clients(text)
-	--: is(text, String)
+-- clients_json: The answer to "j/clients".
+function M.parse_hyprland_clients(clients_json)
+	--: is(clients_json, String)
 	--: returns(List(WindowIdentity))
-	local out, all = {}, json.parse_surrogateescape(text) --: is(out, List(WindowIdentity))
-	for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
-		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-		local title, pid, class = f and f.title, f and f.pid, f and f.class
-		if type(title) == "string" then out[#out + 1] = { title = title, process_id = type(pid) == "number" and pid > 0 and pid or nil, application_id = type(class) == "string" and class ~= "" and class or nil } end
+	local windows, clients = {}, json.parse_surrogateescape(clients_json) --: is(windows, List(WindowIdentity))
+	for _, client in ipairs(values.is_list(clients) and values.expect_items(clients) or {}) do
+		local fields = type(client) == "table" and client.discriminator == "object" and client.fields or nil
+		local title, process_id, class = fields and fields.title, fields and fields.pid, fields and fields.class
+		if type(title) == "string" then
+			windows[#windows + 1] = { title = title, process_id = type(process_id) == "number" and process_id > 0 and process_id or nil,
+				application_id = type(class) == "string" and class ~= "" and class or nil }
+		end
 	end
-	return out
+	return windows
 end
 
 return M
