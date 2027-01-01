@@ -1,44 +1,23 @@
--- HTML: read into a tree as the standard of WHATWG says it (https://html.spec.whatwg.org/multipage/parsing.html), and written again.
---
---   html.read(source) -> a Page, contents. As a browser reads it that runs no scripts. source: UTF-8, as from html.decoded; from_byte in the tree counts its bytes. Comments aren't in
---     the tree. contents: what the page's templates hold, which isn't in the tree either: an element with it for each <template>
---   html.piece(source, context) -> an element that holds what the source is inside of the element `context`, contents. As what is set as its innerHTML. context: tree.element("div", …)
---   html.decoded(bytes, said) -> text in UTF-8; or nil, why. said: the charset according to whoever sent it, or nil. It's read from the first of these that says it:
---     its first bytes (a byte order mark), said, the page itself (<meta charset>); else it's Windows-1252
---   html.written(element) -> the element in HTML, as outerHTML would be, but that attributes are in the order of the alphabet, and a line break at the beginning of a <pre> is written so
---     that it's still there when it's read
---   html.quieted(page) -> the same page, changed: without what runs, loads another page or changes where addresses lead, and so that it stays without it if it's written and
---     another engine reads it, with scripts or without. Pictures and styles stay, with their addresses: whoever shows it has to keep the network away from it
---   html.reader(names), html.text(element), html.each(element, hear): pages.html_rough's, for feeds, stores and what is on a page, which work on net.xml's tree
--- TODO: one reader for both. What html.read makes has all that the rough one has, but as another tree.
-local build = require("pages.html_tree")
+-- Parses, serializes and sanitizes HTML, after the WHATWG standard (https://html.spec.whatwg.org/multipage/parsing.html).
+-- TODO: Use one parser. Feeds, app stores and pages.page_content need the tree of net.xml, which only pages.html_to_xml_tree makes.
+local html_tree = require("pages.html_tree")
 local charsets = require("pages.charsets")
 local encodings = require("unicode.encodings")
-local rough = require("pages.html_rough")
-local tokens = require("pages.html_tokens")
+local html_to_xml_tree = require("pages.html_to_xml_tree")
+local html_tokenizer = require("pages.html_tokenizer")
 local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
-function M.read(source)
-	--: is(source, String)
-	--: returns(tree.Page, Map(tree.Element, tree.Element))
-	return build.page(source)
-end
+M.parse_page, M.parse_fragment = html_tree.parse_page, html_tree.parse_fragment
 
-function M.parse_fragment(source, context)
-	--: is(source, String); is(context, tree.Element)
-	--: returns(tree.Element, Map(tree.Element, tree.Element))
-	return build.parse_fragment(source, context)
-end
+-- Encodings: https://encoding.spec.whatwg.org/
 
--- Charsets: https://encoding.spec.whatwg.org/
+local REPLACEMENT_CHARACTER = "\239\191\189"
 
-local REPLACEMENT = "\239\191\189"
-
--- The lead bytes of UTF-8: how many bytes follow, and between which the first of them is.
-local function lead_of(byte)
+-- Returns for the first byte of a UTF-8 sequence how many bytes follow, and the range of the next one. Returns 0 for an invalid byte.
+local function get_utf8_sequence_rule(byte)
 	--: is(byte, Number)
 	--: returns(Number, Number, Number)
 	if byte >= 0xC2 and byte <= 0xDF then return 1, 0x80, 0xBF end
@@ -47,294 +26,307 @@ local function lead_of(byte)
 	return 0, 0, 0
 end
 
-local function from_utf8(bytes)
+local function replace_invalid_utf8(bytes)
 	--: is(bytes, String)
 	--: returns(String)
-	local at = bytes:find("[\128-\255]")
-	if not at then return bytes end
-	local out, from = {}, 1
-	--: is(out, List(String))
-	while at do
-		local count, low, high = lead_of(bytes:byte(at) or 0)
-		local good = 1
-		while good <= count do
-			local byte = bytes:byte(at + good)
-			if not byte or byte < low or byte > high then break end
-			low, high, good = 0x80, 0xBF, good + 1
+	local position = bytes:find("[\128-\255]")
+	if not position then return bytes end
+	local parts, start_position = {}, 1
+	--: is(parts, List(String))
+	while position do
+		local continuation_count, min_byte, max_byte = get_utf8_sequence_rule(bytes:byte(position) or 0)
+		local valid_byte_count = 1
+		while valid_byte_count <= continuation_count do
+			local next_byte = bytes:byte(position + valid_byte_count)
+			if not next_byte or next_byte < min_byte or next_byte > max_byte then break end
+			min_byte, max_byte, valid_byte_count = 0x80, 0xBF, valid_byte_count + 1
 		end
-		if count == 0 or good <= count then
-			out[#out + 1] = bytes:sub(from, at - 1)
-			out[#out + 1] = REPLACEMENT
-			from = at + good
+		if continuation_count == 0 or valid_byte_count <= continuation_count then
+			parts[#parts + 1] = bytes:sub(start_position, position - 1)
+			parts[#parts + 1] = REPLACEMENT_CHARACTER
+			start_position = position + valid_byte_count
 		end
-		at = bytes:find("[\128-\255]", at + good)
+		position = bytes:find("[\128-\255]", position + valid_byte_count)
 	end
-	if from == 1 then return bytes end
-	out[#out + 1] = bytes:sub(from)
-	return table.concat(out)
+	if start_position == 1 then return bytes end
+	parts[#parts + 1] = bytes:sub(start_position)
+	return table.concat(parts)
 end
 
-local function from_utf16(bytes, is_big)
-	--: is(bytes, String); is(is_big, Boolean)
+local function utf8_from_utf16(bytes, is_big_endian)
+	--: is(bytes, String); is(is_big_endian, Boolean)
 	--: returns(String)
-	local out, first = {}, nil
-	--: is(out, List(String)); is(first, Optional(Number))
+	local parts, high_surrogate = {}, nil
+	--: is(parts, List(String)); is(high_surrogate, Optional(Number))
 	for i = 1, #bytes - 1, 2 do
-		local one, two = bytes:byte(i, i + 1)
-		local unit = is_big and (one or 0) * 256 + (two or 0) or (two or 0) * 256 + (one or 0)
-		if first and unit >= 0xDC00 and unit < 0xE000 then
-			out[#out + 1] = utf8.encode_code_point(0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00)
-			first = nil
+		local first_byte, second_byte = bytes:byte(i, i + 1)
+		local code_unit = is_big_endian and (first_byte or 0) * 256 + (second_byte or 0) or (second_byte or 0) * 256 + (first_byte or 0)
+		if high_surrogate and code_unit >= 0xDC00 and code_unit < 0xE000 then
+			parts[#parts + 1] = utf8.encode_code_point(0x10000 + (high_surrogate - 0xD800) * 1024 + code_unit - 0xDC00)
+			high_surrogate = nil
 		else
-			if first then out[#out + 1] = REPLACEMENT end
-			first = nil
-			if unit >= 0xD800 and unit < 0xDC00 then first = unit
-			elseif unit >= 0xDC00 and unit < 0xE000 then out[#out + 1] = REPLACEMENT
-			else out[#out + 1] = utf8.encode_code_point(unit) end
+			if high_surrogate then parts[#parts + 1] = REPLACEMENT_CHARACTER end
+			high_surrogate = nil
+			if code_unit >= 0xD800 and code_unit < 0xDC00 then high_surrogate = code_unit
+			elseif code_unit >= 0xDC00 and code_unit < 0xE000 then parts[#parts + 1] = REPLACEMENT_CHARACTER
+			else parts[#parts + 1] = utf8.encode_code_point(code_unit) end
 		end
 	end
-	if first or #bytes % 2 == 1 then out[#out + 1] = REPLACEMENT end
-	return table.concat(out)
+	if high_surrogate or #bytes % 2 == 1 then parts[#parts + 1] = REPLACEMENT_CHARACTER end
+	return table.concat(parts)
 end
 
-local function from_single(bytes, letters)
-	--: is(bytes, String); is(letters, String)
+local function utf8_from_single_byte_encoding(bytes, characters)
+	--: is(bytes, String); is(characters, String)
 	--: returns(String)
-	local of, byte = {}, 128
-	--: is(of, Map(String, String))
-	for letter in letters:gmatch("[^\128-\191][\128-\191]*") do
-		of[string.char(byte)] = letter
+	local characters_by_byte, byte = {}, 128
+	--: is(characters_by_byte, Map(String, String))
+	for character in characters:gmatch("[^\128-\191][\128-\191]*") do
+		characters_by_byte[string.char(byte)] = character
 		byte = byte + 1
 	end
-	return (bytes:gsub("[\128-\255]", of))
+	return (bytes:gsub("[\128-\255]", characters_by_byte))
 end
 
-local TWO_BYTES = { shift_jis = true, ["euc-jp"] = true, gb18030 = true, big5 = true, ["euc-kr"] = true } --: is(TWO_BYTES, Set(String))
+local MULTIBYTE_ENCODINGS = { shift_jis = true, ["euc-jp"] = true, gb18030 = true, big5 = true, ["euc-kr"] = true } --: is(MULTIBYTE_ENCODINGS, Set(String))
 
-local function charset_of(label)
+local function find_encoding_by_label(label)
 	--: is(label, String)
 	--: returns(Optional(String))
-	return charsets.labels[(label:gsub("^[\t\n\f\r ]+", ""):gsub("[\t\n\f\r ]+$", "")):lower()]
+	return charsets.encoding_names_by_label[(label:gsub("^[\t\n\f\r ]+", ""):gsub("[\t\n\f\r ]+$", "")):lower()]
 end
 
--- The charset in a "text/html; charset=…": https://html.spec.whatwg.org/multipage/urls-and-fetching.html#extracting-character-encodings-from-meta-elements
-local function charset_in(content)
+-- Finds the encoding label in "text/html; charset=…":
+-- https://html.spec.whatwg.org/multipage/urls-and-fetching.html#extracting-character-encodings-from-meta-elements
+local function extract_label_from_content_type(content)
 	--: is(content, String)
 	--: returns(Optional(String))
-	local at = 1
-	local small = content:lower()
+	local position = 1
+	local lowercase_content = content:lower()
 	while true do
-		local _, finish = small:find("charset", at, true)
-		if not finish then return nil end
-		local value = content:match("^[\t\n\f\r ]*=[\t\n\f\r ]*(.*)", finish + 1)
+		local _, keyword_end = lowercase_content:find("charset", position, true)
+		if not keyword_end then return nil end
+		local value = content:match("^[\t\n\f\r ]*=[\t\n\f\r ]*(.*)", keyword_end + 1)
 		if value then
 			if value:find('^"') then return value:match('^"([^"]*)"') end
 			if value:find("^'") then return value:match("^'([^']*)'") end
 			return value:match("^[^\t\n\f\r ;]*")
 		end
-		at = finish + 1
+		position = keyword_end + 1
 	end
 end
 
--- What the page says itself in its first 1024 bytes, as a label: https://html.spec.whatwg.org/multipage/parsing.html#prescan-a-byte-stream-to-determine-its-encoding
-local function label_in(bytes)
+-- Finds the encoding label that the first 1024 bytes of a page declare:
+-- https://html.spec.whatwg.org/multipage/parsing.html#prescan-a-byte-stream-to-determine-its-encoding
+local function prescan_encoding_label(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(String))
-	local start = bytes:sub(1, 1024)
-	if start:sub(1, 6) == "<\0?\0x\0" then return "utf-16le" elseif start:sub(1, 6) == "\0<\0?\0x" then return "utf-16be" end
-	local all = tokens.new(start)
+	local prescanned_bytes = bytes:sub(1, 1024)
+	if prescanned_bytes:sub(1, 6) == "<\0?\0x\0" then return "utf-16le" elseif prescanned_bytes:sub(1, 6) == "\0<\0?\0x" then return "utf-16be" end
+	local tokenizer = html_tokenizer.create_tokenizer(prescanned_bytes)
 	while true do
-		local kind = all:next()
-		if kind == "over" then return nil end
-		if kind == "start" and all.name == "meta" then
-			local label = all.attributes.charset
-			local content = all.attributes.content
-			if not label and content and (all.attributes["http-equiv"] or ""):lower() == "content-type" then label = charset_in(content) end
-			if label and charset_of(label) then return label end
+		local token_type = tokenizer:read_next_token()
+		if token_type == "end_of_file" then return nil end
+		if token_type == "start_tag" and tokenizer.name == "meta" then
+			local label = tokenizer.attributes.charset
+			local content = tokenizer.attributes.content
+			if not label and content and (tokenizer.attributes["http-equiv"] or ""):lower() == "content-type" then label = extract_label_from_content_type(content) end
+			if label and find_encoding_by_label(label) then return label end
 		end
 	end
 end
 
-function M.decoded(bytes, said)
-	--: is(bytes, String); is(said, Optional(String))
+-- Decodes a page to UTF-8. The encoding is taken from the byte order mark, `declared_label` or the page's <meta>, in this order, and is
+-- otherwise Windows-1252. Returns nil and an error message if the encoding is unknown or unsupported.
+-- declared_label: The charset that the sender declared, such as in the Content-Type header.
+function M.decode_to_utf8(bytes, declared_label)
+	--: is(bytes, String); is(declared_label, Optional(String))
 	--: returns(Optional(String), Optional(String))
-	if bytes:sub(1, 3) == "\239\187\191" then return from_utf8(bytes:sub(4)) end
-	if bytes:sub(1, 2) == "\255\254" then return from_utf16(bytes:sub(3), false) end
-	if bytes:sub(1, 2) == "\254\255" then return from_utf16(bytes:sub(3), true) end
-	local charset = nil
-	--: is(charset, Optional(String))
-	if said and said ~= "" then
-		charset = charset_of(said)
-		if not charset then return nil, "Unknown character encoding “" .. said .. "”." end
+	if bytes:sub(1, 3) == "\239\187\191" then return replace_invalid_utf8(bytes:sub(4)) end
+	if bytes:sub(1, 2) == "\255\254" then return utf8_from_utf16(bytes:sub(3), false) end
+	if bytes:sub(1, 2) == "\254\255" then return utf8_from_utf16(bytes:sub(3), true) end
+	local encoding = nil
+	--: is(encoding, Optional(String))
+	if declared_label and declared_label ~= "" then
+		encoding = find_encoding_by_label(declared_label)
+		if not encoding then return nil, "Unknown character encoding “" .. declared_label .. "”." end
 	else
-		charset = charset_of(label_in(bytes) or "windows-1252")
-		-- Whoever could read that it says so has read single bytes.
-		if (charset == "utf-16le" or charset == "utf-16be") and not bytes:sub(1, 6):find("%z") then charset = "utf-8" end
-		if charset == "x-user-defined" then charset = "windows-1252" end
+		encoding = find_encoding_by_label(prescan_encoding_label(bytes) or "windows-1252")
+		-- The prescan could read the label as ASCII, so the page isn't in UTF-16.
+		if (encoding == "utf-16le" or encoding == "utf-16be") and not bytes:sub(1, 6):find("%z") then encoding = "utf-8" end
+		if encoding == "x-user-defined" then encoding = "windows-1252" end
 	end
-	if charset == "utf-8" then return from_utf8(bytes) end
-	if charset == "utf-16le" or charset == "utf-16be" then return from_utf16(bytes, charset == "utf-16be") end
-	local letters = charsets.bytes[charset or ""]
-	if letters then return from_single(bytes, letters) end
-	if charset == "gbk" then charset = "gb18030" end
-	if charset and TWO_BYTES[charset] then return (encodings.decode_reversibly(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
-	return nil, "The character encoding " .. (charset or "") .. " isn't supported."
+	if encoding == "utf-8" then return replace_invalid_utf8(bytes) end
+	if encoding == "utf-16le" or encoding == "utf-16be" then return utf8_from_utf16(bytes, encoding == "utf-16be") end
+	local characters = charsets.single_byte_characters[encoding or ""]
+	if characters then return utf8_from_single_byte_encoding(bytes, characters) end
+	if encoding == "gbk" then encoding = "gb18030" end
+	if encoding and MULTIBYTE_ENCODINGS[encoding] then return (encodings.decode_reversibly(bytes, encoding):gsub("\239[\158\159][\128-\191]", REPLACEMENT_CHARACTER)) end
+	return nil, "The character encoding " .. (encoding or "") .. " isn't supported."
 end
 
--- Writing: https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
+-- Serializing: https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
 
-local EMPTY = { area = true, base = true, basefont = true, bgsound = true, br = true, col = true, embed = true, frame = true, hr = true, img = true, input = true, keygen = true, link = true,
+local VOID_ELEMENTS = { area = true, base = true, basefont = true, bgsound = true, br = true, col = true, embed = true, frame = true, hr = true, img = true, input = true, keygen = true, link = true,
 	meta = true, param = true, source = true, track = true, wbr = true }
---: is(EMPTY, Map(String, Boolean))
--- What is in these is written as it is. <noscript> isn't one of them, as in a browser without scripts.
-local RAW = { style = true, script = true, xmp = true, iframe = true, noembed = true, noframes = true, plaintext = true }
---: is(RAW, Map(String, Boolean))
+--: is(VOID_ELEMENTS, Map(String, Boolean))
+-- The text of these elements isn't escaped. <noscript> isn't among them, as in a browser with scripting disabled.
+local RAW_TEXT_ELEMENTS = { style = true, script = true, xmp = true, iframe = true, noembed = true, noframes = true, plaintext = true }
+--: is(RAW_TEXT_ELEMENTS, Map(String, Boolean))
 
 local ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["\194\160"] = "&nbsp;" }
 --: is(ESCAPES, Map(String, String))
 
-local function escaped(text)
+local function escape_text(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("[&<>]", ESCAPES):gsub("\194\160", "&nbsp;"))
 end
 
+-- Returns the HTML of an element including its own tags, like `outerHTML`. Two differences make the result stable: Attributes are sorted by
+-- name, and a line break at the start of <pre>, <listing> and <textarea> is doubled, because parsers drop the first one.
 function M.serialize(element)
 	--: is(element, tree.Element)
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	-- What is still to be written, the next one last: a node, or the end of an element.
-	local todo, ends = { element }, { false }
-	--: is(todo, List(tree.Node)); is(ends, List(Boolean))
-	while #todo > 0 do
-		local node, is_end = table.remove(todo), table.remove(ends)
+	local parts = {}
+	--: is(parts, List(String))
+	-- A stack of nodes and of elements whose end tag is still to be written.
+	local pending_nodes, pending_end_tags = { element }, { false }
+	--: is(pending_nodes, List(tree.Node)); is(pending_end_tags, List(Boolean))
+	while #pending_nodes > 0 do
+		local node, is_end_tag = table.remove(pending_nodes), table.remove(pending_end_tags)
 		if not node then break end
 		if node.discriminator == "text" then
 			local parent = node.parent
-			out[#out + 1] = parent and parent.kind == "html" and RAW[parent.name] and node.text or escaped(node.text)
-		elseif is_end then out[#out + 1] = "</" .. node.name .. ">"
+			parts[#parts + 1] = parent and parent.element_namespace == "html" and RAW_TEXT_ELEMENTS[parent.name] and node.text or escape_text(node.text)
+		elseif is_end_tag then parts[#parts + 1] = "</" .. node.name .. ">"
 		else
-			local names = {}
-			--: is(names, List(String))
-			for name in pairs(node.attributes) do names[#names + 1] = name end
-			table.sort(names)
-			out[#out + 1] = "<" .. node.name
-			for _, name in ipairs(names) do out[#out + 1] = " " .. name .. '="' .. escaped(node.attributes[name] or ""):gsub('"', "&quot;") .. '"' end
-			out[#out + 1] = ">"
-			local first = node.nodes[1]
-			if node.kind == "html" and (node.name == "pre" or node.name == "listing" or node.name == "textarea") and first and first.discriminator == "text" and first.text:sub(1, 1) == "\n" then out[#out + 1] = "\n" end
-			if node.kind ~= "html" or not EMPTY[node.name] then
-				todo[#todo + 1], ends[#ends + 1] = node, true
-				for i = #node.nodes, 1, -1 do
-					local inner = node.nodes[i]
-					if inner then todo[#todo + 1], ends[#ends + 1] = inner, false end
+			local attribute_names = {}
+			--: is(attribute_names, List(String))
+			for name in pairs(node.attributes) do attribute_names[#attribute_names + 1] = name end
+			table.sort(attribute_names)
+			parts[#parts + 1] = "<" .. node.name
+			for _, name in ipairs(attribute_names) do parts[#parts + 1] = " " .. name .. '="' .. escape_text(node.attributes[name] or ""):gsub('"', "&quot;") .. '"' end
+			parts[#parts + 1] = ">"
+			local first_child = node.child_nodes[1]
+			if node.element_namespace == "html" and (node.name == "pre" or node.name == "listing" or node.name == "textarea") and first_child and first_child.discriminator == "text" and first_child.text:sub(1, 1) == "\n" then parts[#parts + 1] = "\n" end
+			if node.element_namespace ~= "html" or not VOID_ELEMENTS[node.name] then
+				pending_nodes[#pending_nodes + 1], pending_end_tags[#pending_end_tags + 1] = node, true
+				for i = #node.child_nodes, 1, -1 do
+					local child_node = node.child_nodes[i]
+					if child_node then pending_nodes[#pending_nodes + 1], pending_end_tags[#pending_end_tags + 1] = child_node, false end
 				end
 			end
 		end
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
--- Elements that go with all that is in them. SVG's <set> and <animate> can give an element another address or an "onclick" after it was looked at.
-local LOUD = { script = true, base = true, link = true, object = true, embed = true, applet = true, iframe = true, frame = true, portal = true, fencedframe = true,
+-- These elements are removed with their content. SVG's <set> and <animate> could later set a URL or an event handler attribute that was
+-- removed.
+local ACTIVE_ELEMENTS = { script = true, base = true, link = true, object = true, embed = true, applet = true, iframe = true, frame = true, portal = true, fencedframe = true,
 	template = true, noembed = true, noframes = true, set = true, animate = true, animatemotion = true, animatetransform = true, animatecolor = true, handler = true, listener = true }
---: is(LOUD, Map(String, Boolean))
--- Attributes that are the address of what is opened, run or loaded.
-local ADDRESSES = { href = true, ["xlink:href"] = true, src = true, action = true, formaction = true, data = true, background = true, poster = true, cite = true, longdesc = true, lowsrc = true,
+--: is(ACTIVE_ELEMENTS, Map(String, Boolean))
+-- Attributes that can contain a "javascript:" URL.
+local URL_ATTRIBUTES = { href = true, ["xlink:href"] = true, src = true, action = true, formaction = true, data = true, background = true, poster = true, cite = true, longdesc = true, lowsrc = true,
 	dynsrc = true, codebase = true, from = true, to = true, values = true, by = true }
---: is(ADDRESSES, Map(String, Boolean))
--- ping: tells others which link was followed. srcdoc: a page. manifest and profile: loaded with it. target and the others stay.
-local DROPPED = { srcdoc = true, ping = true, manifest = true, autofocus = true, nonce = true, is = true, attributionsrc = true, ["xml:base"] = true }
---: is(DROPPED, Map(String, Boolean))
+--: is(URL_ATTRIBUTES, Map(String, Boolean))
+-- "ping" and "attributionsrc" report clicks to a server, "srcdoc" contains a page, and "manifest" is loaded.
+local REMOVED_ATTRIBUTES = { srcdoc = true, ping = true, manifest = true, autofocus = true, nonce = true, is = true, attributionsrc = true, ["xml:base"] = true }
+--: is(REMOVED_ATTRIBUTES, Map(String, Boolean))
 
--- Whether an address runs what it says. Browsers leave out what no address has in it (https://url.spec.whatwg.org/#concept-basic-url-parser).
-local function runs(address)
-	--: is(address, String)
+-- Returns whether opening the URL runs a script. Browsers ignore control characters in URLs
+-- (https://url.spec.whatwg.org/#concept-basic-url-parser).
+local function is_script_url(url)
+	--: is(url, String)
 	--: returns(Boolean)
-	local scheme = address:gsub("[%z\1-\32\127]", ""):lower():match("^([%w+.-]+):")
+	local scheme = url:gsub("[%z\1-\32\127]", ""):lower():match("^([%w+.-]+):")
 	return scheme == "javascript" or scheme == "vbscript" or scheme == "livescript"
 end
 
-local function quieted_attributes(element)
+local function sanitize_attributes(element)
 	--: is(element, tree.Element)
 	--: returns()
-	local kept = {}
-	--: is(kept, Map(String, String))
+	local remaining_attributes = {}
+	--: is(remaining_attributes, Map(String, String))
 	for name, value in pairs(element.attributes) do
-		local small = name:lower()
-		-- "<svg:a xlink:href" and any other name before the ":" mean the same to some.
-		local last = small:match("[^:]*$") or small
-		if small:sub(1, 2) ~= "on" and last:sub(1, 2) ~= "on" and not DROPPED[small] and not ((ADDRESSES[small] or ADDRESSES[last]) and runs(value)) then kept[name] = value end
+		local lowercase_name = name:lower()
+		-- Some parsers resolve namespace prefixes, so "x:href" can mean "xlink:href".
+		local local_name = lowercase_name:match("[^:]*$") or lowercase_name
+		if lowercase_name:sub(1, 2) ~= "on" and local_name:sub(1, 2) ~= "on" and not REMOVED_ATTRIBUTES[lowercase_name] and not ((URL_ATTRIBUTES[lowercase_name] or URL_ATTRIBUTES[local_name]) and is_script_url(value)) then remaining_attributes[name] = value end
 	end
-	element.attributes = kept
+	element.attributes = remaining_attributes
 end
 
-local function is_loud(element)
+local function is_active_element(element)
 	--: is(element, tree.Element)
 	--: returns(Boolean)
 	local name = element.name:lower()
 	name = name:match("[^:]*$") or name
-	if name ~= "meta" then return LOUD[name] == true end
-	-- Any other can go to another page or say what is allowed. What is written is in UTF-8, whatever it was before.
+	if name ~= "meta" then return ACTIVE_ELEMENTS[name] == true end
+	-- Other <meta> elements can redirect to another page or set a content security policy. The serialized page is in UTF-8.
 	if not element.attributes.charset then return true end
 	element.attributes = { charset = "utf-8" }
 	return false
 end
 
--- What is in a <style> is written as it is, so that nothing in it may look like a tag: in another place than it was, it could be one. "\3c " is "<" in CSS.
-local function quieted_style(element)
+-- Serialized <style> elements aren't escaped, so their text must not contain anything that another parser could read as a tag. "\3c " is
+-- "<" in CSS.
+local function escape_tags_in_style(element)
 	--: is(element, tree.Element)
 	--: returns()
-	for _, node in ipairs(element.nodes) do
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "text" then node.text = node.text:gsub("<([%a/!?])", "\\3c %1") else continue end
 	end
 end
 
-function M.quieted(page)
+-- Changes the page so that it runs no scripts, loads no other pages and doesn't change how URLs are resolved, also if it's serialized and
+-- parsed by another engine, with or without scripting. Returns the same page.
+-- Images and style sheets keep their URLs, so the caller has to restrict network access.
+function M.sanitize_page(page)
 	--: is(page, tree.Page)
 	--: returns(tree.Page)
-	local todo = { page.root }
-	--: is(todo, List(tree.Element))
-	while #todo > 0 do
-		local element = table.remove(todo)
+	local pending_elements = { page.root }
+	--: is(pending_elements, List(tree.Element))
+	while #pending_elements > 0 do
+		local element = table.remove(pending_elements)
 		if not element then break end
-		quieted_attributes(element)
-		local kept = {}
-		--: is(kept, List(tree.Node))
-		local waiting = {}
-		--: is(waiting, List(tree.Node))
-		local function wait(nodes)
+		sanitize_attributes(element)
+		local remaining_nodes = {}
+		--: is(remaining_nodes, List(tree.Node))
+		local pending_nodes = {}
+		--: is(pending_nodes, List(tree.Node))
+		local function add_pending_nodes(nodes)
 			--: is(nodes, List(tree.Node))
 			--: returns()
 			for i = #nodes, 1, -1 do
 				local node = nodes[i]
-				if node then waiting[#waiting + 1] = node end
+				if node then pending_nodes[#pending_nodes + 1] = node end
 			end
 		end
-		wait(element.nodes)
-		while #waiting > 0 do
-			local node = table.remove(waiting)
+		add_pending_nodes(element.child_nodes)
+		while #pending_nodes > 0 do
+			local node = table.remove(pending_nodes)
 			if not node then break end
-			node.parent, node.index = nil, 0
-			if node.discriminator == "text" then kept[#kept + 1] = node
+			node.parent, node.child_index = nil, 0
+			if node.discriminator == "text" then remaining_nodes[#remaining_nodes + 1] = node
 			elseif node.name:lower() == "noscript" then
-				-- With scripts, a browser doesn't take what is in it for elements, so that something else would be in it than what was looked at.
-				wait(node.nodes)
-			elseif not is_loud(node) then
-				if node.kind == "html" then
-					if node.name == "style" then quieted_style(node) elseif node.name == "xmp" or node.name == "plaintext" then node.name = "pre" end
+				-- With scripting, browsers parse the content of <noscript> as text, so its elements are moved out of it.
+				add_pending_nodes(node.child_nodes)
+			elseif not is_active_element(node) then
+				if node.element_namespace == "html" then
+					if node.name == "style" then escape_tags_in_style(node) elseif node.name == "xmp" or node.name == "plaintext" then node.name = "pre" end
 				end
-				kept[#kept + 1] = node
-				todo[#todo + 1] = node
+				remaining_nodes[#remaining_nodes + 1] = node
+				pending_elements[#pending_elements + 1] = node
 			else continue end
 		end
-		element.nodes = kept
-		for i, node in ipairs(kept) do node.parent, node.index = element, i end
+		element.child_nodes = remaining_nodes
+		for i, node in ipairs(remaining_nodes) do node.parent, node.child_index = element, i end
 	end
 	return page
 end
 
-M.reader, M.text, M.visit_elements = rough.reader, rough.text, rough.visit_elements
+M.create_xml_tree_parser, M.get_visible_text, M.visit_descendant_elements = html_to_xml_tree.create_parser, html_to_xml_tree.get_visible_text, html_to_xml_tree.visit_descendant_elements
 
 return M

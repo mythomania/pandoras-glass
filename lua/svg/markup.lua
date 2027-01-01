@@ -65,12 +65,12 @@ function M.parse_svg(svg_bytes)
 		end
 		return tags.decode_character_references(value, false)
 	end
-	local container = tree.element("", {}, 0, "svg")
+	local container = tree.create_element("", {}, 0, "svg")
 	local open_elements, position, element_count = { container }, 1, 0 --: is(open_elements, List(Element))
 	local function append_text(value)
 		--: is(value, String)
 		--: returns()
-		if value ~= "" and #open_elements > 1 then tree.append_child(open_elements[#open_elements] or container, tree.text(value)) end
+		if value ~= "" and #open_elements > 1 then tree.append_child(open_elements[#open_elements] or container, tree.create_text(value)) end
 	end
 	while true do
 		local tag_position = text:find("<", position, true)
@@ -134,7 +134,7 @@ function M.parse_svg(svg_bytes)
 			local prefix, local_name = name:match("^([^:]*):(.+)$")
 			-- The prefix stays, so that neither the element nor the text in it is rendered.
 			local has_foreign_prefix = prefix ~= nil and prefix ~= "svg" and prefix ~= "xhtml" and prefix ~= "html" and prefix ~= "h"
-			local new_element = tree.element(has_foreign_prefix and name or local_name or name, attributes, tag_position - 1, "svg")
+			local new_element = tree.create_element(has_foreign_prefix and name or local_name or name, attributes, tag_position - 1, "svg")
 			tree.append_child(open_elements[#open_elements] or container, new_element)
 			if not is_self_closing then
 				open_elements[#open_elements + 1] = new_element
@@ -144,7 +144,7 @@ function M.parse_svg(svg_bytes)
 		end
 	end
 	local is_incomplete = #open_elements > 1 or text:find("<", position, true) ~= nil
-	for _, node in ipairs(container.nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
+	for _, node in ipairs(container.child_nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
 	return nil, "there is no <svg> in it", is_incomplete
 end
 

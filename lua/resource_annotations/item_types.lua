@@ -56,10 +56,10 @@ local function found_as(what, make, told)
 end
 
 function M.pages(web)
-	--: is(web, pages.Web)
+	--: is(web, pages.PageLoader)
 	--: returns(marks.Kind(things.Page))
-	return { name = "page", note = function(one) return one.page.address, nil end, find = function(note, told)
-		return web.open(note, function(opened)
+	return { name = "page", note = function(one) return one.page.url, nil end, find = function(note, told)
+		return web.load_page(note, function(opened)
 			if opened.discriminator ~= "done" then return told(opened) end
 			local own = { discriminator = "page", page = opened.value } --: is(own, things.Page)
 			told(results.success(own))

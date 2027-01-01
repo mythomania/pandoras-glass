@@ -75,7 +75,7 @@ local function list_child_elements(element)
 	--: is(element, Element)
 	--: returns(List(Element))
 	local child_elements = {} --: is(child_elements, List(Element))
-	for _, node in ipairs(element.nodes) do
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "element" then child_elements[#child_elements + 1] = node else end
 	end
 	return child_elements
@@ -166,7 +166,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 		--: returns()
 		if not reported_features[feature] then reported_features[feature], unsupported_features[#unsupported_features + 1] = true, feature end
 	end
-	for _, element in ipairs(tree.list_elements_by_name(svg_element)) do
+	for _, element in ipairs(tree.list_descendant_elements(svg_element)) do
 		local id = element.attributes.id
 		if id and not elements_by_id[id] then elements_by_id[id] = element end
 		if ANIMATION_ELEMENTS[element.name] then add_unsupported_feature("animations") elseif element.name == "script" then add_unsupported_feature("scripts") end

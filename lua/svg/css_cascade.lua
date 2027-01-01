@@ -78,9 +78,9 @@ function M.parse_color(text, style)
 	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local argb = cached_argb_colors[text]
 	if not argb then
-		local css_color = css_values.color(css.trimmed(css.tokenize(text, 0)))
+		local css_color = css_values.parse_color(css.trim_whitespace(css.tokenize(text)))
 		-- System colors are black, so that an image looks the same everywhere.
-		argb = not css_color and NO_COLOR or css_color and (css_color.argb or css_color.system and 0xff000000) or CURRENT_COLOR
+		argb = not css_color and NO_COLOR or css_color and (css_color.argb or css_color.system_color and 0xff000000) or CURRENT_COLOR
 		cached_color_count = cached_color_count + 1
 		if cached_color_count > 10000 then cached_argb_colors, cached_color_count = {}, 0 end
 		cached_argb_colors[text] = argb
@@ -124,7 +124,7 @@ end
 
 -- Expands the shorthands `marker` and `font`. Drops properties that aren't supported.
 local function add_longhand_declarations(declarations, property_name, value_tokens, is_important)
-	--: is(declarations, List(SvgDeclaration)); is(property_name, String); is(value_tokens, List(css.Word)); is(is_important, Boolean)
+	--: is(declarations, List(SvgDeclaration)); is(property_name, String); is(value_tokens, List(css.Token)); is(is_important, Boolean)
 	--: returns()
 	if property_name == "marker" then
 		for _, marker_property in ipairs({ "marker-start", "marker-mid", "marker-end" }) do declarations[#declarations + 1] = { property_name = marker_property, property_value = css.serialize_tokens(value_tokens), is_important = is_important } end
@@ -134,7 +134,7 @@ local function add_longhand_declarations(declarations, property_name, value_toke
 			local token = value_tokens[token_index]
 			if not token then break end
 			local keyword = token.text:lower()
-			if token.token_type == "dimension" or token.token_type == "percent" or FONT_SIZE_KEYWORDS_PX[keyword] or keyword == "smaller" or keyword == "larger" then break end
+			if token.token_type == "dimension" or token.token_type == "percentage" or FONT_SIZE_KEYWORDS_PX[keyword] or keyword == "smaller" or keyword == "larger" then break end
 			if keyword == "italic" or keyword == "oblique" then declarations[#declarations + 1] = { property_name = "font-style", property_value = keyword, is_important = is_important }
 			elseif keyword == "bold" or keyword == "bolder" or keyword == "lighter" or token.token_type == "number" then declarations[#declarations + 1] = { property_name = "font-weight", property_value = keyword, is_important = is_important } end
 			token_index = token_index + 1
@@ -144,14 +144,14 @@ local function add_longhand_declarations(declarations, property_name, value_toke
 		declarations[#declarations + 1] = { property_name = "font-size", property_value = css.serialize_tokens({ size_token }), is_important = is_important }
 		token_index = token_index + 1
 		local slash_token = value_tokens[token_index]
-		if slash_token and slash_token.token_type == "space" then slash_token = value_tokens[token_index + 1] end
+		if slash_token and slash_token.token_type == "whitespace" then slash_token = value_tokens[token_index + 1] end
 		if slash_token and slash_token.token_type == "/" then
-			while token_index <= #value_tokens and (value_tokens[token_index] or slash_token).token_type ~= "dimension" and (value_tokens[token_index] or slash_token).token_type ~= "number" and (value_tokens[token_index] or slash_token).token_type ~= "percent" and (value_tokens[token_index] or slash_token).token_type ~= "ident" do token_index = token_index + 1 end
+			while token_index <= #value_tokens and (value_tokens[token_index] or slash_token).token_type ~= "dimension" and (value_tokens[token_index] or slash_token).token_type ~= "number" and (value_tokens[token_index] or slash_token).token_type ~= "percentage" and (value_tokens[token_index] or slash_token).token_type ~= "ident" do token_index = token_index + 1 end
 			token_index = token_index + 1
 		end
-		local family_tokens = {} --: is(family_tokens, List(css.Word))
+		local family_tokens = {} --: is(family_tokens, List(css.Token))
 		for i = token_index, #value_tokens do family_tokens[#family_tokens + 1] = value_tokens[i] end
-		declarations[#declarations + 1] = { property_name = "font-family", property_value = css.serialize_tokens(css.trimmed(family_tokens)), is_important = is_important }
+		declarations[#declarations + 1] = { property_name = "font-family", property_value = css.serialize_tokens(css.trim_whitespace(family_tokens)), is_important = is_important }
 	elseif INHERITED_PROPERTIES[property_name] or NON_INHERITED_PROPERTIES[property_name] or GEOMETRY_PROPERTIES[property_name] or property_name:sub(1, 2) == "--" then declarations[#declarations + 1] = { property_name = property_name, property_value = css.serialize_tokens(value_tokens), is_important = is_important } end
 end
 
@@ -164,7 +164,7 @@ local function convert_declarations(declarations)
 end
 
 -- Fixed, so that an image looks the same everywhere.
-local MEDIA_SETTING = { w = 1000, h = 1000, screen_w = 1000, screen_h = 1000, density = 1, is_dark = false, text_px = DEFAULT_FONT_SIZE_PX, zero = function() return 0.5 end } --: is(MEDIA_SETTING, media_queries.Setting)
+local MEDIA_SETTING = { viewport_width = 1000, viewport_height = 1000, screen_width = 1000, screen_height = 1000, device_pixel_ratio = 1, prefers_dark = false, default_font_size = DEFAULT_FONT_SIZE_PX, get_zero_width_ratio = function() return 0.5 end } --: is(MEDIA_SETTING, media_queries.MediaEnvironment)
 
 -- Reads all <style> elements in the tree. Rules in @media count if they match a screen with light colors.
 function M.collect_style_rules(svg_element)
@@ -175,23 +175,23 @@ function M.collect_style_rules(svg_element)
 		--: is(css_rules, List(css.Rule))
 		--: returns()
 		for _, css_rule in ipairs(css_rules) do
-			if css_rule.discriminator == "style" then
-				local rule_declarations, rule_selectors = convert_declarations(css_rule.declarations), css_selectors.read(css_rule.prelude) or {}
+			if css_rule.discriminator == "style_rule" then
+				local rule_declarations, rule_selectors = convert_declarations(css_rule.declarations), css_selectors.parse(css_rule.prelude) or {}
 				for _, selector in ipairs(#rule_declarations > 0 and rule_selectors or {}) do
-					local key_kind, key_name = css_selectors.key(selector)
+					local key_kind, key_name = css_selectors.get_required_feature(selector)
 					local key = key_kind .. " " .. key_name
 					local rules_with_key = rules_by_key[key] or {}
 					rule_count = rule_count + 1
 					rules_with_key[#rules_with_key + 1], rules_by_key[key] = { selector = selector, appearance_order = rule_count, rule_declarations = rule_declarations }, rules_with_key
 				end
 			elseif css_rule.name == "media" then
-				if media_queries.matches(css_rule.prelude, MEDIA_SETTING) == "yes" then add_rules(css_rule.rules) end
+				if media_queries.evaluate(css_rule.prelude, MEDIA_SETTING) == "yes" then add_rules(css_rule.rules) end
 			else end
 		end
 	end
-	for _, style_element in ipairs(dom_tree.list_elements_by_name(svg_element, "style")) do
+	for _, style_element in ipairs(dom_tree.list_descendant_elements_by_name(svg_element, "style")) do
 		local media_type = style_element.attributes.type
-		if not media_type or media_type == "" or media_type:lower():find("^text/css") then add_rules(css.sheet(dom_tree.get_text_content(style_element), 0).rules) end
+		if not media_type or media_type == "" or media_type:lower():find("^text/css") then add_rules(css.parse_style_sheet(dom_tree.get_text_content(style_element))) end
 	end
 	return { rules_by_key = rules_by_key, has_rules = rule_count > 0 }
 end
@@ -240,7 +240,7 @@ function M.compute_style(style_rules, element, parent_style)
 			for _, style_rule in ipairs(style_rules.rules_by_key[key] or {}) do if css_selectors.match(style_rule.selector, element, false) == "yes" then matching_rules[#matching_rules + 1] = style_rule end end
 		end
 		add_matching_rules("any ")
-		add_matching_rules("name " .. element.name)
+		add_matching_rules("type " .. element.name)
 		if attributes.id then add_matching_rules("id " .. attributes.id) end
 		for class_name in (attributes.class or ""):gmatch("%S+") do add_matching_rules("class " .. class_name) end
 		table.sort(matching_rules, function(rule, other_rule)
@@ -253,7 +253,7 @@ function M.compute_style(style_rules, element, parent_style)
 	if style_attribute then
 		local attribute_declarations = cached_style_attributes[style_attribute]
 		if not attribute_declarations then
-			attribute_declarations = convert_declarations(css.declarations(style_attribute, 0))
+			attribute_declarations = convert_declarations(css.parse_style_attribute(style_attribute))
 			cached_style_attribute_count = cached_style_attribute_count + 1
 			if cached_style_attribute_count > 10000 then cached_style_attributes, cached_style_attribute_count = {}, 0 end
 			cached_style_attributes[style_attribute] = attribute_declarations

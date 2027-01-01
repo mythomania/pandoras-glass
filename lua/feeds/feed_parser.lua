@@ -1,6 +1,6 @@
 -- A feed as Atom, RSS or JSON Feed has it.
 --
---   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.url_fetcher's. formats: net.feeds'. address: as text. read_html: pages.html's reader
+--   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.url_fetcher's. formats: net.feeds'. address: as text. read_html: a parser from pages.html's create_xml_tree_parser
 --     every_ms: how often it's asked for new ones, or less often if the site says so
 -- What an entry has to hear or see is what is enclosed in it. Its text is without marks.
 local addresses = require("net.urls")
@@ -73,7 +73,7 @@ return function(options)
 		--: is(text, String)
 		--: returns(String)
 		if not text:find("[<&]") then return text end
-		return html.text(options.read_html(text))
+		return html.get_visible_text(options.read_html(text))
 	end
 
 	local function medium(base, from, kind, bytes, duration, label)

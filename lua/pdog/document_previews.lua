@@ -46,8 +46,8 @@ local function new(tools, document, o)
 		--: returns(from_document.DocumentStyle)
 		local now = o.get_theme().document
 		local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
-		return { text = ink, faint = pale, background_color = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = o.size,
-			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, comment_highlight_color = raised }
+		return { text_color = ink, secondary_text_color = pale, background_color = "transparent", raised_background_color = raised, border_color = css(now.line), accent_color = css(now.accent), font_size_px = o.size,
+			code_font_size_ratio = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, font_families = GENERAL, monospace_font_families = FIXED, string_color = ink, number_color = ink, comment_color = pale, name_color = ink, insertion_color = ink, deletion_color = ink, comment_highlight_color = raised }
 	end
 	local function halo()
 		--: returns(Optional(lists.Halo))
@@ -55,19 +55,20 @@ local function new(tools, document, o)
 		return now and { color = now.color, width_em = now.wide } or nil
 	end
 	local function image(_, told) return results.deliver_later(tools, told, results.failed("Previews have no images.")) end
-	--: is(image, viewings.ReadPicture)
-	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, image = image, is_clear = true,
-		colored = function() return nil end, instead = function() return nil end, follow = function() end, get_text_halo = halo })
+	--: is(image, viewings.LoadImage)
+	local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, load_image = image, has_transparent_canvas = true,
+		get_syntax_tree = function() return nil end, get_image_replacement = function() return nil end, open_link = function() end, get_text_halo = halo })
 	viewing:set_source({ discriminator = "document", document = document }, false)
 	local around = o.size * AROUND
 	local fitted = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
 		--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
 		local wide, y = math.max(1, room.width - 2 * around), around
-		viewing:fit(wide, o.height_px, wide, o.height_px, 1)
-		for i, key in ipairs(viewing:keys()) do
+		local viewport = { width = wide, height = o.height_px, screen_width = wide, screen_height = o.height_px, device_pixel_ratio = 1 } --: is(viewport, viewings.Viewport)
+		viewing:set_viewport(viewport)
+		for i, key in ipairs(viewing:list_leaf_keys()) do
 			if i > children.count then break end
-			local child, piece = children.get_child(i), viewing:get_block_layout(key)
-			local high = piece and piece.h or 0
+			local child, piece = children.get_child(i), viewing:get_leaf_layout(key)
+			local high = piece and piece.height or 0
 			-- Without the space above the first one, as a heading has much of it.
 			if i == 1 and piece then y = around - piece.space_above end
 			child:measure(wide, high)
@@ -85,9 +86,9 @@ local function new(tools, document, o)
 	end } --: is(whole, elements.LayoutManager)
 	-- One for each piece, as a drawing is only made again if it has another function.
 	local draws = {} --: is(draws, List(elements.DrawFunction))
-	for i, key in ipairs(viewing:keys()) do
+	for i, key in ipairs(viewing:list_leaf_keys()) do
 		if i > formats.MOST_BLOCKS then break end
-		local function draw(list) viewing:draw(key, list, true, true) end
+		local function draw(list) viewing:draw_leaf(key, list, "all") end
 		--: is(draw, elements.DrawFunction)
 		draws[i] = draw
 	end
