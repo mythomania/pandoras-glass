@@ -6,9 +6,21 @@ local tests, failures = 0, 0
 local program = outside.load(outside.directory .. "change.lua")
 local loaded = {}
 for _, name in ipairs({ "check.lua", "check_names.lua" }) do loaded[outside.directory .. name] = outside.load(outside.directory .. name) end
-for _, name in ipairs({ "checker", "conventions", "workers", "in_order", "errors", "typed", "declared", "signatures_below", "names", "form.changes", "form.meaning", "form.rewrite", "form.same", "source_file", "syntax" }) do
-	require("annotated_lua." .. name)
-end
+require("annotated_lua.checker")
+require("annotated_lua.conventions")
+require("annotated_lua.workers")
+require("annotated_lua.in_order")
+require("annotated_lua.errors")
+require("annotated_lua.typed")
+require("annotated_lua.declared")
+require("annotated_lua.signatures_below")
+require("annotated_lua.names")
+require("annotated_lua.form.changes")
+require("annotated_lua.form.meaning")
+require("annotated_lua.form.rewrite")
+require("annotated_lua.form.same")
+require("annotated_lua.source_file")
+require("annotated_lua.syntax")
 require("pdog.conventions")
 local cache = outside.cache()
 
