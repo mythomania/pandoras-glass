@@ -404,29 +404,32 @@ return function(meaning, world)
 		local declarations = names.declarations
 		local name_at = {}
 		patterns.walk(chunk, function(node) if node.type == "Name" then name_at[node.from] = node end end)
-		local function is_old(new_at)
+		-- Where the byte stood before the change, or nil if it's written by it. What a hole stands for can be written several times.
+		local function old_of(new_at)
 			local low, high = 1, #pieces
 			while low <= high do
 				local middle = math.floor((low + high) / 2)
 				local piece = pieces[middle]
-				if new_at < piece.new_from then high = middle - 1 elseif new_at > piece.new_from + piece.old_to - piece.old_from then low = middle + 1 else return true end
+				if new_at < piece.new_from then high = middle - 1 elseif new_at > piece.new_from + piece.old_to - piece.old_from then low = middle + 1 else return piece.old_from + new_at - piece.new_from end
 			end
-			return false
+			return nil
 		end
 		local problem
-		patterns.walk(file.chunk, function(node)
-			if problem or node.type ~= "Name" then return end
-			local at = move(node.from)
-			local now = at and name_at[at]
-			if not now or now.name ~= node.name then return end
-			local before, after = file.names.declarations[node], declarations[now]
-			if type(before) == "string" or type(after) == "string" or before == nil or after == nil then
+		local old_names = {}
+		patterns.walk(file.chunk, function(node) if node.type == "Name" then old_names[node.from] = node end end)
+		for at, now in pairs(name_at) do
+			local node = old_names[old_of(at) or 0]
+			local before, after = node and file.names.declarations[node], declarations[now]
+			if not node then
+				-- A global that the change names has to be that.
+				if world.globals[now.name] and type(after) == "table" and old_of(after.from) then problem = now.name end
+			elseif type(before) == "string" or type(after) == "string" or before == nil or after == nil then
 				if before ~= after then problem = node.name end
 			else
-				local expected = move(before.from)
-				if expected and expected ~= after.from or not expected and is_old(after.from) then problem = node.name end
+				local old = old_of(after.from)
+				if old and old ~= before.from or not old and move(before.from) then problem = node.name end
 			end
-		end)
+		end
 		if problem then return nil, "'" .. problem .. "' would be another variable there" end
 		-- What was written for a module has to be that module.
 		local module_of = {}
@@ -441,7 +444,7 @@ return function(meaning, world)
 			local wanted, local_name = world.resolve(file.path, change.modules[name]), file.module_names[name] or name
 			if not wanted then return nil, "this file can't get the module '" .. change.modules[name] .. "'" end
 			for at, node in pairs(name_at) do
-				if node.name == local_name and not is_old(at) and local_modules[declarations[node]] ~= wanted then return nil, "'" .. local_name .. "' is something else there" end
+				if node.name == local_name and not old_of(at) and local_modules[declarations[node]] ~= wanted then return nil, "'" .. local_name .. "' is something else there" end
 			end
 		end
 		for _, place in ipairs(places) do

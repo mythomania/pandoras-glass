@@ -120,6 +120,10 @@ one("something stated goes", stated, 'find = "--: Large = $type", write = ""', (
 one("the last thing stated goes", stated, 'find = "--: Other = $type", write = ""', (stated:gsub("; Other = { size = Boolean }", "")))
 one("what is stated and still needed stays", stated, 'find = "--: Small = $type", write = ""', nil, { "'Small' would be another variable there" })
 one("the line goes with it", "--: Small = { size = Number }\n\treturn {}\n", 'find = "--: Small = $type", write = ""', "\treturn {}\n")
+one("what is declared keeps its name", "--: Side = OneOf(\"left\")\nlocal M = {}\nfunction M.run() return 1 end\nreturn M\n", 'find = "local $module = {}", write = [[local $module = { Left = "left" } --: is($module.Left, Side)]]',
+	"--: Side = OneOf(\"left\")\nlocal M = { Left = \"left\" } --: is(M.Left, Side)\nfunction M.run() return 1 end\nreturn M\n")
+one("each copy is the same variable", body("\tf(b)\n\treturn a"), 'find = "f($x)", write = "f($x)\\ndo\\n\\tlocal b = 1\\n\\tf(b, $x)\\nend"', nil, { "'b' would be another variable there" })
+one("a global that is written is that", body("\tlocal tostring = a\n\treturn f(tostring, b)"), 'find = "f($x, $y)", write = "#tostring($x)"', nil, { "'tostring' would be another variable there" })
 one("a step that finds nothing", body("\treturn a"), 'find = "f($x)", write = "$x"', nil, { "step 1 has no place" })
 one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "it lies in text that another step replaces" })
 
