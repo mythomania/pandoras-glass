@@ -31,6 +31,7 @@ local new_meaning = require("annotated_lua.form.meaning")
 local old_names = require("annotated_lua.form.old_names")
 local rewrite = require("annotated_lua.form.rewrite")
 local same_of = require("annotated_lua.form.same")
+local new_saving = require("annotated_lua.form.saving")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
 
@@ -85,55 +86,15 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Saving
 
--- Has the old and the new text of all files while they are written, so that the next run finishes what was stopped in between:
---   for each file "<bytes of the old text> <bytes of the new one> <path>", a line end and both texts
-local UNFINISHED = ".change-unfinished"
--- all: { path, old, new }[]. Writes the new texts, or if one can't be written, the old ones again.
-local function finish_saving(disk, all)
-	local function write(one, text)
-		local status = disk.status(one.path)
-		local is_written, why = disk.replace_file_without_sync(one.path, text)
-		if is_written and status then is_written, why = disk.set_permissions(one.path, status.permission_bits) end
-		return is_written, why
+-- outside.programs is only there in the process that starts the others.
+local saving = not found_key and new_saving(outside.programs().files) or nil
+if saving then
+	local count, why = saving.finish_saving()
+	if why then
+		outside.print_error(why)
+		return false
 	end
-	for index, one in ipairs(all) do
-		local is_written, why = write(one, one.new)
-		if not is_written then
-			outside.print_error(one.path .. ": " .. tostring(why))
-			for before = 1, index do
-				local is_back, cause = write(all[before], all[before].old)
-				if not is_back and before < index then
-					outside.print_error(all[before].path .. " isn't as it was: " .. tostring(cause) .. ". " .. UNFINISHED .. " has its old text")
-					return false
-				end
-			end
-			disk.remove(UNFINISHED)
-			return false
-		end
-	end
-	disk.remove(UNFINISHED)
-	return true
-end
-if not found_key then
-	local disk = outside.programs().files
-	if disk.status(UNFINISHED) then
-		local text, at, all = outside.read(UNFINISHED), 1, {}
-		while at <= #text do
-			local old_size, new_size, path, from = text:match("^(%d+) (%d+) ([^\n]*)\n()", at)
-			local middle = from + tonumber(old_size)
-			at = middle + tonumber(new_size)
-			all[#all + 1] = { path = path, old = text:sub(from, middle - 1), new = text:sub(middle, at - 1) }
-		end
-		for _, one in ipairs(all) do
-			local now = outside.read(one.path)
-			if now ~= one.old and now ~= one.new then
-				outside.print_error("an earlier change was stopped while it was saved, and " .. one.path .. " was changed since. " .. UNFINISHED .. " has the old and the new text of its files: remove it once they are right")
-				return false
-			end
-		end
-		if not finish_saving(disk, all) then return false end
-		outside.print(("an earlier change was stopped while it was saved: its %d files are saved now"):format(#all))
-	end
+	if count then outside.print(("an earlier change was stopped while it was saved: its %d files are saved now"):format(count)) end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -786,19 +747,13 @@ local function save()
 				outside.print_error(path .. " was changed by somebody else meanwhile")
 				return false
 			end
-			all[#all + 1] = { path = path, old = old, new = text }
+			all[#all + 1] = { saved_path = path, text_before = old, text_after = text }
 		end
 	end
-	table.sort(all, function(one, other) return one.path < other.path end)
-	local parts = {}
-	for index, one in ipairs(all) do parts[index] = ("%d %d %s\n"):format(#one.old, #one.new, one.path) .. one.old .. one.new end
-	local disk = outside.programs().files
-	local is_written, why = disk.replace_file(UNFINISHED, table.concat(parts))
-	if not is_written then
-		outside.print_error(tostring(why))
-		return false
-	end
-	return finish_saving(disk, all)
+	table.sort(all, function(one, other) return one.saved_path < other.saved_path end)
+	local is_good, why = saving.save_all(all)
+	if not is_good then outside.print_error(tostring(why)) end
+	return is_good
 end
 local is_saved = false
 if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end

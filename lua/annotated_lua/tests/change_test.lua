@@ -20,6 +20,7 @@ require("annotated_lua.form.meaning")
 require("annotated_lua.form.old_names")
 require("annotated_lua.form.rewrite")
 require("annotated_lua.form.same")
+require("annotated_lua.form.saving")
 require("annotated_lua.source_file")
 require("annotated_lua.syntax")
 require("pdog.conventions")
@@ -46,9 +47,10 @@ local function run(sources, change, how)
 		return true
 	end
 	local disk = {
+		read_file = function(path) return disk_files[path] end,
 		status = function(path) return disk_files[path] and { permission_bits = 420 } or nil end,
 		replace_file = replace, replace_file_without_sync = replace, set_permissions = function() return true end,
-		remove = function(path) disk_files[path] = nil end,
+		remove_file_or_link = function(path) disk_files[path] = nil end,
 	}
 	-- A made-up disk that isn't like the real one would hide that nothing can be saved.
 	local real = outside.programs().files
@@ -156,8 +158,8 @@ expect("two steps that change the same text alike", { ["lua/a.lua"] = "--: Rows 
 expect("two steps that change it differently", { ["lua/a.lua"] = "--: Rows = { rows_now = Number }\nlocal M = {}\nreturn M\n" },
 	'return { steps = { { find = "{ rows_now = $type }", write = "{ rows_shown = $type }" }, { find = "--: $Name = { rows_now = $type }", write = "--: $Name = { rows_then = $type }" } } }',
 	{ ["lua/a.lua"] = "--: Rows = { rows_then = Number }\nlocal M = {}\nreturn M\n" }, { "not finished", "another place of the change replaces the same text" })
-expect("a method stays one", { ["lua/a.lua"] = "local M = {}\nfunction M:rows_now() return self end\nreturn M\n" }, 'return { steps = { { find = "$list.rows_now", write = "$list.rows_shown" } } }',
-	{ ["lua/a.lua"] = "local M = {}\nfunction M:rows_shown() return self end\nreturn M\n" })
+expect("a method stays one", { ["lua/a.lua"] = "local M = {}\nfunction M:rows_now()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n" }, 'return { steps = { { find = "$list.rows_now", write = "$list.rows_shown" } } }',
+	{ ["lua/a.lua"] = "local M = {}\nfunction M:rows_shown()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n" })
 local stated = "--: Small = { size = Number }\n--: Large = { size = String }; Other = { size = Boolean }\nlocal one = { size = 1 } --: is(one, Small)\nreturn { one = one }\n"
 one("one of several things that are stated", stated, 'find = "--: Large = $type", write = "--: Large = $type\\n--: Huge = { bytes = Number }"', (stated:gsub("String };", "String }\n--: Huge = { bytes = Number };")))
 one("something stated goes", stated, 'find = "--: Large = $type", write = ""', (stated:gsub("Large = { size = String }; ", "")))
