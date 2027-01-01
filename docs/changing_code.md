@@ -23,10 +23,40 @@ It looks for the old names in every file that it's given, whatever kind it is, s
 
 The last line says "not finished", and the program fails, as long as there is a new error, an old name, another use or a place to look at, even if what could be changed was saved. An old name that is meant to stay keeps it so: somebody has to look at it.
 
-- `--list changed`, `open`, `uses`, `text`, `similar`, `others` or `errors` prints all of one part, a line for each place. Without it, each group has a count and a few examples.
+- `--list changed`, `handed`, `open`, `uses`, `text`, `similar`, `others` or `errors` prints all of one part, a line for each place. Without it, each group has a count and a few examples.
 - `--no-check` leaves out the checker, for trying out a pattern. `--in <folder or file>` only changes what is there.
 
 The steps are all matched against the code as it is now. A step without `write` only finds.
+
+## Handing something down
+
+Code that is to use something it doesn't have yet has to be handed it, and so do all functions that call it, up to where it is. `handed` names the thing, and the steps use it as if it were there:
+
+```lua
+return {
+	asked = "Who asks for the time gets a clock",
+	modules = { clocks = "times.clocks", abilities = "computer.platform_interface" },
+	handed = { clock = { type = "clocks.Clock", available = {
+		{ write = "clocks.new($sys.now_ms)", where = "is($sys, abilities.Computer)" },
+	} } },
+	steps = { { find = "$o.now_ms()", write = "clock.now()" } },
+}
+```
+
+- **Where it's in reach:** what `available` says, in that order, then a local of this type, then a field of this type of a local or of `self`. For a type without a name of its own, such as `Function({}, { Number })`, the name has to be the same as well. `available` is for where it begins: a program's start, a test, or a wide thing that has it. Its hole stands for a local there; `where` says which.
+- **Who gets it:** the outermost function around the place, as the ones inside see what it has, then each function that calls that one, with its annotation and the comment that says how it's called. It comes first among the parameters. If a function takes a record that is only for it, and all its calls write that record out, it becomes a field of that record. `as = "parameter"` or `as = "field"` allows only one of them.
+- `field_of = "clocks.ClockNeed"` names the type that declares the field, as each name of a field is declared once. The records extend it.
+- `other_names = { "time_source" }` are for where the name is taken.
+- **What goes:** a parameter, a field or a local whose last use the change replaced, and what only brought that, through all callers. So a function that used `sys` only for the time has the clock instead of `sys`.
+- What is in reach is used as it is, so a function that has `sys`, which has a field `clock`, goes on with `sys.clock`. To narrow that, replace the field itself: `find = "$sys.clock"`, `where = "refers_to(...)"`, `write = "clock"`, and `available` where `sys` is to end.
+
+Where it can't go on, all places that depend on it stay as they are, and what is in the way is listed with their number, under what is left to look at:
+
+- a function that is handed on as a value, or that an interface promises, as its form isn't its own. A step can say how: `find = "each(age)"`, `write = "each(function(n) return age(clock, n) end)"`
+- a function that nobody is found to call, such as a test, and code that runs while its file is loaded: say in `available` where it gets the thing
+- two things that fit equally, a name that is taken, a file that `--in` leaves out
+
+Calls that only may be meant are listed as other uses, and so is a file that has the name or the path of the function's module in a text, as it may start it. A module that is named in one word only, such as `results`, isn't looked for in texts. A `require` that closes a circle is a new error, so nothing is saved.
 
 ## Patterns
 
@@ -56,6 +86,7 @@ The steps are all matched against the code as it is now. A step without `write` 
 ## What it prints
 
 - **Places,** and for each step that has none, that it has none.
+- **What functions are handed,** and what goes because nothing needs it any more.
 - **Left as they are, to look at:** places that it can't decide, such as a key of raw JSON or a value without a type, and those where the result would be wrong: a comment or a call would be lost, or a name would be another variable.
 - **Other uses** of what `find` and `refers_to` name, in a form that no step has. They are often what a change still lacks.
 - **Old names that are left** after the change, in code, strings, comments, docs, data and any other file, also outside of `--in`. A name is old if `find` or `where` has it and `write` doesn't, or if a place had it where `write` has another one.

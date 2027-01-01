@@ -12,21 +12,27 @@
 --     uses: { from, to, symbol, reason? }[]: what refers to one of change.symbols and that no step looks at. reason: why even that isn't sure
 --     others: { [first byte] = true }: names like those of the symbols that surely are something else
 --     renamed: { [name] = true }: the old names that only the places tell, also those of `open`
--- M.write(change, file, places) -> source, pieces, refused, written: the new source, with all places for which that gives the same names and a source that can be read
---   refused: { from, to, step, reason }[]: the others. written: those of `places`. pieces: of rewrite.lua
+-- M.plan_places, M.carry: for what steps write that functions have to be handed, see carry.lua
+-- M.write(change, file, places, carried?) -> source, pieces, refused, written: the new source, with all places for which that gives the same names and a source that can be read
+--   carried: { text_of } of carry.lua. Its edits are places as well, with `build` instead of a step
+--   refused: { from, to, step, reason, key }[]: the others. written: those of `places`. pieces: of rewrite.lua
 local conditions = require("annotated_lua.form.conditions")
+local new_carry = require("annotated_lua.form.carry")
+local in_order = require("annotated_lua.in_order")
 local old_names = require("annotated_lua.form.old_names")
 local patterns = require("annotated_lua.form.patterns")
 local rewrite = require("annotated_lua.form.rewrite")
 local syntax = require("annotated_lua.syntax")
 local children = syntax.children
 
-local CHANGE_FIELDS = { asked = "string", modules = "table", steps = "table" }
+local CHANGE_FIELDS = { asked = "string", modules = "table", handed = "table", steps = "table" }
 local STEP_FIELDS = { find = "string", where = "string", write = "string", with = "table", same_program = "boolean" }
 
 return function(meaning, world)
 	local M = {}
 	local outside = world.outside
+	local carry = new_carry(meaning, world)
+	M.carry = carry.run
 
 	-- The names that a node `results.Gap.size` is written with, or nil
 	local function names_in(node)
@@ -80,6 +86,8 @@ return function(meaning, world)
 		local own = {}
 		for name, value in pairs(meaning.facts) do own[name] = value end
 		for name, value in pairs(module_symbols) do own[name] = value end
+		change.handed = carry.read(record.handed or {}, { add = add, modules = module_symbols, facts = own, where = label .. ", handed" })
+		if problems[1] then return nil, problems end
 		local is_listed = {}
 		local function symbol_of(names)
 			if module_symbols[names[1]] then return meaning.symbol(module_symbols[names[1]].path, { unpack(names, 2) }) end
@@ -194,7 +202,7 @@ return function(meaning, world)
 				add("'find' is an expression, and 'write' a statement", where)
 			end
 			if problems[1] then return nil, problems end
-			step.plan = write and rewrite.plan(write, find, names_of_modules, computed)
+			step.plan = write and rewrite.plan(write, find, names_of_modules, computed, change.handed)
 			step.gone_of = old_names.of_step(step, names_of_modules, function(name, status) change.old_names[name] = old_names.stronger(change.old_names[name], status) end)
 			change.steps[#change.steps + 1] = step
 		end
@@ -320,6 +328,7 @@ return function(meaning, world)
 				end
 			end
 			step.gone_of(place.bound, place.values, note_renamed)
+			place.key = ("%s:%d:%d:%d:%d"):format(file.path, place.from, place.to, step.index, #found.places)
 			found.places[#found.places + 1] = place
 			return true
 		end
@@ -419,6 +428,9 @@ return function(meaning, world)
 	end
 	M.new_mover = new_mover
 
+	-- What is thrown for a place whose needs carry.lua can't fill
+	local WAITS = {}
+
 	-- The edit that requires a module in this file: after the modules that it requires already
 	local function require_edit(file, name, module)
 		local first, last_require = nil, nil
@@ -438,6 +450,55 @@ return function(meaning, world)
 		return { from = first.from, to = first.from - 1, parts = { line .. "\n" } }
 	end
 
+	-- What becomes of the places that are written, before anything is known of what they are handed: for carry.lua, as its places(path) gives it, with needs = { name, at }[] and gone
+	function M.plan_places(file, places)
+		meaning.open(file)
+		local planned = {}
+		for _, place in ipairs(places) do
+			local own = { key = place.key, from = place.from, to = place.to, needs = {}, names = {} }
+			local edits = rewrite.edit(place.step.plan, place, {
+				source = file.source, chunk = file.chunk, parent_of = conditions.parent_of, module_name = function(name) return name end, gives_one = function() return true end,
+				handed = function(name, at)
+					own.names[name] = true
+					own.needs[#own.needs + 1] = { name = name, at = at }
+					return name
+				end,
+			})
+			function own.keeps(at)
+				for _, edit in ipairs(edits) do
+					if edit.from <= at and at <= edit.to then
+						for _, part in ipairs(edit.parts) do if type(part) == "table" and part.from <= at and at <= part.to then return true end end
+						return false
+					end
+				end
+				return true
+			end
+			function own.is_in_hole(at)
+				for _, one in ipairs(place.bound) do
+					local first, last = one.type and one or one.list[one.first], one.type and one or one.list[one.first + one.size - 1]
+					if (one.type or one.size > 0) and first.from <= at and at <= last.to then return true end
+				end
+				return false
+			end
+			own.gone = {}
+			local function note_gone(node)
+				local key = (node.type == "Index" or node.type == "MethodCall") and (node.key or node.method)
+				if not key or key.type ~= "String" or own.keeps(key.from) then return end
+				conditions.decide(function()
+					local declared = meaning.facts.declared(node)
+					own.gone[declared.path .. ":" .. declared.type_name .. "." .. declared.name] = true
+					return true
+				end)
+			end
+			if edits and own.needs[1] then
+				if place.node then patterns.walk(place.node, note_gone) end
+				for index = 1, place.node and 0 or #file.chunk.body do patterns.walk(file.chunk.body[index], function(node) if node.from >= place.from and node.to <= place.to then note_gone(node) end end) end
+			end
+			if edits then planned[#planned + 1] = own end
+		end
+		return planned
+	end
+
 	-- All of `places` at once, or nil and why not. Gives { source, pieces, lost }
 	local function attempt(change, file, places)
 		local edits, modules_needed = {}, {}
@@ -445,7 +506,7 @@ return function(meaning, world)
 			for _, edit in ipairs(place.edits) do edits[#edits + 1] = edit end
 			for name in pairs(place.modules) do modules_needed[name] = true end
 		end
-		for name in pairs(modules_needed) do
+		for name in in_order(modules_needed) do
 			if not file.module_names[name] then
 				local edit = require_edit(file, name, change.modules[name])
 				edit.place = name
@@ -496,7 +557,7 @@ return function(meaning, world)
 				for index, id in ipairs(node.names) do local_modules[id] = node.values[index] and module_of[node.values[index]] end
 			end
 		end)
-		for name in pairs(modules_needed) do
+		for name in in_order(modules_needed) do
 			local wanted, local_name = world.resolve(file.path, change.modules[name]), file.module_names[name] or name
 			if not wanted then return nil, "this file can't get the module '" .. change.modules[name] .. "'" end
 			for at, node in pairs(name_at) do
@@ -504,7 +565,7 @@ return function(meaning, world)
 			end
 		end
 		for _, place in ipairs(places) do
-			if place.step.same_program and world.compare(file.source, source) ~= "identical" then return nil, "it would be another program" end
+			if place.step and place.step.same_program and world.compare(file.source, source) ~= "identical" then return nil, "it would be another program" end
 		end
 		return { source = source, pieces = pieces, lost = lost }
 	end
@@ -543,11 +604,11 @@ return function(meaning, world)
 		return { source = source, pieces = joined, lost = result.lost }
 	end
 
-	function M.write(change, file, places)
+	function M.write(change, file, places, carried)
 		meaning.open(file)
 		local refused, left = {}, {}
 		local function refuse(place, reason)
-			refused[#refused + 1] = { from = place.from, to = place.to, step = place.step, reason = reason }
+			refused[#refused + 1] = { from = place.from, to = place.to, step = place.step, reason = reason, key = place.key }
 		end
 		-- module_names[name]: what stands for the module in this file already
 		file.module_names = {}
@@ -563,7 +624,7 @@ return function(meaning, world)
 		end
 		for _, place in ipairs(places) do
 			place.modules, place.module_locals = {}, {}
-			local good, edits, reason = pcall(rewrite.edit, place.step.plan, place, {
+			local context = {
 				source = file.source, chunk = file.chunk, parent_of = conditions.parent_of,
 				module_name = function(name)
 					place.modules[name] = true
@@ -574,8 +635,36 @@ return function(meaning, world)
 					local is_one, why = conditions.decide(function() return meaning.call_gives_one(call) end)
 					return is_one == true and why == nil
 				end,
-			})
-			if not good then error(edits, 0) end
+			}
+			-- Parts as carry.lua has them. In the file of a module, what it declares has no name before it.
+			function context.text(parts)
+				local texts, is_own = {}, false
+				for index, part in ipairs(parts) do
+					if type(part) == "table" then
+						is_own = world.resolve(file.path, change.modules[part.module]) == file.path
+						texts[index] = is_own and "" or context.module_name(part.module)
+					else
+						texts[index], is_own = is_own and part:gsub("^%.", "") or part, false
+					end
+				end
+				return table.concat(texts)
+			end
+			function context.handed(name, at)
+				local parts = carried.text_of(place.key, name, at)
+				if not parts then error(WAITS, 0) end
+				local text = context.text(parts)
+				place.module_locals[text] = true
+				return text
+			end
+			local good, edits, reason
+			if place.build then
+				good, edits = pcall(place.build, context)
+				for _, edit in ipairs(good and edits or {}) do edit.place = place end
+			else good, edits, reason = pcall(rewrite.edit, place.step.plan, place, context) end
+			if not good then
+				if edits ~= WAITS then error(edits, 0) end
+				edits, reason = nil, "it waits until nothing is in the way of what it needs"
+			end
 			place.edits = edits
 			if edits then left[#left + 1] = place else refuse(place, reason) end
 		end
@@ -583,7 +672,7 @@ return function(meaning, world)
 		do
 			local seen, different = {}, {}
 			for _, place in ipairs(left) do
-				local parts = { place.step.index, place.from, place.to }
+				local parts = { place.step and place.step.index or place.key, place.from, place.to }
 				for _, edit in ipairs(place.edits) do parts[#parts + 1] = rewrite.key_of(edit) end
 				local key = table.concat(parts, "\0")
 				if not seen[key] then seen[key], different[#different + 1] = true, place end

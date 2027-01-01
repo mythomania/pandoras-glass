@@ -15,7 +15,11 @@ require("annotated_lua.typed")
 require("annotated_lua.declared")
 require("annotated_lua.signatures_below")
 require("annotated_lua.names")
+require("annotated_lua.form.carry")
 require("annotated_lua.form.changes")
+require("annotated_lua.form.handing")
+require("annotated_lua.form.list_edits")
+require("annotated_lua.form.unneeded")
 require("annotated_lua.form.meaning")
 require("annotated_lua.form.old_names")
 require("annotated_lua.form.rewrite")
@@ -184,6 +188,26 @@ one("a global that is written is that", body("\tlocal tostring = a\n\treturn f(t
 one("a step that finds nothing", body("\treturn a"), 'find = "f($x)", write = "$x"', nil, { "step 1 has no place" })
 one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "another place of the change replaces the same text" })
 
+-- The layout of what a change doesn't touch
+local listed = "--: Changes = {\n--:   changed_rows = List(Number),\n--:   -- by name\n--:   removed_keys = List(String),\n--: }\nreturn {\n\tone = 1, two = 2,\n\n\tthree = {\n\t\t3, -- of them\n\t\t4,\n\t},\n}\n"
+local function in_listed(name, step, old, new) one(name, listed, step, (listed:gsub(old:gsub("%p", "%%%0"), (new:gsub("%%", "%%%%")), 1))) end
+in_listed("the first field of a type over several lines", 'find = "{ $$before, changed_rows = $type, $$after }", write = "{ $$before, altered_rows = $type, $$after }"', "changed_rows", "altered_rows")
+in_listed("its last field", 'find = "{ $$before, removed_keys = $type, $$after }", write = "{ $$before, removed_names = $type, $$after }"', "removed_keys", "removed_names")
+in_listed("a field that is added to it", 'find = "--: Changes = { $$fields }", write = "--: Changes = { $$fields, count = Number }"', "List(String),", "List(String),\n--:   count = Number,")
+in_listed("a field that is added first", 'find = "--: Changes = { $$fields }", write = "--: Changes = { count = Number, $$fields }"', "changed_rows", "count = Number,\n--:   changed_rows")
+in_listed("a field that goes", 'find = "{ $$before, changed_rows = $type, $$after }", write = "{ $$before, $$after }"', "changed_rows = List(Number),\n--:   ", "")
+in_listed("an item in a line that goes", 'find = "{ $$before, two = $_, $$after }", write = "{ $$before, $$after }"', " two = 2,", "")
+in_listed("an item at the start that goes", 'find = "{ $$before, one = $_, $$after }", write = "{ $$before, $$after }"', "one = 1, ", "")
+one("an item before the end that goes", "return {\n\t1, -- one\n\t2,\n\t3,\n}\n", 'find = "{ $$before, 3 }", write = "{ $$before }"', "return {\n\t1, -- one\n\t2,\n}\n")
+one("a comment beside an item that goes", "return {\n\t1,\n\t2, -- two\n\t3,\n}\n", 'find = "{ $$before, 2, $$after }", write = "{ $$before, $$after }"', nil, { "a comment in it would be gone" })
+in_listed("an item whose value is another one", 'find = "{ $$before, two = $_, $$after }", write = "{ $$before, two = 3, $$after }"', "two = 2", "two = 3")
+one("all items of a table that go", "return {\n\tone = 1,\n}\n", 'find = "{ one = 1 }", write = "{}"', "return {}\n")
+one("a table that goes around its items", "return {\n\tone,\n}\n", 'find = "{ $x }", write = "$x"', "return one\n")
+one("words don't grow together", body("\treturn { not(a), -(-b) }"), 'find = "not ($x)", write = "not $x" }, { find = "-(-$x)", write = "- -$x"', body("\treturn { not a, - -b }"))
+one("an operator that becomes a comma", body("\treturn a + b"), 'find = "$x + $y", write = "f($x, $y)"', body("\treturn f(a, b)"))
+one("a call around a value", body("\tlocal c = a\n\treturn c"), 'find = "local $c = $x", write = "local $c = f($x)"', body("\tlocal c = f(a)\n\treturn c"))
+one("an argument more", body("\treturn f(\n\t\ta\n\t)"), 'find = "f($x)", write = "f($x, b)"', body("\treturn f(\n\t\ta, b\n\t)"))
+
 -- What names and types mean
 local shapes = "--: Circle = { size = Number, name = String }\n--: Square = { size = Number, sides = Number }\nlocal M = {}\nfunction M.area(shape, factor)\n\t--: is(shape, Circle); is(factor, Number)\n\t--: returns(Number)\n\treturn shape.size * factor\nend\nreturn M\n"
 local user = "local other = require(\"shapes\")\nlocal function sum(circle, square)\n\t--: is(circle, other.Circle); is(square, other.Square)\n\t--: returns(Number)\n\treturn circle.size + square.size\nend\nlocal made = { size = 1, name = \"size\" } --: is(made, other.Circle)\nreturn { total = sum(made, { size = 2, sides = 4 }) }\n"
@@ -258,5 +282,240 @@ expect("a text where a type is wanted", { ["lua/sides.lua"] = sides, ["lua/placi
 expect("an exception follows its declaration", { ["lua/shapes.lua"] = shapes, ["data/conventions/repeated_members.txt"] = "# those from the start\nlua/shapes.lua Circle: size\nlua/shapes.lua Square: size\n" },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size, shapes.Square.size)", write = "width" } } }',
 	{ ["lua/shapes.lua"] = shapes:gsub("size", "width"), ["data/conventions/repeated_members.txt"] = "# those from the start\nlua/shapes.lua Circle: width\nlua/shapes.lua Square: width\n" })
+-- What is handed down through those that call
+local CLOCKS = "--: Clock = { now = Function({}, { Number }) }\nlocal M = {}\nfunction M.new(read_time)\n\t--: is(read_time, Function({}, { Number }))\n\t--: returns(Clock)\n\treturn { now = read_time }\nend\nreturn M\n"
+local function handed(more) return 'return { modules = { clocks = "clocks" }, handed = { clock = { type = "clocks.Clock"' .. (more or "") .. ' } }, steps = { { find = "os.time()", write = "clock.now()" } } }' end
+expect("through several functions and files, up to where it is", {
+	["lua/clocks.lua"] = CLOCKS,
+	["lua/deep.lua"] = "-- age(born): how old it is\nlocal M = {}\nlocal function age(born)\n\t--: is(born, Number)\n\t--: returns(Number)\n\treturn os.time() - born\nend\nfunction M.is_old(born, most)\n\t--: is(born, Number); is(most, Number)\n\t--: returns(Boolean)\n\treturn age(born) > most\nend\nreturn M\n",
+	["lua/middle.lua"] = "local deep = require(\"deep\")\nreturn function()\n\t--: returns(Boolean)\n\treturn deep.is_old(1, 2)\nend\n",
+	["lua/top.lua"] = "local clocks = require(\"clocks\")\nlocal middle = require(\"middle\")\nlocal M = {}\nfunction M.run(read_time)\n\t--: is(read_time, Function({}, { Number }))\n\t--: returns(Boolean)\n\tlocal one = clocks.new(read_time)\n\treturn middle()\nend\nreturn M\n",
+}, handed(), {
+	["lua/deep.lua"] = "-- age(clock, born): how old it is\nlocal clocks = require(\"clocks\")\nlocal M = {}\nlocal function age(clock, born)\n\t--: is(clock, clocks.Clock); is(born, Number)\n\t--: returns(Number)\n\treturn clock.now() - born\nend\nfunction M.is_old(clock, born, most)\n\t--: is(clock, clocks.Clock); is(born, Number); is(most, Number)\n\t--: returns(Boolean)\n\treturn age(clock, born) > most\nend\nreturn M\n",
+	["lua/middle.lua"] = "local deep = require(\"deep\")\nlocal clocks = require(\"clocks\")\nreturn function(clock)\n\t--: is(clock, clocks.Clock)\n\t--: returns(Boolean)\n\treturn deep.is_old(clock, 1, 2)\nend\n",
+	["lua/top.lua"] = "local clocks = require(\"clocks\")\nlocal middle = require(\"middle\")\nlocal M = {}\nfunction M.run(read_time)\n\t--: is(read_time, Function({}, { Number }))\n\t--: returns(Boolean)\n\tlocal one = clocks.new(read_time)\n\treturn middle(one)\nend\nreturn M\n",
+}, { "saved" })
+-- Most of these: lua/top.lua has a clock and a wide thing, and calls `a.run`. body, expected: lua/a.lua without what all have. call, expected_call: in lua/top.lua
+local function carries(name, body, expected, call, expected_call, says, more)
+	-- A module that nothing uses any more goes.
+	local function a(text, has_clocks)
+		local own, added = text:find("wide.", 1, true) and 'local wide = require("wide")\n' or "", has_clocks and 'local clocks = require("clocks")\n' or ""
+		-- What is added comes after what is there, by name.
+		return (body:find("wide.", 1, true) and own .. added or added .. own) .. "local M = {}\n" .. text:gsub("^\n", "") .. "return M\n"
+	end
+	local function top(text) return 'local clocks = require("clocks")\nlocal wide = require("wide")\nlocal a = require("a")\nlocal M = {}\nfunction M.main(sys, one)\n\t--: is(sys, wide.Wide); is(one, clocks.Clock); returns(Number)\n\treturn ' .. text .. " + sys.other\nend\nreturn M\n" end
+	local sources, after = { ["lua/clocks.lua"] = CLOCKS, ["lua/wide.lua"] = "--: Wide = { ticks = Function({}, { Number }), other = Number }\nreturn {}\n", ["lua/a.lua"] = a(body), ["lua/top.lua"] = top(call) }, {}
+	for path, text in pairs(more and more.sources or {}) do sources[path] = text end
+	if expected then after["lua/a.lua"] = a(expected, true) end
+	if expected_call then after["lua/top.lua"] = top(expected_call) end
+	expect(name, sources, more and more.change or 'return { modules = { clocks = "clocks", wide = "wide" }, handed = { clock = { type = "clocks.Clock"' .. (more and more.handed or "") .. ' } }, steps = { { find = "$sys.ticks()", where = "is($sys, wide.Wide)", write = "clock.now()" }, { find = "os.time()", write = "clock.now()" } } }', after, says, more and more.how)
+end
+carries("functions that call each other, and what none of them needs any more", [[
+local odd
+local function even(sys, n)
+	--: is(sys, wide.Wide); is(n, Number); returns(Number)
+	return odd(n - 1, sys)
+end
+function odd(n, sys)
+	--: is(sys, wide.Wide); is(n, Number); returns(Number)
+	return n == 1 and sys.ticks() or even(sys, n - 1)
+end
+function M.run(sys)
+	--: is(sys, wide.Wide); returns(Number)
+	return even(sys, 2)
+end
+]], [[
+local odd
+local function even(clock, n)
+	--: is(clock, clocks.Clock); is(n, Number); returns(Number)
+	return odd(clock, n - 1)
+end
+function odd(clock, n)
+	--: is(clock, clocks.Clock); is(n, Number); returns(Number)
+	return n == 1 and clock.now() or even(clock, n - 1)
+end
+function M.run(clock)
+	--: is(clock, clocks.Clock); returns(Number)
+	return even(clock, 2)
+end
+]], "a.run(sys)", "a.run(one)", { "saved" })
+carries("what is still needed stays, with its layout", [[
+function M.run(
+	sys,
+	n
+)
+	--: is(sys, wide.Wide)
+	--: is(n, Number)
+	--: returns(Number)
+	return sys.ticks() - n + sys.other
+end
+]], [[
+function M.run(
+	clock,
+	sys,
+	n
+)
+	--: is(clock, clocks.Clock); is(sys, wide.Wide)
+	--: is(n, Number)
+	--: returns(Number)
+	return clock.now() - n + sys.other
+end
+]], "a.run(\n\t\tsys,\n\t\t1\n\t)", "a.run(\n\t\tone,\n\t\tsys,\n\t\t1\n\t)", { "saved" })
+carries("a closure takes it from around it, and a place that is given for a function doesn't change", [[
+local function twice(fn, sys)
+	--: is(fn, Function({ wide.Wide }, { Number })); is(sys, wide.Wide); returns(Number)
+	return fn(sys) + fn(sys)
+end
+function M.run(sys)
+	--: is(sys, wide.Wide); returns(Number)
+	return twice(function(s) return s.ticks() end, sys)
+end
+]], [[
+local function twice(fn, sys)
+	--: is(fn, Function({ wide.Wide }, { Number })); is(sys, wide.Wide); returns(Number)
+	return fn(sys) + fn(sys)
+end
+function M.run(clock, sys)
+	--: is(clock, clocks.Clock); is(sys, wide.Wide); returns(Number)
+	return twice(function(s) return clock.now() end, sys)
+end
+]], "a.run(sys)", "a.run(one, sys)", { "saved" })
+carries("a method, calls without parentheses and any number of arguments", [[
+--: Box = { n = Number }
+local Box = {}
+Box.__index = Box
+function Box:age()
+	--: is(self, Box); returns(Number)
+	return os.time() - self.n
+end
+local function log(text, ...)
+	--: is(text, String)
+	return text .. os.time(), ...
+end
+local function all(...) return os.time(), ... end
+function M.run(n)
+	--: is(n, Number); returns(Number)
+	local one = setmetatable({ n = n }, Box) --: is(one, Box)
+	log "x"
+	all()
+	all(n, 2)
+	return one:age()
+end
+]], [[
+--: Box = { n = Number }
+local Box = {}
+Box.__index = Box
+function Box:age(clock)
+	--: is(clock, clocks.Clock); is(self, Box); returns(Number)
+	return clock.now() - self.n
+end
+local function log(clock, text, ...)
+	--: is(clock, clocks.Clock); is(text, String)
+	return text .. clock.now(), ...
+end
+local function all(clock, ...)
+	--: is(clock, clocks.Clock)
+	return clock.now(), ...
+end
+function M.run(clock, n)
+	--: is(clock, clocks.Clock); is(n, Number); returns(Number)
+	local one = setmetatable({ n = n }, Box) --: is(one, Box)
+	log(clock, "x")
+	all(clock)
+	all(clock, n, 2)
+	return one:age(clock)
+end
+]], "a.run(1)", "a.run(one, 1)", { "saved" })
+carries("a field of the record that several functions take, and the local that brought what it replaces", [[
+--: Options = { sys = wide.Wide, n = Number }
+local function inner(o)
+	--: is(o, Options); returns(Number)
+	local sys, n = o.sys, o.n
+	return sys.ticks() - n
+end
+function M.run(o)
+	--: is(o, Options); returns(Number)
+	return inner(o) + M.run({ sys = o.sys, n = o.n - 1 })
+end
+]], [[
+--: Options = { clock = clocks.Clock, n = Number }
+local function inner(o)
+	--: is(o, Options); returns(Number)
+	local n = o.n
+	return o.clock.now() - n
+end
+function M.run(o)
+	--: is(o, Options); returns(Number)
+	return inner(o) + M.run({ clock = o.clock, n = o.n - 1 })
+end
+]], "a.run({ sys = sys, n = 1 })", "a.run({ clock = one, n = 1 })", { "saved" })
+carries("a parameter where a field is asked not to be", "\n--: Options = { n = Number }\nfunction M.run(o)\n\t--: is(o, Options); returns(Number)\n\treturn os.time() - o.n\nend\n",
+	"\n--: Options = { n = Number }\nfunction M.run(clock, o)\n\t--: is(clock, clocks.Clock); is(o, Options); returns(Number)\n\treturn clock.now() - o.n\nend\n", "a.run({ n = 1 })", "a.run(one, { n = 1 })", { "saved" }, { handed = ', as = "parameter"' })
+local now = "function M.run(clock)\n\t--: is(clock, Number); returns(Number)\n\treturn os.time() + clock\nend\n"
+carries("a name that is taken", now, nil, "a.run(1)", nil, { "'run' needs 'clock', but the name is taken there", "not finished", "nothing written" })
+carries("another name, where it is", now, (now:gsub("is%(clock", "is(time_source, clocks.Clock); is(clock"):gsub("run%(clock", "run(time_source, clock"):gsub("os%.time", "time_source.now")), "a.run(1)", "a.run(one, 1)", { "saved" }, { handed = ', other_names = { "time_source" }' })
+local value = "local function twice(fn)\n\t--: is(fn, Function({ Number }, { Number })); returns(Number)\n\treturn fn(1) + fn(2)\nend\nlocal function age(n)\n\t--: is(n, Number); returns(Number)\n\treturn n + os.time()\nend\nfunction M.run()\n\t--: returns(Number)\n\treturn twice(age)\nend\n"
+carries("a function that is handed on as a value", value, nil, "a.run()", nil, { "'age' needs 'clock', but it is handed on as a value to 'twice'", "1 places wait for this", "not finished", "nothing written" })
+carries("unless a step says how", value, (value:gsub("age%(n%)\n\t%-%-: ", "age(clock, n)\n\t--: is(clock, clocks.Clock); "):gsub("os%.time", "clock.now"):gsub("run%(%)\n", "run(clock)\n\t--: is(clock, clocks.Clock)\n"):gsub("twice%(age%)", "twice(function(n) return age(clock, n) end)")), "a.run()", "a.run(one)", { "saved" },
+	{ change = 'return { modules = { clocks = "clocks" }, handed = { clock = { type = "clocks.Clock" } }, steps = { { find = "os.time()", write = "clock.now()" }, { find = "twice(age)", write = "twice(function(n) return age(clock, n) end)" } } }' })
+carries("where several have it and where nothing can be handed anything", "local clocks = require(\"clocks\")\nlocal began = os.time()\nfunction M.run(first, second)\n\t--: is(first, clocks.Clock); is(second, clocks.Clock); returns(Number)\n\treturn first.now() - second.now() + os.time()\nend\n", nil, "a.run(one, one)", nil,
+	{ "it's needed while the file is loaded, outside of any function", "both 'first' and 'second' are one there", "nothing written" }, { sources = { ["lua/wide.lua"] = "--: Wide = { other = Number }\nreturn {}\n" }, change = handed() })
+carries("one caller that has none keeps all from being changed", "function M.run(n)\n\t--: is(n, Number); returns(Number)\n\treturn os.time() + n\nend\n", nil, "a.run(1)", nil, { "nobody is found who calls 'lonely'", "nothing written" },
+	{ sources = { ["lua/other.lua"] = 'local a = require("a")\nlocal M = {}\nfunction M.lonely()\n\t--: returns(Number)\n\treturn a.run(1)\nend\nreturn M\n' } })
+carries("and a file that isn't to be changed as well", "function M.run(n)\n\t--: is(n, Number); returns(Number)\n\treturn os.time() + n\nend\n", nil, "a.run(1)", nil, { "it can't be written in lua/top.lua: the file isn't one of those that --in names", "nothing written" }, { how = { arguments = { "--write", "--in", "lua/a.lua" } } })
+carries("where it's in reach in a form that the change says", "local function age(n)\n\t--: is(n, Number); returns(Number)\n\treturn n + os.time()\nend\nfunction M.run(sys)\n\t--: is(sys, wide.Wide); returns(Number)\n\treturn age(sys.other)\nend\n",
+	"local function age(clock, n)\n\t--: is(clock, clocks.Clock); is(n, Number); returns(Number)\n\treturn n + clock.now()\nend\nfunction M.run(sys)\n\t--: is(sys, wide.Wide); returns(Number)\n\treturn age(clocks.new(sys.ticks), sys.other)\nend\n", "a.run(sys)", nil, { "saved" },
+	{ change = handed(', available = { { write = "clocks.new($sys.ticks)", where = "is($sys, wide.Wide)" } }'):gsub("modules = { ", 'modules = { wide = "wide", ') })
+carries("two things at once", "function M.run(n)\n\t--: is(n, Number); returns(Number)\n\tprint(n)\n\treturn os.time()\nend\n", "function M.run(clock, sys, n)\n\t--: is(clock, clocks.Clock); is(sys, wide.Wide); is(n, Number); returns(Number)\n\tprint(n + sys.other)\n\treturn clock.now()\nend\n", "a.run(1)", "a.run(one, sys, 1)", { "saved" },
+	{ change = 'return { modules = { clocks = "clocks", wide = "wide" }, handed = { clock = { type = "clocks.Clock" }, sys = { type = "wide.Wide" } }, steps = { { find = "os.time()", write = "clock.now()" }, { find = "print($x)", write = "print($x + sys.other)" } } }' })
+carries("what isn't needed any more, but can't go", [[
+local function age(sys)
+	--: is(sys, wide.Wide); returns(Number)
+	return sys.ticks()
+end
+local function pick(sys)
+	--: is(sys, wide.Wide); returns(wide.Wide)
+	return sys
+end
+function M.run(
+	sys, -- the computer
+	other
+)
+	--: is(sys, wide.Wide); is(other, wide.Wide); returns(Number)
+	return sys.ticks() + age(pick(other))
+end
+]], [[
+local function age(clock, sys)
+	--: is(clock, clocks.Clock); is(sys, wide.Wide); returns(Number)
+	return clock.now()
+end
+local function pick(sys)
+	--: is(sys, wide.Wide); returns(wide.Wide)
+	return sys
+end
+function M.run(
+	clock,
+	sys, -- the computer
+	other
+)
+	--: is(clock, clocks.Clock); is(sys, wide.Wide); is(other, wide.Wide); returns(Number)
+	return clock.now() + age(clock, pick(other))
+end
+]], "a.run(sys, sys)", "a.run(one, sys, sys)", { "'sys' of 'age' isn't needed any more, but can't go: something runs where it's handed over", "'sys' of 'run' isn't needed any more, but can't go: a comment beside it would be gone", "not finished" })
+expect("nothing goes from a function without a known caller", { ["lua/clocks.lua"] = CLOCKS, ["lua/a.lua"] = 'local clocks = require("clocks")\nlocal M = {}\nfunction M.run(read_time, clock)\n\t--: is(read_time, Function({}, { Number })); is(clock, clocks.Clock); returns(Number)\n\treturn read_time()\nend\nreturn M\n' },
+	'return { modules = { clocks = "clocks" }, handed = { clock = { type = "clocks.Clock" } }, steps = { { find = "read_time()", write = "clock.now()" } } }',
+	{ ["lua/a.lua"] = 'local clocks = require("clocks")\nlocal M = {}\nfunction M.run(read_time, clock)\n\t--: is(read_time, Function({}, { Number })); is(clock, clocks.Clock); returns(Number)\n\treturn clock.now()\nend\nreturn M\n' },
+	{ "'read_time' of 'run' isn't needed any more, but can't go: nobody is found who calls 'run'", "not finished" })
+do
+	local run = "local M = {}\nfunction M.run(n)\n\t--: is(n, Number); returns(Number)\n\treturn os.time() + n\nend\nreturn M\n"
+	local top = 'local clocks = require("clocks")\nlocal one = require("parts.a")\nlocal M = {}\nfunction M.main(clock)\n\t--: is(clock, clocks.Clock); returns(Number)\n\treturn one.run(1)\nend\nreturn M\n'
+	local after = { ["lua/parts/a.lua"] = 'local clocks = require("clocks")\n' .. run:gsub("run%(n", "run(clock, n"):gsub("is%(n", "is(clock, clocks.Clock); is(n"):gsub("os%.time", "clock.now"), ["lua/top.lua"] = (top:gsub("run%(1", "run(clock, 1")) }
+	expect("a module that is started by its name", { ["lua/clocks.lua"] = CLOCKS, ["lua/parts/a.lua"] = run, ["lua/top.lua"] = top, ["bin/start"] = "exec lua start=parts.a\n" }, handed(), after, { "perhaps 'run', which takes 'clock' now: a text names its module", "bin/start:1", "not finished" })
+	expect("modules that would require each other", { ["lua/clocks.lua"] = 'local one = require("parts.a")\n' .. CLOCKS, ["lua/parts/a.lua"] = run, ["lua/top.lua"] = top }, handed(), {}, { "these files require each other", "nothing written" })
+	expect("all files are saved or none", { ["lua/clocks.lua"] = CLOCKS, ["lua/parts/a.lua"] = run, ["lua/top.lua"] = top }, handed(), {}, { "no space" }, { arguments = { "--write" }, fails_at = "lua/top.lua" })
+end
+expect("what an interface promises stays as it is", { ["lua/clocks.lua"] = CLOCKS, ["lua/shapes.lua"] = "--: Shape = { age = Function({ Number }, { Number }) }\nreturn {}\n",
+	["lua/a.lua"] = 'local shapes = require("shapes")\nlocal young = {} --: is(young, shapes.Shape)\nfunction young.age(n) return os.time() + n end\nreturn young\n' }, handed(), {},
+	{ "'age' needs 'clock', but it is what lua/shapes.lua Shape.age promises, which others can have as well", "nothing written" })
 outside.print(("change: %d tests, %d failures"):format(tests, failures))
 return failures == 0
