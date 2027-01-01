@@ -307,6 +307,22 @@ function T.a_file_is_stored_before_it_has_its_name()
 	support.remove(dir .. "/a", dir)
 end
 
+-- Whoever copies or compares a folder would take the names that are missing for removed ones.
+function T.a_listing_that_breaks_off_is_an_error()
+	local c, count = support.libc, 0
+	local own = support.directory()
+	own.write("a", "") own.write("b", "")
+	local failing = require("linux.files")(setmetatable({ readdir = function(directory)
+		count = count + 1
+		if count > 3 then return nil, c.EIO end
+		return c.readdir(directory)
+	end }, { __index = c }), support.memory)
+	local entries, why = failing.list_directory(own.path)
+	eq(entries, nil) eq(why, "cannot list " .. own.path .. ": " .. c.strerror(c.EIO))
+	eq(#assert(files.list_directory(own.path)), 2)
+	own.remove()
+end
+
 -- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
 function T.things_are_handed_out_without_a_window()
 	local said = {}

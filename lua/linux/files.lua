@@ -274,7 +274,7 @@ return function(c, memory)
 		if not dir then return nil, message("cannot list", p, reason) end
 		local out = {}
 		--: is(out, List(Entry))
-		local e = c.readdir(dir)
+		local e, read_error = c.readdir(dir)
 		while e do
 			local name, type_ = e:get_d_name(0), e:get_d_type(0)
 			if name ~= "." and name ~= ".." then
@@ -291,9 +291,11 @@ return function(c, memory)
 				end
 				out[#out + 1] = { name = name, file_type = kind }
 			end
-			e = c.readdir(dir)
+			e, read_error = c.readdir(dir)
 		end
 		c.closedir(dir)
+		-- At the end, readdir(3) gives no error number.
+		if read_error then return nil, message("cannot list", p, read_error) end
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
