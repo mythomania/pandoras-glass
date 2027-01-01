@@ -9,6 +9,7 @@
 --     nodes of `kind` that are themselves below a node of the kind `parent`; parent is "" for the node of a whole
 --     file, and child is "" where a field has no node. Sorted by parent, kind, the order of the fields in
 --     syntax.children, then the most frequent first, then by child.
+local conditions = require("annotated_lua.form.conditions")
 local rules = require("annotated_lua.form.rules")
 local children = require("annotated_lua.syntax").children
 
@@ -53,6 +54,7 @@ function M.start(set, has_kinds)
 			return
 		end
 		file = path
+		conditions.set_source(source, chunk)
 		local first = #places + 1
 		local top = 1
 		stack[1] = chunk

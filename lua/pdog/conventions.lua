@@ -126,6 +126,7 @@ return {
 	-- Whose types lua/annotated_lua/all.lua checks: all files in these directories, except those that can't be, each with the reason; and these files, in the folders below.
 	typed_places = { "lua/", "lua/annotated_lua/javascript/tests/page/",
 		"lua/annotated_lua/assigned.lua",
+		"lua/annotated_lua/form/saving.lua",
 		"lua/annotated_lua/javascript/paths.lua",
 		"lua/annotated_lua/javascript/provided.lua",
 		"lua/annotated_lua/javascript/refusals.lua",

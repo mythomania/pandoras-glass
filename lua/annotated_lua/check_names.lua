@@ -29,6 +29,8 @@ end
 local all = declared.start()
 local is_readable = true
 local failures = 0
+-- For change.lua, which has another use for what this finds than printing it
+local taken = outside.take_result and {}
 for _, path in ipairs(files) do
 	local source = outside.read(path)
 	local chunk, problem = syntax.parse(source)
@@ -46,9 +48,13 @@ for _, path in ipairs(files) do
 	for _, found in ipairs(errors) do
 		failures = failures + 1
 		found.file = path
-		outside.print_error(show_all({ found }, function()
-			return source
-		end))
+		if taken then
+			taken[#taken + 1] = found
+		else
+			outside.print_error(show_all({ found }, function()
+				return source
+			end))
+		end
 	end
 end
 if is_readable then
@@ -60,6 +66,9 @@ if is_readable then
 		end
 		missing = all.missing()
 	end
+	if taken then
+		return outside.take_result(taken, all.finish())
+	end
 	local errors, lists = conventions.check(repository.conventions, all.finish(), outside.read)
 	if shortened then
 		outside.print((assert(lists[shortened], "no convention has this list"):gsub("\n$", "")))
@@ -69,6 +78,9 @@ if is_readable then
 		failures = failures + 1
 		outside.print_error(source_file.show(found, outside.read))
 	end
+end
+if taken then
+	return outside.take_result(taken, {})
 end
 outside.print(("names: %d files, %d errors"):format(#files, failures))
 return failures == 0 and #files > 0

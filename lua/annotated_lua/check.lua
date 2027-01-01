@@ -149,6 +149,10 @@ for _, one in ipairs(check.errors()) do
 		errors[#errors + 1] = one
 	end
 end
+-- change.lua runs this and has another use for what it finds than printing it.
+if outside.take_result then
+	return outside.take_result(errors, { ["function"] = check.undeclared_functions() })
+end
 -- What an entry of a list is about is only known if that file was checked and has no error.
 local is_all_known = is_all and #errors == 0
 if shortened and not is_all_known then

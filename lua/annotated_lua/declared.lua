@@ -2,6 +2,7 @@
 --
 -- declared.start() -> all
 --   all.add(file, chunk, result, is_ours): takes one file. result: of names.lua. Not is_ours: its types only count as what others extend
+--   all.extensions() -> { file, name, parent_file, parent_name }[]: what the added files say about which type extends which
 --   all.missing() -> the files with types that others extend and that weren't added, sorted
 --   all.finish() -> { type = declaration[], member = declaration[], linked }, in the order in which the files were added
 --     linked: { lower, upper }[]: pairs of members that are the same because of `extends`, so they need the same name
@@ -127,6 +128,8 @@ function M.start()
 		table.sort(files)
 		return files
 	end
+
+	function all.extensions() return parents end
 
 	local function group(list, is_same)
 		local by_name = {}
