@@ -1,23 +1,12 @@
--- XKB keymaps: the text format v1 reader (wl_keyboard.keymap), the keymap
--- model it produces and key lookup, following libxkbcommon
--- (src/xkbcomp/*.c, src/state.c).
+-- Reads XKB keymaps in the text format v1, as in wl_keyboard.keymap, and finds the keysyms of keys. Follows libxkbcommon (src/xkbcomp and
+-- src/state.c). The names in parentheses are its functions.
 --
---   xkb.parse(text) -> keymap or nil, err
---   keymap:lookup(keycode, mods, group) -> syms, level, layout: mods and
---     group effective (see effective and wrap_group)
---   keymap:effective(depressed, latched, locked) -> mods
---   keymap:wrap_group(group) -> group
---   keymap:vmod_mask(name) -> real modifiers of the virtual modifier, or nil
+-- Bit i of a modifier mask is the modifier with index i, as in libxkbcommon. The masks of wl_keyboard.modifiers can contain bits of virtual
+-- modifiers, depending on the version of libxkbcommon that the compositor uses. Keymap:compute_effective_modifiers replaces these by their
+-- mappings, except for canonical bits: the real modifiers and all bits that virtual modifiers are mapped to. A virtual modifier can be
+-- mapped to its own bit, such as Hyper=0x4000 in xkeyboard-config.
 --
--- The model is a Keymap, see "Model" below.
---
--- Modifier masks are libxkbcommon's: bit i is modifier index i. A state's
--- masks (wl_keyboard.modifiers) keep the canonical bits - the real
--- modifiers and the bits virtual modifiers are mapped to, which in text
--- format v1 are real modifiers or, for a virtual modifier given a mapping
--- outside them (xkeyboard-config's Hyper=0x4000), its own bit - and other
--- virtual modifier bits are replaced by their mappings
--- (resolve_to_canonical_mods), so masks from any libxkbcommon version work.
+-- A layout is what keymaps call a group.
 local bit = require("bit")
 local keysyms = require("input.keysyms")
 local utf8 = require("unicode.utf8")
@@ -29,42 +18,39 @@ local M = {}
 local REAL_MODIFIER_NAMES = { "Shift", "Lock", "Control", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5" }
 local ALL_REAL_MODIFIERS = 0xff
 local LOCK_MASK = 2
--- XKB_MAX_GROUPS of libxkbcommon.
+-- XKB_MAX_GROUPS in libxkbcommon.
 local MAX_LAYOUTS = 32
 
--- Why the keymap being parsed can't be used, once it is known. parse tells by
--- it a bad keymap from a mistake in here.
-local parse_error_message = nil
---: is(parse_error_message, Optional(String))
+-- Set when the keymap that is being parsed is invalid. Distinguishes this from errors in this module.
+local parse_error_message = nil --: is(parse_error_message, Optional(String))
 local function fail_parsing(error_message)
+	--: is(error_message, String)
 	parse_error_message = error_message
 	error(error_message, 0)
 end
 
--- Model ------------------------------------------------------------------
-
--- real: whether it is one of the eight real modifiers. A modifier's index is
--- its place in the list - 1.
+-- The index of a modifier is its position in the list - 1.
 --: Modifier = { name = String, mapping_mask = Number, is_real = Boolean }
--- mods: the modifiers it is for, as written; mask: resolved to real ones, by
--- derive; level: from 0; preserve: those not consumed, resolved too.
+-- declared_mask: As in the keymap, with virtual modifiers.
+-- resolved_mask: With real modifiers instead. compute_derived_fields sets it, and resolves preserved_mask, too.
+-- preserved_mask: The modifiers that aren't consumed.
 --: KeyTypeEntry = { declared_mask = Number, resolved_mask = Number, level_index = Number, preserved_mask = Number }
 --: KeyType = { declared_mask = Number, resolved_mask = Number, level_count = Number, entries = List(KeyTypeEntry) }
--- levels: the keysyms of each up to the last that has any; its type may have
--- more.
+-- keysyms_by_level: Up to the last level that has keysyms. The key type can have more levels.
 --: KeyLayout = { key_type = KeyType, keysyms_by_level = List(List(Number)), has_explicit_actions = Boolean }
--- range: "wrap", "clamp" or "redirect" to group redirect (from 0), for a group
--- the key doesn't have; modmap: real modifiers.
---: KeymapKey = { keycode = Number, layouts = List(KeyLayout), out_of_range_policy = String, redirect_layout_index = Number, can_repeat = Boolean, has_explicit_repeat = Boolean, modifier_map_mask = Number, virtual_modifier_mask = Number, has_explicit_virtual_modifiers = Boolean }
+-- out_of_range_policy: What happens if the effective layout is one that the key doesn't have: "wrap", "clamp" or "redirect", which uses
+-- redirect_layout_index.
+-- modifier_map_mask: The real modifiers that modifier_map gives the key.
+--: KeymapKey = {
+--:   keycode = Number, layouts = List(KeyLayout), out_of_range_policy = String, redirect_layout_index = Number, can_repeat = Boolean,
+--:   has_explicit_repeat = Boolean, modifier_map_mask = Number, virtual_modifier_mask = Number, has_explicit_virtual_modifiers = Boolean,
+--: }
 
--- keys: by keycode. sorted: those with a definition of their own, by keycode.
--- canonical: the modifier bits a state keeps as they are.
+-- defined_keys: The keys that a symbols section defines, sorted by keycode. keys_by_keycode also contains keys that only modifier_map names.
 local Keymap = {}
 Keymap.__index = Keymap
 
--- Lexer ----------------------------------------------------------------
-
--- By how they are written in lower case.
+-- Token types by lowercase keyword.
 local KEYWORDS = {}
 for _, keyword in ipairs({ "xkb_keymap", "xkb_keycodes", "xkb_types", "xkb_symbols", "xkb_compatibility", "xkb_geometry",
 	"xkb_semantics", "xkb_layout", "include", "override", "augment", "replace", "alternate", "virtual_modifiers",
@@ -110,13 +96,14 @@ local function decode_string_literal(literal)
 	return table.concat(parts)
 end
 
--- kinds: of each token: a punctuation character, a keyword, "str", "kname",
--- "int", "digit", "float" or "ident".
+-- token_types: For each token, a punctuation character, a keyword, "str", "kname" (<name>), "int", "digit", "float" or "ident".
 --: KeymapTokens = { token_types = List(String), texts = List(String) }
 
--- The tokens of text, or nil and why it has none.
+-- Returns the tokens, or nil and an error message.
 local function tokenize(text)
 	--: is(text, String)
+	--: returns(KeymapTokens)
+	--: returns(nil, String)
 	local token_types, texts, token_count = {}, {}, 0
 	local position, byte_count = 1, #text
 	local find, sub, byte = string.find, string.sub, string.byte
@@ -169,36 +156,41 @@ local function tokenize(text)
 	end
 end
 
--- Parser ---------------------------------------------------------------
-
--- What a key does or types at one level. acts: whether it has an action
--- other than NoAction.
+-- has_action: Whether it has an action other than NoAction.
 --: LevelContent = { keysyms = List(Number), has_action = Boolean }
--- field: the one it is for when none is named, "symbols" or "actions".
+-- default_target_field: The field that a list without a name sets: "symbols" or "actions".
 --: LevelList = { default_target_field = String, levels = List(LevelContent) }
 --: FunctionCall = { function_name = String, arguments = List(KeymapExpression) }
 --: OperandPair = { left_operand = KeymapExpression, right_operand = KeymapExpression }
--- One of them; word: an identifier; refers: whether it is a name with an
--- element or an index; positive: +x; negative: -x; negated: !x; inverted: ~x.
--- None for what nothing takes.
---: KeymapExpression = { number = Optional(Number), boolean_value = Optional(Boolean), string_value = Optional(String), identifier_name = Optional(String), is_reference = Optional(Boolean), call = Optional(FunctionCall), sum = Optional(OperandPair), difference = Optional(OperandPair), positive = Optional(KeymapExpression), negative = Optional(KeymapExpression), negated = Optional(KeymapExpression), inverted = Optional(KeymapExpression), levels = Optional(LevelList) }
--- elem.field[index] = value; field and elem in lower case.
+-- Has one of the fields, or none if it's an expression that no declaration can use.
+-- is_reference: A name with an element or an index.
+-- positive: +x. negative: -x. negated: !x. inverted: ~x.
+--: KeymapExpression = {
+--:   number = Optional(Number), boolean_value = Optional(Boolean), string_value = Optional(String), identifier_name = Optional(String),
+--:   is_reference = Optional(Boolean), call = Optional(FunctionCall), sum = Optional(OperandPair), difference = Optional(OperandPair),
+--:   positive = Optional(KeymapExpression), negative = Optional(KeymapExpression), negated = Optional(KeymapExpression),
+--:   inverted = Optional(KeymapExpression), levels = Optional(LevelList),
+--: }
+-- element.field[index] = value. target_element and target_field are lowercase.
 --: Assignment = { target_field = String, target_element = Optional(String), target_index_expression = Optional(KeymapExpression), value_expression = KeymapExpression }
 --: VirtualModifierDeclaration = { name = String, mapping_expression = Optional(KeymapExpression) }
 --: InterpretDeclaration = { keysym = Number, match_expression = Optional(KeymapExpression), assignments = List(Assignment) }
 --: NamedBlock = { name = String, assignments = List(Assignment) }
--- Of a real modifier: names of keys, or keysyms.
+-- A key, by name or by keysym. keysym: 0 if there is a key_name.
 --: ModifierMapItem = { key_name = Optional(String), keysym = Number }
 --: ModifierMapDeclaration = { modifier_name = String, items = List(ModifierMapItem) }
 --: KeycodeDeclaration = { key_name = String, keycode_expression = KeymapExpression }
 --: KeyAliasDeclaration = { alias = String, key_name = String }
--- One of them, or none for a declaration without effect.
---: KeymapDeclaration = { virtual_modifiers = Optional(List(VirtualModifierDeclaration)), interpret = Optional(InterpretDeclaration), key_type = Optional(NamedBlock), key = Optional(NamedBlock), modifier_map = Optional(ModifierMapDeclaration), keycode = Optional(KeycodeDeclaration), key_alias = Optional(KeyAliasDeclaration), assignment = Optional(Assignment) }
+-- Has one of the fields, or none if the declaration has no effect here.
+--: KeymapDeclaration = {
+--:   virtual_modifiers = Optional(List(VirtualModifierDeclaration)), interpret = Optional(InterpretDeclaration), key_type = Optional(NamedBlock),
+--:   key = Optional(NamedBlock), modifier_map = Optional(ModifierMapDeclaration), keycode = Optional(KeycodeDeclaration),
+--:   key_alias = Optional(KeyAliasDeclaration), assignment = Optional(Assignment),
+--: }
 
 local Parser = {}
 Parser.__index = Parser
 
--- The kinds of the next token and of the one after it.
 function Parser:peek_token_type() return self.token_types[self.position] or "eof" end
 function Parser:peek_second_token_type() return self.token_types[self.position + 1] or "eof" end
 function Parser:get_token_text() return self.texts[self.position] or "eof" end
@@ -219,13 +211,13 @@ function Parser:accept_token(token_type)
 	self.position = self.position + 1
 	return true
 end
--- The text of the token.
+-- Returns the text of the token.
 function Parser:expect_token(token_type)
 	if not self:is_at(token_type) then self:fail_at_token("expected " .. token_type) end
 	return self:take_token_text()
 end
 
--- FieldSpec: an identifier or one of the keywords that name elements.
+-- Keywords that can also be names (FieldSpec in the grammar).
 local ELEMENT_KEYWORDS = { action = true, interpret = true, type = true, key = true, group = true, modifier_map = true,
 	indicator = true, shape = true, row = true, section = true, text = true, default = true }
 
@@ -235,7 +227,7 @@ function Parser:parse_field_name()
 	return self:take_token_text()
 end
 
--- The element, or nil, the field and the index, or nil.
+-- Returns the element, the field and the index of element.field[index]. The element and the index are optional.
 function Parser:parse_reference()
 	--: returns(Optional(String), String, Optional(KeymapExpression))
 	local element_name, field_name, index_expression = nil, self:parse_field_name(), nil
@@ -325,7 +317,7 @@ function Parser:parse_expression()
 	return expression
 end
 
--- A keysym literal (KeySymLit or STRING), or nil when the next token is not one.
+-- Returns nil if the next token isn't a keysym (KeySymLit or STRING in the grammar). 0: NoSymbol, also for names that aren't known.
 function Parser:parse_keysym()
 	local token_type = self:peek_token_type()
 	if token_type ~= "section" and token_type ~= "digit" and token_type ~= "int" and token_type ~= "str" and (token_type ~= "ident" or self:peek_second_token_type() == "(") then
@@ -359,8 +351,7 @@ function Parser:parse_keysym()
 	return keysyms.keysym_from_code_point(code_point) or 0
 end
 
--- Adds a keysym, a string or an action to level. Returns whether it was an
--- action.
+-- Adds a keysym or an action to the level. Returns whether it was an action.
 function Parser:parse_level_part(level)
 	--: is(level, LevelContent)
 	--: returns(Boolean)
@@ -374,8 +365,7 @@ function Parser:parse_level_part(level)
 	return true
 end
 
--- [ level, level... ] where a level is a keysym, a string, { keysyms },
--- an action, { actions } or {}.
+-- [ level, level... ], where a level is a keysym, a string, { keysyms }, an action, { actions } or {}.
 function Parser:parse_level_list()
 	--: returns(LevelList)
 	self:expect_token("[")
@@ -398,7 +388,7 @@ function Parser:parse_level_list()
 	return { default_target_field = has_actions and "actions" or "symbols", levels = levels }
 end
 
--- Skips a balanced { ... } ;
+-- Skips { ... }; including nested blocks.
 function Parser:skip_block()
 	local depth = 0
 	repeat
@@ -410,7 +400,7 @@ function Parser:skip_block()
 	self:accept_token(";")
 end
 
--- Skips name = value ;
+-- Skips name = value;
 function Parser:skip_assignment()
 	self:parse_expression()
 	self:expect_token("=")
@@ -422,7 +412,6 @@ local MERGE_MODES = { include = true, augment = true, override = true, replace =
 local IGNORED_DECLARATIONS = { shape = true, section = true, text = true, outline = true, solid = true, logo = true,
 	overlay = true, row = true, keys = true }
 
--- One declaration of a section.
 function Parser:parse_declaration()
 	--: returns(KeymapDeclaration)
 	if MERGE_MODES[self:peek_token_type()] then
@@ -510,7 +499,6 @@ function Parser:parse_declaration()
 	return { assignment = self:parse_assignment() }
 end
 
--- What a Var says.
 function Parser:parse_assignment_target(default_value)
 	--: is(default_value, Optional(KeymapExpression))
 	--: returns(Assignment)
@@ -518,7 +506,7 @@ function Parser:parse_assignment_target(default_value)
 	return { target_element = element_name and element_name:lower(), target_field = field_name:lower(), target_index_expression = index_expression, value_expression = default_value or { boolean_value = true } }
 end
 
--- Lhs = Expr ; | Ident ; | ! Ident ;
+-- name = value; or name; or !name;
 function Parser:parse_assignment()
 	if self:accept_token("!") then
 		local assignment = self:parse_assignment_target({ boolean_value = false })
@@ -559,7 +547,7 @@ local SECTION_KEYWORDS = { xkb_keycodes = true, xkb_types = true, xkb_compatibil
 local SECTION_FLAGS = { partial = true, default = true, hidden = true, alphanumeric_keys = true, modifier_keys = true,
 	keypad_keys = true, function_keys = true, alternate_group = true }
 
--- The declarations of each section.
+-- Returns the declarations by the keyword of their section.
 function Parser:parse_sections()
 	while SECTION_FLAGS[self:peek_token_type()] do self.position = self.position + 1 end
 	local token_type = self:take_token_type()
@@ -589,9 +577,6 @@ function Parser:parse_sections()
 	return declarations_by_section
 end
 
--- Expression evaluation ------------------------------------------------
-
--- The modifier index (0-based) named name, or nil.
 local function find_modifier_index(modifiers, name)
 	--: is(modifiers, List(Modifier))
 	--: is(name, String)
@@ -646,15 +631,13 @@ local function evaluate_boolean(expression)
 	fail_parsing("expected a boolean")
 end
 
--- A 1-based index written as N or <prefix>N (Group2, Level3).
+-- Returns a number that is written as N or with a prefix, such as Group2 or Level3. The first one is 1.
 local function evaluate_index(expression, prefix)
 	--: is(expression, KeymapExpression)
 	--: returns(Number)
 	local digits = expression.identifier_name and expression.identifier_name:lower():match("^" .. prefix .. "(%d+)$")
 	return digits and tonumber(digits) or evaluate_integer(expression)
 end
-
--- Sections -------------------------------------------------------------
 
 local function create_real_modifiers()
 	local modifiers = {}
@@ -682,7 +665,6 @@ local function declare_virtual_modifiers(modifiers, declarations)
 	end
 end
 
--- Keycodes by name.
 local function map_keycodes_by_key_name(declarations)
 	--: is(declarations, List(KeymapDeclaration))
 	--: returns(Map(String, Number))
@@ -697,8 +679,7 @@ local function map_keycodes_by_key_name(declarations)
 	return keycodes_by_key_name
 end
 
--- What the map and preserve fields of a type say, in the order that they
--- mention modifiers in, and the number of levels.
+-- Returns the entries of a key type in the order in which its map and preserve fields first name their modifiers, and the number of levels.
 local function read_type_entries(assignments, declared_mask, modifiers)
 	--: is(assignments, List(Assignment))
 	--: returns(List(KeyTypeEntry), Number)
@@ -727,7 +708,7 @@ local function read_type_entries(assignments, declared_mask, modifiers)
 	return entries, level_count
 end
 
--- default: the type of a group whose own isn't there.
+-- default_key_type: For layouts whose key type isn't defined.
 --: KeyTypes = { key_types = List(KeyType), key_types_by_name = Map(String, KeyType), default_key_type = KeyType }
 
 local function read_key_types(modifiers, declarations)
@@ -764,12 +745,17 @@ local function read_key_types(modifiers, declarations)
 	return { key_types = key_types, key_types_by_name = key_types_by_name, default_key_type = default_key_type }
 end
 
--- What a keysym does to the key that gives it. sym: 0 for any; match: how
--- mods and the key's modifiers have to match, one of MATCH_ORDER; vmod: the
--- index of the virtual modifier it gives the key.
---: Interpretation = { keysym = Number, match_operation = String, modifier_mask = Number, virtual_modifier_index = Optional(Number), can_repeat = Boolean, is_level_one_only = Boolean }
+-- What a key gets because it has a keysym.
+-- keysym: 0 means any.
+-- match_operation: How modifier_mask is compared with the modifiers of the key: one of MATCH_OPERATIONS.
+-- virtual_modifier_index: The modifier that the key gets.
+-- is_level_one_only: Keysyms at other levels are matched as if the key had no modifiers, and don't give it a virtual modifier.
+--: Interpretation = {
+--:   keysym = Number, match_operation = String, modifier_mask = Number, virtual_modifier_index = Optional(Number), can_repeat = Boolean,
+--:   is_level_one_only = Boolean,
+--: }
 
--- Most specific first.
+-- The most specific first.
 local MATCH_OPERATIONS = { "exactly", "allof", "noneof", "anyof", "anyofornone" }
 
 local function read_match_condition(expression, modifiers)
@@ -810,8 +796,8 @@ local function apply_interpretation_assignment(interpretation, assignment, modif
 	end
 end
 
--- The interpretations, the most specific first: those of a keysym before
--- those of any keysym, each in the order of MATCH_ORDER, then in file order.
+-- Returns the most specific interpretations first: the ones for a certain keysym before the ones for any keysym, each in the order of
+-- MATCH_OPERATIONS, and then as in the keymap.
 local function read_interpretations(modifiers, declarations)
 	--: is(declarations, List(KeymapDeclaration))
 	--: is(modifiers, List(Modifier))
@@ -849,16 +835,19 @@ local function read_interpretations(modifiers, declarations)
 	return sorted_interpretations
 end
 
--- A group and a key as symbols sections define them.
+-- Layouts and keys as in the symbols section, before key types and interpretations are applied.
 --: LayoutDefinition = { key_type_name = Optional(String), keysym_levels = Optional(List(LevelContent)), action_levels = Optional(List(LevelContent)) }
---: KeyDefinition = { layouts = List(LayoutDefinition), default_key_type_name = Optional(String), virtual_modifier_mask = Optional(Number), can_repeat = Optional(Boolean), out_of_range_policy = String, redirect_layout_index = Number }
+--: KeyDefinition = {
+--:   layouts = List(LayoutDefinition), default_key_type_name = Optional(String), virtual_modifier_mask = Optional(Number),
+--:   can_repeat = Optional(Boolean), out_of_range_policy = String, redirect_layout_index = Number,
+--: }
 
 local function apply_key_assignment(key_definition, assignment, modifiers)
 	--: is(key_definition, KeyDefinition)
 	--: is(assignment, Assignment)
 	--: returns()
 	local field_name, value_expression = assignment.target_field, assignment.value_expression
-	-- The group that v names, or the first without this kind of thing.
+	-- Without an index, returns the first layout for which is_defined returns false.
 	local function get_layout_definition(is_defined)
 		--: is(is_defined, Function({ LayoutDefinition }, { Boolean }))
 		--: returns(LayoutDefinition)
@@ -891,7 +880,7 @@ local function apply_key_assignment(key_definition, assignment, modifiers)
 		key_definition.virtual_modifier_mask = evaluate_modifier_mask(value_expression, modifiers)
 	elseif field_name == "repeat" or field_name == "repeats" or field_name == "repeating" then
 		if value_expression.identifier_name then
-			key_definition.can_repeat = BOOLEANS[value_expression.identifier_name:lower()] -- "default" isn't there
+			key_definition.can_repeat = BOOLEANS[value_expression.identifier_name:lower()] -- nil for "default"
 		else
 			key_definition.can_repeat = value_expression.boolean_value or false
 		end
@@ -914,7 +903,7 @@ local function copy_key_definition(key_definition)
 		out_of_range_policy = key_definition.out_of_range_policy, redirect_layout_index = key_definition.redirect_layout_index }
 end
 
--- Number of levels of a group, without trailing empty ones.
+-- Doesn't count empty levels at the end.
 local function count_used_levels(layout_definition)
 	--: is(layout_definition, LayoutDefinition)
 	--: returns(Number)
@@ -928,11 +917,9 @@ local function count_used_levels(layout_definition)
 	return level_count
 end
 
--- The type a group with these levels gets when none is given
--- (FindAutomaticType), or nil.
+-- Returns the key type of a layout that doesn't name one (FindAutomaticType), or nil if it has too many levels.
 local function find_automatic_type_name(keysyms_by_level)
 	--: is(keysyms_by_level, List(List(Number)))
-	-- First keysym of a level, or NoSymbol.
 	local function get_first_keysym(level_number) return keysyms_by_level[level_number] and keysyms_by_level[level_number][1] or 0 end
 	if #keysyms_by_level <= 1 then return "ONE_LEVEL" end
 	local is_alphabetic = keysyms.is_lowercase(get_first_keysym(1)) and keysyms.is_uppercase_or_titlecase(get_first_keysym(2))
@@ -966,8 +953,7 @@ end
 local function create_key(keycode, key_definition, key_types)
 	--: is(key_definition, KeyDefinition)
 	--: returns(KeymapKey)
-	-- Up to the last group that has something, those without anything are
-	-- like the first.
+	-- Empty layouts at the end are left out. Other empty ones are the same as the first layout.
 	local layout_count = 0
 	for layout_number, layout_definition in ipairs(key_definition.layouts) do
 		if count_used_levels(layout_definition) > 0 or key_definition.default_key_type_name or layout_definition.key_type_name then layout_count = layout_number end
@@ -983,7 +969,7 @@ local function create_key(keycode, key_definition, key_types)
 		modifier_map_mask = 0, virtual_modifier_mask = key_definition.virtual_modifier_mask or 0, has_explicit_virtual_modifiers = key_definition.virtual_modifier_mask ~= nil }
 end
 
--- The keys by keycode, and those with a definition in order of keycodes.
+-- Returns keys_by_keycode and defined_keys of the keymap.
 local function read_keys(modifiers, keycodes_by_key_name, key_types, declarations)
 	--: is(keycodes_by_key_name, Map(String, Number))
 	--: is(declarations, List(KeymapDeclaration))
@@ -1019,7 +1005,6 @@ local function read_keys(modifiers, keycodes_by_key_name, key_types, declaration
 	return keys_by_keycode, defined_keys
 end
 
--- Gives keys the real modifiers that modifier_map says.
 local function apply_modifier_maps(keymap, keycodes_by_key_name, declarations)
 	--: is(keymap, Keymap)
 	--: is(keycodes_by_key_name, Map(String, Number))
@@ -1049,9 +1034,10 @@ local function apply_modifier_maps(keymap, keycodes_by_key_name, declarations)
 	end
 end
 
--- The first key with sym, searching level by level of group by group
--- (FindKeyForSymbol), or nil.
+-- Searches all keys at the first level of the first layout, then at the next level, and then in the next layout (FindKeyForSymbol).
 function Keymap:find_keycode_by_keysym(keysym)
+	--: is(keysym, Number)
+	--: returns(Optional(Number))
 	local layout_number = 1
 	while true do
 		local has_layout, level_number = false, 1
@@ -1076,8 +1062,6 @@ function Keymap:find_keycode_by_keysym(keysym)
 	end
 end
 
--- Derived fields ---------------------------------------------------------
-
 local function does_interpretation_match(interpretation, real_modifier_mask)
 	--: is(interpretation, Interpretation)
 	--: returns(Boolean)
@@ -1088,9 +1072,7 @@ local function does_interpretation_match(interpretation, real_modifier_mask)
 	return interpretation.modifier_mask == real_modifier_mask
 end
 
--- The interpretation of a keysym at a level of a key with these modifiers,
--- or nil. found: those of the level's keysyms before it; one of any keysym
--- applies once.
+-- previous_interpretations: Of the keysyms before it at the same level. An interpretation for any keysym only applies to the first of them.
 local function find_interpretation(interpretations, keysym, level_number, real_modifier_mask, previous_interpretations)
 	--: is(interpretations, List(Interpretation))
 	--: is(previous_interpretations, List(Interpretation))
@@ -1108,7 +1090,7 @@ local function find_interpretation(interpretations, keysym, level_number, real_m
 	return nil
 end
 
--- What the interpretations of its keysyms make of a key (ApplyInterpsToKey).
+-- See ApplyInterpsToKey.
 local function apply_interpretations(key, interpretations)
 	--: is(key, KeymapKey)
 	--: returns()
@@ -1130,8 +1112,7 @@ local function apply_interpretations(key, interpretations)
 	if not key.has_explicit_virtual_modifiers then key.virtual_modifier_mask = virtual_modifier_mask end
 end
 
--- Interpretations, virtual modifier mappings and type masks
--- (UpdateDerivedKeymapFields).
+-- See UpdateDerivedKeymapFields.
 local function compute_derived_fields(keymap, interpretations, key_types)
 	--: is(keymap, Keymap)
 	--: is(key_types, List(KeyType))
@@ -1159,17 +1140,18 @@ local function compute_derived_fields(keymap, interpretations, key_types)
 	for _, key in ipairs(keymap.defined_keys) do keymap.layout_count = math.max(keymap.layout_count, #key.layouts) end
 end
 
--- The real (and canonical) modifiers of a mask: its real modifiers, the
--- mappings of its virtual ones, and its bits beyond the declared
--- modifiers (mod_mask_get_effective / ComputeEffectiveMask).
+-- Replaces virtual modifiers by their mappings (mod_mask_get_effective). Keeps bits that belong to no modifier of the keymap.
 function Keymap:resolve_virtual_modifiers(modifier_mask)
+	--: is(modifier_mask, Number)
+	--: returns(Number)
 	local mask = bor(band(modifier_mask, ALL_REAL_MODIFIERS), self:get_virtual_modifier_mappings(modifier_mask))
 	if #self.modifiers < 32 then mask = bor(mask, band(modifier_mask, bnot(lshift(1, #self.modifiers) - 1))) end
 	return mask
 end
 
--- The mappings of the virtual modifiers of mods.
 function Keymap:get_virtual_modifier_mappings(modifier_mask)
+	--: is(modifier_mask, Number)
+	--: returns(Number)
 	local mask = 0
 	if band(modifier_mask, bnot(ALL_REAL_MODIFIERS)) == 0 then return mask end
 	for position, modifier in ipairs(self.modifiers) do
@@ -1178,38 +1160,46 @@ function Keymap:get_virtual_modifier_mappings(modifier_mask)
 	return mask
 end
 
--- Whether mods names a virtual modifier mapped to nothing.
 function Keymap:has_unmapped_modifier(modifier_mask)
+	--: is(modifier_mask, Number)
+	--: returns(Boolean)
 	for position, modifier in ipairs(self.modifiers) do
 		if modifier.mapping_mask == 0 and band(modifier_mask, lshift(1, position - 1)) ~= 0 then return true end
 	end
 	return false
 end
 
--- A state mask in canonical form (resolve_to_canonical_mods).
+-- See resolve_to_canonical_mods.
 function Keymap:canonicalize_mask(modifier_mask)
+	--: is(modifier_mask, Number)
+	--: returns(Number)
 	return bor(band(modifier_mask, self.canonical_mask), self:get_virtual_modifier_mappings(band(modifier_mask, bnot(self.canonical_mask))))
 end
 
 function Keymap:compute_effective_modifiers(depressed_mask, latched_mask, locked_mask)
+	--: is(depressed_mask, Optional(Number)); is(latched_mask, Optional(Number)); is(locked_mask, Optional(Number))
+	--: returns(Number)
 	return bor(self:canonicalize_mask(depressed_mask or 0), self:canonicalize_mask(latched_mask or 0), self:canonicalize_mask(locked_mask or 0))
 end
 
--- The effective group of a state's group in this keymap.
 function Keymap:compute_effective_layout(layout_index)
+	--: is(layout_index, Number)
+	--: returns(Number)
 	local layout_count = self.layout_count
 	if layout_count == 0 then return 0 end
 	return layout_index % layout_count
 end
 
 function Keymap:find_virtual_modifier_mapping(modifier_name)
+	--: is(modifier_name, String)
+	--: returns(Optional(Number))
 	for _, modifier in ipairs(self.modifiers) do
 		if not modifier.is_real and modifier.name == modifier_name then return modifier.mapping_mask end
 	end
 	return nil
 end
 
--- The group a key uses for an effective group (XkbWrapGroupIntoRange); 1-based.
+-- Returns which of its layouts a key uses, from 1 (XkbWrapGroupIntoRange). The key must have at least one.
 local function get_layout_number(key, layout_index)
 	--: is(key, KeymapKey)
 	--: returns(Number)
@@ -1223,10 +1213,12 @@ local function get_layout_number(key, layout_index)
 	return layout_index % layout_count + 1
 end
 
--- The keysyms a key gives with the effective modifiers mods and the
--- effective group (xkb_state_key_get_syms, with Lock's capitalization):
--- a list (nil when none), the 0-based level and the 1-based group used.
+-- Returns the keysyms of a key (xkb_state_key_get_syms), the index of the level, from 0, and the number of the layout, from 1. The keysyms
+-- are nil if there are none, and the others if the key has no layout. Caps Lock changes the keysyms to uppercase if the key type doesn't use
+-- it itself.
 function Keymap:find_keysyms(keycode, effective_modifier_mask, effective_layout_index)
+	--: is(keycode, Number); is(effective_modifier_mask, Number); is(effective_layout_index, Number)
+	--: returns(Optional(List(Number)), Optional(Number), Optional(Number))
 	local key = self.keys_by_keycode[keycode]
 	if not key or #key.layouts == 0 then return nil end
 	local layout_number = get_layout_number(key, effective_layout_index)
@@ -1252,9 +1244,11 @@ function Keymap:find_keysyms(keycode, effective_modifier_mask, effective_layout_
 	return level_keysyms, level_index, layout_number
 end
 
--- Text format ------------------------------------------------------------
-
+-- Returns nil and an error message if the keymap is invalid.
 function M.parse_keymap(keymap_text)
+	--: is(keymap_text, String)
+	--: returns(Keymap)
+	--: returns(nil, String)
 	local tokens, error_message = tokenize(keymap_text)
 	if not tokens then return nil, error_message end
 	parse_error_message = nil
