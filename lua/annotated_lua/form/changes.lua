@@ -131,19 +131,21 @@ return function(meaning, world)
 						elseif inner.type == "Binary" and inner.op == "==" and inner.left.type == "Call" and inner.left.callee.name == "text" and inner.right.type == "String" then
 							step.words[#step.words + 1] = { inner.right.value }
 							if find.root.hole and inner.left.args[1] and inner.left.args[1].name == find.names[find.root.hole] then step.root_text = inner.right.value end
-						elseif inner.type == "Call" and inner.callee.name == "refers_to" then
+						elseif inner.type == "Call" and (inner.callee.name == "refers_to" or inner.callee.name == "uses") then
+							local is_use = inner.callee.name == "uses"
 							local any, symbols = {}, {}
 							for place = 2, #inner.args do
 								local names = names_in(inner.args[place])
 								local symbol = names and symbol_of(names)
 								if symbol and not symbol.global then
 									any[#any + 1], symbols[#symbols + 1] = symbol.names[#symbol.names], symbol
-									note(symbol, where .. ", where", one.where, inner.args[place])
+									if not is_use then note(symbol, where .. ", where", one.where, inner.args[place])
+									elseif not meaning.is_known(symbol) then add(symbol.path .. " has no '" .. table.concat(symbol.names, ".") .. "'", where, one.where, inner.args[place].from, inner.args[place].to) end
 								end
 							end
 							if #any == #inner.args - 1 then
 								step.words[#step.words + 1] = any
-								if find.root.hole and inner.args[1] and inner.args[1].name == find.names[find.root.hole] then step.root_symbols = symbols end
+								if not is_use and find.root.hole and inner.args[1] and inner.args[1].name == find.names[find.root.hole] then step.root_symbols = symbols end
 							end
 						end
 					end
@@ -213,6 +215,7 @@ return function(meaning, world)
 
 	function M.scan(change, file)
 		meaning.open(file)
+		patterns.notes_rest = true
 		local found = { places = {}, open = {}, uses = {} }
 		-- is_covered[first byte]: a step looked at this name
 		local is_covered = {}
@@ -233,9 +236,10 @@ return function(meaning, world)
 			local ways
 			local function accept(bound, after)
 				for _, one in ipairs(touched) do is_covered[start_of(one)] = true end
-				ways[#ways + 1] = { bound = copy_bound(bound, #step.find.names), last = run_list and after - 1 or nil }
+				ways[#ways + 1] = { bound = copy_bound(bound, #step.find.names), last = run_list and after - 1 or nil, has_rest = patterns.has_rest }
 				return false
 			end
+			patterns.has_rest = false
 			local function try()
 				ways, touched = {}, {}
 				if run_list then patterns.match_run(step.find, run_list, node, file.source, accept, means)
@@ -275,6 +279,10 @@ return function(meaning, world)
 					add_open(range, step, reason)
 					return true
 				end
+			end
+			if way.has_rest then
+				add_open(range, step, "a function takes `...`, which 'find' doesn't say")
+				return true
 			end
 			if step.find.root.hole then is_covered[start_of(node)] = true end
 			local place = { step = step, from = range.from, to = range.to, bound = way.bound, node = not run_list and node or nil, first = first, values = {} }

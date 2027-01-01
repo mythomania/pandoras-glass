@@ -11,7 +11,7 @@
 --
 -- What can't be told is open, and then a condition is still decided if it comes out the same either way:
 -- M.ask(key, answers, reason) -> one of `answers`, called by a fact. With more than one, M.decide tries each. Without any it stays open. key: a text, the same for the same question
--- M.decide(body) -> body(), which is true or false; or nil and the reason of the first question that it depends on
+-- M.decide(body) -> what body() gives, false for nil; or nil and the reason of the first question that it depends on
 --   Any other error of body() goes on
 local patterns = require("annotated_lua.form.patterns")
 local syntax = require("annotated_lua.syntax")
@@ -184,7 +184,7 @@ local DEEPEST = 6
 local function decide(body, depth)
 	local good, result = pcall(body)
 	if good then
-		return result and true or false
+		return result or false
 	elseif getmetatable(result) ~= Open then
 		error(result, 0)
 	elseif #result.answers == 0 or depth == DEEPEST then

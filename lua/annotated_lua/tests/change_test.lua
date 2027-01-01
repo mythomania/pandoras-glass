@@ -152,6 +152,7 @@ one("several arguments of one call", body("\treturn f(1, a, 1)"), 'find = "f($$b
 one("one place, however it fits", body("\treturn f(1, a, 1)"), 'find = "f($$before, 1, $$after)", write = "g($$before, 1, $$after)"', body("\treturn g(1, a, 1)"), { "1 places in 1 files" })
 one("only the items that the condition takes", body("\treturn #{ one = f(a), two = f(b), three = f(1) }"), 'find = "{ $$before, $name = f($x), $$after }", where = "kind($x) == Name", write = "{ $$before, $name = g($x), $$after }"', body("\treturn #{ one = g(a), two = g(b), three = f(1) }"), { "2 places in 1 files, 0 left" })
 one("items that go", body("\treturn #{ one = f(a), two = b, three = f(b) }"), 'find = "{ $$before, $name = f($x), $$after }", write = "{ $$before, $$after }"', body("\treturn #{ two = b }"))
+one("a function that takes more", "return { run = function(...) return ... end, other = function() return 1 end }\n", 'find = "function($$given) $$body end", write = "function($$given) $$body end"', nil, { "takes `...`", "1 left to look at" })
 one("a condition that fails", body("\treturn a"), 'find = "return $x", where = "value($x).a.b", write = "$x"', nil, { "step 1 fails in lua/a.lua" })
 expect("nothing is written unless asked", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "0 new errors, nothing written" }, { arguments = {} })
@@ -179,6 +180,10 @@ local calls = "local shape_list = require(\"shapes\")\nlocal area = shape_list.a
 expect("a function under any name, and its module", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = calls },
 	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
 	{ ["lua/calls.lua"] = calls:gsub("\n", "\nlocal areas = require(\"areas\")\n", 1):gsub("shape_list%.area%(circle, 1%)", "areas.of(circle)"):gsub("= area%(circle, 1%)", "= areas.of(circle)") }, { "3 other uses" })
+expect("functions that use something", { ["lua/shapes.lua"] = shapes, ["lua/calls.lua"] = "local shapes = require(\"shapes\")\nlocal area = shapes.area\nlocal M = {}\nfunction M.one(circle)\n\t--: is(circle, shapes.Circle)\n\t--: returns(Number)\n\treturn area(circle, 1)\nend\nfunction M.area(number)\n\t--: is(number, Number)\n\t--: returns(Number)\n\treturn number\nend\nfunction M.other(number)\n\t--: is(number, Number)\n\t--: returns(Number)\n\treturn M.area(number)\nend\nreturn M\n" },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "function $name($$given) $$body end", where = "uses($$body, shapes.area)" } } }', {}, { "1 places in 1 files, 0 left", "function M.one" }, { arguments = {} })
+expect("a symbol in the pattern that may be meant", { ["lua/shapes.lua"] = shapes, ["lua/pdog_tests/untyped.lua"] = "return function(given) return given.area({ size = 1 }, 1) end\n" },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "shapes.area($shape, 1)", write = "shapes.area($shape, 2)" } } }', {}, { "1 left to look at", "lua/pdog_tests/untyped.lua:1" })
 expect("a module that isn't used any more", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = "local shapes = require(\"shapes\")\nreturn { area = function(circle) return shapes.area(circle, 1) end }\n" },
 	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
 	{ ["lua/calls.lua"] = "local areas = require(\"areas\")\nreturn { area = function(circle) return areas.of(circle) end }\n" })

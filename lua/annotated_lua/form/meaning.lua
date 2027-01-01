@@ -20,6 +20,7 @@
 -- M.call_gives_one(node) -> whether a call has exactly one result, as an answer of conditions.ask
 -- M.facts: what a condition can call:
 --   refers_to($x, results.Gap.size, ...): whether $x refers to one of these. For a field, what declares it counts, wherever it is used
+--   uses($x, results.Gap.size, ...): whether something in $x or $$x refers to one of these
 --   is($x, String), is($x, results.Gap), is($x, Optional(List(results.Gap))): whether all that $x can be there is of the type
 --   wants($x, results.Side): whether $x is of that type and its place wants exactly that, nil aside: an argument, a field, a result, what it is compared with
 --   declared($x): where the field or type that $x names is declared: { path, type_name, name, text }. text: the type that is declared for a field
@@ -518,6 +519,24 @@ return function(world)
 				if not is_symbol(symbol) then error("refers_to takes what a module has, such as `results.Gap.size`", 0) end
 			end
 			return refers_to(node, symbols)
+		end,
+		uses = function(one, ...)
+			local symbols, names = { ... }, {}
+			for _, symbol in ipairs(symbols) do
+				if not is_symbol(symbol) then error("uses takes what a module has, such as `results.Gap.size`", 0) end
+				for name in pairs(M.names_of(symbol)) do names[name] = true end
+			end
+			local found = {}
+			for index = 1, one.type and 1 or one.size do
+				patterns.walk(one.type and one or one.list[one.first + index - 1], function(node)
+					local _, name = name_node(node)
+					if names[name] and (node.type == "Index" or node.type == "MethodCall" or node.type == "Item" or node.type == "Name") then found[#found + 1] = node end
+				end)
+			end
+			for _, node in ipairs(found) do
+				if refers_to(node, symbols) then return true end
+			end
+			return false
 		end,
 		is = function(node, wanted)
 			if not node then return false end

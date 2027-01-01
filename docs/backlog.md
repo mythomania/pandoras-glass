@@ -119,8 +119,8 @@ you always assume external". Lua comes first, as the checker knows its types. Wh
 **Changing every place at once.** "One refactoring tool" that finds places by what they mean: "ideally eventually this would be THE control surface for semantic refactors".
 
 - A change is data: a pattern with holes, a condition, and what to write instead. Nothing about a single change is built into the program: "hard coding is forbidden".
-- Built: patterns, conditions and the text to write (`lua/annotated_lua/form/`), and the comparison of the bytecode before and after (`form/same.lua`). Only messages use it, and no rule is in force.
-- Missing: conditions about types and uses; a pattern for statements inside any block; writing the files; renaming, moving and `Mutable` on the same base instead of a program each.
+- Built: `lua/annotated_lua/change.lua`, for Lua (docs/changing_code.md). Conditions ask about types and about what a name refers to. No rule of form is in force yet.
+- Missing: renaming locals, moving files and `Mutable` on the same base instead of a program each; steps that follow from each other, such as a parameter that is handed down through all callers; moving code to another file.
 - First it shows what it would change, and lists what it can't decide. Then the checker runs over the result. All files are saved in one step, or none.
 - It's kept with what was asked for, such as "rename `Told` to `Callback`", so that it can be undone, tried differently and compared.
 - It gets stuck in files without types, so those get types along with it ("Older steps, from December 29", 3).

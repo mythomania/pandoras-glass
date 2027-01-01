@@ -457,7 +457,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- What to show
 
-local changed, moves, place_count, changed_count = {}, {}, 0, 0
+local changed, moves, place_count, place_files = {}, {}, 0, 0
 -- groups[part] = { order, by_key = { [key] = { title, places = { text }[], count, files } } }
 local function new_groups() return { order = {}, by_key = {}, count = 0 } end
 local parts = { changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups() }
@@ -484,9 +484,9 @@ for _, path in ipairs(concerned) do
 		local step = change.steps[one.step]
 		add("changed", ("step %d: %s"):format(one.step, one_line(step.find.text, 80)) .. (step.write and " -> " .. one_line(step.write.text, 80) or ""), path, one.line, one.text, one.shape)
 	end
-	place_count = place_count + #result.places
+	place_count, place_files = place_count + #result.places, place_files + (result.places[1] and 1 or 0)
 	if result.source then
-		changed[path], moves[path], changed_count = result.source, changes.new_mover(result.pieces), changed_count + 1
+		changed[path], moves[path] = result.source, changes.new_mover(result.pieces)
 		local source = world.read(path)
 		if is_generated(source) then
 			local program = source:match("^[^\n]*by (lua/[%w_/]+%.lua)") or "a program"
@@ -726,6 +726,6 @@ end
 local is_saved = false
 if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end
 local checked_text = not has_check and "not checked" or not next(changed) and "nothing to check" or ("%d new errors%s"):format(new_error_count, old_error_count > 0 and (", %d from before"):format(old_error_count) or "")
-outside.print(("change: %d places in %d files, %d left to look at, %d other uses, %s, %s"):format(place_count, changed_count, parts.open.count, parts.uses.count, checked_text, is_saved and "saved" or "nothing written"))
+outside.print(("change: %d places in %d files, %d left to look at, %d other uses, %s, %s"):format(place_count, place_files, parts.open.count, parts.uses.count, checked_text, is_saved and "saved" or "nothing written"))
 store.finish()
 return new_error_count == 0 and (is_saved or not is_writing)

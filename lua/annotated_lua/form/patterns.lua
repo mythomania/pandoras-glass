@@ -31,6 +31,7 @@
 -- M.cut(pattern, index_of) -> pieces, or nil and the hole that index_of lacks, as in `holes`: the text of the pattern
 --   as texts and, for its holes as they are written, index_of[name]
 -- M.fill(pieces, bound, source) -> the text with what the holes are bound to
+-- M.notes_rest: a function that takes `...` matches a pattern that doesn't say so, too. Then M.has_rest is set to true, and whoever sets notes_rest sets it back
 -- M.walk(node, visit): calls visit(node) for the node and all below it, each before those below it
 -- M.without_sequences(pattern) -> its node, copied where needed, without the holes for sequences
 local syntax = require("annotated_lua.syntax")
@@ -302,7 +303,10 @@ local function match_node(pattern, node)
 	local values = pattern.values
 	for index = 1, #scalars do
 		if node[scalars[index]] ~= values[index] then
-			return false
+			if scalars[index] ~= "vararg" or values[index] or not M.notes_rest then
+				return false
+			end
+			M.has_rest = true
 		end
 	end
 	local fields = pattern.fields
