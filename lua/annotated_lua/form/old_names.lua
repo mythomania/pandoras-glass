@@ -1,6 +1,7 @@
 -- Which names a change does away with, and where they still stand in its result. It asks nothing of how the change says so: whatever has such a name afterwards is told.
 --
--- M.of_step(step, modules, note): calls note(name, status) for each name that `find` or `where` says and `write` doesn't. step: of changes.lua, with where_node
+-- M.of_step(step, modules, note): calls note(name, status) for each name that `find` or `where` says and `write` doesn't. step: of changes.lua, with where_node and with_nodes
+--   -> gone_of(bound, values, note): calls note(name) for each name at a place whose text a condition or `with` asks for and that `write` doesn't keep
 --   status: "name"; "symbol": only what a symbol stands for has to change, so others can have the same name; "value": a text that is no name, or what the language provides
 -- M.renamed(source, edits, modules, note): calls note(name) for each name that an edit replaces by another one, which is how a name is known that `with` or a hole brings. modules: { [name] = true }: what
 --   stands for a module there
@@ -24,7 +25,7 @@ function M.stronger(one, other)
 end
 
 function M.of_step(step, modules, note)
-	if not step.write then return end
+	if not step.write then return function() end end
 	-- A name goes if `write` has it less often, too: `{ rows = rows }` can become `{ items = rows }`.
 	local function count_names(node)
 		local counts = {}
@@ -38,6 +39,8 @@ function M.of_step(step, modules, note)
 	local function note_gone(name, status)
 		if (written[name] or 0) < (found[name] or 1) and name:find("[%w_\128-\255]") then note(name, status) end
 	end
+	local gains_string = false
+	patterns.walk(step.write.node, function(one) gains_string = gains_string or one.type == "String" and not found[one.value] end)
 	local is_symbol = {}
 	for _, symbol in ipairs(step.find.symbols) do
 		local name = symbol.names[#symbol.names]
@@ -46,7 +49,7 @@ function M.of_step(step, modules, note)
 	local function visit(part, is_key)
 		if part.symbol then return end
 		if part.type == "Name" and not WORDS[part.node.name] and not modules[part.node.name] or part.type == "Id" then note_gone(part.node.name, "name")
-		elseif part.type == "String" then note_gone(part.node.value, is_key and "name" or "value") end
+		elseif part.type == "String" then note_gone(part.node.value, (is_key or gains_string) and "name" or "value") end
 		for index, kid in ipairs(part.kids or {}) do
 			local is_name = part.fields[index] == "key" or part.fields[index] == "method"
 			for _, inner in ipairs(kid and (kid.is_list and kid or { kid }) or {}) do visit(inner, is_name) end
@@ -67,47 +70,79 @@ function M.of_step(step, modules, note)
 			found(node)
 		end
 	end
-	if not step.where_node then return end
-	for _, symbol in ipairs(step.where_symbols) do
+	for _, symbol in ipairs(step.where_symbols or {}) do
 		if is_gone(symbol.argument) then
 			is_symbol[symbol.argument.name] = true
 			note_gone(symbol.name, "symbol")
 		end
 	end
-	each_condition(step.where_node, function(node)
+	if step.where_node then each_condition(step.where_node, function(node)
 		if node.type ~= "Binary" or node.op ~= "==" then return end
 		for _, sides in ipairs({ { node.left, node.right }, { node.right, node.left } }) do
 			local call, text = sides[1], sides[2]
 			local hole = call.type == "Call" and (call.callee.name == "text" or call.callee.name == "value") and text.type == "String" and is_gone(call.args[1])
-			if hole and not is_symbol[hole] then note_gone(text.value, call.callee.name == "text" and "name" or "value") end
+			if hole and not is_symbol[hole] then note_gone(text.value, (call.callee.name == "text" or gains_string) and "name" or "value") end
 		end
-	end)
+	end) end
+
+	local asked = {}
+	local function ask(node)
+		local call = node.type == "Index" and node.key and node.key.type == "String" and node.key.value == "name" and node.object or node
+		local is_asked = call ~= node and call.type == "Call" and call.callee.name == "declared" or call == node and node.type == "Call" and (node.callee.name == "text" or node.callee.name == "value")
+		local hole = is_asked and is_gone(call.args[1])
+		if hole and not is_symbol[hole] then asked[step.find.index_of[hole]] = true end
+	end
+	if step.where_node then patterns.walk(step.where_node, ask) end
+	for _, node in ipairs(step.with_nodes or {}) do patterns.walk(node, ask) end
+	return function(bound, values, tell)
+		for index in pairs(asked) do
+			local one = bound[index]
+			local name = one and ((one.type == "Name" or one.type == "Id") and one.name or one.type == "String" and one.value)
+			local is_kept = not name or name == "" or written[name] ~= nil
+			for _, value in pairs(values) do is_kept = is_kept or value == name end
+			if not is_kept then tell(name) end
+		end
+	end
 end
 
 function M.renamed(source, edits, modules, note)
 	for _, edit in ipairs(edits) do
 		local old, new = source:sub(edit.from, edit.to), {}
 		for index, part in ipairs(edit.parts) do new[index] = type(part) == "string" and part or source:sub(part.from, part.to) end
-		new = table.concat(new)
+		-- An edit takes the space before a token along.
+		old, new = old:match("^%s*(.-)%s*$"), table.concat(new):match("^%s*(.-)%s*$")
 		local old_text, new_text = old:match("^([\"'])(.*)%1$") and old:sub(2, -2), new:match("^([\"'])(.*)%1$") and new:sub(2, -2)
-		if old_text and new_text then old, new = old_text, new_text end
-		if old ~= new and not modules[new] and old:find("^[%a_\128-\255][%w_\128-\255]*$") and new:find("^[%a_\128-\255][%w_\128-\255]*$") then note(old) end
+		if old_text and new_text and not old_text:find("[\"']") and not new_text:find("[\"']") then
+			if old_text ~= new_text and old_text:find("[%w_\128-\255]") then note(old_text) end
+		elseif old ~= new and not modules[new] and old:find("^[%a_\128-\255][%w_\128-\255]*$") and new:find("^[%a_\128-\255][%w_\128-\255]*$") then note(old) end
 	end
 end
 
-local function is_word(text, at) return text:find("^[%w_\128-\255]", at) ~= nil end
+-- Only these letters: a dash or a quotation mark beside a name has bytes above 127, and so can any byte of a file that isn't text.
+local function is_word(text, at) return text:find("^[%w_]", at) ~= nil end
 -- Whether what stands before this byte ends in an escape or a place for a value, as in "\nsize" and "%ssize", whose letter belongs to no name.
 local function follows_escape(text, at)
 	local before = text:sub(math.max(1, at - 4), at - 1)
 	return before:find("[\\%%]%a$") ~= nil or before:find("\\x%x%x$") ~= nil or before:find("\\%d%d?%d?$") ~= nil
 end
 
+local ESCAPES = { ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ["\\"] = "\\\\" }
 function M.each(name, text, found)
 	local starts, ends = is_word(name, 1), is_word(name, #name)
-	local from, to = text:find(name, 1, true)
-	while from do
-		if not (starts and from > 1 and is_word(text, from - 1) and not follows_escape(text, from)) and not (ends and is_word(text, to + 1)) then found(from, to) end
-		from, to = text:find(name, from + 1, true)
+	local spelled = { name }
+	if name:find("[\n\t\r\\\"']") then
+		-- As it can be written between quotes
+		local escaped = name:gsub("[\n\t\r\\]", ESCAPES)
+		for _, one in ipairs({ escaped, (escaped:gsub("\"", "\\\"")), (escaped:gsub("'", "\\'")) }) do
+			if one ~= spelled[#spelled] and one ~= name then spelled[#spelled + 1] = one end
+		end
+	end
+	for _, one in ipairs(spelled) do
+		local from, to = text:find(one, 1, true)
+		while from do
+			if not (starts and from > 1 and is_word(text, from - 1) and not follows_escape(text, from)) and not (ends and is_word(text, to + 1)) then found(from, to) end
+			from, to = text:find(one, from + 1, true)
+		end
 	end
 end
 
@@ -129,7 +164,7 @@ function M.each_similar(name, text, found)
 			-- A word of its own within a longer name, so "size" isn't in "resize".
 			local starts = not before:find("%a") or before:find("%l") and one:find("^%u")
 			local ends = not after:find("%a") or after:find("%u") and one:find("%l$")
-			local is_exact = one == name and (not before:find("[%w_\128-\255]") or follows_escape(text, from)) and not after:find("[%w_\128-\255]")
+			local is_exact = one == name and (not before:find("[%w_]") or follows_escape(text, from)) and not after:find("[%w_]")
 			if starts and ends and not is_exact then found(from, to) end
 			from, to = text:find(one, to + 1, true)
 		end

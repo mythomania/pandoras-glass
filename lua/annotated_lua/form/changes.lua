@@ -7,10 +7,11 @@
 --     old_names: { [name] = status }: the names that it does away with, as far as it says them. status: of old_names.lua
 -- M.may_concern(change, source) -> whether a file with this source can have any place of it
 -- M.scan(change, file) -> found, for a file as meaning.lua has it; throws meaning.NEEDS_FACTS
---   found = { places, open, uses, others }. places: { step, from, to, bound, node?, values }[]: where a step applies
+--   found = { places, open, uses, others, renamed }. places: { step, from, to, bound, node?, values }[]: where a step applies
 --     open: { from, to, step?, reason }[]: where that can't be decided
 --     uses: { from, to, symbol, reason? }[]: what refers to one of change.symbols and that no step looks at. reason: why even that isn't sure
 --     others: { [first byte] = true }: names like those of the symbols that surely are something else
+--     renamed: { [name] = true }: the old names that only the places tell, also those of `open`
 -- M.write(change, file, places) -> source, pieces, refused, written: the new source, with all places for which that gives the same names and a source that can be read
 --   refused: { from, to, step, reason }[]: the others. written: those of `places`. pieces: of rewrite.lua
 local conditions = require("annotated_lua.form.conditions")
@@ -111,7 +112,7 @@ return function(meaning, world)
 			find, problem = patterns.read(one.find, { symbol_of = symbol_of, is_statement = becomes_statement })
 			if not find then add(problem.message, where .. ", find", one.find, problem.from, problem.to) break end
 			if find.is_run and not find.node.body[1] then add("there is nothing in 'find'", where) break end
-			local step = { index = index, find = find, write = write, finds_only = not one.write, same_program = one.same_program, words = {}, values = {} }
+			local step = { index = index, find = find, write = write, finds_only = not one.write, same_program = one.same_program, words = {}, values = {}, with_nodes = {} }
 
 			local computed = {}
 			for name, expression in pairs(one.with or {}) do
@@ -119,6 +120,7 @@ return function(meaning, world)
 				for _, wrong in ipairs(told and {} or why) do problems[#problems + 1] = wrong end
 				if find.index_of[name] then add("'find' already has " .. name, where .. ", with") end
 				step.values[name], computed[name] = told, true
+				if told then table.insert(step.with_nodes, why) end
 			end
 			if one.where then
 				local told, node = conditions.read(one.where, find, own, outside, where .. ", where")
@@ -193,7 +195,7 @@ return function(meaning, world)
 			end
 			if problems[1] then return nil, problems end
 			step.plan = write and rewrite.plan(write, find, names_of_modules, computed)
-			old_names.of_step(step, names_of_modules, function(name, status) change.old_names[name] = old_names.stronger(change.old_names[name], status) end)
+			step.gone_of = old_names.of_step(step, names_of_modules, function(name, status) change.old_names[name] = old_names.stronger(change.old_names[name], status) end)
 			change.steps[#change.steps + 1] = step
 		end
 		if problems[1] then return nil, problems end
@@ -228,7 +230,7 @@ return function(meaning, world)
 	function M.scan(change, file)
 		meaning.open(file)
 		patterns.notes_rest = true
-		local found = { places = {}, open = {}, uses = {}, others = {} }
+		local found = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }
 		-- is_covered[first byte]: a step looked at this name
 		local is_covered = {}
 		local touched
@@ -271,6 +273,7 @@ return function(meaning, world)
 		end
 		local function add_open(range, step, reason) found.open[#found.open + 1] = { from = range.from, to = range.to, step = step, reason = reason } end
 
+		local function note_renamed(name) found.renamed[name] = true end
 		-- Whether this way is a place, or may be one
 		local function add_way(step, node, run_list, way)
 			local first = run_list and run_list[node] or node
@@ -287,12 +290,14 @@ return function(meaning, world)
 					error(("step %d fails in %s, byte %d: %s"):format(step.index, file.path, range.from, tostring(is_place)), 0)
 				elseif is_place == false then return false end
 				if is_place == nil then
+					step.gone_of(way.bound, {}, note_renamed)
 					if not run_list then is_covered[start_of(node)] = true end
 					add_open(range, step, reason)
 					return true
 				end
 			end
 			if way.has_rest then
+				step.gone_of(way.bound, {}, note_renamed)
 				add_open(range, step, "a function takes `...`, which 'find' doesn't say")
 				return true
 			end
@@ -309,10 +314,12 @@ return function(meaning, world)
 				if told_good and type(text) == "string" then place.values[name] = text
 				elseif text == meaning.NEEDS_FACTS then error(text, 0)
 				else
+					step.gone_of(way.bound, {}, note_renamed)
 					add_open(range, step, name .. " can't be told: " .. (type(text) == "table" and text.reason or type(text) == "string" and text or "it isn't a text"))
 					return true
 				end
 			end
+			step.gone_of(place.bound, place.values, note_renamed)
 			found.places[#found.places + 1] = place
 			return true
 		end

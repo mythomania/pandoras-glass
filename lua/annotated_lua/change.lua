@@ -321,7 +321,7 @@ local function look_at(path)
 			result.uses[#result.uses + 1] = { title = one.reason and "perhaps " .. one.symbol.key .. ": " .. one.reason or one.symbol.key, line = line_of(source, one.from), text = line_at(source, one.from), from = one.from, to = one.to }
 		end
 	end
-	result.others = found.others
+	result.others, result.renamed = found.others, found.renamed
 	for _, place in ipairs(found.places) do
 		if place.step.finds_only then
 			result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), text = one_line(source:sub(place.from, place.to), 100), shape = path }
@@ -609,7 +609,9 @@ do
 	for _, path in ipairs(files) do is_lua[path] = true end
 
 	local function look_through(path)
-		local text, chunk, old_of, is_read = changed[path] or exception_lists[path] or world.read(path), nil, nil, false
+		local is_there, text = pcall(function() return changed[path] or exception_lists[path] or world.read(path) end)
+		if not is_there or not text then return add("text", "files that can't be read, so an old name can be in them", path, 1) end
+		local chunk, old_of, is_read = nil, nil, false
 		local is_binary = text:find("%z") ~= nil
 		local result = results[path]
 		local listed_at = {}
@@ -626,14 +628,14 @@ do
 		end
 		for _, name in ipairs(order) do
 			local status, said = goes[name], "'" .. one_line(name, 40) .. "' "
-			if text:find(name, 1, true) then
-				old_names.each(name, text, function(from)
+			do
+				old_names.each(name, text, function(from, to)
 					read_it()
 					local old, place = old_of(from), nil
 					for _, one in ipairs(listed_at) do
 						if old and one.from <= old and old <= one.to then return end
 					end
-					local part, is_something_else = "text", status == "value"
+					local part, is_something_else = "text", status == "value" and not (text:find("^[\"']", from - 1) and text:sub(from - 1, from - 1) == text:sub(to + 1, to + 1))
 					if is_binary then place = "in files that aren't text"
 					elseif not is_lua[path] then place = "in files that aren't Lua"
 					elseif not chunk then place = "in files that can't be read as Lua"
@@ -642,13 +644,14 @@ do
 						local kind = syntax.kind_names[chunk.kinds[token]]
 						local start = chunk.ends[token - 1] + 1
 						-- Of a field in quotes as well
-						is_something_else = is_something_else or status == "symbol" and old and result and result.others[old_of(start) or 0] or false
+						local is_whole = (kind == "string" or kind == "long_string") and text:sub(start, from - 1):find("^[%[=\"']+$") and text:sub(to + 1, chunk.ends[token]):find("^[%]=\"']+$")
+						is_something_else = is_something_else and not is_whole or status == "symbol" and old and result and result.others[old_of(start) or 0] or false
 						if kind == "comment" or kind == "long_comment" then place = "in comments"
-						elseif kind == "string" or kind == "long_string" then place = chunk.ends[token] - start - 1 == #name and "as a whole string" or "within strings"
+						elseif kind == "string" or kind == "long_string" then place = is_whole and "as a whole string" or "within strings"
 						else place = "in code" end
 					end
 					if not old then place = place .. ", which the change writes" end
-					if is_something_else then part, place = "others", status == "value" and "as a value or a name of the language, " .. place or "for something else, as its type or its declaration says" end
+					if is_something_else then part, place = "others", status == "value" and "isn't in quotes, " .. place or "for something else, as its type or its declaration says" end
 					add(part, said .. place, path, is_binary and "1" or line_of(text, from), not is_binary and line_around(text, from) or nil)
 				end)
 			end
@@ -713,7 +716,7 @@ else
 	show("uses", "%d other uses of what the change names, in a form that no step has:", 8)
 	show("text", "%d times an old name is left:", 10)
 	show("similar", "%d times an old name is a part of another name, or written differently:", 4)
-	show("others", "%d times an old name is left and means something else:", 3)
+	show("others", "%d times the same word is left, but as something else:", 3)
 	if generated_count > 0 then
 		local programs = {}
 		for program, count in pairs(generators) do programs[#programs + 1] = ("%s (%d)"):format(program, count) end
@@ -764,6 +767,7 @@ for _, step in ipairs(change.steps) do has_write = has_write or step.write ~= ni
 local is_finished = new_error_count == 0 and (not has_write or parts.open.count + parts.uses.count + parts.text.count == 0)
 local more = {}
 if parts.similar.count > 0 then more[#more + 1] = ("%d similar names"):format(parts.similar.count) end
+if parts.others.count > 0 then more[#more + 1] = ("%d as something else"):format(parts.others.count) end
 if idle_steps > 0 then more[#more + 1] = ("%d steps without a place"):format(idle_steps) end
 more[#more + 1] = checked_text
 outside.print(("%s: %d places in %d files, %d left to look at, %d other uses, %d old names left, %s, %s"):format(is_finished and "change" or "change, not finished", place_count, place_files, parts.open.count,

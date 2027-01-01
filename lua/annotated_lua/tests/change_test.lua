@@ -120,8 +120,8 @@ one("nothing is found without a condition", body("\treturn a"), 'find = "$x", wr
 one("a name that no fact has", body("\treturn a"), 'find = "f($x)", where = "knd($x) == Call", write = "$x"', nil, { "is called 'knd'" })
 one("an open question that decides nothing", body("\treturn a"), 'find = "$x", where = [[text($x) == "a" and (wants($x, Number) or not wants($x, Number)) and kind($x) == String]], write = "b"', nil, { "0 places in 0 files, 0 left to look at" })
 -- What still has an old name. left: the texts of the places that are to be listed, each once
-local function leaves(name, sources, change, listed, left, how_many)
-	local printed = select(2, run(sources, change, { arguments = { "--list", listed } }))
+local function leaves(name, sources, change, listed, left, how_many, more_arguments)
+	local printed = select(2, run(sources, change, { arguments = { "--list", listed, unpack(more_arguments or {}) } }))
 	tests = tests + 1
 	local problems, count = {}, 0
 	for line in printed:gmatch("[^\n]+") do count = count + (line:find("^  ") and 1 or 0) end
@@ -147,7 +147,16 @@ leaves("and what only is like it", rows, literal, "similar", { "rowsNow", "set_r
 leaves("a name that a condition says", rows, [[return { steps = { { find = "$list.$name", where = "text($name) == 'rows_now'", write = "$list.rows_shown" } } }]], "text", { "data/a.json:1", "lua/types.lua:1" }, 17)
 leaves("a name that only the places tell", rows, [[return { steps = { { find = "$list.$name", where = "text($name):find('_now$') ~= nil", with = { ["$New"] = "text($name):gsub('_now$', '_shown')" }, write = "$list.$New" } } }]],
 	"text", { "data/a.json:1", "lua/types.lua:1" }, 17)
-leaves("also outside of the folders that are changed", rows, literal, "text", { "data/a.json:1", "lua/a.lua:4" }, 17)
+leaves("also outside of the folders that are changed", rows, literal, "text", { "data/a.json:1", "lua/a.lua:4", "lua/types.lua:1" }, 19, { "--in", "docs" })
+leaves("a string that becomes another one", { ["lua/a.lua"] = "return { is = \"was_read\", 1 }\n", ["lua/b.lua"] = "return function(a) return a.is == \"was_read\", { was_read = 1 } end\n", ["page/a.js"] = "a.is === 'was_read'\n" },
+	[[return { steps = { { find = "{ $$a, is = 'was_read', $$b }", write = "{ $$a, is = 'was_seen', $$b }" } } }]], "text", { "lua/b.lua:1", "page/a.js:1" }, 3)
+leaves("a string that becomes something else", { ["lua/a.lua"] = "return { side = \"left\" }\n", ["lua/b.lua"] = "-- what is left\nreturn function(a) return a.side == [[left]] end\n", ["data/a.json"] = "{\"side\": \"left\"}\n" },
+	[[return { steps = { { find = "{ side = 'left' }", write = "{ side = 1 }" } } }]], "text", { "lua/b.lua:2", "data/a.json:1" })
+leaves("two names that change at once", { ["lua/a.lua"] = "return function(a) return a.rows_now.keys_now end\n", ["docs/a.md"] = "rows_now and keys_now\n" },
+	[[return { steps = { { find = "$a.$one.$two", where = "text($one):find('_now$') ~= nil", with = { ["$New"] = "text($one) .. text($two)" }, write = "$a.$New" } } }]], "text", { "docs/a.md:1" }, 2)
+leaves("a name beside signs that aren't ASCII", { ["lua/a.lua"] = "return function(a) return a.rows_now end\n", ["docs/a.md"] = "“rows_now”—rows_now…\n", ["data/b.bin"] = "\0\141rows_now\200" }, literal, "text", { "docs/a.md:1", "data/b.bin:1" }, 3)
+leaves("a string with signs that are escaped", { ["lua/a.lua"] = "return function(a) return a('it\\'s \"x\"') end\n", ["lua/b.lua"] = "return \"it's \\\"x\\\"\"\n" },
+	"return { steps = { { find = [[$a('it\\'s \"x\"')]], write = \"$a('other')\" } } }", "text", { "lua/b.lua:1" })
 leaves("a field that goes while a local stays", { ["lua/a.lua"] = "return function(rows_now) return { rows_now = rows_now } end\n" }, 'return { steps = { { find = "{ rows_now = rows_now }", write = "{ rows_shown = rows_now }" } } }',
 	"text", { "lua/a.lua:1" }, 2)
 leaves("a name that another step writes", { ["lua/a.lua"] = "return function(a) return a.rows_now, a.other end\n" },
@@ -179,7 +188,7 @@ local user = "local other = require(\"shapes\")\nlocal function sum(circle, squa
 expect("a field of one type and not of another", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }',
 	{ ["lua/shapes.lua"] = shapes:gsub("Circle = { size", "Circle = { radius"):gsub("shape%.size", "shape.radius"), ["lua/user.lua"] = user:gsub("circle%.size", "circle.radius"):gsub("made = { size", "made = { radius") },
-	{ "'size' as a whole string", "not finished: 4 places in 2 files, 0 left to look at, 0 other uses, 1 old names left, 0 new errors, saved", "for something else" })
+	{ "'size' as a whole string", "not finished: 4 places in 2 files, 0 left to look at, 0 other uses, 1 old names left, 3 as something else, 0 new errors, saved", "for something else" })
 expect("an error keeps all files as they were", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$o.$name", where = "refers_to($name, shapes.Circle.size)", write = "$o.radius" } } }', {},
 	{ "no field 'radius' on type Circle", "nothing written", "2 other uses" })
