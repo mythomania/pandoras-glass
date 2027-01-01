@@ -1,5 +1,6 @@
 -- Opens the platform implementation for Windows, as lua/linux.lua does for Linux, which describes the options and results. This is the only
--- file for Windows that takes the FFI, files and the environment from LuaJIT. Loaded by lua/platform.lua, outside the sandbox and unchecked.
+-- file for Windows that takes the FFI, files and the environment from LuaJIT. Loaded by lua/platform.lua, outside the sandbox and
+-- unchecked.
 local ffi = require("ffi")
 local child = require("sandboxed_process.child")
 
