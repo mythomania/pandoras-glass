@@ -115,6 +115,37 @@ function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	own.remove()
 end
 
+-- Whoever asks removes the fallback folder if everything was merged, so nothing may be left out without an error.
+function T.what_cannot_be_read_in_a_fallback_folder_is_an_error()
+	local own, real = support.directory(), support.files.get_file_system()
+	made(own.path .. "/fallback/notes")
+	own.write("fallback/notes/new.txt", "only in memory")
+	local folder, fallback = own.path .. "/folder", own.path .. "/fallback"
+	local fails = {}
+	local files = setmetatable({ list_directory = function(path)
+		if fails.list and path == fallback .. "/notes" then return nil, "cannot list " .. path end
+		return real.list_directory(path)
+	end, open_file_for_reading = function(path)
+		local file, why = real.open_file_for_reading(path)
+		if file and fails.size then file.size = function() return nil, "cannot seek in " .. path end end
+		return file, why
+	end }, { __index = real })
+	local fallback_folders = require("files.fallback_folders").new(files, support.memory.view)
+	fails.list = true
+	local changed_paths, why = fallback_folders.get_changes_since_initialization(folder, fallback).list_relative_paths()
+	eq(changed_paths, nil) eq(why, "cannot list " .. fallback .. "/notes")
+	local is_merged, merge_error = fallback_folders.merge_user_files(folder, fallback)
+	eq(is_merged, nil) eq(merge_error, "cannot list " .. fallback .. "/notes")
+	fails = { size = true }
+	is_merged, merge_error = fallback_folders.merge_user_files(folder, fallback)
+	eq(is_merged, nil) eq(merge_error, "cannot seek in " .. fallback .. "/notes/new.txt")
+	eq(real.find_file_type(folder .. "/notes/new.txt"), nil)
+	fails = {}
+	eq(fallback_folders.merge_user_files(folder, fallback), true)
+	eq(real.read_file(folder .. "/notes/new.txt"), "only in memory")
+	own.remove()
+end
+
 function T.without_any_folder_in_memory_there_is_still_a_path()
 	local choose = own_places.new(support.files.get_file_system(), support.files.random, support.memory.view, function() return nil end)
 	local place = choose("/proc/none/pdog", function() return "nothing" end)

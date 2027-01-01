@@ -23,7 +23,7 @@ local paths = require("path")
 local values = require("web.json_validation")
 
 --: ChooseInitialContent = Function({ String }, { OneOf("copy", "link", "nothing") })
---: FolderChanges = { list_relative_paths = Function({}, { List(String) }), existed_in_both = Function({ String }, { Boolean }), has_original_changed = Function({ String }, { Boolean }), has_fallback_changed = Function({ String }, { Boolean }),
+--: FolderChanges = { list_relative_paths = Function({}, { Optional(List(String)), Optional(String) }), existed_in_both = Function({ String }, { Boolean }), has_original_changed = Function({ String }, { Boolean }), has_fallback_changed = Function({ String }, { Boolean }),
 --:     record_as_merged = Function({ String }, {}), record_incoming_file = Function({ String, String }, {}), save_version_tags = Function({}, {}) }
 --: RecordedVersions = { original_version_tag = Optional(String), fallback_version_tag = Optional(String), incoming_version_tag = Optional(String) }
 --: BeforeRenameCallback = Function({ String }, {})
@@ -83,7 +83,12 @@ function M.new(files, view)
 		--: returns(Optional(Boolean), Optional(String))
 		local source_file, open_error = files.open_file_for_reading(source_path)
 		if not source_file then return nil, open_error end
-		local size, offset = source_file:size() or 0, 0
+		local size, size_error = source_file:size()
+		if not size then
+			source_file:close()
+			return nil, size_error
+		end
+		local offset = 0
 		local is_copied, copy_error = create_file_atomically(destination_path, function(file)
 			while offset < size do
 				local bytes, read_error = source_file:read_at(offset, math.min(READ_BYTE_COUNT, size - offset))
@@ -116,16 +121,25 @@ function M.new(files, view)
 	-- Calls each(name, kind) for all that isn't a folder, and into(name) for folders, before what is in them.
 	local function visit_files(folder_path, path_prefix, on_file, on_folder)
 		--: is(folder_path, String); is(path_prefix, String); is(on_file, Function({ String, String }, {})); is(on_folder, Function({ String }, {}))
-		--: returns()
-		for _, entry in ipairs(files.list_directory(folder_path) or {}) do
+		--: returns(Optional(String))
+		local entries, list_error = files.list_directory(folder_path)
+		if not entries then return list_error or "the folder can't be read" end
+		local first_error = nil --: is(first_error, Optional(String))
+		for _, entry in ipairs(entries) do
 			local relative_path = path_prefix .. entry.name
-			local status = files.status(folder_path .. "/" .. entry.name)
-			if not status or entry.name:sub(1, #TEMPORARY_FILE_PREFIX) == TEMPORARY_FILE_PREFIX or path_prefix == "" and (entry.name == VERSIONS_FILE_NAME or entry.name == RENAMED_PATHS_FILE_NAME) then continue end
+			local status, status_error = files.status(folder_path .. "/" .. entry.name)
+			if not status then
+				if not files.is_path_free(folder_path .. "/" .. entry.name) then first_error = first_error or status_error end
+				continue
+			end
+			if entry.name:sub(1, #TEMPORARY_FILE_PREFIX) == TEMPORARY_FILE_PREFIX or path_prefix == "" and (entry.name == VERSIONS_FILE_NAME or entry.name == RENAMED_PATHS_FILE_NAME) then continue end
 			if status.file_type == "dir" then
 				on_folder(relative_path)
-				visit_files(folder_path .. "/" .. entry.name, relative_path .. "/", on_file, on_folder)
+				local nested_error = visit_files(folder_path .. "/" .. entry.name, relative_path .. "/", on_file, on_folder)
+				first_error = first_error or nested_error
 			elseif status.file_type ~= "other" then on_file(relative_path, status.file_type) end
 		end
+		return first_error
 	end
 	local function write_versions(fallback_folder, versions_by_path)
 		--: is(fallback_folder, String); is(versions_by_path, Map(String, RecordedVersions))
@@ -222,10 +236,13 @@ function M.new(files, view)
 	end, get_changes_since_initialization = function(folder, fallback_folder)
 		local versions_by_path = read_versions(fallback_folder)
 		local folder_changes = { list_relative_paths = function()
+			--: returns(Optional(List(String)), Optional(String))
 			local is_listed, relative_paths = {}, {} --: is(is_listed, Set(String)); is(relative_paths, List(String))
 			local function add_path(relative_path) if not is_listed[relative_path] then is_listed[relative_path], relative_paths[#relative_paths + 1] = true, relative_path end end
 			for relative_path in pairs(versions_by_path) do add_path(relative_path) end
-			for _, root in ipairs({ folder, fallback_folder }) do visit_files(root, "", add_path, function() end) end
+			visit_files(folder, "", add_path, function() end)
+			local error_message = visit_files(fallback_folder, "", add_path, function() end)
+			if error_message then return nil, error_message end
 			table.sort(relative_paths)
 			return relative_paths
 		end, existed_in_both = function(name) 
@@ -248,7 +265,7 @@ function M.new(files, view)
 		return folder_changes
 	end, read_renamed_paths = read_renamed_paths, merge_user_files = function(folder, fallback_folder)
 		local new_path_by_old_path, error_message, has_new_renames = read_renamed_paths(folder), nil, false --: is(error_message, Optional(String)); is(has_new_renames, Boolean)
-		visit_files(fallback_folder, "", function(relative_path, file_type)
+		local visit_error = visit_files(fallback_folder, "", function(relative_path, file_type)
 			-- A link was there from the beginning, or leads somewhere where nothing is lost.
 			if error_message or file_type ~= "file" then return end
 			local source_path, destination_path = fallback_folder .. "/" .. relative_path, folder .. "/" .. relative_path
@@ -264,6 +281,7 @@ function M.new(files, view)
 			local is_copied, copy_error = copy_file_atomically(source_path, destination_path)
 			if not is_copied then error_message = copy_error or "it can't be written" end
 		end, function(relative_path) if not error_message and files.is_path_free(folder .. "/" .. relative_path) then files.create_private_directories(folder .. "/" .. relative_path) end end)
+		error_message = error_message or visit_error
 		if not error_message and has_new_renames then
 			local json_fields = {} --: is(json_fields, Map(String, json.Json))
 			for old_path, new_path in pairs(new_path_by_old_path) do json_fields[old_path] = new_path end

@@ -132,7 +132,9 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		return status ~= nil and status.file_type == "file"
 	end
 	local parts = { session = {}, store = {}, file = {} } --: is(parts, Map(String, List(String)))
-	for _, name in ipairs(since.list_relative_paths()) do
+	local relative_paths, list_error = since.list_relative_paths()
+	if not relative_paths then return nil, list_error end
+	for _, name in ipairs(relative_paths) do
 		if name ~= BEFORE and name ~= ADDED and own_places.choose_initial_state_content(name) ~= "nothing" then
 			local part = parts[part_of(name)]
 			if part then part[#part + 1] = name end
