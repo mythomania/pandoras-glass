@@ -59,7 +59,7 @@ end
 
 -- Formats a list item's number, without the suffix. Numbers that the counter style doesn't cover are formatted as decimal (CSS Counter
 -- Styles 3, 6).
-function M.format_counter(value, counter_style)
+local function format_counter(value, counter_style)
 	--: is(value, Number); is(counter_style, String)
 	--: returns(String)
 	local digits = ("%d"):format(value)
@@ -184,7 +184,7 @@ function M.create(page, styling, options)
 		if style.list_style_type == "text" then return { text = style.list_style_text, symbol = "", style = marker_style } end
 		local is_symbol = SYMBOLIC_COUNTER_STYLES[style.list_style_type]
 		if is_symbol then return { text = "", symbol = style.list_style_type, style = marker_style } end
-		return { text = M.format_counter(value, style.list_style_type) .. ". ", symbol = "", style = marker_style }
+		return { text = format_counter(value, style.list_style_type) .. ". ", symbol = "", style = marker_style }
 	end
 
 	-- Collects the children of a box, and wraps consecutive inline content in anonymous block boxes. is_blank: `items` has only collapsible

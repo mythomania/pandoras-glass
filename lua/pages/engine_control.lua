@@ -188,7 +188,7 @@ function M.get_engine_key(key_input)
 end
 
 -- Returns a script that runs a command of PAGE_SCRIPT.
-function M.create_script(command, value)
+local function create_script(command, value)
 	--: is(command, String)
 	--: is(value, json.Json)
 	--: returns(String)
@@ -268,7 +268,7 @@ function M.create_control(options, on_opened)
 		--: is(on_result, Function({ Optional(String) }, {}))
 		--: returns()
 		if is_closed then return end
-		evaluate(M.create_script(command, value), function(result_text) if not is_closed then on_result(result_text) end end)
+		evaluate(create_script(command, value), function(result_text) if not is_closed then on_result(result_text) end end)
 	end
 	local function record_input() last_input_ms = event_loop.now_ms() end
 	local function ignore_result() end
@@ -288,7 +288,7 @@ function M.create_control(options, on_opened)
 			is_answered = true
 			callback(result)
 		end
-		evaluate(M.create_script(command, value), function(result_text)
+		evaluate(create_script(command, value), function(result_text)
 			local parsed_result = result_text and parse_result(result_text)
 			if parsed_result ~= nil then answer({ discriminator = "done", value = parsed_result }) else answer(results.failed("the page didn't answer")) end
 		end)
