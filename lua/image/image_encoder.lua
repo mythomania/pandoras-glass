@@ -19,7 +19,7 @@ local MAX_SIDE_PX, MAX_FRAMES = 65535, 2 ^ 16
 
 -- find_library(): Returns the library in the form that linux.lua loads ("write=PATH"), or nil and a message for the user. Called each time,
 -- so a newly built library works without a restart.
---: ImageEncoderOptions = { files = file_system.Files, memory = memories.Memory, root = String, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), find_library = Function({}, { Optional(String), Optional(String) }) }
+--: ImageEncoderOptions = { files = file_system.FileSystem, memory = memories.Memory, root = String, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), find_library = Function({}, { Optional(String), Optional(String) }) }
 -- format: "webp", "avif" or "gif".
 -- quality: 0 (smallest file) to 100 (closest to the original), or 101 for lossless.
 -- effort: 0 (fast) to 10 (smallest file).
@@ -57,7 +57,7 @@ function M.create_image_encoder(options)
 		if w < 1 or h < 1 or w > MAX_SIDE_PX or h > MAX_SIDE_PX or w % 1 > 0 or h % 1 > 0 then return nil, "an image of this size can't be written" end
 		local icc, exif, xmp = encoding_request.icc_profile or "", encoding_request.exif_bytes or "", encoding_request.xmp_packet or ""
 		-- The input of the process: These three, then for each frame its duration (ms, 32 bits, little-endian) and its pixels.
-		local file, error_message = options.files.in_memory("picture to write", icc .. exif .. xmp)
+		local file, error_message = options.files.create_memory_file("picture to write", icc .. exif .. xmp)
 		if not file then return nil, error_message end
 		local frame_count, is_over, process = 0, false, nil --: is(process, Optional(sandboxed_process.SandboxedProcess))
 		local function discard()

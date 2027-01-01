@@ -31,7 +31,7 @@ local indexed = require("search.indexed_source")
 local invoking = require("actions.action")
 local json = require("web.json")
 local manys = require("pdog.large_selection")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local links = require("pdog.link_targets")
 local naming = require("data_transfer.suggested_file_names")
 local percent = require("web.percent_encoding")
@@ -253,8 +253,8 @@ function M.new(o)
 			return history.add_to_shelf(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, nil), { name = own, title = came.title or own, only_copies = true, added_at_unix_seconds = nil }, told)
 		end
 		if link then
-			local name = link_files.name(link, came.title)
-			return history.add_to_shelf(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = link_files.content(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, added_at_unix_seconds = nil }, told)
+			local name = link_files.create_shortcut_file_name(link, came.title)
+			return history.add_to_shelf(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = link_files.create_shortcut_content(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, added_at_unix_seconds = nil }, told)
 		end
 		if not text then return told(nil, "it's empty") end
 		local own, types = text, { came.media_type or formats.TEXT } --: is(types, List(String))

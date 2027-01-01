@@ -294,7 +294,7 @@ local function socket(self)
 			end
 			return true
 		end,
-		recv = function(_, _, timeout)
+		receive = function(_, _, timeout)
 			local served = false
 			if #self.out == 0 and timeout ~= 0 then
 				served = self.waiting and self.waiting(timeout) or false
@@ -304,7 +304,7 @@ local function socket(self)
 				end
 			end
 			local e = table.remove(self.out, 1)
-			return { data = e and e[1] or "", fds = e and e[2] or {}, served = served }
+			return { data = e and e[1] or "", received_descriptors = e and e[2] or {}, has_served_others = served }
 		end,
 		close = function() self.closed = true end,
 	}
@@ -317,15 +317,15 @@ function Compositor:open(opts)
 		app_id = "org.example.Test", connection = connections(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
 		log = function(message) error(message) end, glyph_images = support.glyphs(),
 		descriptors = {
-			shared_memory = function(_, size)
+			create_shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)
 				local bytes = pixels:bytes()
-				return { fd = pixels, size = size, free = function() end, map = function() return pixels end, write = function(_, at, source, from, count)
+				return { fd = pixels, size = size, free = function() end, map_pixels = function() return pixels end, write = function(_, at, source, from, count)
 					bytes:copy(at, source, from, count)
 					return true
 				end }
 			end,
-			read_and_close = function(fd) return fd end,
+			read_file_and_close = function(fd) return fd end,
 			close = function() end,
 		},
 		read_keymap = opts.read_keymap, load_cursor_image = opts.load_cursor_image or function() end, create_input_method = opts.create_input_method,

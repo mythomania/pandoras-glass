@@ -2,9 +2,9 @@
 -- FFI and compiling to bind.bind, and the C libraries that it opens to linux.system, which makes everything else from them. Loaded by
 -- lua/platform.lua, outside the sandbox and unchecked.
 --
---   open(options) -> a computer.platform_interface Computer, as linux.system returns it
+--   open(options) -> a computer.platform_interface Computer, as linux.system creates it
 --
--- options: those of linux.system except c, hb, memory, getenv and architecture, which are set here, and:
+-- options: LinuxSystemOptions of linux.system without those that are set here, and:
 --   libraries: names of further libraries of native/ (bind.libraries) to open, or nil. "sqlite" is needed for open_store. NAME=PATH opens
 --     that file instead of the one in native/. With only_c, the result has them in `libraries`, by name.
 --   only_c: returns only c, memory, architecture and libraries, for a process that needs no more (sandboxed_process/child_start.lua)
@@ -13,7 +13,7 @@
 --   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 local child = require("sandboxed_process.child")
-local started_process = require("linux.started_process")
+local process_startup = require("linux.process_startup")
 
 return function(options)
 	local architecture = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
@@ -34,9 +34,9 @@ return function(options)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	local system_options = { c = open_library(libraries.libc), memory = binder.memory, share = binder.core.share, getenv = os.getenv, architecture = architecture }
+	local system_options = { c = open_library(libraries.libc), memory = binder.memory, map_shared_memory = binder.core.share, getenv = os.getenv, architecture = architecture }
 	if not options.only_c and not options.companion_of then
-		system_options.hb = open_library(libraries.harfbuzz, options.root .. "/native/linux-" .. architecture .. "/libharfbuzz.so")
+		system_options.harfbuzz_library = open_library(libraries.harfbuzz, options.root .. "/native/linux-" .. architecture .. "/libharfbuzz.so")
 	end
 	local requested_libraries = {}
 	for _, library_argument in ipairs(options.libraries or {}) do
@@ -45,22 +45,22 @@ return function(options)
 		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
 	-- The first call into C. No library may be opened after it.
-	if options.process_name then started_process.set_name(system_options.c, options.process_name) end
+	if options.process_name then process_startup.set_process_name(system_options.c, options.process_name) end
 	if options.only_c then
 		local opened = { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } --: is(opened, child.OpenedLibraries)
 		return opened
 	end
 	if options.companion_of then
-		local worker_context, socket = require("linux.worker_process").inside(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
+		local worker_context, socket = require("linux.worker_process").create_worker_context(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
 		local open_pictures = nil
 		if worker_context and requested_libraries.harfbuzz then
 			open_pictures = function(image_options)
-				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.now_unix_seconds }, image_options)
+				return require("linux.worker_images").create_worker_images({ c = system_options.c, harfbuzz_library = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket_event_loop = socket, now_ms = worker_context.now_ms, now_unix_seconds = worker_context.now_unix_seconds }, image_options)
 			end
 		end
 		return worker_context, requested_libraries, open_pictures
 	end
 	for key, value in pairs(options) do system_options[key] = value end
-	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
-	return require("linux.system")(system_options)
+	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls
+	return require("linux.system").create_computer(system_options)
 end

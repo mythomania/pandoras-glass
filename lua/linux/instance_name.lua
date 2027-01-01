@@ -1,20 +1,19 @@
--- The name in the abstract namespace (unix.7) by which the instance of a program that runs is found: linux.single_instance takes it and
--- linux.notify_running_instance looks for it, so both have it from here.
---
---   one_name(name, user) -> the name, without the zero byte before it. user: the number of the user, of getuid
--- The address of a socket has room for 108 bytes, of which the zero byte is one. A longer name, as of a store deep in folders, is its
--- beginning and the SHA-256 of all of it, so that two names are the same exactly when they were before the cut. A name that fits stays as
--- it is, which is what a program that has run since before this was written holds.
-local MOST = 107
+-- The abstract socket name (unix.7) that identifies the running instance of a program.
+local M = {}
 
-local function one_name(name, user)
-	--: is(name, String); is(user, Number)
+-- The address has room for 108 bytes, and the first one is zero.
+local MAX_NAME_BYTES = 107
+
+-- Returns the name without the zero byte. A name that is too long is cut, and the SHA-256 of the whole name is appended, so different
+-- names stay different. Programs of earlier versions that are still running use the same names, so the format can't change.
+function M.create_instance_socket_name(program_name, user_id)
+	--: is(program_name, String); is(user_id, Number)
 	--: returns(String)
-	local all = ("%s %d"):format(name, user)
-	if #all <= MOST then return all end
+	local full_name = ("%s %d"):format(program_name, user_id)
+	if #full_name <= MAX_NAME_BYTES then return full_name end
 	local hash = require("web.hash")
-	local mark = " " .. hash.hex_from_bytes(hash.sha256(all))
-	return all:sub(1, MOST - #mark) .. mark
+	local hash_suffix = " " .. hash.hex_from_bytes(hash.sha256(full_name))
+	return full_name:sub(1, MAX_NAME_BYTES - #hash_suffix) .. hash_suffix
 end
 
-return one_name
+return M

@@ -8,7 +8,7 @@ local protocol = require("library_process.protocol")
 --: local Value = protocol.Value
 --: local DirectoryEntry = path.DirectoryEntry
 -- The part of linux.files that is needed here.
---: FileReader = { stat = Function({ String }, { Optional(file_system.Status), Optional(String) }), list = Function({ String }, { Optional(List(DirectoryEntry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: FileReader = { stat = Function({ String }, { Optional(file_system.FileStatus), Optional(String) }), list_directory = Function({ String }, { Optional(List(DirectoryEntry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 -- What ALSA's plugin for a sound server needs.
 --   socket_path: exists as long as the server runs
 --   read_paths, write_paths: what the process can access besides. Missing read_paths are ignored

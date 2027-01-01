@@ -22,7 +22,7 @@ local function wait_for(is_done, what)
 	local give_up = support.now_ms() + 60000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens: " .. (what or ""))
-		idle:recv(16, 5)
+		idle:receive(16, 5)
 	end
 end
 
@@ -209,7 +209,7 @@ T.pausing_and_going_on = function()
 	eq(speaker.playing.is_stopped, true)
 	local _, at = player:get_current_frame()
 	eq(at, 0.75)
-	idle:recv(16, 20)
+	idle:receive(16, 20)
 	_, at = player:get_current_frame()
 	eq(at, 0.75)
 	see(player, seen_at(0.75))
@@ -482,7 +482,7 @@ end
 
 -- With the real output, and nobody at its other end.
 T.without_a_sound_server = function()
-	local out = outputs.create_sound_output({ connect = function() return nil, "there is none" end, read_cookie = function() end, watch = sockets.watch, schedule = sockets.schedule,
+	local out = outputs.create_sound_output({ connect = function() return nil, "there is none" end, read_cookie = function() end, watch = sockets.watch_descriptor, schedule = sockets.schedule,
 		now_ms = support.now_ms, memory = memory, log = function() end, app_name = "Test", app_id = "org.example.Test" })
 	local player, film = open("small.mkv", nil, players({ memory = memory, sound_output = out, schedule = sockets.schedule, now_ms = support.now_ms }))
 	see(player, 0)

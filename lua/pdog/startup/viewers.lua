@@ -68,7 +68,7 @@ local web_loading = require("pdog.web_loading")
 --:   where_is = Function({ String }, { String }),
 --:   properties = Optional(set_properties.SetProperties),
 --:   character_names = Function({}, { names.CharacterNames }),
---:   saving = savings.Saving,
+--:   saving = savings.SaveQueue,
 --:   settings = own_settings.Settings,
 --:   person = elements.UserPreferences,
 --:   coloring = open_text.Coloring,
@@ -124,7 +124,7 @@ return function(o)
 		local stem, out = name and name:match("^(.+)%.[^.]*$"), {}
 		--: is(out, List(film_ways.Beside))
 		if not folder or not stem then return out end
-		for _, one in ipairs(sys.files.list(folder == "" and "/" or folder) or {}) do
+		for _, one in ipairs(sys.files.list_directory(folder == "" and "/" or folder) or {}) do
 			local ending = one.name:sub(1, #stem + 1) == stem .. "." and one.name:match("%.([^.]+)$")
 			if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name, tag = one.name:sub(#stem + 2, -#ending - 2) } end
 		end
@@ -144,18 +144,18 @@ return function(o)
 	-- beside the indexes, which only this user can read, as it has names of files.
 	local read_names = require("pdog.list_sorting").read_names(require("pdog.list_sorting").FOLDER)
 	local cache = sys.find_app_folder_path("cache")
-	local values_at = cache and sys.files.make_private(cache .. "/columns") and cache .. "/columns/values" or nil
-	local disk_work, changes = require("files.disk_worker_tasks"), require("search.change_detection")
+	local values_at = cache and sys.files.create_private_directories(cache .. "/columns") and cache .. "/columns/values" or nil
+	local disk_worker_tasks, changes = require("files.disk_worker_tasks"), require("search.change_detection")
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
 	local function stamp_of(mark, unix_seconds)
 		--: is(mark, String); is(unix_seconds, Number)
 		--: returns(String)
-		local worked, status = pcall(function() return (disk_work.from_text(mark)) end)
+		local worked, status = pcall(function() return (disk_worker_tasks.status_from_text(mark)) end)
 		if not worked then status = nil end
 		if not status or status.file_type ~= "file" then return "" end
-		return changes.stamp_from_metadata(status.mtime + status.mtime_nsec / 1e9, status.size, disk_work.version_of(status), unix_seconds)
+		return changes.stamp_from_metadata(status.mtime + status.mtime_nsec / 1e9, status.size, disk_worker_tasks.version_from_status(status), unix_seconds)
 	end
-	local values = require("files.read_values").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, names = read_names, max_concurrent_reads = 4, most_kept = 100000, most_saved = 20000, find_file = function(at, name, give)
+	local values = require("files.file_property_cache").create_file_property_cache({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, property_names = read_names, max_concurrent_reads = 4, max_cached_files = 100000, max_saved_files = 20000, find_file = function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_entry_by_name(name, function(found)
@@ -163,7 +163,7 @@ return function(o)
 			local entry = found.discriminator == "done" and found.value or nil
 			give(entry and entry.discriminator == "file" and entry.file or nil)
 		end)
-	end, indexed = function(at, wanted, told)
+	end, read_indexed_properties = function(at, wanted, told)
 		local path = on_disk.path_of(at)
 		local place = path and o.index_of(path)
 		if not place then return told(nil) end
@@ -179,14 +179,14 @@ return function(o)
 	-- What a film's container says (video.container_metadata), of a file of the disk.
 	local function film_facts(at, told)
 		local path = on_disk.path_of(at)
-		local file = path and sys.files.open(path)
+		local file = path and sys.files.open_file_for_reading(path)
 		local size = file and file:size()
 		if not file or not size then
 			if file then file:close() end
 			return told(nil)
 		end
 		require("video.container_metadata").read_metadata(size, function(from, count, give)
-			local view = file:bytes(from, count)
+			local view = file:read_at(from, count)
 			give(view and view:text(0, view:size()) or "")
 		end, function(found)
 			file:close()
@@ -280,7 +280,7 @@ return function(o)
 		local known = is_avatar[at]
 		if known ~= nil then return known end
 		local path = on_disk.path_of(at)
-		local file = path and sys.files.find_file_type(path) == "file" and sys.files.open(path)
+		local file = path and sys.files.find_file_type(path) == "file" and sys.files.open_file_for_reading(path)
 		local begins = file and file:read(vrm.LOOKED) or ""
 		if file then file:close() end
 		if avatars_known >= 1000 then is_avatar, avatars_known = {}, 0 end
@@ -361,7 +361,7 @@ return function(o)
 			return key and require("pdog.sound_stream_list").thing_key(key) or nil
 		end }),
 		-- The trash: its items are files and folders, so they open by the Ways above.
-		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trashed").ORIGIN,
+		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		-- What a saved search finds, by the same Way: files and folders where they are, anything else as what is at its address.

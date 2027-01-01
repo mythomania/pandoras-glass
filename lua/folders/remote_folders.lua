@@ -7,7 +7,7 @@ local remote_address = require("folders.remote_address")
 local folders = require("folders.folder")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.json_schema")
+local json_schema = require("net.json_schema")
 local services = require("net.service")
 local sftp = require("net.sftp")
 local sftp_folder = require("folders.sftp_folder")
@@ -29,8 +29,8 @@ local M = {}
 --: ServerConnection = { token = String, current_state = ServerState, is_login_blocked = Boolean, login_connection = Optional(services.Connection), host = String }
 -- open_remote_folder(address_text, callback): Calls back with the folder once the server has confirmed that it exists. While logins are
 --   blocked, calls back immediately with a folder whose operations fail with the reason.
--- allow_login_to_address(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the user
---   isn't asked for a password without having requested it, for example by a window that is restored at the start.
+-- allow_login_to_address(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the
+--   user isn't asked for a password without having requested it, for example by a window that is restored at the start.
 -- reconnect(server): Lets the next request log in again after a connection has ended. A window that refreshes itself doesn't do that.
 -- disconnect(server): Ends the login and blocks further ones.
 -- folder_from_address(address_text): Returns a folder without checking whether it exists, or nil if the address is invalid.
@@ -224,12 +224,12 @@ function M.create_remote_folders(options)
 		-- Resolves the path on the server, so that parent folders are known by their real names.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { on_ended = function(outcome)
 			if is_finished then return end
-			local first_item = outcome.discriminator == "answer" and (schema.items_from_json(outcome.value) or {})[1] or nil
-			local path = (schema.fields_from_json(first_item) or NO_FIELDS).filename
+			local first_item = outcome.discriminator == "answer" and (json_schema.items_from_json(outcome.value) or {})[1] or nil
+			local path = (json_schema.fields_from_json(first_item) or NO_FIELDS).filename
 			if outcome.discriminator ~= "answer" or type(path) ~= "string" then return report_failure(outcome, address.path == "" and address.host or address.path) end
 			call = connection.call("stat", { path = path }, { on_ended = function(stat_outcome)
 				if is_finished then return end
-				local permissions = stat_outcome.discriminator == "answer" and (schema.fields_from_json(stat_outcome.value) or NO_FIELDS).permissions or nil
+				local permissions = stat_outcome.discriminator == "answer" and (json_schema.fields_from_json(stat_outcome.value) or NO_FIELDS).permissions or nil
 				if stat_outcome.discriminator ~= "answer" then return report_failure(stat_outcome, path) end
 				if type(permissions) == "number" and permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT ~= DIRECTORY_TYPE then return finish(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
 				local address_text = remote_address.text_from_address(address)

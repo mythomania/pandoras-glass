@@ -75,12 +75,12 @@ end
 function Connection:dispatch_events(timeout_ms)
 	--: is(timeout_ms, Number)
 	--: returns(Boolean, Boolean)
-	local received, error_message = self.socket:recv(65536, timeout_ms)
+	local received, error_message = self.socket:receive(65536, timeout_ms)
 	if not received then
 		self.disconnect_reason = self.disconnect_reason or error_message
 		return false, false
 	end
-	for _, descriptor in ipairs(received.fds) do self.received_descriptors[#self.received_descriptors + 1] = descriptor end
+	for _, descriptor in ipairs(received.received_descriptors) do self.received_descriptors[#self.received_descriptors + 1] = descriptor end
 	self.input = self.input .. received.data
 	while #self.input >= 8 do
 		local size = math.floor(read_u32(self.input, 4) / 65536)
@@ -99,7 +99,7 @@ function Connection:dispatch_events(timeout_ms)
 			self.close_descriptor(descriptor)
 		end
 	end
-	return received.data ~= "", received.served
+	return received.data ~= "", received.has_served_others
 end
 
 -- Waits until the globals are known. Nothing else can be used before. To do this without blocking, call dispatch_events until is_ready.

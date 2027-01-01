@@ -31,7 +31,7 @@ local CACHE_VERSION = 3
 
 --: local File = font_file.FontFile
 --: local Stat = path.Stat
---: FileAccess = { list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
+--: FileAccess = { list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open_file_for_reading = Function({ String }, { Optional(File) }) }
 --: CacheStorage = { read_cache = Function({}, { Optional(String) }), write_cache = Function({ String }, {}) }
 --: Options = { harfbuzz = harfbuzz.HarfBuzz, memory = memories.Memory, files = FileAccess, config = fontconfig.Config, cache = Optional(CacheStorage) }
 
@@ -268,7 +268,7 @@ return function(options)
 
 	-- Returns the faces that can be drawn. Empty if the file isn't a font.
 	local function scan_file(font_path)
-		local opened_file = files.open(font_path)
+		local opened_file = files.open_file_for_reading(font_path)
 		if not opened_file then return {} end
 		local face_descriptions = {}
 		for face_number, tables in ipairs(font_file.list_face_tables(opened_file)) do
@@ -289,7 +289,7 @@ return function(options)
 		end
 		local directory = { modification_stamp = modification_stamp, font_files = {}, subdirectory_names = {} }
 		--: is(directory, ScannedDirectory)
-		for _, directory_entry in ipairs(files.list(directory_path) or {}) do
+		for _, directory_entry in ipairs(files.list_directory(directory_path) or {}) do
 			local entry_path = path.join(directory_path, directory_entry.name)
 			local file_type = directory_entry.file_type == "link" and files.find_file_type(entry_path) or directory_entry.file_type
 			local stat = file_type == "file" and files.stat(entry_path)

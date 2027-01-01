@@ -1,66 +1,68 @@
--- Reading many small files one after the other without waiting for each: while one is processed, the next ones are being read.
---
---   read_ahead.of(list) -> read(i, told) -> a Running: reads the file at that index, for whoever reads most of them in this order. The reads of those after it begin as well, up to AHEAD files and BYTES, but
---     not those of files larger than SMALL. What was read ahead is given once; what is never asked for is dropped together with the function
+-- Reads many small files in order without waiting for each: while one is processed, the next ones are being read.
 local files = require("files.file")
 local results = require("results")
 
 local M = {}
 
 --: local Told = results.ResultCallback(results.Content(String))
--- told: who waits for it. got: if nobody has asked yet.
---: Reading = { told = Optional(Told), got = Optional(results.Result(results.Content(String))) }
+-- callback: Of whoever waits for the result. nil if nobody has asked for it yet.
+-- result: Set if the file was read before somebody asked for it.
+--: ReadAhead = { callback = Optional(Told), result = Optional(results.Result(results.Content(String))) }
 
-local AHEAD, BYTES, SMALL = 64, 2 ^ 20, 2 ^ 17
+-- How many files and bytes are read in advance. Files that are larger than MAX_FILE_BYTES aren't.
+local MAX_FILES_AHEAD, MAX_BYTES_AHEAD, MAX_FILE_BYTES = 64, 2 ^ 20, 2 ^ 17
 
-function M.create_reader(list)
-	--: is(list, List(files.File))
+-- Returns a function that reads the file at an index and starts to read the files after it. Most of the files should be read in the order
+-- of the list. Each result that was read in advance is returned once. Those that are never requested are released together with the
+-- function.
+function M.create_read_ahead_reader(file_list)
+	--: is(file_list, List(files.File))
 	--: returns(Function({ Number, Told }, { results.Operation }))
-	local reading, last = {}, 0 --: is(reading, Map(Number, Reading))
-	local function begin(i, file)
-		--: is(i, Number); is(file, files.File)
+	local read_by_index, last_started_index = {}, 0 --: is(read_by_index, Map(Number, ReadAhead))
+	local function start_read(index, file)
+		--: is(index, Number); is(file, files.File)
 		--: returns()
-		local own = { told = nil, got = nil } --: is(own, Reading)
-		reading[i], last = own, math.max(last, i)
+		local started_read = { callback = nil, result = nil } --: is(started_read, ReadAhead)
+		read_by_index[index], last_started_index = started_read, math.max(last_started_index, index)
 		file.read(function(result)
-			local told = own.told
-			own.told = nil
-			if told then told(result) else own.got = result end
+			local callback = started_read.callback
+			started_read.callback = nil
+			if callback then callback(result) else started_read.result = result end
 		end)
 	end
-	local function ahead(from)
-		--: is(from, Number)
+	local function start_next_reads(current_index)
+		--: is(current_index, Number)
 		--: returns()
-		-- Only once half of them are used up, so that many are asked for together.
-		if last - from > AHEAD / 2 then return end
-		local bytes = 0
-		for i = from + 1, math.min(from + AHEAD, #list) do
-			local file = list[i]
-			local size = file and file.size_bytes
-			if file and size and size <= SMALL then
-				bytes = bytes + size
-				if bytes > BYTES then return end
-				if i > last then begin(i, file) end
+		-- Wait until half of them are used, so that many are requested together.
+		if last_started_index - current_index > MAX_FILES_AHEAD / 2 then return end
+		local total_bytes = 0
+		for index = current_index + 1, math.min(current_index + MAX_FILES_AHEAD, #file_list) do
+			local file = file_list[index]
+			local size_bytes = file and file.size_bytes
+			if file and size_bytes and size_bytes <= MAX_FILE_BYTES then
+				total_bytes = total_bytes + size_bytes
+				if total_bytes > MAX_BYTES_AHEAD then return end
+				if index > last_started_index then start_read(index, file) end
 			end
 		end
 	end
-	return function(i, told)
-		--: is(i, Number); is(told, Told)
-		local file = list[i] or error("no file " .. i)
-		local own = reading[i]
-		reading[i] = nil
-		ahead(i)
-		if not own then return file.read(told) end
-		local got = own.got
-		if got then
-			told(got)
+	return function(index, callback)
+		--: is(index, Number); is(callback, Told)
+		local file = file_list[index] or error("no file " .. index)
+		local started_read = read_by_index[index]
+		read_by_index[index] = nil
+		start_next_reads(index)
+		if not started_read then return file.read(callback) end
+		local result = started_read.result
+		if result then
+			callback(result)
 			return { cancel = function() end }
 		end
-		own.told = told
+		started_read.callback = callback
 		return { cancel = function()
-			if own.told ~= told then return end
-			own.told = nil
-			told({ discriminator = "stopped" })
+			if started_read.callback ~= callback then return end
+			started_read.callback = nil
+			callback({ discriminator = "stopped" })
 		end }
 	end
 end

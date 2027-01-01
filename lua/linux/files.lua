@@ -1,31 +1,27 @@
--- The files of this computer, as files.file_system says, on Linux.
---
---   files(c, memory) -> the functions below; c: the C library (c.libc);
---     memory: bind.memory
+-- Implements files.file_system on Linux. What the functions do is described there.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
-local opened = require("linux.file_descriptors")
-local path = require("path")
+local file_system = require("files.file_system")
+local file_descriptors = require("linux.file_descriptors")
+local paths = require("path")
 
--- What is read at once from a file whose size isn't known.
-local CHUNK = 65536
+-- For files that don't report their size.
+local CHUNK_BYTES = 65536
 
 --: local View = memories.View
 --: local Descriptor = libc.Descriptor
---: local Stat = path.Stat
---: local Entry = path.DirectoryEntry
---: local Attribute = on_disk.Attribute
---: local Status = on_disk.Status
---: local Held = on_disk.ItemHandle
+--: local PathStat = paths.Stat
+--: local DirectoryEntry = paths.DirectoryEntry
+--: local ExtendedAttribute = file_system.ExtendedAttribute
+--: local FileStatus = file_system.FileStatus
+--: local ItemHandle = file_system.ItemHandle
 
--- What C is given for p. No file has a zero byte in its name, but a
--- configuration file or a theme can name one that does: that is given as a
--- name below a file, where nothing is.
-local function named(p)
-	--: is(p, String)
+-- Returns the path for C, where a zero byte would end it. No file has one in its name, but the text of a configuration file can contain
+-- one. It becomes a path that can't exist, because /dev/null is no directory.
+local function c_path_from_path(path)
+	--: is(path, String)
 	--: returns(String)
-	return p:find("\0", 1, true) and "/dev/null/none" or p
+	return path:find("\0", 1, true) and "/dev/null/none" or path
 end
 
 return function(c, memory)
@@ -33,726 +29,732 @@ return function(c, memory)
 	--: is(memory, memories.Memory)
 	local M = {}
 
-	-- reason: what C put in errno, or nil if it gave none.
-	local function message(what, p, reason)
-		--: is(what, String)
-		--: is(p, String)
-		--: is(reason, Optional(Number))
+	-- errno: nil if there is none.
+	local function create_error_message(action, path, errno)
+		--: is(action, String)
+		--: is(path, String)
+		--: is(errno, Optional(Number))
 		--: returns(String)
-		return what .. " " .. p .. ": " .. (reason and c.strerror(reason) or "unknown error")
+		return action .. " " .. path .. ": " .. (errno and c.strerror(errno) or "unknown error")
 	end
 
 	local File = {}
 	File.__index = File
 
-	-- Reads bytes into room, as many as fit unless the file ends before.
-	-- Returns how many, or nil and why.
-	function File:fill(room)
-		--: is(room, memories.Bytes)
-		local fd = self.fd
-		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
-		local got = 0
-		while got < room:size() do
-			local n, reason = c.read(fd, room:subarray(got, room:size() - got))
-			if n == 0 then break end
-			if n then
-				got = got + n
-			elseif reason ~= c.EINTR then
-				return nil, message("cannot read", self.path, reason)
+	function File:read_into(buffer)
+		--: is(buffer, memories.Bytes)
+		--: returns(Optional(Number), Optional(String))
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot read " .. self.path .. ": it is closed" end
+		local total_byte_count = 0
+		while total_byte_count < buffer:size() do
+			local read_byte_count, errno = c.read(descriptor, buffer:subarray(total_byte_count, buffer:size() - total_byte_count))
+			if read_byte_count == 0 then break end
+			if read_byte_count then
+				total_byte_count = total_byte_count + read_byte_count
+			elseif errno ~= c.EINTR then
+				return nil, create_error_message("cannot read", self.path, errno)
 			end
 		end
-		return got
+		return total_byte_count
 	end
 
-	-- At most n bytes, "" at the end.
-	function File:read(n)
-		local room = memory.Bytes(n)
-		local got, err = self:fill(room)
-		if not got then return nil, err end
-		return room:text(0, got)
+	function File:read(max_byte_count)
+		--: is(max_byte_count, Number)
+		--: returns(Optional(String), Optional(String))
+		local buffer = memory.Bytes(max_byte_count)
+		local byte_count, error_message = self:read_into(buffer)
+		if not byte_count then return nil, error_message end
+		return buffer:text(0, byte_count)
 	end
 
 	function File:seek(offset)
-		local fd = self.fd
-		if not fd then return nil, "cannot seek in " .. self.path .. ": it is closed" end
-		local at, reason = c.lseek(fd, offset, c.SEEK_SET)
-		if not at then return nil, message("cannot seek in", self.path, reason) end
+		--: is(offset, Number)
+		--: returns(Optional(Boolean), Optional(String))
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot seek in " .. self.path .. ": it is closed" end
+		local new_offset, errno = c.lseek(descriptor, offset, c.SEEK_SET)
+		if not new_offset then return nil, create_error_message("cannot seek in", self.path, errno) end
 		return true
 	end
 
-	-- Bytes of the whole file. Reading goes on at its start.
 	function File:size()
-		local fd = self.fd
-		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
-		local size, reason = c.lseek(fd, 0, c.SEEK_END)
-		if not size then return nil, message("cannot seek in", self.path, reason) end
-		c.lseek(fd, 0, c.SEEK_SET)
+		--: returns(Optional(Number), Optional(String))
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot read " .. self.path .. ": it is closed" end
+		local position, errno = c.lseek(descriptor, 0, c.SEEK_CUR)
+		if not position then return nil, create_error_message("cannot seek in", self.path, errno) end
+		local size, end_errno = c.lseek(descriptor, 0, c.SEEK_END)
+		if not size then return nil, create_error_message("cannot seek in", self.path, end_errno) end
+		local is_restored, restore_errno = c.lseek(descriptor, position, c.SEEK_SET)
+		if not is_restored then return nil, create_error_message("cannot seek in", self.path, restore_errno) end
 		return size
 	end
 
-	-- Bytes [from, from + count), fewer at the end of the file. No String is
-	-- made of them, and reading on isn't affected.
-	function File:bytes(from, count)
-		--: is(from, Number); is(count, Number)
+	function File:read_at(offset, byte_count)
+		--: is(offset, Number); is(byte_count, Number)
 		--: returns(Optional(View), Optional(String))
-		local fd = self.fd
-		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
-		local room, got = memory.Bytes(count), 0
-		while got < count do
-			local n, reason = c.pread(fd, room:subarray(got, count - got), from + got)
-			if n == 0 then break end
-			if n then
-				got = got + n
-			elseif reason ~= c.EINTR then
-				return nil, message("cannot read", self.path, reason)
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot read " .. self.path .. ": it is closed" end
+		local buffer, total_byte_count = memory.Bytes(byte_count), 0
+		while total_byte_count < byte_count do
+			local read_byte_count, errno = c.pread(descriptor, buffer:subarray(total_byte_count, byte_count - total_byte_count), offset + total_byte_count)
+			if read_byte_count == 0 then break end
+			if read_byte_count then
+				total_byte_count = total_byte_count + read_byte_count
+			elseif errno ~= c.EINTR then
+				return nil, create_error_message("cannot read", self.path, errno)
 			end
 		end
-		return room:view(0, got)
+		return buffer:view(0, total_byte_count)
 	end
 
 	function File:close()
-		local fd = self.fd
-		if fd then c.close(fd) end
+		--: returns()
+		local descriptor = self.fd
+		if descriptor then c.close(descriptor) end
 		self.fd = nil
 	end
 
-	local function opened_as(fd, p)
-		--: is(fd, Descriptor)
-		--: is(p, String)
+	local function create_file(descriptor, path)
+		--: is(descriptor, Descriptor)
+		--: is(path, String)
 		--: returns(File)
-		local file = setmetatable({ fd = fd, path = p }, File)
-		opened.register_descriptor(file, fd)
+		local file = setmetatable({ fd = descriptor, path = path }, File)
+		file_descriptors.register_descriptor(file, descriptor)
 		return file
 	end
 
-	function M.open(p)
-		--: is(p, String)
-		-- O_NONBLOCK: a pipe with nobody at its other end would be waited for. Files don't mind.
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
-		if not fd then return nil, message("cannot open", p, reason) end
-		return opened_as(fd, p)
+	function M.open_file_for_reading(path)
+		--: is(path, String)
+		-- O_NONBLOCK: Otherwise, opening a named pipe waits for a program that writes to it. It makes no difference for files.
+		local descriptor, errno = c.open(c_path_from_path(path), c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
+		if not descriptor then return nil, create_error_message("cannot open", path, errno) end
+		return create_file(descriptor, path)
 	end
 
-	function M.read_file(p)
-		local f, err = M.open(p)
-		if not f then return nil, err end
-		-- What it says about its size is enough for a file on a disk; pipes and what /proc has say nothing or 0. Parts of a long one would be in memory twice.
-		local size = f:size() or 0
+	function M.read_file(path)
+		local file, error_message = M.open_file_for_reading(path)
+		if not file then return nil, error_message end
+		-- Normal files are read in one piece. The parts of a large one would be in memory twice. Pipes and the files in /proc report no
+		-- size or 0.
+		local size = file:size() or 0
 		local parts = {}
-		local most = math.max(CHUNK, size + 1)
-		local chunk, why = f:read(most)
-		while chunk and #chunk == most do
+		local max_byte_count = math.max(CHUNK_BYTES, size + 1)
+		local chunk, read_error = file:read(max_byte_count)
+		while chunk and #chunk == max_byte_count do
 			parts[#parts + 1] = chunk
-			most = CHUNK
-			chunk, why = f:read(most)
+			max_byte_count = CHUNK_BYTES
+			chunk, read_error = file:read(max_byte_count)
 		end
-		f:close()
-		if not chunk then return nil, why end
+		file:close()
+		if not chunk then return nil, read_error end
 		if #parts == 0 then return chunk end
 		parts[#parts + 1] = chunk
 		return table.concat(parts)
 	end
 
-	-- Of what p links to.
-	function M.stat(p)
-		--: is(p, String)
-		--: returns(Optional(Stat), Optional(String))
-		local st = c.new.stat(1)
-		local ok, reason = c.stat(named(p), st)
-		if not ok then return nil, message("cannot read file information of", p, reason) end
-		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_nsec = st:get_st_mtim_tv_nsec(0) }
+	function M.stat(path)
+		--: is(path, String)
+		--: returns(Optional(PathStat), Optional(String))
+		local stat_buffer = c.new.stat(1)
+		local is_ok, errno = c.stat(c_path_from_path(path), stat_buffer)
+		if not is_ok then return nil, create_error_message("cannot read file information of", path, errno) end
+		return { size = stat_buffer:get_st_size(0), mtime = stat_buffer:get_st_mtime(0), mtime_nsec = stat_buffer:get_st_mtim_tv_nsec(0) }
 	end
 
-	-- p itself, until it's closed, whatever has its name by then: held.path leads to this very thing. In a directory that is held, held.path .. "/NAME" is what has that name
-	-- there. held.status(): as it is now, as M.status. follows: what a link leads to is held, and not the link.
-	function M.hold(p, follows)
-		--: is(p, String)
-		--: is(follows, Boolean)
-		--: returns(Optional(Held), Optional(String))
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + (follows and 0 or c.O_NOFOLLOW))
-		if not fd then return nil, message("cannot find", p, reason) end
-		local own = fd
-		return { path = ("/proc/self/fd/%d"):format(own:get_number()), status = function()
-			local st = c.new.statx(1)
-			local ok, why = c.statx(own, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS + c.STATX_BTIME, st)
-			if not ok then return nil, message("cannot read file information of", p, why) end
-			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
-			local kind = mode - mode % 4096
-			return { file_type = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
-				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_nsec = st:get_stx_mtime_tv_nsec(0),
-				ctime = st:get_stx_ctime_tv_sec(0), ctime_nsec = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
-		end, close = function() c.close(own) end }
+	function M.open_item_handle(path, follows_link)
+		--: is(path, String)
+		--: is(follows_link, Boolean)
+		--: returns(Optional(ItemHandle), Optional(String))
+		local descriptor, errno = c.open(c_path_from_path(path), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + (follows_link and 0 or c.O_NOFOLLOW))
+		if not descriptor then return nil, create_error_message("cannot find", path, errno) end
+		local item_descriptor = descriptor
+		return { path = ("/proc/self/fd/%d"):format(item_descriptor:get_number()), status = function()
+			local stat_buffer = c.new.statx(1)
+			local is_ok, statx_errno = c.statx(item_descriptor, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS + c.STATX_BTIME, stat_buffer)
+			if not is_ok then return nil, create_error_message("cannot read file information of", path, statx_errno) end
+			local mode, says_born = stat_buffer:get_stx_mode(0), stat_buffer:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
+			local type_bits = mode - mode % 4096
+			return { file_type = type_bits == c.S_IFREG and "file" or type_bits == c.S_IFDIR and "dir" or type_bits == c.S_IFLNK and "link" or "other", permission_bits = mode % 512, has_sticky_bit = math.floor(mode / 512) % 2 == 1 or nil, inode_number = stat_buffer:get_stx_ino(0),
+				device_id = stat_buffer:get_stx_dev_major(0) * 2 ^ 32 + stat_buffer:get_stx_dev_minor(0), hard_link_count = stat_buffer:get_stx_nlink(0), size = stat_buffer:get_stx_size(0), mtime = stat_buffer:get_stx_mtime_tv_sec(0), mtime_nsec = stat_buffer:get_stx_mtime_tv_nsec(0),
+				ctime = stat_buffer:get_stx_ctime_tv_sec(0), ctime_nsec = stat_buffer:get_stx_ctime_tv_nsec(0), birth_time = says_born and ("%.0f.%09.0f"):format(stat_buffer:get_stx_btime_tv_sec(0), stat_buffer:get_stx_btime_tv_nsec(0)) or "" }
+		end, close = function() c.close(item_descriptor) end }
 	end
 
-	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
-	-- file system, which is `device`, have the same at one time, but the next one can get it as soon as one is gone. born: when it was made, which no change of it changes, or "" if the
-	-- file system doesn't say. places: how many names it has. ctime: when anything about it was changed, which nobody can set.
-	function M.status(p)
-		--: is(p, String)
-		--: returns(Optional(Status), Optional(String))
-		local held, why = M.hold(p, false)
-		if not held then return nil, why end
-		local status, trouble = held.status()
-		held.close()
-		return status, trouble
+	function M.status(path)
+		--: is(path, String)
+		--: returns(Optional(FileStatus), Optional(String))
+		local handle, error_message = M.open_item_handle(path, false)
+		if not handle then return nil, error_message end
+		local status, status_error = handle.status()
+		handle.close()
+		return status, status_error
 	end
 
-	-- Of the file system that p itself is on: 32 bits that the file system derives from its own identifier (statvfs gives no more with every C library), and on file systems with
-	-- subvolumes (btrfs, bcachefs) the number of the subvolume, as each has inode numbers of its own. Neither changes when the computer starts anew, as device numbers do on btrfs.
-	function M.volume(p)
-		--: is(p, String)
+	-- Consists of f_fsid, of which statvfs(3) only returns 32 bits with every C library, and the number of the subvolume (btrfs, bcachefs),
+	-- because each subvolume has its own inode numbers. Device numbers can change with a restart on btrfs, but these don't.
+	function M.find_volume_id(path)
+		--: is(path, String)
 		--: returns(Optional(String))
-		local fd = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + c.O_NOFOLLOW)
-		if not fd then return nil end
-		local st, about = c.new.statx(1), c.new.statvfs(1)
-		local ok = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
-		local is_known = ok and c.statvfs(("/proc/self/fd/%d"):format(fd:get_number()), about)
-		c.close(fd)
-		if not ok or not is_known then return nil end
-		local says_subvolume = st:get_stx_mask(0) / c.STATX_SUBVOL % 2 >= 1
-		-- The upper half only repeats the sign of the lower.
-		local low = about:get_f_fsid(0)
-		return ("%.0f.%.0f"):format(low, says_subvolume and st:get_stx_subvol(0) or 0)
+		local descriptor = c.open(c_path_from_path(path), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + c.O_NOFOLLOW)
+		if not descriptor then return nil end
+		local stat_buffer, file_system_buffer = c.new.statx(1), c.new.statvfs(1)
+		local is_ok = c.statx(descriptor, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, stat_buffer)
+		local is_known = is_ok and c.statvfs(("/proc/self/fd/%d"):format(descriptor:get_number()), file_system_buffer)
+		c.close(descriptor)
+		if not is_ok or not is_known then return nil end
+		local says_subvolume = stat_buffer:get_stx_mask(0) / c.STATX_SUBVOL % 2 >= 1
+		-- The upper 32 bits only repeat the sign of the lower ones.
+		local low_bits = file_system_buffer:get_f_fsid(0)
+		return ("%.0f.%.0f"):format(low_bits, says_subvolume and stat_buffer:get_stx_subvol(0) or 0)
 	end
 
-	-- Whether the file system that p is on is only in memory (statfs(2): TMPFS_MAGIC, RAMFS_MAGIC), so that all of it is gone when the computer starts anew. nil: it can't be looked at.
-	function M.is_in_memory(p)
-		--: is(p, String)
+	-- Checks for TMPFS_MAGIC and RAMFS_MAGIC (statfs(2)).
+	function M.is_on_memory_file_system(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean))
-		local about = c.new.statvfs(1)
-		if not c.statvfs(named(p), about) then return nil end
-		local kind = about:get_f_type(0)
-		return kind == 0x01021994 or kind == 0x858458f6
+		local file_system_buffer = c.new.statvfs(1)
+		if not c.statvfs(c_path_from_path(path), file_system_buffer) then return nil end
+		local file_system_type = file_system_buffer:get_f_type(0)
+		return file_system_type == 0x01021994 or file_system_type == 0x858458f6
 	end
 
-	-- That nothing has this path: not that it can't be looked at.
-	function M.is_free(p)
-		--: is(p, String)
+	function M.is_path_free(path)
+		--: is(path, String)
 		--: returns(Boolean)
-		local ok, reason = c.lstat(named(p), c.new.stat(1))
-		return not ok and reason == c.ENOENT
+		local is_ok, errno = c.lstat(c_path_from_path(path), c.new.stat(1))
+		return not is_ok and errno == c.ENOENT
 	end
 
-	-- Whether its file system encrypts it by itself, with a key of its own (fscrypt), apart from what the whole disk is. nil: nobody knows.
-	function M.is_encrypted(p)
-		--: is(p, String)
+	-- Checks for fscrypt.
+	function M.is_encrypted_individually(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean))
-		local file, st = M.open(p), c.new.statx(1)
-		local fd = file and file.fd
-		if not file or not fd then return nil end
-		local ok = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
+		local file, stat_buffer = M.open_file_for_reading(path), c.new.statx(1)
+		local descriptor = file and file.fd
+		if not file or not descriptor then return nil end
+		local is_ok = c.statx(descriptor, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, stat_buffer)
 		file:close()
-		if not ok then return nil end
-		-- One that can't encrypt says nothing about it.
-		return st:get_stx_attributes(0) / c.STATX_ATTR_ENCRYPTED % 2 >= 1
+		if not is_ok then return nil end
+		-- File systems without encryption don't set this bit.
+		return stat_buffer:get_stx_attributes(0) / c.STATX_ATTR_ENCRYPTED % 2 >= 1
 	end
 
-	-- "dir", "file" (anything else that exists) or nil, following links.
-	function M.find_file_type(p)
-		--: is(p, String)
-		local dir = c.opendir(named(p))
-		if dir then
-			c.closedir(dir)
-			return "dir"
-		end
-		return c.access(named(p), c.F_OK) and "file" or nil
+	function M.find_file_type(path)
+		--: is(path, String)
+		--: returns(Optional(String))
+		local stat_buffer = c.new.stat(1)
+		if not c.stat(c_path_from_path(path), stat_buffer) then return nil end
+		local mode = stat_buffer:get_st_mode(0)
+		return mode - mode % 4096 == c.S_IFDIR and "dir" or "file"
 	end
 
-	function M.is_link(p)
-		--: is(p, String)
+	function M.is_link(path)
+		--: is(path, String)
 		--: returns(Boolean)
-		return c.readlink(named(p), memory.Bytes(1)) ~= nil
+		return c.readlink(c_path_from_path(path), memory.Bytes(1)) ~= nil
 	end
 
-	-- What a directory holds, sorted by name.
-	function M.list(p)
-		--: is(p, String)
-		local dir, reason = c.opendir(named(p))
-		if not dir then return nil, message("cannot list", p, reason) end
-		local out = {}
-		--: is(out, List(Entry))
-		local e = c.readdir(dir)
-		while e do
-			local name, type_ = e:get_d_name(0), e:get_d_type(0)
+	function M.list_directory(path)
+		--: is(path, String)
+		local directory, errno = c.opendir(c_path_from_path(path))
+		if not directory then return nil, create_error_message("cannot list", path, errno) end
+		local entries = {}
+		--: is(entries, List(DirectoryEntry))
+		local entry, read_error = c.readdir(directory)
+		while entry do
+			local name, type_ = entry:get_d_name(0), entry:get_d_type(0)
 			if name ~= "." and name ~= ".." then
-				local kind
+				local file_type
 				if type_ == c.DT_DIR then
-					kind = "dir"
+					file_type = "dir"
 				elseif type_ == c.DT_REG then
-					kind = "file"
+					file_type = "file"
 				elseif type_ == c.DT_LNK then
-					kind = "link"
+					file_type = "link"
 				else -- a file system that doesn't say
-					local full = path.join(p, name)
-					kind = M.is_link(full) and "link" or M.find_file_type(full) or "file"
+					local entry_path = paths.join(path, name)
+					file_type = M.is_link(entry_path) and "link" or M.find_file_type(entry_path) or "file"
 				end
-				out[#out + 1] = { name = name, file_type = kind }
+				entries[#entries + 1] = { name = name, file_type = file_type }
 			end
-			e = c.readdir(dir)
+			entry, read_error = c.readdir(directory)
 		end
-		c.closedir(dir)
-		table.sort(out, function(a, b) return a.name < b.name end)
-		return out
+		c.closedir(directory)
+		-- At the end of the directory, readdir(3) sets no error number.
+		if read_error then return nil, create_error_message("cannot list", path, read_error) end
+		table.sort(entries, function(a, b) return a.name < b.name end)
+		return entries
 	end
 
-	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.file_system's list_sized).
-	-- One call of the kernel gives all names that fit into NAMES bytes, with what kind each is, so only a file is asked about by itself, and by its name in the open
-	-- directory, not by a path from the root. The memory for the names is used again by the next directory that is opened after this one is closed.
-	local NAMES = 65536
-	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
-	function M.list_sized(p)
-		--: is(p, String)
-		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
-		if not fd then return nil, message("cannot list", p, reason) end
-		local st = sized_st
-		local ok, why = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
-		if not ok then
-			c.close(fd)
-			return nil, message("cannot read file information of", p, why)
+	-- One system call returns as many names with their types as fit into the buffer. So only files need a call of their own, which uses the
+	-- name in the open directory instead of the whole path. The buffers are reused.
+	local MAX_RECORD_BYTES = 65536
+	local unused_buffers, shared_statx = {}, c.new.statx(1) --: is(unused_buffers, List(memories.Bytes))
+	function M.iterate_directory_with_sizes(path)
+		--: is(path, String)
+		--: returns(Optional(file_system.DirectoryIterator), Optional(String))
+		local descriptor, errno = c.open(c_path_from_path(path), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
+		if not descriptor then return nil, create_error_message("cannot list", path, errno) end
+		local stat_buffer = shared_statx
+		local is_ok, statx_errno = c.statx(descriptor, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, stat_buffer)
+		if not is_ok then
+			c.close(descriptor)
+			return nil, create_error_message("cannot read file information of", path, statx_errno)
 		end
-		local room = table.remove(spare) or memory.Bytes(NAMES)
-		-- at, filled: where the next record begins in `room`, and how much of it the kernel wrote. is_over: nothing more is read.
-		local at, filled, is_over = 0, 0, false
+		local buffer = table.remove(unused_buffers) or memory.Bytes(MAX_RECORD_BYTES)
+		-- next_record_offset, filled_byte_count: In the buffer.
+		local next_record_offset, filled_byte_count, is_over = 0, 0, false
 		local function close()
 			if is_over then return end
 			is_over = true
-			c.close(fd)
-			spare[#spare + 1] = room
+			c.close(descriptor)
+			unused_buffers[#unused_buffers + 1] = buffer
 		end
 		local function next()
 			--: returns(Optional(String), Boolean, Number)
 			while not is_over do
-				if at >= filled then
-					-- 0: the end. nil: it can't be read, or no longer.
-					local count = c.posix_getdents(fd, room, 0)
-					if not count or count <= 0 then return nil, false, 0 end
-					at, filled = 0, count
+				if next_record_offset >= filled_byte_count then
+					-- 0: The end. nil: An error.
+					local byte_count = c.posix_getdents(descriptor, buffer, 0)
+					if not byte_count or byte_count <= 0 then return nil, false, 0 end
+					next_record_offset, filled_byte_count = 0, byte_count
 				end
-				-- A record, as the kernel writes it (struct linux_dirent64, man2/getdents.2:179-185; musl's struct dirent, arch/generic/bits/dirent.h): the inode's number and
-				-- an offset, 8 bytes each; d_reclen, how long the record is, 2 bytes; d_type, 1 byte; then the name, which ends with a zero. What follows that zero
-				-- up to d_reclen isn't written (linux 7.3.5, fs/readdir.c:352-376), so the name's end is looked for from its beginning.
-				local from = at
-				local length = room:get(from + 16) + 256 * room:get(from + 17)
-				if length < 20 or from + length > filled then return nil, false, 0 end
-				at = from + length
-				local kind, to = room:get(from + 18), from + 19
-				while to < at and room:get(to) ~= 0 do to = to + 1 end
-				local count = to - from - 19
-				-- "." and "..".
-				if count == 1 and room:get(from + 19) == 46 or count == 2 and room:get(from + 19) == 46 and room:get(from + 20) == 46 then continue end
-				if kind == c.DT_DIR then return room:text(from + 19, count), true, 0 end
-				-- A file system that doesn't say what kind something is (DT_UNKNOWN, man2/getdents.2:132-152) is asked as for a file. A link is asked about itself.
-				if kind ~= c.DT_REG and kind ~= c.DT_UNKNOWN then return room:text(from + 19, count), false, 0 end
-				local name = room:text(from + 19, count)
-				-- It fails for one that was removed in the meantime, which is then left out.
-				if c.statx(fd, name, c.AT_EMPTY_PATH + c.AT_SYMLINK_NOFOLLOW, c.STATX_BASIC_STATS, st) then
-					local mode = st:get_stx_mode(0)
-					local is = mode - mode % 4096
-					if is == c.S_IFDIR then return name, true, 0 end
-					return name, false, is == c.S_IFREG and st:get_stx_size(0) or 0
+				-- The kernel writes struct linux_dirent64 (getdents(2)): d_ino and d_off with 8 bytes each, d_reclen with 2, d_type with 1,
+				-- and d_name, which ends with a zero byte. The bytes between that one and d_reclen are undefined (linux 7.3.5,
+				-- fs/readdir.c:352-376), so the end of the name is searched from its start.
+				local record_offset = next_record_offset
+				local length = buffer:get(record_offset + 16) + 256 * buffer:get(record_offset + 17)
+				if length < 20 or record_offset + length > filled_byte_count then return nil, false, 0 end
+				next_record_offset = record_offset + length
+				local entry_type, name_end_offset = buffer:get(record_offset + 18), record_offset + 19
+				while name_end_offset < next_record_offset and buffer:get(name_end_offset) ~= 0 do name_end_offset = name_end_offset + 1 end
+				local name_byte_count = name_end_offset - record_offset - 19
+				-- "." and ".."
+				if name_byte_count == 1 and buffer:get(record_offset + 19) == 46 or name_byte_count == 2 and buffer:get(record_offset + 19) == 46 and buffer:get(record_offset + 20) == 46 then continue end
+				if entry_type == c.DT_DIR then return buffer:text(record_offset + 19, name_byte_count), true, 0 end
+				-- DT_UNKNOWN: Some file systems don't report the type (getdents(2)).
+				if entry_type ~= c.DT_REG and entry_type ~= c.DT_UNKNOWN then return buffer:text(record_offset + 19, name_byte_count), false, 0 end
+				local name = buffer:text(record_offset + 19, name_byte_count)
+				-- Fails if the file was removed in the meantime. Then it's skipped.
+				if c.statx(descriptor, name, c.AT_EMPTY_PATH + c.AT_SYMLINK_NOFOLLOW, c.STATX_BASIC_STATS, stat_buffer) then
+					local mode = stat_buffer:get_stx_mode(0)
+					local type_bits = mode - mode % 4096
+					if type_bits == c.S_IFDIR then return name, true, 0 end
+					return name, false, type_bits == c.S_IFREG and stat_buffer:get_stx_size(0) or 0
 				end
 			end
 			return nil, false, 0
 		end
-		return { device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), next = next, close = close }
+		return { device_id = stat_buffer:get_stx_dev_major(0) * 2 ^ 32 + stat_buffer:get_stx_dev_minor(0), next = next, close = close }
 	end
 
-	function M.realpath(p)
-		--: is(p, String)
-		local real, reason = c.realpath(named(p), memory.Bytes(c.PATH_MAX))
-		if not real then return nil, message("cannot resolve", p, reason) end
+	function M.realpath(path)
+		--: is(path, String)
+		local real, errno = c.realpath(c_path_from_path(path), memory.Bytes(c.PATH_MAX))
+		if not real then return nil, create_error_message("cannot resolve", path, errno) end
 		return real
 	end
 
-	-- The working directory.
-	function M.cwd()
-		local dir, reason = c.getcwd(memory.Bytes(c.PATH_MAX))
-		if not dir then return nil, message("cannot find", "the working directory", reason) end
-		return dir
+	function M.get_working_directory()
+		local directory_path, errno = c.getcwd(memory.Bytes(c.PATH_MAX))
+		if not directory_path then return nil, create_error_message("cannot find", "the working directory", errno) end
+		return directory_path
 	end
 
-	-- Waits until the disk has what was written to fd. EINTR: a signal came first.
-	local function sync(fd)
-		--: is(fd, Descriptor)
+	-- Waits until the disk has the content, also if signals interrupt it.
+	local function sync(descriptor)
+		--: is(descriptor, Descriptor)
 		--: returns(Optional(Boolean), Optional(Number))
 		while true do
-			local ok, reason = c.fsync(fd)
-			if ok or reason ~= c.EINTR then return ok, reason end
+			local is_ok, errno = c.fsync(descriptor)
+			if is_ok or errno ~= c.EINTR then return is_ok, errno end
 		end
 	end
 
-	-- Waits until the disk has the names in a directory, which is stored apart from the files.
-	local function sync_dir(p)
-		--: is(p, String)
+	local function sync_directory(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local fd, reason = c.open(p, c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not fd then return nil, message("cannot sync directory", p, reason) end
-		local ok, why = sync(fd)
-		c.close(fd)
-		-- EINVAL: a file system that can't do this for directories (fsync(2)).
-		if ok or why == c.EINVAL then return true end
-		return nil, message("cannot sync directory", p, why)
+		local descriptor, errno = c.open(path, c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not descriptor then return nil, create_error_message("cannot sync directory", path, errno) end
+		local is_ok, sync_errno = sync(descriptor)
+		c.close(descriptor)
+		-- EINVAL: The file system doesn't support this for directories (fsync(2)).
+		if is_ok or sync_errno == c.EINVAL then return true end
+		return nil, create_error_message("cannot sync directory", path, sync_errno)
 	end
 
-	-- mode: of p itself, if it has to be made; nil: as usual
-	local function make_dirs(p, mode)
-		--: is(p, String)
+	-- mode: Of the last directory, if it has to be created. Its missing parents always get the default one, which nil also stands for.
+	local function create_missing_directories(path, mode)
+		--: is(path, String)
 		--: is(mode, Optional(Number))
 		--: returns(Optional(Boolean), Optional(String))
-		if M.find_file_type(p) == "dir" then return true end
-		local up = path.dirname(p)
-		if up ~= p then
-			local ok, err = make_dirs(up, nil)
-			if not ok then return nil, err end
+		if M.find_file_type(path) == "dir" then return true end
+		local parent_path = paths.dirname(path)
+		if parent_path ~= path then
+			local is_ok, error_message = create_missing_directories(parent_path, nil)
+			if not is_ok then return nil, error_message end
 		end
-		local ok, reason = c.mkdir(p, mode or 511) -- 0777, less the umask
-		if ok then return sync_dir(up) end
-		if M.find_file_type(p) == "dir" then return true end
-		return nil, message("cannot create directory", p, reason)
+		local is_ok, errno = c.mkdir(path, mode or 511) -- 0777, less the umask
+		if is_ok then return sync_directory(parent_path) end
+		if M.find_file_type(path) == "dir" then return true end
+		return nil, create_error_message("cannot create directory", path, errno)
 	end
 
-	local function write_all(fd, bytes)
-		--: is(fd, Descriptor)
+	local function write_all(descriptor, bytes)
+		--: is(descriptor, Descriptor)
 		--: is(bytes, View)
 		--: returns(Boolean, Optional(Number))
-		local sent = 0
-		while sent < bytes:size() do
-			local n, reason = c.write(fd, bytes:view(sent, bytes:size() - sent))
-			if n then
-				sent = sent + n
-			elseif reason ~= c.EINTR then
-				return false, reason
+		local written_byte_count = 0
+		while written_byte_count < bytes:size() do
+			local byte_count, errno = c.write(descriptor, bytes:view(written_byte_count, bytes:size() - written_byte_count))
+			if byte_count then
+				written_byte_count = written_byte_count + byte_count
+			elseif errno ~= c.EINTR then
+				return false, errno
 			end
 		end
 		return true
 	end
 
-	-- A file that only is in memory, with these bytes. name: for what goes wrong.
-	function M.in_memory(name, bytes)
+	function M.create_memory_file(name, bytes)
 		--: is(name, String)
 		--: is(bytes, String)
 		--: returns(Optional(File), Optional(String))
-		local fd, reason = c.memfd_create(name, c.MFD_CLOEXEC)
-		if not fd then return nil, message("cannot create", name, reason) end
-		local ok, why = write_all(fd, memory.view(bytes))
-		if ok then return opened_as(fd, name) end
-		c.close(fd)
-		return nil, message("cannot write", name, why)
+		local descriptor, errno = c.memfd_create(name, c.MFD_CLOEXEC)
+		if not descriptor then return nil, create_error_message("cannot create", name, errno) end
+		local is_ok, write_errno = write_all(descriptor, memory.view(bytes))
+		if is_ok then return create_file(descriptor, name) end
+		c.close(descriptor)
+		return nil, create_error_message("cannot write", name, write_errno)
 	end
 
-	M.sync_dir = sync_dir
+	M.sync_directory = sync_directory
 
-	-- Makes a directory that only this user can look into, unless it's there. It survives a power cut when this returns true.
-	function M.make_private(p)
-		--: is(p, String)
+	function M.create_private_directories(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		return make_dirs(p, 448) -- 0700
+		return create_missing_directories(path, 448) -- 0700
 	end
 
-	-- A new file, to be written, which only this user can read. There must be none with this name.
-	function M.create(p)
-		--: is(p, String)
+	function M.create_private_file(path)
+		--: is(path, String)
 		--: returns(Optional(File), Optional(String))
-		local fd, reason = c.open_O_CREAT(named(p), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
-		if not fd then return nil, message("cannot create", p, reason) end
-		return opened_as(fd, p)
+		local descriptor, errno = c.open_O_CREAT(c_path_from_path(path), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
+		if not descriptor then return nil, create_error_message("cannot create", path, errno) end
+		return create_file(descriptor, path)
 	end
 
-	-- Where reading and writing goes on.
 	function File:write(bytes)
 		--: is(bytes, View)
 		--: returns(Optional(Boolean), Optional(String))
-		local fd = self.fd
-		if not fd then return nil, "cannot write " .. self.path .. ": it is closed" end
-		local ok, reason = write_all(fd, bytes)
-		if ok then return true end
-		return nil, message("cannot write", self.path, reason)
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot write " .. self.path .. ": it is closed" end
+		local is_ok, errno = write_all(descriptor, bytes)
+		if is_ok then return true end
+		return nil, create_error_message("cannot write", self.path, errno)
 	end
 
-	-- Waits until the disk has all of it. Its name is stored apart: sync_dir.
 	function File:sync()
 		--: returns(Optional(Boolean), Optional(String))
-		local fd = self.fd
-		if not fd then return nil, "cannot sync " .. self.path .. ": it is closed" end
-		local ok, reason = sync(fd)
-		if ok then return true end
-		return nil, message("cannot sync", self.path, reason)
+		local descriptor = self.fd
+		if not descriptor then return nil, "cannot sync " .. self.path .. ": it is closed" end
+		local is_ok, errno = sync(descriptor)
+		if is_ok then return true end
+		return nil, create_error_message("cannot sync", self.path, errno)
 	end
 
-	-- What has the new name already is gone then.
-	function M.rename(from, to)
-		--: is(from, String); is(to, String)
+	function M.rename_and_replace(old_path, new_path)
+		--: is(old_path, String); is(new_path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.rename(named(from), named(to))
-		if ok then return true end
-		return nil, message("cannot rename", from, reason)
+		local is_ok, errno = c.rename(c_path_from_path(old_path), c_path_from_path(new_path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot rename", old_path, errno)
 	end
 
-	local function last_of(p)
-		--: is(p, String)
+	local function get_last_name(path)
+		--: is(path, String)
 		--: returns(String)
-		return named(p):match("([^/]*)/*$") or ""
+		return c_path_from_path(path):match("([^/]*)/*$") or ""
 	end
-	-- Fails if there is something with the new name. Some file systems, such as NFS, can't do that in one step: there it's looked for before.
-	function M.rename_to_free(from, to)
-		--: is(from, String); is(to, String)
+	function M.rename_without_replacing(old_path, new_path)
+		--: is(old_path, String); is(new_path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local from_dir, reason = c.open(path.dirname(named(from)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not from_dir then return nil, message("cannot rename", from, reason) end
-		local to_dir, why = c.open(path.dirname(named(to)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not to_dir then
-			c.close(from_dir)
-			return nil, message("cannot rename to", to, why)
+		local old_directory, errno = c.open(paths.dirname(c_path_from_path(old_path)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not old_directory then return nil, create_error_message("cannot rename", old_path, errno) end
+		local new_directory, new_directory_errno = c.open(paths.dirname(c_path_from_path(new_path)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not new_directory then
+			c.close(old_directory)
+			return nil, create_error_message("cannot rename to", new_path, new_directory_errno)
 		end
-		local ok, cause = c.renameat2(from_dir, last_of(from), to_dir, last_of(to), c.RENAME_NOREPLACE)
-		c.close(from_dir)
-		c.close(to_dir)
-		if ok then return true end
-		if cause == c.EXDEV then return nil, on_disk.ELSEWHERE end
-		if cause == c.EINVAL then
-			if M.status(to) then return nil, message("cannot create", to, c.EEXIST) end
-			return M.rename(from, to)
+		local is_ok, rename_errno = c.renameat2(old_directory, get_last_name(old_path), new_directory, get_last_name(new_path), c.RENAME_NOREPLACE)
+		c.close(old_directory)
+		c.close(new_directory)
+		if is_ok then return true end
+		if rename_errno == c.EXDEV then return nil, file_system.DIFFERENT_FILE_SYSTEM end
+		if rename_errno == c.EINVAL then
+			if M.status(new_path) then return nil, create_error_message("cannot create", new_path, c.EEXIST) end
+			return M.rename_and_replace(old_path, new_path)
 		end
-		return nil, message(cause == c.EEXIST and "cannot create" or "cannot rename", cause == c.EEXIST and to or from, cause)
+		return nil, create_error_message(rename_errno == c.EEXIST and "cannot create" or "cannot rename", rename_errno == c.EEXIST and new_path or old_path, rename_errno)
 	end
 
-	-- Each gets the other's name, in one step. Fails if one of them isn't there, and where the file system can't do that, such as NFS.
-	function M.exchange(p, other)
-		--: is(p, String); is(other, String)
+	function M.exchange_names(path, other_path)
+		--: is(path, String); is(other_path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local dir, reason = c.open(path.dirname(named(p)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not dir then return nil, message("cannot rename", p, reason) end
-		local other_dir, why = c.open(path.dirname(named(other)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not other_dir then
-			c.close(dir)
-			return nil, message("cannot rename", other, why)
+		local directory, errno = c.open(paths.dirname(c_path_from_path(path)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not directory then return nil, create_error_message("cannot rename", path, errno) end
+		local other_directory, other_errno = c.open(paths.dirname(c_path_from_path(other_path)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not other_directory then
+			c.close(directory)
+			return nil, create_error_message("cannot rename", other_path, other_errno)
 		end
-		local ok, cause = c.renameat2(dir, last_of(p), other_dir, last_of(other), c.RENAME_EXCHANGE)
-		c.close(dir)
-		c.close(other_dir)
-		if ok then return true end
-		return nil, message("cannot rename", p, cause)
+		local is_ok, rename_errno = c.renameat2(directory, get_last_name(path), other_directory, get_last_name(other_path), c.RENAME_EXCHANGE)
+		c.close(directory)
+		c.close(other_directory)
+		if is_ok then return true end
+		return nil, create_error_message("cannot rename", path, rename_errno)
 	end
 
-	-- Where a link leads, as it's written.
-	function M.read_link(p)
-		--: is(p, String)
+	function M.read_link(path)
+		--: is(path, String)
 		--: returns(Optional(String), Optional(String))
-		local room = memory.Bytes(c.PATH_MAX)
-		local count, reason = c.readlink(named(p), room)
-		if not count then return nil, message("cannot read the link", p, reason) end
-		return room:text(0, count)
+		local buffer = memory.Bytes(c.PATH_MAX)
+		local byte_count, errno = c.readlink(c_path_from_path(path), buffer)
+		if not byte_count then return nil, create_error_message("cannot read the link", path, errno) end
+		return buffer:text(0, byte_count)
 	end
 
-	-- leads_to: as it's to be written. Fails if there is something called p.
-	function M.make_link(leads_to, p)
-		--: is(leads_to, String); is(p, String)
+	function M.create_link(link_target, path)
+		--: is(link_target, String); is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
-		local ok, reason = c.symlink(leads_to, named(p))
-		if ok then return true end
-		return nil, message("cannot create", p, reason)
+		if link_target == "" or link_target:find("%z") then return nil, "the target of the link is invalid" end
+		local is_ok, errno = c.symlink(link_target, c_path_from_path(path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot create", path, errno)
 	end
 
-	-- A second name for a file. Unlike rename, it fails if there is something called that. So do file systems without second names, such as FAT.
-	function M.add_name(from, to)
-		--: is(from, String); is(to, String)
+	function M.create_hard_link(existing_path, new_path)
+		--: is(existing_path, String); is(new_path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.link(named(from), named(to))
-		if ok then return true end
-		return nil, message("cannot create", to, reason)
+		local is_ok, errno = c.link(c_path_from_path(existing_path), c_path_from_path(new_path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot create", new_path, errno)
 	end
 
 	-- XATTR_SIZE_MAX and XATTR_LIST_MAX of linux/limits.h
-	local MOST_KNOWN = 65536
-	-- What programs have written about p, with their names without the "user." that all of them have: extended attributes, xattr(7). None where the file
-	-- system doesn't have them. Those that go in between are left out.
-	function M.attributes(p)
-		--: is(p, String)
-		--: returns(Optional(List(Attribute)), Optional(String))
-		local room, found = memory.Bytes(MOST_KNOWN), {}
-		--: is(found, List(Attribute))
-		local size, reason = c.listxattr(named(p), room)
+	local MAX_EXTENDED_ATTRIBUTE_BYTES = 65536
+	-- Skips attributes that are removed in the meantime.
+	function M.list_extended_attributes(path)
+		--: is(path, String)
+		--: returns(Optional(List(ExtendedAttribute)), Optional(String))
+		local buffer, attributes = memory.Bytes(MAX_EXTENDED_ATTRIBUTE_BYTES), {}
+		--: is(attributes, List(ExtendedAttribute))
+		local size, errno = c.listxattr(c_path_from_path(path), buffer)
 		if not size then
-			if reason == c.EOPNOTSUPP then return found end
-			return nil, message("cannot read the extended attributes of", p, reason)
+			if errno == c.EOPNOTSUPP then return attributes end
+			return nil, create_error_message("cannot read the extended attributes of", path, errno)
 		end
-		for full in room:text(0, size):gmatch("[^%z]+") do
+		for full in buffer:text(0, size):gmatch("[^%z]+") do
 			local name = full:match("^user%.(.+)$")
 			if name then
-				local count, why = c.getxattr(named(p), full, room)
-				if count then found[#found + 1] = { name = name, text = room:text(0, count) } elseif why ~= c.ENODATA then return nil, message("cannot read the extended attributes of", p, why) end
+				local byte_count, attribute_errno = c.getxattr(c_path_from_path(path), full, buffer)
+				if byte_count then attributes[#attributes + 1] = { name = name, text = buffer:text(0, byte_count) } elseif attribute_errno ~= c.ENODATA then return nil, create_error_message("cannot read the extended attributes of", path, attribute_errno) end
 			end
 		end
-		return found
+		return attributes
 	end
 
-	function M.set_attribute(p, name, text)
-		--: is(p, String); is(name, String); is(text, String)
+	function M.set_extended_attribute(path, name, text)
+		--: is(path, String); is(name, String); is(text, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
-		local ok, reason = c.setxattr(named(p), "user." .. name, memory.view(text), 0)
-		if ok then return true end
-		return nil, message("cannot set attribute " .. name .. " on", p, reason)
+		local is_ok, errno = c.setxattr(c_path_from_path(path), "user." .. name, memory.view(text), 0)
+		if is_ok then return true end
+		return nil, create_error_message("cannot set attribute " .. name .. " on", path, errno)
 	end
 
-	-- true, too, if there is none.
-	function M.remove_attribute(p, name)
-		--: is(p, String); is(name, String)
+	function M.remove_extended_attribute(path, name)
+		--: is(path, String); is(name, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return true end
-		local ok, reason = c.removexattr(named(p), "user." .. name)
-		if ok or reason == c.ENODATA then return true end
-		return nil, message("cannot remove attribute " .. name .. " from", p, reason)
+		local is_ok, errno = c.removexattr(c_path_from_path(path), "user." .. name)
+		if is_ok or errno == c.ENODATA then return true end
+		return nil, create_error_message("cannot remove attribute " .. name .. " from", path, errno)
 	end
 
-	-- rights: as status has them
-	function M.can_write(p)
-		--: is(p, String)
+	function M.can_write(path)
+		--: is(path, String)
 		--: returns(Boolean)
-		return (c.access(named(p), c.W_OK))
+		return (c.access(c_path_from_path(path), c.W_OK))
 	end
-	function M.set_rights(p, rights)
-		--: is(p, String); is(rights, Number)
+	function M.set_permissions(path, permission_bits)
+		--: is(path, String); is(permission_bits, Number)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.chmod(named(p), rights)
-		if ok then return true end
-		return nil, message("cannot change the permissions of", p, reason)
-	end
-
-	-- Only where all that is written goes to the disk at once later: sync_file_system.
-	function M.make_unsynced_dir(p)
-		--: is(p, String)
-		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
-		if ok then return true end
-		return nil, message("cannot create directory", p, reason)
-	end
-	function M.make_unsynced_link(leads_to, p)
-		--: is(leads_to, String); is(p, String)
-		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.symlink(leads_to, named(p))
-		if ok then return true end
-		return nil, message("cannot create the link", p, reason)
-	end
-	-- Waits until everything that was written so far to the file system of p is on the disk.
-	function M.sync_file_system(p)
-		--: is(p, String)
-		--: returns(Optional(Boolean), Optional(String))
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
-		if not fd then return nil, message("cannot sync", p, reason) end
-		local ok, why = c.syncfs(fd)
-		c.close(fd)
-		if ok then return true end
-		return nil, message("cannot sync", p, why)
+		local is_ok, errno = c.chmod(c_path_from_path(path), permission_bits)
+		if is_ok then return true end
+		return nil, create_error_message("cannot change the permissions of", path, errno)
 	end
 
-	-- When it was last changed.
-	function M.set_changed(p, seconds, ns)
-		--: is(p, String); is(seconds, Number); is(ns, Number)
+	function M.create_directory_without_sync(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
-		if not fd then return nil, message("cannot change the time of", p, reason) end
+		local is_ok, errno = c.mkdir(c_path_from_path(path), 511) -- 0777, less the umask
+		if is_ok then return true end
+		return nil, create_error_message("cannot create directory", path, errno)
+	end
+	function M.create_link_without_sync(link_target, path)
+		--: is(link_target, String); is(path, String)
+		--: returns(Optional(Boolean), Optional(String))
+		local is_ok, errno = c.symlink(link_target, c_path_from_path(path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot create the link", path, errno)
+	end
+	function M.sync_file_system(path)
+		--: is(path, String)
+		--: returns(Optional(Boolean), Optional(String))
+		local descriptor, errno = c.open(c_path_from_path(path), c.O_RDONLY + c.O_CLOEXEC)
+		if not descriptor then return nil, create_error_message("cannot sync", path, errno) end
+		local is_ok, sync_errno = c.syncfs(descriptor)
+		c.close(descriptor)
+		if is_ok then return true end
+		return nil, create_error_message("cannot sync", path, sync_errno)
+	end
+
+	function M.set_modification_time(path, seconds, nanoseconds)
+		--: is(path, String); is(seconds, Number); is(nanoseconds, Number)
+		--: returns(Optional(Boolean), Optional(String))
+		local descriptor, errno = c.open(c_path_from_path(path), c.O_RDONLY + c.O_CLOEXEC)
+		if not descriptor then return nil, create_error_message("cannot change the time of", path, errno) end
 		local times = c.new.timespec(2)
 		times:set_tv_nsec(0, c.UTIME_OMIT)
 		times:set_tv_sec(1, seconds)
-		times:set_tv_nsec(1, ns)
-		local ok, why = c.futimens(fd, times)
-		c.close(fd)
-		if ok then return true end
-		return nil, message("cannot change the time of", p, why)
+		times:set_tv_nsec(1, nanoseconds)
+		local is_ok, time_errno = c.futimens(descriptor, times)
+		c.close(descriptor)
+		if is_ok then return true end
+		return nil, create_error_message("cannot change the time of", path, time_errno)
 	end
 
-	-- One directory, in one that is there. It fails if there is something called that.
-	function M.make_dir(p)
-		--: is(p, String)
+	function M.create_directory(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
-		if not ok then return nil, message("cannot create directory", p, reason) end
-		return sync_dir(path.dirname(p))
+		local is_ok, errno = c.mkdir(c_path_from_path(path), 511) -- 0777, less the umask
+		if not is_ok then return nil, create_error_message("cannot create directory", path, errno) end
+		return sync_directory(paths.dirname(path))
 	end
 
-	-- Fails if something is in it.
-	function M.remove_dir(p)
-		--: is(p, String)
+	function M.remove_empty_directory(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.rmdir(named(p))
-		if ok then return true end
-		return nil, message("cannot remove", p, reason)
+		local is_ok, errno = c.rmdir(c_path_from_path(path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot remove", path, errno)
 	end
 
-	function M.remove(p)
-		--: is(p, String)
+	function M.remove_file_or_link(path)
+		--: is(path, String)
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, reason = c.unlink(named(p))
-		if ok then return true end
-		return nil, message("cannot remove", p, reason)
+		local is_ok, errno = c.unlink(c_path_from_path(path))
+		if is_ok then return true end
+		return nil, create_error_message("cannot remove", path, errno)
 	end
 
-	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
-	-- computer after a power cut, unless it may be lost then. When it returns true, those are the new ones.
-	function M.replace_file(p, bytes, may_be_lost)
-		--: is(p, String); is(may_be_lost, Optional(Boolean))
-		local ok, err = make_dirs(path.dirname(p), nil)
-		if not ok then return nil, err end
-		local tmp = p .. ".tmp" .. c.getpid()
-		-- One left by a process that had this id and died.
-		c.unlink(tmp)
-		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 420) -- 0644
-		if not fd then return nil, message("cannot create", tmp, reason) end
-		local written, why = write_all(fd, memory.view(bytes))
-		if written and not may_be_lost then
-			-- Else some file systems store the new name before the bytes, and a power cut leaves an empty file.
-			local kept, cause = sync(fd)
-			written, why = kept == true, cause
-		end
-		c.close(fd)
-		if not written then
-			c.unlink(tmp)
-			return nil, message("cannot write", tmp, why)
-		end
-		local renamed, cause = c.rename(tmp, p)
-		if not renamed then
-			c.unlink(tmp)
-			return nil, message("cannot replace", p, cause)
-		end
-		if may_be_lost then return true end
-		return sync_dir(path.dirname(p))
+	-- Returns the permissions for a file that replaces this one, which are never wider than the old ones, and the old group. If the path is
+	-- a link, its target counts.
+	local function choose_replacement_permissions(path)
+		--: is(path, String)
+		--: returns(Number, Optional(Number))
+		local stat_buffer = c.new.stat(1)
+		local is_ok, errno = c.stat(c_path_from_path(path), stat_buffer)
+		if is_ok then return bit.band(stat_buffer:get_st_mode(0), 420), stat_buffer:get_st_gid(0) end -- 0644
+		-- If the old permissions are unknown, only this user gets access.
+		return errno == c.ENOENT and 420 or 384, nil -- 0644, 0600
 	end
 
-	-- Bytes that nobody can guess (random.4).
-	function M.random(count)
-		--: is(count, Number)
+	local function write_and_rename(path, bytes, waits_for_disk)
+		--: is(path, String); is(bytes, String); is(waits_for_disk, Boolean)
+		--: returns(Optional(Boolean), Optional(String))
+		local is_ok, error_message = create_missing_directories(paths.dirname(path), nil)
+		if not is_ok then return nil, error_message end
+		local temporary_path = path .. ".tmp" .. c.getpid()
+		-- A process with the same id can have left one when it was killed.
+		c.unlink(temporary_path)
+		local permission_bits, old_group_id = choose_replacement_permissions(path)
+		-- The new file can belong to another group than the old one, so access for the group is only added once the group is known to be
+		-- the same.
+		local is_group_checked = permission_bits % 64 >= 32 and permission_bits % 8 < 4
+		local descriptor, errno = c.open_O_CREAT(temporary_path, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, is_group_checked and permission_bits - 32 or permission_bits)
+		if not descriptor then return nil, create_error_message("cannot create", temporary_path, errno) end
+		if is_group_checked then
+			local stat_buffer = c.new.statx(1)
+			-- If this fails, the group has less access than before.
+			if c.statx(descriptor, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, stat_buffer) and stat_buffer:get_stx_gid(0) == old_group_id then c.chmod(temporary_path, permission_bits) end
+		end
+		local is_written, write_errno = write_all(descriptor, memory.view(bytes))
+		if is_written and waits_for_disk then
+			-- Otherwise, some file systems store the new name before the content, and a power cut leaves an empty file.
+			local is_synced, sync_errno = sync(descriptor)
+			is_written, write_errno = is_synced == true, sync_errno
+		end
+		c.close(descriptor)
+		if not is_written then
+			c.unlink(temporary_path)
+			return nil, create_error_message("cannot write", temporary_path, write_errno)
+		end
+		local is_renamed, rename_errno = c.rename(temporary_path, path)
+		if not is_renamed then
+			c.unlink(temporary_path)
+			return nil, create_error_message("cannot replace", path, rename_errno)
+		end
+		if not waits_for_disk then return true end
+		return sync_directory(paths.dirname(path))
+	end
+
+	function M.replace_file(path, bytes)
+		--: is(path, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(path, bytes, true)
+	end
+
+	function M.replace_file_without_sync(path, bytes)
+		--: is(path, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(path, bytes, false)
+	end
+
+	-- Returns bytes that nobody can predict (random(4)).
+	function M.random(byte_count)
+		--: is(byte_count, Number)
 		--: returns(String)
-		local source, why = M.open("/dev/urandom")
-		if not source then error(why or "no random bytes", 0) end
-		local bytes, reason = source:read(count)
-		source:close()
-		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
+		local random_source, error_message = M.open_file_for_reading("/dev/urandom")
+		if not random_source then error(error_message or "no random bytes", 0) end
+		local bytes, read_error = random_source:read(byte_count)
+		random_source:close()
+		if not bytes or #bytes < byte_count then error(read_error or "too few random bytes", 0) end
 		return bytes
 	end
 
-	function M.shown(p)
-		--: is(p, String)
+	function M.native_path_from_path(path)
+		--: is(path, String)
 		--: returns(String)
-		return p
+		return path
 	end
 
-	function M.written(text)
+	function M.path_from_native_path(text)
 		--: is(text, String)
 		--: returns(Optional(String))
 		if text == "" then return nil end
-		if path.is_absolute(text) then return path.normalize(text) end
-		local from = M.cwd()
-		return from and path.normalize(path.join(from, text)) or nil
+		if paths.is_absolute(text) then return paths.normalize(text) end
+		local working_directory = M.get_working_directory()
+		return working_directory and paths.normalize(paths.join(working_directory, text)) or nil
 	end
 
-	--: extends(File, on_disk.File)
-	-- These, as files.file_system has them.
-	function M.on_disk()
-		--: returns(on_disk.Files)
-		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.shown, path_from_native_path = M.written }
+	--: extends(File, file_system.OpenFile)
+	function M.get_file_system()
+		--: returns(file_system.FileSystem)
+		return { find_volume_id = M.find_volume_id, is_on_memory_file_system = M.is_on_memory_file_system, open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, replace_file_without_sync = M.replace_file_without_sync, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, iterate_directory_with_sizes = M.iterate_directory_with_sizes, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, create_directory_without_sync = M.create_directory_without_sync, create_link_without_sync = M.create_link_without_sync, sync_file_system = M.sync_file_system, set_modification_time = M.set_modification_time, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path }
 	end
 
 	return M

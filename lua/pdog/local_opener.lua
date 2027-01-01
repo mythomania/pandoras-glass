@@ -10,7 +10,7 @@ local insides = require("files.container_formats")
 local opener = require("pdog.resource_opener")
 local results = require("results")
 
---: Options = { place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.EventLoop, formats = List(insides.Format) }
+--: Options = { place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.EventLoop, formats = List(insides.ContainerFormat) }
 --: Kept = { entity_tag = String, folder = folders.Folder }
 
 local KEPT = 8
@@ -21,7 +21,7 @@ local DEEPEST = 8
 local function read_only(file)
 	--: is(file, files.File)
 	--: returns(files.File)
-	local own = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version, is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes,
+	local own = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version, is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start,
 		data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(own, files.File)
 	return own
 end
@@ -58,7 +58,7 @@ local function opening(o)
 			if found.discriminator ~= "done" then return fail(found) end
 			local format = found.value[1]
 			if not format then return fail(results.failed("Can't open “" .. name .. (depth > 0 and "”: it contains no supported archive." or "”: not a supported archive."))) end
-			steps.set_current_operation(format.look_inside(read_only(file), function(looked)
+			steps.set_current_operation(format.read_inner_content(read_only(file), function(looked)
 				if looked.discriminator ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.error_message_from_result(looked))) end
 				local inside = looked.value
 				if inside.discriminator == "folder" then return next_(inside.folder) end

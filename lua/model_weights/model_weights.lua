@@ -188,7 +188,7 @@ local function read(file, name, told, is_brief)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		--: returns()
 		if is_over then return end
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, byte_count = count }, function(got)
 			if got.discriminator == "done" then return give(got.value) end
 			is_over = true
 			told(got)
@@ -281,11 +281,11 @@ local function list_properties(facts)
 end
 
 function M.find_by(others)
-	--: is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
+	--: is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
 	local function read_properties(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
-		if not name or not M.is_named(name) then return others.read(file, name, told) end
+		if not name or not M.is_named(name) then return others.read_properties(file, name, told) end
 		return read(file, name, function(found)
 			-- Without them, the file can still be found by its name.
 			if found.discriminator == "failed" then return told(results.success(nil)) end
@@ -294,8 +294,8 @@ function M.find_by(others)
 			told(results.success(own and list_properties(own.facts) or nil))
 		end, true)
 	end
-	--: is(read_properties, file_finding.ReadPropertiesOf)
-	local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
+	--: is(read_properties, file_finding.ReadPropertiesFunction)
+	local own = { reader_version = others.reader_version .. ", " .. VERSION, read_properties = read_properties } --: is(own, file_finding.PropertyReader)
 	return own
 end
 

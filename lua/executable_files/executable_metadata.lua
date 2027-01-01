@@ -35,7 +35,7 @@ local M = {}
 --:   matches = Function({ String }, { Boolean }),
 --:   read_json_view = Function({ files.File, Optional(String), results.ResultCallback(Optional(Shown)) }, { results.Operation }),
 --:   icon = Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation }),
---:   find_by = Function({ file_finding.ReadProperties }, { file_finding.ReadProperties }),
+--:   find_by = Function({ file_finding.PropertyReader }, { file_finding.PropertyReader }),
 --: }
 --: Found = { elf = Optional(elfs.Found), pe = Optional(pes.Found) }
 
@@ -192,7 +192,7 @@ local function read(file, name, told)
 	local function need(at, count, give)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		if is_over then return end
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, byte_count = count }, function(got)
 			if got.discriminator == "done" then return give(got.value) end
 			is_over = true
 			told(got)
@@ -241,23 +241,23 @@ function M.new(o)
 		end)
 	end
 	local function find_by(others)
-		--: is(others, file_finding.ReadProperties)
-		--: returns(file_finding.ReadProperties)
+		--: is(others, file_finding.PropertyReader)
+		--: returns(file_finding.PropertyReader)
 		local function read_properties(file, name, told)
 			--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 			-- Programs of Linux have no ending.
-			if not name or not is_named(name) and name:find(".", 2, true) then return others.read(file, name, told) end
+			if not name or not is_named(name) and name:find(".", 2, true) then return others.read_properties(file, name, told) end
 			return read(file, name, function(read_)
 				-- Without them, the file can still be found by its name.
 				if read_.discriminator == "failed" then return told(results.success(nil)) end
 				if read_.discriminator ~= "done" then return told(read_) end
 				local found = read_.value
-				if not found then return others.read(file, name, told) end
+				if not found then return others.read_properties(file, name, told) end
 				told(results.success(list_properties(found)))
 			end)
 		end
-		--: is(read_properties, file_finding.ReadPropertiesOf)
-		local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
+		--: is(read_properties, file_finding.ReadPropertiesFunction)
+		local own = { reader_version = others.reader_version .. ", " .. VERSION, read_properties = read_properties } --: is(own, file_finding.PropertyReader)
 		return own
 	end
 	local new = { is_named = is_named, matches = matches, read_json_view = show, icon = icon, find_by = find_by } --: is(new, ExecutableMetadataReader)

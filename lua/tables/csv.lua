@@ -209,7 +209,7 @@ local function hold(tools, file, separator)
 		if not own then return end
 		local begins = own.at
 		-- What was left over of the last piece belongs to a row that goes on in this one.
-		file.read_part({ from_byte = begins + #left, count_bytes = PIECE }, function(part)
+		file.read_part({ from_byte = begins + #left, byte_count = PIECE }, function(part)
 			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
@@ -264,7 +264,7 @@ local function read_block(tools, held, i, told)
 			end
 			local function is_there() return from >= held.piece.from_byte and to <= held.piece.from_byte + #held.piece.content end
 			if is_there() then return tell() end
-			steps.set_current_operation(held.file.read_part({ from_byte = from, count_bytes = math.max(to - from, AHEAD) }, function(part)
+			steps.set_current_operation(held.file.read_part({ from_byte = from, byte_count = math.max(to - from, AHEAD) }, function(part)
 				if part.discriminator ~= "done" then return told(part) end
 				held.piece = { from_byte = from, content = part.value }
 				if not is_there() then return told(results.failed("the file has become shorter")) end
@@ -386,7 +386,7 @@ local function open(tools, look, options, told)
 	steps.set_current_operation(look(function(found)
 		if found.discriminator ~= "done" then return told(found) end
 		local file = found.value
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 65536 }, function(begins)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 65536 }, function(begins)
 			if begins.discriminator ~= "done" then return told(begins) end
 			local guess = M.guess(begins.value)
 			local held = hold(tools, file, given or guess.separator)

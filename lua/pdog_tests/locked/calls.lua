@@ -15,22 +15,22 @@ local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true })
 local c = sys.c
 
 if arg[1] == "orphan" then
-	local socket = require("linux.sockets")(c, sys.memory, print)
-	local now_ms = require("linux.processes")(c).now_ms
+	local socket = require("linux.sockets").create_socket_event_loop(c, sys.memory, print)
+	local now_ms = require("linux.processes").create_process_functions(c).now_ms
 	local pid
 	local noting = setmetatable({ posix_spawn = function(...)
 		pid = c.posix_spawn(...)
 		return pid
 	end }, { __index = c })
-	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process")({ c = noting, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
+	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = sys.memory, architecture = sys.architecture, root = root, socket_event_loop = socket,
 		read_file = require("linux.files")(c, sys.memory).read_file, now_ms = now_ms }), schedule = socket.schedule, now_ms = now_ms, log = print })
 	local process = assert(start({ module_folder_path = root .. "/lua/pdog_tests/", module_name = "locked/work", libraries = {},
 		readable_file_paths = {}, limits = { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 2 ^ 20 }, max_start_cpu_ms = 5000 }))
 	local is_there = false
 	process:send_request({ 1 }, "echo", 5000, function(answer) is_there = answer ~= nil end)
 	local one = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-	local idle = socket.socket(one)
-	while not is_there and not process:find_exit_error_message() do idle:recv(1, 100) end
+	local idle = socket.socket_from_descriptor(one)
+	while not is_there and not process:find_exit_error_message() do idle:receive(1, 100) end
 	io.write(process:find_exit_error_message() or pid, "\n")
 	io.flush()
 	c.kill(c.getpid(), c.SIGKILL)
@@ -56,7 +56,7 @@ for name in ([[read write pread64 pwrite64 pwritev2 lseek fstat close brk munmap
 	may[c["SYS_" .. name]] = true
 end
 
-local helps, why = require("linux.seccomp_filter")(c, sys.architecture, { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 4096 })
+local helps, why = require("linux.seccomp_filter").enter_sandbox(c, sys.architecture, { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 4096 })
 if helps == nil then error(why, 0) end
 
 local function whole(value) return ffi.new("long", value) end

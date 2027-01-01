@@ -157,11 +157,11 @@ return function(options)
 					end
 				else
 					all[#all + 1] = function(size_steps, size_failed, hear)
-						size_steps.set_current_operation(files.find_size(file, function(size)
+						size_steps.set_current_operation(files.find_file_size(file, function(size)
 							if size.discriminator ~= "done" then return size_failed(size) end
 							hear({ size = size.value, last_written_at_unix_seconds = file.changed_at_unix_seconds, read = function(own_steps, from, to, failed, done)
 								if to <= from then return done("") end
-								own_steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.discriminator == "done" then done(read.value) else failed(read) end end))
+								own_steps.set_current_operation(file.read_part({ from_byte = from, byte_count = to - from }, function(read) if read.discriminator == "done" then done(read.value) else failed(read) end end))
 							end })
 						end))
 					end

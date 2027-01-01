@@ -53,7 +53,7 @@ function parts.libc()
 	return own
 end
 function parts.files() return require("linux.files")(M.libc, M.memory) end
-function parts.now_ms() return require("linux.processes")(M.libc).now_ms end
+function parts.now_ms() return require("linux.processes").create_process_functions(M.libc).now_ms end
 function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
 function parts.png() return require("draw.png_decoder")(M.memory, M.zlib) end
@@ -68,7 +68,7 @@ end })
 
 -- What starts processes of our own: worker_process.lua's start.
 function M.companions(sockets)
-	return require("linux.worker_process").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
+	return require("linux.worker_process").create_worker_process_starter({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets, now_ms = M.now_ms })
 end
 
 -- What starts locked processes (sandboxed_process.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
@@ -80,7 +80,7 @@ function M.locked(sockets, log)
 		last = pid
 		return pid, why
 	end }, { __index = c })
-	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets,
 		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.schedule, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)
@@ -99,12 +99,12 @@ end
 -- linux.sockets and linux.descriptors, which tell log what goes wrong.
 function M.connections(log)
 	local c = M.libc
-	local sockets = require("linux.sockets")(c, M.memory, log)
-	local descriptors = require("linux.descriptors")(c, M.memory, sockets.watch)
+	local sockets = require("linux.sockets").create_socket_event_loop(c, M.memory, log)
+	local descriptors = require("linux.descriptors").create_descriptor_functions(c, M.memory, sockets.watch_descriptor)
 	-- Two connected sockets.
 	local function pair()
 		local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM, 0)
-		return sockets.socket(assert(one)), sockets.socket(other)
+		return sockets.socket_from_descriptor(assert(one)), sockets.socket_from_descriptor(other)
 	end
 	return sockets, descriptors, pair
 end

@@ -25,7 +25,7 @@ local argument_list = require("commands.argument_list")
 --   allowed. If Windows can't create the container, the program isn't started. Access is granted by changing the access control lists of
 --   these files while the program runs.
 -- container_records_path: The folder where containers are recorded, so that windows.system can remove them after a crash.
---: ProgramOpenerDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = on_disk.Files, random_bytes = Function({ Number }, { String }), container_records_path = String, now_ms = Function({}, { Number }), environment = List(String), is_sandboxed = Boolean, log = Function({ String }, {}) }
+--: ProgramOpenerDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = on_disk.FileSystem, random_bytes = Function({ Number }, { String }), container_records_path = String, now_ms = Function({}, { Number }), environment = List(String), is_sandboxed = Boolean, log = Function({ String }, {}) }
 -- is_complete: False if there were more than MAX_SNAPSHOT_FILES files.
 --: FileFingerprint = { size = Number, mtime = Number, mtime_nsec = Number }
 --: FolderSnapshot = { files = Map(String, FileFingerprint), is_complete = Boolean }
@@ -70,7 +70,7 @@ return function(dependencies)
 				return
 			end
 			if status.file_type == "dir" then
-				for _, entry in ipairs(files.list(file_path) or {}) do
+				for _, entry in ipairs(files.list_directory(file_path) or {}) do
 					if count <= MAX_SNAPSHOT_FILES then visit(path.join(file_path, entry.name)) end
 				end
 			else fingerprint_by_path[file_path] = { size = status.size, mtime = status.mtime, mtime_nsec = status.mtime_nsec } end

@@ -13,14 +13,14 @@ return function(support)
 		local bwrap = walled and support.program("BWRAP", "bwrap")
 		local directory = support.directory()
 		directories[#directories + 1] = directory
-		local commands = runner({ c = support.libc, memory = support.memory, socket = sockets, now_ms = support.now_ms,
+		local commands = runner.create_command_runner({ c = support.libc, memory = support.memory, socket_event_loop = sockets, now_ms = support.now_ms,
 			environment = { "HOME=" .. directory.path, "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "PATH=/nonexistent" },
-			shut_in = walled and { path = bwrap, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
+			sandbox = walled and { bubblewrap_path = bwrap, always_readable_paths = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		local function finish(is_done)
 			local last = support.now_ms() + 20000
 			while not is_done() do
 				assert(support.now_ms() < last, "it doesn't end")
-				sockets.wait(100)
+				sockets.wait_for_events(100)
 				assert(#problems == 0, problems[1])
 			end
 		end

@@ -1,101 +1,99 @@
--- worker_process.lua, on Linux: the stream is a socket, 3 in the other process.
---
---   companions({ c, memory, architecture, root, socket, now_ms }) -> { start }; as linux.system has them
---   companions.inside(c, memory, parent, architecture, root) -> an Inside, and its linux.sockets; parent: the id of the process that started this one
-local worker_processes = require("worker_process")
+-- Implements worker_process on Linux. The stream is a socket, which is descriptor 3 in the worker process.
 local connections = require("linux.connections")
+local disk_folder = require("folders.disk_folder")
 local libc = require("c.libc")
+local linux_files = require("linux.files")
+local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
-local files_of = require("linux.files")
-local folders = require("folders.disk_folder")
 local processes = require("linux.processes")
-local programs = require("linux.luajit_processes")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
-local watching = require("linux.watcher")
+local watcher = require("linux.watcher")
+local worker_process = require("worker_process")
 
-local LEAVE_MS = 2000
-
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }) }
---: extends(connections.Connection, streams.Stream)
+-- How long a worker process may take to exit after its stream was closed, before it's killed.
+local EXIT_TIMEOUT_MS = 2000
 
 local M = {}
 
-function M.new(opts)
-	--: is(opts, Options)
-	local c = opts.c
-	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
-	local connect = connections(c, opts.memory, opts.socket)
-	local Other = {}
-	Other.__index = Other
-	function Other:read(max)
-		--: is(max, Number)
-		return self.own:read(max)
+function M.create_worker_process_starter(dependencies)
+	--: is(dependencies, luajit_processes.LuajitProcessDependencies)
+	--: returns(worker_process.StartWorkerProcess)
+	local c, root = dependencies.c, dependencies.root
+	local started_processes = luajit_processes.create_luajit_processes(dependencies)
+	local create_connection = connections.create_connection_factory(c, dependencies.memory, dependencies.socket_event_loop)
+	local WorkerStream = {}
+	WorkerStream.__index = WorkerStream
+	function WorkerStream:read(max_bytes)
+		--: is(max_bytes, Number)
+		return self.connection:read(max_bytes)
 	end
-	function Other:write(data)
+	function WorkerStream:write(data)
 		--: is(data, String)
-		return self.own:write(data)
+		return self.connection:write(data)
 	end
-	function Other:watch(handler, mode)
+	function WorkerStream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
-		self.own:watch(handler, mode)
+		self.connection:watch(handler, mode)
 	end
-	function Other:close()
+	function WorkerStream:close()
 		if not self.is_open then return end
 		self.is_open = false
-		self.own:close()
-		program.reap(self.id, opts.now_ms() + LEAVE_MS, function() end)
+		self.connection:close()
+		started_processes.wait_for_exit(self.process_id, dependencies.now_ms() + EXIT_TIMEOUT_MS, function() end)
 	end
-	--: extends(Other, streams.Stream)
+	--: extends(WorkerStream, streams.Stream)
 
-	local function start(file, arguments)
-		--: is(file, String)
+	local function start_worker_process(script_path, arguments)
+		--: is(script_path, String)
 		--: is(arguments, List(String))
-		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
-		local all = { opts.root .. "/lua/" .. file, opts.root, ("%d"):format(c.getpid()) }
-		if file:find("^start=") then all[1], all[2] = opts.root .. "/lua/pdog/start.lua", file end
-		for _, one in ipairs(arguments) do all[#all + 1] = one end
-		local id, why = program.start(all, nil, theirs)
-		c.close(theirs)
-		if not id then
-			c.close(ours)
-			return nil, why
+		local our_socket, worker_socket, errno = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+		if not our_socket or not worker_socket then return nil, "cannot make sockets: " .. (errno and c.strerror(errno) or "") end
+		local program_arguments = { root .. "/lua/" .. script_path, root, ("%d"):format(c.getpid()) }
+		if script_path:find("^start=") then program_arguments[1], program_arguments[2] = root .. "/lua/pdog/start.lua", script_path end
+		for _, argument in ipairs(arguments) do program_arguments[#program_arguments + 1] = argument end
+		local process_id, error_message = started_processes.start_luajit(program_arguments, nil, worker_socket, nil)
+		c.close(worker_socket)
+		if not process_id then
+			c.close(our_socket)
+			return nil, error_message
 		end
-		c.fcntl_F_SETFL(ours, c.O_NONBLOCK)
-		return setmetatable({ own = connect(ours), id = id, is_open = true }, Other), nil
+		c.fcntl_F_SETFL(our_socket, c.O_NONBLOCK)
+		return setmetatable({ connection = create_connection(our_socket), process_id = process_id, is_open = true }, WorkerStream), nil
 	end
-	--: is(start, worker_processes.StartWorkerProcess)
-	return { start = start }
+	--: is(start_worker_process, worker_process.StartWorkerProcess)
+	return start_worker_process
 end
 
-function M.inside(c, memory, parent, architecture, root)
+-- For use in a worker process. Returns its context and event loop, or nil if the process that started it has already ended. From then on,
+-- the worker process is killed when that process ends, so its work can stop at any point.
+function M.create_worker_context(c, memory, parent_process_id, architecture, root)
 	--: is(architecture, String); is(root, String)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(parent, Number)
-	-- Whatever it does then: what it does can be cut off anywhere.
+	--: is(parent_process_id, Number)
+	--: returns(Optional(worker_process.WorkerContext), Optional(sockets.SocketEventLoop))
 	assert((c.prctl_PR_SET_PDEATHSIG(c.SIGKILL)), "cannot end with the program")
-	if c.getppid() ~= parent then return nil end
+	if c.getppid() ~= parent_process_id then return nil end
 	local fd = assert((c.dup(3)), "there is no socket")
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
-	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
-	local start = M.new({ c = c, memory = memory, architecture = architecture, root = root, socket = socket, now_ms = process.now_ms }).start
-	local context = { create_disk_folders = function(is_low)
-		--: is(is_low, Boolean)
-		local watch = watching({ c = c, memory = memory, socket = socket })
-		local disk = folders({ start_worker_process = start, schedule = socket.schedule, now_ms = process.now_ms, watch_folder = watch.file, is_low_priority = is_low })
-		return { get_folder = disk.get_folder, close = function()
-			disk.close()
-			watch.close()
+	local socket_event_loop, process_functions, files = sockets.create_socket_event_loop(c, memory, function(error_message) error(error_message, 0) end), processes.create_process_functions(c), linux_files(c, memory)
+	local start_worker_process = M.create_worker_process_starter({ c = c, memory = memory, architecture = architecture, root = root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms })
+	local worker_context = { create_disk_folders = function(is_low_priority)
+		--: is(is_low_priority, Boolean)
+		local file_watcher = watcher.create_watcher({ c = c, memory = memory, socket_event_loop = socket_event_loop })
+		local disk_folders = disk_folder({ start_worker_process = start_worker_process, schedule = socket_event_loop.schedule, now_ms = process_functions.now_ms, watch_folder = file_watcher.watch_file, is_low_priority = is_low_priority })
+		return { get_folder = disk_folders.get_folder, close = function()
+			disk_folders.close()
+			file_watcher.close()
 		end }
 	end, lower_priority = function()
-		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
+		-- The lowest priority. The I/O priority follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.on_disk(), random_bytes = files.random, now_ms = process.now_ms, now_unix_seconds = process.unix_time, wait = socket.wait, schedule = socket.schedule, parent_stream = connections(c, memory, socket)(fd) }
-	--: is(context, worker_processes.WorkerContext)
-	return context, socket
+	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, wait = socket_event_loop.wait_for_events, schedule = socket_event_loop.schedule, parent_stream = connections.create_connection_factory(c, memory, socket_event_loop)(fd) }
+	--: is(worker_context, worker_process.WorkerContext)
+	return worker_context, socket_event_loop
 end
 
 return M

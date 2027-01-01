@@ -169,7 +169,7 @@ function parts.random(first, last)
 		-- TypeScript gets them all at once, as it takes long to start.
 		if has_types then
 			make_dirs(types)
-			assert(files.rename(folder, types .. "/" .. seed))
+			assert(files.rename_and_replace(folder, types .. "/" .. seed))
 		else remove_all(folder) end
 	end
 	outside.print(("%d random modules the same in LuaJIT and Node, %d take too long"):format(same, skipped))

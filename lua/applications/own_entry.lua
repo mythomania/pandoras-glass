@@ -31,7 +31,7 @@ local function exec_value(program)
 end
 
 function M.new(files, folder, id, title, program, icon)
-	--: is(files, on_disk.Files); is(folder, String); is(id, String); is(title, String); is(program, String); is(icon, String)
+	--: is(files, on_disk.FileSystem); is(folder, String); is(id, String); is(title, String); is(program, String); is(icon, String)
 	--: returns(OwnEntry)
 	local path = folder .. "/" .. id .. ".desktop"
 	-- The keys of the entry that this program added; nil: there is none.
@@ -56,7 +56,7 @@ function M.new(files, folder, id, title, program, icon)
 	end, set_added = function(is_added)
 		if not is_added then
 			if not added() then return nil end
-			local ok, why = files.remove(path)
+			local ok, why = files.remove_file_or_link(path)
 			return not ok and (why or "it can't be removed") or nil
 		end
 		if files.is_link(path) or files.find_file_type(path) and not added() then return path .. " is there already" end

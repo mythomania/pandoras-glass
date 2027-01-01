@@ -70,36 +70,13 @@ lua/declarative_configuration/memory_file.lua: return
 lua/declarative_configuration/nixos.lua: return
 lua/declarative_configuration/opentofu.lua: return
 lua/deflate.lua: return
-lua/disks/drive_list.lua: return
-lua/disks/image_file.lua: return
-lua/disks/udisks.lua: return
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
 lua/extensions/listed_extensions.lua: return
 lua/feeds/feed_parser.lua: return
 lua/feeds/yt_dlp.lua: return
-lua/files/archive_writer.lua: return
-lua/files/disk_worker.lua: return
-lua/files/disks.lua: return
-lua/files/embedded_parts.lua: return
-lua/files/entries.lua: return
-lua/files/formats/asar.lua: return
-lua/files/formats/gzip.lua: return
-lua/files/formats/gzip_packer.lua: return
-lua/files/formats/libarchive_archives.lua: return
-lua/files/formats/libarchive_single_file.lua: return
-lua/files/formats/linux_program.lua: return
-lua/files/formats/tar.lua: return
-lua/files/formats/windows_program.lua: return
-lua/files/formats/zip.lua: return
-lua/files/libarchive.lua: return
-lua/files/memory_file.lua: return
-lua/files/s3_objects.lua: S.new
-lua/files/save_queue.lua: return
-lua/files/save_worker.lua: return
-lua/files/save_worker_tasks.lua: return
-lua/files/temporary_files.lua: M.new
+lua/files/s3_objects.lua: M.create_s3_objects
 lua/games/built_in_games.lua: return
 lua/games/game_launcher.lua: return
 lua/games/itch.lua: return
@@ -128,49 +105,7 @@ lua/lens/lens.lua: Lens.covers
 lua/lens/window_lens.lua: return
 lua/library_process/libraries.lua: M.no_permissions Library.on_ready Library.state Library.start_again Library.close
 lua/library_process/loaders.lua: return
-lua/linux/app_folders.lua: return
-lua/linux/clipboards.lua: return
-lua/linux/commands.lua: return
-lua/linux/connections.lua: return Connection.read Connection.write Connection.watch Connection.close Connection.drop
-lua/linux/daemon.lua: return
-lua/linux/daemon_launcher.lua: return
-lua/linux/databases.lua: return
-lua/linux/descriptors.lua: return SharedMemory.map SharedMemory.write SharedMemory.free
-lua/linux/drives.lua: return
-lua/linux/file_system_info.lua: return
-lua/linux/files.lua: return File.fill File.read File.seek File.size File.close
-lua/linux/fonts.lua: return
-lua/linux/gpu_process.lua: Card.receive Card.close Card.opts.log Card.on_ready Card.on_late
-lua/linux/libarchive_process.lua: return
-lua/linux/listeners.lua: return Listener.close Listener.resume
-lua/linux/local_ip_addresses.lua: return
-lua/linux/luajit_processes.lua: return
-lua/linux/manuals.lua: return
-lua/linux/media.lua: return
-lua/linux/netlink.lua: return Connection.close Connection.on_ready
-lua/linux/network.lua: return
-lua/linux/power_supplies.lua: return
-lua/linux/proc_and_sys.lua: return
-lua/linux/process_daemon.lua: return
-lua/linux/processes.lua: return
-lua/linux/program_names.lua: return
-lua/linux/request_socket.lua: M.answering M.awaiting
-lua/linux/resource_availability.lua: return
-lua/linux/running_rows.lua: return
-lua/linux/sandboxed_process.lua: return
-lua/linux/single_instance.lua: return
-lua/linux/socket_files.lua: return
-lua/linux/sockets.lua: return Socket.send Socket.offer Socket.close
-lua/linux/standard_streams.lua: return Standard.read Standard.write Standard.watch Standard.close
-lua/linux/stdio_stream.lua: return
-lua/linux/steam_plays.lua: return
-lua/linux/system.lua: return
-lua/linux/tcp_client.lua: return
-lua/linux/terminal_daemon.lua: return
-lua/linux/terminal_programs.lua: return
-lua/linux/termination_signals.lua: return
-lua/linux/watcher.lua: return
-lua/linux/worker_process.lua: M.new M.inside
+lua/linux/files.lua: return
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox
 lua/mail/smtp.lua: return

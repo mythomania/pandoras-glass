@@ -1,62 +1,66 @@
--- The part that all archive formats share: presents a File as a Folder. Every change writes a new File. For formats that store files with paths.
---
---   archive({ tools, codec }) -> a Format of lua/files/container_formats.lua. The codec implements one format:
---     name, recognize: as in the Format
---     list(steps, file, fail, next_): next_(listing), with everything at once. Item: path: as stored; items that lead outside aren't shown. file_id: equal for entries that are the
---       same file. items: in the order of unpacking
---     content(file, item) -> read_part as in a File, and unpacks_before_bytes
---     write(steps, job, fail, next_): nil if the format can't be written. next_(writer). job.kept: the items that stay, with a new path or is_program if those change. job.new: the added
---       item, with its content if that's available as a whole. Otherwise the content goes through writer.piece(text), which returns what to write
---       before: everything up to the new content; after(): everything behind it. A Segment is a range of the old file, or a text. size_bytes: the total size, if known in advance
---     needs_size: the size of new content must be known first. takes_pieces: false if the whole content must be known before anything is written. has_links, has_programs, has_same_files:
---       what can be added
---
--- Everything fails if others have replaced the File. Returned objects stay valid through changes made here.
--- A Writing into an archive doesn't block other changes. It fails at the end if there were any, because it would undo them.
+-- The part that all archive formats share: presents an archive file as a folder. Each change writes the whole archive anew.
 local files = require("files.file")
 local folders = require("folders.folder")
-local insides = require("files.container_formats")
-local places_of = require("folders.path_locations")
+local container_formats = require("files.container_formats")
+local path_locations = require("folders.path_locations")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 local M = {}
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: Item = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), is_program = Optional(Boolean), leads_to = Optional(String), file_id = Optional(String) }
---: Listing = { items = List(Item), problems = List(String), loses_if_changed = List(results.DataLoss) }
---: Content = { read_part = Function({ files.Range, results.ResultCallback(String) }, { Running }), unpacks_before_bytes = Optional(Number) }
---: Kept = { item = Item, path = Optional(String), is_program = Optional(Boolean) }
---: New = { path = String, discriminator = OneOf("file", "folder", "link"), leads_to = Optional(String), same_as = Optional(Item), is_program = Boolean, size_bytes = Optional(Number), content = Optional(String) }
---: Job = { file = files.File, listing = Listing, kept = List(Kept), new = Optional(New) }
---: Segment = { from_byte = Number, count_bytes = Number, text = Optional(String) }
---: Writer = { before = List(Segment), piece = Function({ String }, { String }), after = Function({}, { List(Segment) }), size_bytes = Optional(Number) }
---: Codec = { name = String, needs_size = Boolean, takes_pieces = Boolean, has_links = Boolean, has_programs = Boolean, has_same_files = Boolean, recognize = Function({ files.File, results.ResultCallback(Boolean) }, { Running }), list = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Listing }, {}) }, {}), content = Function({ files.File, Item }, { Content }), write = Optional(Function({ results.OperationSequenceWithProgress, Job, Function({ results.ErrorResult }, {}), Function({ Writer }, {}) }, {})) }
---: Options = { tools = results.EventLoop, codec = Codec }
--- A Writing whose result type isn't fixed yet
---: Raw = { write = Function({ String, results.ResultCallback(Nothing) }, { Running }), finish = Function({ Function({ results.ErrorResult }, {}), Function({}, {}) }, { Running }), give_up = Function({ results.ResultCallback(Nothing) }, { Running }) }
--- The current content by clean path. places: the paths of each file_id
---: Latest = { version = Number }
---: State = { file = files.File, listing = Listing, found = Map(String, Item), is_folder = Set(String), names = Map(String, List(String)), places = Map(String, List(String)), problems = List(String) }
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
+-- path: As stored. Items outside of the archive's folder aren't shown.
+-- file_id: Equal for items that are hard links to the same file.
+--: ArchiveItem = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), is_program = Optional(Boolean), link_target = Optional(String), file_id = Optional(String) }
+-- items: In the order in which they are unpacked.
+--: ArchiveListing = { items = List(ArchiveItem), problems = List(String), data_losses_on_archive_change = List(results.DataLoss) }
+-- unpacked_bytes_before_item: As File.unpacked_bytes_before_start.
+--: ArchiveItemContent = { read_part = Function({ files.Range, results.ResultCallback(String) }, { Operation }), unpacked_bytes_before_item = Optional(Number) }
+-- new_path, new_is_program: nil if they stay as they are.
+--: KeptItem = { item = ArchiveItem, new_path = Optional(String), new_is_program = Optional(Boolean) }
+-- hard_link_target: The item that the added one is a hard link to, or nil.
+-- content: nil if it follows in chunks, through ArchiveChangeWriter.encode_content_chunk.
+--: AddedItem = { path = String, discriminator = OneOf("file", "folder", "link"), link_target = Optional(String), hard_link_target = Optional(ArchiveItem), is_program = Boolean, size_bytes = Optional(Number), content = Optional(String) }
+--: ArchiveChange = { file = files.File, listing = ArchiveListing, kept_items = List(KeptItem), added_item = Optional(AddedItem) }
+-- Either the bytes, or a range of the old archive file if bytes is nil.
+--: ArchiveSegment = { from_byte = Number, byte_count = Number, bytes = Optional(String) }
+-- encode_content_chunk(chunk): Returns what to write for this chunk of the added content.
+-- get_segments_after_content(): Must only be called after all chunks were encoded.
+-- archive_size_bytes: nil if unknown.
+--: ArchiveChangeWriter = { segments_before_content = List(ArchiveSegment), encode_content_chunk = Function({ String }, { String }), get_segments_after_content = Function({}, { List(ArchiveSegment) }), archive_size_bytes = Optional(Number) }
+-- Implements one format.
+-- needs_size_in_advance: Whether the size of added content must be known before it's written.
+-- can_write_in_chunks: Whether added content can be written in chunks. If not, all of it must be known first.
+-- list_items(operation_sequence, file, on_failed, continuation)
+-- encode_change(operation_sequence, change, on_failed, continuation): nil if the format can't be written.
+--: ArchiveCodec = { name = String, needs_size_in_advance = Boolean, can_write_in_chunks = Boolean, can_store_links = Boolean, can_store_is_program = Boolean, can_store_hard_links = Boolean, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), list_items = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ ArchiveListing }, {}) }, {}), open_item_content = Function({ files.File, ArchiveItem }, { ArchiveItemContent }), encode_change = Optional(Function({ results.OperationSequenceWithProgress, ArchiveChange, Function({ results.ErrorResult }, {}), Function({ ArchiveChangeWriter }, {}) }, {})) }
+--: ArchiveFormatOptions = { event_loop = results.EventLoop, codec = ArchiveCodec }
+-- A ContentWriter whose result isn't known yet.
+-- finish_content(on_failed, on_finished)
+--: UntypedContentWriter = { write_content = Function({ String, results.ResultCallback(NoValue) }, { Operation }), finish_content = Function({ Function({ results.ErrorResult }, {}), Function({}, {}) }, { Operation }), cancel_content = Function({ results.ResultCallback(NoValue) }, { Operation }) }
+-- Shared by a FileEntry and its File, so that the entry stays valid after changes made through the file.
+--: SharedItemVersion = { item_version = Number }
+-- The paths are those of normalize_path().
+--: ArchiveState = { file = files.File, listing = ArchiveListing, items_by_path = Map(String, ArchiveItem), folder_paths = Set(String), child_names_by_folder_path = Map(String, List(String)), paths_by_file_id = Map(String, List(String)), problems = List(String) }
 
--- Bytes per read or write.
-local PIECE = 4 * 2 ^ 20
-M.MOST_ITEMS = 2 ^ 20
+-- How much is read or written at once.
+local CHUNK_BYTES = 4 * 2 ^ 20
+M.MAX_ITEMS = 2 ^ 20
 
-function M.text(text)
-	--: is(text, String)
-	--: returns(Segment)
-	return { from_byte = 0, count_bytes = #text, text = text }
+function M.segment_from_bytes(bytes)
+	--: is(bytes, String)
+	--: returns(ArchiveSegment)
+	return { from_byte = 0, byte_count = #bytes, bytes = bytes }
 end
-function M.create_range_segment(from_byte, count_bytes)
-	--: is(from_byte, Number); is(count_bytes, Number)
-	--: returns(Segment)
-	return { from_byte = from_byte, count_bytes = count_bytes, text = nil }
+function M.create_range_segment(from_byte, byte_count)
+	--: is(from_byte, Number); is(byte_count, Number)
+	--: returns(ArchiveSegment)
+	return { from_byte = from_byte, byte_count = byte_count, bytes = nil }
 end
 
--- Normalizes a path: "" for the archive itself, or nil and why it can't be represented.
-function M.clean(path)
+-- Returns "" for the archive itself, or nil and the reason why the path can't be shown.
+function M.normalize_path(path)
 	--: is(path, String)
 	--: returns(Optional(String), Optional(String))
 	if path:sub(1, 1) == "/" then return nil, "is outside of the archive" end
@@ -70,745 +74,746 @@ function M.clean(path)
 	return table.concat(parts, "/"), nil
 end
 
-local function above(path)
+local function get_parent_path(path)
 	--: is(path, String)
 	--: returns(String)
 	return path:match("^(.*)/") or ""
 end
-local function name_of(path)
+local function get_base_name(path)
 	--: is(path, String)
 	--: returns(String)
 	return path:match("[^/]*$") or path
 end
 
-local function state_of(file, listing)
+local function archive_state_from_listing(file, listing)
 	--: is(file, files.File)
-	--: is(listing, Listing)
-	--: returns(State)
-	local found, is_folder, names, places, problems = {}, {}, {}, {}, {}
-	--: is(found, Map(String, Item)); is(is_folder, Set(String)); is(names, Map(String, List(String))); is(places, Map(String, List(String))); is(problems, List(String))
-	for _, problem in ipairs(listing.problems) do problems[#problems + 1] = problem end
-	local paths, is_there = {}, {}
-	--: is(paths, List(String)); is(is_there, Set(String))
-	local function add(path)
+	--: is(listing, ArchiveListing)
+	--: returns(ArchiveState)
+	local items_by_path, folder_paths, child_names_by_folder_path, paths_by_file_id, problems = {}, {}, {}, {}, {}
+	--: is(items_by_path, Map(String, ArchiveItem)); is(folder_paths, Set(String)); is(child_names_by_folder_path, Map(String, List(String))); is(paths_by_file_id, Map(String, List(String))); is(problems, List(String))
+	for _, error_message in ipairs(listing.problems) do problems[#problems + 1] = error_message end
+	local paths, added_paths = {}, {}
+	--: is(paths, List(String)); is(added_paths, Set(String))
+	local function add_child_name(path)
 		--: is(path, String)
 		--: returns()
-		if is_there[path] then return end
-		is_there[path] = true
-		local beside = names[above(path)] or {}
-		beside[#beside + 1] = name_of(path)
-		names[above(path)] = beside
+		if added_paths[path] then return end
+		added_paths[path] = true
+		local child_names = child_names_by_folder_path[get_parent_path(path)] or {}
+		child_names[#child_names + 1] = get_base_name(path)
+		child_names_by_folder_path[get_parent_path(path)] = child_names
 	end
 	local function add_folder(path)
 		--: is(path, String)
 		--: returns()
-		while path ~= "" and not is_folder[path] do
-			is_folder[path] = true
-			add(path)
-			path = above(path)
+		while path ~= "" and not folder_paths[path] do
+			folder_paths[path] = true
+			add_child_name(path)
+			path = get_parent_path(path)
 		end
 	end
 	for _, item in ipairs(listing.items) do
-		local path, why = M.clean(item.path)
-		if not path then problems[#problems + 1] = ("%q "):format(item.path) .. (why or "can't be shown")
+		local path, error_message = M.normalize_path(item.path)
+		if not path then problems[#problems + 1] = ("%q "):format(item.path) .. (error_message or "can't be shown")
 		elseif item.discriminator == "folder" then add_folder(path)
 		elseif path == "" then problems[#problems + 1] = "an entry has no name"
 		else
 			-- The last one counts, as when unpacking in order.
-			if found[path] then problems[#problems + 1] = path .. " occurs more than once; only the last one is shown" end
-			found[path] = item
-			add_folder(above(path))
-			add(path)
+			if items_by_path[path] then problems[#problems + 1] = path .. " occurs more than once; only the last one is shown" end
+			items_by_path[path] = item
+			add_folder(get_parent_path(path))
+			add_child_name(path)
 			paths[#paths + 1] = path
 		end
 	end
 	for _, path in ipairs(paths) do
-		if is_folder[path] and found[path] then
+		if folder_paths[path] and items_by_path[path] then
 			problems[#problems + 1] = path .. " exists both as a folder and as something else; only the folder is shown"
-			found[path] = nil
+			items_by_path[path] = nil
 		end
 	end
-	for path, item in pairs(found) do
-		local id = item.file_id
-		if id then
-			local all = places[id] or {}
-			all[#all + 1] = path
-			places[id] = all
+	for path, item in pairs(items_by_path) do
+		local file_id = item.file_id
+		if file_id then
+			local same_file_paths = paths_by_file_id[file_id] or {}
+			same_file_paths[#same_file_paths + 1] = path
+			paths_by_file_id[file_id] = same_file_paths
 		end
 	end
-	for _, all in pairs(places) do table.sort(all) end
-	return { file = file, listing = listing, found = found, is_folder = is_folder, names = names, places = places, problems = problems }
+	for _, same_file_paths in pairs(paths_by_file_id) do table.sort(same_file_paths) end
+	return { file = file, listing = listing, items_by_path = items_by_path, folder_paths = folder_paths, child_names_by_folder_path = child_names_by_folder_path, paths_by_file_id = paths_by_file_id, problems = problems }
 end
 
--- Passes on all segments, one piece at a time.
-local function pour(steps, file, segments, total, take, fail, next_)
-	--: is(steps, results.OperationSequenceWithProgress)
+-- Passes the bytes of all segments to write_chunk in order.
+local function write_segments(operation_sequence, file, segments, total_byte_count, write_chunk, on_failed, continuation)
+	--: is(operation_sequence, results.OperationSequenceWithProgress)
 	--: is(file, files.File)
-	--: is(segments, List(Segment))
-	--: is(total, Optional(Number))
-	--: is(take, Function({ String, results.ResultCallback(Nothing) }, { Running }))
-	--: is(fail, Function({ results.ErrorResult }, {}))
-	--: is(next_, Function({}, {}))
+	--: is(segments, List(ArchiveSegment))
+	--: is(total_byte_count, Optional(Number))
+	--: is(write_chunk, Function({ String, results.ResultCallback(NoValue) }, { Operation }))
+	--: is(on_failed, Function({ results.ErrorResult }, {}))
+	--: is(continuation, Function({}, {}))
 	--: returns()
-	-- Adjacent segments are read together, and short ones are combined.
+	-- Adjacent ranges are read together, and short segments are written together.
 	local merged = {}
-	--: is(merged, List(Segment))
-	for _, one in ipairs(segments) do
-		local last, text = merged[#merged], one.text
-		if last and not last.text and not text and last.from_byte + last.count_bytes == one.from_byte then last.count_bytes = last.count_bytes + one.count_bytes
-		elseif one.count_bytes > 0 then merged[#merged + 1] = { from_byte = one.from_byte, count_bytes = one.count_bytes, text = text } end
+	--: is(merged, List(ArchiveSegment))
+	for _, segment in ipairs(segments) do
+		local last_segment, segment_bytes = merged[#merged], segment.bytes
+		if last_segment and not last_segment.bytes and not segment_bytes and last_segment.from_byte + last_segment.byte_count == segment.from_byte then last_segment.byte_count = last_segment.byte_count + segment.byte_count
+		elseif segment.byte_count > 0 then merged[#merged + 1] = { from_byte = segment.from_byte, byte_count = segment.byte_count, bytes = segment_bytes } end
 	end
-	local index, done, waiting, waiting_bytes = 1, 0, {}, 0
-	--: is(waiting, List(String))
-	local go_on
-	local function hand_over(after)
-		--: is(after, Function({}, {}))
+	local segment_index, written_byte_count, waiting_chunks, waiting_byte_count = 1, 0, {}, 0
+	--: is(waiting_chunks, List(String))
+	local write_next_segment
+	local function write_waiting_chunks(on_written)
+		--: is(on_written, Function({}, {}))
 		--: returns()
-		local piece = table.concat(waiting)
-		waiting, waiting_bytes = {}, 0
-		steps.set_current_operation(take(piece, function(taken)
-			if taken.discriminator ~= "done" then return fail(taken) end
-			done = done + #piece
-			steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" })
-			after()
+		local chunk = table.concat(waiting_chunks)
+		waiting_chunks, waiting_byte_count = {}, 0
+		operation_sequence.set_current_operation(write_chunk(chunk, function(write_result)
+			if write_result.discriminator ~= "done" then return on_failed(write_result) end
+			written_byte_count = written_byte_count + #chunk
+			operation_sequence.report_progress({ completed_count = written_byte_count, total_count = total_byte_count, unit = "bytes" })
+			on_written()
 		end))
 	end
-	function go_on()
-		if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
+	function write_next_segment()
+		if operation_sequence.is_canceled() then return on_failed({ discriminator = "stopped" }) end
 		while true do
-			if waiting_bytes >= PIECE then return hand_over(go_on) end
-			local one = merged[index]
-			if not one then
-				if waiting_bytes > 0 then return hand_over(next_) end
-				return next_()
+			if waiting_byte_count >= CHUNK_BYTES then return write_waiting_chunks(write_next_segment) end
+			local segment = merged[segment_index]
+			if not segment then
+				if waiting_byte_count > 0 then return write_waiting_chunks(continuation) end
+				return continuation()
 			end
-			local text = one.text
-			if text then
-				waiting[#waiting + 1], waiting_bytes, index = text, waiting_bytes + #text, index + 1
+			local segment_bytes = segment.bytes
+			if segment_bytes then
+				waiting_chunks[#waiting_chunks + 1], waiting_byte_count, segment_index = segment_bytes, waiting_byte_count + #segment_bytes, segment_index + 1
 			else
-				local count = math.min(PIECE, one.count_bytes)
-				return steps.set_current_operation(file.read_part({ from_byte = one.from_byte, count_bytes = count }, function(part)
-					if part.discriminator ~= "done" then return fail(part) end
-					if #part.value ~= count then return fail(results.failed("the archive is incomplete")) end
-					waiting[#waiting + 1], waiting_bytes = part.value, waiting_bytes + count
-					one.from_byte, one.count_bytes = one.from_byte + count, one.count_bytes - count
-					if one.count_bytes == 0 then index = index + 1 end
-					go_on()
+				local requested_byte_count = math.min(CHUNK_BYTES, segment.byte_count)
+				return operation_sequence.set_current_operation(file.read_part({ from_byte = segment.from_byte, byte_count = requested_byte_count }, function(part)
+					if part.discriminator ~= "done" then return on_failed(part) end
+					if #part.value ~= requested_byte_count then return on_failed(results.failed("the archive is incomplete")) end
+					waiting_chunks[#waiting_chunks + 1], waiting_byte_count = part.value, waiting_byte_count + requested_byte_count
+					segment.from_byte, segment.byte_count = segment.from_byte + requested_byte_count, segment.byte_count - requested_byte_count
+					if segment.byte_count == 0 then segment_index = segment_index + 1 end
+					write_next_segment()
 				end))
 			end
 		end
 	end
-	go_on()
+	write_next_segment()
 end
 
-local function writing_of(raw, make)
-	--: is(raw, Raw)
-	--: is(make, Function({}, { T }))
+local function create_content_writer(untyped_writer, create_result)
+	--: is(untyped_writer, UntypedContentWriter)
+	--: is(create_result, Function({}, { T }))
 	--: returns(results.ContentWriter(T))
-	return { write = raw.write, finish = function(told)
-		return raw.finish(told, function() told(results.success(make())) end)
-	end, cancel = raw.give_up }
+	return { write = untyped_writer.write_content, finish = function(callback)
+		return untyped_writer.finish_content(callback, function() callback(results.success(create_result())) end)
+	end, cancel = untyped_writer.cancel_content }
 end
 
-local function look_inside(options, archive_file, listing)
-	--: is(options, Options)
+local function create_folder_content(options, archive_file, listing)
+	--: is(options, ArchiveFormatOptions)
 	--: is(archive_file, files.File)
-	--: is(listing, Listing)
-	--: returns(insides.FolderInside)
-	local tools, codec, places = options.tools, options.codec, places_of.create_path_locations()
-	local own = {}
-	local now = state_of(archive_file, listing)
-	for _, all in pairs(now.places) do for _, path in ipairs(all) do if all[1] and path ~= all[1] then places.record_hard_link(path, all[1]) end end end
-	local write = codec.write
-	local can_change = write ~= nil and (archive_file.replace ~= nil or archive_file.replace_in_pieces ~= nil)
-	local can_write_pieces = write ~= nil and codec.takes_pieces and archive_file.replace_in_pieces ~= nil and (codec.needs_size or not archive_file.is_size_needed_first)
+	--: is(listing, ArchiveListing)
+	--: returns(container_formats.FolderContent)
+	local event_loop, codec, object_locations = options.event_loop, options.codec, path_locations.create_path_locations()
+	local factory = {}
+	local current_state = archive_state_from_listing(archive_file, listing)
+	for _, paths in pairs(current_state.paths_by_file_id) do for _, path in ipairs(paths) do if paths[1] and path ~= paths[1] then object_locations.record_hard_link(path, paths[1]) end end end
+	local encode_change = codec.encode_change
+	local can_change = encode_change ~= nil and (archive_file.replace ~= nil or archive_file.replace_in_chunks ~= nil)
+	local can_write_in_chunks = encode_change ~= nil and codec.can_write_in_chunks and archive_file.replace_in_chunks ~= nil and (codec.needs_size_in_advance or not archive_file.is_size_needed_first)
 
-	local loses = {}
-	--: is(loses, List(results.DataLoss))
-	for _, one in ipairs(archive_file.data_losses_on_change) do loses[#loses + 1] = one end
-	for _, one in ipairs(listing.loses_if_changed) do loses[#loses + 1] = one end
+	local data_losses = {}
+	--: is(data_losses, List(results.DataLoss))
+	for _, data_loss in ipairs(archive_file.data_losses_on_change) do data_losses[#data_losses + 1] = data_loss end
+	for _, data_loss in ipairs(listing.data_losses_on_archive_change) do data_losses[#data_losses + 1] = data_loss end
 
 	-- Changes run one at a time, because they all replace the same file.
-	local queue, is_busy = {}, false
-	--: is(queue, List(Function({ Function({}, {}) }, {})))
-	local function work()
-		local first = queue[1]
-		if is_busy or not first then return end
+	local waiting_changes, is_busy = {}, false
+	--: is(waiting_changes, List(Function({ Function({}, {}) }, {})))
+	local function start_next_change()
+		local start_change = waiting_changes[1]
+		if is_busy or not start_change then return end
 		is_busy = true
-		table.remove(queue, 1)
-		first(function()
+		table.remove(waiting_changes, 1)
+		start_change(function()
 			is_busy = false
-			tools.schedule(work, tools.now_ms())
+			event_loop.schedule(start_next_change, event_loop.now_ms())
 		end)
 	end
 
-	-- The number of the change that last put something at a path. The archive itself has nothing that distinguishes two files of the same size.
-	local came_at, changes = {}, 0
-	--: is(came_at, Map(String, Number))
-	local function came(path)
+	-- The number of the change that last put something at a path. The archive itself doesn't distinguish two files of the same size.
+	local change_number_by_path, change_count = {}, 0
+	--: is(change_number_by_path, Map(String, Number))
+	local function record_item_change(path)
 		--: is(path, String)
 		--: returns()
-		changes = changes + 1
-		came_at[path] = changes
+		change_count = change_count + 1
+		change_number_by_path[path] = change_count
 	end
-	-- Includes the original version of the archive, because the numbers start again whenever the archive is opened.
-	local at_first = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
-	local function entity_tag_from_version(version)
-		--: is(version, Number)
+	-- Contains the original version of the archive, because the change numbers start again whenever the archive is opened.
+	local original_version = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
+	local function entity_tag_from_version(item_version)
+		--: is(item_version, Number)
 		--: returns(String)
-		return ("%s %.0f"):format(at_first, version)
+		return ("%s %.0f"):format(original_version, item_version)
 	end
-	-- The item at this path, if it's still the one that was returned.
-	local function still(path, version)
+	-- Returns the item if nothing has changed it since this version, or nil and an error message.
+	local function find_unchanged_item(path, item_version)
 		--: is(path, String)
-		--: is(version, Number)
-		--: returns(Optional(Item), Optional(String))
-		local there = now.found[path]
-		if there and (came_at[path] or 0) == version then return there, nil end
-		return nil, name_of(path) .. " has changed since it was loaded"
+		--: is(item_version, Number)
+		--: returns(Optional(ArchiveItem), Optional(String))
+		local item = current_state.items_by_path[path]
+		if item and (change_number_by_path[path] or 0) == item_version then return item, nil end
+		return nil, get_base_name(path) .. " has changed since it was loaded"
 	end
-	-- Why this isn't the folder that was returned, or nil. version: nil for the outermost, which always exists
-	local function problem_of_folder(path, version)
+	-- Returns why this is no longer the folder with this version, or nil. item_version: nil for the archive's own folder, which always
+	-- exists.
+	local function find_folder_error(path, item_version)
 		--: is(path, String)
-		--: is(version, Optional(Number))
+		--: is(item_version, Optional(Number))
 		--: returns(Optional(String))
-		if not version then return nil end
-		if not now.is_folder[path] then return name_of(path) .. " no longer exists" end
-		if (came_at[path] or 0) ~= version then return name_of(path) .. " has changed since it was loaded" end
+		if not item_version then return nil end
+		if not current_state.folder_paths[path] then return get_base_name(path) .. " no longer exists" end
+		if (change_number_by_path[path] or 0) ~= item_version then return get_base_name(path) .. " has changed since it was loaded" end
 		return nil
 	end
-	-- The versions of all returned objects, to recognize them. The outermost folder has none.
+	-- To recognize the objects that were returned. The archive's own folder has no version.
 	local folder_versions = weak_map() --: is(folder_versions, Map(folders.Folder, Number))
 	local file_versions = weak_map() --: is(file_versions, Map(files.File, Number))
 
-	local function take_over(steps, new, fail, next_)
-		--: is(steps, results.OperationSequence)
-		--: is(new, files.File)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
+	local function reload_archive(operation_sequence, new_file, on_failed, continuation)
+		--: is(operation_sequence, results.OperationSequence)
+		--: is(new_file, files.File)
+		--: is(on_failed, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
 		--: returns()
-		codec.list(steps, new, function(trouble) fail({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(listed)
-			now = state_of(new, listed)
-			next_()
+		codec.list_items(operation_sequence, new_file, function(error_result) on_failed({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(error_result) }) end, function(listing_after_change)
+			current_state = archive_state_from_listing(new_file, listing_after_change)
+			continuation()
 		end)
 	end
-	local function replace(steps, segments, fail, next_)
-		--: is(steps, results.OperationSequenceWithProgress)
-		--: is(segments, List(Segment))
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
+	local function replace_archive(operation_sequence, segments, on_failed, continuation)
+		--: is(operation_sequence, results.OperationSequenceWithProgress)
+		--: is(segments, List(ArchiveSegment))
+		--: is(on_failed, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
 		--: returns()
-		local file, total = now.file, 0
-		for _, one in ipairs(segments) do total = total + one.count_bytes end
-		local in_pieces, whole = file.replace_in_pieces, file.replace
-		if whole and (total <= PIECE or not in_pieces) then
-			local problem = files.problem_of_size(total)
-			if problem then return fail(results.failed("the archive can't be written in parts here: " .. problem)) end
+		local file, total_byte_count = current_state.file, 0
+		for _, segment in ipairs(segments) do total_byte_count = total_byte_count + segment.byte_count end
+		local replace_in_chunks, replace_whole_file = file.replace_in_chunks, file.replace
+		if replace_whole_file and (total_byte_count <= CHUNK_BYTES or not replace_in_chunks) then
+			local error_message = files.find_size_error(total_byte_count)
+			if error_message then return on_failed(results.failed("the archive can't be written in parts here: " .. error_message)) end
 			local parts = {}
 			--: is(parts, List(String))
-			return pour(steps, file, segments, total, function(piece, told)
-				parts[#parts + 1] = piece
-				return results.deliver_later(tools, told, results.success_without_value)
-			end, fail, function()
-				steps.set_current_operation(whole(table.concat(parts), function(result) if result.discriminator == "done" then take_over(steps, result.value, fail, next_) else fail(result) end end))
+			return write_segments(operation_sequence, file, segments, total_byte_count, function(chunk, callback)
+				parts[#parts + 1] = chunk
+				return results.deliver_later(event_loop, callback, results.success_without_value)
+			end, on_failed, function()
+				operation_sequence.set_current_operation(replace_whole_file(table.concat(parts), function(result) if result.discriminator == "done" then reload_archive(operation_sequence, result.value, on_failed, continuation) else on_failed(result) end end))
 			end)
 		end
-		if not in_pieces then return fail(results.failed("the archive is read-only")) end
-		steps.set_current_operation(in_pieces({ size_bytes = total }, function(begun)
-			if begun.discriminator ~= "done" then return fail(begun) end
-			local writing = begun.value
-			local function give_up(trouble)
-				--: is(trouble, results.ErrorResult)
+		if not replace_in_chunks then return on_failed(results.failed("the archive is read-only")) end
+		operation_sequence.set_current_operation(replace_in_chunks({ size_bytes = total_byte_count }, function(writer_result)
+			if writer_result.discriminator ~= "done" then return on_failed(writer_result) end
+			local outer_writer = writer_result.value
+			local function cancel_writing(error_result)
+				--: is(error_result, results.ErrorResult)
 				--: returns()
-				writing.cancel(function() fail(trouble) end)
+				outer_writer.cancel(function() on_failed(error_result) end)
 			end
-			pour(steps, file, segments, total, writing.write, give_up, function()
-				steps.set_current_operation(writing.finish(function(result) if result.discriminator == "done" then take_over(steps, result.value, fail, next_) else give_up(result) end end))
+			write_segments(operation_sequence, file, segments, total_byte_count, outer_writer.write, cancel_writing, function()
+				operation_sequence.set_current_operation(outer_writer.finish(function(result) if result.discriminator == "done" then reload_archive(operation_sequence, result.value, on_failed, continuation) else cancel_writing(result) end end))
 			end)
 		end))
 	end
 
-	local function joined(all, more)
-		--: is(all, List(Segment)); is(more, List(Segment))
-		--: returns(List(Segment))
-		for _, one in ipairs(more) do all[#all + 1] = one end
-		return all
+	local function append_segments(segments, added_segments)
+		--: is(segments, List(ArchiveSegment)); is(added_segments, List(ArchiveSegment))
+		--: returns(List(ArchiveSegment))
+		for _, segment in ipairs(added_segments) do segments[#segments + 1] = segment end
+		return segments
 	end
-	-- edit() -> the items that stay and the new one, or nil and why it isn't possible. next_: called once the archive is replaced
-	local function change(edit, told, next_)
-		--: is(edit, Function({}, { Optional(List(Kept)), Optional(New), Optional(String) }))
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
-		--: returns(Running)
-		local steps = results.create_operation_sequence_with_progress()
-		queue[#queue + 1] = function(done)
-			local function fail(trouble)
-				--: is(trouble, results.ErrorResult)
+	-- edit_items(): Returns what the archive shall contain, or nil and an error message as the third result.
+	local function change_archive(edit_items, callback, continuation)
+		--: is(edit_items, Function({}, { Optional(List(KeptItem)), Optional(AddedItem), Optional(String) }))
+		--: is(callback, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
+		--: returns(Operation)
+		local operation_sequence = results.create_operation_sequence_with_progress()
+		waiting_changes[#waiting_changes + 1] = function(on_finished_change)
+			local function finish_with_error(error_result)
+				--: is(error_result, results.ErrorResult)
 				--: returns()
-				done()
-				told(trouble)
+				on_finished_change()
+				callback(error_result)
 			end
-			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
-			local kept, new, why = edit()
-			if not kept or not write then return fail(results.failed(why or "this archive can't be changed")) end
-			write(steps, { file = now.file, listing = now.listing, kept = kept, new = new }, fail, function(writer)
-				replace(steps, joined(writer.before, writer.after()), fail, function()
-					if new then came(new.path) end
-					done()
-					next_()
+			if operation_sequence.is_canceled() then return finish_with_error({ discriminator = "stopped" }) end
+			local kept_items, added_item, error_message = edit_items()
+			if not kept_items or not encode_change then return finish_with_error(results.failed(error_message or "this archive can't be changed")) end
+			encode_change(operation_sequence, { file = current_state.file, listing = current_state.listing, kept_items = kept_items, added_item = added_item }, finish_with_error, function(change_writer)
+				replace_archive(operation_sequence, append_segments(change_writer.segments_before_content, change_writer.get_segments_after_content()), finish_with_error, function()
+					if added_item then record_item_change(added_item.path) end
+					on_finished_change()
+					continuation()
 				end)
 			end)
 		end
-		tools.schedule(work, tools.now_ms())
-		return steps.operation
+		event_loop.schedule(start_next_change, event_loop.now_ms())
+		return operation_sequence.operation
 	end
 
-	local function all_kept(but)
-		--: is(but, Optional(String))
-		--: returns(List(Kept))
-		local kept = {}
-		--: is(kept, List(Kept))
-		for _, item in ipairs(now.listing.items) do if not but or M.clean(item.path) ~= but then kept[#kept + 1] = { item = item, path = nil, is_program = nil } end end
-		return kept
+	local function list_kept_items(excluded_path)
+		--: is(excluded_path, Optional(String))
+		--: returns(List(KeptItem))
+		local kept_items = {}
+		--: is(kept_items, List(KeptItem))
+		for _, item in ipairs(current_state.listing.items) do if not excluded_path or M.normalize_path(item.path) ~= excluded_path then kept_items[#kept_items + 1] = { item = item, new_path = nil, new_is_program = nil } end end
+		return kept_items
 	end
-	local function is_there(path)
+	local function is_path_taken(path)
 		--: is(path, String)
 		--: returns(Boolean)
-		return now.found[path] ~= nil or now.is_folder[path] ~= nil
+		return current_state.items_by_path[path] ~= nil or current_state.folder_paths[path] ~= nil
 	end
-	-- Why nothing can be added there, or nil. path, version: of a folder
-	local function problem_of(path, version, name)
-		--: is(path, String); is(version, Optional(Number)); is(name, String)
+	-- Returns why nothing can be added to the folder under this name, or nil.
+	local function find_adding_error(path, item_version, base_name)
+		--: is(path, String); is(item_version, Optional(Number)); is(base_name, String)
 		--: returns(Optional(String))
-		local full = path == "" and name or path .. "/" .. name
-		local problem = problem_of_folder(path, version)
-		if problem then return problem end
-		if is_there(full) then return name .. " already exists" end
+		local full_path = path == "" and base_name or path .. "/" .. base_name
+		local error_message = find_folder_error(path, item_version)
+		if error_message then return error_message end
+		if is_path_taken(full_path) then return base_name .. " already exists" end
 		return nil
 	end
 
-	-- begin() -> the items that stay, or nil and why not
-	local function writing_into(begin, new, fail_told, next_)
-		--: is(begin, Function({}, { Optional(List(Kept)), Optional(String) }))
-		--: is(new, New)
-		--: is(fail_told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Raw }, {}))
-		--: returns(Running)
-		local steps, before, in_pieces = results.create_operation_sequence_with_progress(), now, now.file.replace_in_pieces
-		local kept, why = begin()
-		if codec.needs_size and not new.size_bytes then why = "this archive format needs the file's size in advance" end
+	-- Creates a writer for the content of the added item. Other changes can be made before it's finished. Finishing fails then, because it
+	-- would undo them.
+	local function create_untyped_writer(get_kept_items, added_item, on_failed, continuation)
+		--: is(get_kept_items, Function({}, { Optional(List(KeptItem)), Optional(String) }))
+		--: is(added_item, AddedItem)
+		--: is(on_failed, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ UntypedContentWriter }, {}))
+		--: returns(Operation)
+		local operation_sequence, state_before, replace_in_chunks = results.create_operation_sequence_with_progress(), current_state, current_state.file.replace_in_chunks
+		local kept_items, error_message = get_kept_items()
+		if codec.needs_size_in_advance and not added_item.size_bytes then error_message = "this archive format needs the file's size in advance" end
 		-- Results must come after this function has returned, but a codec may call back immediately.
-		tools.schedule(function()
-			if why or not kept or not write or not in_pieces then return fail_told(results.failed(why or "this archive can't be written in parts")) end
-			write(steps, { file = before.file, listing = before.listing, kept = kept, new = new }, fail_told, function(writer)
-				steps.set_current_operation(in_pieces({ size_bytes = writer.size_bytes }, function(begun)
-					if begun.discriminator ~= "done" then return fail_told(begun) end
-					local outer, waiting, waiting_bytes, length = begun.value, {}, 0, 0
-					--: is(waiting, List(String))
-					local function flush(own_steps, fail, after)
-						--: is(own_steps, results.OperationSequence)
-						--: is(fail, Function({ results.ErrorResult }, {}))
-						--: is(after, Function({}, {}))
+		event_loop.schedule(function()
+			if error_message or not kept_items or not encode_change or not replace_in_chunks then return on_failed(results.failed(error_message or "this archive can't be written in parts")) end
+			encode_change(operation_sequence, { file = state_before.file, listing = state_before.listing, kept_items = kept_items, added_item = added_item }, on_failed, function(change_writer)
+				operation_sequence.set_current_operation(replace_in_chunks({ size_bytes = change_writer.archive_size_bytes }, function(writer_result)
+					if writer_result.discriminator ~= "done" then return on_failed(writer_result) end
+					local outer_writer, waiting_chunks, waiting_byte_count, received_byte_count = writer_result.value, {}, 0, 0
+					--: is(waiting_chunks, List(String))
+					local function flush_waiting_chunks(own_operation_sequence, on_flush_failed, on_written)
+						--: is(own_operation_sequence, results.OperationSequence)
+						--: is(on_flush_failed, Function({ results.ErrorResult }, {}))
+						--: is(on_written, Function({}, {}))
 						--: returns()
-						if waiting_bytes == 0 then return after() end
-						local piece = table.concat(waiting)
-						waiting, waiting_bytes = {}, 0
-						own_steps.set_current_operation(outer.write(piece, function(written) if written.discriminator == "done" then after() else fail(written) end end))
+						if waiting_byte_count == 0 then return on_written() end
+						local chunk = table.concat(waiting_chunks)
+						waiting_chunks, waiting_byte_count = {}, 0
+						own_operation_sequence.set_current_operation(outer_writer.write(chunk, function(write_result) if write_result.discriminator == "done" then on_written() else on_flush_failed(write_result) end end))
 					end
-					local writing = { write = function(piece, wrote)
-						local own_steps = results.create_operation_sequence()
-						length = length + #piece
-						tools.schedule(function()
-							unpacked.slowly(tools, own_steps, piece, function(slice)
-								local some = writer.piece(slice)
-								waiting[#waiting + 1], waiting_bytes = some, waiting_bytes + #some
+					local untyped_writer = { write_content = function(chunk, write_callback)
+						local own_operation_sequence = results.create_operation_sequence()
+						received_byte_count = received_byte_count + #chunk
+						event_loop.schedule(function()
+							decompressed_random_access.process_in_steps(event_loop, own_operation_sequence, chunk, function(slice)
+								local encoded_chunk = change_writer.encode_content_chunk(slice)
+								waiting_chunks[#waiting_chunks + 1], waiting_byte_count = encoded_chunk, waiting_byte_count + #encoded_chunk
 								return nil
 							end, function()
-								if own_steps.is_canceled() then return wrote({ discriminator = "stopped" }) end
-								if waiting_bytes < PIECE then return wrote(results.success_without_value) end
-								flush(own_steps, wrote, function() wrote(results.success_without_value) end)
+								if own_operation_sequence.is_canceled() then return write_callback({ discriminator = "stopped" }) end
+								if waiting_byte_count < CHUNK_BYTES then return write_callback(results.success_without_value) end
+								flush_waiting_chunks(own_operation_sequence, write_callback, function() write_callback(results.success_without_value) end)
 							end)
-						end, tools.now_ms())
-						return own_steps.operation
-					end, finish = function(finish_failed, finished)
-						local own_steps = results.create_operation_sequence_with_progress()
-						queue[#queue + 1] = function(done)
-							local function fail(trouble)
-								--: is(trouble, results.ErrorResult)
+						end, event_loop.now_ms())
+						return own_operation_sequence.operation
+					end, finish_content = function(on_finish_failed, on_finished)
+						local own_operation_sequence = results.create_operation_sequence_with_progress()
+						waiting_changes[#waiting_changes + 1] = function(on_finished_change)
+							local function finish_with_error(error_result)
+								--: is(error_result, results.ErrorResult)
 								--: returns()
-								done()
-								finish_failed(trouble)
+								on_finished_change()
+								on_finish_failed(error_result)
 							end
-							if now ~= before then return fail(results.failed("the archive changed while the file was being written")) end
-							if new.size_bytes and length ~= new.size_bytes then return fail(results.failed(("received %.0f bytes instead of %.0f"):format(length, new.size_bytes))) end
-							flush(own_steps, fail, function()
-								pour(own_steps, before.file, writer.after(), nil, outer.write, fail, function()
-									own_steps.set_current_operation(outer.finish(function(result)
-										if result.discriminator ~= "done" then return fail(result) end
-										take_over(own_steps, result.value, fail, function()
-											came(new.path)
-											done()
-											finished()
+							if current_state ~= state_before then return finish_with_error(results.failed("the archive changed while the file was being written")) end
+							if added_item.size_bytes and received_byte_count ~= added_item.size_bytes then return finish_with_error(results.failed(("received %.0f bytes instead of %.0f"):format(received_byte_count, added_item.size_bytes))) end
+							flush_waiting_chunks(own_operation_sequence, finish_with_error, function()
+								write_segments(own_operation_sequence, state_before.file, change_writer.get_segments_after_content(), nil, outer_writer.write, finish_with_error, function()
+									own_operation_sequence.set_current_operation(outer_writer.finish(function(result)
+										if result.discriminator ~= "done" then return finish_with_error(result) end
+										reload_archive(own_operation_sequence, result.value, finish_with_error, function()
+											record_item_change(added_item.path)
+											on_finished_change()
+											on_finished()
 										end)
 									end))
 								end)
 							end)
 						end
-						tools.schedule(work, tools.now_ms())
-						return own_steps.operation
-					end, give_up = function(gone) return outer.cancel(gone) end } --: is(writing, Raw)
-					pour(steps, before.file, writer.before, nil, outer.write, function(trouble) outer.cancel(function() fail_told(trouble) end) end, function() next_(writing) end)
+						event_loop.schedule(start_next_change, event_loop.now_ms())
+						return own_operation_sequence.operation
+					end, cancel_content = function(cancel_callback) return outer_writer.cancel(cancel_callback) end } --: is(untyped_writer, UntypedContentWriter)
+					write_segments(operation_sequence, state_before.file, change_writer.segments_before_content, nil, outer_writer.write, function(error_result) outer_writer.cancel(function() on_failed(error_result) end) end, function() continuation(untyped_writer) end)
 				end))
 			end)
-		end, tools.now_ms())
-		return steps.operation
+		end, event_loop.now_ms())
+		return operation_sequence.operation
 	end
 
-	-- Only for paths that were just checked to be files.
-	local function placed_there(path)
+	-- Only for paths of files that exist.
+	local function get_file_entry(path)
 		--: is(path, String)
 		--: returns(folders.FileEntry)
-		return own.placed(path, assert((now.found[path])))
+		return factory.create_file_entry(path, assert((current_state.items_by_path[path])))
 	end
 	local function count_hard_links(item)
-		--: is(item, Item)
+		--: is(item, ArchiveItem)
 		--: returns(Number)
-		local all = item.file_id and now.places[item.file_id]
-		return all and #all or 1
+		local paths = item.file_id and current_state.paths_by_file_id[item.file_id]
+		return paths and #paths or 1
 	end
-	local function new_file(path, item, content, size_bytes)
+	local function create_added_file(path, item, content, size_bytes)
 		--: is(path, String)
-		--: is(item, Optional(Item))
+		--: is(item, Optional(ArchiveItem))
 		--: is(content, Optional(String))
 		--: is(size_bytes, Optional(Number))
-		--: returns(New)
-		return { path = path, discriminator = "file", leads_to = nil, same_as = nil, is_program = item ~= nil and item.is_program == true, size_bytes = content and #content or size_bytes, content = content }
+		--: returns(AddedItem)
+		return { path = path, discriminator = "file", link_target = nil, hard_link_target = nil, is_program = item ~= nil and item.is_program == true, size_bytes = content and #content or size_bytes, content = content }
 	end
-	local function without(path, latest)
+	local function create_kept_items_getter(path, shared_version)
 		--: is(path, String)
-		--: is(latest, Latest)
-		--: returns(Function({}, { Optional(List(Kept)), Optional(String) }))
+		--: is(shared_version, SharedItemVersion)
+		--: returns(Function({}, { Optional(List(KeptItem)), Optional(String) }))
 		return function()
-			local there, why = still(path, latest.version)
-			if not there then return nil, why end
-			return all_kept(path), nil
+			local item, error_message = find_unchanged_item(path, shared_version.item_version)
+			if not item then return nil, error_message end
+			return list_kept_items(path), nil
 		end
 	end
 
-	-- latest: shared with the FileEntry, so that it learns of changes made through this file.
-	function own.file(path, item, latest)
+	function factory.create_file(path, item, shared_version)
 		--: is(path, String)
-		--: is(item, Item)
-		--: is(latest, Latest)
+		--: is(item, ArchiveItem)
+		--: is(shared_version, SharedItemVersion)
 		--: returns(files.File)
-		-- Reading uses the archive as it was at this time.
-		local state, content, version = now, codec.content(now.file, item), latest.version
-		local kept_without = without(path, { version = version })
-		local function read_part(range, told)
+		-- Refers to the archive as it was when this file was created.
+		local content_state, content, item_version = current_state, codec.open_item_content(current_state.file, item), shared_version.item_version
+		local get_kept_items = create_kept_items_getter(path, { item_version = item_version })
+		local function read_part(range, callback)
 			--: is(range, files.Range)
-			--: is(told, results.ResultCallback(String))
-			--: returns(Running)
-			if state ~= now then
-				local there, why = still(path, version)
-				if not there then return results.deliver_later(tools, told, results.failed(why or "it no longer exists")) end
-				state, content = now, codec.content(now.file, there)
+			--: is(callback, results.ResultCallback(String))
+			--: returns(Operation)
+			if content_state ~= current_state then
+				local unchanged_item, error_message = find_unchanged_item(path, item_version)
+				if not unchanged_item then return results.deliver_later(event_loop, callback, results.failed(error_message or "it no longer exists")) end
+				content_state, content = current_state, codec.open_item_content(current_state.file, unchanged_item)
 			end
-			return content.read_part(range, told)
+			return content.read_part(range, callback)
 		end
-		local count = count_hard_links(item)
-		local function changed()
-			latest.version = came_at[path] or 0
-			return own.file(path, assert((now.found[path])), latest)
+		local hard_link_count = count_hard_links(item)
+		local function get_changed_file()
+			shared_version.item_version = change_number_by_path[path] or 0
+			return factory.create_file(path, assert((current_state.items_by_path[path])), shared_version)
 		end
-		local file = { is_same_as = places_of.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
-			data_losses_on_change = loses, read_part = read_part, read = function() error("it's set below") end } --: is(file, files.File)
-		file.read = function(told)
-			local problem = item.size_bytes and files.problem_of_size(item.size_bytes)
-			if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-			return files.read_whole(file, told)
+		local file = { is_same_as = path_locations.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacked_bytes_before_start = content.unpacked_bytes_before_item,
+			data_losses_on_change = data_losses, read_part = read_part, read = function() error("it's set below") end } --: is(file, files.File)
+		file.read = function(callback)
+			local error_message = item.size_bytes and files.find_size_error(item.size_bytes)
+			if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+			return files.read_whole_file(file, callback)
 		end
-		if can_change and count == 1 then
-			file.replace = function(text, told)
-				return change(function()
-					local kept, why = kept_without()
-					return kept, new_file(path, item, text, nil), why
-				end, told, function() told(results.success(changed())) end)
+		if can_change and hard_link_count == 1 then
+			file.replace = function(new_content, callback)
+				return change_archive(function()
+					local kept_items, error_message = get_kept_items()
+					return kept_items, create_added_file(path, item, new_content, nil), error_message
+				end, callback, function() callback(results.success(get_changed_file())) end)
 			end
-			if can_write_pieces then
-				file.is_size_needed_first = codec.needs_size
-				file.replace_in_pieces = function(coming, told) return writing_into(kept_without, new_file(path, item, nil, coming.size_bytes), told, function(raw) told(results.success(writing_of(raw, changed))) end) end
-			end
-		end
-		if can_change and codec.has_programs and item.is_program ~= nil then
-			file.set_is_program = function(whether, told)
-				return change(function()
-					local there, why = still(path, version)
-					if not there then return nil, nil, why end
-					local kept = all_kept(nil)
-					for _, one in ipairs(kept) do if one.item == there or one.item.file_id and one.item.file_id == there.file_id then one.is_program = whether end end
-					return kept, nil, nil
-				end, told, function() told(results.success(changed())) end)
+			if can_write_in_chunks then
+				file.is_size_needed_first = codec.needs_size_in_advance
+				file.replace_in_chunks = function(expected_size, callback) return create_untyped_writer(get_kept_items, create_added_file(path, item, nil, expected_size.size_bytes), callback, function(untyped_writer) callback(results.success(create_content_writer(untyped_writer, get_changed_file))) end) end
 			end
 		end
-		file_versions[file] = version
-		return places.register_file(path, file)
+		if can_change and codec.can_store_is_program and item.is_program ~= nil then
+			file.set_is_program = function(new_is_program, callback)
+				return change_archive(function()
+					local unchanged_item, error_message = find_unchanged_item(path, item_version)
+					if not unchanged_item then return nil, nil, error_message end
+					local kept_items = list_kept_items(nil)
+					for _, kept_item in ipairs(kept_items) do if kept_item.item == unchanged_item or kept_item.item.file_id and kept_item.item.file_id == unchanged_item.file_id then kept_item.new_is_program = new_is_program end end
+					return kept_items, nil, nil
+				end, callback, function() callback(results.success(get_changed_file())) end)
+			end
+		end
+		file_versions[file] = item_version
+		return object_locations.register_file(path, file)
 	end
 
-	local function removing(path, latest)
+	local function create_remove_method(path, shared_version)
 		--: is(path, String)
-		--: is(latest, Latest)
-		--: returns(Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+		--: is(shared_version, SharedItemVersion)
+		--: returns(Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 		if not can_change then return nil end
-		local kept_without = without(path, latest)
-		return function(told)
-			return change(function()
-				local kept, why = kept_without()
-				return kept, nil, why
-			end, told, function()
-				places.record_removal(path)
-				told(results.success_without_value)
+		local get_kept_items = create_kept_items_getter(path, shared_version)
+		return function(callback)
+			return change_archive(function()
+				local kept_items, error_message = get_kept_items()
+				return kept_items, nil, error_message
+			end, callback, function()
+				object_locations.record_removal(path)
+				callback(results.success_without_value)
 			end)
 		end
 	end
 
-	-- is_folder: includes its content. version: of the returned object. to_version: of the target folder; nil if that's the outermost, or for renaming in place
-	local function rename(path, is_folder, version, to_folder, to_version, to_name, told, next_)
+	-- is_folder: Whether to rename everything in the folder, too. target_folder_path: nil if the target folder isn't in this archive.
+	--   target_folder_version: nil for the archive's own folder, and for renaming in place.
+	local function rename_item(path, is_folder, item_version, target_folder_path, target_folder_version, target_name, callback, continuation)
 		--: is(path, String)
 		--: is(is_folder, Boolean)
-		--: is(version, Number)
-		--: is(to_folder, Optional(String))
-		--: is(to_version, Optional(Number))
-		--: is(to_name, String)
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ String }, {}))
-		--: returns(Running)
-		local to = to_folder == "" and to_name or (to_folder or "") .. "/" .. to_name
-		return change(function()
-			local problem = folders.find_name_error(to_name) or not to_folder and "the target folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
-			if problem then return nil, nil, problem end
-			local there, why = nil, problem_of_folder(path, version)
-			--: is(there, Optional(Item)); is(why, Optional(String))
-			if not is_folder then there, why = still(path, version) end
-			if why then return nil, nil, why end
-			if is_folder and to:sub(1, #path + 1) == path .. "/" then return nil, nil, name_of(path) .. " can't be moved into itself" end
-			local kept = all_kept(nil)
-			for _, one in ipairs(kept) do
-				local clean = M.clean(one.item.path)
-				if clean == path then one.path = to elseif clean and is_folder and clean:sub(1, #path + 1) == path .. "/" then one.path = to .. clean:sub(#path + 1) end
+		--: is(item_version, Number)
+		--: is(target_folder_path, Optional(String))
+		--: is(target_folder_version, Optional(Number))
+		--: is(target_name, String)
+		--: is(callback, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ String }, {}))
+		--: returns(Operation)
+		local target_path = target_folder_path == "" and target_name or (target_folder_path or "") .. "/" .. target_name
+		return change_archive(function()
+			local error_message = folders.find_name_error(target_name) or not target_folder_path and "the target folder isn't in this archive" or find_adding_error(target_folder_path or "", target_folder_version, target_name)
+			if error_message then return nil, nil, error_message end
+			local item, change_error = nil, find_folder_error(path, item_version)
+			--: is(item, Optional(ArchiveItem)); is(change_error, Optional(String))
+			if not is_folder then item, change_error = find_unchanged_item(path, item_version) end
+			if change_error then return nil, nil, change_error end
+			if is_folder and target_path:sub(1, #path + 1) == path .. "/" then return nil, nil, get_base_name(path) .. " can't be moved into itself" end
+			local kept_items = list_kept_items(nil)
+			for _, kept_item in ipairs(kept_items) do
+				local item_path = M.normalize_path(kept_item.item.path)
+				if item_path == path then kept_item.new_path = target_path elseif item_path and is_folder and item_path:sub(1, #path + 1) == path .. "/" then kept_item.new_path = target_path .. item_path:sub(#path + 1) end
 			end
-			return kept, nil, nil
-		end, told, function()
-			places.record_rename(path, to)
-			for _, all in ipairs({ now.found, now.is_folder }) do for there in pairs(all) do if there == to or there:sub(1, #to + 1) == to .. "/" then came(there) end end end
-			next_(to)
+			return kept_items, nil, nil
+		end, callback, function()
+			object_locations.record_rename(path, target_path)
+			for _, paths_as_keys in ipairs({ current_state.items_by_path, current_state.folder_paths }) do for moved_path in pairs(paths_as_keys) do if moved_path == target_path or moved_path:sub(1, #target_path + 1) == target_path .. "/" then record_item_change(moved_path) end end end
+			continuation(target_path)
 		end)
 	end
 
-	function own.placed(path, item)
+	function factory.create_file_entry(path, item)
 		--: is(path, String)
-		--: is(item, Item)
+		--: is(item, ArchiveItem)
 		--: returns(folders.FileEntry)
-		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
-		local file, count, kept_without = own.file(path, item, latest), count_hard_links(item), without(path, latest)
-		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, has_same_path = places_of.never_same, known_hard_link_count = count, remove = removing(path, latest) } --: is(placed, folders.FileEntry)
+		local shared_version = { item_version = change_number_by_path[path] or 0 } --: is(shared_version, SharedItemVersion)
+		local file, hard_link_count, kept_without = factory.create_file(path, item, shared_version), count_hard_links(item), create_kept_items_getter(path, shared_version)
+		local file_entry = { discriminator = "file", entity_tag = entity_tag_from_version(shared_version.item_version), name = get_base_name(path), file = file, has_same_path = path_locations.never_same, known_hard_link_count = hard_link_count, remove = create_remove_method(path, shared_version) } --: is(file_entry, folders.FileEntry)
 		if can_change then
-			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.success(placed_there(there))) end) end
-			placed.move_to = function(place, told) return rename(path, false, latest.version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(placed_there(there))) end) end
-			if count > 1 then
-				placed.break_hard_link = function(told)
-					local steps = results.create_operation_sequence_with_progress()
-					steps.set_current_operation(file.read(function(content)
-						if content.discriminator ~= "done" then return told(content) end
-						steps.set_current_operation(change(function()
-							local kept, why = kept_without()
-							return kept, new_file(path, item, content.value, nil), why
-						end, told, function()
-							places.record_removal(path)
-							told(results.success(placed_there(path)))
+			file_entry.rename = function(new_name, callback) return rename_item(path, false, shared_version.item_version, get_parent_path(path), nil, new_name, callback, function(new_path) callback(results.success(get_file_entry(new_path))) end) end
+			file_entry.move_to = function(destination, callback) return rename_item(path, false, shared_version.item_version, object_locations.find_folder_path(destination.folder), folder_versions[destination.folder], destination.name, callback, function(new_path) callback(results.success(get_file_entry(new_path))) end) end
+			if hard_link_count > 1 then
+				file_entry.break_hard_link = function(callback)
+					local operation_sequence = results.create_operation_sequence_with_progress()
+					operation_sequence.set_current_operation(file.read(function(content)
+						if content.discriminator ~= "done" then return callback(content) end
+						operation_sequence.set_current_operation(change_archive(function()
+							local kept_items, error_message = kept_without()
+							return kept_items, create_added_file(path, item, content.value, nil), error_message
+						end, callback, function()
+							object_locations.record_removal(path)
+							callback(results.success(get_file_entry(path)))
 						end))
 					end))
-					return steps.operation
+					return operation_sequence.operation
 				end
 			end
 		end
-		return places.register_file_entry(path, placed)
+		return object_locations.register_file_entry(path, file_entry)
 	end
 
-	function own.subfolder(path)
+	function factory.create_subfolder(path)
 		--: is(path, String)
 		--: returns(folders.Subfolder)
-		local name, version = name_of(path), came_at[path] or 0
-		local more = { entity_tag = entity_tag_from_version(version), is_same_as = places_of.never_same, has_same_path = places_of.never_same } --: is(more, folders.SubfolderOnlyFields)
+		local base_name, item_version = get_base_name(path), change_number_by_path[path] or 0
+		local subfolder_fields = { entity_tag = entity_tag_from_version(item_version), is_same_as = path_locations.never_same, has_same_path = path_locations.never_same } --: is(subfolder_fields, folders.SubfolderOnlyFields)
 		if can_change then
-			more.remove_if_empty = function(told)
-				return change(function()
-					local problem = problem_of_folder(path, version)
-					if problem then return nil, nil, problem end
-					if now.names[path] then return nil, nil, name .. " isn't empty" end
-					return all_kept(path), nil, nil
-				end, told, function()
-					places.record_removal(path)
-					told(results.success_without_value)
+			subfolder_fields.remove_if_empty = function(callback)
+				return change_archive(function()
+					local error_message = find_folder_error(path, item_version)
+					if error_message then return nil, nil, error_message end
+					if current_state.child_names_by_folder_path[path] then return nil, nil, base_name .. " isn't empty" end
+					return list_kept_items(path), nil, nil
+				end, callback, function()
+					object_locations.record_removal(path)
+					callback(results.success_without_value)
 				end)
 			end
-			more.rename = function(to, told) return rename(path, true, version, above(path), nil, to, told, function(there) told(results.success(own.subfolder(there))) end) end
-			more.move_to = function(place, told) return rename(path, true, version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(own.subfolder(there))) end) end
+			subfolder_fields.rename = function(new_name, callback) return rename_item(path, true, item_version, get_parent_path(path), nil, new_name, callback, function(new_path) callback(results.success(factory.create_subfolder(new_path))) end) end
+			subfolder_fields.move_to = function(destination, callback) return rename_item(path, true, item_version, object_locations.find_folder_path(destination.folder), folder_versions[destination.folder], destination.name, callback, function(new_path) callback(results.success(factory.create_subfolder(new_path))) end) end
 		end
-		local subfolder = folders.subfolder_from_folder(name, own.folder(path, version), more)
-		folder_versions[subfolder] = version
-		return places.register_subfolder(path, subfolder)
+		local subfolder = folders.subfolder_from_folder(base_name, factory.create_folder(path, item_version), subfolder_fields)
+		folder_versions[subfolder] = item_version
+		return object_locations.register_subfolder(path, subfolder)
 	end
 
-	local function link(path, item)
+	local function create_link_entry(path, item)
 		--: is(path, String)
-		--: is(item, Item)
+		--: is(item, ArchiveItem)
 		--: returns(folders.Link)
-		return { discriminator = "link", entity_tag = entity_tag_from_version(came_at[path] or 0), name = name_of(path), link_target = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
+		return { discriminator = "link", entity_tag = entity_tag_from_version(change_number_by_path[path] or 0), name = get_base_name(path), link_target = item.link_target or "", remove = create_remove_method(path, { item_version = change_number_by_path[path] or 0 }) }
 	end
 
-	-- version: nil for the outermost
-	function own.folder(path, version)
+	-- item_version: nil for the archive's own folder.
+	function factory.create_folder(path, item_version)
 		--: is(path, String)
-		--: is(version, Optional(Number))
+		--: is(item_version, Optional(Number))
 		--: returns(folders.Folder)
-		local function full(name)
-			--: is(name, String)
+		local function get_entry_path(base_name)
+			--: is(base_name, String)
 			--: returns(String)
-			return path == "" and name or path .. "/" .. name
+			return path == "" and base_name or path .. "/" .. base_name
 		end
-		local function entry(name)
-			--: is(name, String)
+		local function create_entry(base_name)
+			--: is(base_name, String)
 			--: returns(folders.Entry)
-			local one = full(name)
-			local item = now.found[one]
-			if not item then return own.subfolder(one) end
-			if item.discriminator == "file" then return own.placed(one, item) end
-			if item.discriminator == "link" then return link(one, item) end
-			return { discriminator = "other", entity_tag = entity_tag_from_version(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
+			local entry_path = get_entry_path(base_name)
+			local item = current_state.items_by_path[entry_path]
+			if not item then return factory.create_subfolder(entry_path) end
+			if item.discriminator == "file" then return factory.create_file_entry(entry_path, item) end
+			if item.discriminator == "link" then return create_link_entry(entry_path, item) end
+			return { discriminator = "other", entity_tag = entity_tag_from_version(change_number_by_path[entry_path] or 0), name = base_name, remove = create_remove_method(entry_path, { item_version = change_number_by_path[entry_path] or 0 }) }
 		end
-		-- next_: called once it's certain that the archive is unchanged.
-		local function looking(told, next_)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({}, {}))
-			--: returns(Running)
-			local steps = results.create_operation_sequence()
-			tools.schedule(function()
-				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
-				local problem = problem_of_folder(path, version)
-				if problem then return told(results.failed(problem)) end
-				-- Reading a byte fails if others have changed the file.
-				steps.set_current_operation(now.file.read_part({ from_byte = 0, count_bytes = 1 }, function(first)
-					if first.discriminator ~= "done" then return told(first) end
-					next_()
+		-- Calls continuation if neither the folder nor the archive file has changed.
+		local function run_if_unchanged(callback, continuation)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, {}))
+			--: returns(Operation)
+			local operation_sequence = results.create_operation_sequence()
+			event_loop.schedule(function()
+				if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+				local error_message = find_folder_error(path, item_version)
+				if error_message then return callback(results.failed(error_message)) end
+				-- Reading fails if other programs have changed the file.
+				operation_sequence.set_current_operation(current_state.file.read_part({ from_byte = 0, byte_count = 1 }, function(read_result)
+					if read_result.discriminator ~= "done" then return callback(read_result) end
+					continuation()
 				end))
-			end, tools.now_ms())
-			return steps.operation
+			end, event_loop.now_ms())
+			return operation_sequence.operation
 		end
-		local folder = { list = function(told)
-			return looking(told, function()
+		local folder = { list = function(callback)
+			return run_if_unchanged(callback, function()
 				local entries = {}
 				--: is(entries, List(folders.Entry))
-				for i, name in ipairs(now.names[path] or {}) do entries[i] = entry(name) end
-				told(results.success_with_list_page(entries, nil))
+				for i, base_name in ipairs(current_state.child_names_by_folder_path[path] or {}) do entries[i] = create_entry(base_name) end
+				callback(results.success_with_list_page(entries, nil))
 			end)
-		end, find_entry_by_name = function(name, told)
-			return looking(told, function()
-				local is_there = not folders.find_name_error(name) and (now.found[full(name)] ~= nil or now.is_folder[full(name)] ~= nil)
-				told(results.success(is_there and entry(name) or nil))
+		end, find_entry_by_name = function(base_name, callback)
+			return run_if_unchanged(callback, function()
+				local is_found = not folders.find_name_error(base_name) and (current_state.items_by_path[get_entry_path(base_name)] ~= nil or current_state.folder_paths[get_entry_path(base_name)] ~= nil)
+				callback(results.success(is_found and create_entry(base_name) or nil))
 			end)
 		end } --: is(folder, folders.Folder)
-		-- Checks that the name is free and the folder still exists.
-		local function free(name)
-			--: is(name, String)
-			--: returns(Optional(List(Kept)), Optional(String))
-			local problem = folders.find_name_error(name) or problem_of(path, version, name)
-			if problem then return nil, problem end
-			return all_kept(nil), nil
+		local function list_items_if_name_is_free(base_name)
+			--: is(base_name, String)
+			--: returns(Optional(List(KeptItem)), Optional(String))
+			local error_message = folders.find_name_error(base_name) or find_adding_error(path, item_version, base_name)
+			if error_message then return nil, error_message end
+			return list_kept_items(nil), nil
 		end
-		local function add(new, told, next_)
-			--: is(new, New)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({}, {}))
-			--: returns(Running)
-			return change(function()
-				local kept, why = free(name_of(new.path))
-				return kept, new, why
-			end, told, next_)
+		local function add_item(added_item, callback, continuation)
+			--: is(added_item, AddedItem)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, {}))
+			--: returns(Operation)
+			return change_archive(function()
+				local kept_items, error_message = list_items_if_name_is_free(get_base_name(added_item.path))
+				return kept_items, added_item, error_message
+			end, callback, continuation)
 		end
-		-- A name containing "/" would be a different path.
-		local function checked(name, told, next_)
-			--: is(name, String)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({}, { Running }))
-			--: returns(Running)
-			local problem = folders.find_name_error(name)
-			if not problem then return next_() end
-			local why = results.failed(problem)
-			tools.schedule(function() told(why) end, tools.now_ms())
+		-- A name that contains "/" would be a different path.
+		local function run_if_name_is_valid(base_name, callback, continuation)
+			--: is(base_name, String)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, { Operation }))
+			--: returns(Operation)
+			local error_message = folders.find_name_error(base_name)
+			if not error_message then return continuation() end
+			local error_result = results.failed(error_message)
+			event_loop.schedule(function() callback(error_result) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
 		if can_change then
-			folder.add_file = function(file, told)
-				return checked(file.name, told, function() return add(new_file(full(file.name), nil, file.content, nil), told, function() told(results.success(placed_there(full(file.name)))) end) end)
+			folder.add_file = function(file, callback)
+				return run_if_name_is_valid(file.name, callback, function() return add_item(create_added_file(get_entry_path(file.name), nil, file.content, nil), callback, function() callback(results.success(get_file_entry(get_entry_path(file.name)))) end) end)
 			end
-			folder.add_folder = function(name, told)
-				return checked(name, told, function()
-					return add({ path = full(name), discriminator = "folder", leads_to = nil, same_as = nil, is_program = false, size_bytes = 0, content = "" }, told, function() told(results.success(own.subfolder(full(name)))) end)
+			folder.add_folder = function(base_name, callback)
+				return run_if_name_is_valid(base_name, callback, function()
+					return add_item({ path = get_entry_path(base_name), discriminator = "folder", link_target = nil, hard_link_target = nil, is_program = false, size_bytes = 0, content = "" }, callback, function() callback(results.success(factory.create_subfolder(get_entry_path(base_name)))) end)
 				end)
 			end
-			if codec.has_links then
-				folder.add_link = function(new, told)
-					if new.link_target == "" or new.link_target:find("%z") then return results.deliver_later(tools, told, results.failed("the target of the link is invalid")) end
-					return checked(new.name, told, function()
-						return add({ path = full(new.name), discriminator = "link", leads_to = new.link_target, same_as = nil, is_program = false, size_bytes = nil, content = nil }, told, function()
-							told(results.success(link(full(new.name), assert((now.found[full(new.name)])))))
+			if codec.can_store_links then
+				folder.add_link = function(new_link, callback)
+					if new_link.link_target == "" or new_link.link_target:find("%z") then return results.deliver_later(event_loop, callback, results.failed("the target of the link is invalid")) end
+					return run_if_name_is_valid(new_link.name, callback, function()
+						return add_item({ path = get_entry_path(new_link.name), discriminator = "link", link_target = new_link.link_target, hard_link_target = nil, is_program = false, size_bytes = nil, content = nil }, callback, function()
+							callback(results.success(create_link_entry(get_entry_path(new_link.name), assert((current_state.items_by_path[get_entry_path(new_link.name)])))))
 						end)
 					end)
 				end
 			end
-			if codec.has_same_files then
-				folder.add_hard_link = function(new, told)
-					return checked(new.name, told, function()
-						local from = places.find_file_path(new.file) or ""
-						return change(function()
-							local kept, why = free(new.name)
-							local there = now.found[from]
-							if not there then return nil, nil, "that file isn't in this archive" end
-							if (came_at[from] or 0) ~= file_versions[new.file] then return nil, nil, name_of(from) .. " has changed since it was loaded" end
-							return kept, { path = full(new.name), discriminator = "file", leads_to = nil, same_as = there, is_program = there.is_program == true, size_bytes = nil, content = nil }, why
-						end, told, function()
-							places.record_hard_link(full(new.name), from)
-							told(results.success(placed_there(full(new.name)))) end)
+			if codec.can_store_hard_links then
+				folder.add_hard_link = function(new_hard_link, callback)
+					return run_if_name_is_valid(new_hard_link.name, callback, function()
+						local target_file_path = object_locations.find_file_path(new_hard_link.file) or ""
+						return change_archive(function()
+							local kept_items, error_message = list_items_if_name_is_free(new_hard_link.name)
+							local item = current_state.items_by_path[target_file_path]
+							if not item then return nil, nil, "that file isn't in this archive" end
+							if (change_number_by_path[target_file_path] or 0) ~= file_versions[new_hard_link.file] then return nil, nil, get_base_name(target_file_path) .. " has changed since it was loaded" end
+							return kept_items, { path = get_entry_path(new_hard_link.name), discriminator = "file", link_target = nil, hard_link_target = item, is_program = item.is_program == true, size_bytes = nil, content = nil }, error_message
+						end, callback, function()
+							object_locations.record_hard_link(get_entry_path(new_hard_link.name), target_file_path)
+							callback(results.success(get_file_entry(get_entry_path(new_hard_link.name)))) end)
 					end)
 				end
 			end
 		end
-		if can_write_pieces then
-			folder.add_file_in_chunks = function(file, told)
-				return checked(file.name, told, function()
-					return writing_into(function() return free(file.name) end, new_file(full(file.name), nil, nil, file.size_bytes), told, function(raw)
-						told(results.success(writing_of(raw, function() return placed_there(full(file.name)) end)))
+		if can_write_in_chunks then
+			folder.add_file_in_chunks = function(file, callback)
+				return run_if_name_is_valid(file.name, callback, function()
+					return create_untyped_writer(function() return list_items_if_name_is_free(file.name) end, create_added_file(get_entry_path(file.name), nil, nil, file.size_bytes), callback, function(untyped_writer)
+						callback(results.success(create_content_writer(untyped_writer, function() return get_file_entry(get_entry_path(file.name)) end)))
 					end)
 				end)
 			end
 		end
-		return places.register_folder(path, folder)
+		return object_locations.register_folder(path, folder)
 	end
 
-	return { discriminator = "folder", folder = own.folder("", nil), problems = now.problems, loses_if_changed = loses }
+	return { discriminator = "folder", folder = factory.create_folder("", nil), problems = current_state.problems, data_losses_on_inner_change = data_losses }
 end
 
-function M.format(options)
-	--: is(options, Options)
-	--: returns(insides.Format)
+function M.create_archive_format(options)
+	--: is(options, ArchiveFormatOptions)
+	--: returns(container_formats.ContainerFormat)
 	local codec = options.codec
-	return { name = codec.name, recognize = codec.recognize, look_inside = function(file, told)
-		local steps = results.create_operation_sequence()
-		codec.list(steps, file, told, function(listing)
-			if #listing.items > M.MOST_ITEMS then return told(results.failed(("it contains more than %.0f files"):format(M.MOST_ITEMS))) end
-			told(results.success(look_inside(options, file, listing)))
+	return { name = codec.name, is_recognized = codec.is_recognized, read_inner_content = function(file, callback)
+		local operation_sequence = results.create_operation_sequence()
+		codec.list_items(operation_sequence, file, callback, function(listing)
+			if #listing.items > M.MAX_ITEMS then return callback(results.failed(("it contains more than %.0f files"):format(M.MAX_ITEMS))) end
+			callback(results.success(create_folder_content(options, file, listing)))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end
 

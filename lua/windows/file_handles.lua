@@ -6,18 +6,18 @@ local win = require("c.win")
 -- handle_access(callback): Calls callback(win_file) before it returns. A file that is only in memory gets a real file first. Returns an
 -- error message if that fails, otherwise nil.
 --: HandleAccess = Function({ Function({ win.win_file }, {}) }, { Optional(String) })
-local handle_access_by_file = weak_map() --: is(handle_access_by_file, Map(on_disk.File, HandleAccess))
+local handle_access_by_file = weak_map() --: is(handle_access_by_file, Map(on_disk.OpenFile, HandleAccess))
 local M = {}
 
 function M.register_handle_access(file, handle_access)
-	--: is(file, on_disk.File); is(handle_access, HandleAccess)
+	--: is(file, on_disk.OpenFile); is(handle_access, HandleAccess)
 	--: returns()
 	handle_access_by_file[file] = handle_access
 end
 
 -- Returns nil if windows.files didn't open the file.
 function M.find_handle_access(file)
-	--: is(file, on_disk.File)
+	--: is(file, on_disk.OpenFile)
 	--: returns(Optional(HandleAccess))
 	return handle_access_by_file[file]
 end

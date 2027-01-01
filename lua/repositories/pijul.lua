@@ -29,7 +29,7 @@ local schema = require("net.json_schema")
 local rfc3339 = require("services.rfc3339")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.PathCapability, folder = folders.Folder, identity = String, environment = List(String) }
+--: Options = { tools = results.EventLoop, gzip = insides.ContainerFormat, tar = insides.ContainerFormat, program = commands.Program, place = places.PathCapability, folder = folders.Folder, identity = String, environment = List(String) }
 --: local Steps = results.OperationSequence
 -- content: of a link where it leads
 --: Entry = { discriminator = OneOf("file", "link"), content = String, can_run = Boolean }
@@ -198,11 +198,11 @@ return function(options)
 				go_on()
 			end))
 		end
-		steps.set_current_operation(options.gzip.look_inside(file, function(unpacked)
+		steps.set_current_operation(options.gzip.read_inner_content(file, function(unpacked)
 			if unpacked.discriminator ~= "done" then return fail(unpacked) end
 			local content = unpacked.value
 			if content.discriminator ~= "one content" then return fail(results.failed("the version isn't one content")) end
-			steps.set_current_operation(options.tar.look_inside(content.file, function(inside)
+			steps.set_current_operation(options.tar.read_inner_content(content.file, function(inside)
 				if inside.discriminator ~= "done" then return fail(inside) end
 				local own = inside.value
 				if own.discriminator ~= "folder" then return fail(results.failed("the version isn't a folder")) end

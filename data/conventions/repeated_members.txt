@@ -114,7 +114,7 @@ lua/annotated_lua/syntax.lua MethodCallNode: type from to args safe object metho
 lua/annotated_lua/syntax.lua NameNode: type from to name
 lua/annotated_lua/syntax.lua NilNode: type from to
 lua/annotated_lua/syntax.lua NumberNode: type from to value suffix
-lua/annotated_lua/syntax.lua NumericForNode: type from to start limit step body
+lua/annotated_lua/syntax.lua NumericForNode: type from to start step body
 lua/annotated_lua/syntax.lua ParenNode: type from to expr
 lua/annotated_lua/syntax.lua ReadPattern: node ends kinds
 lua/annotated_lua/syntax.lua RepeatNode: type from to body test
@@ -155,7 +155,7 @@ lua/applications/desktop_entries.lua Place: folder path
 lua/applications/desktop_entries.lua Options: tools folders languages find_program start
 lua/applications/icon_files.lua Options: list read_file find_file_type
 lua/applications/icon_files.lua Names: icon ids
-lua/applications/on_linux.lua Options: event_loop spawn getenv find_file_type read_file get_folder
+lua/applications/on_linux.lua Options: event_loop getenv find_file_type read_file get_folder
 lua/backdrop/backdrop_renderer.lua BackdropArea: corner_radius_px effects
 lua/backdrop/backdrop_renderer.lua Known: back key
 lua/backdrop/effect_interface.lua Value: name least most first is_whole about
@@ -165,7 +165,7 @@ lua/bind/bind.lua Opened: file digest kept
 lua/bind/bind.lua Outside: read platform provided
 lua/bind/lifetimes.lua Ending: symbol call
 lua/bind/lifetimes.lua Kind: name is_number registry
-lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
+lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked users owners is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
 lua/bind/lifetimes.lua Kept: before now
 lua/bind/lifetimes.lua Held: kept next
 lua/bind/lifetimes.lua Waiting: called name count
@@ -204,7 +204,7 @@ lua/bind/declarations.lua Declarator: name type at
 lua/bind/declarations.lua Specifiers: type storage is_inline attributes
 lua/bind/declarations.lua Unread: message at
 lua/bind/declarations.lua Place: file from to
-lua/bind/call_plan_builder.lua Fact: word question subject rest claim
+lua/bind/call_plan_builder.lua Fact: word question subject claim
 lua/bind/call_plan_builder.lua Missing: name question answers subject from to claims is_old
 lua/bind/call_plan_builder.lua Derived: library missing constants strings texts fields
 lua/bind/call_plan_builder.lua Word: question shape
@@ -251,12 +251,12 @@ lua/bind/memory.lua UInt64s: size get set fill copy subarray bytes
 lua/bind/memory.lua Floats: size get set fill copy subarray bytes
 lua/bind/memory.lua Doubles: size get set fill copy subarray bytes
 lua/bind/memory.lua Bytes: set fill copy subarray bytes
-lua/bind/memory.lua View: get view
+lua/bind/memory.lua View: get view size text
 lua/bind/memory.lua Memory: view
 lua/bind/struct_calling_convention.lua Leaf: offset size
 lua/bind/call_plan.lua Size: of scale
 lua/bind/call_plan.lua Place: of path kind
-lua/bind/call_plan.lua Ask: how call through type place other value high fields values message is_not
+lua/bind/call_plan.lua Ask: how call through type place other value high fields values message
 lua/bind/call_plan.lua Piece: type offset
 lua/bind/call_plan.lua Slot: of name index
 lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper leads is_read callback reads wide is_new never pieces threads origin is_sealed
@@ -402,7 +402,7 @@ lua/chat_logs/sillytavern.lua Message: name is_system text
 lua/chats/chat.lua Quoted: sender_name text
 lua/chats/chat.lua SentFile: name content_type size_bytes read
 lua/chats/chat.lua NewFile: name content_type content text
-lua/chats/chat.lua Reaction: text by_name is_mine take_back
+lua/chats/chat.lua Reaction: text by_name is_mine
 lua/chats/chat.lua Message: key sender_name text is_mine answers file is_same_as reply edit remove
 lua/chats/chat.lua Said: discriminator message
 lua/chats/chat.lua Edited: discriminator message
@@ -439,7 +439,7 @@ lua/clipboard/system_clipboard.lua Change: find_program
 lua/clipboard/system_clipboard.lua SystemClipboard: follow offer close
 lua/clipboard/system_clipboard.lua Clipboards: open
 lua/collections/s3_collection.lua Options: tools connection bucket key_property
-lua/collections/s3_collection.lua -: key about
+lua/collections/s3_collection.lua -: key object_properties
 lua/collections/store_collection.lua Options: tools store kind fields
 lua/collections/folder_collection.lua Options: tools folder name_new_file
 lua/collections/folder_collection.lua Seen: file before
@@ -490,7 +490,7 @@ lua/wayland/sway.lua SwayOptions: send_request process_id log
 lua/wayland/sway.lua TiledContainer: id
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file replace_file_without_sync get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video wait_for_events set_termination_deferred start_image_converter get_available_capacity find_free_disk_bytes get_max_watched_folders find_power_supply model_gpu_process list_desktop_windows read_3d_model set_3d_model_limits
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -580,8 +580,8 @@ lua/dbus/connection.lua Rule: from path below interface member first
 lua/dbus/connection.lua Listening: rule heard text
 lua/dbus/connection.lua Owner: name is_known tells stops
 lua/dbus/connection.lua Teller: tell
-lua/dbus/connection.lua Waiting: done expire
-lua/dbus/connection.lua Sending: bytes fds
+lua/dbus/connection.lua Waiting: done
+lua/dbus/connection.lua Sending: bytes
 lua/dbus/connection.lua Call: message body reply refuse
 lua/dbus/description.lua Arg: name signature docs notes
 lua/dbus/description.lua Key: name signature docs is_result
@@ -620,36 +620,33 @@ lua/declarative_configuration/memory_file.lua MemoryFile: path close
 lua/declarative_configuration/nixos.lua Options: tools nix nix_env open place environment profile current
 lua/declarative_configuration/opentofu.lua Options: tools program place environment
 lua/deflate.lua HuffmanNode: count symbol
-lua/disks/disk.lua Space: total_bytes
-lua/disks/disk.lua IsOpen: discriminator folder place
-lua/disks/disk.lua NeedsPassword: discriminator is_first go_on
-lua/disks/disk.lua Volume: id label format is_encrypted is_locked size_bytes place folder open close
-lua/disks/disk.lua Wanted: size_bytes label format keeps
-lua/disks/disk.lua Disk: id name kind size_bytes is_removable volumes take_out
-lua/disks/disk.lua Disks: list follow
-lua/disks/division.lua Part: volume offset_bytes size_bytes
-lua/disks/division.lua Piece: kept offset_bytes size_bytes label format
-lua/disks/division.lua Division: pieces
+lua/disks/disk.lua VolumeSpace: total_bytes
+lua/disks/disk.lua MountedVolume: discriminator folder
+lua/disks/disk.lua NeedsPassphrase: discriminator
+lua/disks/disk.lua Volume: id label is_encrypted is_locked size_bytes folder volume_format mount_point
+lua/disks/disk.lua RequestedVolume: size_bytes label volume_format
+lua/disks/disk.lua Disk: id name size_bytes is_removable volumes
+lua/disks/partitioning.lua ExistingPartition: volume offset_bytes size_bytes
+lua/disks/partitioning.lua PlannedPartition: offset_bytes size_bytes label volume_format
 lua/disks/drive_rows.lua Row: open_place
-lua/disks/drive_rows.lua Changes: changed_rows removed_keys
+lua/disks/drive_rows.lua ListChanges: changed_rows removed_keys
 lua/disks/drive_rows.lua Listing: list find_row_by_key subscribe_to_changes
-lua/disks/image_file.lua Options: tools makers directory image name size_bytes
-lua/disks/image_file.lua Found: number identity part
-lua/disks/image_file.lua Seen: found is_divided
-lua/disks/drive_list.lua Options: event_loop show_message
-lua/disks/drive_list.lua Known: row written
-lua/disks/drive_list.lua DriveListService: listing mount_image
-lua/disks/disk_usage.lua DiskUsageEntry: key is_folder bytes files unknown smaller_count smaller_bytes
-lua/disks/disk_usage.lua Node: name depth is_folder is_open bytes files unknown smaller_count smaller_bytes kept
-lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries files bytes
-lua/disks/disk_usage.lua ListedItem: name is_folder bytes
-lua/disks/disk_usage.lua State: entries files bytes error_message is_finished
-lua/disks/disk_usage.lua Within: key all at
-lua/disks/udisks.lua FileSystemSpace: size free
-lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
-lua/disks/udisks.lua Mounted: path at
-lua/disks/udisks.lua Place: path identity part
-lua/disks/udisks.lua -: places is_divided is_open
+lua/disks/image_file.lua ImageFileDependencies: event_loop working_directory
+lua/disks/image_file.lua FoundPartition: partition_fingerprint existing_partition
+lua/disks/image_file.lua PartitionTableContent: has_partition_table
+lua/disks/drive_list.lua DriveListDependencies: event_loop show_message
+lua/disks/drive_list.lua ListedVolume: row
+lua/disks/drive_list.lua DriveListService: listing
+lua/disks/disk_usage.lua DiskUsageEntry: key is_folder contained_bytes contained_file_count unreadable_folder_count omitted_item_count omitted_bytes
+lua/disks/disk_usage.lua UsageNode: name depth is_folder is_open contained_bytes contained_file_count unreadable_folder_count omitted_item_count omitted_bytes child_nodes
+lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries
+lua/disks/disk_usage.lua ListedItem: name is_folder size_bytes
+lua/disks/disk_usage.lua DiskUsageMeasurement: entries error_message is_finished
+lua/disks/disk_usage.lua MeasuredFolder: key
+lua/disks/udisks.lua UdisksDependencies: event_loop bus user_id get_folder read_file_system_space
+lua/disks/udisks.lua MountedFileSystem: block_object_path mount_point
+lua/disks/udisks.lua DevicePartition: block_object_path partition_fingerprint existing_partition
+lua/disks/udisks.lua DiskContent: has_partition_table
 lua/documents/archive.lua ZipArchive: read write
 lua/documents/archive.lua MemoryFileContent: content
 lua/documents/chat_markdown.lua PlaceholderValues: names value_by_name
@@ -733,25 +730,20 @@ lua/documents/markdown.lua Marker: sign number width is_empty
 lua/documents/markdown.lua InlineSegment: text segment_context source_start_byte source_end_byte is_exact
 lua/documents/markdown.lua PendingMark: source_start_byte inner_start_byte inner_end_byte source_end_byte
 lua/documents/markdown.lua -: mark of number
-lua/documents/odt.lua Style: name is_named inline_styles heading_level
-lua/documents/odt.lua -: element start_byte
-lua/documents/org.lua Headline: is_done priority start_byte end_byte
-lua/documents/pandoc_tree.lua Attributes: id value_by_name
-lua/documents/source_mapped_document.lua MarkPlace: source_start_byte source_end_byte part_index inner_start_byte inner_end_byte
-lua/documents/source_mapped_document.lua TextPlace: source_segments part_index syntax_context line_prefix
-lua/documents/source_mapped_document.lua BlockPlace: source_start_byte source_end_byte part_index line_prefix
-lua/documents/source_mapped_document.lua ParsedDocument: blocks title author_names
-lua/documents/syntax.lua SyntaxReader: parse
 lua/documents/nested_markup.lua MarkMarkup: opening closing replacement
+lua/documents/odt.lua Style: name is_named inline_styles heading_level
 lua/documents/odt.lua ListLevel: is_ordered first_item_number
 lua/documents/odt.lua TrackedChange: author_name changed_at_unix_seconds element
+lua/documents/odt.lua -: start_byte element
 lua/documents/odt.lua ParagraphKind: is_quote is_code heading_level inline_styles
 lua/documents/odt.lua OpenCode: text_builder
+lua/documents/org.lua Headline: is_done priority start_byte end_byte
 lua/documents/pandoc.lua PandocOptions: event_loop program working_directory comparison_reader
 lua/documents/pandoc.lua PandocFormat: has_contents has_numbered_headings
 lua/documents/pandoc.lua ImageDirectory: folder path
 lua/documents/pandoc_tree.lua PandocDocument: blocks title author_names
 lua/documents/pandoc_tree.lua TextWithMarks: text marks
+lua/documents/pandoc_tree.lua Attributes: id value_by_name
 lua/documents/pdf.lua PdfOptions: event_loop program working_directory
 lua/documents/searchable_text.lua SpreadsheetFormat: format
 lua/documents/searchable_text.lua SearchableTextOptions: event_loop
@@ -760,8 +752,12 @@ lua/documents/searchable_text.lua RecognizedFile: format content
 lua/documents/short_markdown.lua StyledRun: text text_style
 lua/documents/short_markdown.lua FlatBlock: block_type depth runs
 lua/documents/source_mapped_document.lua SourceSegment: start_byte end_byte part_index source_start_byte source_end_byte is_exact segment_context
+lua/documents/source_mapped_document.lua MarkPlace: part_index source_start_byte inner_start_byte inner_end_byte source_end_byte
+lua/documents/source_mapped_document.lua TextPlace: source_segments part_index syntax_context line_prefix
+lua/documents/source_mapped_document.lua BlockPlace: part_index source_start_byte source_end_byte line_prefix
 lua/documents/source_mapped_document.lua DocumentSyntax: parse
 lua/documents/source_mapped_document.lua SourceEdit: part_index source_start_byte source_end_byte text syntax_context
+lua/documents/source_mapped_document.lua ParsedDocument: blocks title author_names
 lua/documents/source_mapped_document.lua SourceMappedContent: content parsed_document is_text
 lua/documents/source_mapped_document.lua TextBuilder: marks source_segments get_text
 lua/documents/source_mapped_document.lua ExpectedText: discriminator text marks block
@@ -769,6 +765,7 @@ lua/documents/source_mapped_document.lua ReplacedRange: from_byte to_byte text
 lua/documents/source_mapped_document.lua TextEnd: source_end_byte block
 lua/documents/syntax.lua SyntaxNode: node_type start_byte end_byte name child_nodes
 lua/documents/syntax.lua MarkupSyntaxError: start_byte end_byte message
+lua/documents/syntax.lua SyntaxReader: parse
 lua/documents/source_mapped_xml.lua SourceText: discriminator start_byte end_byte
 lua/documents/source_mapped_xml.lua SourceElement: discriminator name prefix attributes child_nodes start_byte inner_start_byte inner_end_byte end_byte
 lua/documents/tesseract.lua TesseractOptions: event_loop program working_directory languages
@@ -881,7 +878,7 @@ lua/drawings/image_drawing.lua ImageDrawingOptions: plane get_origin apply_edits
 lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origin get_board apply_edits find_drag_binding_id create_id measure_text initial_line_width palette ask_for_text show_message pick_color saved_state
 lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
 lua/drawings/drawing_tools.lua ItemDraft: points
-lua/files/formats/zip_parts.lua Entry: crc path flags method size comment outer next_at
+lua/files/formats/zip_parts.lua ZipEntry: crc path comment next_entry_offset
 lua/input/xkb_keymap.lua KeymapDeclaration: key_type key keycode
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/sorted_filtered_list.lua Contents: keys mark
@@ -1016,7 +1013,7 @@ lua/pdog/folder_neighbors.lua Options: list clock follow read
 lua/pdog/folder_neighbors.lua PlaceOptions: at_of seen
 lua/pdog/folder_neighbors.lua Places: read named
 lua/pdog/folder_watcher.lua Options: resource_client path_from_address now_ms schedule
-lua/pdog/folder_watcher.lua Folder: by_name names is_due is_begun waiting count running
+lua/pdog/folder_watcher.lua Folder: by_name names is_due waiting count running
 lua/pdog/path_watcher.lua Options: files follow at_of
 lua/pdog/font_inspector.lua Options: confirm say name_of shown
 lua/pdog/font_views.lua Section: name first count
@@ -1034,7 +1031,7 @@ lua/pdog/external_drop.lua Dropped: given spot
 lua/pdog/drop_preview.lua Options: small most_bytes now_ms wake
 lua/pdog/drop_preview.lua Held: over leave of
 lua/pdog/drop_preview.lua Now: given read stop is_gone
-lua/pdog/hiding.lua Options: set_hidden stage sound
+lua/pdog/hiding.lua Options: stage sound
 lua/pdog/hiding.lua Hiding: set
 lua/pdog/history.lua Step: id text order time trouble
 lua/pdog/history.lua Source: name at steps go
@@ -1070,7 +1067,7 @@ lua/pdog/persistent_references.lua Source: key key_at at name is_missing look fo
 lua/pdog/persistent_references.lua Keeping: key key_at at name is_missing look follow moved hold
 lua/pdog/disk_references.lua Record: id path token state used was
 lua/pdog/disk_references.lua Move: key from to
-lua/pdog/disk_references.lua Options: status volume list read write random_bytes follow is_in_trash now_ms wake now_unix_seconds log
+lua/pdog/disk_references.lua Options: status volume list_directory read write random_bytes follow is_in_trash now_ms wake now_unix_seconds log
 lua/pdog/disk_references.lua Kept: key_at path_of name_of is_missing look moved met follow hold count settle
 lua/pdog/disk_references.lua -: count
 lua/pdog/key_setting.lua Options: own bound name keep
@@ -1179,7 +1176,7 @@ lua/pdog/opening_models.lua Options: path_of opening files set_of
 lua/pdog/opening_pdf.lua Options: path_of network saving tools screen fonts
 lua/pdog/opening_images.lua Shared: changes users own why stop
 lua/pdog/opening_images.lua Options: unreadable memory home open read png reading cropping pixels
-lua/pdog/download_origin.lua Options: attributes read_file
+lua/pdog/download_origin.lua Options: read_file
 lua/pdog/rate_limiter.lua Tools: now_ms after
 lua/pdog/rate_limiter.lua Paced: ask stop
 lua/pdog/clipboard_actions.lua Options: stays many resource_client types key cancel_key download log schedule now_ms open
@@ -1366,7 +1363,7 @@ lua/pdog/palette_sources.lua Use: weight at
 lua/pdog/palette_sources.lua Uses: clock uses
 lua/pdog/palette_sources.lua State: typed order all
 lua/pdog/palette_sources.lua Chosen: choose
-lua/pdog/treemap.lua Area: size smaller_count
+lua/pdog/treemap.lua Area: size
 lua/pdog/treemap.lua Areas: area children parent name enter version
 lua/pdog/treemap.lua Options: plane choice list rule label written letter changed open size root
 lua/pdog/treemap.lua Squares: thing keep_still root key_of leave
@@ -1545,7 +1542,7 @@ lua/pdog/viewers/document.lua Drawn: shown show wear ask high headings go place 
 lua/pdog/viewers/document.lua Web: has_file allow forget
 lua/pdog/viewers/document.lua Packed: view content version
 lua/pdog/viewers/document.lua Drawing: draw glance reads
-lua/pdog/viewers/document.lua Options: text drawing find_default_view web format
+lua/pdog/viewers/document.lua Options: text find_default_view web format
 lua/pdog/viewers/file_header.lua Reading: is_named matches show icon
 lua/pdog/viewers/file_header.lua Options: id data reading picture_of
 lua/pdog/viewers/file_header.lua Ways: shown asked
@@ -1601,7 +1598,7 @@ lua/pdog/viewers/table.lua -: text file
 lua/pdog/viewers/trash.lua Of: id shows kind labels shown origin
 lua/pdog/viewers/trash.lua Elsewhere: things where
 lua/pdog/viewers/trash.lua Item: thing folder name origin called trashed at mark
-lua/pdog/web_access.lua Entry: is_folder path device number born allow block
+lua/pdog/web_access.lua Entry: is_folder path device number allow block
 lua/pdog/web_access.lua Access: may allow has_own forget changes
 lua/pdog/web_access.lua Options: settings allow files saving path log
 lua/pdog/web_loading.lua Options: network settings allow files saving now_unix_seconds log state cache path_of place_of read_picture
@@ -1645,121 +1642,101 @@ lua/feeds/feed_parser.lua Options: tools visitor formats address read_html every
 lua/feeds/feed_parser.lua Read: about entries
 lua/feeds/yt_dlp.lua Options: tools program environment address place folder every_ms
 lua/feeds/yt_dlp.lua Read: about entries
-lua/files/archive.lua Item: path discriminator size_bytes changed_at_unix_seconds is_program leads_to
-lua/files/archive.lua Listing: items problems loses_if_changed
-lua/files/archive.lua Content: read_part unpacks_before_bytes
-lua/files/archive.lua Kept: item path is_program
-lua/files/archive.lua New: path discriminator leads_to same_as is_program size_bytes content
-lua/files/archive.lua Job: file listing kept new
-lua/files/archive.lua Segment: from_byte count_bytes text
-lua/files/archive.lua Writer: before piece after size_bytes
-lua/files/archive.lua Codec: name recognize list content write
-lua/files/archive.lua Options: tools codec
-lua/files/archive.lua Raw: write finish give_up
-lua/files/archive.lua Latest: version
-lua/files/archive.lua State: file listing found is_folder names places problems
-lua/files/attribute_names.lua Written: set remove
-lua/files/collection.lua NewFile: content properties
+lua/files/archive.lua ArchiveItem: path discriminator size_bytes changed_at_unix_seconds is_program link_target
+lua/files/archive.lua ArchiveListing: items problems
+lua/files/archive.lua ArchiveItemContent: unpacked_bytes_before_item read_part
+lua/files/archive.lua KeptItem: item
+lua/files/archive.lua AddedItem: path discriminator link_target is_program size_bytes content
+lua/files/archive.lua ArchiveChange: file listing
+lua/files/archive.lua ArchiveSegment: from_byte byte_count bytes
+lua/files/archive.lua ArchiveCodec: is_recognized name list_items
+lua/files/archive.lua ArchiveFormatOptions: event_loop codec
+lua/files/archive.lua ArchiveState: file listing problems
+lua/files/collection.lua NewCollectionFile: content properties
 lua/files/collection.lua Collection: add_file add_file_in_chunks
-lua/files/disk_worker_tasks.lua Measuring: device paths reading is_done
-lua/files/disk_worker_tasks.lua Writing: file folder name part status before folder_path
-lua/files/disk_worker_tasks.lua Taken: folder name status called count
-lua/files/disk_worker_tasks.lua Copying: takes all made missing undo go_on files bytes now lost why give_up path is_folder
-lua/files/disks.lua Options: start schedule now_ms
-lua/files/disks.lua Disk: ask release
-lua/files/disks.lua Process: link waiting last count rest ended
-lua/files/disks.lua -: name given done
-lua/files/previous_versions.lua PreviousVersionSource: label follow
+lua/files/disk_worker_tasks.lua RunningMeasurement: device_id is_done
+lua/files/disk_worker_tasks.lua TemporaryFile: status folder_path
+lua/files/disk_worker_tasks.lua CopiedItem: folder_path name status item_count
+lua/files/disk_worker_tasks.lua RunningCopy: data_losses error_message path is_folder
+lua/files/previous_versions.lua PreviousVersionSource: label subscribe
 lua/files/file.lua ExpectedContentSize: size_bytes
-lua/files/file.lua Range: from_byte count_bytes
-lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program unpacks_before_bytes read read_part replace list_properties set_property add_another_property remove_property
-lua/files/file_search.lua ReadProperties: version read
-lua/files/formats/asar.lua Entry: names fields offset size problem
-lua/files/formats/asar.lua Tree: fields files
-lua/files/formats/asar.lua Directory: content_at fields
-lua/files/formats/gzip.lua Head: flags seconds name comment
-lua/files/formats/gzip_packer.lua Tools: now_unix_seconds
-lua/files/formats/libarchive_single_file.lua Options: event_loop libarchive
-lua/files/formats/libarchive_archives.lua Options: event_loop libarchive
-lua/files/formats/libarchive_archives.lua Entry: index first is_encrypted
+lua/files/file.lua Range: from_byte byte_count
+lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program read read_part replace list_properties set_property add_another_property remove_property
+lua/files/file_search.lua PropertyReader: read_properties
+lua/files/formats/asar.lua AsarEntry: fields content_offset size error_message
+lua/files/formats/asar.lua AsarFolderTree: fields files
+lua/files/formats/asar.lua AsarDirectory: fields
+lua/files/formats/gzip.lua GzipHeader: flags changed_at_unix_seconds
+lua/files/formats/gzip_packer.lua GzipCompressorDependencies: now_unix_seconds
+lua/files/formats/libarchive_single_file.lua LibarchiveCompressionOptions: event_loop libarchive
+lua/files/formats/libarchive_archives.lua LibarchiveFormatOptions: event_loop libarchive
+lua/files/formats/libarchive_archives.lua ListedEntry: entry_index unpacked_bytes_before_item content_item is_encrypted
 lua/files/formats/tar.lua EventLoopWithUnixTime: now_unix_seconds
-lua/files/formats/tar.lua Entry: header records at content_at count_bytes next_at path first problem leads_to
-lua/files/formats/tar.lua Block: item at count_bytes
-lua/files/formats/windows_program.lua Section: address from_byte count_bytes
+lua/files/formats/tar.lua TarEntry: content_item content_offset header next_entry_offset link_target
+lua/files/formats/tar.lua TarBlock: item
+lua/files/formats/windows_program.lua PeSection: from_byte
 lua/files/formats/zip.lua ZipFormatDependencies: now_unix_seconds
-lua/files/formats/zip.lua Directory: entries comment
-lua/files/path_identities.lua Identities: renamed removed record_hard_link
-lua/files/gitignore.lua Token: discriminator is_not ranges
-lua/files/gitignore.lua Piece: tokens name
-lua/files/gitignore.lua Rule: pieces is_not is_whole
-lua/files/container_formats.lua OneContent: discriminator file
-lua/files/container_formats.lua FolderInside: discriminator folder problems loses_if_changed
-lua/files/container_formats.lua FilesInside: discriminator problems loses_if_changed
-lua/files/container_formats.lua Format: name recognize
-lua/files/file_categories.lua Kind: id label one
-lua/files/link_resolution.lua Place: directory name
-lua/files/link_resolution.lua Files: is_link read_link
-lua/files/link_resolution.lua Watched: directory name
-lua/files/link_resolution.lua WatchedFiles: can_write find_file_type
-lua/files/libarchive.lua Entry: path discriminator size_bytes seconds mode leads_to same_as is_encrypted
-lua/files/libarchive.lua Next: entry
-lua/files/libarchive.lua Archive: read close is_closed
-lua/files/libarchive.lua Libarchive: read
+lua/files/path_identities.lua PathIdentities: record_rename record_removal record_hard_link
+lua/files/gitignore.lua NameToken: discriminator is_negated ranges
+lua/files/gitignore.lua PathSegment: tokens name
+lua/files/gitignore.lua IgnoreRule: segments is_negated
+lua/files/container_formats.lua SingleFileContent: discriminator file
+lua/files/container_formats.lua FolderContent: discriminator folder problems data_losses_on_inner_change
+lua/files/container_formats.lua CollectionContent: discriminator problems data_losses_on_inner_change
+lua/files/container_formats.lua ContainerFormat: name is_recognized
+lua/files/file_categories.lua FileCategory: id label
+lua/files/link_resolution.lua LinkReader: is_link
+lua/files/link_resolution.lua WatchPathInspector: can_write find_file_type
+lua/files/libarchive.lua LibarchiveEntry: path discriminator size_bytes changed_at_unix_seconds mode link_target is_encrypted
+lua/files/libarchive.lua NextEntry: entry
 lua/files/trash_list.lua Options: trash get_folder event_loop
-lua/files/trash_list.lua Known: row mark
+lua/files/trash_list.lua ListedRow: row version_tag
 lua/files/move_items.lua Options: get_folder files
-lua/files/text_properties.lua NamedText: name text
-lua/files/text_properties.lua Change: put take
-lua/files/file_system.lua Attribute: name text
-lua/files/file_system.lua Status: file_type number device size mtime mtime_nsec born is_hidden is_sticky
-lua/files/file_system.lua DirectoryIterator: device next close
+lua/files/text_properties.lua StoredProperty: name text
+lua/files/file_system.lua ExtendedAttribute: name text
+lua/files/file_system.lua FileStatus: file_type device_id size mtime mtime_nsec is_hidden
+lua/files/file_system.lua DirectoryIterator: device_id next close
 lua/files/file_system.lua ItemHandle: path status close
-lua/files/file_system.lua File: path fill read seek write sync
-lua/files/file_system.lua Files: volume open replace_file stat status is_free list cwd rename is_encrypted add_name remove
-lua/files/single_file_compression.lua Packer: piece finish close
-lua/files/single_file_compression.lua Seen: size_bytes changed_at_unix_seconds properties start pack
-lua/files/single_file_compression.lua Options: tools name recognize look
+lua/files/file_system.lua OpenFile: path read seek write sync
+lua/files/file_system.lua FileSystem: replace_file replace_file_without_sync stat status open_file_for_reading list_directory
+lua/files/single_file_compression.lua CompressedFileInfo: size_bytes changed_at_unix_seconds
+lua/files/single_file_compression.lua CompressionFormatOptions: event_loop name is_recognized
 lua/files/archive_writer.lua ArchiveWriterDependencies: memory
-lua/files/archive_writer.lua Options: dependencies libarchive
-lua/files/archive_writer.lua Format: id label
-lua/files/archive_writer.lua Head: discriminator path seconds size_bytes is_program leads_to
-lua/files/archive_writer.lua Writer: add piece end_file finish close
-lua/files/archive_writer.lua Raw: add piece end_file finish
-lua/files/archive_writer.lua Item: path entry
-lua/files/archive_writer.lua Packing: formats writer write
-lua/files/embedded_parts.lua Part: from_byte count_bytes properties
-lua/files/embedded_parts.lua Listing: parts problems loses_if_changed
-lua/files/embedded_parts.lua Options: tools name recognize list
-lua/files/embedded_parts.lua Known: outer from_byte count_bytes
-lua/files/temporary_files.lua Options: files now_unix_seconds directory
-lua/files/read_ahead.lua Reading: told got
-lua/files/read_values.lua Tools: now_ms schedule
-lua/files/read_values.lua Asked: name version_tag
-lua/files/read_values.lua Saved: read write
-lua/files/read_values.lua Options: event_loop reader names find_file
-lua/files/read_values.lua Entry: mark properties from
-lua/files/read_values.lua Folder: files count used
-lua/files/read_values.lua Wanted: id where name mark told is_first is_begun
-lua/files/s3_objects.lua Options: event_loop connection bucket key_property
-lua/files/s3_objects.lua S3ObjectSummary: name size changed_at_unix_seconds tag
-lua/files/s3_objects.lua S3ObjectProperties: tags metadata content_type
-lua/files/s3_objects.lua Headers: metadata content_type
-lua/files/s3_objects.lua -: key about
-lua/files/save_queue.lua Writer: close
-lua/files/save_queue.lua Options: start files memory wait log
-lua/files/save_queue.lua Saving: replace remove read finish
-lua/files/save_queue.lua Order: words bytes done after
-lua/files/save_queue.lua Replacing: bytes done
-lua/files/save_queue.lua Piece: at text
-lua/files/save_queue.lua Growing: size saved pieces first why is_closed is_removed
-lua/files/permanent_drives.lua Known: disk name
-lua/files/permanent_drives.lua PermanentDrives: list set take_back changes
+lua/files/archive_writer.lua ArchiveWriterOptions: dependencies libarchive
+lua/files/archive_writer.lua ArchiveFormat: format_id format_label
+lua/files/archive_writer.lua PackedItemHeader: discriminator path changed_at_unix_seconds size_bytes is_program link_target
+lua/files/archive_writer.lua PackedItem: path entry
+lua/files/embedded_parts.lua EmbeddedPart: from_byte byte_count properties
+lua/files/embedded_parts.lua EmbeddedPartList: parts problems
+lua/files/embedded_parts.lua EmbeddedPartsFormatOptions: event_loop name is_recognized
+lua/files/embedded_parts.lua EmbeddedFileOrigin: from_byte byte_count
+lua/files/read_ahead.lua ReadAhead: callback result
+lua/files/file_property_cache.lua SchedulingEventLoop: now_ms schedule
+lua/files/file_property_cache.lua FileNameAndVersion: name version_tag
+lua/files/file_property_cache.lua PropertyCacheStorage: read write
+lua/files/file_property_cache.lua PropertyCacheOptions: event_loop reader find_file
+lua/files/file_property_cache.lua CachedProperties: version_tag properties origin
+lua/files/file_property_cache.lua CachedFolder: files file_count last_use_number
+lua/files/file_property_cache.lua PropertyRequest: request_id name version_tag callback is_first
+lua/files/s3_objects.lua S3ObjectOptions: event_loop connection bucket key_property
+lua/files/s3_objects.lua S3ObjectSummary: name size changed_at_unix_seconds entity_tag
+lua/files/s3_objects.lua S3ObjectProperties: metadata content_type
+lua/files/s3_objects.lua S3UploadHeaders: metadata content_type
+lua/files/s3_objects.lua -: key object_properties
+lua/files/save_queue.lua FileWriter: close
+lua/files/save_queue.lua SaveQueueOptions: start files memory wait log
+lua/files/save_queue.lua SaveQueue: replace remove read finish
+lua/files/save_queue.lua SaveCommand: parameters bytes done
+lua/files/save_queue.lua PendingReplacement: bytes done
+lua/files/save_queue.lua UnsavedPart: start_offset text
+lua/files/save_queue.lua GrowingFile: size error_message is_closed is_removed
+lua/files/permanent_drives.lua PermanentDrive: disk_id name
+lua/files/permanent_drives.lua PermanentDrives: list add remove
 lua/files/trash.lua TrashInfo: path origin
-lua/files/trash.lua Trash: delete is_in_trash list noted folders
-lua/files/trashed.lua Changes: changed_rows removed_keys
-lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
-lua/files/decompressed_random_access.lua Tools: memory
-lua/files/decompressed_random_access.lua Stream: read close
+lua/files/trash.lua Trash: is_in_trash
+lua/files/trash_rows.lua TrashRowChanges: changed_rows removed_keys
+lua/files/trash_rows.lua TrashListing: list find_row_by_key subscribe_to_changes
+lua/files/decompressed_random_access.lua InflateDependencies: memory
 lua/video/ass_events.lua AssStyle: text_style numpad_alignment
 lua/video/ass_events.lua AssTextStyle: bold italic underline strike color
 lua/video/ass_events.lua ParsedAssEvent: text numpad_alignment ass_event text_runs
@@ -1821,7 +1798,7 @@ lua/search/index_worker.lua IndexWorkerOptions: create_maintenance_server librar
 lua/search/searchable.lua NamedSource: name searchable_source
 lua/search/searchable.lua ItemFromSource: discriminator source_name item
 lua/search/searchable.lua SourceError: discriminator source_name
-lua/search/indexed_source.lua StorageProperties: is_encrypted is_removable
+lua/search/indexed_source.lua StorageProperties: disk_id is_encrypted is_removable
 lua/search/indexed_source.lua IndexState: is_notified_immediately is_working error_message
 lua/search/indexed_source.lua IndexStateWithDataLosses: data_losses
 lua/search/indexed_source.lua RemoteIndexer: queue_keys refresh set_indexing_paused close get_index_state_with_data_losses
@@ -1893,7 +1870,7 @@ lua/folders/disk_folder.lua FolderReference: discriminator path status
 lua/folders/disk_folder.lua KnownFolder: identity status
 lua/folders/disk_folder.lua DiskFolders: get_folder close
 lua/folders/path_locations.lua PathLocation: path identity
-lua/folders/path_locations.lua PathLocations: record_hard_link
+lua/folders/path_locations.lua PathLocations: record_removal record_rename record_hard_link
 lua/folders/remote_folders.lua RemoteFoldersDependencies: now_unix_seconds
 lua/folders/remote_folders.lua RemoteFoldersOptions: dependencies
 lua/folders/remote_folders.lua ServerState: discriminator error_message
@@ -1998,11 +1975,9 @@ lua/gpu/vulkan_device.lua SolidDraw: records count picture blends x y w h pixels
 lua/gpu/vulkan_device.lua Solid: discriminator into clear draws
 lua/gpu/vulkan_device.lua Shrinking: discriminator from into by x y w h
 lua/gpu/vulkan_device.lua Order: commands family uses whole shared
-lua/gpu/gpu_list.lua Files: list read_file
+lua/gpu/gpu_list.lua Files: list_directory read_file
 lua/gpu/gpu_list.lua Card: id nodes paths
-lua/gpu/drivers.lua Bytes_: size text
-lua/gpu/drivers.lua File: size bytes close
-lua/gpu/drivers.lua Machine: list realpath open getenv architecture
+lua/gpu/drivers.lua Machine: list_directory realpath open_file_for_reading getenv architecture
 lua/gpu/drivers.lua Starter: libc directory
 lua/gpu/drivers.lua -: from address size
 lua/gpu/shader_termination.lua Step: op words
@@ -2152,7 +2127,7 @@ lua/input/compose.lua ComposeParseOptions: locale_name read_file
 lua/input/compose.lua ComposeToken: token_type
 lua/input/compose.lua InclusiveCodePointRange: first_code_point last_code_point
 lua/input/compose_files.lua ComposeFileOptions: read_file locale_name decompress
-lua/dbus/polled_connection.lua PolledConnectionOptions: user_id now_ms memory
+lua/dbus/polled_connection.lua PolledConnectionOptions: watch_descriptor user_id now_ms memory
 lua/dbus/polled_connection.lua IncomingReply: body error_name
 lua/dbus/polled_connection.lua SignalMatchRule: sender_name object_path interface_name
 lua/dbus/polled_connection.lua IncomingCall: object_path interface_name method_name arguments sender_name
@@ -2198,11 +2173,11 @@ lua/kernel/sysfs_documentation.lua Pattern: pattern length
 lua/kernel/netlink.lua Attribute: name number type node
 lua/kernel/netlink.lua Attributes: by_name
 lua/kernel/netlink.lua Operation: name doc does request reply set header takes group
-lua/kernel/netlink.lua Message: message_type flags number body
-lua/kernel/netlink.lua Family: name version operations groups sets ask answer protocol
+lua/kernel/netlink.lua Message: flags number body message_type
+lua/kernel/netlink.lua Family: name version operations groups sets ask protocol
 lua/kernel/yaml.lua Node: text items fields order
-lua/keys/global_shortcuts.lua ShortcutTrigger: key_name has_shift has_ctrl has_alt has_super
 lua/keys/global_shortcuts.lua ShortcutRequest: description
+lua/keys/global_shortcuts.lua ShortcutTrigger: key_name has_shift has_ctrl has_alt has_super
 lua/keys/global_shortcuts.lua ShortcutAssignedEvent: discriminator shortcut_request
 lua/keys/global_shortcuts.lua ShortcutPressedEvent: discriminator shortcut_request
 lua/language_models/anthropic.lua Options: tools reach key silent_ms effort
@@ -2237,71 +2212,27 @@ lua/lens/desktop_lens.lua Pane: screen opened inside x y count taken is_stale
 lua/lens/desktop_lens.lua Hole: is_in x y list
 lua/lens/desktop_lens.lua Popup: box list x y
 lua/lens/desktop_lens.lua Target: inside tag
-lua/linux/local_ip_addresses.lua Network: interface number mask
-lua/linux/request_socket.lua RequestConnection: process
-lua/linux/resource_availability.lua Options: c memory socket now_ms
-lua/linux/gpu_process.lua File: fd size
-lua/linux/gpu_process.lua Sent: done file
-lua/linux/gpu_process.lua Export: fd offset pitch modifier max_width_px
-lua/linux/gpu_process.lua Options: c memory architecture root socket now_ms log files getenv kept_in told
-lua/linux/gpu_process.lua Writer: finish
-lua/linux/clipboards.lua Options: app_id connect c memory socket getenv read_file list log wake now_ms
-lua/linux/commands.lua Wall: path reads
-lua/linux/commands.lua Options: c memory socket now_ms environment
-lua/linux/commands.lua Seen: size mtime mtime_nsec
-lua/linux/commands.lua Snapshot: files is_whole
-lua/linux/worker_process.lua Options: c memory architecture root socket now_ms
-lua/linux/descriptors.lua Pipe: read write
-lua/linux/desktops.lua Files: read_file list
-lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus log
-lua/linux/desktops.lua Desktops: hyprland other windows stands set_hidden
-lua/linux/tcp_client.lua Options: c memory socket now_ms read_file random_bytes
-lua/linux/drives.lua Options: c memory socket now_ms bus
-lua/linux/termination_signals.lua Ending: hold spawn
-lua/linux/fonts.lua Options: c hb memory locale getenv kept_in log
-lua/linux/gnome_desktop.lua Options: bus
-lua/linux/kwin_desktop.lua Files: replace_file remove
-lua/linux/kwin_desktop.lua Options: bus script files directory pid wake now_ms
-lua/linux/kwin_desktop.lua Asked: path told expire
-lua/linux/seccomp_filter.lua Step: code
-lua/linux/sandboxed_process.lua Options: c memory architecture root socket read_file now_ms
-lua/linux/sandboxed_process_child.lua System: c memory architecture
-lua/linux/proc_and_sys.lua Reading: text value unit can_write
-lua/linux/proc_and_sys.lua Sensor: name path value unit
-lua/linux/proc_and_sys.lua Disk: name size is_removable is_read_only model parts
-lua/linux/proc_and_sys.lua Mount: path type source is_read_only
+lua/linux/termination_signals.lua TerminationSignals: set_termination_deferred
+lua/linux/desktops.lua Desktops: get_desktop_window_service set_windows_hidden list_desktop_windows
+lua/linux/gpu_process.lua CommandFile: fd size
+lua/linux/gpu_process.lua SubmittedCommands: callback
+lua/linux/gpu_process.lua ExportedImage: fd offset pitch modifier max_width_px
+lua/linux/gpu_process.lua CommandWriter: finish
+lua/linux/gpu_process.lua GpuProcessOptions: log files getenv
+lua/linux/kwin_desktop.lua KwinScriptDependencies: script files process_id schedule now_ms
+lua/linux/kwin_desktop.lua PendingScript: path
+lua/linux/manuals.lua ManualPageDependencies: decompress
+lua/linux/model_support.lua ModelSupportOptions: create_shared_memory
+lua/linux/model_support.lua ModelSupport: model_gpu_process select_gpu read_3d_model set_3d_model_limits
+lua/linux/tcp_client.lua TcpClientDependencies: c memory socket_event_loop now_ms read_file random_bytes
+lua/computer/platform_interface.lua GpuSelector: select_gpu
+lua/linux/proc_and_sys.lua Sensor: path value unit
+lua/linux/proc_and_sys.lua Mount: is_read_only mount_point
 lua/linux/proc_and_sys.lua Process: command arguments fields state
-lua/linux/proc_and_sys.lua Options: c memory facts
-lua/linux/manuals.lua Files: list read_file
-lua/linux/manuals.lua Options: files decompress directories
-lua/linux/models.lua Options: card share which files reading
-lua/linux/models.lua Own: read drawing choose limit
-lua/linux/netlink.lua Trouble: kind text code
-lua/linux/netlink.lua Waiting: answers done
-lua/linux/netlink.lua Question: name how fields done
-lua/linux/netlink.lua Options: c memory socket read
-lua/linux/netlink.lua Connection: family fd kind last waiting queue heard groups is_ready trouble
-lua/linux/network.lua Options: c memory socket now_ms now_unix_seconds read_file random_bytes decoder tls
-lua/linux/panels.lua Machine: devices look
-lua/linux/panels.lua Entry: name kind
-lua/linux/panels.lua Files: read_link read_file list
-lua/linux/panels.lua -: look listen
-lua/linux/file_system_info.lua Mount: path source
-lua/linux/program_names.lua Options: getenv read_file
-lua/linux/luajit_processes.lua Options: c memory architecture root socket now_ms
-lua/linux/running_rows.lua Options: c memory socket now_ms root
-lua/linux/socket_files.lua Options: c memory socket now_ms
-lua/linux/sockets.lua Received: data fds
-lua/linux/stdio_stream.lua Options: c memory socket now_ms
-lua/linux/steam_plays.lua Options: c memory
-lua/linux/steam_plays.lua Seen: app_id process_id
-lua/linux/power_supplies.lua Machine: devices look
-lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log mixer_name
-lua/linux/terminal_programs.lua Options: c memory socket now_ms watch
-lua/linux/trash.lua Options: at files home data user zone now_unix_seconds later
-lua/linux/trash.lua Place: things notes top
-lua/linux/watcher.lua Watch: heard
-lua/linux/watcher.lua Options: c memory socket
+lua/linux/socket_files.lua SocketFileDependencies: c memory now_ms socket_event_loop
+lua/linux/sockets.lua ReceivedData: data
+lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory now_ms socket_event_loop
+lua/linux/trash.lua TrashOptions: get_folder files user_id now_unix_seconds schedule
 lua/sandboxed_process/child.lua InputFile: read
 lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
@@ -2364,7 +2295,7 @@ lua/resource_annotations/file_shelf.lua Form: read write add
 lua/resource_annotations/file_shelf.lua Options: tools folder file_name name kind form
 lua/resource_annotations/file_shelf.lua AsRead: text entries losses
 lua/resource_annotations/item_types.lua Some: pages messages files
-lua/resource_annotations/mark.lua Mark: properties open change take_out
+lua/resource_annotations/mark.lua Mark: properties open change
 lua/resource_annotations/mark.lua NewMark: thing properties
 lua/resource_annotations/mark.lua Shelf: name
 lua/resource_annotations/mark.lua Kind: name note find
@@ -2892,30 +2823,25 @@ lua/pages/box_tree.lua BlockContent: discriminator boxes
 lua/pages/box_tree.lua Cell: box column_span row_span
 lua/pages/box_tree.lua Row: style element cells
 lua/pages/box_tree.lua Column: style span
-lua/pages/box_tree.lua Box: style element marker
-lua/pages/chromium.lua Options: program arguments
-lua/pages/css.lua Declaration: name is_important
-lua/pages/css.lua StyleRule: discriminator prelude declarations rules
-lua/pages/css.lua AtRule: discriminator name prelude rules declarations
+lua/pages/box_tree.lua Box: style element marker has_own_style content
+lua/pages/chromium.lua Options: program arguments event_loop data_folder png_decoder
+lua/pages/css.lua Declaration: name is_important start_byte value_tokens
+lua/pages/css.lua StyleRule: discriminator prelude declarations rules start_byte
+lua/pages/css.lua AtRule: discriminator name prelude rules declarations start_byte
 lua/pages/structured_data.lua StructuredDataItem: properties
-lua/pages/watched_file.lua Options: folder read
-lua/pages/fonts.lua Metrics: ascent descent x_height
-lua/pages/formulas/formula_layout.lua Options: is_display
-lua/pages/formulas/formula_layout.lua Box: ascent descent element
-lua/pages/formulas/formula_layout.lua Style: is_display is_hidden color
+lua/pages/watched_file.lua Options: folder read event_loop file_name max_bytes
+lua/pages/fonts.lua Metrics: ascent descent x_height line_gap space_width
+lua/pages/formulas/formula_layout.lua Options: is_display font_size_px
+lua/pages/formulas/formula_layout.lua Box: ascent descent element width italic_correction children background_color
+lua/pages/formulas/formula_layout.lua Style: is_display is_hidden color font_size
 lua/pages/box_tree.lua RowGroup: style element rows display
 lua/pages/box_tree.lua TableContent: discriminator columns
-lua/pages/box_tree.lua Box: has_own_style content
 lua/pages/box_tree.lua AtomicInlineItem: discriminator style element box
 lua/pages/box_tree.lua BoxTree: root
 lua/pages/box_tree.lua BoxBuilder: boxes items open_items style
 lua/pages/box_tree.lua TablePart: display style element box
-lua/pages/chromium.lua Options: event_loop data_folder png_decoder
 lua/pages/code_highlighting.lua CachedTree: tree
 lua/pages/css.lua Token: text number unit start_byte is_whole token_type
-lua/pages/css.lua Declaration: start_byte value_tokens
-lua/pages/css.lua StyleRule: start_byte
-lua/pages/css.lua AtRule: start_byte
 lua/pages/web_engine.lua LoadedResource: content media_type
 lua/pages/web_engine.lua EngineViewport: width height device_pixel_ratio is_dark
 lua/pages/web_engine.lua EngineSource: html font_size_px runs_scripts load_page_resource
@@ -2930,13 +2856,10 @@ lua/pages/web_engine.lua WebEngine: name
 lua/pages/structured_data.lua StructuredDataText: discriminator name text
 lua/pages/structured_data.lua NestedStructuredData: discriminator name
 lua/pages/watched_file.lua ReadResult: source data_losses
-lua/pages/watched_file.lua Options: event_loop file_name max_bytes
-lua/pages/fonts.lua Metrics: line_gap space_width
 lua/pages/fonts.lua Fonts: find_font
 lua/pages/fonts.lua Options: system_fonts last_resort_face
 lua/pages/formulas/font.lua GlyphPart: glyph_id
 lua/pages/formulas/font.lua GlyphAssembly: parts italic_correction
-lua/pages/formulas/formula_layout.lua Options: font_size_px
 lua/pages/formulas/formula_layout.lua ElementBox: element x y width ascent descent
 lua/pages/formulas/formula_layout.lua FormulaLayout: width ascent descent draw text
 lua/pages/formulas/formula_layout.lua DrawnText: discriminator layout x y color
@@ -2944,9 +2867,7 @@ lua/pages/formulas/formula_layout.lua DrawnRectangle: discriminator x y width he
 lua/pages/formulas/formula_layout.lua PlacedGlyph: glyph_id x y
 lua/pages/formulas/formula_layout.lua DrawnGlyphs: discriminator face glyphs x y color
 lua/pages/formulas/formula_layout.lua DrawnLines: discriminator points color thickness
-lua/pages/formulas/formula_layout.lua Box: width italic_correction children background_color
 lua/pages/formulas/formula_layout.lua ChildBox: box x y
-lua/pages/formulas/formula_layout.lua Style: font_size
 lua/pages/formulas/formula_layout.lua BlockStretchTarget: discriminator ascent descent
 lua/pages/formulas/formula_layout.lua InlineStretchTarget: discriminator width
 lua/pages/formulas/formula_layout.lua EmbellishedOperator: element text code_point is_stretchy is_symmetric is_large has_movable_limits left_space right_space is_horizontal
@@ -2958,7 +2879,7 @@ lua/pages/formulas/mathematical_alphanumerics.lua PlainLetter: code_point style
 lua/pages/formulas/mathml.lua Length: value unit
 lua/pages/formulas/mathml.lua UnsupportedMathFeature: description element
 lua/pages/formulas/office.lua Reader: source
-lua/pages/formulas/operators.lua Properties: left_space right_space is_stretchy is_symmetric is_large has_movable_limits
+lua/pages/formulas/operators.lua Properties: is_stretchy is_symmetric is_large has_movable_limits left_space right_space
 lua/pages/formulas/operators.lua Category: form properties ranges words
 lua/pages/formulas/symbols.lua Symbol: text
 lua/pages/formulas/tex.lua Atom: node limits
@@ -2970,7 +2891,7 @@ lua/pages/formulas/tex.lua Table: attributes get_column
 lua/pages/formulas/tex.lua Environment: get_column math_style
 lua/pages/from_document.lua Options: get_syntax_tree get_image_replacement
 lua/pages/from_document.lua ImageReplacementLink: label target_url
-lua/pages/from_document.lua DocumentStyle: is_embedded text_color background_color border_color accent_color font_families secondary_text_color font_size_px
+lua/pages/from_document.lua DocumentStyle: background_color is_embedded text_color border_color accent_color font_families secondary_text_color font_size_px
 lua/pages/from_document.lua OpenMark: mark element
 lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/inline_formatting.lua AtomicInlineSize: width height baseline
@@ -2981,8 +2902,8 @@ lua/pages/inline_formatting.lua BoxEndItem: discriminator
 lua/pages/inline_formatting.lua AtomicInlineItem: discriminator style element atomic_inline
 lua/pages/inline_formatting.lua ForcedBreakItem: discriminator element
 lua/pages/inline_formatting.lua Options: fonts has_quirky_line_height
-lua/pages/inline_formatting.lua InlineBox: style element parent font font_size
-lua/pages/inline_formatting.lua Span: style inline_box atomic_inline element font font_size is_wbr language
+lua/pages/inline_formatting.lua InlineBox: style element font parent font_size
+lua/pages/inline_formatting.lua Span: style element font language inline_box atomic_inline font_size is_wbr
 lua/pages/inline_formatting.lua TextRun: first_code_point_index last_code_point_index span face embedding_level script_tag glyphs
 lua/pages/inline_formatting.lua TextFragment: x baseline width style element font font_size is_rtl first_code_point_index last_code_point_index start_byte end_byte paragraph
 lua/pages/inline_formatting.lua AtomicInlineFragment: x y width height atomic_inline element start_byte
@@ -2997,37 +2918,34 @@ lua/pages/inline_formatting.lua Extents: ascent descent
 lua/pages/inline_formatting.lua OpenFragment: left right has_left_edge has_right_edge depth
 lua/pages/inline_formatting.lua Interval: left right
 lua/pages/page_layout.lua Options: fonts has_quirky_line_height get_formula_layout is_quirks_mode
-lua/pages/page_layout.lua Container: style element has_own_style x width
-lua/pages/page_layout.lua Leaf: space_above x width containers layout element first_text_block_index last_text_block_index
+lua/pages/page_layout.lua Container: style element x has_own_style width
+lua/pages/page_layout.lua Leaf: x element space_above width containers layout first_text_block_index last_text_block_index
 lua/pages/page_layout.lua PendingMarker: marker is_rtl
+lua/pages/page_layout.lua Flow: containers
 lua/pages/page_layout.lua Open: container y
 lua/pages/media.lua MediaEnvironment: viewport_width viewport_height device_pixel_ratio prefers_dark default_font_size screen_width screen_height
 lua/pages/unsupported_features.lua FeatureUse: description condition sheet_name line start_byte
 lua/pages/unsupported_features.lua RequestedResource: url
 lua/pages/unsupported_features.lua Report: features
 lua/pages/unsupported_features.lua Options: environment
-lua/pages/page_layout.lua Flow: containers
-lua/pages/page.lua Link: text url relation
+lua/pages/page.lua Link: text relation url
 lua/pages/page.lua FormFieldChoice: text value
 lua/pages/page.lua Answer: field values
-lua/pages/page.lua Form: name fields
-lua/pages/page.lua Page: title language text links forms feeds
-lua/pages/document_element.lua Options: ui_state
-lua/pages/properties.lua Shadow: x y blur color
-lua/pages/properties.lua Style: display is_rtl width height color is_italic is_visible opacity float clear
-lua/pages/properties.lua Property: copy
+lua/pages/page.lua Form: name fields submit_button_label
+lua/pages/page.lua Page: title language text links forms feeds url structured_data_items
+lua/pages/document_element.lua Options: ui_state get_accessible_name
+lua/pages/properties.lua Shadow: x y blur color is_inset
+lua/pages/properties.lua Style: display is_rtl width height color is_italic is_visible opacity float clear min_width max_width min_height max_height background_color font_weight text_align font_size font_families padding_top padding_right padding_bottom padding_left
+lua/pages/properties.lua Property: copy parse
 lua/pages/selectors.lua Selector: text
-lua/pages/tables.lua Grid: rows
-lua/pages/dom_tree.lua Element: discriminator name attributes parent
-lua/pages/dom_tree.lua Text: discriminator text parent
-lua/pages/page.lua Form: submit_button_label
+lua/pages/tables.lua Grid: rows cells columns min_content_width max_content_width border_widths
+lua/pages/dom_tree.lua Element: discriminator name attributes parent child_index start_byte child_nodes
+lua/pages/dom_tree.lua Text: discriminator text parent child_index
 lua/pages/page.lua FeedLink: title url
-lua/pages/page.lua Page: url structured_data_items
 lua/pages/page_painter.lua Highlight: start_byte end_byte background_color text_color
 lua/pages/page_painter.lua TextColorRange: start_byte end_byte color
 lua/pages/page_painter.lua Options: get_image get_formula_layout text_halo
 lua/pages/document_element.lua Screen: width height device_pixel_ratio
-lua/pages/document_element.lua Options: get_accessible_name
 lua/pages/document_element.lua LeafPosition: y height
 lua/pages/document_element.lua AccessibleTableCell: name x y width height
 lua/pages/document_element.lua AccessibleTableRow: cells x y width height
@@ -3039,13 +2957,10 @@ lua/pages/box_fragments.lua CollapsedBorders: discriminator
 lua/pages/box_fragments.lua BoxFragment: x y width height style element content children opacity first_baseline last_baseline is_visible content_x content_y content_width content_height clips_overflow
 lua/pages/box_fragments.lua EdgeWidths: top right bottom left
 lua/pages/properties.lua BorderSide: width style color
-lua/pages/properties.lua Shadow: is_inset
 lua/pages/properties.lua TextDecoration: line style color font_size offset thickness
 lua/pages/properties.lua ContentItem: discriminator text
-lua/pages/properties.lua Style: min_width max_width min_height max_height background_color font_weight text_align font_size font_families padding_top padding_right padding_bottom padding_left
 lua/pages/properties.lua ComputationContext: style viewport_width viewport_height prefers_dark zero_width_ratio default_font_size device_pixel_ratio is_quirks_mode root_font_size
 lua/pages/properties.lua LonghandValue: name apply
-lua/pages/properties.lua Property: parse
 lua/pages/properties.lua ParsedShadow: color is_inset lengths
 lua/pages/properties.lua Shorthand: parse
 lua/pages/page_content.lua ExtractedLink: text url relation
@@ -3088,17 +3003,14 @@ lua/pages/tables.lua GridCell: cell style row column row_span column_span min_co
 lua/pages/tables.lua BorderCandidate: border_side color origin_rank
 lua/pages/tables.lua GridColumn: min_content_width max_content_width percentage is_constrained column
 lua/pages/tables.lua GridRow: row
-lua/pages/tables.lua Grid: cells columns min_content_width max_content_width border_widths
 lua/pages/tables.lua CellFragment: contents width height baseline
-lua/pages/dom_tree.lua Element: child_index start_byte child_nodes
-lua/pages/dom_tree.lua Text: child_index
 lua/pages/dom_tree.lua Page: root
 lua/pages/css_values.lua Length: px percentage
 lua/pages/css_values.lua LengthContext: font_size root_font_size viewport_width viewport_height zero_width_ratio
 lua/pages/document_view.lua PageSource: discriminator html
 lua/pages/document_view.lua DocumentSource: discriminator document
 lua/pages/document_view.lua SyntaxHighlighting: get_color
-lua/pages/document_view.lua Heading: level text id
+lua/pages/document_view.lua Heading: level id text
 lua/pages/document_view.lua Options: fonts is_dark get_syntax_tree open_link get_image_replacement
 lua/pages/document_view.lua Activatable: element url accessible_name rectangles is_expanded
 lua/pages/document_view.lua Accessibility: role name
@@ -3109,7 +3021,7 @@ lua/pages/document_view.lua LoadedImage: image bytes
 lua/pages/document_view.lua LayoutState: styling layout width
 lua/pages/document_view.lua SavedPosition: byte_offset text
 lua/pages/document_view.lua PlacedText: text_block_index x y width height inline_layout
-lua/pages/webkit.lua Options: event_loop program data_folder png_decoder arguments
+lua/pages/webkit.lua Options: program arguments event_loop data_folder png_decoder
 lua/pages/webkit.lua DomNode: node_type children
 lua/pages/webkit.lua AccessibilityProperties: role name is_hidden level is_focused
 lua/pages/webkit.lua ElementState: rectangle
@@ -3371,7 +3283,7 @@ lua/repositories/pijul.lua Merging: state ours theirs
 lua/repositories/repository.lua Line: text author_name saved_at_unix_seconds description
 lua/repositories/repository.lua FileThen: path read list_lines
 lua/repositories/repository.lua Change: path before after
-lua/repositories/repository.lua Version: key description author_name saved_at_unix_seconds list_files add_name
+lua/repositories/repository.lua Version: key description author_name saved_at_unix_seconds list_files
 lua/repositories/repository.lua NamedVersion: name version remove
 lua/repositories/repository.lua SomeToSave: description changes
 lua/repositories/repository.lua PartToSave: change content
@@ -3607,7 +3519,7 @@ lua/app_stores/schema_org_products.lua Options: tools web name
 lua/app_stores/steam.lua Options: tools connection read_html language country
 lua/app_stores/store.lua Price: amount usual
 lua/app_stores/store.lua Details: text tags
-lua/app_stores/store.lua Offer: title text makers page_address look
+lua/app_stores/store.lua Offer: title text page_address look
 lua/app_stores/store.lua Store: name search
 lua/svg/svg_image_renderer.lua SvgImageRendererOptions: fonts schedule now_ms
 lua/svg/filters.lua FilterCoordinates: uses_bounding_box_units reference_y
@@ -3658,7 +3570,7 @@ lua/tables/html_cells.lua Cells: rows
 lua/tables/csv.lua Options: name separator has_names
 lua/tables/csv.lua Guess: name separator has_names
 lua/tables/csv.lua Field: from to
-lua/tables/csv.lua Line: from to next_at fields
+lua/tables/csv.lua Line: from to fields
 lua/tables/csv.lua Edits: parts called
 lua/tables/csv.lua Reading: at lines
 lua/tables/csv.lua Held: piece file separator marks count at is_whole trouble ensure from_byte content
@@ -3774,7 +3686,7 @@ lua/terminals/terminal_element.lua Layer: boxes draw
 lua/terminals/terminal_element.lua Known: image number
 lua/terminals/kitty_graphics.lua Picture: number kind width height bytes
 lua/terminals/kitty_graphics.lua Place: picture name columns rows x y width height shift_x shift_y order moves
-lua/terminals/kitty_graphics.lua Removal: which number name
+lua/terminals/kitty_graphics.lua Removal: number name
 lua/terminals/kitty_graphics.lua Done: place answer
 lua/terminals/kitty_graphics.lua Options: decompress most_bytes
 lua/terminals/client.lua Options: tools reach environment
@@ -3886,7 +3798,7 @@ lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
 lua/text/folding.lua OpenBlock: line_index indentation_width
 lua/text/folding.lua SelectedRange: start_byte end_byte
 lua/text/font_choice.lua FontChoice: family weight axes features
-lua/text/font_file.lua FontFile: bytes size close
+lua/text/font_file.lua FontFile: size close
 lua/text/font_names.lua NameRecord: language text name_id
 lua/text/fontconfig.lua BooleanValue: discriminator
 lua/text/fontconfig.lua LanguageSet: discriminator
@@ -3900,18 +3812,18 @@ lua/text/fontconfig.lua BinaryExpression: operator left right
 lua/text/fontconfig.lua BoundValue: value binding
 lua/text/fontconfig.lua ConditionalExpression: condition branches
 lua/text/fontconfig.lua Expression: value property matrix binary list
-lua/text/fontconfig.lua FileAccess: read_file list find_file_type realpath is_link
+lua/text/fontconfig.lua FileAccess: read_file list_directory find_file_type realpath is_link
 lua/text/fontconfig.lua MatrixExpression: xx xy yx yy
 lua/text/fontconfig.lua PropertyReference: object target
 lua/text/fontconfig.lua RuleEdit: discriminator object mode binding expressions
 lua/text/fontconfig.lua RuleTest: discriminator target object operator expressions
 lua/text/fontconfig.lua UnaryExpression: operator operand
-lua/text/fontconfig.lua Options: getenv files cwd
+lua/text/fontconfig.lua Options: getenv files
 lua/text/fonts.lua Cluster: script
 lua/text/fonts.lua DeclaredLanguage: language script region strength
 lua/text/fonts.lua Face: id file index ascender descender line_gap units_per_em has_color_glyphs strength_by_language
 lua/text/fonts.lua FaceRun: face
-lua/text/fonts.lua FileAccess: open
+lua/text/fonts.lua FileAccess: open_file_for_reading
 lua/text/fonts.lua FontFamily: name is_monospaced
 lua/text/fonts.lua FontListOptions: is_italic primary weight last_resort_face
 lua/text/fonts.lua InkBox: x0 y0 x1 y1
@@ -3950,7 +3862,7 @@ lua/text/layout.lua ShapedText: glyphs width
 lua/text/layout.lua ShapingItem: first_code_point_index last_code_point_index face embedding_level is_right_to_left script_tag shaped_text is_tab
 lua/text/layout.lua GlyphRun: face glyphs is_right_to_left x
 lua/text/layout.lua Grapheme: index start_byte end_byte left right is_right_to_left
-lua/text/layout.lua DrawableLine: ascent fonts language first_code_point_index code_points ink_box
+lua/text/layout.lua DrawableLine: ascent fonts language first_code_point_index ink_box code_points
 lua/text/layout.lua Line: last_code_point_index width descent height index start_byte end_byte top baseline x indentation_width paragraph
 lua/text/layout.lua ColoredRange: color
 lua/text/layout.lua EditedParagraph: paragraph
@@ -4030,13 +3942,13 @@ lua/text/source_edits.lua ComposedPiece: start_byte end_byte inserted_text
 lua/text/system_fonts.lua ScannedFace: index family_names style_name weight width is_italic is_monospaced has_color_glyphs axes
 lua/text/system_fonts.lua ScannedFontFile: name modification_stamp
 lua/text/system_fonts.lua ScannedDirectory: modification_stamp
-lua/text/system_fonts.lua FileAccess: list find_file_type stat realpath open
+lua/text/system_fonts.lua FileAccess: list_directory find_file_type stat realpath open_file_for_reading
 lua/object_store/fragment_selectors.lua Area: x y width height
 lua/object_store/fragment_selectors.lua TextPosition: from to before after
 lua/object_store/fragment_selectors.lua FragmentSelector: field area from to
 lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
 lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
-lua/object_store/text_sorted_keys.lua TextFilter: is_stale
+lua/object_store/text_sorted_keys.lua TextFilter: last_use_number is_stale
 lua/object_store/store.lua Author: program version
 lua/object_store/store.lua AccessScope: database author
 lua/object_store/store.lua IssuedObject: scope id
@@ -4132,7 +4044,7 @@ lua/ui/window_styles.lua BoxMetrics: border_width min_width max_width min_height
 lua/ui/window_styles.lua BoxStructure: is_right_to_left has_background is_vertically_centered should_keep_content_height intrinsic_widths reserved_width em_px
 lua/ui/window_styles.lua -: base style
 lua/ui/edit_review.lua EditReviewOptions: now_ms ui_state
-lua/ui/edit_review.lua ReviewRow: sibling_index sibling_count
+lua/ui/edit_review.lua ReviewRow: entry_index sibling_index sibling_count
 lua/ui/elements.lua AvailableSpace: width height is_right_to_left horizontal_scroll_position max_overscroll_after max_overscroll_before
 lua/ui/elements.lua ClipBorder: corner_radius_px
 lua/ui/elements.lua DrawingElement: discriminator key control draw draw_arguments width height needs_visible_box
@@ -4371,6 +4283,8 @@ lua/call_observer.lua ReturnValue: value
 lua/call_observer.lua CallLogEntry: call call_number
 lua/call_observer.lua ObservedDataLoss: lost_item_description content reason
 lua/call_observer.lua ObservedWithDataLosses: value data_losses
+lua/wayland/data_exchange.lua Selection: device_id version protocol manager_id offer_id data_source
+lua/wayland/surface.lua Output: id version scale name width height
 lua/wayland/cursor.lua PointerCursorOptions: compositor_id compositor_version shm_id memory create_shared_memory load_cursor_image
 lua/wayland/cursor.lua CursorBuffer: hotspot_x hotspot_y
 lua/wayland/cursor_theme.lua CursorImage: width height pixels hotspot_x hotspot_y
@@ -4399,9 +4313,7 @@ lua/wayland/screen_pictures.lua BufferFormat: format width height
 lua/wayland/screen_pictures.lua CapturedOutput: id name transform shared_memory image x y scale
 lua/wayland/screen_pictures.lua ChannelLayout: bits_per_channel
 lua/wayland/desktop_script_positions.lua DesktopScriptOptions: name has_press_relative_pointer_positions has_popups_above_pinned_windows has_popups_above_all_windows send_request log
-lua/wayland/data_exchange.lua Selection: protocol manager_id version offer_id data_source
 lua/wayland/data_exchange.lua DropTarget: offer_id surface_id x y data_offer action is_dropped
-lua/wayland/surface.lua Output: id version scale name width height
 lua/wayland/surface.lua SurfaceContext: compositor_id compositor_version shm_id outputs memory create_shared_memory glyph_images card connection dmabuf
 lua/wayland/surface.lua FrameEvents: handler
 lua/wayland/text_input.lua SentTextInputState: is_enabled content_type
@@ -4417,7 +4329,7 @@ lua/wayland/window.lua ToplevelSession: manager_id session_id desktop_session_id
 lua/wayland/window.lua PendingConfigure: width height is_size_determined_by_desktop is_maximized
 lua/wayland/window.lua PendingScroll: delta_x delta_y steps_x steps_y source time_ms has_ended_x has_ended_y
 lua/wayland/window.lua PointerTarget: surface popup
-lua/wayland/window.lua WaylandWindowSystem: app_id connection hyprland memory now_ms log glyph_images card read_keymap load_cursor_image
+lua/wayland/window.lua WaylandWindowSystem: app_id connection memory now_ms log glyph_images card read_keymap load_cursor_image
 lua/wayland/window.lua LogicalSize: width height
 lua/wayland/wire_format.lua Global: name interface version
 lua/web/call_registry.lua CallRegistryOptions: now_ms random_bytes schedule_processing
@@ -4534,13 +4446,14 @@ lua/window/window.lua PinnedWindowOrigin: left top
 lua/window/window.lua PointerMoveEvent: discriminator origin x y time_ms popup
 lua/window/window.lua PointerLeaveEvent: discriminator popup
 lua/window/window.lua WindowMoveResponseEvent: discriminator popup
-lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup is_pressed
+lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms is_super_pressed popup is_pressed is_shift_pressed is_ctrl_pressed is_alt_pressed
 lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup delta_x delta_y has_ended_x has_ended_y
-lua/window/window.lua KeyPressEvent: discriminator key_name text time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed is_repeat
+lua/window/window.lua KeyPressEvent: discriminator text time_ms is_super_pressed key_name is_shift_pressed is_ctrl_pressed is_alt_pressed is_repeat
+lua/window/window.lua KeyReleaseEvent: discriminator time_ms key_name
+lua/window/window.lua VisiblePopup: display_list x y box has_grab
+lua/window/window.lua Window: move_and_resize tag switch_to_window scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers get_data_offer set_data_source discard_saved_position set_window_role start_drag device_width device_height set_cursor_shape set_borderless is_size_determined_by_desktop is_maximized set_aspect_ratio_lock clear_selection
+lua/windows/network.lua Options: c memory now_ms now_unix_seconds certificates random_bytes decoder tls log event_loop
 lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_ms
-lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms
-lua/window/window.lua VisiblePopup: has_grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag set_borderless is_size_determined_by_desktop is_maximized set_aspect_ratio_lock clear_selection
 lua/window/window.lua WindowSession: desktop_session_id
 lua/windows/commands.lua ProgramOpenerDependencies: c memory event_loop files random_bytes container_records_path now_ms environment is_sandboxed log
 lua/windows/commands.lua FileFingerprint: size mtime mtime_nsec
@@ -4557,7 +4470,6 @@ lua/windows/formats.lua KnownFormat: media_type format_id encode decode
 lua/windows/sandboxed_process.lua SandboxedProcessDependencies: c memory event_loop root random_bytes container_records_path now_ms log
 lua/windows/sandboxed_process_child.lua ReadableFileSource: size read
 lua/windows/sandboxed_process_child.lua ChildProcessLibraries: c memory
-lua/windows/network.lua Options: c memory event_loop now_ms now_unix_seconds certificates random_bytes decoder tls log
 lua/windows/native_window.lua NativeWindowSystem: c memory event_loop now_ms log glyph_images
 lua/windows/data_exchange.lua DataExchange: set_data_source clear_selection get_data_offer start_drag
 lua/windows/data_exchange.lua FormattedDataSource: formats data_source
@@ -4623,7 +4535,7 @@ lua/x11/clipboard.lua Stream: read write watch close
 lua/x11/clipboard.lua Options: stream schedule now_ms log cookie
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
-lua/x11/clipboard.lua Client: input had output written state count waiting most window names events changed hear ours queue
+lua/x11/clipboard.lua Client: input had output written state count waiting most window names events changed hear ours
 lua/pdog_tests/asking_test.lua Late: asking asked come
 lua/pdog_tests/by_hand/page_test.lua Png: decode
 lua/pdog_tests/by_hand/page_test.lua Act: does path id
@@ -4709,7 +4621,7 @@ lua/audio_io/alsa_pcm_streams.lua StreamOpener: open close
 lua/audio_io/alsa_pcm_streams.lua StreamSubscription: listener is_canceled
 lua/audio_io/alsa_process.lua AlsaProcess: read change close
 lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory library_path
-lua/audio_io/alsa_process.lua FileReader: stat list read_file
+lua/audio_io/alsa_process.lua FileReader: stat list_directory read_file
 lua/audio_io/alsa_process.lua SoundServer: plugin_directory environment allows_unrestricted_sockets
 lua/audio_io/app_recordings.lua AppRecording: process_id stop device_name
 lua/audio_io/app_recordings.lua AppRecordings: add find
@@ -4753,7 +4665,7 @@ lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
 lua/pages/inline_formatting.lua LineAlignedAtomicInline: is_top fragment
 lua/pdog/naming_rules.lua SymbolFacts: symbol_name
 lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output
-lua/persistent_processes/json_rpc_client.lua SaidRequest: request_name
+lua/persistent_processes/json_rpc_client.lua SaidRequest: request_id request_name
 lua/persistent_processes/message_client.lua TalkBasics: has_ended
 lua/players/mpd.lua ResponseField: key value
 lua/players/player.lua MediaPlayer: name play pause stop set_volume seek_to
@@ -4788,6 +4700,45 @@ lua/text/harfbuzz.lua PaintColorStop: offset color
 lua/text/harfbuzz.lua PaintSolid: discriminator color
 lua/ui/user_preferences.lua ScaledFonts: fonts
 lua/unicode/bidi.lua UnresolvedLevelRun: first_index
+lua/linux/connections.lua SocketConnection: fd
+lua/linux/descriptors.lua SharedMemory: fd size write free
+lua/linux/descriptors.lua DescriptorFunctions: close create_shared_memory write
+lua/linux/processes.lua ProcessFunctions: now_ms now_unix_seconds is_process_alive
+lua/linux/sockets.lua Socket: fd send receive close
+lua/linux/sockets.lua SocketEventLoop: watch_descriptor schedule wait_for_events
+lua/linux/commands.lua CommandRunnerDependencies: c memory socket_event_loop now_ms environment watch_process
+lua/linux/commands.lua FileVersion: size mtime mtime_nsec
+lua/linux/commands.lua FileSnapshot: is_complete
+lua/linux/local_disks.lua DisksDependencies: c memory now_ms socket_event_loop
+lua/linux/fonts.lua SystemFontDependencies: c harfbuzz_library memory locale getenv log
+lua/linux/luajit_processes.lua LuajitProcessDependencies: c memory architecture root socket_event_loop now_ms
+lua/linux/ffmpeg_media.lua Media: image_encoder open_video start_image_converter
+lua/linux/netlink.lua NetlinkDependencies: c memory socket_event_loop
+lua/linux/netlink.lua NetlinkError: error_message
+lua/linux/netlink.lua NetlinkConnection: close
+lua/linux/netlink.lua NetlinkClient: connect
+lua/linux/netlink.lua PendingNetlinkRequest: callback
+lua/linux/netlink.lua QueuedNetlinkRequest: fields callback
+lua/linux/network.lua NetworkDependencies: c memory socket_event_loop now_ms now_unix_seconds read_file random_bytes tls_library
+lua/linux/adjustable_displays.lua BacklightPanelSource: subscribe_to_changes
+lua/linux/power_supplies.lua KernelPowerSupplies: subscribe_to_changes
+lua/linux/proc_and_sys.lua KernelInfoDependencies: c memory
+lua/linux/proc_and_sys.lua SysfsAttribute: text value unit can_write
+lua/linux/proc_and_sys.lua BlockDevice: device_name size_bytes is_removable is_read_only model_name
+lua/linux/program_names.lua ProgramNameDependencies: getenv read_file
+lua/linux/resource_availability.lua ResourceAvailabilityDependencies: c memory socket_event_loop now_ms
+lua/linux/process_listing.lua ProcessListingDependencies: c memory socket_event_loop now_ms root
+lua/linux/sandboxed_process_child.lua SandboxChildSystem: c memory architecture
+lua/linux/seccomp_filter.lua FilterInstruction: code operand
+lua/linux/terminal_programs.lua TerminalProcessDependencies: c memory socket_event_loop now_ms watch_process
+lua/linux/watcher.lua WatcherDependencies: c memory socket_event_loop
+lua/linux/watcher.lua Watcher: watch_process close
+lua/linux/watcher.lua FileWatch: on_event
+lua/linux/worker_images.lua WorkerImageDependencies: now_unix_seconds harfbuzz_library
+lua/linux/proc_and_sys.lua KernelInfo: read_file_system_space
+lua/linux/resource_availability.lua ResourceAvailability: find_power_supply find_free_disk_bytes get_max_watched_folders get_available_capacity
+lua/linux/clipboards.lua ClipboardDependencies: c memory socket_event_loop now_ms log getenv files app_id
+lua/linux/desktops.lua DesktopDependencies: c memory socket_event_loop getenv files is_process_alive now_ms log
 lua/pages/box_tree.lua ReplacedElement: discriminator replaced_kind element label
 lua/pages/box_tree.lua TextBlockBox: box content
 lua/pages/inline_formatting.lua ShapedRun: glyphs unsafe_to_break width
@@ -4799,3 +4750,14 @@ lua/pages/document_view.lua TextBlockPosition: text_block_index byte_offset
 lua/pages/http_page_loader.lua HttpPageLoaderOptions: event_loop parse_html max_bytes
 lua/pages/webdriver_page_loader.lua WebDriverPageLoaderOptions: event_loop connection parse_html
 lua/pages/page.lua PageFormField: discriminator name label value choices is_required
+lua/files/app_folders.lua AppFolder: initialize_fallback_folder path
+lua/files/fallback_folders.lua FallbackFolders: initialize_fallback_folder
+lua/files/disks.lua DiskClientOptions: now_ms schedule start_worker_process
+lua/files/disks.lua DiskClient: release
+lua/files/disks.lua TaskRequest: callback values
+lua/files/disks.lua DiskProcess: on_ended link
+lua/extensions/vscode_package.lua ExtensionPackage: file_count
+lua/files/temporary_files.lua TemporaryFilesOptions: directory now_unix_seconds files
+lua/files/temporary_files.lua TemporaryFiles: create_file
+lua/linux/sandboxed_process.lua LinuxSandboxedProcessDependencies: read_file
+lua/linux/system.lua LinuxSystemOptions: log name mixer_name app_id root getenv architecture memory tls_library harfbuzz_library c index_keeping collector

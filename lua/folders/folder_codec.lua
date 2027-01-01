@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "c7478e0f"
+local TYPES_HASH = "f9d73d20"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local NewFileWriter_by_registered_object = weak_maps.create() --: is(NewFileWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, folder.NewFileWriter))

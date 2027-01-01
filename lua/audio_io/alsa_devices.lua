@@ -113,7 +113,7 @@ return function(options)
 		--: is(directory, String); is(name_pattern, String)
 		--: returns(List(String))
 		local paths = {} --: is(paths, List(String))
-		for _, entry in ipairs(files.list(directory) or {}) do if entry.name:find(name_pattern) then paths[#paths + 1] = directory .. entry.name .. "/" end end
+		for _, entry in ipairs(files.list_directory(directory) or {}) do if entry.name:find(name_pattern) then paths[#paths + 1] = directory .. entry.name .. "/" end end
 		return paths
 	end
 	local function list_device_users(direction_suffix)

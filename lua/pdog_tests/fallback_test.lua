@@ -138,9 +138,9 @@ end
 -- The scanner's database of data/tests/fonts, opened(path) called for every font
 -- file read.
 local function scan(cache, opened)
-	local files = setmetatable({ open = function(p)
+	local files = setmetatable({ open_file_for_reading = function(p)
 		opened(p)
-		return support.files.open(p)
+		return support.files.open_file_for_reading(p)
 	end }, { __index = support.files })
 	local dir = support.files.realpath(support.root .. "/data/tests/fonts")
 	return system_fonts({ harfbuzz = support.hb, memory = support.memory, files = files, cache = cache,

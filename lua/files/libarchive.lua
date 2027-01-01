@@ -1,80 +1,83 @@
--- Reads and packs the formats that only libarchive supports. It's C code that processes untrusted data, so each open archive has its own process (lua/library_process/archives.lua), which only
--- receives the bytes that it requests.
---
---   libarchive(tools, start) -> { read, packer }. start() -> a new process of lua/library_process/libraries.lua, or nil and why
---     read(file, size, formats, filters) -> an Archive: size: nil if unknown, which some formats don't support. formats, filters: such as { "7zip" }, { "zstd" }
---     packer(filter) -> a files.single_file_compression's Packer
---   Archive: next_entry(told): the next entry, or nothing after the last. read(told): the next part of its content, "" at the end. One call at a time. close(): optional, because it closes
---     by itself after IDLE_MS without use. is_closed()
+-- Reads and writes the formats that only libarchive supports. Because it's C code that processes untrusted data, each open archive has a
+-- process of its own (lua/library_process/archives.lua), which only receives the bytes that it asks for.
 local files = require("files.file")
 local libraries = require("library_process.libraries")
-local one_content = require("files.single_file_compression")
+local single_file_compression = require("files.single_file_compression")
 local results = require("results")
-local values = require("library_process.protocol")
+local process_protocol = require("library_process.protocol")
 
---: local Running = results.Operation
--- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to
---: Entry = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
---: Got = List(values.Value)
---: Next = { entry = Optional(Entry) }
---: Archive = { next_entry = Function({ results.ResultCallback(Next) }, { Running }), read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}), is_closed = Function({}, { Boolean }) }
---: Start = Function({}, { Optional(libraries.Library), Optional(String) })
---: Libarchive = { read = Function({ files.File, Optional(Number), List(String), List(String) }, { Archive }), packer = Function({ String }, { one_content.Packer }) }
+--: local Operation = results.Operation
+-- mode: The permission bits, as in chmod(2).
+-- hard_link_path: The path of an earlier entry that is the same file.
+--: LibarchiveEntry = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), mode = Number, link_target = Optional(String), hard_link_path = Optional(String), is_encrypted = Boolean }
+--: ProcessValues = List(process_protocol.Value)
+-- entry: nil after the last one.
+--: NextEntry = { entry = Optional(LibarchiveEntry) }
+-- read_next_entry(callback)
+-- read_content_chunk(callback): Returns the next chunk of the current entry, or "" at its end.
+-- Only one call at a time. The archive closes by itself when it hasn't been used for IDLE_MS, so calling close_archive isn't necessary.
+--: SequentialArchive = { read_next_entry = Function({ results.ResultCallback(NextEntry) }, { Operation }), read_content_chunk = Function({ results.ResultCallback(String) }, { Operation }), close_archive = Function({}, {}), is_archive_closed = Function({}, { Boolean }) }
+--: StartLibraryProcess = Function({}, { Optional(libraries.Library), Optional(String) })
+-- open_sequential_archive(file, size_bytes, format_names, filter_names): The names are those of libarchive, such as "7zip" and "zstd".
+--   size_bytes: nil if unknown. libarchive can't seek then, which some formats need.
+-- create_filter_compressor(filter_name)
+--: Libarchive = { open_sequential_archive = Function({ files.File, Optional(Number), List(String), List(String) }, { SequentialArchive }), create_filter_compressor = Function({ String }, { single_file_compression.Compressor }) }
 
 local IDLE_MS = 30000
 
-local function names(list)
+local function protocol_items_from_texts(list)
 	--: is(list, List(String))
-	--: returns(values.Items)
+	--: returns(process_protocol.Items)
 	local items = {}
-	--: is(items, List(values.Value))
-	for i, one in ipairs(list) do items[i] = one end
+	--: is(items, List(process_protocol.Value))
+	for i, text in ipairs(list) do items[i] = text end
 	return { discriminator = "items", items = items }
 end
 
-local function entry_of(value)
-	--: is(value, Optional(values.Value))
-	--: returns(Optional(Entry))
+local function entry_from_value(value)
+	--: is(value, Optional(process_protocol.Value))
+	--: returns(Optional(LibarchiveEntry))
 	if type(value) ~= "table" or value.discriminator ~= "fields" then return nil end
 	local fields = value.fields
-	local path, is, size, seconds, mode, leads_to, same_as = fields.path, fields.is, fields.size, fields.seconds, fields.mode, fields.leads_to, fields.same_as
-	return { path = type(path) == "string" and path or "", discriminator = is == "file" and "file" or is == "folder" and "folder" or is == "link" and "link" or "other", size_bytes = type(size) == "number" and size >= 0 and size or nil,
-		seconds = type(seconds) == "number" and seconds or nil, mode = type(mode) == "number" and mode or 0, leads_to = type(leads_to) == "string" and leads_to or nil, same_as = type(same_as) == "string" and same_as or nil,
+	local path, entry_type, size, changed_at_unix_seconds, mode, link_target, hard_link_path = fields.path, fields.is, fields.size, fields.seconds, fields.mode, fields.leads_to, fields.same_as
+	return { path = type(path) == "string" and path or "", discriminator = entry_type == "file" and "file" or entry_type == "folder" and "folder" or entry_type == "link" and "link" or "other", size_bytes = type(size) == "number" and size >= 0 and size or nil,
+		changed_at_unix_seconds = type(changed_at_unix_seconds) == "number" and changed_at_unix_seconds or nil, mode = type(mode) == "number" and mode or 0, link_target = type(link_target) == "string" and link_target or nil, hard_link_path = type(hard_link_path) == "string" and hard_link_path or nil,
 		is_encrypted = fields.is_encrypted == true }
 end
 
-return function(tools, start)
-	--: is(tools, results.EventLoop)
-	--: is(start, Start)
+return function(event_loop, start_library)
+	--: is(event_loop, results.EventLoop)
+	--: is(start_library, StartLibraryProcess)
+	--: returns(Libarchive)
 
-	-- Ends when it hasn't been used for IDLE_MS.
-	local function process()
-		local library, trouble = start()
-		local uses, is_closed = 0, false
+	-- The process ends when it hasn't been used for IDLE_MS.
+	local function create_archive_process()
+		local library, error_message = start_library()
+		local call_count, is_closed = 0, false
 		local function close()
 			is_closed = true
 			if library then library:close() end
 		end
-		local function call(name, given, told)
+		local function call(name, values, callback)
 			--: is(name, String)
-			--: is(given, List(values.Value))
-			--: is(told, results.ResultCallback(Got))
-			--: returns(Running)
-			uses = uses + 1
-			local own, is_stopped = uses, false
-			if not library or is_closed then return results.deliver_later(tools, told, results.failed(trouble and "libarchive can't be used: " .. trouble or "the archive was closed")) end
-			library:call(name, given, function(got, why)
-				if why then
+			--: is(values, List(process_protocol.Value))
+			--: is(callback, results.ResultCallback(ProcessValues))
+			--: returns(Operation)
+			call_count = call_count + 1
+			local call_number, is_stopped = call_count, false
+			if not library or is_closed then return results.deliver_later(event_loop, callback, results.failed(error_message and "libarchive can't be used: " .. error_message or "the archive was closed")) end
+			library:call(name, values, function(response_values, call_error)
+				if call_error then
 					close()
-					if is_stopped then return told({ discriminator = "stopped" }) end
-					-- The process can have been killed for other reasons, so the file isn't necessarily broken.
-					if why.discriminator == "gone" then return told({ discriminator = "not now", error_message = "the process that unpacks it ended unexpectedly: " .. why.text }) end
-					return told(results.failed(why.discriminator == "missing" and "libarchive wasn't found: " .. why.text or "it's damaged or in an unsupported format: " .. why.text))
+					if is_stopped then return callback({ discriminator = "stopped" }) end
+					-- The process can have been ended for other reasons, so the file isn't necessarily damaged.
+					if call_error.discriminator == "gone" then return callback({ discriminator = "not now", error_message = "the process that unpacks it ended unexpectedly: " .. call_error.text }) end
+					return callback(results.failed(call_error.discriminator == "missing" and "libarchive wasn't found: " .. call_error.text or "it's damaged or in an unsupported format: " .. call_error.text))
 				end
-				tools.schedule(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
-				told(results.success(got or {}))
+				event_loop.schedule(function() if call_count == call_number then close() end end, event_loop.now_ms() + IDLE_MS)
+				callback(results.success(response_values or {}))
 			end)
-			-- The process may be waiting for data for any length of time, so it can only be stopped by ending it.
+			-- The process can be waiting for data for any length of time, so ending it is the only way to cancel the call.
 			return { cancel = function()
 				is_stopped = true
 				close()
@@ -83,103 +86,103 @@ return function(tools, start)
 		return { call = call, close = close, library = library, is_closed = function() return is_closed end }
 	end
 
-	-- Converts the result with take. trouble(): an error of the surrounding file, which is more specific.
-	local function made(told, take, trouble)
-		--: is(told, results.ResultCallback(T))
-		--: is(take, Function({ Got }, { T }))
-		--: is(trouble, Function({}, { Optional(results.ErrorResult) }))
-		--: returns(results.ResultCallback(Got))
+	-- find_file_error(): Returns the error that reading the file has caused, which is more specific than that of libarchive, or nil.
+	local function create_result_converter(callback, convert_values, find_file_error)
+		--: is(callback, results.ResultCallback(T))
+		--: is(convert_values, Function({ ProcessValues }, { T }))
+		--: is(find_file_error, Function({}, { Optional(results.ErrorResult) }))
+		--: returns(results.ResultCallback(ProcessValues))
 		return function(result)
-			--: is(result, results.Result(Got))
-			if result.discriminator == "done" then return told(results.success(take(result.value))) end
-			told(result.discriminator == "failed" and trouble() or result)
+			--: is(result, results.Result(ProcessValues))
+			if result.discriminator == "done" then return callback(results.success(convert_values(result.value))) end
+			callback(result.discriminator == "failed" and find_file_error() or result)
 		end
 	end
-	local function text(got)
-		--: is(got, Got)
+	local function text_from_values(values)
+		--: is(values, ProcessValues)
 		--: returns(String)
-		local first = got[1]
-		return type(first) == "string" and first or ""
+		local first_value = values[1]
+		return type(first_value) == "string" and first_value or ""
 	end
-	local function next_of(got)
-		--: is(got, Got)
-		--: returns(Next)
-		return { entry = entry_of(got[1]) }
+	local function next_entry_from_values(values)
+		--: is(values, ProcessValues)
+		--: returns(NextEntry)
+		return { entry = entry_from_value(values[1]) }
 	end
-	local function none()
+	local function find_no_error()
 		--: returns(Optional(results.ErrorResult))
 		return nil
 	end
 
-	local function read(file, size, formats, filters)
+	local function open_archive(file, size, formats, filters)
 		--: is(file, files.File)
 		--: is(size, Optional(Number))
 		--: is(formats, List(String)); is(filters, List(String))
-		--: returns(Archive)
-		local own, trouble, is_open = process(), nil, false
-		--: is(trouble, Optional(results.ErrorResult))
-		local library = own.library
-		local function around()
+		--: returns(SequentialArchive)
+		local archive_process, file_error, is_open = create_archive_process(), nil, false
+		--: is(file_error, Optional(results.ErrorResult))
+		local library = archive_process.library
+		local function get_file_error()
 			--: returns(Optional(results.ErrorResult))
-			return trouble
+			return file_error
 		end
-		local function first(told, go_on)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(go_on, Function({}, { Running }))
-			--: returns(Running)
-			local steps = results.create_operation_sequence()
-			local function heard(result)
-				--: is(result, results.Result(Got))
-				if result.discriminator ~= "done" then return told(trouble or result) end
+		local function run_when_open(callback, continuation)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, { Operation }))
+			--: returns(Operation)
+			local operation_sequence = results.create_operation_sequence()
+			local function on_opened(result)
+				--: is(result, results.Result(ProcessValues))
+				if result.discriminator ~= "done" then return callback(file_error or result) end
 				is_open = true
-				steps.set_current_operation(go_on())
+				operation_sequence.set_current_operation(continuation())
 			end
-			--: is(heard, results.ResultCallback(Got))
-			if is_open or not library then return go_on() end
-			local hearer = library:later_hearer(function(given, answer)
-				local from, count = given[1], given[2]
-				file.read_part({ from_byte = type(from) == "number" and from or 0, count_bytes = type(count) == "number" and count or 0 }, function(got)
-					if got.discriminator == "done" then return answer(got.value) end
-					trouble = trouble or got
-					answer(values.NONE)
+			--: is(on_opened, results.ResultCallback(ProcessValues))
+			if is_open or not library then return continuation() end
+			local read_file_range = library:later_hearer(function(values, respond)
+				local from_byte, byte_count = values[1], values[2]
+				file.read_part({ from_byte = type(from_byte) == "number" and from_byte or 0, byte_count = type(byte_count) == "number" and byte_count or 0 }, function(part_result)
+					if part_result.discriminator == "done" then return respond(part_result.value) end
+					file_error = file_error or part_result
+					respond(process_protocol.NONE)
 				end)
 			end)
-			steps.set_current_operation(own.call("read", { hearer, size or values.NONE, names(formats), names(filters) }, heard))
-			return steps.operation
+			operation_sequence.set_current_operation(archive_process.call("read", { read_file_range, size or process_protocol.NONE, protocol_items_from_texts(formats), protocol_items_from_texts(filters) }, on_opened))
+			return operation_sequence.operation
 		end
-		return { next_entry = function(told)
-			return first(told, function()
-				return own.call("next", {}, made(told, next_of, around))
+		return { read_next_entry = function(callback)
+			return run_when_open(callback, function()
+				return archive_process.call("next", {}, create_result_converter(callback, next_entry_from_values, get_file_error))
 			end)
-		end, read = function(told)
-			return own.call("content", {}, made(told, text, around))
-		end, close = own.close, is_closed = own.is_closed }
+		end, read_content_chunk = function(callback)
+			return archive_process.call("content", {}, create_result_converter(callback, text_from_values, get_file_error))
+		end, close_archive = archive_process.close, is_archive_closed = archive_process.is_closed }
 	end
 
-	local function packer(filter)
+	local function create_compressor(filter)
 		--: is(filter, String)
-		--: returns(one_content.Packer)
-		local own, is_open = process(), false
-		local function call(name, given, told)
-			--: is(name, String); is(given, List(values.Value)); is(told, results.ResultCallback(String))
-			--: returns(Running)
-			if is_open then return own.call(name, given, made(told, text, none)) end
-			local steps = results.create_operation_sequence()
-			steps.set_current_operation(own.call("write", { filter }, function(result)
-				if result.discriminator ~= "done" then return told(result) end
+		--: returns(single_file_compression.Compressor)
+		local archive_process, is_open = create_archive_process(), false
+		local function call(name, values, callback)
+			--: is(name, String); is(values, List(process_protocol.Value)); is(callback, results.ResultCallback(String))
+			--: returns(Operation)
+			if is_open then return archive_process.call(name, values, create_result_converter(callback, text_from_values, find_no_error)) end
+			local operation_sequence = results.create_operation_sequence()
+			operation_sequence.set_current_operation(archive_process.call("write", { filter }, function(result)
+				if result.discriminator ~= "done" then return callback(result) end
 				is_open = true
-				steps.set_current_operation(own.call(name, given, made(told, text, none)))
+				operation_sequence.set_current_operation(archive_process.call(name, values, create_result_converter(callback, text_from_values, find_no_error)))
 			end))
-			return steps.operation
+			return operation_sequence.operation
 		end
-		return { piece = function(some, told) return call("pack", { some }, told) end, finish = function(told)
+		return { compress_chunk = function(bytes, callback) return call("pack", { bytes }, callback) end, finish_compression = function(callback)
 			return call("finish", {}, function(result)
-				own.close()
-				told(result)
+				archive_process.close()
+				callback(result)
 			end)
-		end, close = own.close }
+		end, cancel_compression = archive_process.close }
 	end
 
-	local own = { read = read, packer = packer } --: is(own, Libarchive)
-	return own
+	local libarchive = { open_sequential_archive = open_archive, create_filter_compressor = create_compressor } --: is(libarchive, Libarchive)
+	return libarchive
 end

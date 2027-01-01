@@ -34,7 +34,7 @@ silent line is thin and still, and a line that the session manager made is faint
   folders gives `Icon`; that name, or the stream's own icon name, is looked for in `icons/hicolor/<size>/apps/` (the smallest of at least 64 pixels, scalable before
   smaller ones) and `pixmaps/`, as PNG or SVG. The desktop's own icon theme isn't asked. The entry's `Name` is what the program is called.
 - **Window title:** sway (`GET_TREE`) and Hyprland (`j/clients`) tell every program of the session the windows of all programs with process numbers
-  (`linux.desktops`' `windows`, parsed in `wayland.other_windows`, handed as `sys.windows`); asked again every 2 s while the view is drawn. A window of the stream's
+  (`list_desktop_windows` of `linux.desktops`, parsed in `wayland.other_windows`, handed as `sys.list_desktop_windows`); asked again every 2 s while the view is drawn. A window of the stream's
   process, else the only window with its application id. On other compositors there is no title: the foreign-toplevel protocols weren't used, as the two
   compositors the app already speaks to tell more (process numbers) over the socket it already has.
 - **A program that takes or gives sound in several places** (a voice chat's microphone input and its stream's sound) is one box with the program's icon and name, and a

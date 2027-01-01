@@ -60,7 +60,7 @@ local function middle(box) return box.x + box.width / 2, box.y + box.height / 2 
 -- A server that counts what is asked of it, on this computer.
 local function counting(world)
 	local asked = {}
-	local listener = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
+	local listener = assert(require("linux.listeners").create_listen_function(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
 		asked[#asked + 1] = "a connection"
 		connection:watch(function()
 			local bytes = connection:read(4096)
@@ -348,8 +348,8 @@ end
 -- Without any network, whatever the engine does.
 function CHECKS.works_in_a_wall(world, _, eq, impl)
 	local wall = support.program("BWRAP", "bwrap")
-	local shut = require("linux.commands")({ c = support.libc, memory = support.memory, socket = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
-		shut_in = { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
+	local shut = require("linux.commands").create_command_runner({ c = support.libc, memory = support.memory, socket_event_loop = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
+		sandbox = { bubblewrap_path = wall, always_readable_paths = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
 	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.create_path_capability(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
 	local own = show(world, engine, "<!doctype html><body style='background:#00f'><a href=x>link</a>")
 	eq(color(own, 300, 200), "0000ff")
@@ -372,16 +372,16 @@ for name, impl in pairs(IMPLS) do
 					world.open_runs[#world.open_runs + 1] = own
 					return own, why, refusal
 				end }
-				function world.last_pid() return last.pid end
+				function world.last_pid() return last.process_id end
 				run(world, impl.make(world, watched, world.commands.create_path_capability(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
 			end, where)
 			-- Its folder can only be removed once it writes there no more.
 			for _, own in ipairs(world.open_runs or {}) do
 				own:stop()
-				world.run(function() return own.is_over end)
+				world.run(function() return own.is_finished end)
 			end
 			-- Its other processes were told to end with it, but nobody hears when they have. A signal 0 only asks whether there are any.
-			for _, own in ipairs(world.open_runs or {}) do world.run(function() return not support.libc.kill(-own.pid, 0) end) end
+			for _, own in ipairs(world.open_runs or {}) do world.run(function() return not support.libc.kill(-own.process_id, 0) end) end
 			local closed, why = xpcall(world.close, where)
 			if not ok then error(trouble, 0) end
 			if not closed then error(why, 0) end
@@ -395,7 +395,7 @@ function M.lets_nothing_out_of_a_frame()
 	local json_pipe, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
 	local source, links = framed.create_source((html.parse_page((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
-	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
+	local ours = assert(require("linux.listeners").create_listen_function(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
 		connection:watch(function()
 			local path = (connection:read(4096) or ""):match("^GET (%S+)")
 			if not path then return connection:close() end
@@ -444,7 +444,7 @@ function M.lets_nothing_out_of_a_frame()
 		wait(world, 500)
 		eq(table.concat(hostile_server.asked, "\n"), "")
 		browser.stop()
-		world.run(function() return is_over and not support.libc.kill(-run.pid, 0) end)
+		world.run(function() return is_over and not support.libc.kill(-run.process_id, 0) end)
 	end, function(e) return type(e) == "table" and e or support.traceback(e) end)
 	ours:close()
 	hostile_server.listener:close()

@@ -6,7 +6,7 @@ local eq, c, memory = support.eq, support.libc, support.memory
 
 local log = {}
 local sockets, _, pair = support.connections(function(text) log[#log + 1] = text end)
-local listen = listeners(c, memory, sockets, function(text) log[#log + 1] = text end)
+local listen = listeners.create_listen_function(c, memory, sockets, function(text) log[#log + 1] = text end)
 -- To wait with. Without its other end it would be closed.
 local idle, other_end = pair()
 
@@ -14,7 +14,7 @@ local function wait_for(is_done)
 	local give_up = support.now_ms() + 30000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 end
 
@@ -29,7 +29,7 @@ local function connect(port, family)
 	family = family or c.AF_INET
 	local fd = assert(c.socket(family, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0))
 	local ok, reason = c.connect(fd, bytes(family, port, family == c.AF_INET and FOUR or SIX))
-	if ok then return sockets.socket(fd) end
+	if ok then return sockets.socket_from_descriptor(fd) end
 	c.close(fd)
 	return nil, reason
 end
@@ -66,18 +66,18 @@ local T = {}
 T.waiting_without_a_window = function()
 	local now_ms = support.now_ms
 	-- What the tests before this one left.
-	while sockets.wait(0) do end
+	while sockets.wait_for_events(0) do end
 	local begun = now_ms()
-	eq(sockets.wait(30), false)
+	eq(sockets.wait_for_events(30), false)
 	assert(now_ms() - begun >= 29)
 	-- A time, without any limit.
 	local rung = 0
 	local function ring() rung = rung + 1 end
 	begun = now_ms()
 	sockets.schedule(ring, begun + 20)
-	eq(sockets.wait(-1), true) eq(rung, 1)
+	eq(sockets.wait_for_events(-1), true) eq(rung, 1)
 	assert(now_ms() - begun >= 20)
-	eq(sockets.wait(0), false)
+	eq(sockets.wait_for_events(0), false)
 	-- A server.
 	local listener = assert(listen(0, function(one)
 		one:watch(function()
@@ -88,16 +88,16 @@ T.waiting_without_a_window = function()
 	local client = assert(connect(listener.port))
 	client:send("hello")
 	local told
-	sockets.watch(client.fd, function() told = c.read(client.fd, memory.Bytes(5)) end)
-	while not told do eq(sockets.wait(30000), true) end
+	sockets.watch_descriptor(client.fd, function() told = c.read(client.fd, memory.Bytes(5)) end)
+	while not told do eq(sockets.wait_for_events(30000), true) end
 	eq(told, 5)
 	client:close()
-	eq(sockets.wait(30000), true)
+	eq(sockets.wait_for_events(30000), true)
 	listener:close()
 	-- One in a handler would wait for what can't run.
 	local ok, why
-	sockets.schedule(function() ok, why = pcall(sockets.wait, -1) end, 0)
-	eq(sockets.wait(-1), true) eq(ok, false)
+	sockets.schedule(function() ok, why = pcall(sockets.wait_for_events, -1) end, 0)
+	eq(sockets.wait_for_events(-1), true) eq(ok, false)
 	assert(tostring(why):find("a handler can't wait", 1, true), why)
 end
 
@@ -113,7 +113,7 @@ T.small_writes_go_at_once = function()
 		one:write("a")
 		one:write("b")
 		local got = ""
-		while #got < 2 do got = got .. assert(client:recv(10, 30000)).data end
+		while #got < 2 do got = got .. assert(client:receive(10, 30000)).data end
 		times[i] = support.now_ms() - begun
 		client:send("c")
 		wait_for(function() return one:read(10) == "c" end)
@@ -147,14 +147,14 @@ T.both_ways = function()
 		one:watch(function() heard = heard .. one:read(3) end)
 		wait_for(function() return heard == "hello" end)
 		eq(one:write("good\0day"), 8)
-		eq(client:recv(100, 5000).data, "good\0day")
+		eq(client:receive(100, 5000).data, "good\0day")
 		-- Those that are there stay.
 		listener:close()
 		eq(one:write("x"), 1)
-		eq(client:recv(100, 5000).data, "x")
+		eq(client:receive(100, 5000).data, "x")
 		one:close()
 		one:close()
-		eq(select(2, client:recv(100, 5000)), "closed")
+		eq(select(2, client:receive(100, 5000)), "closed")
 		eq(one:read(1), nil)
 		eq(one:write("x"), nil)
 		client:close()
@@ -176,7 +176,7 @@ T.writing_does_not_wait = function()
 	end, "write")
 	local parts = {}
 	while true do
-		local got = client:recv(2 ^ 18, 5000)
+		local got = client:receive(2 ^ 18, 5000)
 		if not got then break end
 		parts[#parts + 1] = got.data
 	end
@@ -201,7 +201,7 @@ T.the_end_and_errors = function()
 	-- Closed with something unread, which is an error for the other side, and no signal.
 	one, client = connected()
 	one:write("unread")
-	assert(client:recv(1, 5000))
+	assert(client:receive(1, 5000))
 	client:close()
 	wait_for(function()
 		local n, trouble = one:write("x")
@@ -248,8 +248,8 @@ T.a_handler_that_fails_ends_only_its_connection = function()
 	end))
 	local first, second = assert(connect(listener.port)), assert(connect(listener.port))
 	wait_for(function() return count == 2 end)
-	eq(select(2, first:recv(10, 5000)), "closed")
-	eq(second:recv(10, 5000).data, "yes")
+	eq(select(2, first:receive(10, 5000)), "closed")
+	eq(second:receive(10, 5000).data, "yes")
 	eq(#log, before + 1)
 	eq(log[#log], "not this one")
 	first:close()
@@ -280,7 +280,7 @@ T.without_descriptors_it_tries_again_later = function()
 	end
 	local got
 	local before = #log
-	local listener = assert(listeners(short, memory, sockets, function(text) log[#log + 1] = text end)(0, function(one) got = one end))
+	local listener = assert(listeners.create_listen_function(short, memory, sockets, function(text) log[#log + 1] = text end)(0, function(one) got = one end))
 	local client = assert(connect(listener.port))
 	local start = support.now_ms()
 	wait_for(function() return got end)

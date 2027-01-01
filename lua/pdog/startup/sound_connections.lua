@@ -63,7 +63,7 @@ local function identity_in(value)
 end
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
-	--: is(saving, savings.Saving); is(path, String); is(log, Function({ String }, {}))
+	--: is(saving, savings.SaveQueue); is(path, String); is(log, Function({ String }, {}))
 	--: returns(Function({}, { List(Remembered) }), Function({ List(Remembered) }, {}))
 	return function()
 		local all = {} --: is(all, List(Remembered))
@@ -89,7 +89,7 @@ local function kept(saving, path, log)
 end
 
 --: Sounds = { listing = Function({}, { sound_rows.Listing }) }
---: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.Saving, state = String, log = Function({ String }, {}) }
+--: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.SaveQueue, state = String, log = Function({ String }, {}) }
 
 local function create_sound_connection_roots(o)
 	--: is(o, Options)
@@ -138,7 +138,7 @@ function M.get_viewer_options(sys)
 		for one in others:gmatch("[^:]+") do if one:sub(1, 1) == "/" then folders[#folders + 1] = (one:gsub("(.)/+$", "%1")) end end
 		local found = icon_files.new({ data_folders = folders, list = function(path)
 			local names = {}
-			for i, one in ipairs(sys.files.list(path) or {}) do names[i] = one.name end
+			for i, one in ipairs(sys.files.list_directory(path) or {}) do names[i] = one.name end
 			return names
 		end, read_file = function(path) return (sys.files.read_file(path)) end, find_file_type = function(path) return sys.files.find_file_type(path) end })
 		icons = found

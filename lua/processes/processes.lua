@@ -1,6 +1,6 @@
 -- processes(options) -> the processes.running_program.RunningPrograms of this computer's kernel, and one(pid, began) -> the RunningProgram of the process with this number that began then
 -- (starttime of /proc/PID/stat); nil: it has ended. options:
---   tools; machine: linux.proc_and_sys; read_file(path) -> text or nil, for /proc alone; watch: linux.watcher's process; signal(pid, which) -> whether it was sent, and why not
+--   tools; machine: linux.proc_and_sys; read_file(path) -> text or nil, for /proc alone; watch: linux.watcher's watch_process; signal(pid, which) -> whether it was sent, and why not
 --   user_id, below: only those of this user, and only what this process has started, nil for any. Whoever has the RunningPrograms gets no others
 --
 -- A process is paused together with all that it has started. What it started and let go of (a daemon) belongs to nobody any more, and is on its own in the
@@ -9,11 +9,11 @@
 --
 -- A number is used again for another process at some time. So each is known by when it began, too, and that is looked at right before a signal. Between
 -- the two are microseconds in which it could end and all other numbers be used up: libc has no way yet to send a signal to a descriptor of a process.
-local machines = require("linux.proc_and_sys")
+local proc_and_sys = require("linux.proc_and_sys")
 local results = require("results")
 local running = require("processes.running_program")
 
---: Machine = { processes = Function({}, { List(Number) }), process = Function({ Number }, { Optional(machines.Process), Optional(String) }) }
+--: Machine = { processes = Function({}, { List(Number) }), process = Function({ Number }, { Optional(proc_and_sys.Process), Optional(String) }) }
 --: Signal = OneOf("stop", "continue", "terminate", "kill")
 --: Options = { event_loop = results.EventLoop, machine = Machine, read_file = Function({ String }, { Optional(String) }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:     signal = Function({ Number, Signal }, { Boolean, Optional(String) }), user_id = Optional(Number), ancestor_pid = Optional(Number) }
@@ -32,13 +32,13 @@ return function(options)
 	-- One that is dead but not yet asked about by who started it doesn't run any more.
 	local function look(known)
 		--: is(known, Known)
-		--: returns(Optional(machines.Process))
+		--: returns(Optional(proc_and_sys.Process))
 		local own = machine.process(known.pid)
 		if not own or own.fields.starttime ~= known.began or own.state == "Z" or own.state == "X" then return nil end
 		return own
 	end
 	local function is_stopped(own)
-		--: is(own, machines.Process)
+		--: is(own, proc_and_sys.Process)
 		--: returns(Boolean)
 		return own.state == "T" or own.state == "t"
 	end
@@ -166,7 +166,7 @@ return function(options)
 	local began_at = tonumber((options.read_file("/proc/stat") or ""):match("\nbtime (%d+)") or "")
 	local function program_of(known, own)
 		--: is(known, Known)
-		--: is(own, machines.Process)
+		--: is(own, proc_and_sys.Process)
 		--: returns(running.RunningProgram)
 		local name = own.command
 		-- The kernel keeps 15 bytes of it.
@@ -255,7 +255,7 @@ return function(options)
 		--: is(told, results.ResultCallback(List(running.RunningProgram)))
 		local numbers, at, is_over = machine.processes(), 1, false
 		local seen, children = {}, {}
-		--: is(seen, Map(Number, machines.Process)); is(children, Map(Number, List(Number)))
+		--: is(seen, Map(Number, proc_and_sys.Process)); is(children, Map(Number, List(Number)))
 		local wanted, below = options.user_id, options.ancestor_pid
 		local function finish()
 			local all, chosen = {}, {}

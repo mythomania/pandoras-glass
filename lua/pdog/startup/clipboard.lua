@@ -25,7 +25,7 @@ return function(o)
 	local stores_at = state .. "/stores"
 	local function open_store()
 		--: returns(Optional(stores.StoreManager), Optional(String))
-		if not sys.files.make_private(stores_at) then return nil, "can't create " .. stores_at end
+		if not sys.files.create_private_directories(stores_at) then return nil, "can't create " .. stores_at end
 		return sys.open_object_store(stores_at .. "/pdog")
 	end
 	local keeper, why_no_store = open_store()

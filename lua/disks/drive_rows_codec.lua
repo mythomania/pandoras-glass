@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "cb9a9d5f"
+local TYPES_HASH = "5f55a3bb"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, drive_rows.Row))
@@ -91,18 +91,18 @@ function M.Row(endpoint)
 	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Changes(endpoint)
+function M.ListChanges(endpoint)
 	--: is(endpoint, codec.Endpoint)
-	--: returns(codec.JsonCodec(drive_rows.Changes))
+	--: returns(codec.JsonCodec(drive_rows.ListChanges))
 	local function write(value, path)
-		--: is(value, drive_rows.Changes)
+		--: is(value, drive_rows.ListChanges)
 		--: is(path, String)
 		--: returns(String)
 		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("removed_keys", codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(drive_rows.Changes)
+		--: returns(drive_rows.ListChanges)
 		local fields = json_validation.expect_fields(value)
 		return { changed_rows = codec.list(M.Row(endpoint), endpoint).read(fields.changed_rows), removed_keys = codec.list(codec.text, endpoint).read(fields.removed_keys) }
 	end
@@ -134,7 +134,7 @@ function M.Listing(endpoint)
 		end }
 		local subscribe_to_changes_function = value.subscribe_to_changes
 		if subscribe_to_changes_function then
-			remote_methods["subscribe_to_changes"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_changes_function, M.Changes(endpoint), result_path, callback) end }
+			remote_methods["subscribe_to_changes"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_changes_function, M.ListChanges(endpoint), result_path, callback) end }
 		end
 		local registered_object = endpoint.register_object(path, "disks.drive_rows.Listing", codec.join_fields({  }), remote_methods)
 		Listing_by_registered_object.set(registered_object, value)
@@ -153,7 +153,7 @@ function M.Listing(endpoint)
 		local remote_object = {
 			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Row(endpoint), endpoint), callback) end,
 			find_row_by_key = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_row_by_key", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
-			subscribe_to_changes = method_names["subscribe_to_changes"] and endpoint.subscribe_to_events and function(listener) return codec.subscribe_to_remote_events(endpoint, address, "subscribe_to_changes", M.Changes(endpoint), listener) end or nil,
+			subscribe_to_changes = method_names["subscribe_to_changes"] and endpoint.subscribe_to_events and function(listener) return codec.subscribe_to_remote_events(endpoint, address, "subscribe_to_changes", M.ListChanges(endpoint), listener) end or nil,
 		} --: is(remote_object, drive_rows.Listing)
 		Listing_addresses.set(remote_object, address)
 		return remote_object

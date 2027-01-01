@@ -38,10 +38,10 @@ local HOST = "github.com"
 local BLOCK = 512
 
 --: Library = { path = Function({}, { Optional(String) }), address = addresses.Url, bytes = Number, host = String, licenses = String, build = Build, folder = String }
---: Options = { files = on_disk.Files, platform = String, folder = Optional(String) }
+--: Options = { files = on_disk.FileSystem, platform = String, folder = Optional(String) }
 --: PdfiumDownloadDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
 --: extends(PdfiumDownloadDependencies, results.EventLoop)
---: Fetching = { visitor = visiting.UrlFetcher, saving = savings.Saving, dependencies = PdfiumDownloadDependencies, library = Library }
+--: Fetching = { visitor = visiting.UrlFetcher, saving = savings.SaveQueue, dependencies = PdfiumDownloadDependencies, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }
 
 function M.find_library(o)
@@ -148,7 +148,7 @@ function M.fetch(o, told)
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
 			end)
-			unpacked.slowly(o.dependencies, steps, content, function(piece)
+			unpacked.process_in_steps(o.dependencies, steps, content, function(piece)
 				local ok, why = decoder:push(piece, take)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
@@ -157,7 +157,7 @@ function M.fetch(o, told)
 				save()
 			end)
 		end
-		unpacked.slowly(o.dependencies, steps, content, function(piece)
+		unpacked.process_in_steps(o.dependencies, steps, content, function(piece)
 			sum.add_bytes(piece)
 			return nil
 		end, function()

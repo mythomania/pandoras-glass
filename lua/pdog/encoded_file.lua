@@ -29,7 +29,7 @@ function M.new(o)
 	local function watched(real)
 		--: is(real, files.File)
 		--: returns(files.File)
-		local out = { is_same_as = real.is_same_as, size_bytes = real.size_bytes, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacks_before_bytes = real.unpacks_before_bytes,
+		local out = { is_same_as = real.is_same_as, size_bytes = real.size_bytes, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacked_bytes_before_start = real.unpacked_bytes_before_start,
 			data_losses_on_change = real.data_losses_on_change, replace = real.replace, read = real.read, read_part = function(range, told)
 				return real.read_part(range, function(part)
 					local some = part.discriminator == "done" and part.value or ""
@@ -49,9 +49,9 @@ function M.new(o)
 		--: is(real, files.File); is(content, String)
 		--: returns(files.File)
 		local put = real.replace
-		local out = { is_same_as = real.is_same_as, size_bytes = #content, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacks_before_bytes = nil,
+		local out = { is_same_as = real.is_same_as, size_bytes = #content, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacked_bytes_before_start = nil,
 			data_losses_on_change = real.data_losses_on_change, read = function(told) return results.deliver_later(o.tools, told, results.success(content)) end, read_part = function(range, told)
-				return results.deliver_later(o.tools, told, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
+				return results.deliver_later(o.tools, told, results.success(content:sub(range.from_byte + 1, range.from_byte + range.byte_count)))
 			end, replace = put and function(new, told)
 				local bytes, form, why = encoding.packed(new)
 				if not bytes then

@@ -62,9 +62,9 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: WaylandWindowSystem = {
 --:   app_id = String, connection = Connection, hyprland = Optional(hyprland_ipc.HyprlandClient),
 --:   desktop_adapter = Optional(window_positions.DesktopAdapter), can_attach_popups = Function({}, { Boolean }),
---:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.M, memory = memory.Memory,
+--:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.DescriptorFunctions, memory = memory.Memory,
 --:   now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = glyph_images.GlyphImages,
---:   card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
+--:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
 --:   load_cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }),
 --:   create_input_method = Function({ input_method_clients.InputMethodCallbacks }, { input_method_clients.InputMethodClient }),
 --: }
@@ -177,7 +177,7 @@ local function create_window(system, options, window_role)
 	local function create_shared_memory(size)
 		--: is(size, Number)
 		--: returns(Optional(descriptors.SharedMemory), Optional(String))
-		return system.descriptors.shared_memory(system.app_id, size)
+		return system.descriptors.create_shared_memory(system.app_id, size)
 	end
 	local fractional_scale_global, viewporter_global = connection:find_global("wp_fractional_scale_manager_v1"),
 		connection:find_global("wp_viewporter")
@@ -190,7 +190,7 @@ local function create_window(system, options, window_role)
 	local surface_context = { connection = connection, compositor_id = compositor_id, compositor_version = compositor_version, shm_id = shm_id,
 		fractional_scale_manager_id = fractional_scale_manager_id, viewporter_id = viewporter_id, outputs = outputs, memory = system.memory,
 		create_shared_memory = create_shared_memory, glyph_images = system.glyph_images, card = system.card,
-		dmabuf = system.card and create_dmabuf(connection, system.descriptors.read_and_close, system.descriptors.close) }
+		dmabuf = system.card and create_dmabuf(connection, system.descriptors.read_file_and_close, system.descriptors.close) }
 	--: is(surface_context, create_surface.SurfaceContext)
 	local surface = create_surface(surface_context, options.width, options.height, 1, options.is_undecorated_and_transparent or false)
 	surface.frame_renderer:enable_deferred_rendering()
@@ -1656,7 +1656,7 @@ function Window:load_keymap(format, descriptor, size)
 	--: returns()
 	self.held_key = nil
 	if not descriptor then return end
-	local text = self.system.descriptors.read_and_close(descriptor, size)
+	local text = self.system.descriptors.read_file_and_close(descriptor, size)
 	-- Format 0 means that there is no keymap, possibly only for now.
 	if format ~= 1 then return end
 	if not text then return self.system.log("cannot read the compositor's keymap: its file is too short") end

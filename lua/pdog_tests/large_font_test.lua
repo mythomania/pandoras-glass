@@ -15,7 +15,7 @@ local function file_of(bytes)
 	return {
 		size = function() return #bytes end,
 		close = function() end,
-		bytes = function(_, from, count)
+		read_at = function(_, from, count)
 			local first = math.min(from, #bytes)
 			return view:subarray(first, math.min(count, #bytes - first))
 		end,
@@ -221,7 +221,7 @@ function T.the_file_may_change_while_it_is_open()
 	local bytes = assert(support.read(support.BUNDLED))
 	local file = file_of(bytes)
 	local content = file
-	local changing = { size = file.size, close = file.close, bytes = function(_, from, count) return content:bytes(from, count) end }
+	local changing = { size = file.size, close = file.close, read_at = function(_, from, count) return content:read_at(from, count) end }
 	local font
 	local function open()
 		content = file

@@ -2,7 +2,7 @@
 -- date, any number of runs and checkouts can use it at once, and it can be deleted at any time.
 --
 -- cache(version, program, sha256, buffer, files, library, place) -> store. If the database can't be opened, it keeps nothing. version: a text that stands
---   for the program and what runs it. program: what it is called, the same for all its versions. buffer: LuaJIT's string.buffer. files: files.on_disk.
+--   for the program and what runs it. program: what it is called, the same for all its versions. buffer: LuaJIT's string.buffer. files: files.get_file_system.
 --   library: c.sqlite. place: { directory }: where it is, which ends in "/"
 --   store.key(text...) -> a hash of these texts and the version, in hexadecimal digits. Texts that differ in where one ends and the next begins have another
 --   store.entry_key(name, text...) -> the key for what follows from these texts and the version, as bytes. name: what it is a result for, such as a path:
@@ -158,7 +158,7 @@ return function(version, program, sha256, buffer, files, library, place)
 		return list
 	end
 
-	files.make_private((place.directory:gsub("/$", "")))
+	files.create_private_directories((place.directory:gsub("/$", "")))
 	local path = place.directory .. NAME
 	local database, statements = nil, {}
 	-- After a failure nothing is asked anymore. Deletes the database, unless the failure is one that a whole one can have: damage shows in many ways, and
@@ -174,8 +174,8 @@ return function(version, program, sha256, buffer, files, library, place)
 				return false
 			end
 		end
-		files.remove(path)
-		files.remove(path .. "-journal")
+		files.remove_file_or_link(path)
+		files.remove_file_or_link(path .. "-journal")
 		return true
 	end
 	-- Returns whether there was a damaged one, which is deleted now.

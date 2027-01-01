@@ -1,266 +1,263 @@
--- New archives of files and folders, written once from the first byte to the last, so that nothing has to hold all of one (docs/archives.md, "Compress…").
---
---   packing({ tools, libarchive }) -> Packing. tools: { now_ms, wake, now_unix_seconds(), memory: bind.memory }. libarchive: files.libarchive's, or nil where the system has none
---     formats(): what can be written here, in the order in which it's offered. What needs libarchive is only in it once the library has packed something, which is tried when this
---       is first asked, so the first answer is without it. id: such as "tar.gz"; ending: of the archive's name, with the dot; label: what people call it
---     writer(id) -> a Writer, or nil for a format that isn't in `formats`
---     write(writer, items, total_bytes, take, told) -> a Running with progress in bytes of content: everything in `items`, folders with all that is in them, then the end of the
---       archive. take(bytes, told): appends them to the archive. told: what couldn't be in it. After any result the writer is used up. Links are stored as links
---   Writer: each tells the bytes that follow in the archive, which can be "". One call at a time.
---     add(head, told): the next item. A file is followed by its content in calls of piece(text, told), as many bytes as the head says, and then end_file(told)
---     finish(told): what ends the archive. close(): abandons it
---
--- ZIP is as files.formats.zip writes it: "deflate", sizes behind the content, ZIP64 where it's needed. tar is POSIX ustar with pax headers (files.formats.tar_heads),
--- inside gzip of our own or what libarchive packs.
+-- Writes new archives of files and folders in one pass, without holding a whole archive in memory (docs/archives.md).
 local create_deflate = require("deflate")
 local files = require("files.file")
 local folders = require("folders.folder")
 local gzip_packer = require("files.formats.gzip_packer")
-local heads = require("files.formats.tar_heads")
+local tar_headers = require("files.formats.tar_headers")
 local create_inflate = require("inflate")
 local libarchives = require("files.libarchive")
 local memories = require("bind.memory")
-local one_content = require("files.single_file_compression")
-local parts = require("files.formats.zip_parts")
+local single_file_compression = require("files.single_file_compression")
+local zip_parts = require("files.formats.zip_parts")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
---: local Running = results.Operation
+--: local Operation = results.Operation
 --: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
 --: extends(ArchiveWriterDependencies, results.EventLoop)
---: extends(ArchiveWriterDependencies, gzip_packer.Tools)
---: Options = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }
---: Format = { id = String, archive_extension = String, label = String }
--- size_bytes: of a file. leads_to: of a link. seconds: when it was last changed, or nil for now.
---: Head = { discriminator = OneOf("file", "folder", "link"), path = String, seconds = Optional(Number), size_bytes = Optional(Number), is_program = Optional(Boolean), leads_to = Optional(String) }
---: Writer = { add = Function({ Head, results.ResultCallback(String) }, { Running }), piece = Function({ String, results.ResultCallback(String) }, { Running }), end_file = Function({ results.ResultCallback(String) }, { Running }), finish = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
--- What a format makes of the items, before anything packs all of it. Each returns the bytes, or nil and why not.
---: Raw = { add = Function({ Head }, { Optional(String), Optional(String) }), piece = Function({ String }, { String }), end_file = Function({}, { String }), finish = Function({}, { String }) }
---: Item = { path = String, entry = folders.Entry }
---: Packing = { formats = Function({}, { List(Format) }), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.ResultCallback(results.NoValue) }, { Running }), results.ResultCallback(List(results.DataLoss)) }, { Running }) }
+--: extends(ArchiveWriterDependencies, gzip_packer.GzipCompressorDependencies)
+--: ArchiveWriterOptions = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }
+-- archive_extension: With the dot.
+--: ArchiveFormat = { format_id = String, archive_extension = String, format_label = String }
+-- changed_at_unix_seconds: nil for now.
+-- size_bytes: Required for a file in a tar archive.
+--: PackedItemHeader = { discriminator = OneOf("file", "folder", "link"), path = String, changed_at_unix_seconds = Optional(Number), size_bytes = Optional(Number), is_program = Optional(Boolean), link_target = Optional(String) }
+-- Each function returns the bytes to append to the archive, which can be "". Only one call at a time.
+-- start_item(header, callback): The content of a file follows in calls of write_content_chunk(), and then finish_file_item().
+-- cancel_archive(): Releases what the writer uses.
+--: ArchiveWriter = { start_item = Function({ PackedItemHeader, results.ResultCallback(String) }, { Operation }), write_content_chunk = Function({ String, results.ResultCallback(String) }, { Operation }), finish_file_item = Function({ results.ResultCallback(String) }, { Operation }), finish_archive = Function({ results.ResultCallback(String) }, { Operation }), cancel_archive = Function({}, {}) }
+-- Encodes the archive before it is compressed as a whole.
+-- encode_item_start(header): Returns nil and an error message if the format cannot store the item.
+--: ArchiveEncoder = { encode_item_start = Function({ PackedItemHeader }, { Optional(String), Optional(String) }), encode_file_chunk = Function({ String }, { String }), encode_file_end = Function({}, { String }), encode_archive_end = Function({}, { String }) }
+--: PackedItem = { path = String, entry = folders.Entry }
+-- list_writable_formats(): Formats that need libarchive are missing until a trial has shown that it works. The first call starts the trial.
+-- create_archive_writer(format_id): Returns nil for a format that is not in this list.
+-- pack_items(archive_writer, items, total_byte_count, write_chunk, callback): Packs folders with everything in them, and links as links.
+--   Returns what could not be stored. The writer cannot be used again.
+--: ArchivePacker = { list_writable_formats = Function({}, { List(ArchiveFormat) }), create_archive_writer = Function({ String }, { Optional(ArchiveWriter) }), pack_items = Function({ ArchiveWriter, List(PackedItem), Optional(Number), Function({ String, results.ResultCallback(results.NoValue) }, { Operation }), results.ResultCallback(List(results.DataLoss)) }, { Operation }) }
 
-return function(o)
-	--: is(o, Options)
-	local tools, libarchive = o.dependencies, o.libarchive
-	local deflate, crc32 = create_deflate(tools.memory), create_inflate(tools.memory).crc32
+return function(options)
+	--: is(options, ArchiveWriterOptions)
+	--: returns(ArchivePacker)
+	local event_loop, libarchive = options.dependencies, options.libarchive
+	local deflate, crc32 = create_deflate(event_loop.memory), create_inflate(event_loop.memory).crc32
 
-	local function tar()
-		--: returns(Raw)
-		local size = 0
-		local out = { add = function(head)
-			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
-			if head.discriminator == "folder" then return heads.write_head(heads.new_header(heads.FOLDER, 493, 0, seconds), {}, head.path .. "/", nil), nil end
-			if head.discriminator == "link" then return heads.write_head(heads.new_header(heads.LINK, 511, 0, seconds), {}, head.path, head.leads_to or ""), nil end
-			local bytes = head.size_bytes
-			if not bytes then return nil, "the size of “" .. head.path .. "” isn't known" end
-			size = bytes
-			local records = {} --: is(records, Map(String, String))
-			if bytes > heads.LARGEST then records.size = ("%.0f"):format(bytes) end
-			return heads.write_head(heads.new_header(heads.FILE, head.is_program and 493 or 420, bytes, seconds), records, head.path, nil), nil
-		end, piece = function(text) return text end, end_file = function() return heads.padding(size) end,
-			-- Two empty blocks end it.
-			finish = function() return ("\0"):rep(2 * heads.BLOCK) end } --: is(out, Raw)
-		return out
+	local function create_tar_encoder()
+		--: returns(ArchiveEncoder)
+		local content_byte_count = 0
+		local encoder = { encode_item_start = function(header)
+			local changed_at_unix_seconds = math.floor(header.changed_at_unix_seconds or event_loop.now_unix_seconds())
+			if header.discriminator == "folder" then return tar_headers.encode_header(tar_headers.create_header(tar_headers.FOLDER_TYPE, 493, 0, changed_at_unix_seconds), {}, header.path .. "/", nil), nil end
+			if header.discriminator == "link" then return tar_headers.encode_header(tar_headers.create_header(tar_headers.LINK_TYPE, 511, 0, changed_at_unix_seconds), {}, header.path, header.link_target or ""), nil end
+			local size_bytes = header.size_bytes
+			if not size_bytes then return nil, "the size of “" .. header.path .. "” isn't known" end
+			content_byte_count = size_bytes
+			local pax_records = {} --: is(pax_records, Map(String, String))
+			if size_bytes > tar_headers.MAX_USTAR_SIZE then pax_records.size = ("%.0f"):format(size_bytes) end
+			return tar_headers.encode_header(tar_headers.create_header(tar_headers.FILE_TYPE, header.is_program and 493 or 420, size_bytes, changed_at_unix_seconds), pax_records, header.path, nil), nil
+		end, encode_file_chunk = function(chunk) return chunk end, encode_file_end = function() return tar_headers.create_padding(content_byte_count) end,
+			encode_archive_end = function() return ("\0"):rep(2 * tar_headers.BLOCK_BYTES) end } --: is(encoder, ArchiveEncoder)
+		return encoder
 	end
 
-	local function zip()
-		--: returns(Raw)
-		-- at: how many bytes of the archive there are; all of them come from here.
-		local at, count, listed = 0, 0, {} --: is(listed, List(String))
-		local entry, from, is_long = nil, 0, false --: is(entry, Optional(parts.Entry))
-		local two, four, eight = parts.two, parts.four, parts.eight
-		local function put(text)
-			--: is(text, String)
+	local function create_zip_encoder()
+		--: returns(ArchiveEncoder)
+		local archive_byte_count, entry_count, central_directory_headers = 0, 0, {} --: is(central_directory_headers, List(String))
+		local entry, local_header_offset, is_zip64 = nil, 0, false --: is(entry, Optional(zip_parts.ZipEntry))
+		local uint16_bytes_from_number, uint32_bytes_from_number, uint64_bytes_from_number = zip_parts.uint16_bytes_from_number, zip_parts.uint32_bytes_from_number, zip_parts.uint64_bytes_from_number
+		local function add_bytes(bytes)
+			--: is(bytes, String)
 			--: returns(String)
-			at = at + #text
-			return text
+			archive_byte_count = archive_byte_count + #bytes
+			return bytes
 		end
-		local out = { add = function(head)
-			local is_folder = head.discriminator == "folder"
-			local path = is_folder and head.path .. "/" or head.path
-			if #path > parts.ALL_ONES_16 then return nil, "the name “" .. head.path .. "” is too long for a ZIP archive" end
-			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
-			local when, extra = parts.written_time(seconds), "UT" .. two(5) .. "\1" .. four(seconds % 2 ^ 32)
-			local mode = is_folder and parts.FOLDER + 493 or head.discriminator == "link" and parts.LINK + 511 or parts.FILE + (head.is_program and 493 or 420)
-			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
-			local outer = mode * 65536 + (is_folder and 16 or 0)
-			local flags = parts.utf8_flag(path)
-			from = at
-			if head.discriminator ~= "file" then
-				-- As it is: a folder has nothing, and a link has where it leads.
-				local content = head.discriminator == "link" and head.leads_to or ""
-				local stored = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = parts.PLAIN, flags = flags, method = parts.STORED, last_mod_time_and_date = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(stored, parts.Entry)
-				count = count + 1
-				listed[#listed + 1] = parts.encode_central_directory_header(stored, path, from)
-				return put(parts.ENTRY .. two(parts.PLAIN) .. two(flags) .. two(parts.STORED) .. when .. four(stored.crc) .. four(#content) .. four(#content) .. two(#path) .. two(#extra) .. path .. extra .. content), nil
+		local encoder = { encode_item_start = function(header)
+			local is_folder = header.discriminator == "folder"
+			local path = is_folder and header.path .. "/" or header.path
+			if #path > zip_parts.MAX_UINT16 then return nil, "the name “" .. header.path .. "” is too long for a ZIP archive" end
+			local changed_at_unix_seconds = math.floor(header.changed_at_unix_seconds or event_loop.now_unix_seconds())
+			local dos_time, extra_field = zip_parts.dos_time_from_unix_seconds(changed_at_unix_seconds), "UT" .. uint16_bytes_from_number(5) .. "\1" .. uint32_bytes_from_number(changed_at_unix_seconds % 2 ^ 32)
+			local unix_mode = is_folder and zip_parts.S_IFDIR + 493 or header.discriminator == "link" and zip_parts.S_IFLNK + 511 or zip_parts.S_IFREG + (header.is_program and 493 or 420)
+			-- APPNOTE.TXT, 4.4.15: The lower 16 bits are MS-DOS attributes, where 16 is a folder.
+			local external_file_attributes = unix_mode * 65536 + (is_folder and 16 or 0)
+			local general_purpose_flags = zip_parts.utf8_flag_from_path(path)
+			local_header_offset = archive_byte_count
+			if header.discriminator ~= "file" then
+				-- The content of a link is its target.
+				local content = header.discriminator == "link" and header.link_target or ""
+				local stored_entry = { path = path, version_made_by = zip_parts.VERSION_MADE_BY_UNIX, version_needed_to_extract = zip_parts.VERSION_NEEDED, general_purpose_flags = general_purpose_flags, compression_method = zip_parts.STORED, last_mod_time_and_date = dos_time, crc = crc32(0, content) % 2 ^ 32, compressed_size = #content, uncompressed_size = #content, extra_field = extra_field, comment = "", internal_file_attributes = 0, external_file_attributes = external_file_attributes, local_header_offset = 0, next_entry_offset = 0 } --: is(stored_entry, zip_parts.ZipEntry)
+				entry_count = entry_count + 1
+				central_directory_headers[#central_directory_headers + 1] = zip_parts.encode_central_directory_header(stored_entry, path, local_header_offset)
+				return add_bytes(zip_parts.LOCAL_FILE_HEADER_SIGNATURE .. uint16_bytes_from_number(zip_parts.VERSION_NEEDED) .. uint16_bytes_from_number(general_purpose_flags) .. uint16_bytes_from_number(zip_parts.STORED) .. dos_time .. uint32_bytes_from_number(stored_entry.crc) .. uint32_bytes_from_number(#content) .. uint32_bytes_from_number(#content) .. uint16_bytes_from_number(#path) .. uint16_bytes_from_number(#extra_field) .. path .. extra_field .. content), nil
 			end
-			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
-			is_long = (head.size_bytes or parts.ALL_ONES) > parts.ROOM_64
-			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
-			local ones = is_long and four(parts.ALL_ONES) or four(0)
-			local new = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = is_long and parts.NEEDS_64 or parts.PLAIN, flags = parts.HAS_SIZES_AFTER + flags, method = parts.DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(new, parts.Entry)
-			entry = new
-			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
-		end, piece = function(text)
-			local now = assert(entry)
-			local packed = deflate.deflate_chunk(text, false)
-			now.crc, now.size, now.packed_bytes = crc32(now.crc, text) % 2 ^ 32, now.size + #text, now.packed_bytes + #packed
-			return put(packed)
-		end, end_file = function()
-			local now = assert(entry)
-			local last = deflate.deflate_chunk("", true)
-			now.packed_bytes = now.packed_bytes + #last
-			count = count + 1
-			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
-			return put(last .. parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
-		end, finish = function() return parts.encode_central_directory_end(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
-		return out
+			-- The sizes follow the content in a data descriptor (4.3.9). They have 8 bytes if the header has a ZIP64 field.
+			is_zip64 = (header.size_bytes or zip_parts.MAX_UINT32) > zip_parts.ZIP64_SIZE_THRESHOLD
+			local zip64_field = is_zip64 and "\1\0" .. uint16_bytes_from_number(16) .. ("\0"):rep(16) or ""
+			local size_placeholder = is_zip64 and uint32_bytes_from_number(zip_parts.MAX_UINT32) or uint32_bytes_from_number(0)
+			local new_entry = { path = path, version_made_by = zip_parts.VERSION_MADE_BY_UNIX, version_needed_to_extract = is_zip64 and zip_parts.VERSION_NEEDED_FOR_ZIP64 or zip_parts.VERSION_NEEDED, general_purpose_flags = zip_parts.HAS_DATA_DESCRIPTOR + general_purpose_flags, compression_method = zip_parts.DEFLATED, last_mod_time_and_date = dos_time, crc = 0, compressed_size = 0, uncompressed_size = 0, extra_field = extra_field, comment = "", internal_file_attributes = 0, external_file_attributes = external_file_attributes, local_header_offset = 0, next_entry_offset = 0 } --: is(new_entry, zip_parts.ZipEntry)
+			entry = new_entry
+			return add_bytes(zip_parts.LOCAL_FILE_HEADER_SIGNATURE .. uint16_bytes_from_number(new_entry.version_needed_to_extract) .. uint16_bytes_from_number(new_entry.general_purpose_flags) .. uint16_bytes_from_number(zip_parts.DEFLATED) .. dos_time .. uint32_bytes_from_number(0) .. size_placeholder .. size_placeholder .. uint16_bytes_from_number(#path) .. uint16_bytes_from_number(#zip64_field + #extra_field) .. path .. zip64_field .. extra_field), nil
+		end, encode_file_chunk = function(chunk)
+			local current_entry = assert(entry)
+			local compressed_chunk = deflate.deflate_chunk(chunk, false)
+			current_entry.crc, current_entry.uncompressed_size, current_entry.compressed_size = crc32(current_entry.crc, chunk) % 2 ^ 32, current_entry.uncompressed_size + #chunk, current_entry.compressed_size + #compressed_chunk
+			return add_bytes(compressed_chunk)
+		end, encode_file_end = function()
+			local current_entry = assert(entry)
+			local last_chunk = deflate.deflate_chunk("", true)
+			current_entry.compressed_size = current_entry.compressed_size + #last_chunk
+			entry_count = entry_count + 1
+			central_directory_headers[#central_directory_headers + 1] = zip_parts.encode_central_directory_header(current_entry, current_entry.path, local_header_offset)
+			return add_bytes(last_chunk .. zip_parts.DATA_DESCRIPTOR_SIGNATURE .. uint32_bytes_from_number(current_entry.crc) .. (is_zip64 and uint64_bytes_from_number(current_entry.compressed_size) .. uint64_bytes_from_number(current_entry.uncompressed_size) or uint32_bytes_from_number(current_entry.compressed_size) .. uint32_bytes_from_number(current_entry.uncompressed_size)))
+		end, encode_archive_end = function() return zip_parts.encode_central_directory_end(entry_count, table.concat(central_directory_headers), archive_byte_count, uint16_bytes_from_number(0)) end } --: is(encoder, ArchiveEncoder)
+		return encoder
 	end
 
-	-- is_slow: what the format does with content takes long enough that other tasks run in between. packer: what all of it goes through, or nil.
-	local function writer_of(raw, is_slow, packer)
-		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(one_content.Packer))
-		--: returns(Writer)
-		local function through(text, told)
-			--: is(text, Optional(String)); is(told, results.ResultCallback(String))
-			--: returns(Running)
-			if not text or not packer or text == "" then return results.deliver_later(tools, told, results.success(text or "")) end
-			return packer.piece(text, told)
+	-- is_encoding_slow: Whether other tasks have to run while content is encoded. compressor: Compresses the whole archive. nil if the
+	--   format does not need it.
+	local function create_writer_from_encoder(encoder, is_encoding_slow, compressor)
+		--: is(encoder, ArchiveEncoder); is(is_encoding_slow, Boolean); is(compressor, Optional(single_file_compression.Compressor))
+		--: returns(ArchiveWriter)
+		local function compress_bytes(bytes, callback)
+			--: is(bytes, Optional(String)); is(callback, results.ResultCallback(String))
+			--: returns(Operation)
+			if not bytes or not compressor or bytes == "" then return results.deliver_later(event_loop, callback, results.success(bytes or "")) end
+			return compressor.compress_chunk(bytes, callback)
 		end
-		local out = { add = function(head, told)
-			local text, why = raw.add(head)
-			if not text then return results.deliver_later(tools, told, results.failed(why or "")) end
-			return through(text, told)
-		end, piece = function(text, told)
-			if not is_slow then return through(raw.piece(text), told) end
-			local own, made = results.create_operation_sequence(), {} --: is(made, List(String))
-			tools.schedule(function()
-				unpacked.slowly(tools, own, text, function(slice)
-					made[#made + 1] = raw.piece(slice)
+		local archive_writer = { start_item = function(header, callback)
+			local bytes, error_message = encoder.encode_item_start(header)
+			if not bytes then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
+			return compress_bytes(bytes, callback)
+		end, write_content_chunk = function(chunk, callback)
+			if not is_encoding_slow then return compress_bytes(encoder.encode_file_chunk(chunk), callback) end
+			local operation_sequence, encoded_chunks = results.create_operation_sequence(), {} --: is(encoded_chunks, List(String))
+			event_loop.schedule(function()
+				decompressed_random_access.process_in_steps(event_loop, operation_sequence, chunk, function(slice)
+					encoded_chunks[#encoded_chunks + 1] = encoder.encode_file_chunk(slice)
 					return nil
 				end, function()
-					if own.is_canceled() then return told({ discriminator = "stopped" }) end
-					own.set_current_operation(through(table.concat(made), told))
+					if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+					operation_sequence.set_current_operation(compress_bytes(table.concat(encoded_chunks), callback))
 				end)
-			end, tools.now_ms())
-			return own.operation
-		end, end_file = function(told) return through(raw.end_file(), told) end, finish = function(told)
-			if not packer then return results.deliver_later(tools, told, results.success(raw.finish())) end
-			local own = results.create_operation_sequence()
-			own.set_current_operation(packer.piece(raw.finish(), function(last)
-				if last.discriminator ~= "done" then return told(last) end
-				own.set_current_operation(packer.finish(function(ended)
-					if ended.discriminator ~= "done" then return told(ended) end
-					told(results.success(last.value .. ended.value))
+			end, event_loop.now_ms())
+			return operation_sequence.operation
+		end, finish_file_item = function(callback) return compress_bytes(encoder.encode_file_end(), callback) end, finish_archive = function(callback)
+			if not compressor then return results.deliver_later(event_loop, callback, results.success(encoder.encode_archive_end())) end
+			local operation_sequence = results.create_operation_sequence()
+			operation_sequence.set_current_operation(compressor.compress_chunk(encoder.encode_archive_end(), function(last_result)
+				if last_result.discriminator ~= "done" then return callback(last_result) end
+				operation_sequence.set_current_operation(compressor.finish_compression(function(finish_result)
+					if finish_result.discriminator ~= "done" then return callback(finish_result) end
+					callback(results.success(last_result.value .. finish_result.value))
 				end))
 			end))
-			return own.operation
-		end, close = function() if packer then packer.close() end end } --: is(out, Writer)
-		return out
+			return operation_sequence.operation
+		end, cancel_archive = function() if compressor then compressor.cancel_compression() end end } --: is(archive_writer, ArchiveWriter)
+		return archive_writer
 	end
 
-	local own_formats = { { id = "zip", archive_extension = ".zip", label = "ZIP" }, { id = "tar.gz", archive_extension = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
-	-- Whether libarchive was asked, and whether it packed: the system can have the library's name without anything that loads.
-	local is_asked, is_loaded = false, false
-	local function formats()
-		--: returns(List(Format))
-		if libarchive and not is_asked then
-			is_asked = true
-			local trial = libarchive.packer("zstd")
-			trial.piece("trial", function(packed)
-				trial.close()
-				if packed.discriminator ~= "done" or is_loaded then return end
-				is_loaded = true
-				own_formats[#own_formats + 1] = { id = "tar.zst", archive_extension = ".tar.zst", label = "tar.zst" }
+	local writable_formats = { { format_id = "zip", archive_extension = ".zip", format_label = "ZIP" }, { format_id = "tar.gz", archive_extension = ".tar.gz", format_label = "tar.gz" } } --: is(writable_formats, List(ArchiveFormat))
+	-- The library can be found and still fail to load, so only a trial shows whether it works.
+	local is_trial_started, is_libarchive_usable = false, false
+	local function list_writable_formats()
+		--: returns(List(ArchiveFormat))
+		if libarchive and not is_trial_started then
+			is_trial_started = true
+			local trial_compressor = libarchive.create_filter_compressor("zstd")
+			trial_compressor.compress_chunk("trial", function(compression_result)
+				trial_compressor.cancel_compression()
+				if compression_result.discriminator ~= "done" or is_libarchive_usable then return end
+				is_libarchive_usable = true
+				writable_formats[#writable_formats + 1] = { format_id = "tar.zst", archive_extension = ".tar.zst", format_label = "tar.zst" }
 			end)
 		end
-		return own_formats
+		return writable_formats
 	end
 
-	local function writer(id)
-		--: is(id, String)
-		--: returns(Optional(Writer))
-		if id == "zip" then return writer_of(zip(), true, nil) end
-		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.deflate_chunk, crc32, nil, nil)) end
-		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
+	local function create_archive_writer(format_id)
+		--: is(format_id, String)
+		--: returns(Optional(ArchiveWriter))
+		if format_id == "zip" then return create_writer_from_encoder(create_zip_encoder(), true, nil) end
+		if format_id == "tar.gz" then return create_writer_from_encoder(create_tar_encoder(), false, gzip_packer(event_loop, deflate.deflate_chunk, crc32, nil, nil)) end
+		if format_id == "tar.zst" and libarchive and is_libarchive_usable then return create_writer_from_encoder(create_tar_encoder(), false, libarchive.create_filter_compressor("zstd")) end
 		return nil
 	end
 
-	local function write(to, items, total, take, told)
-		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
-		--: is(take, Function({ String, results.ResultCallback(results.NoValue) }, { Running })); is(told, results.ResultCallback(List(results.DataLoss)))
-		--: returns(Running)
-		local steps, losses, before = results.create_operation_sequence_with_progress(), {}, 0 --: is(losses, List(results.DataLoss))
-		-- The next one is the last.
-		local waiting = {} --: is(waiting, List(Item))
-		for i = #items, 1, -1 do waiting[#waiting + 1] = items[i] end
-		local function fail(trouble)
-			--: is(trouble, results.ErrorResult)
+	local function pack_items(archive_writer, items, total_byte_count, write_chunk, callback)
+		--: is(archive_writer, ArchiveWriter); is(items, List(PackedItem)); is(total_byte_count, Optional(Number))
+		--: is(write_chunk, Function({ String, results.ResultCallback(results.NoValue) }, { Operation })); is(callback, results.ResultCallback(List(results.DataLoss)))
+		--: returns(Operation)
+		local packing_sequence, data_losses, finished_byte_count = results.create_operation_sequence_with_progress(), {}, 0 --: is(data_losses, List(results.DataLoss))
+		-- In reverse order.
+		local remaining_items = {} --: is(remaining_items, List(PackedItem))
+		for i = #items, 1, -1 do remaining_items[#remaining_items + 1] = items[i] end
+		local function finish_with_error(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			to.close()
-			told(trouble)
+			archive_writer.cancel_archive()
+			callback(error_result)
 		end
-		local function put(get, next_)
-			--: is(get, Function({ results.ResultCallback(String) }, { Running })); is(next_, Function({}, {}))
+		local function write_encoded(encode, continuation)
+			--: is(encode, Function({ results.ResultCallback(String) }, { Operation })); is(continuation, Function({}, {}))
 			--: returns()
-			steps.set_current_operation(get(function(got)
-				if got.discriminator ~= "done" then return fail(got) end
-				if got.value == "" then return next_() end
-				steps.set_current_operation(take(got.value, function(taken)
-					if taken.discriminator ~= "done" then return fail(taken) end
-					next_()
+			packing_sequence.set_current_operation(encode(function(encoded_result)
+				if encoded_result.discriminator ~= "done" then return finish_with_error(encoded_result) end
+				if encoded_result.value == "" then return continuation() end
+				packing_sequence.set_current_operation(write_chunk(encoded_result.value, function(write_result)
+					if write_result.discriminator ~= "done" then return finish_with_error(write_result) end
+					continuation()
 				end))
 			end))
 		end
-		local function go_on()
+		local function pack_next_item()
 			--: returns()
-			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
-			local item = table.remove(waiting)
-			if not item then return put(to.finish, function() told(results.success(losses)) end) end
+			if packing_sequence.is_canceled() then return finish_with_error({ discriminator = "stopped" }) end
+			local item = table.remove(remaining_items)
+			if not item then return write_encoded(archive_writer.finish_archive, function() callback(results.success(data_losses)) end) end
 			local entry, path = item.entry, item.path
 			if entry.discriminator == "folder" then
-				return steps.set_current_operation(results.list_all_ignoring_data_losses(entry.list, function(listed)
-					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.discriminator ~= "done" then return fail(listed) end
-					local all = listed.value
-					table.sort(all, function(a, b) return a.name > b.name end)
-					for _, one in ipairs(all) do waiting[#waiting + 1] = { path = path .. "/" .. one.name, entry = one } end
-					put(function(got) return to.add({ discriminator = "folder", path = path, seconds = entry.changed_at_unix_seconds }, got) end, go_on)
+				return packing_sequence.set_current_operation(results.list_all_ignoring_data_losses(entry.list, function(result)
+					--: is(result, results.Result(List(folders.Entry)))
+					if result.discriminator ~= "done" then return finish_with_error(result) end
+					local entries = result.value
+					table.sort(entries, function(a, b) return a.name > b.name end)
+					for _, child_entry in ipairs(entries) do remaining_items[#remaining_items + 1] = { path = path .. "/" .. child_entry.name, entry = child_entry } end
+					write_encoded(function(encode_callback) return archive_writer.start_item({ discriminator = "folder", path = path, changed_at_unix_seconds = entry.changed_at_unix_seconds }, encode_callback) end, pack_next_item)
 				end))
 			end
-			if entry.discriminator == "link" then return put(function(got) return to.add({ discriminator = "link", path = path, leads_to = entry.link_target }, got) end, go_on) end
+			if entry.discriminator == "link" then return write_encoded(function(encode_callback) return archive_writer.start_item({ discriminator = "link", path = path, link_target = entry.link_target }, encode_callback) end, pack_next_item) end
 			if entry.discriminator ~= "file" then
-				losses[#losses + 1] = { lost_item_description = "a special file", identifying_content = path, reason = "only files, folders and links can be in an archive" }
-				return tools.schedule(go_on, tools.now_ms())
+				data_losses[#data_losses + 1] = { lost_item_description = "a special file", identifying_content = path, reason = "only files, folders and links can be in an archive" }
+				return event_loop.schedule(pack_next_item, event_loop.now_ms())
 			end
 			local file = entry.file
-			put(function(got) return to.add({ discriminator = "file", path = path, seconds = file.changed_at_unix_seconds, size_bytes = file.size_bytes, is_program = file.is_program }, got) end, function()
-				local read = 0
-				local reading = files.read_in_pieces(file, files.PIECE, function(piece, taken)
-					local own = results.create_operation_sequence()
-					own.set_current_operation(to.piece(piece, function(got)
-						if got.discriminator ~= "done" then return taken(got) end
-						if got.value == "" then return taken(results.success_without_value) end
-						own.set_current_operation(take(got.value, taken))
+			write_encoded(function(encode_callback) return archive_writer.start_item({ discriminator = "file", path = path, changed_at_unix_seconds = file.changed_at_unix_seconds, size_bytes = file.size_bytes, is_program = file.is_program }, encode_callback) end, function()
+				local read_byte_count = 0
+				local read_operation = files.read_in_chunks(file, files.COPY_CHUNK_BYTES, function(chunk, chunk_callback)
+					local operation_sequence = results.create_operation_sequence()
+					operation_sequence.set_current_operation(archive_writer.write_content_chunk(chunk, function(encoded_result)
+						if encoded_result.discriminator ~= "done" then return chunk_callback(encoded_result) end
+						if encoded_result.value == "" then return chunk_callback(results.success_without_value) end
+						operation_sequence.set_current_operation(write_chunk(encoded_result.value, chunk_callback))
 					end))
-					return own.operation
+					return operation_sequence.operation
 				end, function(result)
-					if result.discriminator ~= "done" then return fail(result) end
-					before = before + read
-					put(to.end_file, go_on)
+					if result.discriminator ~= "done" then return finish_with_error(result) end
+					finished_byte_count = finished_byte_count + read_byte_count
+					write_encoded(archive_writer.finish_file_item, pack_next_item)
 				end)
-				local follow = reading.subscribe_to_progress
-				if follow then follow(function(progress)
-					read = progress.completed_count
-					steps.report_progress({ completed_count = before + read, total_count = total, unit = "bytes" })
+				local subscribe_to_progress = read_operation.subscribe_to_progress
+				if subscribe_to_progress then subscribe_to_progress(function(progress)
+					read_byte_count = progress.completed_count
+					packing_sequence.report_progress({ completed_count = finished_byte_count + read_byte_count, total_count = total_byte_count, unit = "bytes" })
 				end) end
-				steps.set_current_operation(reading)
+				packing_sequence.set_current_operation(read_operation)
 			end)
 		end
-		tools.schedule(go_on, tools.now_ms())
-		return steps.operation
+		event_loop.schedule(pack_next_item, event_loop.now_ms())
+		return packing_sequence.operation
 	end
 
-	local out = { formats = formats, writer = writer, write = write } --: is(out, Packing)
-	return out
+	local archive_packer = { list_writable_formats = list_writable_formats, create_archive_writer = create_archive_writer, pack_items = pack_items } --: is(archive_packer, ArchivePacker)
+	return archive_packer
 end

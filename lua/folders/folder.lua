@@ -36,8 +36,8 @@ local M = {}
 -- list: Calls back with the direct entries, unordered, each name once.
 -- find_entry_by_name(name, callback): Calls back with the current entry, or with nil if there is none.
 -- add_file, add_file_in_chunks, add_hard_link, add_folder, add_link: Fail if the name exists. add_file_in_chunks is for large content.
--- subscribe_to_changes: Reports the names of direct entries that were added, changed or removed. Can report a change several times, and also the
---   temporary names of a NewFileWriter.
+-- subscribe_to_changes: Reports the names of direct entries that were added, changed or removed. Can report a change several times, and
+--   also the temporary names of a NewFileWriter.
 --: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_entry_by_name = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
 -- For moving many entries at once (move_entries in folders.disk_folder).
 -- version_tag: From CompactListing; "" accepts any entry with this name, and "file" any file.
@@ -200,8 +200,8 @@ function M.copy_file(file, destination, callback)
 	end
 	--: is(copy_metadata_and_finish, results.ResultCallback(FileEntry))
 	local add_file_in_chunks, add_file, size_bytes = folder.add_file_in_chunks, folder.add_file, file.size_bytes
-	if add_file_in_chunks and not (add_file and size_bytes and size_bytes <= files.PIECE) then
-		local write_operation = files.write_content(file, function(writer_callback) return add_file_in_chunks({ name = name, size_bytes = size_bytes }, writer_callback) end, copy_metadata_and_finish)
+	if add_file_in_chunks and not (add_file and size_bytes and size_bytes <= files.COPY_CHUNK_BYTES) then
+		local write_operation = files.copy_content(file, function(writer_callback) return add_file_in_chunks({ name = name, size_bytes = size_bytes }, writer_callback) end, copy_metadata_and_finish)
 		local follow_progress = write_operation.subscribe_to_progress
 		if follow_progress then follow_progress(operation_sequence.report_progress) end
 		operation_sequence.set_current_operation(write_operation)
@@ -210,12 +210,12 @@ function M.copy_file(file, destination, callback)
 			if content_result.discriminator ~= "done" then return callback(content_result) end
 			operation_sequence.set_current_operation(add_file({ name = name, content = content_result.value }, copy_metadata_and_finish))
 		end))
-	else operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 1 }, function() callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end)) end
+	else operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = 1 }, function() callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end)) end
 	return operation_sequence.operation
 end
 
--- move_file_by_copying(file_entry, destination, callback): Copies the file, then removes the original. Reports progress. If the removal fails,
---   both files exist, and the result is "failed" or "unclear".
+-- move_file_by_copying(file_entry, destination, callback): Copies the file, then removes the original. Reports progress. If the removal
+--   fails, both files exist, and the result is "failed" or "unclear".
 function M.move_file_by_copying(file_entry, destination, callback)
 	--: is(file_entry, FileEntry)
 	--: is(destination, EntryDestination)
@@ -273,7 +273,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 		end
 		-- size_bytes is nil, so that the file is copied in chunks.
 		local limited_file = { is_same_as = file.is_same_as, size_bytes = nil, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, data_losses_on_change = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(limited_file, files.File)
-		limited_file.read = function(content_callback) return files.read_whole(limited_file, content_callback) end
+		limited_file.read = function(content_callback) return files.read_whole_file(limited_file, content_callback) end
 		return limited_file
 	end
 	local function copy_entries(source, target_folder, relative_path, continuation)
@@ -409,8 +409,8 @@ local function remove_requested_entry(request_entry, callback)
 	return operation_sequence.operation
 end
 
--- remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback): Like get_entry_if_unchanged, but removes the entry, and
---   folders recursively. Always requires the entity tag, because the name alone can belong to a different entry by now.
+-- remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback): Like get_entry_if_unchanged, but removes the entry,
+--   and folders recursively. Always requires the entity tag, because the name alone can belong to a different entry by now.
 function M.remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback)
 	--: is(folder, Folder)
 	--: is(name, String)

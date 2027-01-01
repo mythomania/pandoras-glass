@@ -9,7 +9,7 @@ local file_observer = require("files.file_observer")
 local folder = require("folders.folder")
 local folder_observer = require("folders.folder_observer")
 
---: Place = OneOf("About.text", "Entry.text", "File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("About.text", "Entry.text", "File.read", "File.read_part", "File.replace", "FileContentWriter.write", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: About = { title = String, text = call_observer.ObservedContent, page_address = String }
 --: Entry = { key = String, title = String, text = call_observer.ObservedContent, page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.ResultCallback(List(feed.Medium)) }, { results.Operation }) }
 --: Medium_save = { does = "feed.Medium.save", on = feed.Medium, given = folder.EntryDestination, result = Optional(results.Result(folder.FileEntry)) }
@@ -18,9 +18,9 @@ local folder_observer = require("folders.folder_observer")
 --: Feed_list_entries = { does = "feed.Feed.list_entries", on = feed.Feed, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Entry))) }
 --: Feed_find_one = { does = "feed.Feed.find_one", on = feed.Feed, given = String, result = Optional(results.Result(Optional(Entry))) }
 --: Feed_follow_new_entries = { does = "feed.Feed.follow_new_entries", on = feed.Feed, heard = Optional(call_observer.SubscriptionEvent(Entry)) }
---: Call = OneOf(Medium_save, Entry_list_media, Feed_read_about, Feed_list_entries, Feed_find_one, Feed_follow_new_entries, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
+--: Call = OneOf(Medium_save, Entry_list_media, Feed_read_about, Feed_list_entries, Feed_find_one, Feed_follow_new_entries, property_observer.Call, file_observer.FileContentWriter_write, file_observer.FileContentWriter_finish, file_observer.FileContentWriter_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_chunks, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
+--: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), FileContentWriter = Optional(Function({ file.FileContentWriter }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -56,7 +56,7 @@ end
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(file_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File }
 end
 
 local function folder_watcher(watcher)
@@ -67,7 +67,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriter = visitor.NewFileWriter, FileEntry = visitor.FileEntry, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File, NewFileWriter = visitor.NewFileWriter, FileEntry = visitor.FileEntry, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_EntryDestination(value, visitor)
 	--: is(value, folder.EntryDestination)
@@ -311,11 +311,11 @@ function M.visit(call, visitor)
 	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -323,7 +323,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.replace" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -427,11 +427,11 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_observer.to_text(call)
@@ -439,7 +439,7 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
 		return file_observer.to_text(call)

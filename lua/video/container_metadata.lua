@@ -715,7 +715,7 @@ function M.read_file_metadata(file, callback)
 	end
 	M.read_metadata(file_size, function(position, byte_count, return_bytes)
 		if is_over then return end
-		operation_sequence.set_current_operation(file.read_part({ from_byte = position, count_bytes = byte_count }, function(part_result)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = position, byte_count = byte_count }, function(part_result)
 			if part_result.discriminator == "done" then return return_bytes(part_result.value) end
 			is_over = true
 			if part_result.discriminator == "failed" then return callback(results.success(nil)) end
@@ -761,12 +761,12 @@ end
 -- Returns a reader for files.file_search. It reads the properties of files whose names are those of video or sound files, and `fallback`
 -- reads the others.
 function M.create_property_reader(fallback)
-	--: is(fallback, file_search.ReadProperties)
-	--: returns(file_search.ReadProperties)
+	--: is(fallback, file_search.PropertyReader)
+	--: returns(file_search.PropertyReader)
 	local function read_properties(file, name, callback)
 		--: is(file, files.File); is(name, Optional(String)); is(callback, results.ResultCallback(Optional(List(search_property.Property))))
 		local category_id = name and file_categories.category_id_from_file_name(name) or ""
-		if category_id ~= "video" and category_id ~= "audio" then return fallback.read(file, name, callback) end
+		if category_id ~= "video" and category_id ~= "audio" then return fallback.read_properties(file, name, callback) end
 		return M.read_file_metadata(file, function(metadata_result)
 			-- If reading fails, the file can still be found by its name.
 			if metadata_result.discriminator == "failed" then return callback(results.success(nil)) end
@@ -775,9 +775,9 @@ function M.create_property_reader(fallback)
 			callback(results.success(metadata and M.list_search_properties(metadata, file.size_bytes) or nil))
 		end)
 	end
-	--: is(read_properties, file_search.ReadPropertiesOf)
+	--: is(read_properties, file_search.ReadPropertiesFunction)
 	-- This has to change when `read` returns something else for the same file.
-	local property_reader = { version = fallback.version .. ", film 3", read = read_properties } --: is(property_reader, file_search.ReadProperties)
+	local property_reader = { reader_version = fallback.reader_version .. ", film 3", read_properties = read_properties } --: is(property_reader, file_search.PropertyReader)
 	return property_reader
 end
 

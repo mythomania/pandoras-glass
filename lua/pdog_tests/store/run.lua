@@ -54,12 +54,12 @@ local function picture(n) return ("picture " .. n .. "; "):rep(n % 100 == 50 and
 
 local function write(directory, mistake)
 	local files_used = setmetatable({}, { __index = files })
-	if mistake == "directory" then files_used.sync_dir = function() return true end end
+	if mistake == "directory" then files_used.sync_directory = function() return true end end
 	if mistake == "file" then
-		files_used.open = function(path)
-			local file, why = files.open(path)
+		files_used.open_file_for_reading = function(path)
+			local file, why = files.open_file_for_reading(path)
 			if not file then return nil, why end
-			return { fill = function(_, room) return file:fill(room) end, sync = function() return true end, close = function() file:close() end }
+			return { read_into = function(_, room) return file:read_into(room) end, sync = function() return true end, close = function() file:close() end }
 		end
 	end
 	local real = sys.libraries.sqlite

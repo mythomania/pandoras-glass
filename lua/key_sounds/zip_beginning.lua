@@ -21,7 +21,7 @@ function M.find_first_folder(first_bytes)
 		return value
 	end
 	local header_position = 1
-	while first_bytes:sub(header_position, header_position + 3) == parts.ENTRY do
+	while first_bytes:sub(header_position, header_position + 3) == parts.LOCAL_FILE_HEADER_SIGNATURE do
 		local name_bytes = read_integer(header_position + 26, 2)
 		local path = first_bytes:sub(header_position + LOCAL_HEADER_BYTES, header_position + LOCAL_HEADER_BYTES + name_bytes - 1)
 		if #path < name_bytes then return nil end
@@ -29,7 +29,7 @@ function M.find_first_folder(first_bytes)
 		-- Added by macOS.
 		if folder and folder ~= "__MACOSX" then return folder end
 		-- The size is in a data descriptor after the content, so the position of the next header isn't known.
-		if math.floor(read_integer(header_position + 6, 2) / parts.HAS_SIZES_AFTER) % 2 == 1 then return nil end
+		if math.floor(read_integer(header_position + 6, 2) / parts.HAS_DATA_DESCRIPTOR) % 2 == 1 then return nil end
 		header_position = header_position + LOCAL_HEADER_BYTES + name_bytes + read_integer(header_position + 28, 2) + read_integer(header_position + 18, 4)
 	end
 	return nil

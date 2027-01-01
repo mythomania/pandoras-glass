@@ -1,92 +1,102 @@
--- Opens the clipboard of the desktop (clipboard.system_clipboard) in the first way that works here.
---
---   clipboards(options) -> { open, name_of }; options: connect() -> a wayland.connection of its own that is served while the program waits, or nil. pipes: linux.descriptors'. wake, now_ms: as in linux.system
---     app_id: of this program. desktop: linux.desktops' other(), which may know the window in front
---     c, memory, socket: as linux.connections has them. connect_to(path): a socket that doesn't block, connected to that file, or nil. getenv, read_file, list: as in linux.files. log(message)
---   open(can_start_x11) -> a SystemClipboard, or nil if this desktop has none for programs without focus. GNOME only has one for X11, and starts XWayland for whoever connects to it: only if can_start_x11
---   name_of(id) -> what people call a program that a Change names (linux.program_names)
-local connections = require("wayland.connection")
-local fronts = require("wayland.focused_window")
+-- Opens the clipboard of the desktop for programs without the focus (clipboard.system_clipboard), through Wayland or X11.
 local descriptors = require("linux.descriptors")
+local file_system = require("files.file_system")
+local focused_window = require("wayland.focused_window")
 local libc = require("c.libc")
+local linux_connections = require("linux.connections")
 local memories = require("bind.memory")
-local selections = require("wayland.data_exchange")
-local path = require("path")
-local placing = require("wayland.window_positions")
 local program_names = require("linux.program_names")
 local sockets = require("linux.sockets")
-local streams = require("linux.connections")
 local system_clipboard = require("clipboard.system_clipboard")
-local x11 = require("x11.clipboard")
+local wayland_connection = require("wayland.connection")
+local wayland_data_exchange = require("wayland.data_exchange")
+local window_positions = require("wayland.window_positions")
+local x11_clipboard = require("x11.clipboard")
 
---: extends(streams.Connection, x11.Stream)
---: Options = { app_id = String, desktop = Optional(placing.DesktopAdapter), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
---:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: extends(linux_connections.SocketConnection, x11_clipboard.Stream)
+-- app_id: Of this program. other_desktop: May know which window has the focus. connect_to_wayland: Returns a connection of its own, which
+-- is served by the event loop, or nil and an error message.
+--: ClipboardDependencies = {
+--:   c = libc.Library,
+--:   memory = memories.Memory,
+--:   socket_event_loop = sockets.SocketEventLoop,
+--:   now_ms = Function({}, { Number }),
+--:   log = Function({ String }, {}),
+--:   getenv = Function({ String }, { Optional(String) }),
+--:   files = file_system.FileSystem,
+--:   app_id = String,
+--:   other_desktop = Optional(window_positions.DesktopAdapter),
+--:   connect_to_wayland = Function({}, { Optional(wayland_connection.Connection), Optional(String) }),
+--:   descriptor_functions = descriptors.DescriptorFunctions,
+--: }
 
-return function(o)
-	--: is(o, Options)
-	local function through_wayland()
+local M = {}
+
+function M.create_system_clipboards(dependencies)
+	--: is(dependencies, ClipboardDependencies)
+	--: returns(system_clipboard.Clipboards)
+	local getenv, files, socket_event_loop = dependencies.getenv, dependencies.files, dependencies.socket_event_loop
+
+	local function open_wayland_clipboard()
 		--: returns(Optional(system_clipboard.SystemClipboard))
-		local conn = o.connect()
-		if not conn then return nil end
-		conn:wait_until_ready()
-		local seat = conn:find_global("wl_seat")
-		local id = seat and conn:bind(seat, 1)
-		local in_front = fronts.watch_focused_app_id(conn)
-		local found = id and selections.create_system_clipboard(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end, function()
-			-- A password manager may hide its window right after copying.
-			local now = in_front and in_front()
-			return function(told)
-				local desktop = o.desktop
-				local ask = desktop and desktop.read_focused_program
-				-- Our own copies are recognized, so with our window in front it's from a program in the background.
-				if in_front or not ask then return told(now ~= o.app_id and now or nil, true) end
-				ask(function(program) told(program ~= o.app_id and program or nil, true) end)
+		local connection = dependencies.connect_to_wayland()
+		if not connection then return nil end
+		connection:wait_until_ready()
+		local seat = connection:find_global("wl_seat")
+		local seat_id = seat and connection:bind(seat, 1)
+		local get_focused_app_id = focused_window.watch_focused_app_id(connection)
+		local clipboard = seat_id and wayland_data_exchange.create_system_clipboard(connection, seat_id, dependencies.descriptor_functions, function(callback) socket_event_loop.schedule(callback, dependencies.now_ms()) end, function()
+			-- Read now, because a password manager can hide its window directly after copying.
+			local focused_app_id = get_focused_app_id and get_focused_app_id()
+			return function(callback)
+				local other_desktop = dependencies.other_desktop
+				local find_focused_program = other_desktop and other_desktop.read_focused_program
+				-- Copies of this program are recognized elsewhere. So if its own window has the focus, a program in the background has
+				-- copied.
+				if get_focused_app_id or not find_focused_program then return callback(focused_app_id ~= dependencies.app_id and focused_app_id or nil, true) end
+				find_focused_program(function(program) callback(program ~= dependencies.app_id and program or nil, true) end)
 			end
 		end)
-		if not found then
-			conn:close()
+		if not clipboard then
+			connection:close()
 			return nil
 		end
 		local is_open = true
-		conn:keep_open_while(function() return is_open end)
-		local close = found.close
-		found.close = function()
-			close()
+		connection:keep_open_while(function() return is_open end)
+		local close_clipboard = clipboard.close
+		clipboard.close = function()
+			close_clipboard()
 			is_open = false
-			if not conn.disconnect_reason then conn:close() end
+			if not connection.disconnect_reason then connection:close() end
 		end
-		return found
+		return clipboard
 	end
-	local function cookie(display)
-		--: is(display, String)
+	-- Returns the authentication cookie for an X11 display, or "" if there is none.
+	local function find_x11_cookie(display_number)
+		--: is(display_number, String)
 		--: returns(String)
-		local places, directory, home = { o.getenv("XAUTHORITY") }, o.getenv("XDG_RUNTIME_DIR"), o.getenv("HOME") --: is(places, List(String))
-		-- Programs that the systemd of the session started may not have the variable.
-		if directory then
-			for _, one in ipairs(o.list(directory) or {}) do if one.name:find("^%.mutter%-Xwaylandauth") then places[#places + 1] = directory .. "/" .. one.name end end
+		local authority_paths, runtime_folder_path, home_folder_path = { getenv("XAUTHORITY") }, getenv("XDG_RUNTIME_DIR"), getenv("HOME") --: is(authority_paths, List(String))
+		-- Programs started by the systemd of the session can lack the variable.
+		if runtime_folder_path then
+			for _, entry in ipairs(files.list_directory(runtime_folder_path) or {}) do if entry.name:find("^%.mutter%-Xwaylandauth") then authority_paths[#authority_paths + 1] = runtime_folder_path .. "/" .. entry.name end end
 		end
-		if home then places[#places + 1] = home .. "/.Xauthority" end
-		for _, place in ipairs(places) do
-			local found = x11.cookie_in(o.read_file(place) or "", display)
-			if found ~= "" then return found end
+		if home_folder_path then authority_paths[#authority_paths + 1] = home_folder_path .. "/.Xauthority" end
+		for _, authority_path in ipairs(authority_paths) do
+			local cookie = x11_clipboard.cookie_in(files.read_file(authority_path) or "", display_number)
+			if cookie ~= "" then return cookie end
 		end
 		return ""
 	end
-	local function through_x11()
+	local function open_x11_clipboard()
 		--: returns(Optional(system_clipboard.SystemClipboard))
-		-- Another computer's display wouldn't be the clipboard of this one.
-		local display = (o.getenv("DISPLAY") or ""):match("^:(%d+)")
-		local socket = display and o.connect_to("/tmp/.X11-unix/X" .. display)
+		-- A display with a host name is that of another computer, which has another clipboard.
+		local display_number = (getenv("DISPLAY") or ""):match("^:(%d+)")
+		local socket = display_number and socket_event_loop.connect_to_path_without_waiting("/tmp/.X11-unix/X" .. display_number)
 		local fd = socket and socket.fd
-		if not display or not fd then return nil end
-		return x11.new({ stream = streams(o.c, o.memory, o.socket)(fd), cookie = cookie(display), schedule = o.wake, now_ms = o.now_ms, log = o.log })
+		if not display_number or not fd then return nil end
+		return x11_clipboard.new({ stream = linux_connections.create_connection_factory(dependencies.c, dependencies.memory, socket_event_loop)(fd), cookie = find_x11_cookie(display_number), schedule = socket_event_loop.schedule, now_ms = dependencies.now_ms, log = dependencies.log })
 	end
-	local function open(can_start_x11)
-		--: is(can_start_x11, Boolean)
-		--: returns(Optional(system_clipboard.SystemClipboard))
-		return through_wayland() or can_start_x11 and through_x11() or nil
-	end
-	local own = { open = open, get_app_name = program_names({ getenv = o.getenv, read_file = o.read_file }) } --: is(own, system_clipboard.Clipboards)
-	return own
+	return { open = function(can_start_x11) return open_wayland_clipboard() or can_start_x11 and open_x11_clipboard() or nil end, get_app_name = program_names.create_program_name_finder({ getenv = getenv, read_file = files.read_file }) }
 end
+
+return M

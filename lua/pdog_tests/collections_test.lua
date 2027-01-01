@@ -48,7 +48,7 @@ function IMPLS.of_a_disk(world)
 	return { collection = start(), again = start, keeps = {}, place = own, leave = function() assert(support.run(5, "mv", own.path, own.path .. "-gone")) world.finally(function() support.run(5, "mv", own.path .. "-gone", own.path) end) end,
 		others = function(name)
 			local all = {}
-			for i, one in ipairs(assert(support.files.attributes(own.path .. "/" .. name))) do all[i] = one.name .. (one.text ~= "" and "=" .. one.text or "") end
+			for i, one in ipairs(assert(support.files.list_extended_attributes(own.path .. "/" .. name))) do all[i] = one.name .. (one.text ~= "" and "=" .. one.text or "") end
 			return all
 		end }
 end
@@ -242,7 +242,7 @@ function CHECKS.somebody_else_changes_it_in_between(world, own, eq)
 	local now = world.value(function(told) return theirs.replace("somebody else's words", told) end)
 	eq(theirs.is_same_as(now), true)
 	eq(world.ask(function(told) return file.replace("mine", told) end).discriminator, "failed")
-	eq(world.ask(function(told) return file.read_part({ from_byte = 0, count_bytes = 3 }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return file.read_part({ from_byte = 0, byte_count = 3 }, told) end).discriminator, "failed")
 	eq(contents(world, collection, { has("mood") }), "somebody else's words")
 	eq(properties(world, now), "artist=text:Ann, mood=text:calm")
 	-- And one that they deleted.
@@ -279,10 +279,10 @@ function CHECKS.large_files_come_in_pieces(world, own, eq)
 	local found = find(world, collection, { tagged("red") })[1]
 	eq(found.is_same_as(file), true)
 	eq(found.size_bytes, #piece * count)
-	eq(world.value(function(told) return found.read_part({ from_byte = #piece * 9 + 3, count_bytes = 5 }, told) end), "34567")
-	eq(world.value(function(told) return found.read_part({ from_byte = #piece * count - 2, count_bytes = 5 }, told) end), "ef")
-	eq(world.value(function(told) return found.read_part({ from_byte = #piece * count, count_bytes = 5 }, told) end), "")
-	local again = world.value(function(told) return found.replace_in_pieces({ size_bytes = nil }, told) end)
+	eq(world.value(function(told) return found.read_part({ from_byte = #piece * 9 + 3, byte_count = 5 }, told) end), "34567")
+	eq(world.value(function(told) return found.read_part({ from_byte = #piece * count - 2, byte_count = 5 }, told) end), "ef")
+	eq(world.value(function(told) return found.read_part({ from_byte = #piece * count, byte_count = 5 }, told) end), "")
+	local again = world.value(function(told) return found.replace_in_chunks({ size_bytes = nil }, told) end)
 	for _ = 1, count - 1 do world.value(function(told) return again.write(piece, told) end) end
 	local now = world.value(again.finish)
 	eq(now.size_bytes, #piece * (count - 1))
@@ -328,7 +328,7 @@ end
 only("on_a_disk_properties_are_extended_attributes", "of_a_disk", function(world, own, eq)
 	local file = CHECKS.others(world, own, eq)
 	own.place.write("below/further/deep", "deep")
-	assert(support.files.set_attribute(own.place.path .. "/below/further/deep", "xdg.tags", "a,b"))
+	assert(support.files.set_extended_attribute(own.place.path .. "/below/further/deep", "xdg.tags", "a,b"))
 	-- As Dolphin writes them.
 	eq(contents(world, own.collection, { tagged("a"), tagged("b") }), "deep")
 	eq(world.ask(function(told) return file.set_property(text("artist", ""), told) end).discriminator, "failed")

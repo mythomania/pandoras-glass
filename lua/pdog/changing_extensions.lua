@@ -56,7 +56,7 @@ local M = {}
 --:   listed_extensions = listed.ExtensionsOfAll,
 --:   extensible_programs = List(Extensible),
 --:   packages_folder = String,
---:   package_files = on_disk.Files,
+--:   package_files = on_disk.FileSystem,
 --:   copy_package = Function({ files.File, String, results.ResultCallback(results.NoValue) }, { results.Operation }),
 --: }
 
@@ -114,13 +114,13 @@ function M.new(o)
 	local function drop(path)
 		--: is(path, String)
 		--: returns()
-		if texts.starts_with(path, folder .. "/") and disk.find_file_type(path) == "file" then disk.remove(path) end
+		if texts.starts_with(path, folder .. "/") and disk.find_file_type(path) == "file" then disk.remove_file_or_link(path) end
 	end
 	local function make_room(needed)
 		--: is(needed, Set(String))
 		--: returns()
 		local all, bytes = {}, 0 --: is(all, List({ kept_at = String, kept_since = Number, kept_size = Number }))
-		for _, entry in ipairs(disk.list(folder) or {}) do
+		for _, entry in ipairs(disk.list_directory(folder) or {}) do
 			local path = folder .. "/" .. entry.name
 			local stat = disk.stat(path)
 			if stat and not needed[path] then all[#all + 1], bytes = { kept_at = path, kept_since = stat.mtime, kept_size = stat.size }, bytes + stat.size end
@@ -138,13 +138,13 @@ function M.new(o)
 		--: is(id, String); is(version, String); is(ending, String)
 		--: returns(Optional(String), Optional(String))
 		if disk.find_file_type(folder) ~= "dir" then
-			local ok, why = disk.make_private(folder)
+			local ok, why = disk.create_private_directories(folder)
 			if not ok then return nil, why or "the app's own folder can't be created" end
 		end
 		local stem, number = (id .. "-" .. version):gsub("[^%w.-]", "_"):sub(1, 150), 1
 		while true do
 			local path = ("%s/%s-%d.%s"):format(folder, stem, number, ending)
-			if disk.is_free(path) then return path, nil end
+			if disk.is_path_free(path) then return path, nil end
 			number = number + 1
 		end
 	end

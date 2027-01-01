@@ -26,7 +26,7 @@ function M.read(file, from, told)
 	local function first_line(count, hear)
 		--: is(count, Number); is(hear, Function({ String, Number }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = count }, function(got)
 			if got.discriminator ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if stop then return hear(got.value:sub(1, stop - 1), stop) end
@@ -39,7 +39,7 @@ function M.read(file, from, told)
 	local function skip(front, at)
 		--: is(front, String); is(at, Number)
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = LONGEST }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, byte_count = LONGEST }, function(got)
 			if got.discriminator ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if not stop and #got.value == LONGEST then return skip(front, at + LONGEST) end
@@ -51,7 +51,7 @@ function M.read(file, from, told)
 	local function piece(front, at, count)
 		--: is(front, String); is(at, Number); is(count, Number)
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, byte_count = count }, function(got)
 			if got.discriminator ~= "done" then return told(got) end
 			local part, all, done, is_end = got.value, {}, 0, #got.value < count --: is(all, List(chats.Message))
 			while done < #part and #all < MESSAGES do

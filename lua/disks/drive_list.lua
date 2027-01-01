@@ -1,419 +1,423 @@
--- listed_drives({ tools, disks, again_ms, said }) -> { listing, mount_image, watch_new }: the volumes of a disks.disk.Disks as rows (disks.drive_rows).
---   disks: whichever has them: UDisks on Linux (disks.udisks). again_ms: how long between two looks at the free space, while somebody follows
---   said(text): something that a person should hear after an action that succeeded, such as that a drive can be removed now
---   listing: the disks.drive_rows Listing
---   mount_image(path, told): shows the disk image file there as a disk and mounts the first volume that can be; done with the path of its folder. If it has none, the
---     disk is taken out again
---   watch_new(heard) -> stop: heard(key, name) for each removable or optical volume that comes after the first look, for whoever tells the person of it
+-- The list of drives: creates the rows of disks.drive_rows from a disks.disk.Disks and keeps them current.
 --
--- The disks are followed only while somebody follows the listing or watches for new ones, and the free space is looked at again only while somebody follows the listing: who
--- only watches hears what the disks tell by themselves. Watching begins once the disks could be listed, so a computer without them isn't asked again and again.
--- A row is told again when what it says or what can be done with it is different.
+-- Checks the disks only while the list has a listener or someone subscribed to new volumes, and checks the free space repeatedly only while
+-- the list has a listener.
 local disks = require("disks.disk")
 local property = require("search.property")
 local results = require("results")
-local rows = require("disks.drive_rows")
+local drive_rows = require("disks.drive_rows")
 
---: local Nothing = results.NoValue
---: Options = {
+--: local NoValue = results.NoValue
+-- drive_check_interval_ms: How often the free space is checked while the list has a listener.
+-- show_message(text): Shows the user a message after a successful operation, such as that a drive can be removed.
+--: DriveListDependencies = {
 --:   event_loop = results.EventLoop,
 --:   disks = disks.Disks,
---:   again_ms = Number,
+--:   drive_check_interval_ms = Number,
 --:   show_message = Function({ String }, {}),
 --: }
--- written: the same text while the row says the same and the same can be done with it. is_told: a person would want to hear that it came
---: Known = {
---:   row = rows.Row,
---:   written = String,
---:   is_told = Boolean,
+-- row_fingerprint: Changes if the properties or the available functions of the row change.
+-- is_announced: Whether the user wants to know when this volume is connected.
+--: ListedVolume = {
+--:   row = drive_rows.Row,
+--:   row_fingerprint = String,
+--:   is_announced = Boolean,
 --: }
+-- mount_image_read_only(path, callback): Attaches a disk image, mounts its first volume that can be mounted, and returns the path of the
+--   folder. Detaches the image if it has none. nil if images aren't supported.
+-- subscribe_to_new_volumes(callback): Calls callback(key, name) for each removable or optical volume that is connected later. Returns a
+--   function that unsubscribes. Does nothing if the disks can't be listed.
 --: DriveListService = {
---:   listing = rows.Listing,
---:   mount_image = Optional(Function({ String, results.ResultCallback(String) }, { results.Operation })),
---:   watch_new = Function({ Function({ String, String }, {}) }, { Function({}, {}) }),
+--:   listing = drive_rows.Listing,
+--:   mount_image_read_only = Optional(Function({ String, results.ResultCallback(String) }, { results.Operation })),
+--:   subscribe_to_new_volumes = Function({ Function({ String, String }, {}) }, { Function({}, {}) }),
 --: }
 
-local KINDS = { internal = "internal", removable = "removable", optical = "optical", image = "disk image" } --: is(KINDS, Map(disks.Kind, String))
--- Whose arrival a person is told: what they just plugged in or put in, not what they mounted themselves.
-local TOLD = { removable = true, optical = true } --: is(TOLD, Set(String))
+local CATEGORY_LABELS = { internal = "internal", removable = "removable", optical = "optical", image = "disk image" } --: is(CATEGORY_LABELS, Map(disks.DiskCategory, String))
+-- Disks that the user has just connected or inserted, as opposed to images that they attached themselves.
+local ANNOUNCED_CATEGORIES = { removable = true, optical = true } --: is(ANNOUNCED_CATEGORIES, Set(String))
 
--- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
-local function key_of(id)
+-- Keys are parts of addresses. Encodes each byte except letters, digits, "." and "-" as "_" and two hexadecimal digits.
+local function key_from_id(id)
 	--: is(id, String)
 	--: returns(String)
-	return (id:gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end))
+	return (id:gsub("[^%w.-]", function(character) return ("_%02x"):format(character:byte() or 0) end))
 end
 
-local function text(name, value)
+local function text_property(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.TextProperty)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
-	return own
+	local new_property = { discriminator = "text", name = name, text = value } --: is(new_property, property.TextProperty)
+	return new_property
 end
-local function number(name, value)
+local function number_property(name, value)
 	--: is(name, String); is(value, Number)
 	--: returns(property.NumberProperty)
-	local own = { discriminator = "number", name = name, number = value } --: is(own, property.NumberProperty)
-	return own
+	local new_property = { discriminator = "number", name = name, number = value } --: is(new_property, property.NumberProperty)
+	return new_property
 end
 
--- Sizes as a label has them, where a volume has no name: "8.4 MB volume", and "5.0 GB encrypted volume" for one whose name is only known once it's unlocked.
-local function size_text(bytes)
+-- For volumes without a label, such as "8.4 MB volume", or "5.0 GB encrypted volume" while the label is encrypted.
+local function format_size(bytes)
 	--: is(bytes, Number)
 	--: returns(String)
-	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1 --: is(units, List(String))
-	while bytes >= 1000 and at < #units do bytes, at = bytes / 1000, at + 1 end
-	local unit = units[at] or ""
-	if at == 1 then return ("%d %s"):format(bytes, unit) end
+	local units, index = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1 --: is(units, List(String))
+	while bytes >= 1000 and index < #units do bytes, index = bytes / 1000, index + 1 end
+	local unit = units[index] or ""
+	if index == 1 then return ("%d %s"):format(bytes, unit) end
 	if bytes >= 100 then return ("%.0f %s"):format(bytes, unit) end
 	return ("%.1f %s"):format(bytes, unit)
 end
 
--- What UDisks or the kernel says, without the names of D-Bus errors before it and the period after it.
-local function reason(trouble)
-	--: is(trouble, results.ErrorResult)
+-- Removes the name of the D-Bus error at the start and the period at the end.
+local function readable_error_message(error_result)
+	--: is(error_result, results.ErrorResult)
 	--: returns(String)
-	local why = results.error_message_from_result(trouble):gsub("^GDBus%.Error:[%w_.]+: ", "")
-	return (why:gsub("%.+$", ""))
+	local error_message = results.error_message_from_result(error_result):gsub("^GDBus%.Error:[%w_.]+: ", "")
+	return (error_message:gsub("%.+$", ""))
 end
 
-return function(options)
-	--: is(options, Options)
-	local tools, all = options.event_loop, options.disks
-	local known, is_listed = {}, false --: is(known, Map(String, Known))
-	local followers = {} --: is(followers, List(results.EventListener(rows.Changes)))
-	local watchers = {} --: is(watchers, List(Function({ String, String }, {})))
-	local stop_following = nil --: is(stop_following, Optional(Function({}, {})))
-	local look_again = function() end
+local M = {}
 
-	-- What is refused is said as the app says it: what was tried on what, then the reason.
-	local function say(verb, name, act, after)
-		--: is(verb, String); is(name, String); is(act, Function({ results.ResultCallback(Nothing) }, { results.Operation })); is(after, Optional(Function({}, {})))
-		--: returns(Function({ results.ResultCallback(Nothing) }, { results.Operation }))
-		return function(told)
-			--: is(told, results.ResultCallback(Nothing))
-			return act(function(result)
-				if result.discriminator == "failed" or result.discriminator == "not now" then return told(results.failed("Can't " .. verb .. " “" .. name .. "”: " .. reason(result) .. ".")) end
-				if result.discriminator ~= "done" then return told(result) end
-				if after then after() end
-				look_again()
-				told(result)
+function M.create_drive_list_service(dependencies)
+	--: is(dependencies, DriveListDependencies)
+	--: returns(DriveListService)
+	local event_loop, disk_source = dependencies.event_loop, dependencies.disks
+	local listed_volumes_by_key, is_listed = {}, false --: is(listed_volumes_by_key, Map(String, ListedVolume))
+	local change_listeners = {} --: is(change_listeners, List(results.EventListener(drive_rows.ListChanges)))
+	local new_volume_callbacks = {} --: is(new_volume_callbacks, List(Function({ String, String }, {})))
+	local stop_checking = nil --: is(stop_checking, Optional(Function({}, {})))
+	local refresh = function() end
+
+	-- Wraps an action so that its errors say what couldn't be done with which drive.
+	local function with_readable_errors(verb, name, action, on_success)
+		--: is(verb, String); is(name, String); is(action, Function({ results.ResultCallback(NoValue) }, { results.Operation })); is(on_success, Optional(Function({}, {})))
+		--: returns(Function({ results.ResultCallback(NoValue) }, { results.Operation }))
+		return function(callback)
+			--: is(callback, results.ResultCallback(NoValue))
+			return action(function(result)
+				if result.discriminator == "failed" or result.discriminator == "not now" then return callback(results.failed("Can't " .. verb .. " “" .. name .. "”: " .. readable_error_message(result) .. ".")) end
+				if result.discriminator ~= "done" then return callback(result) end
+				if on_success then on_success() end
+				refresh()
+				callback(result)
 			end)
 		end
 	end
 
-	-- Opens a volume that needs no password, or with this one -> the path of its folder.
-	local function open_volume(volume, name, passphrase, told)
-		--: is(volume, disks.Volume); is(name, String); is(passphrase, Optional(String)); is(told, results.ResultCallback(String))
+	-- Mounts a volume and returns the path of its folder. passphrase: nil if the volume isn't locked.
+	local function mount_volume(volume, name, passphrase, callback)
+		--: is(volume, disks.Volume); is(name, String); is(passphrase, Optional(String)); is(callback, results.ResultCallback(String))
 		--: returns(results.Operation)
-		local open = volume.open
-		if not open then return results.deliver_later(tools, told, results.failed("Can't open “" .. name .. "”: it has no file system that can be mounted.")) end
+		local mount = volume.mount
+		if not mount then return results.deliver_later(event_loop, callback, results.failed("Can't open “" .. name .. "”: it has no file system that can be mounted.")) end
 		local steps = results.create_operation_sequence()
-		local function hear(result)
-			--: is(result, results.Result(disks.Opened))
+		local function on_mount_result(result)
+			--: is(result, results.Result(disks.MountOutcome))
 			if result.discriminator ~= "done" then
-				if result.discriminator == "failed" or result.discriminator == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(result) .. ".")) end
-				return told(result)
+				if result.discriminator == "failed" or result.discriminator == "not now" then return callback(results.failed("Can't mount “" .. name .. "”: " .. readable_error_message(result) .. ".")) end
+				return callback(result)
 			end
-			local opened = result.value
-			if opened.discriminator == "open" then
-				look_again()
-				local place = opened.place
-				if not place then return told(results.failed("Can't open “" .. name .. "”: its folder isn't on this computer.")) end
-				return told(results.success(place))
+			local mount_outcome = result.value
+			if mount_outcome.discriminator == "mounted" then
+				refresh()
+				local mount_point = mount_outcome.mounted_at_path
+				if not mount_point then return callback(results.failed("Can't open “" .. name .. "”: its folder isn't on this computer.")) end
+				return callback(results.success(mount_point))
 			end
-			if not passphrase then return told(results.failed("Can't mount “" .. name .. "”: it's locked. Unlock it first.")) end
-			if not opened.is_first then return told(results.failed("Can't unlock “" .. name .. "”: wrong passphrase.")) end
-			steps.set_current_operation(opened.go_on({ user_name = "", password = passphrase }, hear))
+			if not passphrase then return callback(results.failed("Can't mount “" .. name .. "”: it's locked. Unlock it first.")) end
+			if not mount_outcome.is_first_attempt then return callback(results.failed("Can't unlock “" .. name .. "”: wrong passphrase.")) end
+			steps.set_current_operation(mount_outcome.unlock_and_mount({ user_name = "", password = passphrase }, on_mount_result))
 		end
-		--: is(hear, results.ResultCallback(disks.Opened))
-		steps.set_current_operation(open(hear))
+		--: is(on_mount_result, results.ResultCallback(disks.MountOutcome))
+		steps.set_current_operation(mount(on_mount_result))
 		return steps.operation
 	end
 
-	-- space: of a volume that is mounted, where it could be asked.
-	local function row_of(disk, volume, space)
-		--: is(disk, disks.Disk); is(volume, Optional(disks.Volume)); is(space, Optional(disks.Space))
-		--: returns(Known)
-		local size = volume and volume.size_bytes or disk.size_bytes
-		local name = volume and volume.label or volume and size_text(size) .. (volume.is_encrypted and " encrypted volume" or " volume") or disk.name
-		local place, is_locked = volume and volume.place, volume ~= nil and volume.is_locked
-		local state = not volume and "no file system" or place and "mounted" or is_locked and "locked" or "not mounted"
-		local all_ = { text(property.names.title, name), text("drive", disk.name), text("kind", KINDS[disk.kind] or disk.kind), text("state", state), number("size_bytes", size) } --: is(all_, List(property.Property))
-		local format = volume and volume.format
-		if format then all_[#all_ + 1] = text("file_system", format) end
-		if place then all_[#all_ + 1] = text("mounted_at", place) end
-		if volume then all_[#all_ + 1] = { discriminator = "yes or no", name = "is_encrypted", is_true = volume.is_encrypted } end
+	-- space: nil if the volume isn't mounted or its space is unknown.
+	local function listed_volume_from(disk, volume, space)
+		--: is(disk, disks.Disk); is(volume, Optional(disks.Volume)); is(space, Optional(disks.VolumeSpace))
+		--: returns(ListedVolume)
+		local size_bytes = volume and volume.size_bytes or disk.size_bytes
+		local name = volume and volume.label or volume and format_size(size_bytes) .. (volume.is_encrypted and " encrypted volume" or " volume") or disk.name
+		local mount_point, is_locked = volume and volume.mount_point, volume ~= nil and volume.is_locked
+		local state = not volume and "no file system" or mount_point and "mounted" or is_locked and "locked" or "not mounted"
+		local properties = { text_property(property.names.title, name), text_property("drive", disk.name), text_property("kind", CATEGORY_LABELS[disk.disk_category] or disk.disk_category), text_property("state", state), number_property("size_bytes", size_bytes) } --: is(properties, List(property.Property))
+		local volume_format = volume and volume.volume_format
+		if volume_format then properties[#properties + 1] = text_property("file_system", volume_format) end
+		if mount_point then properties[#properties + 1] = text_property("mounted_at", mount_point) end
+		if volume then properties[#properties + 1] = { discriminator = "yes or no", name = "is_encrypted", is_true = volume.is_encrypted } end
 		if space and space.total_bytes > 0 then
-			all_[#all_ + 1] = number("free_bytes", space.free_bytes)
-			all_[#all_ + 1] = number("used_share", math.max(0, math.min(1, 1 - space.free_bytes / space.total_bytes)))
+			properties[#properties + 1] = number_property("free_bytes", space.available_bytes)
+			properties[#properties + 1] = number_property("used_share", math.max(0, math.min(1, 1 - space.available_bytes / space.total_bytes)))
 		end
-		local open, close, take_out = volume and volume.open, volume and volume.close, disk.take_out
-		local can_open = volume ~= nil and not is_locked and (place ~= nil or open ~= nil)
-		local row = { key = key_of(volume and volume.id or "disk-" .. disk.id), name = name, properties = all_,
-			open_place = volume and can_open and function(told)
-				--: is(told, results.ResultCallback(String))
-				if place then return results.deliver_later(tools, told, results.success(place)) end
-				return open_volume(volume, name, nil, told)
+		local mount, unmount_and_lock, eject = volume and volume.mount, volume and volume.unmount_and_lock, disk.eject
+		local can_open_folder = volume ~= nil and not is_locked and (mount_point ~= nil or mount ~= nil)
+		local row = { key = key_from_id(volume and volume.id or "disk-" .. disk.id), name = name, properties = properties,
+			open_place = volume and can_open_folder and function(callback)
+				--: is(callback, results.ResultCallback(String))
+				if mount_point then return results.deliver_later(event_loop, callback, results.success(mount_point)) end
+				return mount_volume(volume, name, nil, callback)
 			end or nil,
-			unlock_place = volume and is_locked and open and function(passphrase, told)
-				--: is(passphrase, String); is(told, results.ResultCallback(Nothing))
-				return open_volume(volume, name, passphrase, function(result)
-					if result.discriminator == "done" then return told(results.success_without_value) end
-					told(result)
+			unlock_place = volume and is_locked and mount and function(passphrase, callback)
+				--: is(passphrase, String); is(callback, results.ResultCallback(NoValue))
+				return mount_volume(volume, name, passphrase, function(result)
+					if result.discriminator == "done" then return callback(results.success_without_value) end
+					callback(result)
 				end)
 			end or nil,
-			mount_drive = volume and not is_locked and not place and open and function(told)
-				--: is(told, results.ResultCallback(Nothing))
-				return open_volume(volume, name, nil, function(result)
-					if result.discriminator == "done" then return told(results.success_without_value) end
-					told(result)
+			mount_drive = volume and not is_locked and not mount_point and mount and function(callback)
+				--: is(callback, results.ResultCallback(NoValue))
+				return mount_volume(volume, name, nil, function(result)
+					if result.discriminator == "done" then return callback(results.success_without_value) end
+					callback(result)
 				end)
 			end or nil,
-			unmount_drive = close and say("unmount", name, close, nil) or nil,
-			eject_drive = take_out and say("eject", disk.name, take_out, disk.kind == "removable" and function() options.show_message("“" .. disk.name .. "” can be removed.") end or nil) or nil }
-		--: is(row, rows.Row)
+			unmount_drive = unmount_and_lock and with_readable_errors("unmount", name, unmount_and_lock, nil) or nil,
+			eject_drive = eject and with_readable_errors("eject", disk.name, eject, disk.disk_category == "removable" and function() dependencies.show_message("“" .. disk.name .. "” can be removed.") end or nil) or nil }
+		--: is(row, drive_rows.Row)
 		local parts = { row.key, tostring(row.open_place ~= nil), tostring(row.unlock_place ~= nil), tostring(row.mount_drive ~= nil), tostring(row.unmount_drive ~= nil), tostring(row.eject_drive ~= nil) } --: is(parts, List(String))
-		for _, one in ipairs(all_) do parts[#parts + 1] = one.name .. "=" .. (one.discriminator == "text" and one.text or one.discriminator == "number" and tostring(one.number) or one.discriminator == "yes or no" and tostring(one.is_true) or "") end
-		local own = { row = row, written = table.concat(parts, "\n"), is_told = TOLD[disk.kind] == true and (row.open_place ~= nil or row.unlock_place ~= nil) } --: is(own, Known)
-		return own
+		for _, shown_property in ipairs(properties) do parts[#parts + 1] = shown_property.name .. "=" .. (shown_property.discriminator == "text" and shown_property.text or shown_property.discriminator == "number" and tostring(shown_property.number) or shown_property.discriminator == "yes or no" and tostring(shown_property.is_true) or "") end
+		local listed_volume = { row = row, row_fingerprint = table.concat(parts, "\n"), is_announced = ANNOUNCED_CATEGORIES[disk.disk_category] == true and (row.open_place ~= nil or row.unlock_place ~= nil) } --: is(listed_volume, ListedVolume)
+		return listed_volume
 	end
 
-	-- The rows of these disks, once the free space of each mounted volume is known.
-	local function rows_of(found, done)
-		--: is(found, List(disks.Disk)); is(done, Function({ List(Known) }, {}))
+	-- Calls back when the space of every mounted volume was read.
+	local function read_listed_volumes(listed_disks, callback)
+		--: is(listed_disks, List(disks.Disk)); is(callback, Function({ List(ListedVolume) }, {}))
 		--: returns()
-		local out, left = {}, 1 --: is(out, List(Known))
-		local function finish()
+		local listed_volumes, pending_count = {}, 1 --: is(listed_volumes, List(ListedVolume))
+		local function finish_one()
 			--: returns()
-			left = left - 1
-			if left == 0 then done(out) end
+			pending_count = pending_count - 1
+			if pending_count == 0 then callback(listed_volumes) end
 		end
-		for _, disk in ipairs(found) do
-			-- A disk that is built in and has nothing to open is nothing a person can do anything with here.
-			if #disk.volumes == 0 and disk.kind ~= "internal" then out[#out + 1] = row_of(disk, nil, nil) end
+		for _, disk in ipairs(listed_disks) do
+			-- Omits built-in disks without a volume, because the user can't do anything with them here.
+			if #disk.volumes == 0 and disk.disk_category ~= "internal" then listed_volumes[#listed_volumes + 1] = listed_volume_from(disk, nil, nil) end
 			for _, volume in ipairs(disk.volumes) do
-				local at = #out + 1
-				out[at] = row_of(disk, volume, nil)
-				local find_space = volume.find_space
-				if find_space then
-					left = left + 1
-					find_space(function(space)
-						if space.discriminator ~= "done" then return finish() end
-						out[at] = row_of(disk, volume, space.value)
-						finish()
+				local index = #listed_volumes + 1
+				listed_volumes[index] = listed_volume_from(disk, volume, nil)
+				local read_space = volume.read_space
+				if read_space then
+					pending_count = pending_count + 1
+					read_space(function(space_result)
+						if space_result.discriminator ~= "done" then return finish_one() end
+						listed_volumes[index] = listed_volume_from(disk, volume, space_result.value)
+						finish_one()
 					end)
 				end
 			end
 		end
-		finish()
+		finish_one()
 	end
 
-	-- Takes these as what there is now, and tells those who follow what is different.
-	local function take(now)
-		--: is(now, List(Known))
+	local function replace_listed_volumes(current_volumes)
+		--: is(current_volumes, List(ListedVolume))
 		--: returns()
-		local changes, new, was_listed = { changed_rows = {}, removed_keys = {} }, {}, is_listed --: is(changes, rows.Changes); is(new, Map(String, Known))
-		local came = {} --: is(came, List(Known))
-		for _, one in ipairs(now) do
-			local key = one.row.key
-			if not new[key] then
-				new[key] = one
-				local before = known[key]
-				if not before or before.written ~= one.written then changes.changed_rows[#changes.changed_rows + 1] = one.row end
-				if not before and one.is_told then came[#came + 1] = one end
+		local changes, current_volumes_by_key, was_listed = { changed_rows = {}, removed_keys = {} }, {}, is_listed --: is(changes, drive_rows.ListChanges); is(current_volumes_by_key, Map(String, ListedVolume))
+		local new_volumes = {} --: is(new_volumes, List(ListedVolume))
+		for _, listed_volume in ipairs(current_volumes) do
+			local key = listed_volume.row.key
+			if not current_volumes_by_key[key] then
+				current_volumes_by_key[key] = listed_volume
+				local previous_volume = listed_volumes_by_key[key]
+				if not previous_volume or previous_volume.row_fingerprint ~= listed_volume.row_fingerprint then changes.changed_rows[#changes.changed_rows + 1] = listed_volume.row end
+				if not previous_volume and listed_volume.is_announced then new_volumes[#new_volumes + 1] = listed_volume end
 			end
 		end
-		for key in pairs(known) do if not new[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
-		known, is_listed = new, true
+		for key in pairs(listed_volumes_by_key) do if not current_volumes_by_key[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
+		listed_volumes_by_key, is_listed = current_volumes_by_key, true
 		if not was_listed then return end
-		if #changes.changed_rows > 0 or #changes.removed_keys > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.on_event(changes) end end
-		for _, one in ipairs(came) do for _, hear in ipairs({ unpack(watchers) }) do hear(one.row.key, one.row.name) end end
+		if #changes.changed_rows > 0 or #changes.removed_keys > 0 then for _, listener in ipairs({ unpack(change_listeners) }) do listener.on_event(changes) end end
+		for _, new_volume in ipairs(new_volumes) do for _, new_volume_callback in ipairs({ unpack(new_volume_callbacks) }) do new_volume_callback(new_volume.row.key, new_volume.row.name) end end
 	end
 
-	local function look(done)
-		--: is(done, Function({ Optional(String) }, {}))
+	local function read_disks(callback)
+		--: is(callback, Function({ Optional(String) }, {}))
 		--: returns(results.Operation)
-		return all.list(function(listed)
-			if listed.discriminator ~= "done" then return done(results.error_message_from_result(listed)) end
-			rows_of(listed.value, function(now)
-				take(now)
-				done(nil)
+		return disk_source.list_disks(function(disks_result)
+			if disks_result.discriminator ~= "done" then return callback(results.error_message_from_result(disks_result)) end
+			read_listed_volumes(disks_result.value, function(current_volumes)
+				replace_listed_volumes(current_volumes)
+				callback(nil)
 			end)
 		end)
 	end
 
-	local is_looking, wants_more = false, false
-	look_again = function()
-		if not stop_following then return end
-		if is_looking then
-			wants_more = true
+	local is_reading, needs_another_read = false, false
+	refresh = function()
+		if not stop_checking then return end
+		if is_reading then
+			needs_another_read = true
 			return
 		end
-		is_looking, wants_more = true, false
-		look(function()
-			is_looking = false
-			if wants_more then look_again() end
+		is_reading, needs_another_read = true, false
+		read_disks(function()
+			is_reading = false
+			if needs_another_read then refresh() end
 		end)
 	end
-	local is_ticking = false
-	local function tick()
+	local is_timer_running = false
+	local function refresh_repeatedly()
 		--: returns()
-		if not stop_following or #followers == 0 then
-			is_ticking = false
+		if not stop_checking or #change_listeners == 0 then
+			is_timer_running = false
 			return
 		end
-		look_again()
-		tools.schedule(tick, tools.now_ms() + options.again_ms)
+		refresh()
+		event_loop.schedule(refresh_repeatedly, event_loop.now_ms() + dependencies.drive_check_interval_ms)
 	end
-	local function begin()
+	local function start_checking_if_needed()
 		--: returns()
-		if stop_following then return end
-		local follow, stop = all.follow, function() end
-		stop_following = function()
-			stop()
-			tools.schedule(tick, nil)
-			is_ticking = false
+		if stop_checking then return end
+		local subscribe_to_disks, cancel_subscription = disk_source.subscribe_to_disks, function() end
+		stop_checking = function()
+			cancel_subscription()
+			event_loop.schedule(refresh_repeatedly, nil)
+			is_timer_running = false
 		end
-		if follow then
-			stop = follow({ on_started = function() end, on_interrupted = function() end, on_event = function(found)
-				--: is(found, List(disks.Disk))
-				rows_of(found, take)
+		if subscribe_to_disks then
+			cancel_subscription = subscribe_to_disks({ on_started = function() end, on_interrupted = function() end, on_event = function(changed_disks)
+				--: is(changed_disks, List(disks.Disk))
+				read_listed_volumes(changed_disks, replace_listed_volumes)
 			end }).cancel
 		end
 	end
-	local function end_if_alone()
+	local function stop_checking_if_unused()
 		--: returns()
-		local stop = stop_following
-		if #followers > 0 or #watchers > 0 or not stop then return end
-		stop_following = nil
-		stop()
+		local stop_checking_now = stop_checking
+		if #change_listeners > 0 or #new_volume_callbacks > 0 or not stop_checking_now then return end
+		stop_checking = nil
+		stop_checking_now()
 	end
 
-	local listing = { list = function(told)
-		--: is(told, results.ResultCallback(results.ListPage(rows.Row)))
-		local is_over = false
-		local running = look(function(why)
-			if is_over then return end
-			is_over = true
-			if why then return told(results.failed("Can't list drives: " .. why:gsub("%.+$", "") .. ".")) end
-			local found = {} --: is(found, List(rows.Row))
-			for _, one in pairs(known) do found[#found + 1] = one.row end
-			table.sort(found, function(a, b) return a.key < b.key end)
-			told(results.success_with_list_page(found, nil, {}))
+	local listing = { list = function(callback)
+		--: is(callback, results.ResultCallback(results.ListPage(drive_rows.Row)))
+		local is_finished = false
+		local read_operation = read_disks(function(error_message)
+			if is_finished then return end
+			is_finished = true
+			if error_message then return callback(results.failed("Can't list drives: " .. error_message:gsub("%.+$", "") .. ".")) end
+			local listed_rows = {} --: is(listed_rows, List(drive_rows.Row))
+			for _, listed_volume in pairs(listed_volumes_by_key) do listed_rows[#listed_rows + 1] = listed_volume.row end
+			table.sort(listed_rows, function(row, other_row) return row.key < other_row.key end)
+			callback(results.success_with_list_page(listed_rows, nil, {}))
 		end)
 		return { cancel = function()
-			if is_over then return end
-			is_over = true
-			running.cancel()
-			told({ discriminator = "stopped" })
+			if is_finished then return end
+			is_finished = true
+			read_operation.cancel()
+			callback({ discriminator = "stopped" })
 		end }
-	end, find_row_by_key = function(key, told)
+	end, find_row_by_key = function(key, callback)
 		--: is(key, String)
-		--: is(told, results.ResultCallback(Optional(rows.Row)))
-		local is_over = false
-		-- Looked at each time: what can be done with a volume is another thing after each action.
-		local running = look(function()
-			if is_over then return end
-			is_over = true
-			local one = known[key]
-			told(results.success(one and one.row or nil))
+		--: is(callback, results.ResultCallback(Optional(drive_rows.Row)))
+		local is_finished = false
+		-- Lists the disks again, because every operation changes what can be done with a volume.
+		local read_operation = read_disks(function()
+			if is_finished then return end
+			is_finished = true
+			local listed_volume = listed_volumes_by_key[key]
+			callback(results.success(listed_volume and listed_volume.row or nil))
 		end)
 		return { cancel = function()
-			if is_over then return end
-			is_over = true
-			running.cancel()
-			told({ discriminator = "stopped" })
+			if is_finished then return end
+			is_finished = true
+			read_operation.cancel()
+			callback({ discriminator = "stopped" })
 		end }
-	end, subscribe_to_changes = function(follower)
-		--: is(follower, results.EventListener(rows.Changes))
-		followers[#followers + 1] = follower
-		follower.on_started({ can_have_missed_events = false })
-		begin()
-		if not is_ticking then
-			is_ticking = true
-			tools.schedule(tick, tools.now_ms() + options.again_ms)
+	end, subscribe_to_changes = function(listener)
+		--: is(listener, results.EventListener(drive_rows.ListChanges))
+		change_listeners[#change_listeners + 1] = listener
+		listener.on_started({ can_have_missed_events = false })
+		start_checking_if_needed()
+		if not is_timer_running then
+			is_timer_running = true
+			event_loop.schedule(refresh_repeatedly, event_loop.now_ms() + dependencies.drive_check_interval_ms)
 		end
 		return { cancel = function()
-			for i, one in ipairs(followers) do
-				if one == follower then
-					table.remove(followers, i)
+			for index, change_listener in ipairs(change_listeners) do
+				if change_listener == listener then
+					table.remove(change_listeners, index)
 					break
 				end
 			end
-			end_if_alone()
+			stop_checking_if_unused()
 		end }
 	end }
-	--: is(listing, rows.Listing)
+	--: is(listing, drive_rows.Listing)
 
-	local add_image = all.add_image
-	local function mount_image(path, told)
-		--: is(path, String); is(told, results.ResultCallback(String))
+	local attach_image_read_only = disk_source.attach_image_read_only
+	local function mount_image_read_only(path, callback)
+		--: is(path, String); is(callback, results.ResultCallback(String))
 		--: returns(results.Operation)
-		local name, steps = path:match("[^/]*$") or path, results.create_operation_sequence()
-		if not add_image then return results.deliver_later(tools, told, results.failed("Can't mount “" .. name .. "”: not supported on this computer.")) end
-		local function fail(trouble)
-			--: is(trouble, results.ErrorResult)
+		local file_name, steps = path:match("[^/]*$") or path, results.create_operation_sequence()
+		if not attach_image_read_only then return results.deliver_later(event_loop, callback, results.failed("Can't mount “" .. file_name .. "”: not supported on this computer.")) end
+		local function report_error(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			if trouble.discriminator == "failed" or trouble.discriminator == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(trouble) .. ".")) end
-			told(trouble)
+			if error_result.discriminator == "failed" or error_result.discriminator == "not now" then return callback(results.failed("Can't mount “" .. file_name .. "”: " .. readable_error_message(error_result) .. ".")) end
+			callback(error_result)
 		end
-		steps.set_current_operation(add_image(path, function(added)
-			if added.discriminator ~= "done" then return fail(added) end
-			-- The disk is there at once; what is on it is known a moment later, when the system has looked at it.
-			local tries = 0
-			local function find()
+		steps.set_current_operation(attach_image_read_only(path, function(attach_result)
+			if attach_result.discriminator ~= "done" then return report_error(attach_result) end
+			-- The disk is there immediately, but its volumes are only known when the system has read it.
+			local attempt_count = 0
+			local function find_and_mount_volume()
 				--: returns()
-				tries = tries + 1
-				steps.set_current_operation(all.list(function(listed)
-					if listed.discriminator ~= "done" then return fail(listed) end
+				attempt_count = attempt_count + 1
+				steps.set_current_operation(disk_source.list_disks(function(disks_result)
+					if disks_result.discriminator ~= "done" then return report_error(disks_result) end
 					local disk = nil --: is(disk, Optional(disks.Disk))
-					for _, one in ipairs(listed.value) do if one.id == added.value then disk = one end end
+					for _, listed_disk in ipairs(disks_result.value) do if listed_disk.id == attach_result.value then disk = listed_disk end end
 					local volume = nil --: is(volume, Optional(disks.Volume))
-					for _, one in ipairs(disk and disk.volumes or {}) do if not volume and (one.place or one.open) then volume = one end end
+					for _, disk_volume in ipairs(disk and disk.volumes or {}) do if not volume and (disk_volume.mount_point or disk_volume.mount) then volume = disk_volume end end
 					if disk and volume then
-						local place = volume.place
-						if place then return told(results.success(place)) end
-						return steps.set_current_operation(open_volume(volume, name, nil, told))
+						local mount_point = volume.mount_point
+						if mount_point then return callback(results.success(mount_point)) end
+						return steps.set_current_operation(mount_volume(volume, file_name, nil, callback))
 					end
-					if tries < 10 then
-						local again = function() find() end
-						steps.set_current_operation({ cancel = function() tools.schedule(again, nil) end })
-						return tools.schedule(again, tools.now_ms() + 200)
+					if attempt_count < 10 then
+						local retry = function() find_and_mount_volume() end
+						steps.set_current_operation({ cancel = function() event_loop.schedule(retry, nil) end })
+						return event_loop.schedule(retry, event_loop.now_ms() + 200)
 					end
-					local take_out = disk and disk.take_out
-					local function give_up()
+					local eject = disk and disk.eject
+					local function report_no_file_system()
 						--: returns()
-						told(results.failed("Can't mount “" .. name .. "”: no file system found."))
+						callback(results.failed("Can't mount “" .. file_name .. "”: no file system found."))
 					end
-					if take_out then return steps.set_current_operation(take_out(function() give_up() end)) end
-					give_up()
+					if eject then return steps.set_current_operation(eject(function() report_no_file_system() end)) end
+					report_no_file_system()
 				end))
 			end
-			find()
+			find_and_mount_volume()
 		end))
 		return steps.operation
 	end
 
-	local made = { listing = listing, mount_image = add_image and mount_image or nil, watch_new = function(heard)
-		--: is(heard, Function({ String, String }, {}))
-		watchers[#watchers + 1] = heard
-		-- What is there now isn't new. Where the disks can't be listed, nothing is followed for this.
-		look(function(why)
-			local is_watched = false
-			for _, one in ipairs(watchers) do is_watched = is_watched or one == heard end
-			if not why and is_watched then begin() end
+	local drive_list_service = { listing = listing, mount_image_read_only = attach_image_read_only and mount_image_read_only or nil, subscribe_to_new_volumes = function(callback)
+		--: is(callback, Function({ String, String }, {}))
+		new_volume_callbacks[#new_volume_callbacks + 1] = callback
+		-- Waits for a first listing, so that existing volumes aren't reported as new.
+		read_disks(function(error_message)
+			local is_subscribed = false
+			for _, new_volume_callback in ipairs(new_volume_callbacks) do is_subscribed = is_subscribed or new_volume_callback == callback end
+			if not error_message and is_subscribed then start_checking_if_needed() end
 		end)
 		return function()
-			for i, one in ipairs(watchers) do
-				if one == heard then
-					table.remove(watchers, i)
+			for index, new_volume_callback in ipairs(new_volume_callbacks) do
+				if new_volume_callback == callback then
+					table.remove(new_volume_callbacks, index)
 					break
 				end
 			end
-			end_if_alone()
+			stop_checking_if_unused()
 		end
 	end }
-	--: is(made, DriveListService)
-	return made
+	--: is(drive_list_service, DriveListService)
+	return drive_list_service
 end
+
+return M

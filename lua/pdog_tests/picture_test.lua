@@ -27,7 +27,7 @@ local function wait_until(is_done)
 	local give_up = support.now_ms() + 60000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 20)
+		idle:receive(16, 20)
 	end
 end
 -- What ask(done) gives to done.
@@ -515,7 +515,7 @@ function T.more_that_are_open_than_processes()
 	local is_there = false
 	for i = 1, 4 do open_ones[i]:read({}, function() error("it was closed") end) end
 	open_ones[5]:read({}, function(image, why) is_there = assert(image, why) ~= nil end)
-	idle:recv(16, 5)
+	idle:receive(16, 5)
 	for i = 1, 4 do open_ones[i]:close() end
 	wait_until(function() return is_there end)
 	open_ones[5]:close()

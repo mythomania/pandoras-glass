@@ -185,9 +185,9 @@ for _, can_exchange in ipairs({ true, false }) do
 			end
 			local files = {
 				realpath = function(path) return not moment() and path or nil end,
-				status = function() return not moment() and { rights = 420 } or nil end,
-				is_free = function(path) return not moment() and disk[path] == nil end,
-				set_rights = function() return not moment() end,
+				status = function() return not moment() and { permission_bits = 420 } or nil end,
+				is_path_free = function(path) return not moment() and disk[path] == nil end,
+				set_permissions = function() return not moment() end,
 				read_file = function(path) return not moment() and disk[path] or nil end,
 				replace_file = function(path, bytes)
 					if moment() then
@@ -196,21 +196,21 @@ for _, can_exchange in ipairs({ true, false }) do
 					disk[path] = bytes
 					return true
 				end,
-				exchange = function(one, other)
+				exchange_names = function(one, other)
 					if not can_exchange or moment() then
 						return nil
 					end
 					disk[one], disk[other] = disk[other], disk[one]
 					return true
 				end,
-				rename = function(one, other)
+				rename_and_replace = function(one, other)
 					if moment() then
 						return nil, "no"
 					end
 					disk[other], disk[one] = disk[one], nil
 					return true
 				end,
-				remove = function(path)
+				remove_file_or_link = function(path)
 					if not moment() then
 						disk[path] = nil
 					end

@@ -408,7 +408,7 @@ return function(options)
 								--: returns()
 								local compared_frame = compared_frames[i]
 								if not compared_frame then return on_success(true) end
-								session.operation_sequence.set_current_operation(file.read_part({ from_byte = (i - 1) * image_bytes, count_bytes = image_bytes }, function(saved_result)
+								session.operation_sequence.set_current_operation(file.read_part({ from_byte = (i - 1) * image_bytes, byte_count = image_bytes }, function(saved_result)
 									if saved_result.discriminator ~= "done" then return session.finish(saved_result) end
 									session.find_file(compared_frame.file_name, function(rendered_file) session.operation_sequence.set_current_operation(rendered_file.read(function(rendered_result)
 										if rendered_result.discriminator ~= "done" then return session.finish(rendered_result) end

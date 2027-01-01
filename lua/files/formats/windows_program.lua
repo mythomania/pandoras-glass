@@ -1,170 +1,174 @@
--- Programs and libraries of Windows (PE, "PE Format" of learn.microsoft.com): a Format of lua/files/container_formats.lua. What is behind the end of the program is a part like the others,
--- and so are the archives of installers, for which there are formats of their own.
---
---   windows_program(tools) -> the Format. The parts have these properties:
---     kind: "section", "resource", "signature" or "appended". name: of a section, or of a resource, where a number is written as "#1". type: of a resource: a name such as
---       "icon", "version" or "manifest", or a number. language: of a resource, as Windows numbers them
+-- Programs and libraries of Windows (PE, "PE Format" on learn.microsoft.com) as a container format. What follows the end of the program is
+-- a part too. Archives in installers are also such parts, and have formats of their own.
+local container_formats = require("files.container_formats")
 local files = require("files.file")
-local parts = require("files.embedded_parts")
+local embedded_parts = require("files.embedded_parts")
 local property = require("search.property")
 local results = require("results")
 local utf8 = require("unicode.utf8")
 
 -- "Resource Types" of learn.microsoft.com
-local TYPES = { [1] = "cursor", [2] = "bitmap", [3] = "icon", [4] = "menu", [5] = "dialog", [6] = "strings", [7] = "font directory", [8] = "font", [9] = "accelerators", [10] = "data", [11] = "messages", [12] = "cursor group",
+local RESOURCE_TYPE_NAMES = { [1] = "cursor", [2] = "bitmap", [3] = "icon", [4] = "menu", [5] = "dialog", [6] = "strings", [7] = "font directory", [8] = "font", [9] = "accelerators", [10] = "data", [11] = "messages", [12] = "cursor group",
 	[14] = "icon group", [16] = "version", [17] = "dialog included", [19] = "plug and play", [20] = "VxD", [21] = "animated cursor", [22] = "animated icon", [23] = "HTML", [24] = "manifest" }
---: is(TYPES, Map(Number, String))
-local SECTION_BYTES, MOST_SECTIONS, MOST_RESOURCES = 40, 96, 100000
--- All tables of the resources lie at their beginning. More than that has nobody.
-local MOST_TABLES = 2 ^ 25
+--: is(RESOURCE_TYPE_NAMES, Map(Number, String))
+local SECTION_HEADER_BYTES, MAX_SECTIONS, MAX_RESOURCES = 40, 96, 100000
+-- All resource tables are at the beginning of the resources. Real programs have less than this.
+local MAX_RESOURCE_TABLE_BYTES = 2 ^ 25
 
-local function number(text, at, count)
-	--: is(text, String); is(at, Number); is(count, Number)
+local function read_number(text, position, byte_count)
+	--: is(text, String); is(position, Number); is(byte_count, Number)
 	--: returns(Number)
 	local value = 0
-	for i = count, 1, -1 do value = value * 256 + (text:byte(at + i) or 0) end
+	for i = byte_count, 1, -1 do value = value * 256 + (text:byte(position + i) or 0) end
 	return value
 end
-local function text_property(name, text)
+local function create_text_property(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(property.TextProperty)
 	return { discriminator = "text", name = name, text = text }
 end
 
---: Section = { address = Number, from_byte = Number, count_bytes = Number }
+--: PeSection = { virtual_address = Number, from_byte = Number, section_byte_count = Number }
 
-return function(tools)
-	--: is(tools, results.EventLoop)
-	local HEAD = 65536
-	-- The PE header and what follows it, or "".
-	local function pe_of(text)
+-- The parts have these properties:
+-- kind: "section", "resource", "signature" or "appended".
+-- name: Of a section, or of a resource, where a number is written as "#1".
+-- type: Of a resource: a name such as "icon", "version" or "manifest", or a number.
+-- language: Of a resource, with the numbers that Windows uses.
+return function(event_loop)
+	--: is(event_loop, results.EventLoop)
+	--: returns(container_formats.ContainerFormat)
+	local MAX_HEADER_BYTES = 65536
+	-- Returns the PE header and what follows it, or "".
+	local function get_pe_header(text)
 		--: is(text, String)
 		--: returns(String)
-		-- All linkers put it right behind the first head. What is further away isn't looked for.
-		local at = number(text, 60, 4)
-		if text:sub(1, 2) ~= "MZ" or text:sub(at + 1, at + 4) ~= "PE\0\0" then return "" end
-		return text:sub(at + 1)
+		-- Linkers put it directly after the first header. It isn't searched beyond MAX_HEADER_BYTES.
+		local position = read_number(text, 60, 4)
+		if text:sub(1, 2) ~= "MZ" or text:sub(position + 1, position + 4) ~= "PE\0\0" then return "" end
+		return text:sub(position + 1)
 	end
 
-	-- The resources: a tree of types, names and languages. next_(problem)
-	local function find_resources(steps, file, table_at, table_bytes, sections, take, next_)
-		--: is(steps, results.OperationSequence)
+	-- Calls add_part for each resource. They are a tree of types, names and languages.
+	-- continuation(error_result, error_message): error_message: If some resources can't be found.
+	local function find_resources(operation_sequence, file, table_offset, table_byte_count, sections, add_part, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(table_at, Number); is(table_bytes, Number)
-		--: is(sections, List(Section))
-		--: is(take, Function({ Number, Number, List(property.Property) }, {}))
-		--: is(next_, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
+		--: is(table_offset, Number); is(table_byte_count, Number)
+		--: is(sections, List(PeSection))
+		--: is(add_part, Function({ Number, Number, List(property.Property) }, {}))
+		--: is(continuation, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
-			if got.discriminator ~= "done" then return next_(got, nil) end
-			local text, count, problem = got.value, 0, nil
-			--: is(problem, Optional(String))
-			local function name_of(id)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = table_offset, byte_count = table_byte_count }, function(part_result)
+			if part_result.discriminator ~= "done" then return continuation(part_result, nil) end
+			local text, resource_count, error_message = part_result.value, 0, nil
+			--: is(error_message, Optional(String))
+			local function get_name(id)
 				--: is(id, Number)
 				--: returns(String)
 				if id < 2 ^ 31 then return "#" .. ("%d"):format(id) end
-				local at = id - 2 ^ 31
-				-- UTF-16, where a pair stands for what is above U+FFFF. Halves of one mean nothing.
-				local all, first = {}, nil
-				--: is(all, List(String)); is(first, Optional(Number))
-				for i = 1, number(text, at, 2) do
-					local unit = number(text, at + 2 * i, 2)
-					if unit >= 0xD800 and unit < 0xDC00 then first = unit
+				local name_offset = id - 2 ^ 31
+				-- UTF-16. Unpaired surrogates are replaced.
+				local characters, high_surrogate = {}, nil
+				--: is(characters, List(String)); is(high_surrogate, Optional(Number))
+				for i = 1, read_number(text, name_offset, 2) do
+					local unit = read_number(text, name_offset + 2 * i, 2)
+					if unit >= 0xD800 and unit < 0xDC00 then high_surrogate = unit
 					elseif unit >= 0xDC00 and unit < 0xE000 then
-						all[#all + 1] = utf8.encode_code_point(first and 0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00 or 0xFFFD)
-						first = nil
-					else all[#all + 1] = utf8.encode_code_point(unit) end
+						characters[#characters + 1] = utf8.encode_code_point(high_surrogate and 0x10000 + (high_surrogate - 0xD800) * 1024 + unit - 0xDC00 or 0xFFFD)
+						high_surrogate = nil
+					else characters[#characters + 1] = utf8.encode_code_point(unit) end
 				end
-				return table.concat(all)
+				return table.concat(characters)
 			end
-			local function look(at, level, properties)
-				--: is(at, Number); is(level, Number)
+			local function read_table(directory_table_offset, depth, properties)
+				--: is(directory_table_offset, Number); is(depth, Number)
 				--: is(properties, List(property.Property))
 				--: returns()
-				-- The tables of strangers can lead back to themselves, but no deeper than this.
-				for i = 0, number(text, at + 12, 2) + number(text, at + 14, 2) - 1 do
-					local id, to = number(text, at + 16 + 8 * i, 4), number(text, at + 20 + 8 * i, 4)
-					local own = {}
-					--: is(own, List(property.Property))
-					for k, one in ipairs(properties) do own[k] = one end
-					if level == 1 then own[#own + 1] = text_property("type", TYPES[id] or name_of(id))
-					elseif level == 2 then own[#own + 1] = text_property("name", name_of(id))
-					else own[#own + 1] = { discriminator = "number", name = "language", number = id } end
-					count = count + 1
-					if count > MOST_RESOURCES or at + 24 + 8 * i > #text then
-						problem = "some of its resources can't be found"
+				-- In a damaged or malicious file, a table can contain itself, so the depth and the number are limited.
+				for i = 0, read_number(text, directory_table_offset + 12, 2) + read_number(text, directory_table_offset + 14, 2) - 1 do
+					local id, target_offset = read_number(text, directory_table_offset + 16 + 8 * i, 4), read_number(text, directory_table_offset + 20 + 8 * i, 4)
+					local entry_properties = {}
+					--: is(entry_properties, List(property.Property))
+					for k, parent_property in ipairs(properties) do entry_properties[k] = parent_property end
+					if depth == 1 then entry_properties[#entry_properties + 1] = create_text_property("type", RESOURCE_TYPE_NAMES[id] or get_name(id))
+					elseif depth == 2 then entry_properties[#entry_properties + 1] = create_text_property("name", get_name(id))
+					else entry_properties[#entry_properties + 1] = { discriminator = "number", name = "language", number = id } end
+					resource_count = resource_count + 1
+					if resource_count > MAX_RESOURCES or directory_table_offset + 24 + 8 * i > #text then
+						error_message = "some of its resources can't be found"
 						return
 					end
-					if to >= 2 ^ 31 then
-						if level < 3 then look(to - 2 ^ 31, level + 1, own) else problem = "some of its resources can't be found" end
+					if target_offset >= 2 ^ 31 then
+						if depth < 3 then read_table(target_offset - 2 ^ 31, depth + 1, entry_properties) else error_message = "some of its resources can't be found" end
 					else
-						local address, bytes, is_found = number(text, to, 4), number(text, to + 4, 4), false
+						local virtual_address, byte_count, is_found = read_number(text, target_offset, 4), read_number(text, target_offset + 4, 4), false
 						for _, section in ipairs(sections) do
-							if not is_found and address >= section.address and address + bytes <= section.address + section.count_bytes then
+							if not is_found and virtual_address >= section.virtual_address and virtual_address + byte_count <= section.virtual_address + section.section_byte_count then
 								is_found = true
-								take(section.from_byte + address - section.address, bytes, own)
+								add_part(section.from_byte + virtual_address - section.virtual_address, byte_count, entry_properties)
 							end
 						end
-						if not is_found then problem = "some of its resources can't be found" end
+						if not is_found then error_message = "some of its resources can't be found" end
 					end
 				end
 			end
-			look(0, 1, { text_property("kind", "resource") })
-			next_(nil, problem)
+			read_table(0, 1, { create_text_property("kind", "resource") })
+			continuation(nil, error_message)
 		end))
 	end
 
-	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.discriminator == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
-	end, list = function(steps, file, size, fail, next_)
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.discriminator ~= "done" then return fail(got) end
-			local head = pe_of(got.value)
-			if head == "" then return fail(results.failed("it isn't a Windows program")) end
-			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, parts.Listing)
-			local function take(from_byte, count_bytes, properties)
-				--: is(from_byte, Number); is(count_bytes, Number)
+	return embedded_parts({ event_loop = event_loop, name = "Windows program", is_recognized = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = MAX_HEADER_BYTES }, function(part_result) if part_result.discriminator == "done" then callback(results.success(get_pe_header(part_result.value) ~= "")) else callback(part_result) end end)
+	end, list_embedded_parts = function(operation_sequence, file, size, fail, continuation)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = MAX_HEADER_BYTES }, function(part_result)
+			if part_result.discriminator ~= "done" then return fail(part_result) end
+			local header = get_pe_header(part_result.value)
+			if header == "" then return fail(results.failed("it isn't a Windows program")) end
+			local listing = { parts = {}, problems = {}, data_losses_on_part_change = {} } --: is(listing, embedded_parts.EmbeddedPartList)
+			local function add_part(from_byte, byte_count, properties)
+				--: is(from_byte, Number); is(byte_count, Number)
 				--: is(properties, List(property.Property))
 				--: returns()
-				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
+				if from_byte + byte_count <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, byte_count = byte_count, properties = properties }
 				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
-			-- The COFF head has 20 bytes behind the four of the signature. 0x20b: 64 bits, where the head behind that is longer
-			local count, options_bytes = number(head, 6, 2), number(head, 20, 2)
-			local tables = 24 + (number(head, 24, 2) == 0x20b and 112 or 96)
-			local tables_count = number(head, tables - 4, 4)
-			local sections, ends_at = {}, number(head, 24 + 60, 4)
-			--: is(sections, List(Section))
-			for i = 0, math.min(count, MOST_SECTIONS) - 1 do
-				local at = 24 + options_bytes + SECTION_BYTES * i
-				local address, bytes, from = number(head, at + 12, 4), number(head, at + 16, 4), number(head, at + 20, 4)
-				if bytes > 0 and from > 0 then
-					sections[#sections + 1] = { address = address, from_byte = from, count_bytes = bytes }
-					take(from, bytes, { text_property("kind", "section"), text_property("name", head:sub(at + 1, at + 8):match("^[^%z]*") or "") })
-					ends_at = math.max(ends_at, from + bytes)
+			-- The COFF header has 20 bytes after the signature, which has four. 0x20b: 64-bit, where the optional header is longer.
+			local section_count, optional_header_byte_count = read_number(header, 6, 2), read_number(header, 20, 2)
+			local data_directories_offset = 24 + (read_number(header, 24, 2) == 0x20b and 112 or 96)
+			local data_directory_count = read_number(header, data_directories_offset - 4, 4)
+			local sections, end_offset = {}, read_number(header, 24 + 60, 4)
+			--: is(sections, List(PeSection))
+			for i = 0, math.min(section_count, MAX_SECTIONS) - 1 do
+				local position = 24 + optional_header_byte_count + SECTION_HEADER_BYTES * i
+				local virtual_address, byte_count, from_byte = read_number(header, position + 12, 4), read_number(header, position + 16, 4), read_number(header, position + 20, 4)
+				if byte_count > 0 and from_byte > 0 then
+					sections[#sections + 1] = { virtual_address = virtual_address, from_byte = from_byte, section_byte_count = byte_count }
+					add_part(from_byte, byte_count, { create_text_property("kind", "section"), create_text_property("name", header:sub(position + 1, position + 8):match("^[^%z]*") or "") })
+					end_offset = math.max(end_offset, from_byte + byte_count)
 				end
 			end
-			-- The place of the signatures is the only one that is told as it is in the file.
-			local signed_at, signed_bytes = tables_count > 4 and number(head, tables + 32, 4) or 0, tables_count > 4 and number(head, tables + 36, 4) or 0
-			if signed_at > 0 and signed_bytes > 0 then
-				take(signed_at, signed_bytes, { text_property("kind", "signature") })
-				listing.loses_if_changed[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
+			-- Only the signatures have a file offset instead of a virtual address.
+			local signature_offset, signature_byte_count = data_directory_count > 4 and read_number(header, data_directories_offset + 32, 4) or 0, data_directory_count > 4 and read_number(header, data_directories_offset + 36, 4) or 0
+			if signature_offset > 0 and signature_byte_count > 0 then
+				add_part(signature_offset, signature_byte_count, { create_text_property("kind", "signature") })
+				listing.data_losses_on_part_change[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
 			end
-			local appended_to = signed_bytes > 0 and signed_at >= ends_at and signed_at or size
-			if appended_to > ends_at then take(ends_at, appended_to - ends_at, { text_property("kind", "appended") }) end
-			if signed_bytes > 0 and signed_at + signed_bytes < size and signed_at >= ends_at then take(signed_at + signed_bytes, size - signed_at - signed_bytes, { text_property("kind", "appended") }) end
-			local address, bytes = tables_count > 2 and number(head, tables + 16, 4) or 0, tables_count > 2 and number(head, tables + 20, 4) or 0
+			local appended_end_offset = signature_byte_count > 0 and signature_offset >= end_offset and signature_offset or size
+			if appended_end_offset > end_offset then add_part(end_offset, appended_end_offset - end_offset, { create_text_property("kind", "appended") }) end
+			if signature_byte_count > 0 and signature_offset + signature_byte_count < size and signature_offset >= end_offset then add_part(signature_offset + signature_byte_count, size - signature_offset - signature_byte_count, { create_text_property("kind", "appended") }) end
+			local resources_address, resources_byte_count = data_directory_count > 2 and read_number(header, data_directories_offset + 16, 4) or 0, data_directory_count > 2 and read_number(header, data_directories_offset + 20, 4) or 0
 			for _, section in ipairs(sections) do
-				if bytes > 0 and address >= section.address and address < section.address + section.count_bytes then
-					local from = address - section.address
-					return find_resources(steps, file, section.from_byte + from, math.min(section.count_bytes - from, MOST_TABLES), sections, take, function(trouble, problem)
-						if trouble then return fail(trouble) end
-						listing.problems[#listing.problems + 1] = problem
-						next_(listing)
+				if resources_byte_count > 0 and resources_address >= section.virtual_address and resources_address < section.virtual_address + section.section_byte_count then
+					local offset_in_section = resources_address - section.virtual_address
+					return find_resources(operation_sequence, file, section.from_byte + offset_in_section, math.min(section.section_byte_count - offset_in_section, MAX_RESOURCE_TABLE_BYTES), sections, add_part, function(error_result, error_message)
+						if error_result then return fail(error_result) end
+						listing.problems[#listing.problems + 1] = error_message
+						continuation(listing)
 					end)
 				end
 			end
-			next_(listing)
+			continuation(listing)
 		end))
 	end })
 end

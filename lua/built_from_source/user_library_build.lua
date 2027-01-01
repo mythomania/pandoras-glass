@@ -49,7 +49,7 @@ return function(programs, sources)
 			if built ~= sum then
 				fail("what came out isn't the same as expected, so it isn't used: " .. built .. ", and not " .. sum .. ". Alpine's compiler may have changed.")
 			end
-			assert(files.rename(work .. "/out/" .. opts.file, there))
+			assert(files.rename_and_replace(work .. "/out/" .. opts.file, there))
 		end, folder)
 		say("done: " .. opts.done)
 	end

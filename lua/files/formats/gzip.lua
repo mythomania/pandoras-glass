@@ -1,75 +1,74 @@
--- gzip files (RFC 1952): a Format of lua/files/container_formats.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
+-- The format of gzip files (RFC 1952). The content of a .tar.gz is a tar file, which has a format of its own.
 --
---   gzip(tools) -> the Format. tools: { now_ms, wake, now_unix_seconds(), memory: bind.memory }
---
--- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are properties of the content:
--- "name", "comment", and changed_at_unix_seconds. They stay when the content is replaced, with the new time.
+-- The name and the comment in the header are the properties "name" and "comment" of the content. They stay when the content is replaced.
+-- The size of the content is unknown, because the file only contains that of its last member, modulo 4 GB.
 local create_deflate = require("deflate")
 local gzip_packer = require("files.formats.gzip_packer")
+local container_formats = require("files.container_formats")
 local files = require("files.file")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
 local property = require("search.property")
-local property = require("search.property")
 local results = require("results")
-local one_content = require("files.single_file_compression")
-local unpacked = require("files.decompressed_random_access")
+local single_file_compression = require("files.single_file_compression")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
---: extends(GzipFormatDependencies, unpacked.Tools)
+--: extends(GzipFormatDependencies, decompressed_random_access.InflateDependencies)
 --: extends(GzipFormatDependencies, results.EventLoop)
---: extends(GzipFormatDependencies, gzip_packer.Tools)
---: Head = { flags = Number, seconds = Number, name = Optional(String), comment = Optional(String) }
+--: extends(GzipFormatDependencies, gzip_packer.GzipCompressorDependencies)
+--: GzipHeader = { flags = Number, changed_at_unix_seconds = Number, original_name = Optional(String), file_comment = Optional(String) }
 
--- A head is read as far as this: names and comments of strangers have no limit.
-local HEAD = 65536
-local HAS_EXTRA, HAS_NAME, HAS_COMMENT = 4, 8, 16
+-- Names and comments can have any length. A header that is longer isn't read completely.
+local MAX_HEADER_BYTES = 65536
+local FEXTRA, FNAME, FCOMMENT = 4, 8, 16
 
-local function read_head(text)
-	--: is(text, String)
-	--: returns(Optional(Head))
-	if text:sub(1, 3) ~= "\31\139\8" or #text < 10 then return nil end
-	local flags, at = text:byte(4) or 0, 11
-	local seconds = (text:byte(5) or 0) + (text:byte(6) or 0) * 256 + (text:byte(7) or 0) * 65536 + (text:byte(8) or 0) * 2 ^ 24
-	local head = { flags = flags, seconds = seconds, name = nil, comment = nil } --: is(head, Head)
-	if flags % (2 * HAS_EXTRA) >= HAS_EXTRA then at = at + 2 + (text:byte(11) or 0) + (text:byte(12) or 0) * 256 end
-	local function take()
+local function parse_header(bytes)
+	--: is(bytes, String)
+	--: returns(Optional(GzipHeader))
+	if bytes:sub(1, 3) ~= "\31\139\8" or #bytes < 10 then return nil end
+	local flags, position = bytes:byte(4) or 0, 11
+	local changed_at_unix_seconds = (bytes:byte(5) or 0) + (bytes:byte(6) or 0) * 256 + (bytes:byte(7) or 0) * 65536 + (bytes:byte(8) or 0) * 2 ^ 24
+	local header = { flags = flags, changed_at_unix_seconds = changed_at_unix_seconds, original_name = nil, file_comment = nil } --: is(header, GzipHeader)
+	if flags % (2 * FEXTRA) >= FEXTRA then position = position + 2 + (bytes:byte(11) or 0) + (bytes:byte(12) or 0) * 256 end
+	local function read_zero_terminated_text()
 		--: returns(Optional(String))
-		local ends = text:find("\0", at, true)
-		if not ends then return nil end
-		local found = text:sub(at, ends - 1)
-		at = ends + 1
-		return found
+		local end_position = bytes:find("\0", position, true)
+		if not end_position then return nil end
+		local field_text = bytes:sub(position, end_position - 1)
+		position = end_position + 1
+		return field_text
 	end
-	if flags % (2 * HAS_NAME) >= HAS_NAME then head.name = take() end
-	if flags % (2 * HAS_COMMENT) >= HAS_COMMENT then head.comment = take() end
-	return head
+	if flags % (2 * FNAME) >= FNAME then header.original_name = read_zero_terminated_text() end
+	if flags % (2 * FCOMMENT) >= FCOMMENT then header.file_comment = read_zero_terminated_text() end
+	return header
 end
 
-return function(tools)
-	--: is(tools, GzipFormatDependencies)
-	local deflate, inflate = create_deflate(tools.memory), create_inflate(tools.memory)
+return function(dependencies)
+	--: is(dependencies, GzipFormatDependencies)
+	--: returns(container_formats.ContainerFormat)
+	local deflate, inflate = create_deflate(dependencies.memory), create_inflate(dependencies.memory)
 
-	local function look(steps, file, fail, next_)
-		--: is(steps, results.OperationSequence)
+	local function read_compressed_file_info(operation_sequence, file, on_failed, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ one_content.Seen }, {}))
+		--: is(on_failed, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ single_file_compression.CompressedFileInfo }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.discriminator ~= "done" then return fail(got) end
-			local head = read_head(got.value)
-			if not head then return fail(results.failed("it isn't gzip data")) end
+		operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = MAX_HEADER_BYTES }, function(part_result)
+			if part_result.discriminator ~= "done" then return on_failed(part_result) end
+			local header = parse_header(part_result.value)
+			if not header then return on_failed(results.failed("it isn't gzip data")) end
 			local properties = {}
 			--: is(properties, List(property.Property))
-			local name, comment = head.name, head.comment
+			local name, comment = header.original_name, header.file_comment
 			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
 			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.deflate_chunk, inflate.crc32, name, comment) end })
+			continuation({ size_bytes = nil, changed_at_unix_seconds = header.changed_at_unix_seconds > 0 and header.changed_at_unix_seconds or nil, content_properties = properties, open_content_stream = function() return decompressed_random_access.create_inflate_stream(dependencies, file, 0, nil, "", "") end, create_compressor = function() return gzip_packer(dependencies, deflate.deflate_chunk, inflate.crc32, name, comment) end })
 		end))
 	end
 
-	return one_content({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.discriminator == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
+	return single_file_compression({ event_loop = dependencies, name = "gzip", read_compressed_file_info = read_compressed_file_info, is_recognized = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = 3 }, function(part_result) if part_result.discriminator == "done" then callback(results.success(part_result.value == "\31\139\8")) else callback(part_result) end end)
 	end })
 end

@@ -26,7 +26,7 @@ local M = {}
 --: ImageSaver = { name = String, formats = List(ImageFormat), save_image = results.ReadOnly(Function({ ImageToSave, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
 -- Where a new file is written, for example { begin_writing = file.replace_in_chunks }, or one of media.file_destinations. The size is
 -- passed if it is known.
---: NewFileDestination = { begin_writing = Function({ files.ExpectedContentSize, results.ResultCallback(files.Writing) }, { results.Operation }) }
+--: NewFileDestination = { begin_writing = Function({ files.ExpectedContentSize, results.ResultCallback(files.FileContentWriter) }, { results.Operation }) }
 
 -- bits_per_channel, bits_per_sample: the precision of lossless files. 0 if the format doesn't store them as integers of a fixed size or
 -- doesn't have them.

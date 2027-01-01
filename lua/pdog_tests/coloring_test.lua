@@ -29,7 +29,7 @@ local function answer(colored, text)
 	local give_up = support.now_ms() + 20000
 	while not got do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 	return got
 end
@@ -39,7 +39,7 @@ local function comes_to(colored, text, names, wanted)
 	local got
 	colored.request_highlights(0, #text, function(marks) got = said(marks, text, names) end)
 	local give_up = support.now_ms() + 20000
-	while got ~= wanted and support.now_ms() < give_up do idle:recv(16, 50) end
+	while got ~= wanted and support.now_ms() < give_up do idle:receive(16, 50) end
 	eq(got, wanted)
 end
 

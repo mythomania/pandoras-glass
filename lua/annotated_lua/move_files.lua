@@ -84,11 +84,11 @@ if is_writing and #error_messages == 0 then
 				local folder = ""
 				for part in new_path:gmatch("([^/]+)/") do
 					folder = folder .. part
-					if disk.find_file_type(folder) ~= "dir" then disk.make_dir(folder) end
+					if disk.find_file_type(folder) ~= "dir" then disk.create_directory(folder) end
 					folder = folder .. "/"
 				end
 				local from = suffix == "" and new_path .. ".moving" or path
-				local is_moved, error_message = disk.rename_to_free(from, new_path .. suffix)
+				local is_moved, error_message = disk.rename_without_replacing(from, new_path .. suffix)
 				if not is_moved then report(from .. ": not moved: " .. (error_message or "")) end
 			end
 		end

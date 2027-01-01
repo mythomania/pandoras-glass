@@ -15,7 +15,7 @@ here was concluded by the coordinator or by the agent that built it, and is name
 | Part | Does |
 |---|---|
 | `lua/search/editable_properties.lua` | the interface: `list`, `set` (replaces all of a name), `add_another`, `remove`; and `either(own, kept)` for a thing whose own storage refuses some |
-| `lua/files/attribute_names.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
+| `lua/files/extended_attributes.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
 | `lua/files/disk_worker_tasks.lua` | a file's `list_properties`, `set_property`, `add_another_property`, `remove_property` (they existed) now go through that |
 | `lua/search/stored_editable_properties.lua` | the implementation in the app's store (`object_store.store`), by a key, and what was set recently; it tells of every change with the keys, and carries from one key to another |
 | `lua/search/sorted_texts.lua` | texts in order, to find the kept things in a folder that moves without going through all of them |
@@ -119,7 +119,7 @@ if `>` had the bound in it there would be no way to ask for more than it. For a 
 
 **What a file keeps is compared as what it's written as.** An extended attribute is a text, and the processes that read files for the search and for an index don't know
 the declared kinds. They don't have to: whoever reads a file's own properties for a search also gives what each text says when it's read as the kinds write
-(`property_kind.readings` in `files.file_search`'s `ask_for`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
+(`property_kind.readings` in `request_file_properties` of `files.file_search`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
 commas each of them. The kind that is declared for a name decides what a search asks for (`rating:>3` asks for a number), not what a reader finds, so nothing has to reach
 the readers when a kind is declared, and nothing is read again then. The same is done for a text that the store keeps from before its name had a kind. An index reads its
 files again once for this (the version of a file's own properties, `folders/folder_search.lua`).
@@ -152,7 +152,7 @@ The action's id, then each argument as name, `=` and a word or a text in double 
 that was given. This is for every action with parameters, not only this one. `ui.input_bindings`' Binding carries what it runs (`runs`, `args`).
 
 **In the index.** Tried: a property set on a file of an indexed folder is found by the search at once. The first part's doubt didn't hold: an index knows a file again by
-its stamp, which has the file's status change time in it (`disk_work.version_of`), and writing an attribute changes that.
+its stamp, which has the file's status change time in it (`disk_worker_tasks.version_from_status`), and writing an attribute changes that.
 
 ### Not in it
 

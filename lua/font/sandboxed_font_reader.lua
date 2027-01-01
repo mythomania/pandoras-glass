@@ -66,7 +66,7 @@ local SHOWN = { version = 5, manufacturer = 8, designer = 9, description = 10, l
 
 local InMemory = {}
 InMemory.__index = InMemory
-function InMemory:bytes(start_offset, count)
+function InMemory:read_at(start_offset, count)
 	--: is(start_offset, Number); is(count, Number)
 	local view = self.view
 	if start_offset >= view:size() then return view:view(0, 0), nil end
@@ -83,7 +83,7 @@ end
 
 local Film = {}
 Film.__index = Film
-function Film:bytes(start_offset, count)
+function Film:read_at(start_offset, count)
 	--: is(start_offset, Number); is(count, Number)
 	local requested_count, read_count = math.max(0, math.min(count, self.count - start_offset)), 0
 	local bytes = self.memory.Bytes(requested_count)
@@ -117,7 +117,7 @@ local function create_request_preparer(platform)
 
 
 	local function new_fonts()
-		return fonts({ harfbuzz = hb, files = { open = function() return file, nil end }, locale = "en", system_fonts = nil, home_folder_path = nil })
+		return fonts({ harfbuzz = hb, files = { open_file_for_reading = function() return file, nil end }, locale = "en", system_fonts = nil, home_folder_path = nil })
 	end
 
 	local function write_doubles(numbers)
@@ -253,11 +253,11 @@ local function create_request_preparer(platform)
 		local input_file = platform.input_file
 		if not input_file then return NO_FONT end
 		local font_source = new_input_font_file(memory, input_file, file_size)
-		local head = font_source:bytes(0, 4)
+		local head = font_source:read_at(0, 4)
 		local tag = head and head:size() == 4 and head:text(0, 4) or ""
 		if tag == "wOFF" or tag == "wOF2" then
 			if file_size > MAX_COMPRESSED_BYTES then return FAILED end
-			local bytes = font_source:bytes(0, file_size)
+			local bytes = font_source:read_at(0, file_size)
 			if not bytes or bytes:size() ~= file_size then return FAILED end
 			local unpacked = tag == "wOFF" and woff.unpack_woff(bytes, inflater) or tag == "wOF2" and woff2.unpack_woff2(bytes, brotli(memory, read_brotli_dictionary), memory) or nil
 			if not unpacked then return FAILED end

@@ -14,7 +14,7 @@ local image_encoder = require("image.image_encoder")
 local M = {}
 
 -- get_new_jpeg_quality(): Returns the quality (1 to 100) of a JPEG that isn't made from a JPEG, or nil.
---: InProcessConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), image_encoder = Optional(image_encoder.ImageEncoder), get_new_jpeg_quality = Function({}, { Optional(Number) }) }
+--: InProcessConverterDependencies = { image_files = file_system.FileSystem, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), image_encoder = Optional(image_encoder.ImageEncoder), get_new_jpeg_quality = Function({}, { Optional(Number) }) }
 --: extends(InProcessConverterDependencies, convertible_files.FileConverterDependencies)
 
 function M.create_in_process_converter(dependencies)

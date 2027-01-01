@@ -139,7 +139,7 @@ return function(options)
 	-- make(content): what is done with it once it's all there
 	local function receiving(make)
 		--: is(make, Function({ stores.Content, results.ResultCallback(files.File) }, {}))
-		--: returns(Function({ results.ResultCallback(files.Writing) }, { Running }))
+		--: returns(Function({ results.ResultCallback(files.FileContentWriter) }, { Running }))
 		return function(told)
 			local coming, why = store.create_incoming_content()
 			if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
@@ -154,7 +154,7 @@ return function(options)
 			end, cancel = function(gone)
 				coming.cancel()
 				return results.deliver_later(tools, gone, results.success_without_value)
-			end } --: is(writing, files.Writing)
+			end } --: is(writing, files.FileContentWriter)
 			return results.deliver_later(tools, told, results.success(writing))
 		end
 	end
@@ -191,7 +191,7 @@ return function(options)
 			if why then return results.deliver_later(tools, told, results.failed(why)) end
 			return changing("set " .. this_property.name, function(thing)
 				local now = value_of(thing, this_property.name)
-				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can only have one property called " .. this_property.name end
+				if now and not is_only and not named_texts.is_same_property(now, this_property) then return "files there can only have one property called " .. this_property.name end
 				put(thing, this_property)
 				if this_property.name == TAG and is_only then take_tags(thing, function(title) return this_property.discriminator == "text" and title ~= this_property.text end) end
 				return nil
@@ -214,14 +214,14 @@ return function(options)
 				local now = thing and thing.content(content_field)
 				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
 				if now.hash ~= content.hash then return results.deliver_later(tools, told, results.failed(CHANGED)) end
-				local bytes, why = content.read(range.from_byte, range.count_bytes)
+				local bytes, why = content.read(range.from_byte, range.byte_count)
 				return results.deliver_later(tools, told, bytes and results.success(bytes) or results.failed(why or "it can't be read"))
 			end, read = function(told)
 				local thing = there()
 				local now = thing and thing.content(content_field)
 				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
-				return files.read_whole(M.file(id, now), told)
-			end, replace = function(bytes, told) return files.write_whole(begin, bytes, files.PIECE, told) end, replace_in_pieces = function(_, told) return begin(told) end,
+				return files.read_whole_file(M.file(id, now), told)
+			end, replace = function(bytes, told) return files.write_in_chunks(begin, bytes, files.COPY_CHUNK_BYTES, told) end, replace_in_chunks = function(_, told) return begin(told) end,
 			delete_everywhere = function(told)
 				return changing("deleted it", function(thing)
 					thing.delete()
@@ -238,7 +238,7 @@ return function(options)
 						return nil
 					end
 					local now = value_of(thing, this_property.name)
-					if now and named_texts.is_same(now, this_property) then thing.set(this_property.name, nil) end
+					if now and named_texts.is_same_property(now, this_property) then thing.set(this_property.name, nil) end
 					return nil
 				end, told)
 			end } --: is(own, files.File)
@@ -268,7 +268,7 @@ return function(options)
 
 	local function adding(properties)
 		--: is(properties, List(property.Property))
-		--: returns(Optional(Function({ results.ResultCallback(files.Writing) }, { Running })), Optional(String))
+		--: returns(Optional(Function({ results.ResultCallback(files.FileContentWriter) }, { Running })), Optional(String))
 		local seen = {} --: is(seen, Set(String))
 		for _, one in ipairs(properties) do
 			local why = problem_of(one)
@@ -359,11 +359,11 @@ return function(options)
 	local own = { find_items = find, add_file = function(file, told)
 		local begin, why = adding(file.properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return files.write_whole(begin, file.content, files.PIECE, told)
+		return files.write_in_chunks(begin, file.content, files.COPY_CHUNK_BYTES, told)
 	end, add_file_in_chunks = function(properties, told)
 		local begin, why = adding(properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return begin(told)
-	end, list_property_names = function(told) return collections.list_names(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
+	end, list_property_names = function(told) return collections.list_property_names_of_files(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
 	return own
 end

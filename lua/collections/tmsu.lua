@@ -29,7 +29,7 @@ local words = require("commands.argument_list")
 --: local Running = results.Operation
 --: Known = { path = String, placed = folders.FileEntry }
 --: local Fail = Function({ results.ErrorResult }, {})
---: local Tags = Map(String, List(named_texts.NamedText))
+--: local Tags = Map(String, List(named_texts.StoredProperty))
 
 local OWN, TAG = ".tmsu", property.names.tag
 -- So many bytes of paths are asked about at once; Linux takes at least 128 KiB for all arguments.
@@ -42,14 +42,14 @@ local function escaped(text)
 	return (text:gsub("[^%w\128-\255]", "\\%0"))
 end
 local function written(one)
-	--: is(one, named_texts.NamedText)
+	--: is(one, named_texts.StoredProperty)
 	--: returns(String)
 	if one.text == "" then return escaped(one.name) end
 	return escaped(one.name) .. "=" .. escaped(one.text)
 end
 local function read_tag(line)
 	--: is(line, String)
-	--: returns(named_texts.NamedText)
+	--: returns(named_texts.StoredProperty)
 	local before, text, is_value, at = "", "", false, 1
 	while at <= #line do
 		local one = line:sub(at, at)
@@ -202,7 +202,7 @@ return function(options)
 			for _, path in ipairs(asked) do arguments[#arguments + 1] = tmsu.tags.raw("./" .. path) end
 			running.run_read_only(runner, steps, tmsu.tags.call(arguments), fail, function(output)
 				local i, tags = 0, {}
-				--: is(tags, List(named_texts.NamedText))
+				--: is(tags, List(named_texts.StoredProperty))
 				if is_alone then
 					found[first] = {}
 					i, tags = 1, found[first]
@@ -258,7 +258,7 @@ return function(options)
 		local function known(steps, fail, next_)
 			--: is(steps, results.OperationSequence)
 			--: is(fail, Fail)
-			--: is(next_, Function({ List(named_texts.NamedText) }, {}))
+			--: is(next_, Function({ List(named_texts.StoredProperty) }, {}))
 			--: returns()
 			look_again(steps, path, file, fail, function()
 				read_tags(steps, { path }, fail, function(tags) next_(tags[path] or {}) end)
@@ -266,20 +266,20 @@ return function(options)
 		end
 		-- What of these says the same as the property, or what else has its name.
 		local function some_of(tags, this_property, is_same)
-			--: is(tags, List(named_texts.NamedText))
+			--: is(tags, List(named_texts.StoredProperty))
 			--: is(this_property, property.Property)
 			--: is(is_same, Boolean)
-			--: returns(List(named_texts.NamedText))
-			local some = {} --: is(some, List(named_texts.NamedText))
+			--: returns(List(named_texts.StoredProperty))
+			local some = {} --: is(some, List(named_texts.StoredProperty))
 			for _, one in ipairs(tags) do
-				local own = named_texts.read(one)
-				if own.name == this_property.name and named_texts.is_same(own, this_property) == is_same then some[#some + 1] = one end
+				local own = named_texts.property_from_stored_property(one)
+				if own.name == this_property.name and named_texts.is_same_property(own, this_property) == is_same then some[#some + 1] = one end
 			end
 			return some
 		end
 		local function untag(steps, tags, fail, next_)
 			--: is(steps, results.OperationSequence)
-			--: is(tags, List(named_texts.NamedText))
+			--: is(tags, List(named_texts.StoredProperty))
 			--: is(fail, Fail)
 			--: is(next_, Function({}, {}))
 			--: returns()
@@ -294,7 +294,7 @@ return function(options)
 			--: is(is_only, Boolean)
 			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
-			local new, why = named_texts.write(this_property)
+			local new, why = named_texts.stored_property_from_property(this_property)
 			if not new then return results.deliver_later(tools, told, results.failed(why or "")) end
 			return running.queued(runner, function(steps, tell)
 				known(steps, tell, function(tags)
@@ -309,15 +309,15 @@ return function(options)
 				end)
 			end, told)
 		end
-		local replace, replace_in_pieces, set_is_program, delete = file.replace, file.replace_in_pieces, file.set_is_program, file.delete_everywhere
+		local replace, replace_in_pieces, set_is_program, delete = file.replace, file.replace_in_chunks, file.set_is_program, file.delete_everywhere
 		local own = { is_same_as = function(other) return file.is_same_as(originals[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds,
-			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part,
+			is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part,
 			replace = replace and function(content, told) return replace(content, again(told)) end, is_size_needed_first = file.is_size_needed_first,
-			replace_in_pieces = replace_in_pieces and function(coming, told)
+			replace_in_chunks = replace_in_pieces and function(coming, told)
 				return replace_in_pieces(coming, function(begun)
 					if begun.discriminator ~= "done" then return told(begun) end
 					local writing = begun.value
-					local wrapped = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(again(finished)) end } --: is(wrapped, files.Writing)
+					local wrapped = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(again(finished)) end } --: is(wrapped, files.FileContentWriter)
 					told(results.success(wrapped))
 				end)
 			end, set_is_program = set_is_program and function(whether, told) return set_is_program(whether, again(told)) end,
@@ -343,7 +343,7 @@ return function(options)
 			end,
 			list_properties = function(told) return running.queued(runner, function(steps, tell) known(steps, tell, function(tags)
 				local properties = {} --: is(properties, List(property.Property))
-				for i, one in ipairs(tags) do properties[i] = named_texts.read(one) end
+				for i, one in ipairs(tags) do properties[i] = named_texts.property_from_stored_property(one) end
 				tell(results.success(properties))
 			end) end, told) end,
 			set_property = function(this_property, told) return add(this_property, true, told) end, add_another_property = function(this_property, told) return add(this_property, false, told) end,
@@ -383,7 +383,7 @@ return function(options)
 					local all = {} --: is(all, List(Described))
 					for path, placed in pairs(found) do
 						local properties = {} --: is(properties, List(property.Property))
-						for i, one in ipairs(tags[path] or {}) do properties[i] = named_texts.read(one) end
+						for i, one in ipairs(tags[path] or {}) do properties[i] = named_texts.property_from_stored_property(one) end
 						if (is_tagged[path] or has_untagged) and property.matches_conditions(properties, conditions) then
 							all[#all + 1] = { file = M.file(path, placed.file), properties = properties, is_shared = (placed.known_hard_link_count or 1) > 1 }
 						end

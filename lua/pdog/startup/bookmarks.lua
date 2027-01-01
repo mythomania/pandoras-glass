@@ -23,7 +23,7 @@ local sqlite = require("tables.sqlite")
 local stores = require("object_store.store")
 
 --: Options = {
---:   files = on_disk.Files,
+--:   files = on_disk.FileSystem,
 --:   random_bytes = Function({ Number }, { String }),
 --:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
 --:   cache = Optional(String),
@@ -130,13 +130,13 @@ return function(o)
 		end)
 		local copy = folder .. "/places.sqlite"
 		local function remove()
-			files.remove(copy)
-			files.remove(copy .. "-wal")
-			files.remove_dir(folder)
+			files.remove_file_or_link(copy)
+			files.remove_file_or_link(copy .. "-wal")
+			files.remove_empty_directory(folder)
 		end
-		local made, trouble = files.make_private(folder)
-		if made then made, trouble = files.replace_file(copy, bytes, true) end
-		if made and log then made, trouble = files.replace_file(copy .. "-wal", log, true) end
+		local made, trouble = files.create_private_directories(folder)
+		if made then made, trouble = files.replace_file_without_sync(copy, bytes) end
+		if made and log then made, trouble = files.replace_file_without_sync(copy .. "-wal", log) end
 		if not made then
 			remove()
 			return results.deliver_later(tools, told, results.failed(trouble or "the copy can't be written"))
@@ -151,7 +151,7 @@ return function(o)
 		--: is(root, String)
 		--: returns(List(bookmark_import.Profile))
 		local all = {} --: is(all, List(bookmark_import.Profile))
-		for _, one in ipairs(files.list(root) or {}) do
+		for _, one in ipairs(files.list_directory(root) or {}) do
 			local at = root .. "/" .. one.name .. "/Bookmarks"
 			if is_chromium_profile(one.name) and files.find_file_type(at) == "file" then all[#all + 1] = { name = one.name, reads = at } end
 		end

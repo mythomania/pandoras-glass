@@ -28,7 +28,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Options = {
 --:   open = Function({ media_source.MediaSource, films.VideoOpenedCallback }, {}),
---:   files = on_disk.Files,
+--:   files = on_disk.FileSystem,
 --:   memory = memories.Memory,
 --:   place_of = indexed.GetStorageProperties,
 --:   cache = Optional(String),
@@ -149,7 +149,7 @@ function M.new(o)
 	-- The cache folder's files by name, in a list of its own (peaks/list: a line "<name> <bytes> <seen_at>" each; the last line about a name counts, and 0 bytes
 	-- mean that it's gone), so that a read or a write costs one line, and the folder is only gone through when there is no list.
 	local known, total, list, is_tried = nil, 0, nil, false
-	--: is(known, Optional(Map(String, Kept))); is(total, Number); is(list, Optional(on_disk.File)); is(is_tried, Boolean)
+	--: is(known, Optional(Map(String, Kept))); is(total, Number); is(list, Optional(on_disk.OpenFile)); is(is_tried, Boolean)
 	local function line(name, bytes, seen_at)
 		--: is(name, String); is(bytes, Number); is(seen_at, Number)
 		--: returns(String)
@@ -168,7 +168,7 @@ function M.new(o)
 			end
 		elseif folder then
 			-- Files from before there was a list, or whose list is lost.
-			for _, one in ipairs(files.list(folder) or {}) do
+			for _, one in ipairs(files.list_directory(folder) or {}) do
 				local status = #one.name == 32 and not one.name:find("%X") and files.status(folder .. "/" .. one.name)
 				if status then out[one.name] = { bytes = status.size, seen_at = status.mtime } end
 			end
@@ -179,21 +179,21 @@ function M.new(o)
 	end
 	-- The list, open at its end, once per run: written anew without the lines that later ones replaced.
 	local function open_list()
-		--: returns(Optional(on_disk.File))
+		--: returns(Optional(on_disk.OpenFile))
 		if is_tried or not folder then return list end
 		is_tried = true
 		local lines = {} --: is(lines, List(String))
 		for name, one in pairs(all()) do lines[#lines + 1] = line(name, one.bytes, one.seen_at) end
 		local new = folder .. "/list.new"
-		local ok, why = files.make_private(folder)
-		local file = nil --: is(file, Optional(on_disk.File))
+		local ok, why = files.create_private_directories(folder)
+		local file = nil --: is(file, Optional(on_disk.OpenFile))
 		if ok then
-			if files.status(new) then files.remove(new) end
-			file, why = files.create(new)
+			if files.status(new) then files.remove_file_or_link(new) end
+			file, why = files.create_private_file(new)
 		end
 		if file then
 			ok, why = file:write(o.memory.view(table.concat(lines)))
-			if ok then ok, why = files.rename(new, folder .. "/list") end
+			if ok then ok, why = files.rename_and_replace(new, folder .. "/list") end
 			if ok then list = file else file:close() end
 		end
 		if not list then o.log("can't save the list of waveforms: " .. tostring(why)) end
@@ -223,7 +223,7 @@ function M.new(o)
 		for _, name in ipairs(names) do
 			if total <= most * LEFT then return end
 			if name ~= made then
-				files.remove(folder .. "/" .. name)
+				files.remove_file_or_link(folder .. "/" .. name)
 				note(name, nil)
 			end
 		end
@@ -257,17 +257,17 @@ function M.new(o)
 		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
 		all()
 		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.samples_per_pair, peaks.samples_per_second, peaks.pair_count) .. peaks.int8_pairs .. peaks.clipped_bits .. peaks.int16_pairs
-		local ok, why = files.make_private(folder)
-		local file = nil --: is(file, Optional(on_disk.File))
+		local ok, why = files.create_private_directories(folder)
+		local file = nil --: is(file, Optional(on_disk.OpenFile))
 		if ok then
-			if files.status(to .. ".new") then files.remove(to .. ".new") end
-			file, why = files.create(to .. ".new")
+			if files.status(to .. ".new") then files.remove_file_or_link(to .. ".new") end
+			file, why = files.create_private_file(to .. ".new")
 		end
 		if file then
 			ok, why = file:write(o.memory.view(bytes))
 			file:close()
-			if ok then ok, why = files.rename(to .. ".new", to) end
-			if not ok then files.remove(to .. ".new") end
+			if ok then ok, why = files.rename_and_replace(to .. ".new", to) end
+			if not ok then files.remove_file_or_link(to .. ".new") end
 		end
 		if not file or not ok then return o.log("can't save a waveform: " .. tostring(why)) end
 		note(name, { bytes = #bytes, seen_at = o.now_unix_seconds() })

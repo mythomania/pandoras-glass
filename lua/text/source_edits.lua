@@ -100,7 +100,7 @@ local CHANGED_MESSAGE = "it was changed after it was read"
 -- Replaces the content of a file, if its hash is still expected_hash. Otherwise, or if something fails, the file keeps its content, and
 -- this returns nil and an error message. hash_bytes: Returns different texts for different bytes.
 function M.write_if_unchanged(files, hash_bytes, path, expected_hash, new_bytes)
-	--: is(files, file_system.Files); is(hash_bytes, Function({ String }, { String })); is(path, String); is(expected_hash, String); is(new_bytes, String)
+	--: is(files, file_system.FileSystem); is(hash_bytes, Function({ String }, { String })); is(path, String); is(expected_hash, String); is(new_bytes, String)
 	--: returns(Optional(Boolean), Optional(String))
 	-- A symbolic link stays a link.
 	local real_path, error_message = files.realpath(path)
@@ -113,22 +113,22 @@ function M.write_if_unchanged(files, hash_bytes, path, expected_hash, new_bytes)
 	if not status then return nil, status_error or "it can't be looked at" end
 	-- With this ending, nothing that looks for source files finds the temporary file.
 	local temporary_path = real_path .. ".new"
-	if not files.is_free(temporary_path) then return nil, temporary_path .. " is there already, perhaps from a computer that stopped" end
+	if not files.is_path_free(temporary_path) then return nil, temporary_path .. " is there already, perhaps from a computer that stopped" end
 	local is_written, write_error = files.replace_file(temporary_path, new_bytes)
-	if is_written then is_written, write_error = files.set_rights(temporary_path, status.rights) end
+	if is_written then is_written, write_error = files.set_permissions(temporary_path, status.permission_bits) end
 	if not is_written then
-		files.remove(temporary_path)
+		files.remove_file_or_link(temporary_path)
 		return nil, write_error or "it can't be written"
 	end
-	if files.exchange(temporary_path, real_path) then
+	if files.exchange_names(temporary_path, real_path) then
 		-- The temporary path has the replaced content now, so a change that somebody made in the meantime isn't lost.
 		local replaced_bytes = files.read_file(temporary_path)
 		if replaced_bytes and hash_bytes(replaced_bytes) == expected_hash then
-			files.remove(temporary_path)
+			files.remove_file_or_link(temporary_path)
 			return true, nil
 		end
-		if files.exchange(temporary_path, real_path) then
-			files.remove(temporary_path)
+		if files.exchange_names(temporary_path, real_path) then
+			files.remove_file_or_link(temporary_path)
 			return nil, CHANGED_MESSAGE
 		end
 		return nil, CHANGED_MESSAGE .. ", and what it had then is in " .. temporary_path
@@ -136,12 +136,12 @@ function M.write_if_unchanged(files, hash_bytes, path, expected_hash, new_bytes)
 	-- Where two names can't be exchanged, a change between this check and the rename would be lost.
 	local latest_bytes = files.read_file(real_path)
 	if not latest_bytes or hash_bytes(latest_bytes) ~= expected_hash then
-		files.remove(temporary_path)
+		files.remove_file_or_link(temporary_path)
 		return nil, CHANGED_MESSAGE
 	end
-	local is_renamed, rename_error = files.rename(temporary_path, real_path)
+	local is_renamed, rename_error = files.rename_and_replace(temporary_path, real_path)
 	if not is_renamed then
-		files.remove(temporary_path)
+		files.remove_file_or_link(temporary_path)
 		return nil, rename_error or "it can't be replaced"
 	end
 	return true, nil

@@ -83,7 +83,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 | **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/sequential_table.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
-A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+A sheet over 256 MB unpacked (`file.MAX_BYTES_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
 
 ### A database of somebody else
 
@@ -773,7 +773,7 @@ To type on both sides without swapping, the left column would need: carets and a
 
 **Marks for what changed since the last commit** stand beside the text: a green line for added lines, a blue line with gaps for changed ones, and a red line across where lines were removed. They are on by default (`editor.changed_lines` in the look, with actions). "Show changes since last commit" shows the same as a comparison.
 
-- **What a file had earlier is an interface** (`files.previous_versions`): `follow(path, told)` tells the bytes, and again when they are others. `pdog/startup/main.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
+- **What a file had earlier is an interface** (`files.previous_versions`): `subscribe(path, callback)` passes the bytes to the callback, and again when they have changed. `pdog/startup/main.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
 - **A Git repository is read by our own code** (`repositories.git_objects`), not by running `git`: loose objects, packs with their differences, packed references, several working trees and submodules, SHA-1 and SHA-256. It runs in a locked process (`lua/locked`) that can't open files. It names which part of which file it needs, and `git_commit` only gives it those that Git has in a repository, read by the process for disk access. Compared with `git show` for 84 files of a clone of this repository, and for small ones of both kinds: all the same [T]. Submodules weren't tried.
 - **Not read, so without marks:** objects borrowed from another repository (`objects/info/alternates`), references in reftables, pack indexes of version 1, and files that Git LFS keeps elsewhere. Files above 10 MB and files that aren't in the last commit have none either.
 - **Outside of a repository** nothing is started: the folders above the file are checked once for `.git`.

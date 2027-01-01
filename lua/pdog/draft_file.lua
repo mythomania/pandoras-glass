@@ -48,9 +48,9 @@ function M.new(o)
 		--: is(real, files.File); is(own, Draft)
 		--: returns(files.File)
 		local text, replace = own.text, real.replace
-		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, data_losses_on_change = real.data_losses_on_change,
+		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacked_bytes_before_start = nil, data_losses_on_change = real.data_losses_on_change,
 			read = function(told) return results.deliver_later(tools, told, results.success(text)) end,
-			read_part = function(range, told) return results.deliver_later(tools, told, results.success(text:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end,
+			read_part = function(range, told) return results.deliver_later(tools, told, results.success(text:sub(range.from_byte + 1, range.from_byte + range.byte_count))) end,
 			replace = replace and function(content, told)
 				local steps = results.create_operation_sequence()
 				steps.set_current_operation(real.read(function(read)

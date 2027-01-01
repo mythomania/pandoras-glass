@@ -1,32 +1,38 @@
--- What people call a program, from its id on Wayland or its class on X11: the name in its .desktop file (Desktop Entry Specification 1.5), which has the same name as the id.
---
---   program_names({ getenv, read_file }) -> name_of(id) -> its name, or the id if there is no such file
---: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+-- Names of programs for display, from their desktop entries (Desktop Entry Specification 1.5).
+local M = {}
 
-return function(o)
-	--: is(o, Options)
-	local known = {} --: is(known, Map(String, String))
-	local function look_up(id)
-		--: is(id, String)
+--: ProgramNameDependencies = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+
+-- Returns find_program_name(app_id). app_id: On Wayland the app ID, on X11 the class, which is the file name of the desktop entry without
+-- ".desktop". Returns app_id if there is no desktop entry.
+function M.create_program_name_finder(dependencies)
+	--: is(dependencies, ProgramNameDependencies)
+	--: returns(Function({ String }, { String }))
+	local names_by_app_id = {} --: is(names_by_app_id, Map(String, String))
+	local function read_program_name(app_id)
+		--: is(app_id, String)
 		--: returns(String)
-		-- It comes from another program.
-		if id:find("/", 1, true) or id:find("^%.") then return id end
-		local home = o.getenv("HOME")
-		local folders = (o.getenv("XDG_DATA_HOME") or home and home .. "/.local/share" or "") .. ":" .. (o.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share")
-		for folder in folders:gmatch("[^:]+") do
-			for _, name in ipairs({ id, id:lower() }) do
-				local text = o.read_file(folder .. "/applications/" .. name .. ".desktop")
-				local entry = text and ("\n" .. text .. "\n["):match("\n%[Desktop Entry%][^\n]*(\n.-)\n%[")
-				local found = entry and entry:match("\nName[ \t]*=[ \t]*([^\r\n]+)")
-				if found then return found end
+		-- app_id comes from another program, and must not lead out of the folders.
+		if app_id:find("/", 1, true) or app_id:find("^%.") then return app_id end
+		local home = dependencies.getenv("HOME")
+		local data_folders = (dependencies.getenv("XDG_DATA_HOME") or home and home .. "/.local/share" or "") .. ":" .. (dependencies.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share")
+		for folder in data_folders:gmatch("[^:]+") do
+			for _, file_name in ipairs({ app_id, app_id:lower() }) do
+				local text = dependencies.read_file(folder .. "/applications/" .. file_name .. ".desktop")
+				local desktop_entry_group = text and ("\n" .. text .. "\n["):match("\n%[Desktop Entry%][^\n]*(\n.-)\n%[")
+				local program_name = desktop_entry_group and desktop_entry_group:match("\nName[ \t]*=[ \t]*([^\r\n]+)")
+				if program_name then return program_name end
 			end
 		end
-		return id
+		return app_id
 	end
-	return function(id)
-		--: is(id, String)
-		local name = known[id] or look_up(id)
-		known[id] = name
-		return name
+	return function(app_id)
+		--: is(app_id, String)
+		--: returns(String)
+		local program_name = names_by_app_id[app_id] or read_program_name(app_id)
+		names_by_app_id[app_id] = program_name
+		return program_name
 	end
 end
+
+return M

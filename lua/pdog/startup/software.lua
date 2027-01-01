@@ -32,13 +32,13 @@ return function(o)
 	local home = o.home
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local disk = { read_file = function(path) return (files.read_file(path)) end, read_beginning = function(path, count)
-		local file = files.open(path)
+		local file = files.open_file_for_reading(path)
 		if not file then return nil end
 		local bytes = file:read(count)
 		file:close()
 		return bytes
 	end, list = function(path)
-		local all = files.list(path)
+		local all = files.list_directory(path)
 		if not all then return nil end
 		local names = {}
 		for i, one in ipairs(all) do names[i] = one.name end
@@ -50,7 +50,7 @@ return function(o)
 		local stat = files.stat(path)
 		return stat and stat.mtime
 	end, real = function(path) return (files.realpath(path)) end, origin = function(path)
-		for _, one in ipairs(files.attributes(path) or {}) do if one.name == "xdg.origin.url" or one.name == "user.xdg.origin.url" then return one.text end end
+		for _, one in ipairs(files.list_extended_attributes(path) or {}) do if one.name == "xdg.origin.url" or one.name == "user.xdg.origin.url" then return one.text end end
 		return nil
 	end } --: is(disk, software.Disk)
 
@@ -136,7 +136,7 @@ return function(o)
 
 	local function running()
 		local all = {} --: is(all, List(listed.Process))
-		for _, one in ipairs(files.list("/proc") or {}) do
+		for _, one in ipairs(files.list_directory("/proc") or {}) do
 			local pid = one.name:match("^%d+$")
 			-- Only of this person's own processes can the program file be asked for.
 			local program = pid and files.realpath("/proc/" .. pid .. "/exe")

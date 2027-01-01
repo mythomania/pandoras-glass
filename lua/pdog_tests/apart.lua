@@ -44,7 +44,7 @@ programs.run_main_and_exit("apart.lua", function()
 	for name, value in pairs(GONE) do set[name] = value end
 	for name, below in pairs({ HOME = "home", XDG_STATE_HOME = "state", XDG_CONFIG_HOME = "config", XDG_CACHE_HOME = "cache", XDG_DATA_HOME = "data", XDG_RUNTIME_DIR = "run" }) do
 		set[name] = folder .. "/" .. below
-		assert(programs.files.make_private(set[name]))
+		assert(programs.files.create_private_directories(set[name]))
 	end
 	-- Whoever still has the other end of this open isn't done yet. The command keeps the process id, so what is sent to that reaches it.
 	assert(ffi.C.mkfifo(folder .. "/open", 384) == 0, "cannot make a pipe") -- 0600

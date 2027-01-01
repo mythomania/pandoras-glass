@@ -66,13 +66,13 @@ end
 
 function T.a_place_for_others_is_used_again_and_tidied()
 	local directory, now = support.directory(), assert((support.files.stat(support.root))).mtime
-	local passed = passing.new({ files = support.files.on_disk(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
-	local first = assert((passed.put("a.png", "1")))
-	local second = assert((passed.put("a.png", "2")))
+	local passed = passing.create_temporary_files({ files = support.files.get_file_system(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
+	local first = assert((passed.create_file("a.png", "1")))
+	local second = assert((passed.create_file("a.png", "2")))
 	assert(first ~= second and first:find("/a%.png$") and second:find("/a%.png$"))
 	eq(support.files.read_file(first), "1")
 	now = assert((support.files.stat(first))).mtime + 86401
-	passed.tidy()
+	passed.delete_old_files()
 	local left = support.files.read_file(first)
 	directory.remove()
 	eq(left, nil)

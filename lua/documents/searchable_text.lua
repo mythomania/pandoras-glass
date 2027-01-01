@@ -80,14 +80,14 @@ function M.create_reader(options)
 		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(name, Optional(String))
 		--: is(on_error, Function({ results.ErrorResult }, {})); is(on_recognized, Function({ Optional(RecognizedFile) }, {}))
 		--: returns()
-		operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = FORMAT_DETECTION_BYTE_COUNT }, function(first_part)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = FORMAT_DETECTION_BYTE_COUNT }, function(first_part)
 			if first_part.discriminator ~= "done" then return on_error(first_part) end
 			local first_bytes = first_part.value
 			local format, size_bytes = M.detect_format(first_bytes, name, formats), file.size_bytes
 			if not format then return on_recognized(nil) end
 			if #first_bytes < FORMAT_DETECTION_BYTE_COUNT and #first_bytes <= max_byte_count then return on_recognized({ format = format, content = first_bytes }) end
 			if size_bytes and size_bytes > max_byte_count then return on_error(results.failed("it's too large to be searched")) end
-			operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = max_byte_count + 1 }, function(content_result)
+			operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = max_byte_count + 1 }, function(content_result)
 				if content_result.discriminator ~= "done" then return on_error(content_result) end
 				if #content_result.value > max_byte_count then return on_error(results.failed("it's too large to be searched")) end
 				on_recognized({ format = format, content = content_result.value })

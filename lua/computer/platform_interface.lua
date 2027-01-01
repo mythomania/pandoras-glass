@@ -54,7 +54,7 @@ local terminals = require("terminals.starting")
 local trash = require("files.trash")
 local windows = require("window.window")
 
---: local AppFolder = app_folders.OwnFolder
+--: local AppFolder = app_folders.AppFolderKind
 -- list(): Returns the graphics cards.
 -- select_gpu(gpu, on_unusable): Selects the card that draws the windows, as in linux.gpu_process. Initially none does. Calls
 --   on_unusable(reason, was_in_use) if it can't be used. was_in_use: It has drawn something, or an environment variable names it.
@@ -109,18 +109,17 @@ local windows = require("window.window")
 -- get_available_capacity(): Returns how much work the computer can do in addition.
 --
 -- Files and disks. get_folder(path) in the parameters returns the folders.folder.Folder at a path, as `at` of folders.disk_folder does.
--- replace_file(path, bytes, may_be_lost): Writes the whole file or nothing, and waits for the disk (files.file_system). Returns nil and the
---   error if it failed.
+-- replace_file(path, bytes), replace_file_without_sync(path, bytes): See files.file_system.
 -- create_save_queue(on_write_failure_changed): Saves the program's own files without waiting for the disk (files.save_queue).
 -- create_disk_folders(is_low_priority, on_entry_found): See folders.disk_folder. Gives access to all files, so it's only for the part of
 --   the program that decides who may access what.
 -- get_storage_properties(path, index_folder, permanent_drives): As search.indexed_source.GetStorageProperties.
 -- find_free_disk_bytes(path): Returns how many bytes this user can still write there, or nil if unknown.
 -- get_max_watched_folders(): Returns how many folders all programs of this user together can watch, or nil if unknown.
--- open_disks(get_folder): The disks of this computer, from UDisks (linux.drives). Connects to the system bus.
+-- open_disks(get_folder): The disks of this computer, from UDisks (linux.local_disks). Connects to the system bus.
 -- create_last_commit_source(get_folder): The content of files in the last commit of their Git repository.
--- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long operations run
---   in another process while the program waits (object_store.open_object_store).
+-- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long
+--   operations run in another process while the program waits (object_store.open_object_store).
 -- open_index(path): Opens an index file for search.indexed_source. It's as private as the indexed content, so it has to be in a folder of
 --   the user's cache that only the user can read. For content on an encrypted or removable disk, only create it if the user wants that
 --   (search.indexes).
@@ -128,8 +127,8 @@ local windows = require("window.window")
 -- open_database(path): Opens an SQLite database, which may be untrusted, in separate processes (linux.databases).
 --
 -- Images, video, documents and fonts:
--- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that need a
---   library.
+-- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that
+--   need a library.
 -- open_preview_cache(options): The stored previews of files (image.preview_cache), or nil and the error.
 -- open_video(source, callback): Opens a video or audio file (video.video_reader). The callback runs while the program waits.
 -- play_video(film, options): Plays it (video.video_player) through sound_output_device.
@@ -153,7 +152,7 @@ local windows = require("window.window")
 -- popup_mode_selector.select_popup_mode(mode): How controls beside a window are displayed. "popups". "part_of_window": As part of the
 --   window, on desktops that provide the positions of windows. "by_desktop", the default: As "part_of_window" on desktops that draw popups
 --   above all windows (popups_over_windows in wayland.window_positions), otherwise as popups.
--- set_windows_hidden(is_hidden, callback): Hides all windows of this program, or shows them where they were (set_hidden of linux.desktops).
+-- set_windows_hidden(is_hidden, callback): Hides all windows of this program, or shows them where they were (linux.desktops).
 --   Calls callback(has_succeeded, error).
 -- list_desktop_windows(callback): Calls back with the windows of all programs, or with nil if the desktop doesn't provide them.
 -- capture_all_screens(callback): Calls callback(images by screen name), or callback(nil, error).
@@ -177,8 +176,8 @@ local windows = require("window.window")
 -- Sound:
 -- sound_output_device: The user's sound server, which is only connected when something is played: PULSE_SERVER, or the default socket of
 --   PulseAudio and PipeWire (audio_io.pulse_sound_output).
--- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through its
---   PulseAudio protocol (audio_io.pulse_peak_meters).
+-- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through
+--   its PulseAudio protocol (audio_io.pulse_peak_meters).
 --
 -- Network and D-Bus:
 -- connect_dbus(bus): Returns a new connection. Whether the bus can be reached is only known later, from its state and the errors of the
@@ -194,8 +193,8 @@ local windows = require("window.window")
 -- create_command_runner(bubblewrap_path): Starts programs in a sandbox (bubblewrap), where they can only read the system's programs and
 --   libraries and what they are given. nil: without a sandbox, with all permissions of the user.
 -- create_terminal_process_starter(): Starts programs in pseudoterminals, with all permissions of the user.
--- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.running_rows). get_interval_ms(): Returns the
---   time between two updates.
+-- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns
+--   the time between two updates.
 -- find_power_supply(): Returns nil if the system doesn't provide it.
 --: Computer = {
 --:   now_ms = Function({}, { Number }),
@@ -222,10 +221,10 @@ local windows = require("window.window")
 --:   start_page_builder = Function({ String }, { Optional(streams.Stream), Optional(String) }),
 --:   start_image_converter = Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })),
 --:   get_available_capacity = Optional(Function({}, { AvailableCapacity })),
---:   files = file_system.Files,
---:   replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }),
---:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.Saving }),
---:   create_disk_folders = Function({ Optional(Boolean), Optional(Function({ String, file_system.Status }, {})) }, { disk_folder.DiskFolders }),
+--:   files = file_system.FileSystem,
+--:   replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }), replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }),
+--:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.SaveQueue }),
+--:   create_disk_folders = Function({ Optional(Boolean), Optional(Function({ String, file_system.FileStatus }, {})) }, { disk_folder.DiskFolders }),
 --:   create_trash = Function({ Function({ String }, { folders.Folder }) }, { trash.Trash }),
 --:   get_storage_properties = indexed_source.GetStorageProperties,
 --:   find_free_disk_bytes = Function({ String }, { Optional(Number) }),
