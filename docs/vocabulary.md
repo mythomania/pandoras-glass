@@ -324,7 +324,9 @@ Time, windows and actions:
 | `window role`, `reserved space` | ordinary or pinned to the screen; what a pinned window keeps free at an edge |
 | client-side decorations | title bar and border that the program draws |
 | `native_window` | on Windows: a Win32 window, as opposed to `window`, which is a window of the program and can get another `native_window` |
-| `monitor`, `work_area` | on Windows, as in the Win32 API: a screen; its area without the taskbar and other app bars |
+| `monitor`, `work_area` | a screen, as desktops and the Win32 API call it; its area without what the desktop keeps free, such as bars and the taskbar |
+| `ResizeEdge` | the edge or corner of a window that a resize moves: `"n"`, `"ne"`, `"e"` and so on, clockwise |
+| `DropEffect` | what happens to dragged or copied data at its target, as in the HTML and Win32 APIs: `"copy"`, `"move"` or `"link"` |
 | `show_state` | on Windows, as in the Win32 API: `"normal"`, `"minimized"` or `"maximized"` |
 | `app bar`, virtual desktop, container | on Windows, as in the Win32 API: a window for which an edge of a monitor is kept free; what the Task View switches; an AppContainer |
 | cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
