@@ -366,7 +366,20 @@ return function(state, types)
 				end
 			end
 		end
+		-- One that isn't used, as in `function Id(T) return { number = Number } end`, only tells types apart. It is as if it came out. Known first, as what contains it depends on it.
+		local function add_unused(one)
+			local is_used = {}
+			each_field(one, function(type)
+				params_in(type, function(param) is_used[param] = true end)
+			end)
+			for index, param in ipairs(one.params) do
+				if not is_used[param] then
+					add_way(found[one][index], false, true, false, nil, nil)
+				end
+			end
+		end
 		uses_of(constructor)
+		local is_first = true
 		repeat
 			has_changed = false
 			-- What the others are made of comes later in the list.
@@ -380,9 +393,13 @@ return function(state, types)
 					end
 					return either
 				end
+				if is_first then
+					add_unused(all[index])
+				end
 				look(all[index])
 				index = index + 1
 			end
+			is_first = false
 			for position = #all, 1, -1 do
 				look(all[position])
 			end
@@ -390,8 +407,7 @@ return function(state, types)
 		for _, one in ipairs(all) do
 			for _, uses in ipairs(found[one]) do
 				if #uses == 0 then
-					-- One that isn't used, as in `function Id(T) return { number = Number } end`, or that is only handed around in a circle, only tells types apart. It is as if it
-					-- came out.
+					-- One that is only handed around in a circle isn't used either.
 					uses[1] = { is_in = false, is_data = true }
 				end
 				uses.known = nil
