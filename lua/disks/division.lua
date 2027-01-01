@@ -1,113 +1,115 @@
--- What would become of a disk if it was divided anew, for all impls of disks.disk. It only calculates.
---
---   division.of(size_bytes, parts, is_divided, wanted) -> a Division, or nil and why it can't be. parts: what is there now, in its order. is_divided: whether there is a partition table; without one,
---     a part is all of the disk
---   Part: volume: what it's called for whoever wants to keep it. offset_bytes, size_bytes
---   Division: pieces: what is to be there, in its order: kept: the part that stays as it is, or nil for a new one. goes: the parts that don't stay. makes_table: whether the partition table is
---     made anew, as nothing stays
---   division.plan_parts(division, name) -> the changes and the losses for a change_plans.change_plan.Plan. name: that of the disk, for people
+-- Calculates new partitions for a disk and describes the changes for a ChangePlan, for all implementations of disks.disk. Doesn't access
+-- disks.
 local disks = require("disks.disk")
-local plans = require("change_plans.change_plan")
+local change_plans = require("change_plans.change_plan")
 
 local M = {}
 
---: Part = { volume = disks.Volume, offset_bytes = Number, size_bytes = Number }
---: Piece = { kept = Optional(Part), offset_bytes = Number, size_bytes = Number, label = Optional(String), format = Optional(String) }
---: Division = { pieces = List(Piece), goes = List(Part), makes_table = Boolean }
+-- volume: Identifies the partition by comparison with RequestedVolume.kept_volume.
+--: ExistingPartition = { volume = disks.Volume, offset_bytes = Number, size_bytes = Number }
+-- kept_partition: nil for a new partition.
+--: PlannedPartition = { kept_partition = Optional(ExistingPartition), offset_bytes = Number, size_bytes = Number, label = Optional(String), volume_format = Optional(String) }
+-- planned_partitions: In the order on the disk.
+-- creates_partition_table: Nothing is kept, so the partition table is replaced.
+--: Partitioning = { planned_partitions = List(PlannedPartition), removed_partitions = List(ExistingPartition), creates_partition_table = Boolean }
 
--- Where partitions begin, as all programs do it: a multiple of this. The tables at both ends have room in as much.
-local UNIT = 1048576
-local LEAST = UNIT
+-- Partitions start at multiples of this, as with other partitioning programs. This also leaves enough space for the partition tables at
+-- both ends.
+local ALIGNMENT_BYTES = 1048576
+local MIN_VOLUME_BYTES = ALIGNMENT_BYTES
 
-function M.size_text(bytes)
+local function format_size(bytes)
 	--: is(bytes, Number)
 	--: returns(String)
-	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1
-	while bytes >= 1000 and at < #units do bytes, at = bytes / 1000, at + 1 end
-	local unit = units[at] or ""
+	local units, index = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1
+	while bytes >= 1000 and index < #units do bytes, index = bytes / 1000, index + 1 end
+	local unit = units[index] or ""
 	return bytes % 1 == 0 and ("%d %s"):format(bytes, unit) or ("%.1f %s"):format(bytes, unit)
 end
 
-local function describe(label, format, size_bytes)
+local function describe_volume(label, volume_format, size_bytes)
 	--: is(label, Optional(String))
-	--: is(format, Optional(String))
+	--: is(volume_format, Optional(String))
 	--: is(size_bytes, Number)
 	--: returns(String)
-	return ("%s, %s, %s"):format(label or "without a name", format or "without a format", M.size_text(size_bytes))
+	return ("%s, %s, %s"):format(label or "without a name", volume_format or "without a format", format_size(size_bytes))
 end
 
-function M.calculate_division(size_bytes, parts, is_divided, wanted)
-	--: is(size_bytes, Number)
-	--: is(parts, List(Part))
-	--: is(is_divided, Boolean)
-	--: is(wanted, List(disks.Wanted))
-	--: returns(Optional(Division), Optional(String))
-	local last_place, pieces, goes, stays = math.floor(size_bytes / UNIT) * UNIT - UNIT, {}, {}, {}
-	--: is(pieces, List(Piece)); is(goes, List(Part)); is(stays, Map(Number, Boolean))
-	-- For each wanted one the part that it keeps, if any.
-	local kept, at = {}, 0 --: is(kept, Map(Number, Part))
-	for i, one in ipairs(wanted) do
-		local volume, size = one.keeps, one.size_bytes
+-- calculate_partitioning(disk_size_bytes, existing_partitions, has_partition_table, requested_volumes): Returns the partitions that result
+--   from requested_volumes, or nil and an error message.
+-- existing_partitions: In the order on the disk. Without a partition table, the only one is the whole disk.
+function M.calculate_partitioning(disk_size_bytes, existing_partitions, has_partition_table, requested_volumes)
+	--: is(disk_size_bytes, Number)
+	--: is(existing_partitions, List(ExistingPartition))
+	--: is(has_partition_table, Boolean)
+	--: is(requested_volumes, List(disks.RequestedVolume))
+	--: returns(Optional(Partitioning), Optional(String))
+	local end_offset_bytes, planned_partitions, removed_partitions, is_kept_by_index = math.floor(disk_size_bytes / ALIGNMENT_BYTES) * ALIGNMENT_BYTES - ALIGNMENT_BYTES, {}, {}, {}
+	--: is(planned_partitions, List(PlannedPartition)); is(removed_partitions, List(ExistingPartition)); is(is_kept_by_index, Map(Number, Boolean))
+	local kept_partitions_by_request, last_kept_index = {}, 0 --: is(kept_partitions_by_request, Map(Number, ExistingPartition))
+	for i, requested_volume in ipairs(requested_volumes) do
+		local volume, requested_bytes = requested_volume.kept_volume, requested_volume.size_bytes
 		if volume then
-			if not is_divided then return nil, "the disk isn't divided, so nothing on it can stay when it is" end
-			local found
-			for n, part in ipairs(parts) do if part.volume == volume then found = n end end
-			if not found then return nil, "a volume that is to stay isn't on this disk" end
-			if found <= at then return nil, "the volumes that stay have to be in the order in which they are" end
-			at, kept[i], stays[found] = found, parts[found], true
-		elseif size and size < LEAST then return nil, "a volume has to have at least " .. M.size_text(LEAST) end
+			if not has_partition_table then return nil, "the disk isn't divided, so nothing on it can stay when it is" end
+			local kept_index
+			for partition_index, partition in ipairs(existing_partitions) do if partition.volume == volume then kept_index = partition_index end end
+			if not kept_index then return nil, "a volume that is to stay isn't on this disk" end
+			if kept_index <= last_kept_index then return nil, "the volumes that stay have to be in the order in which they are" end
+			last_kept_index, kept_partitions_by_request[i], is_kept_by_index[kept_index] = kept_index, existing_partitions[kept_index], true
+		elseif requested_bytes and requested_bytes < MIN_VOLUME_BYTES then return nil, "a volume has to have at least " .. format_size(MIN_VOLUME_BYTES) end
 	end
-	for n, part in ipairs(parts) do if not stays[n] then goes[#goes + 1] = part end end
-	-- What isn't kept is laid out between those that are.
-	local place, i = UNIT, 1
-	while i <= #wanted do
-		local own = kept[i]
-		if own then
-			pieces[#pieces + 1] = { kept = own, offset_bytes = own.offset_bytes, size_bytes = own.size_bytes, label = own.volume.label, format = own.volume.format }
-			place, i = math.ceil((own.offset_bytes + own.size_bytes) / UNIT) * UNIT, i + 1
+	for partition_index, partition in ipairs(existing_partitions) do if not is_kept_by_index[partition_index] then removed_partitions[#removed_partitions + 1] = partition end end
+	-- Places the new partitions in the gaps between the kept ones.
+	local offset_bytes, request_index = ALIGNMENT_BYTES, 1
+	while request_index <= #requested_volumes do
+		local kept_partition = kept_partitions_by_request[request_index]
+		if kept_partition then
+			planned_partitions[#planned_partitions + 1] = { kept_partition = kept_partition, offset_bytes = kept_partition.offset_bytes, size_bytes = kept_partition.size_bytes, label = kept_partition.volume.label, volume_format = kept_partition.volume.volume_format }
+			offset_bytes, request_index = math.ceil((kept_partition.offset_bytes + kept_partition.size_bytes) / ALIGNMENT_BYTES) * ALIGNMENT_BYTES, request_index + 1
 		else
-			local first, stop, sum, rest = i, last_place, 0, nil
-			--: is(rest, Optional(Number))
-			while i <= #wanted and not kept[i] do
-				local one = wanted[i]
-				local size = one and one.size_bytes
-				if size then sum = sum + math.ceil(size / UNIT) * UNIT
+			local first_request_index, gap_end_bytes, requested_total_bytes, remainder_request_index = request_index, end_offset_bytes, 0, nil
+			--: is(remainder_request_index, Optional(Number))
+			while request_index <= #requested_volumes and not kept_partitions_by_request[request_index] do
+				local requested_volume = requested_volumes[request_index]
+				local requested_bytes = requested_volume and requested_volume.size_bytes
+				if requested_bytes then requested_total_bytes = requested_total_bytes + math.ceil(requested_bytes / ALIGNMENT_BYTES) * ALIGNMENT_BYTES
 				else
-					if rest then return nil, "only one volume can take all that is left" end
-					rest = i
+					if remainder_request_index then return nil, "only one volume can take all that is left" end
+					remainder_request_index = request_index
 				end
-				i = i + 1
+				request_index = request_index + 1
 			end
-			local following = kept[i]
-			if following then stop = math.floor(following.offset_bytes / UNIT) * UNIT end
-			local left = stop - place - sum
-			if left < (rest and LEAST or 0) then return nil, ("it doesn't fit: %s are missing"):format(M.size_text((rest and LEAST or 0) - left)) end
-			for n = first, i - 1 do
-				local one = wanted[n]
-				local size = one and one.size_bytes
-				local own_size = size and math.ceil(size / UNIT) * UNIT or left
-				pieces[#pieces + 1] = { kept = nil, offset_bytes = place, size_bytes = own_size, label = one and one.label, format = one and one.format }
-				place = place + own_size
+			local next_kept_partition = kept_partitions_by_request[request_index]
+			if next_kept_partition then gap_end_bytes = math.floor(next_kept_partition.offset_bytes / ALIGNMENT_BYTES) * ALIGNMENT_BYTES end
+			local remaining_bytes = gap_end_bytes - offset_bytes - requested_total_bytes
+			if remaining_bytes < (remainder_request_index and MIN_VOLUME_BYTES or 0) then return nil, ("it doesn't fit: %s are missing"):format(format_size((remainder_request_index and MIN_VOLUME_BYTES or 0) - remaining_bytes)) end
+			for new_index = first_request_index, request_index - 1 do
+				local requested_volume = requested_volumes[new_index]
+				local requested_bytes = requested_volume and requested_volume.size_bytes
+				local partition_size_bytes = requested_bytes and math.ceil(requested_bytes / ALIGNMENT_BYTES) * ALIGNMENT_BYTES or remaining_bytes
+				planned_partitions[#planned_partitions + 1] = { kept_partition = nil, offset_bytes = offset_bytes, size_bytes = partition_size_bytes, label = requested_volume and requested_volume.label, volume_format = requested_volume and requested_volume.volume_format }
+				offset_bytes = offset_bytes + partition_size_bytes
 			end
 		end
 	end
-	return { pieces = pieces, goes = goes, makes_table = at == 0 }
+	return { planned_partitions = planned_partitions, removed_partitions = removed_partitions, creates_partition_table = last_kept_index == 0 }
 end
 
-function M.plan_parts(division, name)
-	--: is(division, Division)
-	--: is(name, String)
-	--: returns(List(plans.PlannedChange), List(plans.IrreversibleLoss))
+-- describe_partitioning(partitioning, disk_name): Returns the changes and losses for a ChangePlan. disk_name: For the user.
+function M.describe_partitioning(partitioning, disk_name)
+	--: is(partitioning, Partitioning)
+	--: is(disk_name, String)
+	--: returns(List(change_plans.PlannedChange), List(change_plans.IrreversibleLoss))
 	local changes, losses = {}, {}
-	--: is(changes, List(plans.PlannedChange)); is(losses, List(plans.IrreversibleLoss))
-	for _, part in ipairs(division.goes) do
-		local text = describe(part.volume.label, part.volume.format, part.size_bytes)
-		changes[#changes + 1] = { discriminator = "removes", label = "a volume of " .. name, previous_value = text, new_value = nil, requires_restart = false }
-		-- Also without a format: that means that nobody knows it as well as that there is none (disks.disk).
-		losses[#losses + 1] = { lost_item_description = "everything on " .. text, reason = "the volume goes" }
+	--: is(changes, List(change_plans.PlannedChange)); is(losses, List(change_plans.IrreversibleLoss))
+	for _, partition in ipairs(partitioning.removed_partitions) do
+		local volume_description = describe_volume(partition.volume.label, partition.volume.volume_format, partition.size_bytes)
+		changes[#changes + 1] = { discriminator = "removes", label = "a volume of " .. disk_name, previous_value = volume_description, new_value = nil, requires_restart = false }
+		-- A loss even if volume_format is nil, which can mean that the format is unknown.
+		losses[#losses + 1] = { lost_item_description = "everything on " .. volume_description, reason = "the volume goes" }
 	end
-	for _, piece in ipairs(division.pieces) do
-		if not piece.kept then changes[#changes + 1] = { discriminator = "adds", label = "a volume of " .. name, previous_value = nil, new_value = describe(piece.label, piece.format, piece.size_bytes), requires_restart = false } end
+	for _, planned_partition in ipairs(partitioning.planned_partitions) do
+		if not planned_partition.kept_partition then changes[#changes + 1] = { discriminator = "adds", label = "a volume of " .. disk_name, previous_value = nil, new_value = describe_volume(planned_partition.label, planned_partition.volume_format, planned_partition.size_bytes), requires_restart = false } end
 	end
 	return changes, losses
 end

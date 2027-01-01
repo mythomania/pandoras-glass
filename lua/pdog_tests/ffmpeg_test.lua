@@ -30,7 +30,7 @@ local function ask(path, text, numbers, bytes)
 	local give_up = support.now_ms() + 30000
 	while not is_done do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 	local room = bytes and memory.Bytes(bytes)
 	if answer and room then assert(process:read_from_shared_memory(0, room), answer.numbers[1] .. " are there") end

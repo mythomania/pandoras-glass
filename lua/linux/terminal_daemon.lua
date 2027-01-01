@@ -1,38 +1,40 @@
--- The inside of the process that keeps terminals for all programs of this user, so that what runs in them goes on when those end: linux.daemon_launcher starts it, and terminals.client is
--- the other side.
+-- A daemon that keeps terminals for all programs of this user (linux.daemon), so what runs in them continues when those programs end.
+-- terminals.client connects to it.
 --
---   terminal_keeper(c, memory, place, say): linux.daemon's. keeper_numbers[1]: how many bytes each terminal keeps of what has scrolled away
--- Nothing is written to the disk: what programs show can be secret. So with this process the terminals end, and what they have shown is gone.
+-- It writes nothing to the disk, because output can be secret. So when it ends, the terminals end, and their content is lost.
 local create_inflate = require("inflate")
-local keeper = require("linux.daemon")
-local kept = require("terminals.local_terminals")
+local daemon = require("linux.daemon")
 local libc = require("c.libc")
+local local_terminals = require("terminals.local_terminals")
 local memories = require("bind.memory")
-local servings = require("terminals.server")
-local starting = require("terminals.starting")
+local server = require("terminals.server")
 local terminal_programs = require("linux.terminal_programs")
-local watchings = require("linux.watcher")
+local watcher = require("linux.watcher")
 
---: extends(terminal_programs.Program, starting.TerminalProcess)
+-- Larger images aren't displayed.
+local MAX_DECOMPRESSED_IMAGE_BYTES = 32 * 1048576
 
--- In bytes. A picture that unpacks to more isn't shown.
-local MOST_UNPACKED = 32 * 1048576
+local M = {}
 
-return function(c, memory, place, say)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(place, keeper.KeeperPlace); is(say, Function({ String }, {}))
-	keeper(c, memory, place, say, function(socket, tools, changed)
-		local watching = watchings({ c = c, memory = memory, socket = socket })
-		local start = terminal_programs({ c = c, memory = memory, socket = socket, now_ms = tools.now_ms, watch = watching.process })
+-- Returns when the daemon may exit.
+function M.run_terminal_daemon(c, memory, options, on_started)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(options, daemon.DaemonOptions); is(on_started, daemon.DaemonStartedCallback)
+	--: returns()
+	daemon.run_daemon(c, memory, options, on_started, function(socket_event_loop, event_loop, on_kept_count_changed)
+		local process_watcher = watcher.create_watcher({ c = c, memory = memory, socket_event_loop = socket_event_loop })
+		local start_terminal_process = terminal_programs.create_terminal_process_starter({ c = c, memory = memory, socket_event_loop = socket_event_loop, now_ms = event_loop.now_ms, watch_process = process_watcher.watch_process })
 		local inflate = create_inflate(memory)
 		local function decompress(data)
 			--: is(data, String)
 			--: returns(Optional(String))
-			return (inflate.decompress(data, MOST_UNPACKED))
+			return (inflate.decompress(data, MAX_DECOMPRESSED_IMAGE_BYTES))
 		end
-		local terminals, end_all = kept.new({ start = start, event_loop = tools, environment = {}, history_bytes = place.keeper_numbers[1] or 0, decompress = decompress, on_terminal_count_changed = changed })
-		return { serve_connection = servings({ terminals = terminals, event_loop = tools, instance = ("%d %.3f"):format(c.getpid(), tools.now_ms()) }), end_all_kept = function()
-			end_all()
-			watching.close()
+		local terminals, end_all_terminals = local_terminals.new({ start = start_terminal_process, event_loop = event_loop, environment = {}, history_bytes = options.max_kept_bytes, decompress = decompress, on_terminal_count_changed = on_kept_count_changed })
+		return { serve_connection = server({ terminals = terminals, event_loop = event_loop, instance = ("%d %.3f"):format(c.getpid(), event_loop.now_ms()) }), end_all_kept = function()
+			end_all_terminals()
+			process_watcher.close()
 		end }
 	end)
 end
+
+return M

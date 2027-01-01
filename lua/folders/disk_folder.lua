@@ -76,7 +76,7 @@ local NONE = process_protocol.NONE
 --:   move_entries = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
 --:   read_compact_listing = Function({ String, Function({ Optional(CompactListing), String }, {}) }, {}),
 --:   read_folder_summary = Function({ String, Number, Function({ Optional(FolderSummary), String }, {}) }, {}),
---:   measure_disk_usage = Function({ String, Number, Number, Function({ disk_usage.State }, {}) }, { Function({}, {}) }),
+--:   measure_disk_usage = Function({ String, Number, Number, Function({ disk_usage.DiskUsageMeasurement }, {}) }, { Function({}, {}) }),
 --:   close = Function({}, {}),
 --: }
 
@@ -744,13 +744,13 @@ return function(options)
 	end
 
 	local function measure_disk_usage(path, min_share, max_depth, callback)
-		--: is(path, String); is(min_share, Number); is(max_depth, Number); is(callback, Function({ disk_usage.State }, {}))
+		--: is(path, String); is(min_share, Number); is(max_depth, Number); is(callback, Function({ disk_usage.DiskUsageMeasurement }, {}))
 		--: returns(Function({}, {}))
 		local disk, is_finished, reported_at_ms = acquire_disk_client(), false, options.now_ms()
 		local measurement_id = nil --: is(measurement_id, Optional(Value))
 		disk.acquire()
 		local function finish(state)
-			--: is(state, disk_usage.State)
+			--: is(state, disk_usage.DiskUsageMeasurement)
 			--: returns()
 			if is_finished then return end
 			is_finished = true
@@ -760,7 +760,7 @@ return function(options)
 		local function finish_with_error(error_message)
 			--: is(error_message, Optional(String))
 			--: returns()
-			finish({ entries = {}, files = 0, bytes = 0, is_finished = true, error_message = error_message or "the process for disk access ended unexpectedly" })
+			finish({ entries = {}, measured_file_count = 0, measured_bytes = 0, is_finished = true, error_message = error_message or "the process for disk access ended unexpectedly" })
 		end
 		disk.ask("begin_measure", { path, disk_worker_tasks.OUTERMOST, min_share, max_depth }, function(start_values, error_message)
 			local new_measurement_id = start_values and start_values[1]
@@ -779,10 +779,10 @@ return function(options)
 					for value_index = 1, #entry_values - 6, 7 do
 						local key, is_folder, entry_bytes, entry_file_count, unknown_count, smaller_count, smaller_bytes = entry_values[value_index], entry_values[value_index + 1], entry_values[value_index + 2], entry_values[value_index + 3], entry_values[value_index + 4], entry_values[value_index + 5], entry_values[value_index + 6]
 						if type(key) == "string" and type(entry_bytes) == "number" and type(entry_file_count) == "number" and type(unknown_count) == "number" and type(smaller_count) == "number" and type(smaller_bytes) == "number" then
-							usage_entries[#usage_entries + 1] = { key = key, is_folder = is_folder == true, bytes = entry_bytes, files = entry_file_count, unknown = unknown_count, smaller_count = smaller_count, smaller_bytes = smaller_bytes }
+							usage_entries[#usage_entries + 1] = { key = key, is_folder = is_folder == true, contained_bytes = entry_bytes, contained_file_count = entry_file_count, unreadable_folder_count = unknown_count, omitted_item_count = smaller_count, omitted_bytes = smaller_bytes }
 						end
 					end
-					local state = { entries = usage_entries, files = file_count, bytes = bytes, is_finished = values[1] == true, error_message = nil } --: is(state, disk_usage.State)
+					local state = { entries = usage_entries, measured_file_count = file_count, measured_bytes = bytes, is_finished = values[1] == true, error_message = nil } --: is(state, disk_usage.DiskUsageMeasurement)
 					if state.is_finished then return finish(state) end
 					-- Sent before the callback, and without requesting entries, so that the process can continue measuring during the callback.
 					reported_at_ms = options.now_ms()

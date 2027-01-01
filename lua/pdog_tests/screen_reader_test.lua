@@ -55,7 +55,7 @@ local function loop()
 		end })
 	local conn, why = bus.connect("unix:path=/loop", 1000)
 	if not conn then error(why or "") end
-	far:recv(65536, 0)
+	far:receive(65536, 0)
 	return { conn = conn, far = far }
 end
 
@@ -63,7 +63,7 @@ end
 local function turn(l)
 	--: is(l, Loop)
 	--: returns()
-	local got = l.far:recv(65536, 0)
+	local got = l.far:receive(65536, 0)
 	if got and got.data ~= "" then l.far:send(got.data) end
 	while l.conn:pump(0) do end
 end

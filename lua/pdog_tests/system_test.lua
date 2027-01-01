@@ -11,16 +11,16 @@ local T = {}
 
 function T.descriptors_received_are_close_on_exec()
 	local a, b = pair()
-	local memory = assert(descriptors.shared_memory("test", 4096))
+	local memory = assert(descriptors.create_shared_memory("test", 4096))
 	assert(memory:write(1, support.memory.view("-*!"), 1, 1))
 	assert(a:send("x", { memory.fd }))
-	local got = b:recv(16, 1000)
-	eq(got.data, "x") eq(#got.fds, 1)
-	eq(support.is_close_on_exec(got.fds[1]), true)
-	eq(descriptors.read_and_close(got.fds[1], 4), "\0\42\0\0")
+	local got = b:receive(16, 1000)
+	eq(got.data, "x") eq(#got.received_descriptors, 1)
+	eq(support.is_close_on_exec(got.received_descriptors[1]), true)
+	eq(descriptors.read_file_and_close(got.received_descriptors[1], 4), "\0\42\0\0")
 	-- The compositor says how long a keymap is.
 	assert(a:send("y", { memory.fd }))
-	eq(descriptors.read_and_close(b:recv(16, 1000).fds[1], 5000), nil)
+	eq(descriptors.read_file_and_close(b:receive(16, 1000).received_descriptors[1], 5000), nil)
 	memory:free() a:close() b:close()
 end
 
@@ -28,15 +28,15 @@ function T.a_wait_ends_when_something_else_was_served()
 	local a, b = pair()
 	local c, d = pair()
 	local heard
-	sockets.watch(d.fd, function() heard = d:recv(16, 0).data end)
+	sockets.watch_descriptor(d.fd, function() heard = d:receive(16, 0).data end)
 	c:send("hello")
-	local got = b:recv(16, -1)
-	eq(got.data, "") eq(#got.fds, 0) eq(got.served, true) eq(heard, "hello")
-	sockets.watch(d.fd, nil)
-	got = b:recv(16, 0)
-	eq(got.data, "") eq(got.served, false)
+	local got = b:receive(16, -1)
+	eq(got.data, "") eq(#got.received_descriptors, 0) eq(got.has_served_others, true) eq(heard, "hello")
+	sockets.watch_descriptor(d.fd, nil)
+	got = b:receive(16, 0)
+	eq(got.data, "") eq(got.has_served_others, false)
 	a:close()
-	local ended, why = b:recv(16, -1)
+	local ended, why = b:receive(16, -1)
 	eq(ended, nil) eq(why, "closed")
 	for _, s in ipairs({ b, c, d }) do s:close() end
 end
@@ -51,14 +51,14 @@ function T.a_wait_ends_when_a_time_has_come()
 	sockets.schedule(again, start + 40)
 	sockets.schedule(never, start + 30)
 	sockets.schedule(never, nil)
-	eq(b:recv(16, -1).served, true)
+	eq(b:receive(16, -1).has_served_others, true)
 	assert(first >= 20) eq(second, nil)
-	eq(b:recv(16, -1).served, true)
+	eq(b:receive(16, -1).has_served_others, true)
 	assert(second >= 40)
-	eq(b:recv(16, 1).served, false)
+	eq(b:receive(16, 1).has_served_others, false)
 	-- One that fails is only told of.
 	sockets.schedule(function() error("this one fails") end, 0)
-	eq(b:recv(16, 0).served, true)
+	eq(b:receive(16, 0).has_served_others, true)
 	assert(table.remove(log):find("this one fails"))
 	a:close() b:close()
 end
@@ -70,20 +70,20 @@ function T.whatever_can_be_watched()
 	-- An ordinary file is always ready, and keeps nobody else from their turn.
 	local file = assert(c.open(support.BUNDLED, c.O_RDONLY + c.O_CLOEXEC))
 	local of_file, of_other = 0, 0
-	sockets.watch(file, function() of_file = of_file + 1 end)
-	sockets.watch(x.fd, function() of_other = of_other + #x:recv(16, 0).data end)
+	sockets.watch_descriptor(file, function() of_file = of_file + 1 end)
+	sockets.watch_descriptor(x.fd, function() of_other = of_other + #x:receive(16, 0).data end)
 	y:send("12")
-	eq(sockets.wait(1000), true) eq(of_file, 1) eq(of_other, 2)
-	sockets.watch(file, nil)
+	eq(sockets.wait_for_events(1000), true) eq(of_file, 1) eq(of_other, 2)
+	sockets.watch_descriptor(file, nil)
 	c.close(file)
-	eq(sockets.wait(0), false)
+	eq(sockets.wait_for_events(0), false)
 	-- A socket's own recv waits until there is something to read, whatever else it's watched for.
 	local heard = 0
-	sockets.watch(a.fd, function() heard = heard + 1 end, "write")
+	sockets.watch_descriptor(a.fd, function() heard = heard + 1 end, "write")
 	local start = support.now_ms()
-	eq(a:recv(16, 20).data, "") eq(heard, 0)
+	eq(a:receive(16, 20).data, "") eq(heard, 0)
 	assert(support.now_ms() - start >= 20)
-	eq(sockets.wait(1000), true) eq(heard, 1)
+	eq(sockets.wait_for_events(1000), true) eq(heard, 1)
 	for _, s in ipairs({ a, b, x, y }) do s:close() end
 end
 
@@ -94,19 +94,19 @@ function T.a_descriptor_that_was_closed_first()
 	local fd = a.fd
 	local number, of_old, of_new = fd:get_number(), 0, 0
 	local duplicate = assert((c.dup(number)))
-	sockets.watch(fd, function() of_old = of_old + 1 end)
+	sockets.watch_descriptor(fd, function() of_old = of_old + 1 end)
 	b:send("x")
 	c.close(fd)
-	sockets.watch(fd, nil)
+	sockets.watch_descriptor(fd, nil)
 	local x, y = pair()
 	eq(x.fd:get_number(), number)
-	sockets.watch(x.fd, function() of_new = of_new + 1 end)
-	eq(sockets.wait(0), false)
+	sockets.watch_descriptor(x.fd, function() of_new = of_new + 1 end)
+	eq(sockets.wait_for_events(0), false)
 	local start = support.now_ms()
-	eq(sockets.wait(20), false)
+	eq(sockets.wait_for_events(20), false)
 	assert(support.now_ms() - start >= 20)
 	y:send("x")
-	eq(sockets.wait(1000), true) eq(of_old, 0) eq(of_new, 1)
+	eq(sockets.wait_for_events(1000), true) eq(of_old, 0) eq(of_new, 1)
 	c.close(duplicate)
 	for _, s in ipairs({ b, x, y }) do s:close() end
 end
@@ -136,62 +136,62 @@ function T.times_in_order()
 	local ran = {}
 	local first, second
 	function first() ran[#ran + 1] = "first" sockets.schedule(second, support.now_ms() + 100000) end
-	function second() ran[#ran + 1] = "second" sockets.wake(first, support.now_ms() + 100000) end
+	function second() ran[#ran + 1] = "second" sockets.schedule(first, support.now_ms() + 100000) end
 	sockets.schedule(first, 0) sockets.schedule(second, 0)
-	eq(sockets.wait(0), true) eq(#ran, 1)
+	eq(sockets.wait_for_events(0), true) eq(#ran, 1)
 	sockets.schedule(first, nil) sockets.schedule(second, nil)
 end
 
 function T.as_much_as_there_is_room_for()
 	local a, b = pair()
 	local data = support.memory.view(("0123456789"):rep(100000))
-	local sent = assert(a:offer(data))
+	local sent = assert(a:send_without_waiting(data))
 	assert(sent > 0 and sent < data:size())
-	eq(a:offer(data), 0)
+	eq(a:send_without_waiting(data), 0)
 	-- Room again, and something to read, are both heard of.
 	local heard = 0
-	sockets.watch(a.fd, function() heard = heard + 1 end, "both")
+	sockets.watch_descriptor(a.fd, function() heard = heard + 1 end, "both")
 	b:send("x")
 	local c, d = pair()
-	eq(d:recv(16, 1000).served, true)
-	eq(a:recv(16, 1000).data, "x")
-	eq(d:recv(16, 0).served, false)
+	eq(d:receive(16, 1000).has_served_others, true)
+	eq(a:receive(16, 1000).data, "x")
+	eq(d:receive(16, 0).has_served_others, false)
 	local got = 0
-	while got < sent do got = got + #b:recv(65536, 1000).data end
-	eq(d:recv(16, 1000).served, true)
+	while got < sent do got = got + #b:receive(65536, 1000).data end
+	eq(d:receive(16, 1000).has_served_others, true)
 	assert(heard >= 2)
-	eq(a:offer(data:view(sent, 5)), 5) eq(b:recv(16, 1000).data, data:text(sent, 5))
-	sockets.watch(a.fd, nil)
+	eq(a:send_without_waiting(data:view(sent, 5)), 5) eq(b:receive(16, 1000).data, data:text(sent, 5))
+	sockets.watch_descriptor(a.fd, nil)
 	b:close()
-	local n, why = a:offer(data)
+	local n, why = a:send_without_waiting(data)
 	eq(n, nil) assert(why:find("^send: "))
 	a:close()
-	n, why = a:offer(data)
+	n, why = a:send_without_waiting(data)
 	eq(n, nil) eq(why, "send: the socket is closed")
 	c:close() d:close()
 end
 
 function T.text_through_a_pipe()
 	local text = ("text "):rep(100000)
-	local pipe = descriptors.pipe()
+	local pipe = descriptors.create_pipe()
 	local sent, got
-	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
-	descriptors.read_all(pipe.read, function(data) got = data end)
+	descriptors.write_all_and_close(pipe.write_end, text, function(ok) sent = ok end)
+	descriptors.read_all_and_close(pipe.read_end, function(data) got = data end)
 	local a, b = pair()
-	while not (sent and got) do b:recv(16, 1000) end
+	while not (sent and got) do b:receive(16, 1000) end
 	eq(#got, #text)
 	-- A reader that goes away ends the write.
-	pipe = descriptors.pipe()
+	pipe = descriptors.create_pipe()
 	sent = nil
-	descriptors.close(pipe.read)
-	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
-	while sent == nil do b:recv(16, 1000) end
+	descriptors.close(pipe.read_end)
+	descriptors.write_all_and_close(pipe.write_end, text, function(ok) sent = ok end)
+	while sent == nil do b:receive(16, 1000) end
 	eq(sent, false)
 	-- A program can ask for the clipboard with a file, which may be this process's memory.
-	local memory = assert(descriptors.shared_memory("test", 10))
+	local memory = assert(descriptors.create_shared_memory("test", 10))
 	assert(a:send("x", { memory.fd }))
 	sent = nil
-	descriptors.write_all(b:recv(16, 1000).fds[1], text, function(ok) sent = ok end)
+	descriptors.write_all_and_close(b:receive(16, 1000).received_descriptors[1], text, function(ok) sent = ok end)
 	eq(sent, false)
 	memory:free()
 	a:close() b:close()
@@ -202,33 +202,33 @@ end
 -- as many descriptors as Linux takes.
 function T.long_messages_with_descriptors()
 	local a, b = pair()
-	local memory = assert(descriptors.shared_memory("test", 10))
+	local memory = assert(descriptors.create_shared_memory("test", 10))
 	local many = {}
 	for i = 1, 253 do many[i] = memory.fd end
 	assert(a:send("m", many))
-	local got = b:recv(1000, 1000)
-	eq(got.data, "m") eq(#got.fds, 253)
-	for _, fd in ipairs(got.fds) do descriptors.close(fd) end
+	local got = b:receive(1000, 1000)
+	eq(got.data, "m") eq(#got.received_descriptors, 253)
+	for _, fd in ipairs(got.received_descriptors) do descriptors.close(fd) end
 	local text = {}
 	for i = 1, 30000 do text[i] = ("%08d"):format(i) end
 	text = table.concat(text)
 	-- The other end reads while this one waits to go on.
-	local parts, pipe = {}, descriptors.pipe()
-	descriptors.write_all(pipe.write, text)
-	for i = 0, 6 do assert(a:send(text:sub(i * 10000 + 1, (i + 1) * 10000), i == 3 and { pipe.read } or nil)) end
+	local parts, pipe = {}, descriptors.create_pipe()
+	descriptors.write_all_and_close(pipe.write_end, text)
+	for i = 0, 6 do assert(a:send(text:sub(i * 10000 + 1, (i + 1) * 10000), i == 3 and { pipe.read_end } or nil)) end
 	local length, fds = 0, {}
 	while length < 70000 do
-		got = b:recv(7001, 1000)
+		got = b:receive(7001, 1000)
 		parts[#parts + 1] = got.data
 		length = length + #got.data
-		for _, fd in ipairs(got.fds) do fds[#fds + 1] = fd end
+		for _, fd in ipairs(got.received_descriptors) do fds[#fds + 1] = fd end
 	end
 	eq(table.concat(parts), text:sub(1, 70000)) eq(#fds, 1)
 	local through
-	descriptors.read_all(fds[1], function(data) through = data end)
-	while not through do b:recv(16, 1000) end
+	descriptors.read_all_and_close(fds[1], function(data) through = data end)
+	while not through do b:receive(16, 1000) end
 	eq(through, text)
-	descriptors.close(pipe.read)
+	descriptors.close(pipe.read_end)
 	memory:free() a:close() b:close()
 	eq(#log, 0)
 end
@@ -326,7 +326,7 @@ end
 -- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
 function T.things_are_handed_out_without_a_window()
 	local said = {}
-	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
+	local sys = require("linux.system").create_computer({ c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) said[#said + 1] = message end })
 	local handing = assert(sys.web_server:host_site({ site_name = "test", port = 0, create_shared_objects = function() return {} end, page_build_id = "1",
 		get_base_urls = function(port) return { "http://localhost:" .. port } end,
@@ -337,12 +337,12 @@ function T.things_are_handed_out_without_a_window()
 		local c = support.libc
 		local fd = assert(c.socket(c.AF_INET, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0))
 		assert(c.connect(fd, support.memory.view(string.char(c.AF_INET, 0, math.floor(handing.port / 256), handing.port % 256, 127, 0, 0, 1) .. ("\0"):rep(8))))
-		local socket = sockets.socket(fd)
+		local socket = sockets.socket_from_descriptor(fd)
 		socket:send(text)
 		local stop = sys.now_ms() + 5000
 		while not is_closed and sys.now_ms() < stop do
 			sys.wait_for_events(5)
-			local got = socket:recv(65536, 0)
+			local got = socket:receive(65536, 0)
 			is_closed = got == nil
 			came[#came + 1] = got and got.data
 		end

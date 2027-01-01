@@ -46,7 +46,7 @@ local LONGEST_LINE = 16384
 --: local Message = messages.Message
 --: local Got = messages.ReceivedMessage
 --: local Writer = wire.Writer
---: Options = { sockets = sockets.M, now_ms = Function({}, { Number }), uid = Number, close = Function({ Descriptor }, {}), memory = memories.Memory, log = Function({ String }, {}) }
+--: Options = { sockets = sockets.SocketEventLoop, now_ms = Function({}, { Number }), uid = Number, close = Function({ Descriptor }, {}), memory = memories.Memory, log = Function({ String }, {}) }
 --: Request = { to = String, path = String, interface = String, member = String, signature = String, write = Function({ Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
 --: Done = Function({ Optional(Got), Optional(Problem) }, {})
 --: Rule = { from = Optional(String), path = Optional(String), below = Optional(String), interface = Optional(String), member = Optional(String), first = Optional(String) }
@@ -135,7 +135,7 @@ return function(opts)
 		while self.phase == "open" and self.sending[1] do
 			local first = self.sending[1]
 			local rest = memory.view(first.bytes):view(self.sent, #first.bytes - self.sent)
-			local count, why = socket:offer(rest, self.sent == 0 and first.fds or nil)
+			local count, why = socket:send_without_waiting(rest, self.sent == 0 and first.fds or nil)
 			if not count then return lose(self, why or "it can't be written to") end
 			if count == 0 then break end
 			if self.sent == 0 then
@@ -149,7 +149,7 @@ return function(opts)
 			end
 		end
 		local fd = socket.fd
-		if fd then opts.sockets.watch(fd, self.go_on, self.phase == "open" and self.sending[1] and "both" or "read") end
+		if fd then opts.sockets.watch_descriptor(fd, self.go_on, self.phase == "open" and self.sending[1] and "both" or "read") end
 	end
 
 	-- Puts a message behind the others -> its serial, or nil and why it can't be sent.
@@ -548,7 +548,7 @@ return function(opts)
 		local socket = self.socket
 		if not socket then return end
 		-- These few bytes always have room.
-		local count, why = socket:offer(memory.view(text))
+		local count, why = socket:send_without_waiting(memory.view(text))
 		if count ~= #text then lose(self, why or "it can't be written to") end
 	end
 
@@ -573,9 +573,9 @@ return function(opts)
 		--: returns()
 		local socket = self.socket
 		if not socket then return end
-		local got, why = socket:recv(CHUNK, 0)
+		local got, why = socket:receive(CHUNK, 0)
 		if not got then return lose(self, why or "the bus ended the connection") end
-		for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
+		for _, fd in ipairs(got.received_descriptors) do self.fds[#self.fds + 1] = fd end
 		if got.data == "" then return end
 		self.parts[#self.parts + 1] = got.data
 		self.have = self.have + #got.data
@@ -624,7 +624,7 @@ return function(opts)
 			local why
 			if kind == "unix" and place then
 				local socket
-				socket, why = opts.sockets.connect(place, not keys.path, true)
+				socket, why = (keys.path and opts.sockets.connect_to_path_without_waiting or opts.sockets.connect_to_abstract_name_without_waiting)(place)
 				if socket then return socket end
 			end
 			reasons[#reasons + 1] = why or "no way to connect to " .. entry

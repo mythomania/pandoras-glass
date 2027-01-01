@@ -221,7 +221,7 @@ return function(native_root, modules)
 			end
 		end
 	else
-		local termination_signals = modules.require("linux.termination_signals")(c)
+		local termination_signals = modules.require("linux.termination_signals").create_termination_signals(c)
 		ffi.cdef("int execve(const char *path, char *const *words, char *const *environment); int dup2(int from, int to); int fcntl(int fd, int what, ...); int close(int fd); int open(const char *path, int how, ...);")
 		-- Never written to, so polling it only waits.
 		local silent_pipe = assert(c.pipe2(c.O_CLOEXEC))
@@ -321,7 +321,7 @@ return function(native_root, modules)
 			if stderr_descriptor then redirect(2, stderr_descriptor) end
 			local _, file_actions = c.posix_spawn_file_actions_init()
 			if options.working_directory then assert(c.posix_spawn_file_actions_addchdir_np(file_actions, options.working_directory)) end
-			local process_id, errno = termination_signals.spawn(program_path, file_actions, nil, command, environment_entries)
+			local process_id, errno = termination_signals.spawn_with_unblocked_signals(program_path, file_actions, nil, command, environment_entries)
 			restore_descriptors()
 			c.posix_spawn_file_actions_destroy(file_actions)
 			for _, file in ipairs(child_files) do file:close() end
@@ -439,15 +439,15 @@ return function(native_root, modules)
 	-- Returns what body(folder) returns. Removes the folder afterwards, also if body fails or this process is asked to end: then it waits for
 	-- the running program and starts no more.
 	function script_host.with_temporary_folder(body, parent_folder)
-		local termination_signals = not is_windows and modules.require("linux.termination_signals")(c)
-		if termination_signals and depth == 0 then termination_signals.hold(true) end
+		local termination_signals = not is_windows and modules.require("linux.termination_signals").create_termination_signals(c)
+		if termination_signals and depth == 0 then termination_signals.set_termination_deferred(true) end
 		local folder = script_host.create_temporary_folder(parent_folder)
 		depth = depth + 1
 		local pcall_results = { pcall(body, folder) }
 		local is_removed, error_message = pcall(script_host.remove_all, folder)
 		depth = depth - 1
 		-- Ends this process if it was asked to end meanwhile.
-		if termination_signals and depth == 0 then termination_signals.hold(false) end
+		if termination_signals and depth == 0 then termination_signals.set_termination_deferred(false) end
 		if not pcall_results[1] then error(pcall_results[2], 0) end
 		if not is_removed then error(error_message, 0) end
 		return unpack(pcall_results, 2, table.maxn(pcall_results))

@@ -1,250 +1,246 @@
--- The process that has the graphics card (gpu/gpu_process_start.lua), for all windows of
--- the program. While there's none, because it isn't ready yet or because the
--- driver crashed, the processor draws, and nobody waits.
---
---   card(opts) -> a Card. opts: { c, memory, architecture, root, socket,
---     now_ms, log }, as linux.system has them; files: linux.files; getenv;
---     kept_in(): a directory for what the driver compiled, or nil;
---     told(why, has_drawn): the card can't be used, so the processor draws until another is chosen. has_drawn: it has drawn something since it was chosen
---     starts_after_ms: how long after writer() was first called the first process starts; nil: at once
---   choose(which): which one draws: "none", as at first; "auto": the one that the compositor uses; the PCI id of one, such as
---     "1002:744c"; "software": a driver of Vulkan that calculates on the processor. No other is ever used instead
---   writer() -> what draw.gpu_painter made for this process, or nil if there's
---     none now. It's another one after a crash, and nothing that was sent
---     before is on the card then
---   new_id(), give_id(id): a number for a picture, for writer():picture
---   new_writer(costs), in the options: for triangles. Called for each new process, with what they cost there (gpu.triangle_pipeline's Costs); send() then sends what its result's finish() gives, and
---     nothing of writer()
---   send(target, done): sends what was drawn with the writer. target: the
---     descriptor of the memory that the pixels asked for go to, or nil. done(true)
---     is called once they are there, in a later poll, or done(false) if they
---     never will be
---   prefer(major, minor): the compositor uses the card with this file in /dev/dri; nil: it doesn't say. "auto" waits for that
---   preferred() -> major, minor: what prefer() was last told, or nil
---   shares(major, minor): whether pictures can be handed to whoever draws on the card with this file; nil: to
---     whoever doesn't say with which
---   export(id, w, h, modifiers, done): makes a picture that others can show, for writer():copy. modifiers: { high, low } of
---     each way in which it may lie in memory. Orders may use it from now on; if it can't be made, the process is lost.
---     done(export) is called before those of these orders: an Export, or nil if there'll be none
---   gone(id): that picture isn't needed any more
---   close()
-local cards = require("gpu.gpu_list")
+-- Starts and controls the process that uses the graphics card (gpu/gpu_process_start.lua), which draws all windows of the program. While
+-- there is none, because it isn't ready yet or the driver has crashed, the CPU draws, so nobody waits.
 local drivers = require("gpu.drivers")
+local gpu_list = require("gpu.gpu_list")
+local gpu_painter = require("draw.gpu_painter")
 local libc = require("c.libc")
 local libraries = require("library_process.libraries")
 local linux_files = require("linux.files")
+local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
-local on_card = require("draw.gpu_painter")
-local processes = require("linux.luajit_processes")
+local protocol = require("library_process.protocol")
 local sockets = require("linux.sockets")
-local solid = require("gpu.triangle_pipeline")
-local values = require("library_process.protocol")
+local triangle_pipeline = require("gpu.triangle_pipeline")
 
---: local Value = values.Value
---: Done = Function({ Boolean }, {})
--- A file in memory for orders, used again once the card's process has read the order. size: of the file, in bytes
---: File = { fd = libc.Descriptor, size = Number }
---: Sent = { done = Done, file = File }
--- One picture that others can show. fd: a dma-buf, which whoever gets it closes. offset, pitch: in bytes. most_w, most_h: how large one like it can be
---: Modifier = { modifier_hi = Number, modifier_lo = Number }
---: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, max_width_px = Number, max_height_px = Number }
---: Exported = Function({ Optional(Export) }, {})
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
---:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String, Boolean }, {}),
---:     new_writer = Optional(Function({ solid.Costs }, { Writer })), starts_after_ms = Optional(Number) }
--- What writes orders in place of draw.gpu_painter, for a process that doesn't draw windows.
---: Writer = { finish = Method({}, { List(memories.Bytes) }) }
+--: local Value = protocol.Value
+--: CommandsCallback = Function({ Boolean }, {})
+-- A memory file with drawing commands. Reused after the process has read them.
+--: CommandFile = { fd = libc.Descriptor, size = Number }
+--: SubmittedCommands = { callback = CommandsCallback, command_file = CommandFile }
+-- The halves of a DRM format modifier (drm_fourcc.h).
+--: FormatModifier = { modifier_hi = Number, modifier_lo = Number }
+-- fd: A dma-buf, which the receiver has to close. offset, pitch: In bytes. max_width_px, max_height_px: The largest image with this
+--   modifier.
+--: ExportedImage = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = FormatModifier, max_width_px = Number, max_height_px = Number }
+--: ExportCallback = Function({ Optional(ExportedImage) }, {})
+-- Creates drawing commands in place of draw.gpu_painter, in a GpuProcess that doesn't draw windows.
+--: CommandWriter = { finish = Method({}, { List(memories.Bytes) }) }
+-- get_shader_cache_path: Returns the folder for shaders that the driver has compiled, or nil to not store them.
+-- on_unusable(error_message, has_drawn): Called when the selected graphics card can't be used. The CPU draws until another one is selected.
+--   has_drawn: Whether it has drawn anything since it was selected.
+-- create_command_writer: If set, submit_commands sends the commands of the writer that it returned, and none of get_painter's. Called for
+--   each new process with the costs of drawing on it.
+-- first_start_delay_ms: The time from the first call of get_painter until the process starts. nil: none.
+--: GpuProcessOptions = {
+--:   c = libc.Library,
+--:   memory = memories.Memory,
+--:   architecture = String,
+--:   root = String,
+--:   socket_event_loop = sockets.SocketEventLoop,
+--:   now_ms = Function({}, { Number }),
+--:   log = Function({ String }, {}),
+--:   files = linux_files.M,
+--:   getenv = Function({ String }, { Optional(String) }),
+--:   get_shader_cache_path = Function({}, { Optional(String) }),
+--:   on_unusable = Function({ String, Boolean }, {}),
+--:   create_command_writer = Optional(Function({ triangle_pipeline.Costs }, { CommandWriter })),
+--:   first_start_delay_ms = Optional(Number),
+--: }
+--: extends(GpuProcessOptions, luajit_processes.LuajitProcessDependencies)
+
+local READ_BYTES = 65536
+-- Longer than the time after which the process itself gives up.
+local COMMANDS_TIMEOUT_MS = 6000
+-- After a crash, the process is started again when something is drawn after this time, which grows fourfold with each crash.
+local FIRST_RESTART_DELAY_MS, MAX_ATTEMPTS = 1000, 5
+-- Earlier crashes don't count anymore after the process has run this long.
+local STABLE_AFTER_MS = 600000
+-- Command files above this size are shrunk when they are reused for much smaller commands.
+local MAX_KEPT_FILE_BYTES = 2 ^ 20
 
 local M = {}
 
-local Card = {}
-Card.__index = Card
+local GpuProcess = {}
+GpuProcess.__index = GpuProcess
 
-local ROOM = 65536
--- The process gives up earlier.
-local LONGEST_MS = 6000
--- After it was lost, the next is started at the first picture after so long (ms), and each time after four times as long, up to so many times.
-local AGAIN_MS, TRIES = 1000, 5
--- Earlier failures don't count any more after it has worked for so long.
-local STEADY_MS = 600000
--- A file for orders larger than this gets smaller again (bytes).
-local LARGE = 2 ^ 20
-
-local function text_list(list)
-	--: is(list, List(String))
+local function string_list_value(strings)
+	--: is(strings, List(String))
 	--: returns(Value)
 	local items = {}
 	--: is(items, List(Value))
-	for index, one in ipairs(list) do items[index] = one end
+	for index, text in ipairs(strings) do items[index] = text end
 	return { discriminator = "items", items = items }
 end
 
--- What the driver may reach besides libraries: the card, and what tells it which one that is.
-function Card:limits(driver, kept_in)
+-- Returns what the driver may access besides libraries: the graphics card and the files that identify it.
+function GpuProcess:create_sandbox_limits(driver, shader_cache_path)
 	--: is(driver, String)
-	--: is(kept_in, Optional(String))
+	--: is(shader_cache_path, Optional(String))
 	--: returns(Value)
-	local opts, may = self.opts, libraries.no_permissions()
-	local files = opts.files
-	for _, path in ipairs({ opts.root .. "/data/c/kept", "/sys", "/proc", "/etc", "/run/opengl-driver" }) do
-		if files.find_file_type(path) then may.read[#may.read + 1] = path end
+	local options, permissions = self.options, libraries.no_permissions()
+	local files = options.files
+	for _, path in ipairs({ options.root .. "/data/c/kept", "/sys", "/proc", "/etc", "/run/opengl-driver" }) do
+		if files.find_file_type(path) then permissions.read[#permissions.read + 1] = path end
 	end
-	local card = self.card
-	local devices = { "/dev/udmabuf" }
-	--: is(devices, List(String))
-	if card then
-		-- Drivers list what is there, but only this card can be used.
-		if files.find_file_type("/dev/dri") then may.read[#may.read + 1] = "/dev/dri" end
-		for _, path in ipairs(card.paths) do devices[#devices + 1] = path end
-		if card.driver == "nvidia" then
+	local gpu = self.gpu
+	local device_paths = { "/dev/udmabuf" }
+	--: is(device_paths, List(String))
+	if gpu then
+		-- Drivers list this folder, but can only use the selected graphics card.
+		if files.find_file_type("/dev/dri") then permissions.read[#permissions.read + 1] = "/dev/dri" end
+		for _, path in ipairs(gpu.paths) do device_paths[#device_paths + 1] = path end
+		if gpu.driver == "nvidia" then
 			for _, entry in ipairs(files.list_directory("/dev") or {}) do
-				if entry.name:find("^nvidia") then devices[#devices + 1] = "/dev/" .. entry.name end
+				if entry.name:find("^nvidia") then device_paths[#device_paths + 1] = "/dev/" .. entry.name end
 			end
 		end
 	end
-	for _, path in ipairs(devices) do
-		if files.find_file_type(path) then may.write[#may.write + 1] = path end
+	for _, path in ipairs(device_paths) do
+		if files.find_file_type(path) then permissions.write[#permissions.write + 1] = path end
 	end
-	if kept_in then may.write[#may.write + 1] = kept_in end
-	return libraries.limits(opts.c, opts.architecture, opts.root, may, driver)
+	if shader_cache_path then permissions.write[#permissions.write + 1] = shader_cache_path end
+	return libraries.limits(options.c, options.architecture, options.root, permissions, driver)
 end
 
--- Finds the chosen card and its drivers. Returns why there's none, or nil.
-function Card:find()
+-- Finds the selected graphics card and its drivers. Returns an error message if there is none.
+function GpuProcess:find_gpu()
 	--: returns(Optional(String))
-	local all, which = self.found.list(), self.chosen
-	self.which, self.unfit = 1, {}
-	if which == "software" then
-		self.card, self.drivers = nil, all
+	local all_drivers, selected_gpu = self.driver_finder.list(), self.selected_gpu
+	self.driver_index, self.driver_errors = 1, {}
+	if selected_gpu == "software" then
+		self.gpu, self.driver_paths = nil, all_drivers
 		return nil
 	end
-	local wanted = self.wanted
-	local card = cards.pick(cards.list({ list_directory = self.opts.files.list_directory, read_file = self.opts.files.read_file }), which, wanted and wanted[1], wanted and wanted[2])
-	self.card, self.drivers = card, card and cards.drivers(card, all) or {}
-	if not card then return which == "auto" and "No GPU found" or "GPU " .. which .. " not found" end
-	if not self.drivers[1] then return "No Vulkan driver found for GPU " .. (card.id ~= "" and card.id or card.driver) end
+	local gpu = gpu_list.pick(gpu_list.list({ list_directory = self.options.files.list_directory, read_file = self.options.files.read_file }), selected_gpu, self.compositor_major, self.compositor_minor)
+	self.gpu, self.driver_paths = gpu, gpu and gpu_list.drivers(gpu, all_drivers) or {}
+	if not gpu then return selected_gpu == "auto" and "No GPU found" or "GPU " .. selected_gpu .. " not found" end
+	if not self.driver_paths[1] then return "No Vulkan driver found for GPU " .. (gpu.id ~= "" and gpu.id or gpu.driver) end
 	return nil
 end
 
--- The processor draws from now on.
-function Card:give_up(why)
-	--: is(why, String)
+-- From now on, the CPU draws.
+function GpuProcess:give_up(error_message)
+	--: is(error_message, String)
 	--: returns()
-	self.again_at = math.huge
-	self.opts.told(why .. ". Using the CPU instead.", self.has_drawn)
+	self.restart_at_ms = math.huge
+	self.options.on_unusable(error_message .. ". Using the CPU instead.", self.has_drawn)
 end
 
-function Card:start()
+-- Returns an error message if it fails.
+function GpuProcess:start()
 	--: returns(Optional(String))
-	local opts, driver = self.opts, self.drivers[self.which]
-	local c = opts.c
+	local options, driver = self.options, self.driver_paths[self.driver_index]
+	local c = options.c
 	if not driver then return "no Vulkan driver found" end
-	local starter, why = self.found.starter(driver)
-	if not starter then return why end
+	local starter, starter_error = self.driver_finder.starter(driver)
+	if not starter then return starter_error end
 	if starter.libc ~= "glibc" then return driver .. " is built for another C library" end
-	local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-	if not ours or not theirs then return "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
-	local pid, trouble = self.programs.start({ opts.root .. "/lua/gpu/gpu_process_start.lua", opts.root, ("%d"):format(c.getpid()) }, nil, theirs, starter.loader)
-	c.close(theirs)
-	if not pid then
-		c.close(ours)
-		return trouble
+	local our_descriptor, process_descriptor, errno = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+	if not our_descriptor or not process_descriptor then return "cannot make sockets: " .. (errno and c.strerror(errno) or "") end
+	local process_id, error_message = self.started_processes.start_luajit({ options.root .. "/lua/gpu/gpu_process_start.lua", options.root, ("%d"):format(c.getpid()) }, nil, process_descriptor, starter.loader)
+	c.close(process_descriptor)
+	if not process_id then
+		c.close(our_descriptor)
+		return error_message
 	end
-	self.pid, self.fd, self.connection, self.read = pid, ours, opts.socket.socket(ours), values.reader()
-	opts.socket.watch(ours, self.on_ready)
-	local kept_in = opts.kept_in()
-	local environment = { HOME = opts.getenv("HOME") or "/" }
+	self.process_id, self.connection, self.decode = process_id, options.socket_event_loop.socket_from_descriptor(our_descriptor), protocol.reader()
+	options.socket_event_loop.watch_descriptor(our_descriptor, self.on_readable)
+	local shader_cache_path = options.get_shader_cache_path()
+	local environment = { HOME = options.getenv("HOME") or "/" }
 	--: is(environment, Map(String, Value))
-	-- Mesa's (docs.mesa3d.org/envvars.html) and NVIDIA's.
-	if kept_in then
-		environment.MESA_SHADER_CACHE_DIR, environment.__GL_SHADER_DISK_CACHE_PATH = kept_in, kept_in
+	-- Variables of Mesa (docs.mesa3d.org/envvars.html) and NVIDIA.
+	if shader_cache_path then
+		environment.MESA_SHADER_CACHE_DIR, environment.__GL_SHADER_DISK_CACHE_PATH = shader_cache_path, shader_cache_path
 	else
 		environment.MESA_SHADER_CACHE_DISABLE, environment.__GL_SHADER_DISK_CACHE = "true", "0"
 	end
-	local threads = opts.getenv("LP_NUM_THREADS")
-	if threads then environment.LP_NUM_THREADS = threads end
-	local nodes, card = {}, self.card
-	--: is(nodes, List(Value))
-	for index, node in ipairs(card and card.nodes or {}) do nodes[index] = { discriminator = "items", items = { node[1] or 0, node[2] or 0 } } end
-	local settings = { nodes = { discriminator = "items", items = nodes }, driver = driver, is_software = card == nil, draws_solid = opts.new_writer ~= nil, environment = { discriminator = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
+	local thread_count = options.getenv("LP_NUM_THREADS")
+	if thread_count then environment.LP_NUM_THREADS = thread_count end
+	local node_values, gpu = {}, self.gpu
+	--: is(node_values, List(Value))
+	for index, node in ipairs(gpu and gpu.nodes or {}) do node_values[index] = { discriminator = "items", items = { node[1] or 0, node[2] or 0 } } end
+	local settings = { nodes = { discriminator = "items", items = node_values }, driver = driver, is_software = gpu == nil, draws_solid = options.create_command_writer ~= nil, environment = { discriminator = "fields", fields = environment }, limits = self:create_sandbox_limits(driver, shader_cache_path) }
 	--: is(settings, Map(String, Value))
-	self:say("start", 0, { { discriminator = "fields", fields = settings } }, nil)
+	self:send_message("start", 0, { { discriminator = "fields", fields = settings } }, nil)
 	return nil
 end
 
-function Card:say(word, id, list, fds)
-	--: is(word, String); is(id, Number); is(list, List(Value)); is(fds, Optional(List(libc.Descriptor)))
+function GpuProcess:send_message(word, id, values, descriptors)
+	--: is(word, String); is(id, Number); is(values, List(Value)); is(descriptors, Optional(List(libc.Descriptor)))
 	--: returns()
 	local connection = self.connection
 	if not connection then return end
-	-- A process that is gone is noticed when its answer is read.
-	connection:send(values.write({ word = word, id = id, name = "", values = list }), fds)
+	-- If the process has ended, this is noticed when its response is read.
+	connection:send(protocol.write({ word = word, id = id, name = "", values = values }), descriptors)
 end
 
--- Ends it. Who waits for a picture draws it otherwise. is_missing: it never worked.
-function Card:lose(why, is_missing)
-	--: is(why, String); is(is_missing, Boolean)
+-- Kills the process and answers all open requests. error_message: "" if nothing failed. failure: "start_failed": it has never worked with
+-- this driver, so the next driver is used. "crashed": the process is started again later.
+function GpuProcess:end_process(error_message, failure)
+	--: is(error_message, String); is(failure, OneOf("none", "start_failed", "crashed"))
 	--: returns()
-	local opts, connection, waiting, exports = self.opts, self.connection, self.waiting, self.exports
+	local options, connection, submitted_commands, export_callbacks = self.options, self.connection, self.submitted_commands, self.export_callbacks
 	if not connection then return end
 	connection:close()
-	self.connection, self.fd, self.own, self.other, self.waiting, self.exports, self.nodes = nil, nil, nil, nil, {}, {}, nil
-	for _, fd in ipairs(self.fds) do opts.c.close(fd) end
-	self.fds = {}
-	opts.socket.schedule(self.on_late, nil)
-	opts.c.kill(self.pid, opts.c.SIGKILL)
-	self.programs.reap(self.pid, nil, function() end)
-	if is_missing then self:next_driver(why) elseif why ~= "" then
-		opts.log("graphics card: " .. why)
-		self.tries = opts.now_ms() - self.ready_at > STEADY_MS and 1 or self.tries + 1
-		self.again_at = opts.now_ms() + AGAIN_MS * 4 ^ (self.tries - 1)
-		if self.tries >= TRIES then self:give_up("The GPU failed repeatedly") end
+	self.connection, self.painter, self.command_writer, self.submitted_commands, self.export_callbacks, self.shared_nodes = nil, nil, nil, {}, {}, nil
+	for _, fd in ipairs(self.received_descriptors) do options.c.close(fd) end
+	self.received_descriptors = {}
+	options.socket_event_loop.schedule(self.on_timeout, nil)
+	options.c.kill(self.process_id, options.c.SIGKILL)
+	self.started_processes.wait_for_exit(self.process_id, nil, function() end)
+	if failure == "start_failed" then self:use_next_driver(error_message) elseif failure == "crashed" then
+		options.log("graphics card: " .. error_message)
+		self.attempt_count = options.now_ms() - self.ready_at_ms > STABLE_AFTER_MS and 1 or self.attempt_count + 1
+		self.restart_at_ms = options.now_ms() + FIRST_RESTART_DELAY_MS * 4 ^ (self.attempt_count - 1)
+		if self.attempt_count >= MAX_ATTEMPTS then self:give_up("The GPU failed repeatedly") end
 	end
-	for _, done in ipairs(exports) do done(nil) end
-	for _, file in ipairs(self.files) do opts.c.close(file.fd) end
-	self.files = {}
-	for _, sent in ipairs(waiting) do opts.c.close(sent.file.fd) end
+	for _, callback in ipairs(export_callbacks) do callback(nil) end
+	for _, command_file in ipairs(self.unused_command_files) do options.c.close(command_file.fd) end
+	self.unused_command_files = {}
+	for _, submitted in ipairs(submitted_commands) do options.c.close(submitted.command_file.fd) end
 	if self.is_closed then return end
-	for _, sent in ipairs(waiting) do sent.done(false) end
+	for _, submitted in ipairs(submitted_commands) do submitted.callback(false) end
 end
 
--- why: this one can't be used. Many computers have drivers for other cards, so that is only logged if none works.
-function Card:next_driver(why)
-	--: is(why, String)
+-- Many computers have drivers for other graphics cards, so errors are only logged if no driver works.
+function GpuProcess:use_next_driver(error_message)
+	--: is(error_message, String)
 	--: returns()
-	self.unfit[#self.unfit + 1] = (self.drivers[self.which] or "") .. ": " .. why
-	self.which = self.which + 1
-	if self.drivers[self.which] then
-		self.again_at = 0
+	self.driver_errors[#self.driver_errors + 1] = (self.driver_paths[self.driver_index] or "") .. ": " .. error_message
+	self.driver_index = self.driver_index + 1
+	if self.driver_paths[self.driver_index] then
+		self.restart_at_ms = 0
 		return
 	end
-	for _, one in ipairs(self.unfit) do self.opts.log("graphics card: " .. one) end
+	for _, driver_error in ipairs(self.driver_errors) do self.options.log("graphics card: " .. driver_error) end
 	self:give_up("The GPU can't be used")
 end
 
-local function fields_of(message)
-	--: is(message, values.Message)
+local function read_message_fields(message)
+	--: is(message, protocol.Message)
 	--: returns(Map(String, Value))
-	local first = message.values[1]
-	if type(first) == "table" and first.discriminator == "fields" then return first.fields end
+	local value = message.values[1]
+	if type(value) == "table" and value.discriminator == "fields" then return value.fields end
 	return {}
 end
-local function number(value)
+-- Returns 0 if it isn't a number.
+local function read_number(value)
 	--: is(value, Optional(Value))
 	--: returns(Number)
 	return type(value) == "number" and value or 0
 end
 
--- What it says of the files in /dev/dri that stand for its card, or nil if it can't give pictures to others.
-local function nodes_of(fields)
+-- Returns the device numbers (major, minor) of the files in /dev/dri that belong to the graphics card of the process, or nil if it can't
+-- share images.
+local function read_shared_nodes(fields)
 	--: is(fields, Map(String, Value))
 	--: returns(Optional(List(List(Number))))
-	local nodes, list = {}, fields.nodes
+	local nodes, node_values = {}, fields.nodes
 	--: is(nodes, List(List(Number)))
 	if fields.shares ~= true then return nil end
-	if type(list) == "table" and list.discriminator == "items" then
-		for index, node in ipairs(list.items) do
-			if type(node) == "table" and node.discriminator == "items" then nodes[index] = { number(node.items[1]), number(node.items[2]) } else return nil end
+	if type(node_values) == "table" and node_values.discriminator == "items" then
+		for index, node in ipairs(node_values.items) do
+			if type(node) == "table" and node.discriminator == "items" then nodes[index] = { read_number(node.items[1]), read_number(node.items[2]) } else return nil end
 		end
 	else
 		return nil
@@ -252,100 +248,107 @@ local function nodes_of(fields)
 	return nodes
 end
 
-local function costs_of(fields)
+local function read_costs(fields)
 	--: is(fields, Map(String, Value))
-	--: returns(solid.Costs)
-	local list = fields.costs
-	local items = type(list) == "table" and list.discriminator == "items" and list.items or {}
-	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]), longest = number(items[4]) }
+	--: returns(triangle_pipeline.Costs)
+	local cost_values = fields.costs
+	local items = type(cost_values) == "table" and cost_values.discriminator == "items" and cost_values.items or {}
+	return { fragment = read_number(items[1]), vertex = read_number(items[2]), draw = read_number(items[3]), longest = read_number(items[4]) }
 end
 
-function Card:receive()
+function GpuProcess:receive()
+	--: returns()
 	local connection = self.connection
 	if not connection then return end
-	local got = connection:recv(ROOM, 0)
-	if not got then return self:lose("its process ended", false) end
-	for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
-	if got.data == "" then return end
-	local messages = self.read(got.data) or {}
-	for _, message in ipairs(messages) do
+	local received = connection:receive(READ_BYTES, 0)
+	if not received then return self:end_process("its process ended", "crashed") end
+	for _, fd in ipairs(received.received_descriptors) do self.received_descriptors[#self.received_descriptors + 1] = fd end
+	if received.data == "" then return end
+	for _, message in ipairs(self.decode(received.data) or {}) do
+		local fields = read_message_fields(message)
 		if message.word == "ready" then
-			self.own, self.nodes, self.ready_at = on_card.new(self.opts.memory), nodes_of(fields_of(message)), self.opts.now_ms()
-			local new_writer = self.opts.new_writer
-			self.other = new_writer and new_writer(costs_of(fields_of(message)))
+			self.painter, self.shared_nodes, self.ready_at_ms = gpu_painter.new(self.options.memory), read_shared_nodes(fields), self.options.now_ms()
+			local create_command_writer = self.options.create_command_writer
+			self.command_writer = create_command_writer and create_command_writer(read_costs(fields))
 		elseif message.word == "exported" then
-			local fd, done, about = table.remove(self.fds, 1), table.remove(self.exports, 1), fields_of(message)
-			if fd and done then
-				done({ fd = fd, offset = number(about.offset), pitch = number(about.pitch), modifier = { modifier_hi = number(about.high), modifier_lo = number(about.low) },
-					max_width_px = number(about.most_w), max_height_px = number(about.most_h) })
+			local fd, callback = table.remove(self.received_descriptors, 1), table.remove(self.export_callbacks, 1)
+			if fd and callback then
+				callback({ fd = fd, offset = read_number(fields.offset), pitch = read_number(fields.pitch), modifier = { modifier_hi = read_number(fields.high), modifier_lo = read_number(fields.low) },
+					max_width_px = read_number(fields.most_w), max_height_px = read_number(fields.most_h) })
 			end
 		elseif message.word == "cannot" then
-			return self:lose(message.name, self.own == nil)
+			return self:end_process(message.name, self.painter == nil and "start_failed" or "crashed")
 		elseif message.word == "done" then
-			local sent = table.remove(self.waiting, 1)
-			self.opts.socket.schedule(self.on_late, #self.waiting > 0 and self.opts.now_ms() + LONGEST_MS or nil)
-			if sent then
+			local submitted = table.remove(self.submitted_commands, 1)
+			self.options.socket_event_loop.schedule(self.on_timeout, #self.submitted_commands > 0 and self.options.now_ms() + COMMANDS_TIMEOUT_MS or nil)
+			if submitted then
 				self.has_drawn = true
-				self.files[#self.files + 1] = sent.file
-				sent.done(true)
+				self.unused_command_files[#self.unused_command_files + 1] = submitted.command_file
+				submitted.callback(true)
 			end
 		end
 	end
 end
 
-function Card:writer()
-	--: returns(Optional(on_card.GpuPainter))
-	local after_ms = self.opts.starts_after_ms
-	if after_ms then
-		if not self.is_asked then
-			self.is_asked = true
-			self.opts.socket.schedule(function()
-				self.opts.starts_after_ms = nil
-				self:writer()
-			end, self.opts.now_ms() + after_ms)
+-- Returns the painter for the current process, or nil if there is none now, and starts one if necessary. After a crash, it's a different
+-- painter, and the images of the previous one are lost.
+function GpuProcess:get_painter()
+	--: returns(Optional(gpu_painter.GpuPainter))
+	local first_start_delay_ms = self.first_start_delay_ms
+	if first_start_delay_ms then
+		if not self.is_first_start_scheduled then
+			self.is_first_start_scheduled = true
+			self.options.socket_event_loop.schedule(function()
+				self.first_start_delay_ms = nil
+				self:get_painter()
+			end, self.options.now_ms() + first_start_delay_ms)
 		end
 		return nil
 	end
-	if not self.connection and not self.is_closed and self.opts.now_ms() >= self.again_at and self.chosen ~= "none" and (self.is_told or self.chosen ~= "auto") then
-		local missing = not self.drivers[self.which] and self:find()
-		if missing then
-			self:give_up(missing)
+	if not self.connection and not self.is_closed and self.options.now_ms() >= self.restart_at_ms and self.selected_gpu ~= "none" and (self.is_compositor_gpu_set or self.selected_gpu ~= "auto") then
+		local find_error = not self.driver_paths[self.driver_index] and self:find_gpu()
+		if find_error then
+			self:give_up(find_error)
 			return nil
 		end
-		local why = self:start()
-		if why then
-			self:next_driver(why)
-		end
+		local start_error = self:start()
+		if start_error then self:use_next_driver(start_error) end
 	end
-	return self.own
+	return self.painter
 end
 
-function Card:prefer(major, minor)
+-- Sets the device number of the file in /dev/dri of the graphics card that the compositor uses, for select_gpu("auto"), which waits for
+-- this. nil, nil: The compositor doesn't say it.
+function GpuProcess:set_compositor_gpu(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
 	--: returns()
-	if major and minor then self.wanted = { major, minor } end
-	self.is_told = true
+	if major and minor then self.compositor_major, self.compositor_minor = major, minor end
+	self.is_compositor_gpu_set = true
 end
 
-function Card:preferred()
+-- Returns major, minor as last set, or nil, nil.
+function GpuProcess:get_compositor_gpu()
 	--: returns(Optional(Number), Optional(Number))
-	local wanted = self.wanted
-	return wanted and wanted[1], wanted and wanted[2]
+	return self.compositor_major, self.compositor_minor
 end
 
-function Card:choose(which)
-	--: is(which, String)
+-- gpu: "none": The CPU draws. This is the initial state. "auto": The one that the compositor uses. "software": A Vulkan driver that runs on
+-- the CPU. Otherwise a PCI ID, such as "1002:744c". Another one is never used instead.
+function GpuProcess:select_gpu(gpu)
+	--: is(gpu, String)
 	--: returns()
-	if which == self.chosen then return end
-	self:lose("", false)
-	self.chosen, self.drivers, self.which, self.card, self.tries, self.again_at, self.has_drawn = which, {}, 1, nil, 0, 0, false
+	if gpu == self.selected_gpu then return end
+	self:end_process("", "none")
+	self.selected_gpu, self.driver_paths, self.driver_index, self.gpu, self.attempt_count, self.restart_at_ms, self.has_drawn = gpu, {}, 1, nil, 0, 0, false
 end
 
-function Card:shares(major, minor)
+-- Returns whether images can be shared with a program that draws on the graphics card with this device number. nil, nil: With a program
+-- that doesn't say which one it uses.
+function GpuProcess:can_share_images(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
 	--: returns(Boolean)
-	local nodes = self.nodes
-	if not self.own or not nodes then return false end
+	local nodes = self.shared_nodes
+	if not self.painter or not nodes then return false end
 	if not major then return true end
 	for _, node in ipairs(nodes) do
 		if node[1] == major and node[2] == minor then return true end
@@ -353,124 +356,133 @@ function Card:shares(major, minor)
 	return false
 end
 
-function Card:export(id, w, h, modifiers, done)
-	--: is(id, Number); is(w, Number); is(h, Number)
-	--: is(modifiers, List(Modifier))
-	--: is(done, Exported)
+-- Creates an image that other programs can display. image_id: From allocate_image_id. Commands can use it immediately. modifiers: The ones
+-- that the receiver supports. Calls back with nil if it fails, in which case the process is ended, and otherwise before the callbacks of
+-- the commands that use the image.
+function GpuProcess:export_image(image_id, width_px, height_px, modifiers, callback)
+	--: is(image_id, Number); is(width_px, Number); is(height_px, Number)
+	--: is(modifiers, List(FormatModifier))
+	--: is(callback, ExportCallback)
 	--: returns()
-	if not self.own then return done(nil) end
-	local halves = {}
-	--: is(halves, List(Value))
-	for _, one in ipairs(modifiers) do
-		halves[#halves + 1] = one.modifier_hi
-		halves[#halves + 1] = one.modifier_lo
+	if not self.painter then return callback(nil) end
+	local modifier_halves = {}
+	--: is(modifier_halves, List(Value))
+	for _, modifier in ipairs(modifiers) do
+		modifier_halves[#modifier_halves + 1] = modifier.modifier_hi
+		modifier_halves[#modifier_halves + 1] = modifier.modifier_lo
 	end
-	local asked = { w = w, h = h, modifiers = { discriminator = "items", items = halves } }
-	--: is(asked, Map(String, Value))
-	self.exports[#self.exports + 1] = done
-	self:say("export", id, { { discriminator = "fields", fields = asked } }, nil)
+	local fields = { w = width_px, h = height_px, modifiers = { discriminator = "items", items = modifier_halves } }
+	--: is(fields, Map(String, Value))
+	self.export_callbacks[#self.export_callbacks + 1] = callback
+	self:send_message("export", image_id, { { discriminator = "fields", fields = fields } }, nil)
 end
-function Card:release_image(id)
-	--: is(id, Number)
+-- Frees the image, but not its ID.
+function GpuProcess:release_image(image_id)
+	--: is(image_id, Number)
 	--: returns()
-	if self.own then self:say("gone", id, {}, nil) end
+	if self.painter then self:send_message("gone", image_id, {}, nil) end
 end
 
-function Card:new_id()
+-- Returns an ID for an image of the painter. It's used until release_image_id.
+function GpuProcess:allocate_image_id()
 	--: returns(Number)
-	for id = 1, on_card.FIRST_INTERNAL_IMAGE_ID - 1 do
-		if not self.ids[id] then
-			self.ids[id] = true
-			return id
+	for image_id = 1, gpu_painter.FIRST_INTERNAL_IMAGE_ID - 1 do
+		if not self.used_image_ids[image_id] then
+			self.used_image_ids[image_id] = true
+			return image_id
 		end
 	end
 	error("too many surfaces", 0)
 end
 
-function Card:give_id(id)
-	--: is(id, Number)
+function GpuProcess:release_image_id(image_id)
+	--: is(image_id, Number)
 	--: returns()
-	self.ids[id] = nil
+	self.used_image_ids[image_id] = nil
 end
 
--- With room for so many bytes.
-function Card:file(size)
+function GpuProcess:take_command_file(size)
 	--: is(size, Number)
-	--: returns(File)
-	local c, file = self.opts.c, table.remove(self.files)
-	if not file then
+	--: returns(CommandFile)
+	local c, command_file = self.options.c, table.remove(self.unused_command_files)
+	if not command_file then
 		local fd = c.memfd_create("order", c.MFD_CLOEXEC)
 		if not fd then error("cannot make shared memory", 0) end
-		file = { fd = fd, size = 0 }
-		--: is(file, File)
+		command_file = { fd = fd, size = 0 }
+		--: is(command_file, CommandFile)
 	end
-	-- One that contained a large picture gives its memory back.
-	if file.size > LARGE and size <= file.size / 4 and c.ftruncate(file.fd, size) then file.size = size end
-	file.size = math.max(file.size, size)
-	return file
+	-- Frees the memory of a large image that the file contained.
+	if command_file.size > MAX_KEPT_FILE_BYTES and size <= command_file.size / 4 and c.ftruncate(command_file.fd, size) then command_file.size = size end
+	command_file.size = math.max(command_file.size, size)
+	return command_file
 end
 
-function Card:submit_commands(target, done)
+-- Runs the commands that were added to the painter, or to the command writer if there is one. target: The memory that gets the pixels that
+-- the commands read back. nil: None are. callback(has_succeeded): Called after the process has run the commands, or after they failed.
+function GpuProcess:submit_commands(target, callback)
 	--: is(target, Optional(libc.Descriptor))
-	--: is(done, Done)
+	--: is(callback, CommandsCallback)
 	--: returns()
-	local opts, own = self.opts, self.own
-	if not own then return done(false) end
-	local other = self.other
-	local order = other and other:finish() or own:finish_order()
-	local size = 0
-	for _, part in ipairs(order) do size = size + part:size() end
-	local file, at = self:file(size), 0
-	for _, part in ipairs(order) do
-		local sent, count = 0, part:size()
-		while sent < count do
-			local n, reason = opts.c.pwrite(file.fd, part:view(sent, count - sent), at + sent)
-			if not n and reason ~= opts.c.EINTR then
-				opts.c.close(file.fd)
+	local options, painter = self.options, self.painter
+	if not painter then return callback(false) end
+	local command_writer = self.command_writer
+	local chunks = command_writer and command_writer:finish() or painter:finish_order()
+	local command_byte_count = 0
+	for _, chunk in ipairs(chunks) do command_byte_count = command_byte_count + chunk:size() end
+	local command_file, chunk_offset = self:take_command_file(command_byte_count), 0
+	for _, chunk in ipairs(chunks) do
+		local written_total, chunk_size = 0, chunk:size()
+		while written_total < chunk_size do
+			local written_bytes, errno = options.c.pwrite(command_file.fd, chunk:view(written_total, chunk_size - written_total), chunk_offset + written_total)
+			if not written_bytes and errno ~= options.c.EINTR then
+				options.c.close(command_file.fd)
 				error("cannot write shared memory", 0)
 			end
-			sent = sent + (n or 0)
+			written_total = written_total + (written_bytes or 0)
 		end
-		at = at + count
+		chunk_offset = chunk_offset + chunk_size
 	end
-	self.last = self.last + 1
-	local sent = { done = done, file = file }
-	--: is(sent, Sent)
-	self.waiting[#self.waiting + 1] = sent
-	opts.socket.schedule(self.on_late, opts.now_ms() + LONGEST_MS)
-	local fds = { file.fd, target }
-	--: is(fds, List(libc.Descriptor))
-	self:say("order", self.last, { target ~= nil, size }, fds)
+	self.submission_count = self.submission_count + 1
+	local submitted = { callback = callback, command_file = command_file }
+	--: is(submitted, SubmittedCommands)
+	self.submitted_commands[#self.submitted_commands + 1] = submitted
+	options.socket_event_loop.schedule(self.on_timeout, options.now_ms() + COMMANDS_TIMEOUT_MS)
+	local descriptors = { command_file.fd, target }
+	--: is(descriptors, List(libc.Descriptor))
+	self:send_message("order", self.submission_count, { target ~= nil, command_byte_count }, descriptors)
 end
 
-function Card:close()
+-- Ends the process. Open requests aren't answered.
+function GpuProcess:close()
+	--: returns()
 	self.is_closed = true
-	local connection = self.connection
-	if not connection then return end
-	self.exports = {}
-	self.opts.log = function() end
-	self:lose("", false)
+	if not self.connection then return end
+	self.export_callbacks = {}
+	self:end_process("", "none")
 end
 
-function M.new(opts)
-	--: is(opts, Options)
-	--: returns(Card)
-	local files = opts.files
-	local found = drivers({ list_directory = files.list_directory, realpath = files.realpath, open_file_for_reading = function(path)
-		local file, why = files.open_file_for_reading(path)
-		if not file then return nil, why end
+function M.create_gpu_process(options)
+	--: is(options, GpuProcessOptions)
+	--: returns(GpuProcess)
+	local files = options.files
+	local driver_finder = drivers({ list_directory = files.list_directory, realpath = files.realpath, open_file_for_reading = function(path)
+		local file, error_message = files.open_file_for_reading(path)
+		if not file then return nil, error_message end
 		return file
-	end, getenv = opts.getenv, architecture = opts.architecture })
-	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
-	-- unfit: why the drivers before `which` can't be used. chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent. exports: the same for export(). Not by id, as one that was given back can be used again before the first answer is there
-	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, is_asked = false, has_drawn = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
-		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
-	--: is(self.card, Optional(cards.Card))
-	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.GpuPainter)); is(self.other, Optional(Writer))
-	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, List(Exported))
-	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String)); is(self.unfit, List(String))
-	self.on_ready = function() self:receive() end
-	self.on_late = function() self:lose("it doesn't respond", false) end
+	end, getenv = options.getenv, architecture = options.architecture })
+	local started_processes = luajit_processes.create_luajit_processes({ c = options.c, memory = options.memory, architecture = options.architecture, root = options.root, socket_event_loop = options.socket_event_loop, now_ms = options.now_ms })
+	-- driver_errors: Why the drivers before driver_index can't be used. gpu: The one that selected_gpu means. nil for "software".
+	-- received_descriptors: Not yet assigned to an export. export_callbacks, submitted_commands: In the order of the requests.
+	local self = setmetatable({ options = options, driver_finder = driver_finder, started_processes = started_processes, driver_paths = {}, driver_errors = {}, driver_index = 1, selected_gpu = "none", gpu = nil, is_compositor_gpu_set = false, compositor_major = nil, compositor_minor = nil,
+		first_start_delay_ms = options.first_start_delay_ms, is_first_start_scheduled = false, has_drawn = false, ready_at_ms = 0, process_id = 0, connection = nil, decode = protocol.reader(), painter = nil, command_writer = nil, shared_nodes = nil, received_descriptors = {}, export_callbacks = {}, submitted_commands = {},
+		unused_command_files = {}, used_image_ids = {}, submission_count = 0, attempt_count = 0, restart_at_ms = 0, is_closed = false, on_readable = function() end, on_timeout = function() end }, GpuProcess)
+	--: is(self.gpu, Optional(gpu_list.Card)); is(self.compositor_major, Optional(Number)); is(self.compositor_minor, Optional(Number))
+	--: is(self.connection, Optional(sockets.Socket)); is(self.painter, Optional(gpu_painter.GpuPainter)); is(self.command_writer, Optional(CommandWriter))
+	--: is(self.shared_nodes, Optional(List(List(Number)))); is(self.received_descriptors, List(libc.Descriptor)); is(self.export_callbacks, List(ExportCallback))
+	--: is(self.submitted_commands, List(SubmittedCommands)); is(self.unused_command_files, List(CommandFile)); is(self.used_image_ids, Set(Number)); is(self.driver_paths, List(String)); is(self.driver_errors, List(String))
+	--: is(self.on_readable, Function({}, {})); is(self.on_timeout, Function({}, {}))
+	self.on_readable = function() self:receive() end
+	self.on_timeout = function() self:end_process("it doesn't respond", "crashed") end
 	return self
 end
 

@@ -111,10 +111,10 @@ local function passing(outside)
 		local directory = join(state_home, "pdog")
 		local wanted, not_there = asks.files_in(named, on_disk)
 		if (#named == 0 or #wanted > 0) and on_disk.find_file_type(directory) == "dir" then
-			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", now_unix_seconds = require("linux.processes")(few.c).unix_time, random_bytes = files.random })
+			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(few.c).now_unix_seconds, random_bytes = files.random })
 			if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 			if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-			if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.notify_running_instance")(few.c, few.memory, "pdog " .. directory) then
+			if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.notify_running_instance").notify_running_instance(few.c, few.memory, "pdog " .. directory) then
 				for _, one in ipairs(not_there) do log(one) end
 				outside.exit(#not_there == 0 and 0 or 1)
 				return nil

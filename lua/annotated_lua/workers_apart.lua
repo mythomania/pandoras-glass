@@ -39,16 +39,16 @@ end
 function M.start(programs, count, kept_in, program, arguments)
 	if programs.os ~= "Linux" then return nil end
 	local c, memory = programs.c, programs.memory
-	local socket = require("linux.sockets")(c, memory, function(why) error(why, 0) end)
-	local now_ms = require("linux.processes")(c).now_ms
-	local companions = require("linux.worker_process").new({ c = c, memory = memory, architecture = programs.arch == "arm64" and "aarch64" or "x86_64", root = programs.root, socket = socket, now_ms = now_ms })
+	local socket = require("linux.sockets").create_socket_event_loop(c, memory, function(why) error(why, 0) end)
+	local now_ms = require("linux.processes").create_process_functions(c).now_ms
+	local start_worker_process = require("linux.worker_process").create_worker_process_starter({ c = c, memory = memory, architecture = programs.arch == "arm64" and "aarch64" or "x86_64", root = programs.root, socket_event_loop = socket, now_ms = now_ms })
 	local links, open, put, take = {}, 0, new_queue()
 	local function hear(index, text) put({ index, text }) end
 	for index = 1, count do
 		local words = { kept_in, program }
 		for _, one in ipairs(arguments) do words[#words + 1] = one end
 		words[#words + 1], words[#words + 2] = "-", ("%d"):format(index)
-		local stream = companions.start("start=annotated_lua.worker", words)
+		local stream = start_worker_process("start=annotated_lua.worker", words)
 		if stream then
 			open = open + 1
 			links[index] = streams.create_link(stream, { on_data = in_lines(function(line) hear(index, line:match("^%d+ ?(.*)$")) end), on_ended = function()
@@ -64,7 +64,7 @@ function M.start(programs, count, kept_in, program, arguments)
 				local one = take()
 				if one then return one[1], one[2] end
 				if open == 0 then return nil end
-				socket.wait(-1)
+				socket.wait_for_events(-1)
 			end
 		end,
 		stop = function() for _, link in pairs(links) do link:close() end end,

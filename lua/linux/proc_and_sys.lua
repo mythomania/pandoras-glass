@@ -1,187 +1,228 @@
--- What the kernel shows of this computer in /proc and /sys: processes, devices of every kind, sensors, disks. Only reads. A driver answers when it likes, mostly at
--- once, but some sensors take a few milliseconds, and the program waits for that.
---
---   machine(opts) -> the functions below; opts: { c, memory, facts }: facts: the text of data/kernel/facts.tsv
---   kinds() -> the names of the kinds of devices, as "net", "power_supply", "hwmon"
---   devices(kind) -> their names, and below /sys
---   look(path) -> all that a directory of /sys says about itself: Readings by the file's name. path: "/sys/class/KIND/NAME", by which the documentation goes
---   reading(path) -> one of them, or nil and why
---   sensors() -> a list of { chip, name, path, value, unit }: temperatures, fans, voltages, currents, power
---   disks() -> a list of { name, size (bytes), is_removable, is_read_only, model, parts }; parts: the same for its partitions
---   mounts() -> a list of { path, type, source, is_read_only }
---   room(path) -> { size, free, available } in bytes of the file system that it's in. For one that other computers have, this waits until they answer
---   processes() -> their numbers
---   process(pid) -> { command, arguments, fields }, or nil and why; fields: as proc_pid_stat(5) names them; arguments: empty for the kernel's own
+-- What the kernel shows of this computer in /proc and /sys: processes, devices, sensors, disks. Only reads. Reading some sensors takes a
+-- few milliseconds, and the program waits for that.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
-local make_facts = require("kernel.sysfs_documentation")
 local memories = require("bind.memory")
+local sysfs_documentation = require("kernel.sysfs_documentation")
 
---: Reading = { text = String, value = Optional(Number), unit = String, can_write = Boolean }
---   text: as the kernel has it, without the line's end. value: in that unit, if it's a number and the documentation says what it is, else as it is
---: Sensor = { chip = String, name = String, path = String, value = Number, unit = String }
---: Disk = { name = String, size = Number, is_removable = Boolean, is_read_only = Boolean, model = String, parts = List(Disk) }
---: Mount = { path = String, type = String, source = String, is_read_only = Boolean }
+-- documentation_facts: The content of data/kernel/facts.tsv. With "", no attribute has a unit.
+--: KernelInfoDependencies = { c = libc.Library, memory = memories.Memory, documentation_facts = String }
+-- text: The content without the end of the line. value: In the unit, or as it is in the file if the documentation doesn't name a unit,
+--   which is then ""; nil if it isn't a number. can_write: Whether the attribute is meant to be written.
+--: SysfsAttribute = { text = String, value = Optional(Number), unit = String, can_write = Boolean }
+-- Temperature, fan speed, voltage, current or power. path: Of the attribute.
+--: Sensor = { chip_name = String, sensor_label = String, path = String, value = Number, unit = String }
+-- block_partitions: Those have no partitions themselves, and model_name is "".
+--: BlockDevice = { device_name = String, size_bytes = Number, is_removable = Boolean, is_read_only = Boolean, model_name = String, block_partitions = List(BlockDevice) }
+--: Mount = { mount_point = String, file_system_type = String, mount_source = String, is_read_only = Boolean }
+-- arguments: Includes the program. Empty for kernel threads. fields: The numbers in /proc/PID/stat by their names in proc_pid_stat(5).
+--   state: Its letter there.
 --: Process = { command = String, arguments = List(String), fields = Map(String, Number), state = String }
---: Options = { c = libc.Library, memory = memories.Memory, facts = String }
+-- available_bytes: What programs of this user can still write. free_bytes of statvfs(3) can be more.
+--: FileSystemSpace = { total_bytes = Number, available_bytes = Number }
+-- device_class: The name of a folder in /sys/class, such as "net", "power_supply" or "hwmon".
+-- read_attribute(path), read_attributes(path): path: Begins with /sys/class/CLASS/DEVICE, because the documentation uses these paths.
+--   read_attributes: Returns the readable attributes of a device by their names.
+-- read_file_system_space(path): Waits for the server if the file system is on another computer.
+-- read_process(process_id): Returns nil and an error message if there is no such process.
+--: KernelInfo = {
+--:   list_device_classes = Function({}, { List(String) }),
+--:   list_devices = Function({ String }, { List(String) }),
+--:   read_attribute = Function({ String }, { Optional(SysfsAttribute), Optional(String) }),
+--:   read_attributes = Function({ String }, { Map(String, SysfsAttribute) }),
+--:   list_sensors = Function({}, { List(Sensor) }),
+--:   list_block_devices = Function({}, { List(BlockDevice) }),
+--:   list_mounts = Function({}, { List(Mount) }),
+--:   read_file_system_space = Function({ String }, { Optional(FileSystemSpace), Optional(String) }),
+--:   list_process_ids = Function({}, { List(Number) }),
+--:   read_process = Function({ Number }, { Optional(Process), Optional(String) }),
+--: }
 
--- linux/blk_types.h: sizes in /sys/block are in these, whatever the disk's own are.
-local SECTOR = 512
+-- The unit of sizes in /sys/block, whatever the sector size of the disk is (linux/blk_types.h).
+local SECTOR_BYTES = 512
 
-return function(opts)
-	--: is(opts, Options)
-	local c = opts.c
-	local files = linux_files(c, opts.memory)
-	local facts = make_facts(opts.facts)
-	local M = {}
+local M = {}
 
-	local function line(path)
+-- Paths in /proc/PID/mountinfo and /etc/fstab contain spaces and some other characters as octal escapes (proc_pid_mountinfo(5), fstab(5)).
+function M.decode_octal_escapes(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
+end
+
+-- mountinfo: The content of /proc/PID/mountinfo. If several file systems are mounted on the same folder, the last one is visible.
+function M.parse_mountinfo(mountinfo)
+	--: is(mountinfo, String)
+	--: returns(List(Mount))
+	local mounts = {}
+	--: is(mounts, List(Mount))
+	for line in mountinfo:gmatch("[^\n]+") do
+		local mount_point, mount_options, file_system_type, mount_source = line:match("^%d+ %d+ %S+ %S+ (%S+) (%S+) .-%- (%S+) (%S+)")
+		if mount_point and mount_options and file_system_type and mount_source then
+			mounts[#mounts + 1] = { mount_point = M.decode_octal_escapes(mount_point), file_system_type = file_system_type, mount_source = M.decode_octal_escapes(mount_source), is_read_only = ("," .. mount_options .. ","):find(",ro,", 1, true) ~= nil }
+		end
+	end
+	return mounts
+end
+
+function M.create_kernel_info(dependencies)
+	--: is(dependencies, KernelInfoDependencies)
+	--: returns(KernelInfo)
+	local c = dependencies.c
+	local files = linux_files(c, dependencies.memory)
+	local documentation = sysfs_documentation(dependencies.documentation_facts)
+
+	local function read_line(path)
 		--: is(path, String)
 		--: returns(Optional(String), Optional(String))
-		local text, why = files.read_file(path)
-		if not text then return nil, why end
+		local text, error_message = files.read_file(path)
+		if not text then return nil, error_message end
 		return (text:gsub("%s+$", ""))
 	end
 
-	local function names(path)
+	local function list_names(path)
 		--: is(path, String)
 		--: returns(List(String))
-		local list = files.list_directory(path)
-		local out = {}
-		--: is(out, List(String))
-		for _, entry in ipairs(list or {}) do out[#out + 1] = entry.name end
-		table.sort(out)
-		return out
+		local names = {}
+		--: is(names, List(String))
+		for _, entry in ipairs(files.list_directory(path) or {}) do names[#names + 1] = entry.name end
+		table.sort(names)
+		return names
 	end
 
-	function M.kinds() return names("/sys/class") end
-	function M.devices(kind)
-		--: is(kind, String)
+	local function list_device_classes()
 		--: returns(List(String))
-		return names("/sys/class/" .. kind)
+		return list_names("/sys/class")
 	end
 
-	function M.reading(path)
+	local function list_devices(device_class)
+		--: is(device_class, String)
+		--: returns(List(String))
+		return list_names("/sys/class/" .. device_class)
+	end
+
+	local function read_attribute(path)
 		--: is(path, String)
-		--: returns(Optional(Reading), Optional(String))
-		local text, why = line(path)
-		if not text then return nil, why end
-		local fact = facts.of(path)
+		--: returns(Optional(SysfsAttribute), Optional(String))
+		local text, error_message = read_line(path)
+		if not text then return nil, error_message end
+		local fact = documentation.of(path)
 		local number = text:find("^%-?%d+$") and tonumber(text) or nil
 		return { text = text, value = number and number * (fact and fact.factor or 1), unit = fact and fact.unit or "", can_write = fact ~= nil and fact.can_write }
 	end
 
-	function M.look(path)
+	local function read_attributes(path)
 		--: is(path, String)
-		--: returns(Map(String, Reading))
-		local out = {}
-		--: is(out, Map(String, Reading))
+		--: returns(Map(String, SysfsAttribute))
+		local attributes = {}
+		--: is(attributes, Map(String, SysfsAttribute))
 		for _, entry in ipairs(files.list_directory(path) or {}) do
-			-- "uevent" and links lead elsewhere; what isn't readable says so by itself.
-			if files.find_file_type(path .. "/" .. entry.name) == "file" then
-				local own = M.reading(path .. "/" .. entry.name)
-				if own then out[entry.name] = own end
-			end
+			if files.find_file_type(path .. "/" .. entry.name) == "file" then attributes[entry.name] = (read_attribute(path .. "/" .. entry.name)) end
 		end
-		return out
+		return attributes
 	end
 
-	function M.sensors()
-		local out = {}
-		--: is(out, List(Sensor))
-		for _, device in ipairs(M.devices("hwmon")) do
-			local place = "/sys/class/hwmon/" .. device
-			local chip = line(place .. "/name") ?? device
-			for _, name in ipairs(names(place)) do
-				local which = name:match("^(%l+%d+)_input$") or name:match("^(power%d+)_average$")
-				local own = which and M.reading(place .. "/" .. name)
-				local value = own and own.value
-				if which and own and value then
-					out[#out + 1] = { chip = chip, name = line(place .. "/" .. which .. "_label") ?? which, path = place .. "/" .. name, value = value, unit = own.unit }
+	-- Documentation/hwmon/sysfs-interface.rst
+	local function list_sensors()
+		--: returns(List(Sensor))
+		local sensors = {}
+		--: is(sensors, List(Sensor))
+		for _, device_name in ipairs(list_devices("hwmon")) do
+			local device_path = "/sys/class/hwmon/" .. device_name
+			local chip_name = read_line(device_path .. "/name") ?? device_name
+			for _, attribute_name in ipairs(list_names(device_path)) do
+				local sensor_name = attribute_name:match("^(%l+%d+)_input$") or attribute_name:match("^(power%d+)_average$")
+				local attribute = sensor_name and read_attribute(device_path .. "/" .. attribute_name)
+				local value = attribute and attribute.value
+				if sensor_name and attribute and value then
+					sensors[#sensors + 1] = { chip_name = chip_name, sensor_label = read_line(device_path .. "/" .. sensor_name .. "_label") ?? sensor_name, path = device_path .. "/" .. attribute_name, value = value, unit = attribute.unit }
 				end
 			end
 		end
-		return out
+		return sensors
 	end
 
-	local function disk(path, name)
-		--: is(path, String); is(name, String)
-		--: returns(Disk)
-		return { name = name, size = (tonumber(line(path .. "/size") ?? "") or 0) * SECTOR, is_removable = line(path .. "/removable") == "1", is_read_only = line(path .. "/ro") == "1",
-			model = line(path .. "/device/model") ?? "", parts = {} }
+	local function read_block_device(path, device_name)
+		--: is(path, String); is(device_name, String)
+		--: returns(BlockDevice)
+		return { device_name = device_name, size_bytes = (tonumber(read_line(path .. "/size") ?? "") or 0) * SECTOR_BYTES, is_removable = read_line(path .. "/removable") == "1", is_read_only = read_line(path .. "/ro") == "1",
+			model_name = read_line(path .. "/device/model") ?? "", block_partitions = {} }
 	end
 
-	function M.disks()
-		local out = {}
-		--: is(out, List(Disk))
-		for _, name in ipairs(names("/sys/block")) do
-			local path = "/sys/block/" .. name
-			local own = disk(path, name)
-			for _, part in ipairs(names(path)) do
-				if line(path .. "/" .. part .. "/partition") then own.parts[#own.parts + 1] = disk(path .. "/" .. part, part) end
+	local function list_block_devices()
+		--: returns(List(BlockDevice))
+		local block_devices = {}
+		--: is(block_devices, List(BlockDevice))
+		for _, device_name in ipairs(list_names("/sys/block")) do
+			local path = "/sys/block/" .. device_name
+			local block_device = read_block_device(path, device_name)
+			for _, name in ipairs(list_names(path)) do
+				if read_line(path .. "/" .. name .. "/partition") then block_device.block_partitions[#block_device.block_partitions + 1] = read_block_device(path .. "/" .. name, name) end
 			end
-			out[#out + 1] = own
+			block_devices[#block_devices + 1] = block_device
 		end
-		return out
+		return block_devices
 	end
 
-	-- proc_pid_mountinfo(5): what would break the line is written in octal.
-	local function whole(text)
-		--: is(text, String)
-		--: returns(String)
-		return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
-	end
-	function M.mounts()
-		local out = {}
-		--: is(out, List(Mount))
-		for one in (files.read_file("/proc/self/mountinfo") or ""):gmatch("[^\n]+") do
-			local path, how, type_, source = one:match("^%d+ %d+ %S+ %S+ (%S+) (%S+) .-%- (%S+) (%S+)")
-			if path and how and type_ and source then
-				out[#out + 1] = { path = whole(path), type = type_, source = whole(source), is_read_only = ("," .. how .. ","):find(",ro,", 1, true) ~= nil }
-			end
-		end
-		return out
+	local function list_mounts()
+		--: returns(List(Mount))
+		return M.parse_mountinfo(files.read_file("/proc/self/mountinfo") or "")
 	end
 
-	function M.room(path)
+	local function read_file_system_space(path)
 		--: is(path, String)
+		--: returns(Optional(FileSystemSpace), Optional(String))
 		if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
-		local own = c.new.statvfs(1)
-		local ok, reason = c.statvfs(path, own)
-		if not ok then return nil, path .. ": " .. (reason and c.strerror(reason) or "") end
-		local unit = own:get_f_frsize(0)
-		return { size = own:get_f_blocks(0) * unit, free = own:get_f_bfree(0) * unit, available = own:get_f_bavail(0) * unit }
+		local file_system_stat = c.new.statvfs(1)
+		local has_succeeded, errno = c.statvfs(path, file_system_stat)
+		if not has_succeeded then return nil, path .. ": " .. (errno and c.strerror(errno) or "") end
+		local block_bytes = file_system_stat:get_f_frsize(0)
+		return { total_bytes = file_system_stat:get_f_blocks(0) * block_bytes, available_bytes = file_system_stat:get_f_bavail(0) * block_bytes }
 	end
 
-	function M.processes()
-		local out = {}
-		--: is(out, List(Number))
-		for _, name in ipairs(names("/proc")) do
-			if name:find("^%d+$") then out[#out + 1] = tonumber(name) end
+	local function list_process_ids()
+		--: returns(List(Number))
+		local process_ids = {}
+		--: is(process_ids, List(Number))
+		for _, name in ipairs(list_names("/proc")) do
+			if name:find("^%d+$") then process_ids[#process_ids + 1] = tonumber(name) end
 		end
-		return out
+		return process_ids
 	end
 
-	function M.process(pid)
-		--: is(pid, Number)
+	local function read_process(process_id)
+		--: is(process_id, Number)
 		--: returns(Optional(Process), Optional(String))
-		local place = ("/proc/%d/"):format(pid)
-		local text, why = files.read_file(place .. "stat")
-		if not text then return nil, why end
-		-- The name can have anything in it, also brackets and spaces.
-		local command, rest = text:match("^%d+ %((.*)%) (.-)%s*$")
-		local fields, state, place_ = { pid = pid }, "", 3
+		local process_path = ("/proc/%d/"):format(process_id)
+		local text, error_message = files.read_file(process_path .. "stat")
+		if not text then return nil, error_message end
+		-- The command can contain any characters, including parentheses and spaces.
+		local command, remaining_text = text:match("^%d+ %((.*)%) (.-)%s*$")
+		local fields, state, field_number = { pid = process_id }, "", 3
 		--: is(fields, Map(String, Number))
-		for one in (rest or ""):gmatch("%S+") do
-			local name, number = facts.stat[place_], tonumber(one)
-			if name and number then fields[name] = number elseif name == "state" then state = one end
-			place_ = place_ + 1
+		for field_text in (remaining_text or ""):gmatch("%S+") do
+			local field_name, number = documentation.stat[field_number], tonumber(field_text)
+			if field_name and number then fields[field_name] = number elseif field_name == "state" then state = field_text end
+			field_number = field_number + 1
 		end
 		local arguments = {}
 		--: is(arguments, List(String))
-		for one in (files.read_file(place .. "cmdline") or ""):gmatch("([^%z]*)%z") do arguments[#arguments + 1] = one end
+		for argument in (files.read_file(process_path .. "cmdline") or ""):gmatch("([^%z]*)%z") do arguments[#arguments + 1] = argument end
 		return { command = command or "", arguments = arguments, fields = fields, state = state }
 	end
 
-	return M
+	return {
+		list_device_classes = list_device_classes,
+		list_devices = list_devices,
+		read_attribute = read_attribute,
+		read_attributes = read_attributes,
+		list_sensors = list_sensors,
+		list_block_devices = list_block_devices,
+		list_mounts = list_mounts,
+		read_file_system_space = read_file_system_space,
+		list_process_ids = list_process_ids,
+		read_process = read_process,
+	}
 end
+
+return M

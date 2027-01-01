@@ -82,12 +82,12 @@ end
 -- does). Returns whether anything did, and whether other descriptors watched by
 -- linux.sockets were served meanwhile.
 function Connection:dispatch(timeout_ms)
-	local got, why = self.socket:recv(65536, timeout_ms)
+	local got, why = self.socket:receive(65536, timeout_ms)
 	if not got then
 		self.dead = self.dead or why
 		return false, false
 	end
-	for _, f in ipairs(got.fds) do self.fds[#self.fds + 1] = f end
+	for _, f in ipairs(got.received_descriptors) do self.fds[#self.fds + 1] = f end
 	self.input = self.input .. got.data
 	while #self.input >= 8 do
 		local size = math.floor(read_u32(self.input, 4) / 65536)
@@ -106,7 +106,7 @@ function Connection:dispatch(timeout_ms)
 			self.close_fd(fd)
 		end
 	end
-	return got.data ~= "", got.served
+	return got.data ~= "", got.has_served_others
 end
 
 function Connection:await()

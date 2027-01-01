@@ -1,5 +1,5 @@
 -- process_rows(options) -> the processes.program_rows.Listing of this computer's kernel: every process that /proc shows, with what it uses. options:
---   tools; numbers() -> the numbers of all processes (linux.proc_and_sys's processes); read_file(path) -> text or nil, for /proc alone
+--   tools; numbers() -> the numbers of all processes (linux.proc_and_sys's list_process_ids); read_file(path) -> text or nil, for /proc alone
 --   program(pid, began) -> the processes.running_program.RunningProgram of this process (processes.processes' `one`); nil: it has ended. Its functions become the row's
 --   user_name(id) -> whose a user id is; nil: nobody knows, and the number is said. interval_ms(): between two times of looking, asked each time
 --

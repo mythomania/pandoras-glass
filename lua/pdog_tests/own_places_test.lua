@@ -156,7 +156,7 @@ function T.what_fails_to_be_saved_is_told_until_it_is_saved()
 	local own = support.directory()
 	local sockets = support.connections(error)
 	local told = {}
-	local saving = require("files.save_queue")({ start = support.companions(sockets), files = support.files.get_file_system(), memory = support.memory, wait = sockets.wait, log = error,
+	local saving = require("files.save_queue")({ start = support.companions(sockets), files = support.files.get_file_system(), memory = support.memory, wait = sockets.wait_for_events, log = error,
 		on_write_failure_changed = function(path, is_failing) told[#told + 1] = path:match("[^/]*$") .. (is_failing and " fails" or " is kept") end })
 	made(own.path .. "/state")
 	local function save(bytes)

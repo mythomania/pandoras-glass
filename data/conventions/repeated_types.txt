@@ -13,7 +13,6 @@ lua/agent_sessions/opencode_saved.lua: Options Message Tables
 lua/agent_sessions/running_session.lua: Options Reply Open Live
 lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Writing Happening About Request Asked Asking Started
 lua/agent_sessions/waiting_notifications.lua: Options Shown
-lua/agent_sessions/writers.lua: Writer
 lua/library_process/libraries.lua: May Trouble Done Heard Changed
 lua/library_process/typelib.lua: Type Parameter Function_ Field Property Entry
 lua/library_process/protocol.lua: Items Fields Thing File Value Message
@@ -23,7 +22,7 @@ lua/applications/on_linux.lua: Options
 lua/backdrop/backdrop_renderer.lua: Known
 lua/backdrop/effect_interface.lua: Value Rect Kind
 lua/bind/bind.lua: Opened Outside
-lua/bind/lifetimes.lua: Ending Kind Cell Kept Held Waiting Made Shown Outside
+lua/bind/lifetimes.lua: Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
 lua/bind/claims.lua: Trouble Argument Reading
 lua/bind/conventions.lua: Library Function_
@@ -32,7 +31,7 @@ lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
 lua/bind/expressions.lua: Value Cursor Type Param Field Record Types
-lua/bind/fields.lua: Index Level Only Said Condition Within Field About Found
+lua/bind/fields.lua: Index Level Only Said Condition Field About Found
 lua/bind/handle_ids.lua: Owner Kind Kept
 lua/bind/binding_cache.lua: Entry Span Asking
 lua/bind/library.lua: Trouble
@@ -124,13 +123,8 @@ lua/dbus/xml.lua: Element
 lua/declarative_configuration/ansible.lua: Options Found
 lua/declarative_configuration/nixos.lua: Options
 lua/declarative_configuration/opentofu.lua: Options
-lua/disks/disk.lua: NeedsPassword Opened Wanted Kind Disk
-lua/disks/division.lua: Part Piece
-lua/disks/drive_rows.lua: Row Changes Listing
-lua/disks/image_file.lua: Options Found Seen
-lua/disks/drive_list.lua: Options Known
-lua/disks/disk_usage.lua: Node State Within Look
-lua/disks/udisks.lua: Options Place
+lua/disks/disk.lua: Disk
+lua/disks/drive_rows.lua: Row Listing ListChanges
 lua/documents/document.lua: Document
 lua/documents/docx.lua: Style
 lua/documents/markdown.lua: Marker
@@ -377,7 +371,7 @@ lua/files/temporary_files.lua: Options
 lua/files/read_values.lua: Tools Asked Saved Options Entry Folder Wanted
 lua/files/s3_objects.lua: Options Headers
 lua/search/indexed_source.lua: EventLoopWithUnixTime
-lua/search/item_list.lua: Row Listing
+lua/search/item_list.lua: Row Listing ListChanges
 lua/search/property.lua: Property Condition
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
 lua/folders/disk_folder.lua: DiskFolders
@@ -392,7 +386,7 @@ lua/games/game.lua: Game Language Library
 lua/games/minesweeper.lua: Board
 lua/games/save_backups.lua: ErrorCallback
 lua/games/steam.lua: ErrorCallback
-lua/gpu/vulkan_device.lua: Listed Export Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
+lua/gpu/vulkan_device.lua: Listed Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
 lua/gpu/gpu_list.lua: Files Card
 lua/gpu/drivers.lua: Machine
 lua/gpu/shader_termination.lua: Step Block
@@ -441,7 +435,7 @@ lua/input/dbus.lua: Options Reply Match Listener Call Message MethodReply
 lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
+lua/input/xkb.lua: Entry Type Group Key Level Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
@@ -456,40 +450,8 @@ lua/flashcards/note_flashcards.lua: Rules Options Side Asked Origin
 lua/lens/window_lens.lua: Tool
 lua/lens/lens.lua: Amount Button
 lua/lens/desktop_lens.lua: Options Pane Popup Target
-lua/linux/local_ip_addresses.lua: Network
-lua/linux/resource_availability.lua: Options
-lua/linux/gpu_process.lua: Done File Sent Modifier Export Options Writer
-lua/linux/clipboards.lua: Options
-lua/linux/commands.lua: Options Seen Snapshot
-lua/linux/worker_process.lua: Options
-lua/linux/desktops.lua: Files Options
-lua/linux/tcp_client.lua: Options Allowed Found
-lua/linux/drives.lua: Options
-lua/linux/termination_signals.lua: Ending
-lua/linux/fonts.lua: Options
-lua/linux/gnome_desktop.lua: Options
-lua/linux/kwin_desktop.lua: Files Options Asked
-lua/linux/seccomp_filter.lua: Step
-lua/linux/sandboxed_process.lua: Options
-lua/linux/sandboxed_process_child.lua: System
-lua/linux/proc_and_sys.lua: Reading Disk Mount Process Options
-lua/linux/manuals.lua: Files Options
-lua/linux/models.lua: Options Own
-lua/linux/netlink.lua: Trouble Done Heard Waiting Question Options Connection
-lua/linux/network.lua: Options
-lua/linux/panels.lua: Machine Entry Files
-lua/linux/file_system_info.lua: Mount
-lua/linux/program_names.lua: Options
-lua/linux/luajit_processes.lua: Options
-lua/linux/running_rows.lua: Options
-lua/linux/socket_files.lua: Options
-lua/linux/stdio_stream.lua: Options
-lua/linux/steam_plays.lua: Options Seen
-lua/linux/power_supplies.lua: Machine
-lua/linux/system.lua: Options Which
-lua/linux/terminal_programs.lua: Options
+lua/linux/proc_and_sys.lua: Process
 lua/linux/trash.lua: Options Place
-lua/linux/watcher.lua: Watch Options
 lua/sandboxed_process/message.lua: Message
 lua/logs/journal.lua: Options Raw
 lua/logs/log.lua: Entry Field
@@ -628,7 +590,7 @@ lua/query_answers/query_answer.lua: Answer
 lua/query_answers/units.lua: Unit
 lua/repositories/folder_state.lua: Status Heard
 lua/repositories/git.lua: Author Options
-lua/repositories/git_commit.lua: Options Listener Watch Repository Job Run
+lua/repositories/git_commit.lua: Options Listener Repository Job Run
 lua/repositories/git_folder_state.lua: Options Found
 lua/repositories/git_objects.lua: Source Found
 lua/repositories/git_objects_work.lua: System Said
@@ -786,7 +748,7 @@ lua/windows/data_exchange.lua: M Offer
 lua/windows/sound_lines.lua: Options
 lua/windows/standing.lua: System
 lua/windows/starting.lua: What Program
-lua/windows/system.lua: Which Options
+lua/windows/system.lua: Options
 lua/windows/trash.lua: Options
 lua/windows/event_loop.lua: M
 lua/windows/file_watcher.lua: Options

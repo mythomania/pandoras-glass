@@ -1,139 +1,153 @@
--- Asks the running kernel in its own terms, and hears what it says by itself: networks, wireless, devices that come and go, and whatever else has a description in
--- data/kernel/netlink. kernel/netlink.lua knows the bytes.
---
---   netlink(opts) -> the functions below; opts: { c, memory, socket, read }: c, memory, socket as linux.system has them; read(name) -> the text of a description, or nil
---   connect(name) -> a Connection, or nil and why. name: of a description, as "rt-link" or "nl80211". Whoever has it can ask what this user may
---   connection:call(name, how, fields, done): how: "one", "all" or "new". done(answers, trouble) runs while the program waits: a list of Fields, or
---     nil and a Trouble
---   connection:listen(group, heard, done): heard(name, fields) for each message to that group, and heard("lost", {}) when some came too fast, so that whoever
---     follows a state has to ask anew. done(trouble): nil if it listens now
---   connection:close(): done of what is still open gets a trouble
---   connection.family: kernel/netlink.lua's, with what can be asked
---   events(heard) -> stop, or nil and why: devices as they come, go and change, from any bus. heard(action, path, facts): "add", "remove", "change", "bind", ...; its
---     path below /sys; facts: such as SUBSYSTEM and DEVNAME
---   Trouble: kind: "failed": the kernel says why; "refused": this user may not; "missing": this kernel hasn't got it; "wrong": the description has no such thing; "gone"
+-- Requests to the running kernel and events from it over netlink sockets (netlink.7): networks, wireless, devices, and everything else that
+-- has a description in data/kernel/netlink. kernel.netlink encodes and decodes the messages.
+local codec = require("kernel.netlink")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local codec = require("kernel.netlink")
+local protocol = require("library_process.protocol")
 local sockets = require("linux.sockets")
-local values = require("library_process.protocol")
 
 --: local Descriptor = libc.Descriptor
---: local Value = values.Value
---: local Fields = values.Fields
---: local Family = codec.Family
---: Trouble = { kind = String, text = String, code = Number }
---: Done = Function({ Optional(List(Fields)), Optional(Trouble) }, {})
---: Heard = Function({ String, Fields }, {})
---: Listened = Function({ Optional(Trouble) }, {})
---: Waiting = { answers = List(Fields), done = Done }
---: Question = { name = String, how = String, fields = Map(String, Value), done = Done }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, read = Function({ String }, { Optional(String) }) }
---: Connection = { family = Family, fd = Optional(Descriptor), kind = Number, last = Number, waiting = Map(Number, Waiting), queue = List(Question), heard = List(Heard), on_ready = List(Function({}, {})),
---:     groups = Map(String, Number), is_ready = Boolean, trouble = Optional(Trouble) }
+--: local Value = protocol.Value
+--: local Fields = protocol.Fields
+-- read_family_description(family_name): Returns the content of its file in data/kernel/netlink, or nil.
+--: NetlinkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, read_family_description = Function({ String }, { Optional(String) }) }
+-- error_category: "kernel_error": the kernel reported an error. "permission_denied": this user may not do that. "unsupported": this kernel
+--   doesn't have it. "invalid_request": the family's description doesn't have it. "closed": the connection was closed.
+-- errno: 0 if there is none.
+--: NetlinkError = { error_category = OneOf("kernel_error", "permission_denied", "unsupported", "invalid_request", "closed"), error_message = String, errno = Number }
+--: NetlinkReplyCallback = Function({ Optional(List(Fields)), Optional(NetlinkError) }, {})
+-- on_message(message_name, fields): message_name is "lost" and fields is empty if messages were lost. Whoever follows a state then has to
+--   request it again.
+--: MessageListener = Function({ String, Fields }, {})
+--: SubscribedCallback = Function({ Optional(NetlinkError) }, {})
+-- A connection with the permissions of this user.
+-- send_netlink_request(operation_name, request_mode, fields, callback): request_mode: "one", "all" or "new". The callback gets the replies,
+--   or nil and the error.
+-- subscribe_to_group(group_name, on_message, callback): Calls on_message for each message to this multicast group. The callback gets nil
+--   once it is subscribed, or the error.
+-- close(): Ends the open requests with an error.
+--: NetlinkConnection = {
+--:   send_netlink_request = Method({ String, String, Map(String, Value), NetlinkReplyCallback }, {}),
+--:   subscribe_to_group = Method({ String, MessageListener, SubscribedCallback }, {}),
+--:   close = Method({}, {}),
+--: }
+-- on_device_event(action, device_path, properties): action: "add", "remove", "change", "bind" and so on, or "lost" if events were lost.
+--   device_path: Below /sys. properties: Such as SUBSYSTEM and DEVNAME. With "lost", both are empty.
+--: DeviceEventListener = Function({ String, String, Map(String, String) }, {})
+-- Events of devices on all buses. Returns a function that unsubscribes, or nil and an error message.
+--: SubscribeToDeviceEvents = Function({ DeviceEventListener }, { Optional(Function({}, {})), Optional(String) })
+-- connect(family_name): family_name: That of a description, such as "rt-link" or "nl80211". Returns nil and an error message if it fails.
+--: NetlinkClient = { connect = Function({ String }, { Optional(NetlinkConnection), Optional(String) }), subscribe_to_device_events = SubscribeToDeviceEvents }
+--: PendingNetlinkRequest = { replies = List(Fields), callback = NetlinkReplyCallback }
+--: QueuedNetlinkRequest = { netlink_operation = String, request_mode = String, fields = Map(String, Value), callback = NetlinkReplyCallback }
 
--- linux/netlink.h. What has a lower number than MESSAGES isn't of a family.
-local ERROR, DONE, MESSAGES = 2, 3, 16
-local ROOM = 65536
--- The family that knows the others: linux/genetlink.h
-local GENERIC, CONTROL = 16, 16
+-- linux/netlink.h. Lower message types than MIN_FAMILY_MESSAGE_TYPE don't belong to a family.
+local NLMSG_ERROR, NLMSG_DONE, MIN_FAMILY_MESSAGE_TYPE = 2, 3, 16
+local RECEIVE_BUFFER_BYTES = 65536
+-- NETLINK_GENERIC and GENL_ID_CTRL (linux/genetlink.h), the family that returns the IDs of the others.
+local NETLINK_GENERIC, GENL_ID_CTRL = 16, 16
 
-local function trouble(kind, text, code)
-	--: is(kind, String); is(text, String); is(code, Number)
-	--: returns(Trouble)
-	return { kind = kind, text = text, code = code }
+local function create_netlink_error(error_category, error_message, errno)
+	--: is(error_category, OneOf("kernel_error", "permission_denied", "unsupported", "invalid_request", "closed")); is(error_message, String); is(errno, Number)
+	--: returns(NetlinkError)
+	return { error_category = error_category, error_message = error_message, errno = errno }
 end
 
-return function(opts)
-	--: is(opts, Options)
-	local c, memory = opts.c, opts.memory
-	local M = {}
+local M = {}
 
-	-- groups: bits, of the first 32.
-	local function open(protocol, groups)
-		--: is(protocol, Number); is(groups, Number)
-		local fd, reason = c.socket(c.AF_NETLINK, c.SOCK_RAW + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, protocol)
-		if not fd then return nil, reason end
-		-- struct sockaddr_nl: family, padding, the kernel chooses our number, groups
+function M.create_netlink_client(dependencies)
+	--: is(dependencies, NetlinkDependencies)
+	--: returns(NetlinkClient)
+	local c, memory, socket_event_loop = dependencies.c, dependencies.memory, dependencies.socket_event_loop
+
+	-- group_mask: The first 32 multicast groups as bits. Returns nil and errno if it fails.
+	local function open_netlink_socket(netlink_protocol, group_mask)
+		--: is(netlink_protocol, Number); is(group_mask, Number)
+		--: returns(Optional(Descriptor), Optional(Number))
+		local fd, socket_errno = c.socket(c.AF_NETLINK, c.SOCK_RAW + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, netlink_protocol)
+		if not fd then return nil, socket_errno end
+		-- struct sockaddr_nl: family, padding, port ID (0: the kernel chooses it), groups
 		local address = memory.Bytes(12)
 		address:set(0, c.AF_NETLINK)
-		for index = 0, 3 do address:set(8 + index, math.floor(groups / 256 ^ index) % 256) end
-		local ok, why = c.bind(fd, address)
-		if not ok then
+		for index = 0, 3 do address:set(8 + index, math.floor(group_mask / 256 ^ index) % 256) end
+		local has_succeeded, bind_errno = c.bind(fd, address)
+		if not has_succeeded then
 			c.close(fd)
-			return nil, why
+			return nil, bind_errno
 		end
 		return fd
 	end
 
-	local function of_errno(code)
-		--: is(code, Number)
-		--: returns(Trouble)
-		local text = c.strerror(code) or "error " .. code
-		if code == c.EPERM or code == c.EACCES then return trouble("refused", text, code) end
-		return trouble(code == c.EOPNOTSUPP and "missing" or "failed", text, code)
+	local function netlink_error_from_errno(errno)
+		--: is(errno, Number)
+		--: returns(NetlinkError)
+		local error_message = c.strerror(errno) or "error " .. errno
+		if errno == c.EPERM or errno == c.EACCES then return create_netlink_error("permission_denied", error_message, errno) end
+		return create_netlink_error(errno == c.EOPNOTSUPP and "unsupported" or "kernel_error", error_message, errno)
 	end
 
 	local Connection = {}
 	Connection.__index = Connection
 
-	local function finish(self, number, why)
-		--: is(self, Connection); is(number, Number); is(why, Optional(Trouble))
+	local function finish_request(self, sequence_number, netlink_error)
+		--: is(self, Connection); is(sequence_number, Number); is(netlink_error, Optional(NetlinkError))
 		--: returns()
-		local own = self.waiting[number]
-		self.waiting[number] = nil
-		if own then own.done(not why and own.answers or nil, why) end
+		local pending_request = self.pending_requests[sequence_number]
+		self.pending_requests[sequence_number] = nil
+		if pending_request then pending_request.callback(not netlink_error and pending_request.replies or nil, netlink_error) end
 	end
 
-	local function send(self, question)
-		--: is(self, Connection); is(question, Question)
+	local function send_now(self, request)
+		--: is(self, Connection); is(request, QueuedNetlinkRequest)
 		--: returns()
-		self.last = self.last + 1
-		local number, fd = self.last, self.fd
-		local bytes, why = self.family:ask(question.name, question.how, question.fields, number, self.kind)
-		if not fd then return question.done(nil, trouble("gone", "it was closed", 0)) end
-		if not bytes then return question.done(nil, trouble("wrong", why ?? "", 0)) end
-		self.waiting[number] = { answers = {}, done = question.done }
-		local sent, reason = c.write(fd, memory.view(bytes))
-		if not sent then finish(self, number, of_errno(reason ?? 0)) end
+		self.last_sequence_number = self.last_sequence_number + 1
+		local sequence_number, fd = self.last_sequence_number, self.fd
+		local request_bytes, error_message = self.family:ask(request.netlink_operation, request.request_mode, request.fields, sequence_number, self.family_id)
+		if not fd then return request.callback(nil, create_netlink_error("closed", "it was closed", 0)) end
+		if not request_bytes then return request.callback(nil, create_netlink_error("invalid_request", error_message ?? "", 0)) end
+		local pending_request = { replies = {}, callback = request.callback }
+		--: is(pending_request, PendingNetlinkRequest)
+		self.pending_requests[sequence_number] = pending_request
+		local is_sent, errno = c.write(fd, memory.view(request_bytes))
+		if not is_sent then finish_request(self, sequence_number, netlink_error_from_errno(errno ?? 0)) end
 	end
 
-	local function receive(self)
+	local function receive_messages(self)
 		--: is(self, Connection)
 		--: returns()
 		local fd = self.fd
 		if not fd then return end
-		local room = memory.Bytes(ROOM)
-		local count, reason = c.read(fd, room)
-		if not count then
-			if reason == c.ENOBUFS then
-				local nothing = { discriminator = "fields", fields = {} }
-				--: is(nothing, Fields)
-				for _, heard in ipairs(self.heard) do heard("lost", nothing) end
-				-- An answer could have been among them.
-				for number in pairs(self.waiting) do finish(self, number, trouble("failed", "the kernel said more than could be read in time", c.ENOBUFS)) end
-			elseif reason ~= c.EAGAIN and reason ~= c.EINTR then
-				self.trouble = of_errno(reason ?? 0)
+		local buffer = memory.Bytes(RECEIVE_BUFFER_BYTES)
+		local received_bytes, errno = c.read(fd, buffer)
+		if not received_bytes then
+			if errno == c.ENOBUFS then
+				local no_fields = { discriminator = "fields", fields = {} }
+				--: is(no_fields, Fields)
+				for _, on_message in ipairs(self.message_listeners) do on_message("lost", no_fields) end
+				-- The lost messages can include replies.
+				for sequence_number in pairs(self.pending_requests) do finish_request(self, sequence_number, create_netlink_error("kernel_error", "the kernel said more than could be read in time", c.ENOBUFS)) end
+			elseif errno ~= c.EAGAIN and errno ~= c.EINTR then
+				self.close_error = netlink_error_from_errno(errno ?? 0)
 				self:close()
 			end
 			return
 		end
-		for _, message in ipairs(codec.split(room:text(0, count))) do
-			local own = self.waiting[message.number]
-			if message.message_type == ERROR then
-				local code = 0
-				for index = 4, 1, -1 do code = code * 256 + (message.body:byte(index) or 0) end
-				-- 0 is that it worked.
-				code = code == 0 and 0 or 2 ^ 32 - code
-				finish(self, message.number, code ~= 0 and of_errno(code) or nil)
-			elseif message.message_type == DONE then
-				finish(self, message.number, nil)
-			elseif message.message_type >= MESSAGES then
-				local name, fields = self.family:decode_message(message.message_type, message.body, own == nil)
-				if name and type(fields) == "table" then
-					if own and message.number ~= 0 then own.answers[#own.answers + 1] = fields
+		for _, message in ipairs(codec.split(buffer:text(0, received_bytes))) do
+			local pending_request = self.pending_requests[message.number]
+			if message.message_type == NLMSG_ERROR then
+				local negative_errno = 0
+				for index = 4, 1, -1 do negative_errno = negative_errno * 256 + (message.body:byte(index) or 0) end
+				-- 0 means success.
+				local reply_errno = negative_errno == 0 and 0 or 2 ^ 32 - negative_errno
+				finish_request(self, message.number, reply_errno ~= 0 and netlink_error_from_errno(reply_errno) or nil)
+			elseif message.message_type == NLMSG_DONE then
+				finish_request(self, message.number, nil)
+			elseif message.message_type >= MIN_FAMILY_MESSAGE_TYPE then
+				local message_name, fields = self.family:decode_message(message.message_type, message.body, pending_request == nil)
+				if message_name and type(fields) == "table" then
+					if pending_request and message.number ~= 0 then pending_request.replies[#pending_request.replies + 1] = fields
 					else
-						for _, heard in ipairs(self.heard) do heard(name, fields) end
+						for _, on_message in ipairs(self.message_listeners) do on_message(message_name, fields) end
 					end
 				end
 			end
@@ -141,132 +155,133 @@ return function(opts)
 	end
 
 	function Connection:close()
-		--: is(self, Connection)
+		--: returns()
 		local fd = self.fd
 		if not fd then return end
 		self.fd = nil
-		opts.socket.watch(fd, nil)
+		socket_event_loop.watch_descriptor(fd, nil)
 		c.close(fd)
-		local why = self.trouble or trouble("gone", "it was closed", 0)
-		for number in pairs(self.waiting) do finish(self, number, why) end
-		local queue = self.queue
-		self.queue = {}
-		for _, question in ipairs(queue) do question.done(nil, why) end
+		local close_error = self.close_error or create_netlink_error("closed", "it was closed", 0)
+		for sequence_number in pairs(self.pending_requests) do finish_request(self, sequence_number, close_error) end
+		local queued_requests = self.queued_requests
+		self.queued_requests = {}
+		for _, request in ipairs(queued_requests) do request.callback(nil, close_error) end
 	end
 
-	function Connection:call(name, how, fields, done)
-		--: is(self, Connection); is(name, String); is(how, String); is(fields, Map(String, Value)); is(done, Done)
+	function Connection:send_netlink_request(operation_name, request_mode, fields, callback)
+		--: is(operation_name, String); is(request_mode, String); is(fields, Map(String, Value)); is(callback, NetlinkReplyCallback)
 		--: returns()
-		local question = { name = name, how = how, fields = fields, done = done }
-		--: is(question, Question)
-		if self.is_ready then send(self, question) else self.queue[#self.queue + 1] = question end
+		local request = { netlink_operation = operation_name, request_mode = request_mode, fields = fields, callback = callback }
+		--: is(request, QueuedNetlinkRequest)
+		if self.is_ready then send_now(self, request) else self.queued_requests[#self.queued_requests + 1] = request end
 	end
 
-	local function join(self, group, heard, done)
-		--: is(self, Connection); is(group, String); is(heard, Heard); is(done, Listened)
+	local function join_group(self, group_name, on_message, callback)
+		--: is(self, Connection); is(group_name, String); is(on_message, MessageListener); is(callback, SubscribedCallback)
 		--: returns()
-		local number, fd = self.groups[group], self.fd
-		if not number or not fd then return done(trouble(self.family.groups[group] and "missing" or "wrong", self.family.name .. " has no group " .. group, 0)) end
-		local value = memory.UInt32s(1)
-		value:set(0, number)
-		local ok, reason = c.setsockopt_NETLINK_ADD_MEMBERSHIP(fd, c.SOL_NETLINK, value:bytes())
-		if not ok then return done(of_errno(reason ?? 0)) end
-		self.heard[#self.heard + 1] = heard
-		done(nil)
+		local group_id, fd = self.group_ids[group_name], self.fd
+		if not group_id or not fd then return callback(create_netlink_error(self.family.groups[group_name] and "unsupported" or "invalid_request", self.family.name .. " has no group " .. group_name, 0)) end
+		local option_value = memory.UInt32s(1)
+		option_value:set(0, group_id)
+		local has_succeeded, errno = c.setsockopt_NETLINK_ADD_MEMBERSHIP(fd, c.SOL_NETLINK, option_value:bytes())
+		if not has_succeeded then return callback(netlink_error_from_errno(errno ?? 0)) end
+		self.message_listeners[#self.message_listeners + 1] = on_message
+		callback(nil)
 	end
 
-	function Connection:listen(group, heard, done)
-		--: is(self, Connection); is(group, String); is(heard, Heard); is(done, Listened)
+	function Connection:subscribe_to_group(group_name, on_message, callback)
+		--: is(group_name, String); is(on_message, MessageListener); is(callback, SubscribedCallback)
 		--: returns()
-		if self.is_ready then return join(self, group, heard, done) end
-		-- As a question, so that it waits for its turn.
-		self.on_ready[#self.on_ready + 1] = function() join(self, group, heard, done) end
+		if self.is_ready then return join_group(self, group_name, on_message, callback) end
+		self.ready_callbacks[#self.ready_callbacks + 1] = function() join_group(self, group_name, on_message, callback) end
 	end
 
-	local function describe(name)
-		--: is(name, String)
-		local text = name:find("^[%w_-]+$") and opts.read(name)
-		if not text then return nil, "there's no description of " .. name end
-		return codec.netlink(text)
+	local function load_family(family_name)
+		--: is(family_name, String)
+		local description = family_name:find("^[%w_-]+$") and dependencies.read_family_description(family_name)
+		if not description then return nil, "there's no description of " .. family_name end
+		return codec.netlink(description)
 	end
 
-	local function ready(self)
+	local function set_ready(self)
 		--: is(self, Connection)
 		--: returns()
 		self.is_ready = true
-		local queue, on_ready = self.queue, self.on_ready
-		self.queue, self.on_ready = {}, {}
-		for _, f in ipairs(on_ready) do f() end
-		for _, question in ipairs(queue) do send(self, question) end
+		local queued_requests, ready_callbacks = self.queued_requests, self.ready_callbacks
+		self.queued_requests, self.ready_callbacks = {}, {}
+		for _, ready_callback in ipairs(ready_callbacks) do ready_callback() end
+		for _, request in ipairs(queued_requests) do send_now(self, request) end
 	end
 
-	function M.connect(name)
-		--: is(name, String)
+	local function connect(family_name)
+		--: is(family_name, String)
 		--: returns(Optional(Connection), Optional(String))
-		local family, why = describe(name)
-		if not family then return nil, why end
-		local fd, reason = open(family.is_generic and GENERIC or family.protocol, 0)
-		if not fd then return nil, c.strerror(reason ?? 0) end
-		local self = setmetatable({ family = family, fd = fd, kind = name == "nlctrl" and CONTROL or 0, last = 0, waiting = {}, queue = {}, on_ready = {}, heard = {}, groups = {},
-			is_ready = not family.is_generic or name == "nlctrl", trouble = nil }, Connection)
-		--: is(self, Connection)
-		for group, number in pairs(family.groups) do
-			if number > 0 then self.groups[group] = number end
+		local family, error_message = load_family(family_name)
+		if not family then return nil, error_message end
+		local fd, errno = open_netlink_socket(family.is_generic and NETLINK_GENERIC or family.protocol, 0)
+		if not fd then return nil, c.strerror(errno ?? 0) end
+		local self = setmetatable({ family = family, fd = fd, family_id = family_name == "nlctrl" and GENL_ID_CTRL or 0, last_sequence_number = 0, pending_requests = {}, queued_requests = {}, ready_callbacks = {}, message_listeners = {}, group_ids = {},
+			is_ready = not family.is_generic or family_name == "nlctrl", close_error = nil }, Connection)
+		--: is(self.fd, Optional(Descriptor)); is(self.pending_requests, Map(Number, PendingNetlinkRequest)); is(self.queued_requests, List(QueuedNetlinkRequest)); is(self.ready_callbacks, List(Function({}, {})))
+		--: is(self.message_listeners, List(MessageListener)); is(self.group_ids, Map(String, Number)); is(self.close_error, Optional(NetlinkError))
+		for group_name, group_id in pairs(family.groups) do
+			if group_id > 0 then self.group_ids[group_name] = group_id end
 		end
-		opts.socket.watch(fd, function() receive(self) end)
+		socket_event_loop.watch_descriptor(fd, function() receive_messages(self) end)
 		if self.is_ready then return self end
-		-- Its number is only known to the running kernel.
-		local control, trouble_ = M.connect("nlctrl")
-		if not control then
+		-- The running kernel assigns the IDs of generic families.
+		local controller, connect_error = connect("nlctrl")
+		if not controller then
 			self:close()
-			return nil, trouble_
+			return nil, connect_error
 		end
-		local asked = {}
-		--: is(asked, Map(String, Value))
-		asked["family-name"] = family.name
-		control:call("getfamily", "one", asked, function(answers, problem)
-			control:close()
-			local own = answers and answers[1]
-			local kind = own and own.fields["family-id"]
-			if type(kind) ~= "number" then
-				self.trouble = trouble("missing", "this kernel has no " .. family.name .. (problem and ": " .. problem.text or ""), problem and problem.code or 0)
+		local request_fields = {}
+		--: is(request_fields, Map(String, Value))
+		request_fields["family-name"] = family.name
+		controller:send_netlink_request("getfamily", "one", request_fields, function(replies, netlink_error)
+			controller:close()
+			local reply = replies and replies[1]
+			local family_id = reply and reply.fields["family-id"]
+			if type(family_id) ~= "number" then
+				self.close_error = create_netlink_error("unsupported", "this kernel has no " .. family.name .. (netlink_error and ": " .. netlink_error.error_message or ""), netlink_error and netlink_error.errno or 0)
 				return self:close()
 			end
-			self.kind = kind
-			local groups = own and own.fields["mcast-groups"]
+			self.family_id = family_id
+			local groups = reply and reply.fields["mcast-groups"]
 			for _, group in ipairs(groups ~= nil and codec.items_of(groups) or {}) do
-				local fields = codec.fields_of(group)
-				local group_name, number = fields and fields.name, fields and fields.id
-				if type(group_name) == "string" and type(number) == "number" then self.groups[group_name] = number end
+				local group_fields = codec.fields_of(group)
+				local group_name, group_id = group_fields and group_fields.name, group_fields and group_fields.id
+				if type(group_name) == "string" and type(group_id) == "number" then self.group_ids[group_name] = group_id end
 			end
-			ready(self)
+			set_ready(self)
 		end)
 		return self
 	end
+	--: extends(Connection, NetlinkConnection)
 
-	function M.events(heard)
-		--: is(heard, Function({ String, String, Map(String, String) }, {}))
-		-- Group 1 is the kernel's; 2 is udev's, once it has done its part.
-		local fd, reason = open(c.NETLINK_KOBJECT_UEVENT, 1)
-		if not fd then return nil, c.strerror(reason ?? 0) end
-		opts.socket.watch(fd, function()
-			local room = memory.Bytes(ROOM)
-			local count, why = c.read(fd, room)
-			if not count then
-				if why == c.ENOBUFS then heard("lost", "", {}) end
+	return { connect = connect, subscribe_to_device_events = function(on_device_event)
+		--: is(on_device_event, DeviceEventListener)
+		-- Group 1 has the events of the kernel, group 2 those of udev after it has processed them.
+		local fd, socket_errno = open_netlink_socket(c.NETLINK_KOBJECT_UEVENT, 1)
+		if not fd then return nil, c.strerror(socket_errno ?? 0) end
+		socket_event_loop.watch_descriptor(fd, function()
+			local buffer = memory.Bytes(RECEIVE_BUFFER_BYTES)
+			local received_bytes, errno = c.read(fd, buffer)
+			if not received_bytes then
+				if errno == c.ENOBUFS then on_device_event("lost", "", {}) end
 				return
 			end
-			local text, facts = room:text(0, count), {}
-			--: is(facts, Map(String, String))
-			local action, path = text:match("^(%l+)@([^%z]*)")
-			for key, value in text:gmatch("%z([^%z=]+)=([^%z]*)") do facts[key] = value end
-			if action then heard(action, path ?? "", facts) end
+			local text, properties = buffer:text(0, received_bytes), {}
+			--: is(properties, Map(String, String))
+			local action, device_path = text:match("^(%l+)@([^%z]*)")
+			for key, value in text:gmatch("%z([^%z=]+)=([^%z]*)") do properties[key] = value end
+			if action then on_device_event(action, device_path ?? "", properties) end
 		end)
 		return function()
-			opts.socket.watch(fd, nil)
+			socket_event_loop.watch_descriptor(fd, nil)
 			c.close(fd)
 		end
-	end
-
-	return M
+	end }
 end
+
+return M

@@ -332,7 +332,7 @@ local function authenticate(opts, socket, timeout_ms)
 	if not ok then return nil, err end
 	local line = ""
 	while not line:find("\r\n") do
-		local got, why = socket:recv(512, timeout_ms)
+		local got, why = socket:receive(512, timeout_ms)
 		if not got then return nil, why end
 		if got.data == "" then return nil, "no answer to authentication" end
 		line = line .. got.data
@@ -562,7 +562,7 @@ end
 -- Reads what arrives within timeout_ms and dispatches complete messages.
 function Conn:pump(timeout_ms)
 	if self.dead then return false end
-	local got, why = self.socket:recv(65536, timeout_ms)
+	local got, why = self.socket:receive(65536, timeout_ms)
 	if not got then
 		self.dead = why
 		return false

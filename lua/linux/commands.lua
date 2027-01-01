@@ -1,417 +1,414 @@
--- Runs programs, on Linux. Nothing here waits: what a program writes and how it ends is told while a recv or sockets.wait waits.
---
---   commands(opts) -> { place, open }; opts: { c, memory, socket, now_ms, environment, shut_in, watch_process }: as linux.system has them.
---     environment: "NAME=value", what every program gets; shut_in: a Wall, or nil: programs may then do all that the user may
---     watch_process: linux.watcher's process, which tells when a program has ended, for those that run for long. nil: it's asked again and again
---   what it gives is commands.process_runner's Commands
+-- Implements commands.process_runner on Linux. A program can be sandboxed with bubblewrap.
+local argument_list = require("commands.argument_list")
 local libc = require("c.libc")
-local descriptors_of = require("linux.descriptors")
-local files_of = require("linux.files")
+local linux_descriptors = require("linux.descriptors")
+local linux_files = require("linux.files")
 local memories = require("bind.memory")
 local path = require("path")
-local places_of = require("commands.path_capabilities")
-local running = require("commands.process_runner")
+local path_capabilities = require("commands.path_capabilities")
+local process_runner = require("commands.process_runner")
 local sockets = require("linux.sockets")
-local words = require("commands.argument_list")
+local termination_signals = require("linux.termination_signals")
 
---: local Call = words.Call
---: local Place = places_of.PathCapability
+--: local PathCapability = path_capabilities.PathCapability
+--: local StartErrorCode = process_runner.StartErrorCode
+--: local RunOptions = process_runner.RunOptions
+--: local ResourceLimits = process_runner.ResourceLimits
+--: local ProcessResult = process_runner.ProcessResult
+-- bubblewrap_path: The executable bwrap. always_readable_paths: Files and folders that every program can read, such as those with
+--   libraries. Missing ones are ignored.
+--: BubblewrapSandbox = { bubblewrap_path = String, always_readable_paths = List(String) }
+-- environment: The variables that every program gets, each as "NAME=value". sandbox: nil: programs can do everything that the user can.
+-- watch_process: That of linux.watcher. nil: running programs are polled.
+--: CommandRunnerDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), environment = List(String), sandbox = Optional(BubblewrapSandbox), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
+--: FileVersion = { size = Number, mtime = Number, mtime_nsec = Number }
+--: FileSnapshot = { file_versions = Map(String, FileVersion), is_complete = Boolean }
 
---: local Refusal = running.StartErrorCode
---: local How = running.RunOptions
---: local Limits = running.ResourceLimits
---: local Change = running.ProcessFileChange
---: local Changes = running.FileChanges
---: local Ending = running.ProcessResult
---: local On = running.ProcessListener
--- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
---: Wall = { path = String, reads = List(String) }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
---: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
---: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
+local READ_BUFFER_BYTES = 65536
+-- Other handlers get their turn after this much output.
+local MAX_BYTES_READ_IN_A_ROW = 1048576
+-- The time between two checks for the end of a program doubles from the first to the second, because most programs are short.
+local MIN_EXIT_CHECK_INTERVAL_MS, MAX_EXIT_CHECK_INTERVAL_MS = 2, 50
+-- How long a program may take to exit after SIGTERM, before it's killed.
+local TERMINATION_TIMEOUT_MS = 3000
+-- How long output is still read after the program has ended, if processes that it started keep its pipes open.
+local OUTPUT_TIMEOUT_AFTER_EXIT_MS, OUTPUT_CHECK_INTERVAL_MS = 500, 10
+-- The most files that are compared before and after a run.
+local MAX_SNAPSHOT_FILES = 5000
+local SHELL_PATH = "/bin/sh"
 
-local CHUNK = 65536
--- How much of what a program writes is taken at once before others have their turn.
-local MOST_AT_ONCE = 1048576
--- How often it's asked whether it ended (ms): soon at first, as most commands are short.
-local FIRST_LOOK, LAST_LOOK = 2, 50
--- How long it has to end by itself after stop, and how long its pipes may stay open after it ended, which another process that it
--- left behind can do.
-local GRACE_MS, LEFT_OPEN_MS = 3000, 500
--- More files than this aren't looked at before and after a run.
-local MOST_FILES = 5000
--- posix_spawn can't set limits, but every shell can: of the data segment, in KiB, which on Linux is all that is private and can be written to (getrlimit(2), RLIMIT_DATA).
-local SHELL = "/bin/sh"
-local function limited(limits)
-	--: is(limits, Limits)
+-- posix_spawn can't set limits, but every shell can. Limits the data segment (in KiB), which on Linux includes all private writable memory
+-- (getrlimit(2), RLIMIT_DATA). The program and its arguments follow these arguments.
+local function create_limiting_shell_arguments(limits)
+	--: is(limits, ResourceLimits)
 	--: returns(List(String))
-	return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.max_memory_bytes / 1024))) }
+	return { SHELL_PATH, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.max_memory_bytes / 1024))) }
 end
 
-return function(opts)
-	--: is(opts, Options)
-	local c, socket = opts.c, opts.socket
-	local ending = require("linux.termination_signals")(c)
-	local descriptors = descriptors_of(c, opts.memory, socket.watch)
-	local files = files_of(c, opts.memory)
-	local places = places_of()
-	local M = {}
-	M.place = places.issue_capability
+local M = {}
 
-	local function refusal(reason)
-		--: is(reason, Optional(Number))
-		--: returns(Refusal)
-		if reason == c.ENOENT or reason == c.ENOTDIR then return "missing" end
-		if reason == c.EACCES or reason == c.EPERM then return "not_allowed" end
-		if reason == c.EAGAIN or reason == c.ENOMEM or reason == c.EMFILE or reason == c.ENFILE or reason == c.ETXTBSY then return "not_now" end
+function M.create_command_runner(dependencies)
+	--: is(dependencies, CommandRunnerDependencies)
+	--: returns(process_runner.ProgramOpener)
+	local c, socket_event_loop = dependencies.c, dependencies.socket_event_loop
+	local signals = termination_signals.create_termination_signals(c)
+	local descriptor_functions = linux_descriptors.create_descriptor_functions(c, dependencies.memory, socket_event_loop.watch_descriptor)
+	local files = linux_files(c, dependencies.memory)
+	local capability_issuer = path_capabilities()
+
+	local function start_error_code_from_errno(errno)
+		--: is(errno, Optional(Number))
+		--: returns(StartErrorCode)
+		if errno == c.ENOENT or errno == c.ENOTDIR then return "missing" end
+		if errno == c.EACCES or errno == c.EPERM then return "not_allowed" end
+		if errno == c.EAGAIN or errno == c.ENOMEM or errno == c.EMFILE or errno == c.ENFILE or errno == c.ETXTBSY then return "not_now" end
 		return "wrong"
 	end
 
-	-- What is there now, in the places that a program may write to.
-	local function snapshot(wanted)
-		--: is(wanted, List(Place))
-		--: returns(Snapshot)
-		local seen = {} --: is(seen, Map(String, Seen))
-		local count, is_whole = 0, true
-		local function look(at)
-			--: is(at, String)
+	local function create_file_snapshot(path_capabilities_to_scan)
+		--: is(path_capabilities_to_scan, List(PathCapability))
+		--: returns(FileSnapshot)
+		local file_versions = {} --: is(file_versions, Map(String, FileVersion))
+		local file_count, is_complete = 0, true
+		local function add_path(file_path)
+			--: is(file_path, String)
 			--: returns()
-			local kind = files.find_file_type(at)
-			if not kind then return end
-			count = count + 1
-			if count > MOST_FILES then
-				is_whole = false
+			local file_type = files.find_file_type(file_path)
+			if not file_type then return end
+			file_count = file_count + 1
+			if file_count > MAX_SNAPSHOT_FILES then
+				is_complete = false
 				return
 			end
-			if kind == "dir" and not files.is_link(at) then
-				for _, entry in ipairs(files.list_directory(at) or {}) do
-					if count <= MOST_FILES then look(path.join(at, entry.name)) end
+			if file_type == "dir" and not files.is_link(file_path) then
+				for _, entry in ipairs(files.list_directory(file_path) or {}) do
+					if file_count <= MAX_SNAPSHOT_FILES then add_path(path.join(file_path, entry.name)) end
 				end
 			else
-				local stat = files.stat(at)
-				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_nsec = stat.mtime_nsec } end
+				local stat = files.stat(file_path)
+				if stat then file_versions[file_path] = { size = stat.size, mtime = stat.mtime, mtime_nsec = stat.mtime_nsec } end
 			end
 		end
-		for _, place in ipairs(wanted) do look(place.path) end
-		return { files = seen, is_whole = is_whole }
+		for _, path_capability in ipairs(path_capabilities_to_scan) do add_path(path_capability.path) end
+		return { file_versions = file_versions, is_complete = is_complete }
 	end
 
-	local function compare(before, after)
-		--: is(before, Snapshot)
-		--: is(after, Snapshot)
-		--: returns(Changes)
-		local list = {} --: is(list, List(Change))
-		for at, now in pairs(after.files) do
-			local then_ = before.files[at]
-			if not then_ then list[#list + 1] = { path = at, change_type = "new" }
-			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_nsec ~= now.mtime_nsec then list[#list + 1] = { path = at, change_type = "changed" } end
+	local function compare_snapshots(before, after)
+		--: is(before, FileSnapshot)
+		--: is(after, FileSnapshot)
+		--: returns(process_runner.FileChanges)
+		local changed_files = {} --: is(changed_files, List(process_runner.ProcessFileChange))
+		for file_path, new_version in pairs(after.file_versions) do
+			local old_version = before.file_versions[file_path]
+			if not old_version then changed_files[#changed_files + 1] = { path = file_path, change_type = "new" }
+			elseif old_version.size ~= new_version.size or old_version.mtime ~= new_version.mtime or old_version.mtime_nsec ~= new_version.mtime_nsec then changed_files[#changed_files + 1] = { path = file_path, change_type = "changed" } end
 		end
-		for at in pairs(before.files) do
-			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
+		for file_path in pairs(before.file_versions) do
+			if not after.file_versions[file_path] then changed_files[#changed_files + 1] = { path = file_path, change_type = "gone" } end
 		end
-		table.sort(list, function(a, b) return a.path < b.path end)
-		return { changed_files = list, is_complete = before.is_whole and after.is_whole }
+		table.sort(changed_files, function(a, b) return a.path < b.path end)
+		return { changed_files = changed_files, is_complete = before.is_complete and after.is_complete }
 	end
 
-	-- A pipe whose one end is ours and doesn't block; the program's does, as it expects.
-	local function pipe(for_input)
-		--: is(for_input, Boolean)
+	-- Returns the read end and the write end, or nil, nil and an errno. Only our end is non-blocking: the write end for input, the read end
+	-- for output. Programs expect blocking descriptors.
+	local function create_pipe(pipe_usage)
+		--: is(pipe_usage, OneOf("input", "output"))
 		--: returns(Optional(libc.Descriptor), Optional(libc.Descriptor), Optional(Number))
-		local read, write, reason = c.pipe2(c.O_CLOEXEC)
-		if not read or not write then return nil, nil, reason end
-		c.fcntl_F_SETFL(for_input and write or read, c.O_NONBLOCK)
-		return read, write, nil
+		local read_end, write_end, errno = c.pipe2(c.O_CLOEXEC)
+		if not read_end or not write_end then return nil, nil, errno end
+		c.fcntl_F_SETFL(pipe_usage == "input" and write_end or read_end, c.O_NONBLOCK)
+		return read_end, write_end, nil
 	end
 
-	-- What bubblewrap is given so that the program sees only what it was handed.
-	-- handed: the capabilities that were checked, first that of the working directory.
-	local function shut(wall, program, call, how, handed)
-		--: is(wall, Wall)
-		--: is(program, String)
-		--: is(call, Call)
-		--: is(how, How)
-		--: is(handed, List(Place))
+	-- Returns the arguments of bubblewrap, including its name and the program. The arguments of the program follow. The program can only
+	-- access what sandbox and valid_capabilities contain.
+	local function create_bubblewrap_arguments(sandbox, program_path, options, valid_capabilities)
+		--: is(sandbox, BubblewrapSandbox)
+		--: is(program_path, String)
+		--: is(options, RunOptions)
+		--: is(valid_capabilities, List(PathCapability))
 		--: returns(List(String))
-		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
-		local function add(...)
-			for _, word in ipairs({ ... }) do list[#list + 1] = word end
+		local arguments = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
+		local function add_arguments(...)
+			for _, argument in ipairs({ ... }) do arguments[#arguments + 1] = argument end
 		end
-		local limits = how.resource_limits
-		if limits then add("--size", ("%d"):format(limits.max_memory_bytes)) end
-		add("--tmpfs", "/tmp")
-		if how.allows_network then add("--share-net") end
-		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
-		local bound = {} --: is(bound, Map(String, String))
-		-- What may be written to comes last, as the later one counts.
+		local limits = options.resource_limits
+		if limits then add_arguments("--size", ("%d"):format(limits.max_memory_bytes)) end
+		add_arguments("--tmpfs", "/tmp")
+		if options.allows_network then add_arguments("--share-net") end
+		for _, readable_path in ipairs(sandbox.always_readable_paths) do add_arguments("--ro-bind-try", readable_path, readable_path) end
+		local access_by_bound_path = {} --: is(access_by_bound_path, Map(String, String))
+		-- Writable paths come last, because a later bind mount covers earlier ones.
 		for _, access in ipairs({ "read", "write" }) do
-			for _, place in ipairs(handed) do
-				if place.access == access and bound[place.root_path] ~= access then
-					add(access == "read" and "--ro-bind" or "--bind", place.root_path, place.root_path)
-					bound[place.root_path] = access
+			for _, path_capability in ipairs(valid_capabilities) do
+				if path_capability.access == access and access_by_bound_path[path_capability.root_path] ~= access then
+					add_arguments(access == "read" and "--ro-bind" or "--bind", path_capability.root_path, path_capability.root_path)
+					access_by_bound_path[path_capability.root_path] = access
 				end
 			end
 		end
-		add("--chdir", how.process_working_directory.path, "--")
-		if limits then for _, word in ipairs(limited(limits)) do add(word) end end
-		add(program)
-		return list
+		add_arguments("--chdir", options.process_working_directory.path, "--")
+		if limits then for _, argument in ipairs(create_limiting_shell_arguments(limits)) do add_arguments(argument) end end
+		add_arguments(program_path)
+		return arguments
 	end
 
-	local Run = {}
-	Run.__index = Run
+	local RunningProcess = {}
+	RunningProcess.__index = RunningProcess
 
-	local function send(self)
-		--: is(self, Run)
+	local function send_queued_input(running_process)
+		--: is(running_process, RunningProcess)
 		--: returns()
-		local fd = self.to
+		local fd = running_process.input_descriptor
 		if not fd then return end
 		while true do
-			local first = self.queue[1]
-			if not first then break end
-			local n, reason = descriptors.write(fd, opts.memory.view(first))
-			if n then
-				self.queued = self.queued - n
-				if n == #first then table.remove(self.queue, 1) else self.queue[1] = first:sub(n + 1) end
-			elseif reason == c.EAGAIN then
-				return socket.watch(fd, function() send(self) end, "write")
-			elseif reason ~= c.EINTR then
-				-- It doesn't read any more, which is no failure: `head` does that.
-				self.queue, self.queued, self.is_input_done = {}, 0, true
+			local bytes = running_process.queued_input[1]
+			if not bytes then break end
+			local written_bytes, errno = descriptor_functions.write(fd, dependencies.memory.view(bytes))
+			if written_bytes then
+				running_process.queued_byte_count = running_process.queued_byte_count - written_bytes
+				if written_bytes == #bytes then table.remove(running_process.queued_input, 1) else running_process.queued_input[1] = bytes:sub(written_bytes + 1) end
+			elseif errno == c.EAGAIN then
+				return socket_event_loop.watch_descriptor(fd, function() send_queued_input(running_process) end, "write")
+			elseif errno ~= c.EINTR then
+				-- The program has closed its input, which isn't an error: `head` does it.
+				running_process.queued_input, running_process.queued_byte_count, running_process.is_input_finished = {}, 0, true
 			end
 		end
-		socket.watch(fd, nil, nil)
-		if self.is_input_done then
+		socket_event_loop.watch_descriptor(fd, nil, nil)
+		if running_process.is_input_finished then
 			c.close(fd)
-			self.to = nil
+			running_process.input_descriptor = nil
 		end
 	end
 
-	function Run:write(bytes)
+	function RunningProcess:write(bytes)
 		--: is(bytes, String)
 		--: returns()
-		if self.is_input_done or bytes == "" then return end
-		self.queue[#self.queue + 1] = bytes
-		self.queued = self.queued + #bytes
-		send(self)
+		if self.is_input_finished or bytes == "" then return end
+		self.queued_input[#self.queued_input + 1] = bytes
+		self.queued_byte_count = self.queued_byte_count + #bytes
+		send_queued_input(self)
 	end
-	function Run:finish_input()
-		self.is_input_done = true
-		send(self)
+	function RunningProcess:finish_input()
+		self.is_input_finished = true
+		send_queued_input(self)
 	end
-	function Run:get_buffered_byte_count() return self.queued end
+	function RunningProcess:get_buffered_byte_count() return self.queued_byte_count end
 
-	-- Takes what a pipe has. told: nil if nobody wants it, but it has to be taken, or the program stands still.
-	local function take(self, which)
-		--: is(self, Run)
-		--: is(which, Number)
-		local fd = self.from[which]
+	-- Also reads output that has no listener, because the program would block otherwise. output_index: 1: standard output. 2: standard
+	-- error.
+	local function read_output(running_process, output_index)
+		--: is(running_process, RunningProcess)
+		--: is(output_index, Number)
+		local fd = running_process.output_descriptors[output_index]
 		if not fd then return end
-		local told = self.told[which]
-		local room, got = self.room, 0
-		while got < MOST_AT_ONCE and not self.is_held do
-			local n, reason = c.read(fd, room)
-			if n and n > 0 then
-				got = got + n
-				if told then told(room:text(0, n)) end
-			elseif n == 0 or reason ~= c.EAGAIN and reason ~= c.EINTR then
-				socket.watch(fd, nil, nil)
+		local output_listener = running_process.output_listeners[output_index]
+		local read_buffer, read_total = running_process.read_buffer, 0
+		while read_total < MAX_BYTES_READ_IN_A_ROW and not running_process.is_reading_paused do
+			local read_bytes, errno = c.read(fd, read_buffer)
+			if read_bytes and read_bytes > 0 then
+				read_total = read_total + read_bytes
+				if output_listener then output_listener(read_buffer:text(0, read_bytes)) end
+			elseif read_bytes == 0 or errno ~= c.EAGAIN and errno ~= c.EINTR then
+				socket_event_loop.watch_descriptor(fd, nil, nil)
 				c.close(fd)
-				self.from[which] = nil
-				self.look_ms = FIRST_LOOK
-				return self.look()
-			elseif reason == c.EAGAIN then return end
+				running_process.output_descriptors[output_index] = nil
+				running_process.exit_check_interval_ms = MIN_EXIT_CHECK_INTERVAL_MS
+				return running_process.check_exit()
+			elseif errno == c.EAGAIN then return end
 		end
 	end
 
-	function Run:pause_reading()
-		self.is_held = true
-		for _, fd in pairs(self.from) do socket.watch(fd, nil, nil) end
+	function RunningProcess:pause_reading()
+		self.is_reading_paused = true
+		for _, fd in pairs(self.output_descriptors) do socket_event_loop.watch_descriptor(fd, nil, nil) end
 	end
-	function Run:resume_reading()
-		if not self.is_held then return end
-		self.is_held = false
-		for which, fd in pairs(self.from) do socket.watch(fd, function() take(self, which) end) end
-		-- If it ended meanwhile, what is left in its pipes is only read now.
-		self.ended_at = opts.now_ms()
-		socket.schedule(self.look, self.ended_at)
+	function RunningProcess:resume_reading()
+		if not self.is_reading_paused then return end
+		self.is_reading_paused = false
+		for output_index, fd in pairs(self.output_descriptors) do socket_event_loop.watch_descriptor(fd, function() read_output(self, output_index) end) end
+		-- If the program has ended in the meantime, the rest of its output is only read now, so OUTPUT_TIMEOUT_AFTER_EXIT_MS starts again.
+		self.exited_at_ms = dependencies.now_ms()
+		socket_event_loop.schedule(self.check_exit, self.exited_at_ms)
 	end
 
-	function Run:stop()
-		if self.is_over or self.stop_at then return end
-		self.stop_at = opts.now_ms() + GRACE_MS
-		c.kill(-self.pid, c.SIGTERM)
+	function RunningProcess:stop()
+		if self.is_finished or self.kill_at_ms then return end
+		self.kill_at_ms = dependencies.now_ms() + TERMINATION_TIMEOUT_MS
+		c.kill(-self.process_id, c.SIGTERM)
 		self:resume_reading()
-		self.look_ms = FIRST_LOOK
-		self.look()
+		self.exit_check_interval_ms = MIN_EXIT_CHECK_INTERVAL_MS
+		self.check_exit()
 	end
 
 	local Program = {}
 	Program.__index = Program
 
-	function Program:run(call, how, on)
-		--: is(call, Call)
-		--: is(how, How)
-		--: is(on, On)
-		--: returns(Optional(Run), Optional(String), Optional(Refusal))
+	function Program:run(call, options, listener)
+		--: is(call, argument_list.Call)
+		--: is(options, RunOptions)
+		--: is(listener, process_runner.ProcessListener)
+		--: returns(Optional(RunningProcess), Optional(String), Optional(StartErrorCode))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
-		local writable = {} --: is(writable, List(Place))
-		local handed = { how.process_working_directory } --: is(handed, List(Place))
-		for _, place in ipairs(call.path_capabilities) do handed[#handed + 1] = place end
-		for _, place in ipairs(handed) do
-			if not places.is_issued_capability(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
-			if place.access == "write" then writable[#writable + 1] = place end
+		local writable_capabilities = {} --: is(writable_capabilities, List(PathCapability))
+		local valid_capabilities = { options.process_working_directory } --: is(valid_capabilities, List(PathCapability))
+		for _, path_capability in ipairs(call.path_capabilities) do valid_capabilities[#valid_capabilities + 1] = path_capability end
+		for _, path_capability in ipairs(valid_capabilities) do
+			if not capability_issuer.is_issued_capability(path_capability) then return nil, "nobody gave " .. path_capability.path, "not_allowed" end
+			if path_capability.access == "write" then writable_capabilities[#writable_capabilities + 1] = path_capability end
 		end
-		local wall, limits, start, arguments = opts.shut_in, how.resource_limits, self.path, { self.name }
+		local sandbox, limits, executable_path, arguments = dependencies.sandbox, options.resource_limits, self.path, { self.name }
 		--: is(arguments, List(String))
-		if wall then start, arguments = wall.path, shut(wall, self.path, call, how, handed)
+		if sandbox then executable_path, arguments = sandbox.bubblewrap_path, create_bubblewrap_arguments(sandbox, self.path, options, valid_capabilities)
 		elseif limits then
-			start, arguments = SHELL, limited(limits)
+			executable_path, arguments = SHELL_PATH, create_limiting_shell_arguments(limits)
 			arguments[#arguments + 1] = self.path
 		end
-		for _, word in ipairs(call.arguments) do arguments[#arguments + 1] = word end
+		for _, argument in ipairs(call.arguments) do arguments[#arguments + 1] = argument end
 		local environment = {} --: is(environment, List(String))
-		for _, entry in ipairs(opts.environment) do environment[#environment + 1] = entry end
-		for _, entry in ipairs(how.environment or {}) do environment[#environment + 1] = entry end
+		for _, variable in ipairs(dependencies.environment) do environment[#environment + 1] = variable end
+		for _, variable in ipairs(options.environment or {}) do environment[#environment + 1] = variable end
 
-		local open, trouble = files.list_directory("/proc/self/fd")
-		if not open then return nil, trouble, "wrong" end
-		local before = how.records_file_changes and snapshot(writable) or nil
-		local opened = {} --: is(opened, List(libc.Descriptor))
-		local function give_up(reason, what)
-			--: is(reason, Optional(Number))
-			--: is(what, String)
-			--: returns(Optional(Run), String, Refusal)
-			for _, fd in ipairs(opened) do c.close(fd) end
-			return nil, what .. ": " .. (reason and c.strerror(reason) or "unknown error"), refusal(reason)
+		local open_descriptor_entries, list_error = files.list_directory("/proc/self/fd")
+		if not open_descriptor_entries then return nil, list_error, "wrong" end
+		local snapshot_before = options.records_file_changes and create_file_snapshot(writable_capabilities) or nil
+		local opened_descriptors = {} --: is(opened_descriptors, List(libc.Descriptor))
+		local function fail_to_start(errno, failed_operation)
+			--: is(errno, Optional(Number))
+			--: is(failed_operation, String)
+			--: returns(Optional(RunningProcess), String, StartErrorCode)
+			for _, fd in ipairs(opened_descriptors) do c.close(fd) end
+			return nil, failed_operation .. ": " .. (errno and c.strerror(errno) or "unknown error"), start_error_code_from_errno(errno)
 		end
-		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.
-		local spare_read, spare_write = nil, nil --: is(spare_read, Optional(libc.Descriptor)); is(spare_write, Optional(libc.Descriptor))
-		if how.uses_separate_pipes then
-			local spare_reason
-			spare_read, spare_write, spare_reason = pipe(false)
-			if not spare_read or not spare_write then return give_up(spare_reason, "cannot make a pipe") end
-			opened[1], opened[2] = spare_read, spare_write
+		-- With separate pipes, the program gets its pipes as 3 and 4. A pipe of ours with one of these numbers would be replaced before the
+		-- program gets it. So if these numbers are free, this pipe occupies them.
+		local placeholder_read_end, placeholder_write_end = nil, nil --: is(placeholder_read_end, Optional(libc.Descriptor)); is(placeholder_write_end, Optional(libc.Descriptor))
+		if options.uses_separate_pipes then
+			local placeholder_errno
+			placeholder_read_end, placeholder_write_end, placeholder_errno = create_pipe("output")
+			if not placeholder_read_end or not placeholder_write_end then return fail_to_start(placeholder_errno, "cannot make a pipe") end
+			opened_descriptors[1], opened_descriptors[2] = placeholder_read_end, placeholder_write_end
 		end
-		local out_read, out_write, reason = pipe(false)
-		if not out_read or not out_write then return give_up(reason, "cannot make a pipe") end
-		opened[#opened + 1] = out_read
-		opened[#opened + 1] = out_write
-		local said_read, said_write, second_reason = pipe(false)
-		if not said_read or not said_write then return give_up(second_reason, "cannot make a pipe") end
-		opened[#opened + 1] = said_read
-		opened[#opened + 1] = said_write
-		local in_read, in_write, third_reason = nil, nil, nil
-		if how.accepts_input then
-			in_read, in_write, third_reason = pipe(true)
-			if not in_read or not in_write then return give_up(third_reason, "cannot make a pipe") end
-			opened[#opened + 1] = in_read
-			opened[#opened + 1] = in_write
+		local stdout_read_end, stdout_write_end, stdout_errno = create_pipe("output")
+		if not stdout_read_end or not stdout_write_end then return fail_to_start(stdout_errno, "cannot make a pipe") end
+		opened_descriptors[#opened_descriptors + 1] = stdout_read_end
+		opened_descriptors[#opened_descriptors + 1] = stdout_write_end
+		local stderr_read_end, stderr_write_end, stderr_errno = create_pipe("output")
+		if not stderr_read_end or not stderr_write_end then return fail_to_start(stderr_errno, "cannot make a pipe") end
+		opened_descriptors[#opened_descriptors + 1] = stderr_read_end
+		opened_descriptors[#opened_descriptors + 1] = stderr_write_end
+		local stdin_read_end, stdin_write_end, stdin_errno = nil, nil, nil
+		if options.accepts_input then
+			stdin_read_end, stdin_write_end, stdin_errno = create_pipe("input")
+			if not stdin_read_end or not stdin_write_end then return fail_to_start(stdin_errno, "cannot make a pipe") end
+			opened_descriptors[#opened_descriptors + 1] = stdin_read_end
+			opened_descriptors[#opened_descriptors + 1] = stdin_write_end
 		end
 
 		local _, actions = c.posix_spawn_file_actions_init()
 		local _, attributes = c.posix_spawnattr_init()
-		-- A session of its own: all that it starts can be ended with it, and nothing can ask for a password on the terminal that
-		-- this program was started in.
-		local ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
-		if ok then
-			if in_read and not how.uses_separate_pipes then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
-			else ok, why = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
+		-- With a session of its own, the program can be ended together with everything that it started, and nothing can ask for a password
+		-- on the terminal from which this process was started.
+		local has_succeeded, errno = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
+		if has_succeeded then
+			if stdin_read_end and not options.uses_separate_pipes then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stdin_read_end, 0)
+			else has_succeeded, errno = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
 		end
-		if ok then
-			if how.uses_separate_pipes then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
-			else ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 1) end
+		if has_succeeded then
+			if options.uses_separate_pipes then has_succeeded, errno = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
+			else has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stdout_write_end, 1) end
 		end
-		if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, said_write, 2) end
-		for _, entry in ipairs(open) do
+		if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stderr_write_end, 2) end
+		for _, entry in ipairs(open_descriptor_entries) do
 			local fd = tonumber(entry.name) or 0
-			if ok and fd > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, fd) end
+			if has_succeeded and fd > 2 then has_succeeded, errno = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
-		if how.uses_separate_pipes and in_read then
-			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 3) end
-			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 4) end
+		if options.uses_separate_pipes and stdin_read_end then
+			if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stdin_read_end, 3) end
+			if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, stdout_write_end, 4) end
 		end
-		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.process_working_directory.path) end
-		local began = opts.now_ms()
-		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = ending.spawn(start, actions, attributes, arguments, environment) end
+		if has_succeeded and not sandbox then has_succeeded, errno = c.posix_spawn_file_actions_addchdir_np(actions, options.process_working_directory.path) end
+		local started_at_ms = dependencies.now_ms()
+		local started_process_id = nil --: is(started_process_id, Optional(Number))
+		if has_succeeded then started_process_id, errno = signals.spawn_with_unblocked_signals(executable_path, actions, attributes, arguments, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
-		if not pid then return give_up(why, "cannot start " .. self.name) end
-		local id = pid
-		if spare_read then c.close(spare_read) end
-		if spare_write then c.close(spare_write) end
-		c.close(out_write)
-		c.close(said_write)
-		if in_read then c.close(in_read) end
+		if not started_process_id then return fail_to_start(errno, "cannot start " .. self.name) end
+		local process_id = started_process_id
+		if placeholder_read_end then c.close(placeholder_read_end) end
+		if placeholder_write_end then c.close(placeholder_write_end) end
+		c.close(stdout_write_end)
+		c.close(stderr_write_end)
+		if stdin_read_end then c.close(stdin_read_end) end
 
-		local run = setmetatable({ pid = id, from = { out_read, said_read }, told = {}, to = in_write, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, is_too_long = false, stop_at = nil, ended_at = 0,
-			look_ms = FIRST_LOOK, look = function() end, room = opts.memory.Bytes(CHUNK) }, Run)
-		--: is(run.from, Map(Number, libc.Descriptor))
-		--: is(run.told, Map(Number, Function({ String }, {})))
-		--: is(run.to, Optional(libc.Descriptor))
-		--: is(run.queue, List(String))
-		--: is(run.stop_at, Optional(Number))
-		if on.on_output then run.told[1] = on.on_output end
-		if on.on_stderr then run.told[2] = on.on_stderr end
-		local ending, stop_watching = nil, nil --: is(ending, Optional(Ending)); is(stop_watching, Optional(Function({}, {})))
-		function run.look()
-			local now = opts.now_ms()
-			if run.is_over then return end
-			if not ending then
-				local gone, status = c.waitpid(id, c.WNOHANG)
-				if gone == 0 then
-					local seconds = limits and limits.max_duration_seconds
-					if seconds and not run.stop_at and now - began >= seconds * 1000 then
-						run.is_too_long = true
-						return run:stop()
+		-- kill_at_ms: nil until stop was called. exited_at_ms: 0 while the program is running.
+		local running_process = setmetatable({ process_id = process_id, output_descriptors = { stdout_read_end, stderr_read_end }, output_listeners = {}, input_descriptor = stdin_write_end, queued_input = {}, queued_byte_count = 0, is_input_finished = false, is_reading_paused = false, is_finished = false,
+			has_exceeded_time_limit = false, kill_at_ms = nil, exited_at_ms = 0, exit_check_interval_ms = MIN_EXIT_CHECK_INTERVAL_MS, check_exit = function() end, read_buffer = dependencies.memory.Bytes(READ_BUFFER_BYTES) }, RunningProcess)
+		--: is(running_process.output_descriptors, Map(Number, libc.Descriptor))
+		--: is(running_process.output_listeners, Map(Number, Function({ String }, {})))
+		--: is(running_process.input_descriptor, Optional(libc.Descriptor))
+		--: is(running_process.queued_input, List(String))
+		--: is(running_process.kill_at_ms, Optional(Number))
+		if listener.on_output then running_process.output_listeners[1] = listener.on_output end
+		if listener.on_stderr then running_process.output_listeners[2] = listener.on_stderr end
+		local process_result, stop_watching = nil, nil --: is(process_result, Optional(ProcessResult)); is(stop_watching, Optional(Function({}, {})))
+		function running_process.check_exit()
+			local current_ms = dependencies.now_ms()
+			if running_process.is_finished then return end
+			if not process_result then
+				local exited_process_id, wait_status = c.waitpid(process_id, c.WNOHANG)
+				if exited_process_id == 0 then
+					local max_duration_seconds = limits and limits.max_duration_seconds
+					if max_duration_seconds and not running_process.kill_at_ms and current_ms - started_at_ms >= max_duration_seconds * 1000 then
+						running_process.has_exceeded_time_limit = true
+						return running_process:stop()
 					end
-					if run.stop_at and now >= run.stop_at then c.kill(-id, c.SIGKILL) end
+					if running_process.kill_at_ms and current_ms >= running_process.kill_at_ms then c.kill(-process_id, c.SIGKILL) end
 					if stop_watching then
-						local last = run.stop_at or seconds and began + seconds * 1000
-						return socket.schedule(run.look, last and math.max(last, now + LAST_LOOK) or nil)
+						local deadline_ms = running_process.kill_at_ms or max_duration_seconds and started_at_ms + max_duration_seconds * 1000
+						return socket_event_loop.schedule(running_process.check_exit, deadline_ms and math.max(deadline_ms, current_ms + MAX_EXIT_CHECK_INTERVAL_MS) or nil)
 					end
-					socket.schedule(run.look, now + run.look_ms)
-					run.look_ms = math.min(run.look_ms * 2, LAST_LOOK)
+					socket_event_loop.schedule(running_process.check_exit, current_ms + running_process.exit_check_interval_ms)
+					running_process.exit_check_interval_ms = math.min(running_process.exit_check_interval_ms * 2, MAX_EXIT_CHECK_INTERVAL_MS)
 					return
 				end
 				-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
-				local signal = (status or 0) % 128
-				run.ended_at = now
-				ending = { process_exit_code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, termination_signal = signal > 0 and signal or nil, was_stopped = run.stop_at ~= nil and not run.is_too_long, has_exceeded_time_limit = run.is_too_long, duration_ms = now - began, file_changes = nil }
-				-- What it started and left behind goes with it if it was told to stop.
-				if run.stop_at then c.kill(-id, c.SIGKILL) end
+				local signal_number = (wait_status or 0) % 128
+				running_process.exited_at_ms = current_ms
+				process_result = { process_exit_code = signal_number == 0 and math.floor((wait_status or 0) / 256) % 256 or nil, termination_signal = signal_number > 0 and signal_number or nil, was_stopped = running_process.kill_at_ms ~= nil and not running_process.has_exceeded_time_limit, has_exceeded_time_limit = running_process.has_exceeded_time_limit, duration_ms = current_ms - started_at_ms, file_changes = nil }
+				-- If the program was stopped, processes that it left behind are ended too.
+				if running_process.kill_at_ms then c.kill(-process_id, c.SIGKILL) end
 			end
-			-- The last it wrote may still be in the pipes.
-			if next(run.from) and run.is_held then return end
-			if next(run.from) and now - run.ended_at < LEFT_OPEN_MS then return socket.schedule(run.look, now + FIRST_LOOK * 5) end
-			run.is_over = true
-			socket.schedule(run.look, nil)
-			for _, fd in pairs(run.from) do
-				socket.watch(fd, nil, nil)
+			-- The last output can still be in the pipes.
+			if next(running_process.output_descriptors) and running_process.is_reading_paused then return end
+			if next(running_process.output_descriptors) and current_ms - running_process.exited_at_ms < OUTPUT_TIMEOUT_AFTER_EXIT_MS then return socket_event_loop.schedule(running_process.check_exit, current_ms + OUTPUT_CHECK_INTERVAL_MS) end
+			running_process.is_finished = true
+			socket_event_loop.schedule(running_process.check_exit, nil)
+			for _, fd in pairs(running_process.output_descriptors) do
+				socket_event_loop.watch_descriptor(fd, nil, nil)
 				c.close(fd)
 			end
-			run.from = {}
-			run:finish_input()
-			local told = ending
-			if before and told then told.file_changes = compare(before, snapshot(writable)) end
-			if told then on.on_exit(told) end
+			running_process.output_descriptors = {}
+			running_process:finish_input()
+			local final_result = process_result
+			if snapshot_before and final_result then final_result.file_changes = compare_snapshots(snapshot_before, create_file_snapshot(writable_capabilities)) end
+			if final_result then listener.on_exit(final_result) end
 		end
-		socket.watch(out_read, function() take(run, 1) end)
-		socket.watch(said_read, function() take(run, 2) end)
-		if opts.watch_process then stop_watching = opts.watch_process(id, run.look) end
-		socket.schedule(run.look, began + FIRST_LOOK)
-		return run
+		socket_event_loop.watch_descriptor(stdout_read_end, function() read_output(running_process, 1) end)
+		socket_event_loop.watch_descriptor(stderr_read_end, function() read_output(running_process, 2) end)
+		if dependencies.watch_process then stop_watching = dependencies.watch_process(process_id, running_process.check_exit) end
+		socket_event_loop.schedule(running_process.check_exit, started_at_ms + MIN_EXIT_CHECK_INTERVAL_MS)
+		return running_process
 	end
+	--: extends(RunningProcess, process_runner.RunningProcess); extends(Program, process_runner.Program)
 
-	function M.open(where)
-		--: is(where, String)
-		--: returns(Optional(Program), Optional(String), Optional(Refusal))
-		if not path.is_absolute(where) then return nil, "a program needs an absolute path", "wrong" end
-		if files.find_file_type(where) ~= "file" then return nil, where .. " isn't there", "missing" end
-		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_sandboxed = opts.shut_in ~= nil }, Program)
-	end
-
-	--: extends(Run, running.RunningProcess); extends(Program, running.Program)
-	local own = { create_path_capability = M.place, open = M.open } --: is(own, running.ProgramOpener)
-	return own
+	return { create_path_capability = capability_issuer.issue_capability, open = function(program_path)
+		if not path.is_absolute(program_path) then return nil, "a program needs an absolute path", "wrong" end
+		if files.find_file_type(program_path) ~= "file" then return nil, program_path .. " isn't there", "missing" end
+		return setmetatable({ path = program_path, name = program_path:match("[^/]*$") or program_path, is_sandboxed = dependencies.sandbox ~= nil }, Program)
+	end }
 end
+
+return M

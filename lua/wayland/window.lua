@@ -80,7 +80,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), attaches = Function({}, { Boolean }), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.GlyphImages, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), attaches = Function({}, { Boolean }), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.DescriptorFunctions, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.GlyphImages, card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.WindowOptions
 --: local Icon = windows.DragIcon
 --: local Event = windows.WindowEvent
@@ -174,7 +174,7 @@ local function setup(conn, system, opts, where)
 
 	local queue = { events = {}, callbacks = {} }
 	--: is(queue, Queue)
-	local function shared_memory(size) return system.descriptors.shared_memory(system.app_id, size) end
+	local function shared_memory(size) return system.descriptors.create_shared_memory(system.app_id, size) end
 	local fractional, viewporter = conn:global("wp_fractional_scale_manager_v1"), conn:global("wp_viewporter")
 	local scales, viewports = nil, nil
 	if fractional and viewporter then
@@ -184,7 +184,7 @@ local function setup(conn, system, opts, where)
 	--: is(outputs, Map(Number, surfaces.Output))
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card,
-		dmabuf = system.card and dmabufs(conn, system.descriptors.read_and_close, system.descriptors.close) }
+		dmabuf = system.card and dmabufs(conn, system.descriptors.read_file_and_close, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.is_undecorated_and_transparent or false)
 	local session = opts.session
@@ -1431,7 +1431,7 @@ function Window:keyboard_event(opcode, m, fd)
 	if opcode == 0 then -- keymap
 		self.held = nil
 		if not fd then return end
-		local text = self.system.descriptors.read_and_close(fd, read_u32(m, 4))
+		local text = self.system.descriptors.read_file_and_close(fd, read_u32(m, 4))
 		-- Format 0 means that there is no keymap, possibly only for now.
 		if read_u32(m, 0) ~= 1 then return end
 		if not text then return self.system.log("cannot read the compositor's keymap: its file is too short") end

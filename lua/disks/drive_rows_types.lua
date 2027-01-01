@@ -17,10 +17,10 @@ local own_types = {
 			{ name = "eject_drive", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
 		key_field_name = "key", extended_type_names = {  } },
-	["disks.drive_rows.Changes"] = { discriminator = "record",
+	["disks.drive_rows.ListChanges"] = { discriminator = "record",
 		fields = {
 			{ name = "changed_rows", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "disks.drive_rows.Row" } } },
-			{ name = "gone", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "deleted_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key_field_name = nil, extended_type_names = {  } },
@@ -29,7 +29,7 @@ local own_types = {
 		functions = {
 			{ name = "list", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "disks.drive_rows.Row" } }, is_optional = false },
 			{ name = "find_row_by_key", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "disks.drive_rows.Row" } }, is_optional = false },
-			{ name = "subscribe_to_changes", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "disks.drive_rows.Changes" }, is_optional = true },
+			{ name = "subscribe_to_changes", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "disks.drive_rows.ListChanges" }, is_optional = true },
 		},
 		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)

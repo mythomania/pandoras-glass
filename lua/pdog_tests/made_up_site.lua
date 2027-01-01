@@ -3,7 +3,7 @@
 --     how: { cut_after: so many bytes of the body, then the connection breaks off; per_ms: so many bytes each millisecond }
 return function(world, answer, port)
 	local own = { asked = {} }
-	local listen = require("linux.listeners")(world.c, world.memory, world.sockets, function(message) error(message, 0) end)
+	local listen = require("linux.listeners").create_listen_function(world.c, world.memory, world.sockets, function(message) error(message, 0) end)
 	local listener = assert(listen(port or 0, function(stream)
 		local text, out, is_over, sent, cut, rate, from = "", nil, false, 0, nil, nil, nil
 		local function finish()

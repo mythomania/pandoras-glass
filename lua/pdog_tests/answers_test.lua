@@ -20,7 +20,7 @@ local function app(waiting)
 	function own.come(ticket)
 		local caller, gone = { heard = nil }, nil
 		function caller.go() gone() end
-		came(ticket, { send_response = function(text) caller.heard = text end, end_unanswered = function() caller.heard = "left" end, set_disconnect_callback = function(f) gone = f end, process = nil })
+		came(ticket, { send_response = function(text) caller.heard = text end, end_unanswered = function() caller.heard = "left" end, set_disconnect_callback = function(f) gone = f end, client_process_id = nil })
 		return caller
 	end
 	function own.pass() for _, f in ipairs(wakes) do f() end end

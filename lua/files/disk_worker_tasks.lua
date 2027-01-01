@@ -1028,7 +1028,7 @@ local function work(disk, memory, random, now_ms)
 		if not answer or not on then return nil, error_message end
 		measure_count = measure_count + 1
 		local id = tostring(measure_count)
-		measuring[id] = { tally = disk_usage.tally(number(values[3]), number(values[4])), device = on, paths = { path }, reading = {}, is_done = false, worked_ms = 0 }
+		measuring[id] = { tally = disk_usage.create_disk_usage_accumulator(number(values[3]), number(values[4])), device = on, paths = { path }, reading = {}, is_done = false, worked_ms = 0 }
 		return { id }, nil
 	end
 	-- Goes on for about so long, once its folder is open.
@@ -1065,7 +1065,7 @@ local function work(disk, memory, random, now_ms)
 							tally.add_item(name, status.file_type == "file" and status.size or 0)
 						else
 							tally.enter_folder(name)
-							if not status or status.device_id == own.device then tally.fail() end
+							if not status or status.device_id == own.device then tally.mark_folder_unreadable() end
 							tally.leave_folder()
 						end
 					end
@@ -1089,12 +1089,12 @@ local function work(disk, memory, random, now_ms)
 		go_on_with(own, STEP_MS - own.worked_ms)
 		own.worked_ms = 0
 		local tally = own.tally
-		local out = { own.is_done, tally.files(), tally.bytes() } --: is(out, List(Value))
+		local out = { own.is_done, tally.get_file_count(), tally.get_total_bytes() } --: is(out, List(Value))
 		if own.is_done or values[2] == true then
 			local uses = {} --: is(uses, List(Value))
 			for _, use in ipairs(tally.list_entries()) do
 				local n = #uses
-				uses[n + 1], uses[n + 2], uses[n + 3], uses[n + 4], uses[n + 5], uses[n + 6], uses[n + 7] = use.key, use.is_folder, use.bytes, use.files, use.unknown, use.smaller_count, use.smaller_bytes
+				uses[n + 1], uses[n + 2], uses[n + 3], uses[n + 4], uses[n + 5], uses[n + 6], uses[n + 7] = use.key, use.is_folder, use.contained_bytes, use.contained_file_count, use.unreadable_folder_count, use.omitted_item_count, use.omitted_bytes
 			end
 			out[4] = process_protocol.packed(uses)
 		end
