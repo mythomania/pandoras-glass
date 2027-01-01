@@ -1,4 +1,4 @@
--- change.lua <change file> [--write] [--list changed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]...: changes every place of the repository that a change is about.
+-- change.lua <change file> [--write] [--list changed|handed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]...: changes every place of the repository that a change is about.
 -- docs/changing_code.md says how a change is written. Shows briefly what it would change, what it can't decide, and what the checker finds in the result.
 --   --write: saves all files, unless the checker finds new errors. Without it, nothing is written
 --   --list: prints all of one part, a line for each place, instead of a summary of everything
@@ -26,6 +26,10 @@ local names_program = outside.load(outside.directory .. "check_names.lua")
 local declared = require("annotated_lua.declared")
 require("annotated_lua.signatures_below")
 local find_names_of = require("annotated_lua.names")
+require("annotated_lua.form.carry")
+require("annotated_lua.form.handing")
+require("annotated_lua.form.list_edits")
+require("annotated_lua.form.unneeded")
 local new_changes = require("annotated_lua.form.changes")
 local new_meaning = require("annotated_lua.form.meaning")
 local old_names = require("annotated_lua.form.old_names")
@@ -107,8 +111,8 @@ if found_key then
 	if not given or given.key ~= found_key then return false end
 	change_text, change_label = given.text, given.label
 else
-	if not change_path or listed and not ({ changed = true, open = true, uses = true, errors = true, text = true, similar = true, others = true })[listed] then
-		outside.print_error("change.lua <change file> [--write] [--list changed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]... < files")
+	if not change_path or listed and not ({ changed = true, handed = true, open = true, uses = true, errors = true, text = true, similar = true, others = true })[listed] then
+		outside.print_error("change.lua <change file> [--write] [--list changed|handed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]... < files")
 		return false
 	end
 	for path in outside.input():gmatch("[^%z]+") do all_paths[#all_paths + 1] = path end
@@ -203,6 +207,38 @@ local function requires_of(path)
 	end
 	return required[path]
 end
+-- How many files each file requires, also over others, and which files require one so
+local depths, dependents = {}, nil
+local function depth_of(path)
+	if not depths[path] then
+		local has, waiting, count = { [path] = true }, { path }, 0
+		while waiting[1] do
+			for _, other in ipairs(requires_of(table.remove(waiting))) do
+				if not has[other] then has[other], waiting[#waiting + 1], count = true, other, count + 1 end
+			end
+		end
+		depths[path] = count
+	end
+	return depths[path]
+end
+local function dependents_of(path)
+	if not dependents then
+		dependents = {}
+		for _, other in ipairs(files) do
+			for _, one in ipairs(requires_of(other)) do
+				dependents[one] = dependents[one] or {}
+				table.insert(dependents[one], other)
+			end
+		end
+	end
+	local has, waiting = { [path] = true }, { path }
+	while waiting[1] do
+		for _, other in ipairs(dependents[table.remove(waiting)] or {}) do
+			if not has[other] then has[other], waiting[#waiting + 1] = true, other end
+		end
+	end
+	return has
+end
 -- What stands for a file and all that its types depend on. The checker keeps nothing of a file with errors, and most files without types have some.
 local function at_of(path)
 	if not kept_at[path] then
@@ -221,8 +257,12 @@ local function at_of(path)
 	return kept_at[path]
 end
 local function answers_key(path) return store.entry_key("change.lua answers " .. path, own_version, at_of(path)) end
+-- The files that were opened last, as meaning.lua has them. opened_count: the bytes of their sources
+local opened, opened_count = {}, 0
 local function facts_of(path)
 	if not check or checked_count >= FILES_PER_CHECKER or check.is_done(path) then
+		-- They can have types of the checker that goes, and so all of its memory.
+		opened, opened_count = {}, 0
 		check, checked_count = new_checker(repository, outside.names, files, read, false, store, {
 			wants_facts = function(checked_path) return checked_path == target end,
 			take_facts = function(checked_path, facts, at)
@@ -280,46 +320,86 @@ local function is_generated(source)
 end
 
 -- What the change finds in a file, as data that another process can hand over:
---   { places = { step, line, text, shape }[], open = { reason, line, text, from, to }[], uses = { title, line, text, from, to }[], source?, pieces?, others, renamed }. source, pieces: the new one, if
+--   { places = { step, line, text, shape }[], open = { reason, line, text, from, to, step? }[], uses = { title, line, text, from, to }[], source?, pieces?, others, renamed }. source, pieces: the new one, if
 --   there is one, as in changes.lua. others: as there. renamed: { [name] = true }: of old_names.lua
 local change
 -- Stands for the change and for the modules that it names
 local change_id
-local function look_at(path)
-	local key = store.entry_key("change.lua found " .. path, own_version, change_id, at_of(path))
-	local known = store.get(key)
-	if known then return known end
-	local source = world.read(path)
-	local file = { path = path, source = source, is_typed = world.is_typed(path), answers = store.get(answers_key(path)) or {} }
-	file.chunk = syntax.parse(source)
-	local result = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }
-	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80), from = from, to = to }) end
-	if not file.chunk then
-		leave("the file can't be read as Lua", 1, 1)
-		return result
+-- Gives what ask(file) gives. Only if that needs facts is the file checked.
+local function look(path, ask)
+	local file = opened[path]
+	if not file then
+		local source = world.read(path)
+		-- Their trees take much more memory than their sources.
+		if opened_count + #source > 8000000 then opened, opened_count = {}, 0 end
+		file = { path = path, source = source, is_typed = world.is_typed(path), answers = store.get(answers_key(path)) or {}, chunk = (syntax.parse(source)) }
+		opened[path], opened_count = file, opened_count + #source
 	end
+	-- Types of an earlier checker can't be compared with those of this one.
+	if rawget(file, "checker") ~= check then file.facts, file.checker = nil, nil end
 	local function run()
-		local found = changes.scan(change, file)
-		local to_write = {}
-		for _, place in ipairs(found.places) do if place.step.plan then to_write[#to_write + 1] = place end end
-		if to_write[1] and not repository.named_by_others[path] then return found, changes.write(change, file, to_write) end
-		return found, nil, nil, {}, {}
+		if file.chunk then meaning.open(file) end
+		return ask(file)
 	end
-	local good, found, new_source, pieces, refused, written = pcall(run)
+	local good, found = pcall(run)
 	if not good then
 		if found ~= meaning.NEEDS_FACTS then error(found, 0) end
 		file.facts = facts_of(path)
+		file.checker = check
 		if file.facts then file.chunk = file.facts.chunk end
-		found, new_source, pieces, refused, written = run()
+		found = run()
 	end
-	if file.has_new_answers then store.put(answers_key(path), file.answers, true) end
+	if rawget(file, "has_new_answers") then
+		store.put(answers_key(path), file.answers, true)
+		file.has_new_answers = nil
+	end
+	return found
+end
+-- carried?: { edits, text_of } of carry.lua for this file. Without it, a file with places that need something handed isn't written yet, and the result only has needs_handing = true
+local function look_at(path, carried)
+	local key = store.entry_key("change.lua found " .. path, own_version, change_id, at_of(path))
+	local known = not carried and store.get(key)
+	if known then return known end
+	local source = world.read(path)
+	local result = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }
+	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80), from = from, to = to }) end
+	local is_lua = true
+	local found, new_source, pieces, refused, written = unpack(look(path, function(file)
+		is_lua = file.chunk ~= nil
+		if not is_lua then return {} end
+		local found = changes.scan(change, file)
+		local to_write = {}
+		for _, place in ipairs(found.places) do
+			if place.step.plan then
+				to_write[#to_write + 1] = place
+				result.needs_handing = result.needs_handing or not carried and place.step.plan.has_handed or nil
+			end
+		end
+		for _, edit in ipairs(carried and carried.edits or {}) do to_write[#to_write + 1] = edit end
+		if to_write[1] and not repository.named_by_others[path] and not result.needs_handing then return { found, changes.write(change, file, to_write, carried) } end
+		return { found, nil, nil, {}, {} }
+	end), 1, 5)
+	if not is_lua then
+		leave("the file can't be read as Lua", 1, 1)
+		return result
+	end
+	if result.needs_handing then
+		store.put(key, result)
+		return result
+	end
+	if carried then result.refused = refused end
 
 	-- A name that a step can't decide about, or that no step has in this form, is settled if another one has replaced it.
 	local move = written[1] and changes.new_mover(pieces) or function(at) return at end
 	for _, one in ipairs(found.open) do
 		if not one.step.find.root.hole or move(one.from) then leave(one.reason, one.from, one.to) end
 	end
-	for _, one in ipairs(refused) do leave(one.reason, one.from, one.to) end
+	for _, one in ipairs(refused) do
+		if one.step then
+			leave(one.reason, one.from, one.to)
+			result.open[#result.open].step = one.step.index
+		end
+	end
 	for _, one in ipairs(found.uses) do
 		if move(one.from) then
 			result.uses[#result.uses + 1] = { title = one.reason and "perhaps " .. one.symbol.key .. ": " .. one.reason or one.symbol.key, line = line_of(source, one.from), text = line_at(source, one.from), from = one.from, to = one.to }
@@ -334,6 +414,7 @@ local function look_at(path)
 		end
 	end
 	for _, place in ipairs(written) do
+		if place.step then
 		local shape = { tostring(place.node and place.node.type) }
 		for _, edit in ipairs(place.edits) do
 			for _, part in ipairs(edit.parts) do shape[#shape + 1] = type(part) == "string" and part or "$" end
@@ -341,9 +422,10 @@ local function look_at(path)
 		old_names.renamed(source, place.edits, place.module_locals, function(name) result.renamed[name] = true end)
 		result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), shape = table.concat(shape, "|"),
 			text = before_and_after(source:sub(place.from, place.to), (rewrite.apply(source, place.edits, place.from, place.to))) }
+		end
 	end
 	if written[1] and new_source ~= source then result.source, result.pieces = new_source, pieces end
-	store.put(key, result)
+	if not carried then store.put(key, result) end
 	return result
 end
 
@@ -441,12 +523,77 @@ if first_left then
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- What is handed down to the places that need it
+
+local carried
+do
+	local seeds, planned = {}, {}
+	-- What the steps do in a file, as carry.lua asks for it
+	local function places_of(path)
+		if not planned[path] then
+			local result = results[path]
+			planned[path] = result and (result.places[1] or result.needs_handing) and look(path, function(file)
+				local places = {}
+				for _, place in ipairs(changes.scan(change, file).places) do
+					if place.step.plan then places[#places + 1] = place end
+				end
+				return changes.plan_places(file, places)
+			end) or {}
+		end
+		return planned[path]
+	end
+	local has_result = {}
+	for _, path in ipairs(concerned) do
+		has_result[path] = true
+		for _, one in ipairs(results[path].needs_handing and places_of(path) or {}) do
+			if one.needs[1] then seeds[#seeds + 1] = { key = one.key, path = path, from = one.from, to = one.to, needs = one.needs, gone = one.gone } end
+		end
+	end
+	if seeds[1] then
+		local function write(path, edits, text_of)
+			local function refuse_all(reason)
+				local all = {}
+				for _, edit in ipairs(edits) do all[#all + 1] = { key = edit.key, reason = reason } end
+				return all
+			end
+			if edits[1] and not is_chosen(path) then return refuse_all("the file isn't one of those that --in names") end
+			if edits[1] and repository.named_by_others[path] then return refuse_all("the file " .. repository.named_by_others[path]) end
+			results[path] = look_at(path, { edits = edits, text_of = text_of })
+			if not has_result[path] then has_result[path], concerned[#concerned + 1] = true, path end
+			return results[path].refused
+		end
+		-- The types of a file only come from those that it requires. One without types can get anything.
+		local knowing = {}
+		local function files_knowing(path)
+			if not knowing[path] then
+				local has, list = dependents_of(path), {}
+				for _, other in ipairs(files) do
+					if has[other] or not world.is_typed(other) then list[#list + 1] = other end
+				end
+				knowing[path] = list
+			end
+			return knowing[path]
+		end
+		-- A file that was read for another one has to be checked again for its facts, so those that others require come first.
+		local function in_checking_order(paths)
+			table.sort(paths, function(one, other)
+				if depth_of(one) ~= depth_of(other) then return depth_of(one) < depth_of(other) end
+				return one < other
+			end)
+			return paths
+		end
+		carried = changes.carry(change.handed, seeds, { files_knowing = files_knowing, in_checking_order = in_checking_order, look = look, requires_of = requires_of, files = files, other_files = other_texts, places = places_of, write = write })
+		table.sort(concerned)
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- What to show
 
 local changed, moves, place_count, place_files = {}, {}, 0, 0
 -- groups[part] = { order, by_key = { [key] = { title, places = { text }[], count, files } } }
 local function new_groups() return { order = {}, by_key = {}, count = 0 } end
-local parts = { changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups(), similar = new_groups(), others = new_groups() }
+local parts = { handed = new_groups(), changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups(), similar = new_groups(), others = new_groups() }
 -- shape?: what is like in several places. The examples are of different shapes as far as there are any.
 local function add(part, title, path, line, detail, shape)
 	local groups = parts[part]
@@ -480,6 +627,16 @@ for _, path in ipairs(concerned) do
 		end
 	end
 end
+for _, one in ipairs(carried and carried.takers or {}) do
+	local record = one.is_field and one.info.record
+	add("handed", "'" .. one.thing.name .. "'", one.path, line_of(world.read(one.path), one.from), one.info.name .. (record and ", in " .. record.type_name or "") .. (one.name ~= one.thing.name and ", as " .. one.name or ""))
+end
+for _, one in ipairs(carried and carried.goes or {}) do add("handed", "goes, as nothing needs it any more", one.path, line_of(world.read(one.path), one.from), one.what) end
+for _, one in ipairs(carried and carried.kept or {}) do add("open", one.reason, one.path, line_of(world.read(one.path), one.from), line_around(world.read(one.path), one.from)) end
+for _, one in ipairs(carried and carried.causes or {}) do
+	add("open", one.reason, one.path, line_of(world.read(one.path), one.from), ("%s  (%d places wait for this)"):format(line_around(world.read(one.path), one.from), one.count))
+end
+for _, one in ipairs(carried and carried.perhaps or {}) do add("uses", one.reason, one.path, line_of(world.read(one.path), one.from), line_around(world.read(one.path), one.from)) end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The checker over the result
@@ -719,6 +876,7 @@ else
 	end
 	if change.asked then outside.print(change.asked) end
 	show("changed", "%d places:", 8)
+	show("handed", "%d changes of what functions are handed:", 4)
 	show("open", "%d places that are left as they are, and have to be looked at:", 8)
 	show("uses", "%d other uses of what the change names, in a form that no step has:", 8)
 	show("text", "%d times an old name is left:", 10)
@@ -739,6 +897,9 @@ do
 	local has_place = {}
 	for _, path in ipairs(concerned) do
 		for _, one in ipairs(results[path].places) do has_place[one.step] = true end
+		for _, one in ipairs(results[path].open) do
+			if one.step then has_place[one.step] = true end
+		end
 	end
 	for _, step in ipairs(change.steps) do
 		if not has_place[step.index] then
@@ -777,6 +938,7 @@ if parts.similar.count > 0 then more[#more + 1] = ("%d similar names"):format(pa
 if parts.others.count > 0 then more[#more + 1] = ("%d as something else"):format(parts.others.count) end
 if idle_steps > 0 then more[#more + 1] = ("%d steps without a place"):format(idle_steps) end
 more[#more + 1] = checked_text
+if carried then table.insert(more, 1, ("%d functions are handed more by %d calls, %d things go that nothing needs"):format(#carried.takers, carried.calls, #carried.goes)) end
 outside.print(("%s: %d places in %d files, %d left to look at, %d other uses, %d old names left, %s, %s"):format(is_finished and "change" or "change, not finished", place_count, place_files, parts.open.count,
 	parts.uses.count, parts.text.count, table.concat(more, ", "), is_saved and "saved" or "nothing written"))
 store.finish()

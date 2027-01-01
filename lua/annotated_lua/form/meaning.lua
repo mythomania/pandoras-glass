@@ -18,6 +18,10 @@
 -- M.module_name(path, node) -> the local that stands for a required file where `node` is, or nil
 -- M.find_local_modules() -> { [Id] = path }: the locals of this file that stand for a required file
 -- M.call_gives_one(node) -> whether a call has exactly one result, as an answer of conditions.ask
+-- M.fields_of_type(node, type) -> the fields that a value has whose type is this one, each as "name|path:Type.name " with what declares it, as an answer of conditions.ask. type: as a condition has it
+-- M.may_be_function(node) -> whether the value of an expression can be a function, as an answer of conditions.ask
+-- M.has_field(path, type_name, name) -> whether the declaration of this type names this field, also if that can't be told
+-- M.promised_by(key) -> the declared type that says what the field with this key is, as "path Type.field", or "" if only its value says it; as an answer of conditions.ask
 -- M.facts: what a condition can call:
 --   refers_to($x, results.Gap.size, ...): whether $x refers to one of these. For a field, what declares it counts, wherever it is used
 --   uses($x, results.Gap.size, ...): whether something in $x or $$x refers to one of these
@@ -158,7 +162,10 @@ return function(world)
 		return value
 	end }
 	function M.open(new_file)
+		if new_file == file and rawget(file, "opened_chunk") == file.chunk and rawget(file, "opened_facts") == rawget(file, "facts") then return end
 		for name in pairs(makers) do new_file[name] = nil end
+		new_file.about, new_file.by_name = nil, nil
+		new_file.assigned, new_file.params, new_file.opened_chunk, new_file.opened_facts = nil, nil, new_file.chunk, rawget(new_file, "facts")
 		file = setmetatable(new_file, when_asked)
 		conditions.set_source(file.source, file.chunk)
 	end
@@ -509,6 +516,52 @@ return function(world)
 			local results = file.facts.results(node)
 			if not results or results.rest and results.rest.kind ~= "nil" then return OPEN, "how many results a call gives isn't known" end
 			return #results == 1 and YES or NO
+		end)
+	end
+
+	function M.fields_of_type(node, wanted)
+		local question, text, symbols = question_of("fields", wanted)
+		return ask_facts(question, node, function()
+			local target, own_type = resolve_type(question, text, symbols), type_of(node)
+			local cases, names = own_type and cases_of(own_type) or {}, {}
+			local one = #cases == 1 and cases[1]
+			one = one and (one.view_of or one)
+			for name, entry in pairs(one and one.kind == "table" and one.declared and one.fields or {}) do
+				if type(name) == "string" and entry.get and fits(entry.get, target) then names[#names + 1] = ("%s|%s.%s "):format(name, key_of_type(one) or "", name) end
+			end
+			table.sort(names)
+			return { table.concat(names) }
+		end)
+	end
+
+	function M.may_be_function(node)
+		return ask_facts("may be function", node, function()
+			local found = type_of(node)
+			local cases = found and cases_of(found)
+			for _, one in ipairs(cases or {}) do
+				local kind = one.kind == "poly" and one.body.kind or one.kind
+				if kind ~= "prim" and kind ~= "nil" and kind ~= "table" and kind ~= "literal" then return YES end
+			end
+			return (not cases or not cases[1]) and YES or NO
+		end)
+	end
+
+	function M.has_field(path, type_name, name)
+		local found = parts_of(path)
+		for _, part in pairs(found and found.by_from or {}) do
+			if part.key == type_name .. "." .. name then return true end
+		end
+		return not found or type_name == ""
+	end
+
+	function M.promised_by(key)
+		return ask_facts("promised_by", key, function()
+			for _, origin in ipairs(file.naming.origins(file.by_node[key])) do
+				local parts = origin.path == file.path and file.own or parts_of(origin.path)
+				local part = parts and parts.by_from[origin.from]
+				if part and part.text ~= "" then return { origin.path .. " " .. part.key } end
+			end
+			return { "" }
 		end)
 	end
 

@@ -1,9 +1,11 @@
 -- Writes what a change makes of the places that it found. Only the tokens that differ are replaced: what stays keeps its layout and its comments.
 --
--- M.plan(write, find, modules, computed) -> plan. write, find: patterns (patterns.lua). modules: { [name] = true }: the names in `write` that stand for modules.
+-- M.plan(write, find, modules, computed, handed) -> plan. write, find: patterns (patterns.lua). modules: { [name] = true }: the names in `write` that stand for modules.
 --   computed: { ["$name"] = true }: the holes of `write` that `with` gives
+--   handed: { [name] = true }: the names in `write` that stand for what carry.lua brings there
 -- M.edit(plan, place, context) -> edits, or nil and why it can't be written. place: { from, to, bound, node?, first, values = { ["$name"] = text } }. node: unless it's a run of statements. first: the node, or the first of the run
 --   context: { source, chunk, module_name(name) -> the local that stands for it in this file, parent_of(node), gives_one(call) -> whether it has one result }
+--     handed(name, at) -> the text for what is handed, which stands at this byte of the source
 --   edit = { from, to, parts, place }: these bytes become the parts, each a text, or { from, to }: what becomes of these bytes of the source. place: a text for one that no place has
 -- M.key_of(edit) -> the same text for edits that do the same
 -- M.apply(source, edits, from?, to?) -> the new source, or what becomes of these bytes of it, pieces, lost. pieces: { old_from, old_to, new_from }[]: what is still there, in the order of the new source
@@ -59,13 +61,16 @@ local function token_at(ends, count, at)
 	return low
 end
 
-function M.plan(write, find, modules, computed)
+function M.plan(write, find, modules, computed, handed)
 	local plan = { units = {}, text = write.text, find = find, write = write, is_empty = true }
 	local module_at, last_in_list = {}, {}
 	-- item_of[first byte of an item]: the first byte of its table
 	local item_of, unit_at = {}, {}
+	local handed_at, is_own = {}, {}
+	patterns.walk(write.node, function(node) if node.type == "Id" then is_own[node.name] = true end end)
 	patterns.walk(write.node, function(node)
 		if node.type == "Name" and modules[node.name] then module_at[node.from] = true end
+		if node.type == "Name" and handed[node.name] and not is_own[node.name] then handed_at[node.from], plan.has_handed = true, true end
 		for _, item in ipairs(node.type == "Table" and node.items or {}) do item_of[item.from] = node.from end
 		for _, field in ipairs(children[node.type]) do
 			local value = node[field]
@@ -88,6 +93,8 @@ function M.plan(write, find, modules, computed)
 				unit.is_sequence = text:sub(1, 2) == "$$"
 			elseif module_at[from] then
 				unit.module = text
+			elseif handed_at[from] then
+				unit.handed = text
 			end
 			-- A comma after the last item says nothing: the table that is there keeps its own way.
 			if text == "}" and before and (before.text == "," or before.text == ";") then plan.units[#plan.units] = nil end
@@ -209,6 +216,9 @@ function M.edit(plan, place, context)
 		if unit.module then
 			one.text = context.module_name(unit.module)
 			one.is_module = true
+		elseif unit.handed then
+			-- Where it will stand isn't known yet, and it's nothing that is there.
+			one.text = false
 		elseif unit.computed then
 			one.text, one.hole = place.values[unit.computed], nil
 			if one.text == "" and unit.is_sequence then one = nil end
@@ -351,7 +361,7 @@ function M.edit(plan, place, context)
 						local hole_from, hole_to = range_of(bound[one.hole])
 						parts[#parts + 1] = { from = hole_from, to = hole_to }
 					else
-						parts[#parts + 1] = one.text
+						parts[#parts + 1] = one.text or context.handed(one.unit.handed, from)
 					end
 					if one.is_wrapped then parts[#parts + 1] = ")" end
 				end
