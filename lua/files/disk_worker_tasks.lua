@@ -89,12 +89,12 @@ local function status_from_text(status_text)
 		local separator_position = status_text:find("\0", start, true) or error("a status was expected", 0)
 		parts[i], start = status_text:sub(start, separator_position - 1), separator_position + 1
 	end
-	local function at(i)
+	local function number_at(i)
 		--: is(i, Number)
 		--: returns(Number)
 		return tonumber(parts[i] or "") or error("a number was expected", 0)
 	end
-	local status = { file_type = FILE_TYPE_BY_NAME[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_nsec = at(4), permission_bits = at(5), inode_number = at(6), device_id = at(7), hard_link_count = at(8), ctime = at(9), ctime_nsec = at(10),
+	local status = { file_type = FILE_TYPE_BY_NAME[parts[1] or ""] or "other", size = number_at(2), mtime = number_at(3), mtime_nsec = number_at(4), permission_bits = number_at(5), inode_number = number_at(6), device_id = number_at(7), hard_link_count = number_at(8), ctime = number_at(9), ctime_nsec = number_at(10),
 		is_hidden = parts[11] == "h" or nil, birth_time = parts[12] or "" } --: is(status, Status)
 	return status, status_text:sub(start)
 end
@@ -186,7 +186,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		--: returns(String)
 		return "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(get_random_bytes(8))
 	end
-	local function at(item_handle, name)
+	local function path_in_directory(item_handle, name)
 		--: is(item_handle, ItemHandle); is(name, String)
 		--: returns(String)
 		return item_handle.path .. "/" .. name
@@ -265,7 +265,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		--: returns(TaskResult, Optional(String))
 		local ok, error_message = files.sync_directory(item_handle.path)
 		if not ok then return nil, error_message end
-		local current_status = files.status(at(item_handle, name))
+		local current_status = files.status(path_in_directory(item_handle, name))
 		if not current_status then return fail_as_changed(name) end
 		return { value_from_status(current_status) }, nil
 	end
@@ -274,7 +274,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	local function restore_name(item_handle, name, original_folder_handle, original_name)
 		--: is(item_handle, ItemHandle); is(name, String); is(original_folder_handle, ItemHandle); is(original_name, String)
 		--: returns(TaskResult, Optional(String))
-		if files.rename_without_replacing(at(item_handle, name), at(original_folder_handle, original_name)) then return fail_as_changed(original_name) end
+		if files.rename_without_replacing(path_in_directory(item_handle, name), path_in_directory(original_folder_handle, original_name)) then return fail_as_changed(original_name) end
 		return nil, original_name .. " has changed since it was loaded. The changed version couldn't be renamed back, and is now called " .. name
 	end
 
@@ -283,18 +283,18 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		--: is(item_handle, ItemHandle); is(name, String); is(expected_status, Status)
 		--: is(remove, Function({ String }, { Optional(Boolean), Optional(String) }))
 		--: returns(TaskResult, Optional(String))
-		if not is_unchanged_since(files.status(at(item_handle, name)), expected_status) then return fail_as_changed(name) end
+		if not is_unchanged_since(files.status(path_in_directory(item_handle, name)), expected_status) then return fail_as_changed(name) end
 		local temporary_name = create_temporary_name(name)
-		local ok, error_message = files.rename_and_replace(at(item_handle, name), at(item_handle, temporary_name))
+		local ok, error_message = files.rename_and_replace(path_in_directory(item_handle, name), path_in_directory(item_handle, temporary_name))
 		if not ok then
 			-- For folders on overlayfs, which can't be renamed. Only empty ones are removed, so nothing is lost.
-			if expected_status.file_type == "dir" and files.remove_empty_directory(at(item_handle, name)) then return {}, nil end
+			if expected_status.file_type == "dir" and files.remove_empty_directory(path_in_directory(item_handle, name)) then return {}, nil end
 			return nil, error_message
 		end
-		if not is_unchanged_since(files.status(at(item_handle, temporary_name)), expected_status) then return restore_name(item_handle, temporary_name, item_handle, name) end
-		local is_gone, removal_error = remove(at(item_handle, temporary_name))
+		if not is_unchanged_since(files.status(path_in_directory(item_handle, temporary_name)), expected_status) then return restore_name(item_handle, temporary_name, item_handle, name) end
+		local is_gone, removal_error = remove(path_in_directory(item_handle, temporary_name))
 		if is_gone then return {}, nil end
-		files.rename_without_replacing(at(item_handle, temporary_name), at(item_handle, name))
+		files.rename_without_replacing(path_in_directory(item_handle, temporary_name), path_in_directory(item_handle, name))
 		return nil, replace_in_error(removal_error, temporary_name, name)
 	end
 
@@ -316,9 +316,9 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.find_item(values)
 		local name = require_text(values[3])
 		return run_in_folder(require_text(values[1]), values[2], function(item_handle)
-			local current_status, error_message = files.status(at(item_handle, name))
-			if current_status then return { value_from_item(at(item_handle, name), name, current_status) }, nil end
-			if files.is_path_free(at(item_handle, name)) then return { NO_ITEM }, nil end
+			local current_status, error_message = files.status(path_in_directory(item_handle, name))
+			if current_status then return { value_from_item(path_in_directory(item_handle, name), name, current_status) }, nil end
+			if files.is_path_free(path_in_directory(item_handle, name)) then return { NO_ITEM }, nil end
 			return nil, error_message
 		end)
 	end
@@ -331,8 +331,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			--: is(packed_items, List(Value)); is(items, List(Value))
 			for _, directory_entry in ipairs(directory_entries) do
 				-- nil: removed in the meantime.
-				local status = files.status(at(item_handle, directory_entry.name))
-				if status then items[#items + 1], items[#items + 2] = directory_entry.name, text_from_status(status, status.file_type == "link" and files.read_link(at(item_handle, directory_entry.name)) or "") end
+				local status = files.status(path_in_directory(item_handle, directory_entry.name))
+				if status then items[#items + 1], items[#items + 2] = directory_entry.name, text_from_status(status, status.file_type == "link" and files.read_link(path_in_directory(item_handle, directory_entry.name)) or "") end
 				if #items == 2 * ITEMS_PER_MESSAGE then packed_items[#packed_items + 1], items = process_protocol.packed(items), {} end
 			end
 			if #items > 0 then packed_items[#packed_items + 1] = process_protocol.packed(items) end
@@ -416,8 +416,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		--: is(item_handle, ItemHandle); is(folder_path, String); is(name, String); is(expected_status, Optional(Status))
 		--: returns(TaskResult, Optional(String))
 		local temporary_name = create_temporary_name(name)
-		local open_file, error_message = files.create_private_file(at(item_handle, temporary_name))
-		local status = open_file and files.status(at(item_handle, temporary_name))
+		local open_file, error_message = files.create_private_file(path_in_directory(item_handle, temporary_name))
+		local status = open_file and files.status(path_in_directory(item_handle, temporary_name))
 		if not open_file or not status then
 			item_handle.close()
 			return nil, error_with_folder_path(error_message, item_handle, folder_path)
@@ -431,7 +431,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local path, name = require_text(values[1]), require_text(values[3])
 		local item_handle, error_message = open_folder(path, values[2])
 		if not item_handle then return nil, error_message end
-		if files.status(at(item_handle, name)) then
+		if files.status(path_in_directory(item_handle, name)) then
 			item_handle.close()
 			return fail_as_taken(name)
 		end
@@ -443,11 +443,11 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local folder_path, name = paths.dirname(path), get_item_name(path)
 		local item_handle, error_message = open_folder(folder_path, OUTERMOST)
 		if not item_handle then return nil, error_message end
-		if not is_unchanged_since(files.status(at(item_handle, name)), expected_status) then
+		if not is_unchanged_since(files.status(path_in_directory(item_handle, name)), expected_status) then
 			item_handle.close()
 			return fail_as_changed(name)
 		end
-		if is_read_only(at(item_handle, name)) then
+		if is_read_only(path_in_directory(item_handle, name)) then
 			item_handle.close()
 			return fail_as_read_only(name)
 		end
@@ -467,8 +467,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		--: returns()
 		temporary_file_by_name[temporary_file.temporary_name] = nil
 		temporary_file.open_file:close()
-		local current_status = has_temporary_name and files.status(at(temporary_file.folder_handle, temporary_file.temporary_name))
-		if current_status and is_same_item(current_status, temporary_file.status) then files.remove_file_or_link(at(temporary_file.folder_handle, temporary_file.temporary_name)) end
+		local current_status = has_temporary_name and files.status(path_in_directory(temporary_file.folder_handle, temporary_file.temporary_name))
+		if current_status and is_same_item(current_status, temporary_file.status) then files.remove_file_or_link(path_in_directory(temporary_file.folder_handle, temporary_file.temporary_name)) end
 		temporary_file.folder_handle.close()
 	end
 	-- Values: ID.
@@ -481,8 +481,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	local function copy_metadata_of_replaced_file(temporary_file, replaced_status)
 		--: is(temporary_file, TemporaryFile); is(replaced_status, Status)
 		--: returns(TaskResult, Optional(String))
-		local temporary_path = at(temporary_file.folder_handle, temporary_file.temporary_name)
-		return run_with_file(at(temporary_file.folder_handle, temporary_file.target_name), replaced_status, function(item_handle)
+		local temporary_path = path_in_directory(temporary_file.folder_handle, temporary_file.temporary_name)
+		return run_with_file(path_in_directory(temporary_file.folder_handle, temporary_file.target_name), replaced_status, function(item_handle)
 			local ok, error_message = files.set_permissions(temporary_path, replaced_status.permission_bits)
 			if not ok then return nil, error_message end
 			local extended_attributes, list_error = files.list_extended_attributes(item_handle.path)
@@ -501,23 +501,23 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local function is_replaced_file(checked_name)
 			--: is(checked_name, String)
 			--: returns(Boolean)
-			local current_status = files.status(at(item_handle, checked_name))
+			local current_status = files.status(path_in_directory(item_handle, checked_name))
 			-- If it has gained another hard link, only this one would be replaced.
 			return current_status ~= nil and is_unchanged_since(current_status, replaced_status) and current_status.hard_link_count == replaced_status.hard_link_count
 		end
 		if not is_replaced_file(name) then return fail_as_changed(name) end
-		if is_read_only(at(item_handle, name)) then return fail_as_read_only(name) end
-		if not files.exchange_names(at(item_handle, temporary_name), at(item_handle, name)) then
+		if is_read_only(path_in_directory(item_handle, name)) then return fail_as_read_only(name) end
+		if not files.exchange_names(path_in_directory(item_handle, temporary_name), path_in_directory(item_handle, name)) then
 			if not is_replaced_file(name) then return fail_as_changed(name) end
-			local ok, error_message = files.rename_and_replace(at(item_handle, temporary_name), at(item_handle, name))
+			local ok, error_message = files.rename_and_replace(path_in_directory(item_handle, temporary_name), path_in_directory(item_handle, name))
 			if not ok then return nil, error_message end
 			return {}, nil
 		end
 		if is_replaced_file(temporary_name) then
-			files.remove_file_or_link(at(item_handle, temporary_name))
+			files.remove_file_or_link(path_in_directory(item_handle, temporary_name))
 			return {}, nil
 		end
-		if files.exchange_names(at(item_handle, temporary_name), at(item_handle, name)) then return fail_as_changed(name) end
+		if files.exchange_names(path_in_directory(item_handle, temporary_name), path_in_directory(item_handle, name)) then return fail_as_changed(name) end
 		-- The other file was removed at the same time.
 		return restore_name(item_handle, temporary_name, item_handle, name)
 	end
@@ -544,11 +544,11 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			if result then result, replacement_error = replace(temporary_file, expected_status) end
 			if not result then return fail(replacement_error) end
 		else
-			ok, error_message = files.set_permissions(at(item_handle, temporary_file.temporary_name), 420) -- 0644
+			ok, error_message = files.set_permissions(path_in_directory(item_handle, temporary_file.temporary_name), 420) -- 0644
 			if not ok then return fail(error_message) end
-			ok, error_message = files.rename_without_replacing(at(item_handle, temporary_file.temporary_name), at(item_handle, name))
+			ok, error_message = files.rename_without_replacing(path_in_directory(item_handle, temporary_file.temporary_name), path_in_directory(item_handle, name))
 			if not ok then
-				return fail(files.status(at(item_handle, name)) and name .. " already exists" or error_message)
+				return fail(files.status(path_in_directory(item_handle, name)) and name .. " already exists" or error_message)
 			end
 		end
 		local result, sync_error = sync_and_get_status(item_handle, name)
@@ -576,8 +576,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local expected_status = require_status(values[2])
 		return run_in_parent_folder(require_text(values[1]), function(item_handle, name)
 			-- Checked before renaming, so that a folder in use doesn't disappear for a moment.
-			local directory_entries = files.list_directory(at(item_handle, name))
-			if directory_entries and #directory_entries > 0 and is_unchanged_since(files.status(at(item_handle, name)), expected_status) then return nil, name .. " isn't empty" end
+			local directory_entries = files.list_directory(path_in_directory(item_handle, name))
+			if directory_entries and #directory_entries > 0 and is_unchanged_since(files.status(path_in_directory(item_handle, name)), expected_status) then return nil, name .. " isn't empty" end
 			return remove_if_unchanged(item_handle, name, expected_status, files.remove_empty_directory)
 		end)
 	end
@@ -585,8 +585,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.add_folder(values)
 		local name = require_text(values[3])
 		return run_in_folder(require_text(values[1]), values[2], function(item_handle)
-			local ok, error_message = files.create_directory(at(item_handle, name))
-			local current_status = files.status(at(item_handle, name))
+			local ok, error_message = files.create_directory(path_in_directory(item_handle, name))
+			local current_status = files.status(path_in_directory(item_handle, name))
 			if not ok and current_status then return fail_as_taken(name) end
 			if not ok or not current_status then return nil, error_message end
 			return { value_from_status(current_status) }, nil
@@ -596,9 +596,9 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.add_link(values)
 		local name, link_target = require_text(values[3]), require_text(values[4])
 		return run_in_folder(require_text(values[1]), values[2], function(item_handle)
-			local ok, error_message = files.create_link(link_target, at(item_handle, name))
+			local ok, error_message = files.create_link(link_target, path_in_directory(item_handle, name))
 			if ok then return sync_and_get_status(item_handle, name) end
-			if files.status(at(item_handle, name)) then return fail_as_taken(name) end
+			if files.status(path_in_directory(item_handle, name)) then return fail_as_taken(name) end
 			return nil, error_message
 		end)
 	end
@@ -615,9 +615,9 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.add_hard_link(values)
 		local expected_status, name = require_status(values[2]), require_text(values[5])
 		return run_in_both_folders(values, function(source_folder_handle, source_name, destination_folder_handle)
-			if not is_unchanged_since(files.status(at(source_folder_handle, source_name)), expected_status) then return fail_as_changed(source_name) end
-			local ok, error_message = files.create_hard_link(at(source_folder_handle, source_name), at(destination_folder_handle, name))
-			local current_status = files.status(at(destination_folder_handle, name))
+			if not is_unchanged_since(files.status(path_in_directory(source_folder_handle, source_name)), expected_status) then return fail_as_changed(source_name) end
+			local ok, error_message = files.create_hard_link(path_in_directory(source_folder_handle, source_name), path_in_directory(destination_folder_handle, name))
+			local current_status = files.status(path_in_directory(destination_folder_handle, name))
 			if not ok and current_status then return fail_as_taken(name) end
 			if not ok or not current_status then return nil, error_message end
 			if is_unchanged_since(current_status, expected_status) then return sync_and_get_status(destination_folder_handle, name) end
@@ -630,14 +630,14 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.rename_item(values)
 		local expected_status, name = require_status(values[2]), require_text(values[5])
 		return run_in_both_folders(values, function(source_folder_handle, source_name, destination_folder_handle)
-			if not is_unchanged_since(files.status(at(source_folder_handle, source_name)), expected_status) then return fail_as_changed(source_name) end
-			local ok, error_message = files.rename_without_replacing(at(source_folder_handle, source_name), at(destination_folder_handle, name))
+			if not is_unchanged_since(files.status(path_in_directory(source_folder_handle, source_name)), expected_status) then return fail_as_changed(source_name) end
+			local ok, error_message = files.rename_without_replacing(path_in_directory(source_folder_handle, source_name), path_in_directory(destination_folder_handle, name))
 			if not ok then
-				local other_file_status = files.status(at(destination_folder_handle, name))
+				local other_file_status = files.status(path_in_directory(destination_folder_handle, name))
 				if other_file_status and not is_same_item(other_file_status, expected_status) then return fail_as_taken(name) end
 				return nil, error_message
 			end
-			if not is_unchanged_since(files.status(at(destination_folder_handle, name)), expected_status) then return restore_name(destination_folder_handle, name, source_folder_handle, source_name) end
+			if not is_unchanged_since(files.status(path_in_directory(destination_folder_handle, name)), expected_status) then return restore_name(destination_folder_handle, name, source_folder_handle, source_name) end
 			files.sync_directory(source_folder_handle.path)
 			return sync_and_get_status(destination_folder_handle, name)
 		end)
@@ -654,7 +654,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 				--: is(name, String); is(expected_status_text, String); is(requested_name, String)
 				--: returns(Optional(Boolean), Optional(String))
 				local expected_status = expected_status_text ~= "" and expected_status_text ~= "file" and status_from_text(expected_status_text) or nil
-				local current_status = files.status(at(source_folder_handle, name))
+				local current_status = files.status(path_in_directory(source_folder_handle, name))
 				if not current_status then return nil, name .. " no longer exists" end
 				if expected_status_text == "file" and current_status.file_type ~= "file" or expected_status and not is_unchanged_since(current_status, expected_status) then return nil, name .. " has changed since it was loaded" end
 				local name_without_extension, extension = name:match("^(.+)(%.[^.]+)$")
@@ -662,18 +662,18 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 				if current_status.file_type ~= "dir" and name_without_extension and extension then name_before_number, name_after_number = name_without_extension, extension end
 				local new_name, number_suffix = requested_name ~= "" and requested_name or name, 1
 				while true do
-					local file_status = files.status(at(destination_folder_handle, new_name))
+					local file_status = files.status(path_in_directory(destination_folder_handle, new_name))
 					if not file_status then
-						local ok, error_message = files.rename_without_replacing(at(source_folder_handle, name), at(destination_folder_handle, new_name))
+						local ok, error_message = files.rename_without_replacing(path_in_directory(source_folder_handle, name), path_in_directory(destination_folder_handle, new_name))
 						if ok then break end
-						file_status = files.status(at(destination_folder_handle, new_name))
+						file_status = files.status(path_in_directory(destination_folder_handle, new_name))
 						if not file_status or is_same_item(file_status, current_status) then return nil, error_message end
 					end
 					if requested_name ~= "" then return nil, new_name .. " already exists" end
 					number_suffix = number_suffix + 1
 					new_name = name_before_number .. " " .. number_suffix .. name_after_number
 				end
-				local new_status = files.status(at(destination_folder_handle, new_name))
+				local new_status = files.status(path_in_directory(destination_folder_handle, new_name))
 				if new_status and is_unchanged_since(new_status, current_status) then
 					moved_values[#moved_values + 1], moved_values[#moved_values + 2] = new_name, text_from_status(new_status, "")
 					return true, nil
@@ -884,7 +884,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			return nil
 		end
 		local temporary_name = name .. ".part"
-		if files.status(at(destination_folder_handle, temporary_name)) then temporary_name = name .. "." .. hash.hex_from_bytes(get_random_bytes(4)) .. ".part" end
+		if files.status(path_in_directory(destination_folder_handle, temporary_name)) then temporary_name = name .. "." .. hash.hex_from_bytes(get_random_bytes(4)) .. ".part" end
 		-- Returns whether nothing was changed, added or removed since it was copied, or else false and the display path of the change.
 		local function is_unchanged()
 			--: returns(Boolean, String)
@@ -917,7 +917,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			if item_handle then item_handle.close() end
 			files.sync_directory(source_folder_handle.path)
 		end
-		local source_path, temporary_path, error_message = at(source_folder_handle, source_name), at(destination_folder_handle, temporary_name), nil --: is(error_message, Optional(String))
+		local source_path, temporary_path, error_message = path_in_directory(source_folder_handle, source_name), path_in_directory(destination_folder_handle, temporary_name), nil --: is(error_message, Optional(String))
 		-- Removes only what this copy created.
 		function running_copy.remove_created_items()
 			for _, created_item in ipairs(running_copy.created_items) do if created_item.is_folder then files.set_permissions(created_item.path, 448) end end
@@ -936,8 +936,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			error_message = running_copy.missing_item_error or not is_source_unchanged and changed_path .. " was changed while it was copied" or nil
 		end
 		if not error_message then
-			local ok, rename_error = files.rename_without_replacing(temporary_path, at(destination_folder_handle, name))
-			if not ok then error_message = files.status(at(destination_folder_handle, name)) and name .. " already exists" or rename_error or "" end
+			local ok, rename_error = files.rename_without_replacing(temporary_path, path_in_directory(destination_folder_handle, name))
+			if not ok then error_message = files.status(path_in_directory(destination_folder_handle, name)) and name .. " already exists" or rename_error or "" end
 		end
 		if not error_message then
 			local values, sync_error = sync_and_get_status(destination_folder_handle, name)
@@ -969,11 +969,11 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			destination_folder_handle.close()
 		end
 		local source_name = get_item_name(path)
-		if not is_unchanged_since(files.status(at(source_folder_handle, source_name)), expected_status) then
+		if not is_unchanged_since(files.status(path_in_directory(source_folder_handle, source_name)), expected_status) then
 			close_folders()
 			return fail_as_changed(source_name)
 		end
-		if files.status(at(destination_folder_handle, name)) then
+		if files.status(path_in_directory(destination_folder_handle, name)) then
 			close_folders()
 			return fail_as_taken(name)
 		end

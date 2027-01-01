@@ -21,6 +21,7 @@ local MAX_LOCK_ATTEMPTS = 20
 -- app_name: nil for an app without folders of its own.
 return function(c, memory, files, getenv, app_name)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(files, linux_files.M); is(getenv, Function({ String }, { Optional(String) })); is(app_name, Optional(String))
+	--: returns(app_folders.AppFolders)
 	local function get_variable(variable)
 		--: is(variable, String)
 		--: returns(Optional(String))

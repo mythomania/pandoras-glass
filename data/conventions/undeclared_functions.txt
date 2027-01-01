@@ -113,7 +113,6 @@ lua/lens/lens.lua: Lens.covers
 lua/lens/window_lens.lua: return
 lua/library_process/libraries.lua: M.no_permissions Library.on_ready Library.state Library.start_again Library.close
 lua/library_process/loaders.lua: return
-lua/linux/app_folders.lua: return
 lua/linux/files.lua: return
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox

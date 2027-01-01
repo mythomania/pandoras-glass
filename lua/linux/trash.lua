@@ -89,9 +89,9 @@ local function create_trash(options)
 		--: returns(String)
 		if top_path ~= "" and item_path:sub(1, #top_path + 1) == top_path .. "/" then item_path = item_path:sub(#top_path + 2) end
 		local day, hour, minute, second = days.date_and_time_from_clock(time_zones.clock_from_unix_seconds(options.time_zone, trashed_at_unix_seconds or options.now_unix_seconds()))
-		return "[Trash Info]\nPath=" .. item_path:gsub("[^%w%-%._~/]", function(one)
-			--: is(one, String)
-			return ("%%%02X"):format(one:byte() or 0)
+		return "[Trash Info]\nPath=" .. item_path:gsub("[^%w%-%._~/]", function(character)
+			--: is(character, String)
+			return ("%%%02X"):format(character:byte() or 0)
 		end) .. ("\nDeletionDate=%04d-%02d-%02dT%02d:%02d:%02d\n"):format(day.year, day.month, day.day, hour, minute, second)
 	end
 

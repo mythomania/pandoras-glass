@@ -80,7 +80,7 @@ function M.write_in_chunks(open_writer, content, max_chunk_bytes, callback)
 		--: is(writer_result, results.Result(results.ContentWriter(T)))
 		if writer_result.discriminator ~= "done" then return callback(writer_result) end
 		local writer, position = writer_result.value, 0
-		local function go_on()
+		local function write_next_chunk()
 			--: returns()
 			if operation_sequence.is_canceled() then
 				writer.cancel(function() callback({ discriminator = "stopped" }) end)
@@ -91,10 +91,10 @@ function M.write_in_chunks(open_writer, content, max_chunk_bytes, callback)
 				if result.discriminator ~= "done" then return writer.cancel(function() callback(result) end) end
 				position = math.min(position + max_chunk_bytes, #content)
 				operation_sequence.report_progress({ completed_count = position, total_count = #content, unit = "bytes" })
-				go_on()
+				write_next_chunk()
 			end))
 		end
-		go_on()
+		write_next_chunk()
 	end))
 	return operation_sequence.operation
 end
@@ -108,7 +108,7 @@ function M.read_in_chunks(file, max_chunk_bytes, process_chunk, callback)
 	--: is(callback, results.ResultCallback(NoValue))
 	--: returns(Operation)
 	local operation_sequence, byte_count, expected_byte_count = results.create_operation_sequence_with_progress(), 0, file.size_bytes
-	local function go_on()
+	local function read_next_chunk()
 		--: returns()
 		if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
 		operation_sequence.set_current_operation(file.read_part({ from_byte = byte_count, byte_count = max_chunk_bytes }, function(part_result)
@@ -123,11 +123,11 @@ function M.read_in_chunks(file, max_chunk_bytes, process_chunk, callback)
 				byte_count = byte_count + #chunk
 				operation_sequence.report_progress({ completed_count = byte_count, total_count = expected_byte_count, unit = "bytes" })
 				if expected_byte_count and byte_count >= expected_byte_count then return callback(results.success_without_value) end
-				go_on()
+				read_next_chunk()
 			end))
 		end))
 	end
-	go_on()
+	read_next_chunk()
 	return operation_sequence.operation
 end
 
@@ -138,7 +138,7 @@ function M.read_whole_file(file, callback)
 	--: returns(Operation)
 	local operation_sequence, chunks, byte_count = results.create_operation_sequence_with_progress(), {}, 0
 	--: is(chunks, List(String))
-	local function go_on()
+	local function read_next_chunk()
 		--: returns()
 		operation_sequence.set_current_operation(file.read_part({ from_byte = byte_count, byte_count = M.COPY_CHUNK_BYTES }, function(part_result)
 			if part_result.discriminator ~= "done" then return callback(part_result) end
@@ -150,10 +150,10 @@ function M.read_whole_file(file, callback)
 			operation_sequence.report_progress({ completed_count = byte_count, total_count = file.size_bytes, unit = "bytes" })
 			if #chunk < M.COPY_CHUNK_BYTES then return callback(results.success(table.concat(chunks))) end
 			if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
-			go_on()
+			read_next_chunk()
 		end))
 	end
-	go_on()
+	read_next_chunk()
 	return operation_sequence.operation
 end
 
@@ -163,7 +163,7 @@ function M.find_file_size(file, callback)
 	--: is(callback, results.ResultCallback(Number))
 	--: returns(Operation)
 	local operation_sequence, byte_count, known_byte_count = results.create_operation_sequence(), 0, file.size_bytes
-	local function go_on()
+	local function read_next_chunk()
 		--: returns()
 		operation_sequence.set_current_operation(file.read_part({ from_byte = byte_count, byte_count = known_byte_count and 1 or M.COPY_CHUNK_BYTES }, function(part_result)
 			if part_result.discriminator ~= "done" then return callback(part_result) end
@@ -171,10 +171,10 @@ function M.find_file_size(file, callback)
 			byte_count = byte_count + #part_result.value
 			if #part_result.value < M.COPY_CHUNK_BYTES then return callback(results.success(byte_count)) end
 			if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
-			go_on()
+			read_next_chunk()
 		end))
 	end
-	go_on()
+	read_next_chunk()
 	return operation_sequence.operation
 end
 

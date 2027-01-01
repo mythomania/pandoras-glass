@@ -41,7 +41,7 @@ local TRIAL_CONTENT = ("\0"):rep(4096)
 local function hex_from_bytes(bytes)
 	--: is(bytes, String)
 	--: returns(String)
-	return (bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+	return (bytes:gsub(".", function(byte) return ("%02x"):format(byte:byte() or 0) end))
 end
 
 -- Returns the path itself or its closest parent that exists. Whatever is created in it has the same properties.
@@ -132,7 +132,7 @@ function M.create_app_folder_chooser(files, random, view, find_memory_folder)
 		end
 		local app_folder = M.app_folder_from_path(files, path)
 		app_folder.list_other_existing_paths, app_folder.list_possible_paths = function() return list_other_existing_paths(path) end, list_possible_paths
-		app_folder.use_fallback_folder = function(own, error_message) return create_fallback_app_folder(own, error_message) end
+		app_folder.use_fallback_folder = function(fallback_path, error_message) return create_fallback_app_folder(fallback_path, error_message) end
 		app_folder.find_unmerged_fallback_folder = function()
 			for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_operations.is_initialized(existing_path) then return existing_path end end
 			return nil

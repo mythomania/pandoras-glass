@@ -289,13 +289,13 @@ function M.disk_usage_entry_from_row(row)
 	--: is(row, item_list.Row)
 	--: returns(DiskUsageEntry)
 	local entry = { key = row.key, is_folder = false, contained_bytes = 0, contained_file_count = 0, unreadable_folder_count = 0, omitted_item_count = 0, omitted_bytes = 0 } --: is(entry, DiskUsageEntry)
-	for _, one in ipairs(row.properties) do
-		if one.discriminator == "text" then
-			if one.name == "kind" and one.text == "folder" then entry.is_folder = true end
-		elseif one.discriminator == "number" then
-			local number = one.number
-			if one.name == PROPERTY_NAMES.contained_bytes then entry.contained_bytes = number elseif one.name == PROPERTY_NAMES.contained_file_count then entry.contained_file_count = number elseif one.name == PROPERTY_NAMES.unreadable_folder_count then entry.unreadable_folder_count = number
-			elseif one.name == PROPERTY_NAMES.omitted_item_count then entry.omitted_item_count = number elseif one.name == PROPERTY_NAMES.omitted_bytes then entry.omitted_bytes = number end
+	for _, row_property in ipairs(row.properties) do
+		if row_property.discriminator == "text" then
+			if row_property.name == "kind" and row_property.text == "folder" then entry.is_folder = true end
+		elseif row_property.discriminator == "number" then
+			local number = row_property.number
+			if row_property.name == PROPERTY_NAMES.contained_bytes then entry.contained_bytes = number elseif row_property.name == PROPERTY_NAMES.contained_file_count then entry.contained_file_count = number elseif row_property.name == PROPERTY_NAMES.unreadable_folder_count then entry.unreadable_folder_count = number
+			elseif row_property.name == PROPERTY_NAMES.omitted_item_count then entry.omitted_item_count = number elseif row_property.name == PROPERTY_NAMES.omitted_bytes then entry.omitted_bytes = number end
 		else end
 	end
 	return entry

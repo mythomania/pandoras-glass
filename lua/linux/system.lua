@@ -425,7 +425,7 @@ function M.create_computer(options)
 
 	local data_folder_path = find_app_folder_path("data")
 	local media = ffmpeg_media.create_media({ files = files, memory = memory, root = options.root, event_loop = { schedule = socket_event_loop.schedule, wait = socket_event_loop.wait_for_events }, start_process = start_sandboxed_process, now_ms = process_functions.now_ms },
-		options.architecture, data_folder_path and data_folder_path .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, more) return fonts.create_font_list(faces, more) end }, process_functions.now_unix_seconds)
+		options.architecture, data_folder_path and data_folder_path .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, list_options) return fonts.create_font_list(faces, list_options) end }, process_functions.now_unix_seconds)
 
 	local model_support = require("linux.model_support").create_model_support({ gpu_process_options = { c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
 		log = log, files = file_functions, getenv = options.getenv, on_unusable = function(error_message) log("graphics card for models: " .. error_message) end, get_shader_cache_path = function() return nil end },
