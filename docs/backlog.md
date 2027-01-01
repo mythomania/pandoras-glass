@@ -80,11 +80,11 @@ From December 30. Quotes are the user's, the rest is the assistant's.
      "closed sets ever being right should be rare": code asks the value, such as an alignment for the position of the text, instead of listing the cases. Then a subtype that an extension adds needs no change in our code.
      A lint of ours, not the type checker, refuses code that lists the cases of a type, unless the type is in "a comprehensive list" for our code. The assistant's: the list is the only place where a type is said to be closed, with the reason why it can never grow.
      So `OneOf` isn't replaced one to one. A tool can find the places that list cases; what they ask instead is thought through for each type.
-   - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
+   - **One refactoring tool:** "Working with code" below. It comes first now, before 2.
    - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
    - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
    - **Linear types,** after `Mutable`: used at most once, for a table that is filled and then put somewhere, which can also become immutable that way; and exactly once, for what has to be closed. See "What can't change, and who owns a value".
-   - **Checking names** isn't designed yet.
+   - **Checking names:** "The vocabulary is enforced" in "Working with code".
 6. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
    - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
    - Properties are statically typed, the same for every kind of thing, and a value can be a thing. Metadata on our own code is no different.
@@ -94,6 +94,47 @@ From December 30. Quotes are the user's, the rest is the assistant's.
 
 **Vector instructions** don't depend on any of these and can be done at the same time as anything after the cleanup: "wouldn't be super low priority". See "Vectors" below.
 
+
+## Working with code
+
+From December 28 to January 2. Quotes are the user's, the rest is the assistant's. It comes before the rebuild on interfaces and abilities goes on, as a
+rebuild made by hand pays for every place instead of every decision: "why the hell are refactors expensive".
+
+It is a part of the app, for any project and language, and the same in the editor, on the command line and for an agent: "pdog is meant to be everything", "why do
+you always assume external". Lua comes first, as the checker knows its types. What `normalize` does belongs here; it is "prior art".
+
+**What somebody does,** "this is a fucking ux design task":
+
+- **Look around.** A project shows the few parts that it's made of, what each is for and how they are connected, and each part shows the same of itself. Nobody has to know a name
+  first. An agent gets the top of it without asking.
+- **Find,** by what it should do, by name, by type ("Searching functions by type") or by pointing at it on the screen. Aliases are part of the first version ("aliases when..."). "Nothing found" says what was looked for.
+- **See one piece** with what it's for, what it uses and who uses it, without the file around it. Of 500 uses it shows how many and a few.
+- **Make something new,** starting with what goes in and what comes out, not with a file. Similar things that exist are shown. It runs from the start with what it's handed, and can stay a sketch.
+- **Change** it where it's shown. What no longer fits because of the change is shown by itself, apart from what was broken before.
+- **Change every place at once,** below.
+- **Remove** it: what still needs it, and what nobody needs afterward.
+- Rare questions need one general way to ask that can be combined, not a command for each: what something can get at through everything below it, who implements an interface, who changes a field
+  and who reads it, what is there twice. An answer says where it can be incomplete, such as with fields read from raw JSON.
+
+**Changing every place at once.** "One refactoring tool" that finds places by what they mean: "ideally eventually this would be THE control surface for semantic refactors".
+
+- A change is data: a pattern with holes, a condition, and what to write instead. Nothing about a single change is built into the program: "hard coding is forbidden".
+- Built: patterns, conditions and the text to write (`lua/annotated_lua/form/`), and the comparison of the bytecode before and after (`form/same.lua`). Only messages use it, and no rule is in force.
+- Missing: conditions about types and uses; a pattern for statements inside any block; writing the files; renaming, moving and `Mutable` on the same base instead of a program each.
+- First it shows what it would change, and lists what it can't decide. Then the checker runs over the result. All files are saved in one step, or none.
+- It's kept with what was asked for, such as "rename `Told` to `Callback`", so that it can be undone, tried differently and compared.
+- It gets stuck in files without types, so those get types along with it ("Older steps, from December 29", 3).
+
+**The vocabulary is enforced:** "dies. needs to be enforced".
+
+- A word is defined before a name uses it: "dont names have to be defined first". One entry for each word, with its meaning and its aliases. Search, the name check and the page for people are made from the same entries.
+- A name with an undefined word is an error, and so is one with an alias: if "delete" is an alias of "remove", `delete_file` is refused.
+- It holds for each piece once that is rebuilt, without a list of exceptions. Names from C, protocols and formats are known by where they are declared.
+- What the terms in docs/vocabulary.md replaced aren't all aliases; each is looked at once.
+
+**So that it's used:** the text that an agent of this project reads before each step says that the commands exist ("they have to FUCKING KNOW ABOUT THE TOOL"). It lies outside of the repository.
+
+**To keep in mind:** 73 of 133 test files ran again after one changed file on January 2, in 73 seconds, as many start the whole app and so depend on all of its code.
 
 ## Older steps, from December 29
 
