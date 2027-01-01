@@ -201,14 +201,11 @@ might as well think carefully about it".
   - What it is: "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". What people can't do today: "how do you convert an image", "how do you make a quick
     note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do i browse my folder history", "how do i undo/manage deleted files and other
     actions without losing track of all of them in trash", "how do i undo a saved edited image".
-  - **The website** is a "full product website", in a repository of its own, as this one is what people clone or download as a ZIP. Its hand-written docs and the changelog are there too, not here. The reference comes from
-    the doc comments. Its pages are made with `ui.page`: formatted text first (branch `formatted-text`), then whole sites: navigation, checked links, page descriptions, a sitemap and a feed.
   - **History that belongs to things:** "History" lists the steps of open windows, and undoing an older step undoes the later ones of that window too. What it would take is in [history.md](history.md).
   - **A group of windows** that can be hidden and shown. So far it's all windows or none.
   - **Every major image format in a fresh download:** PNG and JPEG are written without anything else. WebP, AVIF and GIF need a library that each person has to build ([converting.md](converting.md), section 9).
   - **The first screen** is a search field with a list of actions. Nothing on it shows that the parts can be taken and put together differently.
   - **Starting on Linux after a ZIP was unpacked without the executable bits:** `sh bin/pdog` fails, as the copy that it runs from has none either. It could set them on the copy.
-  - **A README:** what this is, how to start it, and that Windows warns about a program that isn't signed.
   - **A list in a window hangs the program** if its first item has a height of 0, for example because it couldn't be built (`lines` in `lua/ui/layout_functions.lua`). Reported by an agent on December 31, not looked into yet.
 - **Ideas from December 30,** none of them designed. Quotes are the user's, the rest is the assistant's:
   - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
@@ -434,8 +431,15 @@ might as well think carefully about it".
   - What it can't do yet is "poisoning": "for linux and windows", "needs wayland for now". Shortcuts and the path of the settings file are "worrying", and `git clone` is
     "too difficult". The license is a "nothingburger". The screenshot of a made-up garden project got an "ew?".
   - "readme is ux design". The assistant's, not answered: two buttons, "Try it" and "Download" (both below), and what is for programmers at the very end.
-- **A website,** "which we do want". The assistant's: it could be "Try it".
+- **A website,** "which we do want": a "full product website", "our static site for the public". It "doesnt need to be up" yet. What isn't quoted is the assistant's.
+  - It's in a repository of its own, as this one is what people clone or download as a ZIP. Its hand-written docs and the changelog are there too, not here. The reference comes "(mostly)" from the doc comments.
+  - "we should ideally get the architecture right. afterwards, the content is easy". Turning a guide into a page is the same problem as turning a PNG into a WebP (the user: "yes"), and a page is put together from
+    small functions: "a monolithic function is objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general".
+  - Built on the branch `formatted-text`, not merged: documents become pages and HTML through one function for each kind of block and mark, which can be handed in. Still to do there: the same for `lua/ui`.
+  - Missing after that: links to things instead of addresses, navigation made from a list, page descriptions, a folder written from paths and contents, doc comments joined to what they describe (also for the help pages and for searching functions by type).
+  - Not decided: what the home page says. The assistant's: the site could be "Try it".
 - **A download** that somebody who isn't a programmer can start. There is none: `lua/windows/packaged/package.lua` makes a zip for Windows that isn't published, and Linux has nothing.
+  Tried on December 31 with a ZIP of the repository: it starts on Windows 11, after a warning about an unknown publisher, as the program isn't signed. On Linux its files start too, as long as they keep their executable bits.
 - **X11 and Arcan** as implementations of the window interfaces, beside Wayland and Windows. On X11 the app doesn't start today: "no Wayland compositor". docs/screens.md has an
   estimate of 2,500 to 4,000 lines for X11, which nobody has tried; for Arcan nothing was looked into except its readme. Asked and not answered: whether X11 and the download come
   before screenshots and the pencil.
