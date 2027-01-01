@@ -493,6 +493,18 @@ function T.a_tag_pins_a_window_before_it_is_shown()
 	assert(tagged_at < committed_at, "the tag is there at the first commit")
 end
 
+function T.a_window_without_its_screen_opens_no_popup()
+	local comp, win = open_pinned_by_tag()
+	draw(win)
+	for _, global in ipairs(comp.globals) do if global.interface == "wl_output" then comp:remove_global(global.name) end end
+	win:poll(0)
+	eq(win.is_waiting_for_screen, true)
+	local popup, why = win:open_popup({ anchor_rect = { x = 1, y = 1, width = 5, height = 5 }, device_width = 20, device_height = 20, anchor = "bottom",
+		gravity = "bottom" })
+	eq(popup, nil) assert(why)
+	eq(comp:find("xdg_surface", 2), nil, "no get_popup for a parent that is gone")
+end
+
 function T.the_connection_ending_closes_the_window()
 	local comp = compositor.new()
 	local win = comp:open()

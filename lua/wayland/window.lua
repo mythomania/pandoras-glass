@@ -663,6 +663,8 @@ function Window:replace_surface(width, height)
 	local surface = create_surface(self.surface_context, width, height, self.scale, self.options.is_undecorated_and_transparent or false)
 	surface.frame_renderer:enable_deferred_rendering()
 	self.surface = surface
+	-- The old parent is gone, and there is no new one while the window waits for its screen.
+	self.popups:set_parent_surface(surface, nil, nil)
 	self:watch_surface()
 	self.device_width, self.device_height = surface.device_width, surface.device_height
 end
