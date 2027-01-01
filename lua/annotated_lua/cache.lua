@@ -210,7 +210,7 @@ return function(version, sha256, buffer, files, place)
 	function store.put(key, value)
 		local bytes = buffer.encode(value)
 		has_written = true
-		files.replace_file(new .. key, sha256(bytes) .. bytes, true)
+		files.replace_file_without_sync(new .. key, sha256(bytes) .. bytes)
 	end
 
 	function store.finish()

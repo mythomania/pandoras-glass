@@ -212,7 +212,7 @@ return function(outside, start)
 				return false
 			end, leave_result = function(ticket, result)
 				-- Whoever waits for it reads it now, so it needn't be on the disk.
-				local ok, why = sys.files.replace_file(asks.result_path(state .. "/asked", ticket), result, true)
+				local ok, why = sys.files.replace_file_without_sync(asks.result_path(state .. "/asked", ticket), result)
 				if not ok then log("Can't leave the result of an action: " .. tostring(why)) end
 			end })
 	end
@@ -390,7 +390,7 @@ return function(outside, start)
 		settings.flush()
 		if not sys.files.find_file_type(settings_path) then
 			local ok, why = sys.files.create_private_directories(settings_at)
-			if ok then ok, why = sys.replace_file(settings_path, "", true) end
+			if ok then ok, why = sys.replace_file_without_sync(settings_path, "") end
 			if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
 			settings.again()
 		end
@@ -723,7 +723,7 @@ return function(outside, start)
 		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
 		capture_screen = require("pdog.startup.capture")(sys), blank_picture = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).blank_picture,
 		write_file = function(path, bytes)
-			local ok, why = sys.files.replace_file(path, bytes, false)
+			local ok, why = sys.files.replace_file(path, bytes)
 			return not ok and (why or "it can't be written") or nil
 		end,
 		-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.

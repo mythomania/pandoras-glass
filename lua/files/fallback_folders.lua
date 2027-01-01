@@ -133,7 +133,7 @@ function M.new(files, view)
 		local fields = {} --: is(fields, Map(String, json.Json))
 		for name, one in pairs(marks) do fields[name] = { discriminator = "list", items = { one.folder_mark or "", one.stand_in_mark or "", one.coming_mark or "" } } end
 		-- A name can be any bytes. It isn't to be there half, but it needs no waiting for a disk.
-		return files.replace_file(stand_in .. "/" .. NOTE, json.serialize_surrogateescape({ discriminator = "object", fields = fields }), true) == true
+		return files.replace_file_without_sync(stand_in .. "/" .. NOTE, json.serialize_surrogateescape({ discriminator = "object", fields = fields })) == true
 	end
 	local function read_marks(stand_in)
 		--: is(stand_in, String)

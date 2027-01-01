@@ -69,7 +69,7 @@ return function(native_root, modules)
 	-- Files ------------------------------------------------------------------------------------------
 
 	function script_host.read_file(file_path) return require_value(files.read_file(file_path)) end
-	function script_host.replace_file(file_path, text) require_value(files.replace_file(file_path, text, true)) end
+	function script_host.replace_file(file_path, text) require_value(files.replace_file_without_sync(file_path, text)) end
 	function script_host.append_to_file(file_path, text)
 		local file = assert(io.open(script_host.native_path_from_path(file_path), "ab"))
 		assert(file:write(text))

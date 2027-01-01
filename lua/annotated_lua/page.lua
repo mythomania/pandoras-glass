@@ -99,7 +99,7 @@ if to then
 	local function keep(notes)
 		notes.of, notes.to = OF, tree.signature(to)
 		local text = tree.kept(notes)
-		if text ~= earlier then must(files.replace_file(kept_in, text, true)) end
+		if text ~= earlier then must(files.replace_file_without_sync(kept_in, text)) end
 	end
 	local is_whole = before.of == OF and before.to == tree.signature(to)
 	local list
@@ -137,7 +137,7 @@ if to then
 		local asked = {}
 		local program = joined(texts, ONE, nil, asked)
 		if program then
-			must(files.replace_file(to, program[ONE], true))
+			must(files.replace_file_without_sync(to, program[ONE]))
 			notes.join, notes.asked, is_made = key_of(asked), table.concat(asked, "\n"), true
 		end
 	end
@@ -156,7 +156,7 @@ end
 local tree = new_sources(files, outside.sha256, 0, nil)
 local all = made(tree, listed(tree), arguments)
 if not all then return false end
-local function write(path, text) must(files.replace_file(first .. "/" .. path, text, true)) end
+local function write(path, text) must(files.replace_file_without_sync(first .. "/" .. path, text)) end
 local handed = all["../handed.lua"]
 all["../handed.lua"] = nil
 for path, text in pairs(all) do write(path, text) end
@@ -168,8 +168,8 @@ if handed then
 	table.sort(names)
 	for _, name in ipairs(names) do parts[#parts + 1] = must(files.read_file(first .. "/" .. name)) end
 	local stamp = hex(outside.sha256(table.concat(parts))):sub(1, 32)
-	must(files.replace_file(beside .. "handed.lua", handed, true))
-	must(files.replace_file(beside .. "stamp", stamp .. "\n", true))
+	must(files.replace_file_without_sync(beside .. "handed.lua", handed))
+	must(files.replace_file_without_sync(beside .. "stamp", stamp .. "\n"))
 	all["stamp.js"] = ('export default "%s";\n'):format(stamp)
 	write("stamp.js", all["stamp.js"])
 end

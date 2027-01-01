@@ -30,7 +30,7 @@ function M.begun(files, stand_in)
 	--: is(files, on_disk.FileSystem); is(stand_in, String)
 	--: returns()
 	local before = stand_in .. "/" .. BEFORE
-	if not files.find_file_type(before) then files.replace_file(before, files.read_file(stand_in .. "/" .. SESSION) or "", true) end
+	if not files.find_file_type(before) then files.replace_file_without_sync(before, files.read_file(stand_in .. "/" .. SESSION) or "") end
 end
 
 function M.list_moved_folders(taking, own)
@@ -89,7 +89,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		local marks, said = {}, {} --: is(marks, Map(String, Json)); is(said, List(Json))
 		for path, mark in pairs(added) do marks[path] = mark end
 		for i, one in ipairs(tells) do said[i] = one end
-		local ok, why = files.replace_file(stand_in .. "/" .. ADDED, json.serialize_surrogateescape({ discriminator = "object", fields = { added = { discriminator = "object", fields = marks }, tells = { discriminator = "list", items = said }, planned = planned } }), true)
+		local ok, why = files.replace_file_without_sync(stand_in .. "/" .. ADDED, json.serialize_surrogateescape({ discriminator = "object", fields = { added = { discriminator = "object", fields = marks }, tells = { discriminator = "list", items = said }, planned = planned } }))
 		if not ok then error(why or "it can't be written", 0) end
 	end
 	local function adding(path)

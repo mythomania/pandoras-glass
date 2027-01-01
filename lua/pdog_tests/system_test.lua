@@ -245,6 +245,7 @@ function T.files()
 	eq(files.find_file_type(p), "file") eq(files.find_file_type(dir), "dir") eq(files.is_link(p), false)
 	local f = assert(files.open_file_for_reading(p))
 	assert(f:seek(119997))
+	eq(f:size(), 120000)
 	eq(f:read(100), "ond") eq(f:read(100), "")
 	f:close()
 	eq(select(2, f:read(1)), "cannot read " .. p .. ": it is closed")
@@ -290,6 +291,9 @@ function T.a_file_is_stored_before_it_has_its_name()
 	local stored = require("linux.files")(watched, support.memory)
 	assert(stored.replace_file(dir .. "/a", "first"))
 	eq(table.concat(done, ", "), "make " .. dir .. ", sync /tmp, write, sync new, rename, sync " .. dir)
+	done = {}
+	assert(stored.replace_file_without_sync(dir .. "/a", "first"))
+	eq(table.concat(done, ", "), "write, rename")
 	-- A disk that couldn't store the new contents leaves the old ones.
 	fails = "new"
 	eq(stored.replace_file(dir .. "/a", "second"), nil)

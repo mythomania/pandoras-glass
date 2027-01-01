@@ -95,7 +95,7 @@ return function(o)
 				local input = o.read_input()
 				if input and input ~= "" then
 					has_input = true
-					ok, trouble = on_disk.replace_file(input_path, input, true)
+					ok, trouble = on_disk.replace_file_without_sync(input_path, input)
 				end
 			end
 		end

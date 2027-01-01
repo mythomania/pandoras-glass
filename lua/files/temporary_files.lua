@@ -63,7 +63,7 @@ function M.new(o)
 			last = place
 			empty(place)
 			local file = path.join(at(place), M.sanitize_file_name(name))
-			local ok, why = files.replace_file(file, bytes, true)
+			local ok, why = files.replace_file_without_sync(file, bytes)
 			if not ok then return nil, why end
 			return file
 		end, tidy = function()

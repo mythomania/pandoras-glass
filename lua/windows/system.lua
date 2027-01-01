@@ -248,6 +248,7 @@ return function(opts)
 		find_window_role_error = problem_with_window,
 		get_desktop_window_service = standing_of,
 		replace_file = disk.replace_file,
+		replace_file_without_sync = disk.replace_file_without_sync,
 		open_object_store = open_store,
 		open_index = index.open,
 		get_storage_properties = place_of,

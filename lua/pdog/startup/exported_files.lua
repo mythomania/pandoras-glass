@@ -37,7 +37,7 @@ return function(o)
 		local place = given and made(given .. "/" .. hash.hex_from_bytes(hash.sha256(content)):sub(1, 24))
 		local path = place and place .. "/" .. name:gsub("/", " ")
 		local there = path and sys.files.status(path)
-		if not path or not (there and there.size == #content or sys.replace_file(path, content, true)) then return nil end
+		if not path or not (there and there.size == #content or sys.replace_file_without_sync(path, content)) then return nil end
 		return path
 	end
 	return { file_with = file_with, address_with = function(name, content)

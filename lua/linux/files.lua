@@ -81,13 +81,16 @@ return function(c, memory)
 		return true
 	end
 
-	-- Bytes of the whole file. Reading goes on at its start.
 	function File:size()
+		--: returns(Optional(Number), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
-		local size, reason = c.lseek(fd, 0, c.SEEK_END)
-		if not size then return nil, message("cannot seek in", self.path, reason) end
-		c.lseek(fd, 0, c.SEEK_SET)
+		local position, reason = c.lseek(fd, 0, c.SEEK_CUR)
+		if not position then return nil, message("cannot seek in", self.path, reason) end
+		local size, end_reason = c.lseek(fd, 0, c.SEEK_END)
+		if not size then return nil, message("cannot seek in", self.path, end_reason) end
+		local is_restored, restore_reason = c.lseek(fd, position, c.SEEK_SET)
+		if not is_restored then return nil, message("cannot seek in", self.path, restore_reason) end
 		return size
 	end
 
@@ -691,10 +694,9 @@ return function(c, memory)
 		return nil, message("cannot remove", p, reason)
 	end
 
-	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
-	-- computer after a power cut, unless it may be lost then. When it returns true, those are the new ones.
-	function M.replace_file(p, bytes, may_be_lost)
-		--: is(p, String); is(may_be_lost, Optional(Boolean))
+	local function write_and_rename(p, bytes, waits_for_disk)
+		--: is(p, String); is(bytes, String); is(waits_for_disk, Boolean)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, err = make_dirs(path.dirname(p), nil)
 		if not ok then return nil, err end
 		local tmp = p .. ".tmp" .. c.getpid()
@@ -703,7 +705,7 @@ return function(c, memory)
 		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 420) -- 0644
 		if not fd then return nil, message("cannot create", tmp, reason) end
 		local written, why = write_all(fd, memory.view(bytes))
-		if written and not may_be_lost then
+		if written and waits_for_disk then
 			-- Else some file systems store the new name before the bytes, and a power cut leaves an empty file.
 			local kept, cause = sync(fd)
 			written, why = kept == true, cause
@@ -718,8 +720,20 @@ return function(c, memory)
 			c.unlink(tmp)
 			return nil, message("cannot replace", p, cause)
 		end
-		if may_be_lost then return true end
+		if not waits_for_disk then return true end
 		return sync_dir(path.dirname(p))
+	end
+
+	function M.replace_file(p, bytes)
+		--: is(p, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(p, bytes, true)
+	end
+
+	function M.replace_file_without_sync(p, bytes)
+		--: is(p, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(p, bytes, false)
 	end
 
 	-- Bytes that nobody can guess (random.4).
@@ -753,7 +767,7 @@ return function(c, memory)
 	-- These, as files.file_system has them.
 	function M.get_file_system()
 		--: returns(on_disk.FileSystem)
-		return { find_volume_id = M.find_volume_id, is_on_memory_file_system = M.is_on_memory_file_system, open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, iterate_directory_with_sizes = M.iterate_directory_with_sizes, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, create_directory_without_sync = M.create_directory_without_sync, create_link_without_sync = M.create_link_without_sync, sync_file_system = M.sync_file_system, set_modification_time = M.set_modification_time, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path }
+		return { find_volume_id = M.find_volume_id, is_on_memory_file_system = M.is_on_memory_file_system, open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, replace_file_without_sync = M.replace_file_without_sync, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, iterate_directory_with_sizes = M.iterate_directory_with_sizes, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, create_directory_without_sync = M.create_directory_without_sync, create_link_without_sync = M.create_link_without_sync, sync_file_system = M.sync_file_system, set_modification_time = M.set_modification_time, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path }
 	end
 
 	return M

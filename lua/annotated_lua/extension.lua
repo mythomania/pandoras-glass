@@ -46,6 +46,6 @@ while #waiting > 0 do
 	end
 end
 if to:sub(1, 1) ~= "/" then to = must(files.get_working_directory()) .. "/" .. to end
-must(files.replace_file(to, vsix(inflate(outside.programs().memory).crc32, read("vscode/package.json"), made), true))
+must(files.replace_file_without_sync(to, vsix(inflate(outside.programs().memory).crc32, read("vscode/package.json"), made)))
 outside.print("made " .. to)
 return true

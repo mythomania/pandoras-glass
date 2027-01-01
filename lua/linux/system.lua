@@ -304,7 +304,7 @@ return function(opts)
 		return is_there
 	end
 
-	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list_directory = file.list_directory, replace_file = file.replace_file, remove_file_or_link = file.remove_file_or_link }, is_alive = process.alive,
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list_directory = file.list_directory, replace_file_without_sync = file.replace_file_without_sync, remove_file_or_link = file.remove_file_or_link }, is_alive = process.alive,
 		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
 	-- As popups.choose() has it.
 	local popups_way = "by_desktop"
@@ -457,6 +457,7 @@ return function(opts)
 		set_windows_hidden = desktops.set_hidden,
 		list_desktop_windows = desktops.windows,
 		replace_file = file.replace_file,
+		replace_file_without_sync = file.replace_file_without_sync,
 		open_object_store = open_store,
 		system_clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list_directory = file.list_directory, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
 		open_index = index.open,

@@ -7,7 +7,7 @@ local json = require("web.json")
 local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
---: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }) }
+--: Files = { replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }) }
 --: Options = { bus = services.Bus, script = String, files = Files, directory = String, pid = Number, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 -- KWin answers in a few ms. Until this is over, a window waits for its place.
@@ -59,7 +59,7 @@ local function kwin_desktop(o)
 		count = count + 1
 		local id = tostring(count)
 		local path = ("%s/%s.%s.js"):format(o.directory, own_name, id)
-		local ok, why = o.files.replace_file(path, ("const asked = {pid: %d, id: %s, to: %s, request: %s};\n"):format(o.pid, json.serialize(id), json.serialize(own_name), request) .. o.script, true)
+		local ok, why = o.files.replace_file_without_sync(path, ("const asked = {pid: %d, id: %s, to: %s, request: %s};\n"):format(o.pid, json.serialize(id), json.serialize(own_name), request) .. o.script)
 		if not ok then return told(nil, why) end
 		local function expire() finish(id, nil, "KWin doesn't respond") end
 		waiting[id] = { path = path, told = told, expire = expire }

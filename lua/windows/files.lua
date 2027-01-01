@@ -486,8 +486,8 @@ return function(c, memory)
 		return done("cannot remove", p, c.win_do(c.WIN_REMOVE, "", named(p)))
 	end
 
-	function M.replace_file(p, bytes, may_be_lost)
-		--: is(p, String); is(bytes, String); is(may_be_lost, Optional(Boolean))
+	local function write_and_rename(p, bytes, waits_for_disk)
+		--: is(p, String); is(bytes, String); is(waits_for_disk, Boolean)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, why = make_dirs(path.dirname(p), false)
 		if not ok then return nil, why end
@@ -497,11 +497,21 @@ return function(c, memory)
 		local file, trouble = create(tmp)
 		if not file then return nil, trouble end
 		ok, why = file:write(memory.view(bytes))
-		if ok and not may_be_lost then ok, why = file:sync() end
+		if ok and waits_for_disk then ok, why = file:sync() end
 		file:close()
 		if ok then ok, why = done("cannot replace", p, c.win_do(c.WIN_RENAME, named(tmp), named(p))) end
 		if not ok then c.win_do(c.WIN_REMOVE, "", named(tmp)) end
 		return ok, why
+	end
+	function M.replace_file(p, bytes)
+		--: is(p, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(p, bytes, true)
+	end
+	function M.replace_file_without_sync(p, bytes)
+		--: is(p, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(p, bytes, false)
 	end
 
 	local function random(count)
@@ -512,6 +522,6 @@ return function(c, memory)
 		return room:text(0, count)
 	end
 
-	local own = { open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path } --: is(own, on_disk.FileSystem)
+	local own = { open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, replace_file_without_sync = M.replace_file_without_sync, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path } --: is(own, on_disk.FileSystem)
 	return { on_disk = own, random = random, about = about }
 end

@@ -109,8 +109,7 @@ local windows = require("window.window")
 -- get_available_capacity(): Returns how much work the computer can do in addition.
 --
 -- Files and disks. get_folder(path) in the parameters returns the folders.folder.Folder at a path, as `at` of folders.disk_folder does.
--- replace_file(path, bytes, may_be_lost): Writes the whole file or nothing, and waits for the disk (files.file_system). Returns nil and the
---   error if it failed.
+-- replace_file(path, bytes), replace_file_without_sync(path, bytes): See files.file_system.
 -- create_save_queue(on_write_failure_changed): Saves the program's own files without waiting for the disk (files.save_queue).
 -- create_disk_folders(is_low_priority, on_entry_found): See folders.disk_folder. Gives access to all files, so it's only for the part of
 --   the program that decides who may access what.
@@ -223,7 +222,7 @@ local windows = require("window.window")
 --:   start_image_converter = Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })),
 --:   get_available_capacity = Optional(Function({}, { AvailableCapacity })),
 --:   files = file_system.FileSystem,
---:   replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }),
+--:   replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }), replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }),
 --:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.Saving }),
 --:   create_disk_folders = Function({ Optional(Boolean), Optional(Function({ String, file_system.FileStatus }, {})) }, { disk_folder.DiskFolders }),
 --:   create_trash = Function({ Function({ String }, { folders.Folder }) }, { trash.Trash }),

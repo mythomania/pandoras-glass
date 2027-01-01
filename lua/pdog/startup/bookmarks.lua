@@ -135,8 +135,8 @@ return function(o)
 			files.remove_empty_directory(folder)
 		end
 		local made, trouble = files.create_private_directories(folder)
-		if made then made, trouble = files.replace_file(copy, bytes, true) end
-		if made and log then made, trouble = files.replace_file(copy .. "-wal", log, true) end
+		if made then made, trouble = files.replace_file_without_sync(copy, bytes) end
+		if made and log then made, trouble = files.replace_file_without_sync(copy .. "-wal", log) end
 		if not made then
 			remove()
 			return results.deliver_later(tools, told, results.failed(trouble or "the copy can't be written"))

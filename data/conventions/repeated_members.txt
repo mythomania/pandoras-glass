@@ -479,7 +479,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file replace_file_without_sync get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -1704,7 +1704,7 @@ lua/files/file_system.lua FileStatus: file_type device_id size mtime mtime_nsec 
 lua/files/file_system.lua DirectoryIterator: device_id next close
 lua/files/file_system.lua ItemHandle: path status close
 lua/files/file_system.lua OpenFile: path read seek write sync
-lua/files/file_system.lua FileSystem: replace_file stat status open_file_for_reading list_directory remove_file_or_link
+lua/files/file_system.lua FileSystem: replace_file replace_file_without_sync stat status open_file_for_reading list_directory remove_file_or_link
 lua/files/single_file_compression.lua Packer: piece finish close
 lua/files/single_file_compression.lua Seen: size_bytes changed_at_unix_seconds properties start pack
 lua/files/single_file_compression.lua Options: tools name recognize look
@@ -2267,7 +2267,7 @@ lua/linux/drives.lua Options: c memory socket now_ms bus
 lua/linux/termination_signals.lua Ending: hold spawn
 lua/linux/fonts.lua Options: c hb memory locale getenv kept_in log
 lua/linux/gnome_desktop.lua Options: bus
-lua/linux/kwin_desktop.lua Files: replace_file remove_file_or_link
+lua/linux/kwin_desktop.lua Files: replace_file_without_sync remove_file_or_link
 lua/linux/kwin_desktop.lua Options: bus script files directory pid wake now_ms
 lua/linux/kwin_desktop.lua Asked: path told expire
 lua/linux/seccomp_filter.lua Step: code

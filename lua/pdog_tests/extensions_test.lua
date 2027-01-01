@@ -48,7 +48,7 @@ local function made_up(files, fixed)
 		if not own.said then there[id] = nil end
 		return finish(told)
 	end, update_extension = nil, pack_extension = function(extension, path, told)
-		assert(files.replace_file(path, extension.extension_id .. " " .. extension.extension_version, true))
+		assert(files.replace_file_without_sync(path, extension.extension_id .. " " .. extension.extension_version))
 		told(results.success_without_value)
 		return running
 	end }
@@ -61,7 +61,7 @@ local function trial(fixed, run)
 	local own = made_up(files, fixed)
 	local function changes()
 		return changing.new({ listed_extensions = own.listed, extensible_programs = { own.program }, packages_folder = directory.path .. "/kept", package_files = files, copy_package = function(file, path, told)
-			assert(files.replace_file(path, file, true))
+			assert(files.replace_file_without_sync(path, file))
 			told(results.success_without_value)
 		end })
 	end

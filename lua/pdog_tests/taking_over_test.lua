@@ -15,9 +15,9 @@ local T = {}
 local disk = support.files.get_file_system()
 -- Nobody turns the computer off here, and waiting for the disk after each file takes most of a minute.
 do
-	local create, replace = disk.create_private_file, disk.replace_file
+	local create, replace = disk.create_private_file, disk.replace_file_without_sync
 	disk.sync_directory = function() return true end
-	disk.replace_file = function(path, bytes) return replace(path, bytes, true) end
+	disk.replace_file = function(path, bytes) return replace(path, bytes) end
 	disk.create_private_file = function(path)
 		local file, why = create(path)
 		if file then file.sync = function() return true end end
