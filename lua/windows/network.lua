@@ -21,7 +21,7 @@ local win = require("c.win")
 -- When it's given up (ms), and what is kept of what a program writes to its standard error (bytes).
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, event_loop = turns_of.WindowsEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
 --: local Tools = networks.NetworkClientDependencies
 --: extends(streams_of.Stream, web.Connection)
 --: extends(Tools, routes.HttpServiceDependencies)
@@ -29,10 +29,10 @@ local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
 return function(opts)
 	--: is(opts, Options)
-	local c, turns = opts.c, opts.turns
-	local stream, why_of = streams_of(c, opts.memory, turns), texts(c, opts.memory).why
-	local start = starting(c, opts.memory, turns).program
-	local tools = { now_ms = opts.now_ms, now_unix_seconds = opts.now_unix_seconds, schedule = turns.wake, decoder = opts.decoder, random_bytes = opts.random_bytes }
+	local c, turns = opts.c, opts.event_loop
+	local stream, why_of = streams_of(c, opts.memory, turns), texts(c, opts.memory).error_message_from_code
+	local start = starting(c, opts.memory, turns).start_process
+	local tools = { now_ms = opts.now_ms, now_unix_seconds = opts.now_unix_seconds, schedule = turns.schedule, decoder = opts.decoder, random_bytes = opts.random_bytes }
 	--: is(tools, Tools)
 
 	local function open(host, port, done)
@@ -47,7 +47,7 @@ return function(opts)
 			if is_over then return end
 			is_over = true
 			stop()
-			turns.wake(give_up, nil)
+			turns.schedule(give_up, nil)
 			local this = own
 			if why == nil and this then return done(stream(this)) end
 			if this then c.win_stream_close(this) end
@@ -60,16 +60,16 @@ return function(opts)
 			own, code = c.win_connect(host, port)
 			local this = own
 			if not this then return finish(why_of(code)) end
-			turns.wake(give_up, opts.now_ms() + GIVE_UP_MS)
+			turns.schedule(give_up, opts.now_ms() + GIVE_UP_MS)
 			stop = turns.watch(function() return c.win_is_connected(this) ~= 0 end, function()
 				local _, reason = c.win_is_connected(this)
 				finish(reason and why_of(reason) or nil)
 			end)
 		end
-		turns.wake(begin, opts.now_ms())
+		turns.schedule(begin, opts.now_ms())
 		return function()
 			done = function() end
-			turns.wake(begin, nil)
+			turns.schedule(begin, nil)
 			finish("it was stopped")
 		end
 	end
@@ -97,32 +97,32 @@ return function(opts)
 	Program.__index = Program
 	function Program:read(max)
 		--: is(max, Number)
-		local data, why = self.program.from:read(max)
+		local data, why = self.program.output:read(max)
 		-- Its last words say more than that it ended.
 		if not data and why == "closed" then
-			local words = (self.said .. (self.program.said:read(MOST_SAID) or "")):match("([^\r\n]*[^%s][^\r\n]*)%s*$")
+			local words = (self.said .. (self.program.stderr:read(MOST_SAID) or "")):match("([^\r\n]*[^%s][^\r\n]*)%s*$")
 			if words then why = "it ended: " .. words end
 		end
 		return data, why
 	end
 	function Program:write(data)
 		--: is(data, String)
-		return self.program.to:write(data)
+		return self.program.input:write(data)
 	end
 	function Program:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {}))); is(mode, Optional(String))
 		--: returns()
-		self.program.from:watch(mode ~= "write" and handler or nil, "read")
-		self.program.to:watch((mode == "write" or mode == "both") and handler or nil, "write")
+		self.program.output:watch(mode ~= "write" and handler or nil, "read")
+		self.program.input:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
 	function Program:close()
 		if not self.is_open then return end
 		self.is_open = false
 		local program, leave_at = self.program, opts.now_ms() + LEAVE_MS
-		program.from:close()
-		program.to:close()
+		program.output:close()
+		program.input:close()
 		local function look()
-			if c.win_program_result(program.own) < 0 and opts.now_ms() < leave_at then return turns.wake(look, opts.now_ms() + LOOK_MS) end
+			if c.win_program_result(program.win_program) < 0 and opts.now_ms() < leave_at then return turns.schedule(look, opts.now_ms() + LOOK_MS) end
 			program.close()
 		end
 		look()
@@ -134,15 +134,15 @@ return function(opts)
 		return { name = path, open = function(done)
 			--: is(done, streams.StreamCallback)
 			local is_wanted = true
-			turns.wake(function()
+			turns.schedule(function()
 				if not is_wanted then return end
-				local made, why = start({ path = path, words = arguments, directory = path:match("^(.*)/[^/]*$") or path, environment = environment, container = nil, most_bytes = nil, pipes = c.WIN_USUAL_PIPES })
+				local made, why = start({ program_path = path, arguments = arguments, working_directory_path = path:match("^(.*)/[^/]*$") or path, environment = environment, container = nil, max_memory_bytes = nil, pipe_mode = c.WIN_USUAL_PIPES })
 				if not made then return done(nil, why) end
 				local own = setmetatable({ program = made, said = "", is_open = true }, Program)
 				-- Always read, as the program would stand still once nothing more fits.
-				made.said:watch(function()
-					local text = made.said:read(MOST_SAID)
-					if not text then return made.said:close() end
+				made.stderr:watch(function()
+					local text = made.stderr:read(MOST_SAID)
+					if not text then return made.stderr:close() end
 					own.said = (own.said .. text):sub(-MOST_SAID)
 				end)
 				done(own)

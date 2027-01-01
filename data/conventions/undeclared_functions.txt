@@ -411,15 +411,15 @@ lua/windows/event_loop.lua: return
 lua/windows/file_watcher.lua: return
 lua/windows/files.lua: return
 lua/windows/formats.lua: return
-lua/windows/native_window.lua: Pane.look Pane.ready Pane.framed Pane.close return
+lua/windows/native_window.lua: NativeWindow.refresh_geometry NativeWindow.can_draw_frame NativeWindow.handle_frame_shown NativeWindow.close return
 lua/windows/network.lua: return
-lua/windows/popup.lua: Popups.pressed_elsewhere Popups.follow Popup.get_position Popup.can_draw_frame Popup.open_popup Popup.measure Popup.close return
+lua/windows/popup.lua: Popups.handle_outside_press Popups.update_positions Popup.get_position Popup.can_draw_frame Popup.open_popup Popup.update_size Popup.close return
 lua/windows/sandboxed_process.lua: return
 lua/windows/sound_lines.lua: return
 lua/windows/standing.lua: return
 lua/windows/starting.lua: return
 lua/windows/streams.lua: return Stream.close Stream.drop
 lua/windows/system.lua: return
-lua/windows/window.lua: Window.go_to_desktop Window.may_have_moved Window.report_placement_change Window.tell_least Window.be_in_sight Window.switch_to_window Window.shift_now Window.discard_saved_position Window.screen_now Window.screens_changed Window.leave_place Window.open_popup Window.begin_move Window.settle Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
+lua/windows/window.lua: Window.move_to_pending_desktop Window.schedule_position_check Window.report_placement_change Window.apply_min_size Window.move_into_work_area Window.switch_to_window Window.apply_pinned_gaps Window.discard_saved_position Window.describe_monitor_layout Window.handle_monitors_changed Window.close_role_window Window.open_popup Window.begin_move Window.update_focus Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
 lua/windows/window_events.lua: return
-lua/windows/worker_process.lua: M.new M.inside
+lua/windows/worker_process.lua: M.create_worker_process_starter M.create_worker_context

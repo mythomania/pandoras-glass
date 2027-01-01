@@ -3,97 +3,97 @@
 --   trash({ at, c, memory, turns, files }) -> a Trash; at(path) -> a folder.Folder; c: c.win; turns: windows.event_loop'; files: files.file_system's Files
 local folder = require("folders.folder")
 local memories = require("bind.memory")
-local moving = require("files.move_items")
-local on_disk = require("files.file_system")
+local item_movers = require("files.move_items")
+local file_system = require("files.file_system")
 local paths = require("path")
 local results = require("results")
-local texts = require("windows.buffer_strings")
-local trashes = require("files.trash")
-local turns_of = require("windows.event_loop")
+local buffer_strings = require("windows.buffer_strings")
+local trash_interface = require("files.trash")
+local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
---: Options = { at = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files }
+--: TrashDependencies = { get_folder = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = file_system.Files }
 
-local function trash(o)
-	--: is(o, Options)
-	--: returns(trashes.Trash)
-	local c, files, text = o.c, o.files, texts(o.c, o.memory)
+local function create_trash(dependencies)
+	--: is(dependencies, TrashDependencies)
+	--: returns(trash_interface.Trash)
+	local c, files, text_reader = dependencies.c, dependencies.files, buffer_strings(dependencies.c, dependencies.memory)
 
-	local move = moving({ get_folder = o.at, files = files })
-	local function name_of(path)
-		--: is(path, String)
+	local move_item = item_movers({ get_folder = dependencies.get_folder, files = files })
+	local function get_file_name(file_path)
+		--: is(file_path, String)
 		--: returns(String)
-		return path:match("[^/]*$") or path
+		return file_path:match("[^/]*$") or file_path
 	end
 
-	local function put_there(path, told)
-		--: is(path, String)
-		--: is(told, trashes.TrashedPathCallback)
+	local function move_to_recycle_bin(file_path, callback)
+		--: is(file_path, String)
+		--: is(callback, trash_interface.TrashedPathCallback)
 		--: returns()
-		local own, code = c.win_trash(path)
-		if not own then return told(nil, text.why(code)) end
-		local trashing, now, trouble = own, nil, nil --: is(now, Optional(String)); is(trouble, Optional(Number))
-		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = o.turns.watch(function()
-			now, trouble = text.take(function(room) return c.win_trash_result(trashing, room) end)
-			return now ~= nil or trouble ~= c.WIN_NOT_YET
+		local win_trashing, error_code = c.win_trash(file_path)
+		if not win_trashing then return callback(nil, text_reader.error_message_from_code(error_code)) end
+		local trashing, trashed_path, trash_error_code = win_trashing, nil, nil --: is(trashed_path, Optional(String)); is(trash_error_code, Optional(Number))
+		local stop_watching = nil --: is(stop_watching, Optional(Function({}, {})))
+		stop_watching = dependencies.event_loop.watch(function()
+			trashed_path, trash_error_code = text_reader.read_text(function(buffer) return c.win_trash_result(trashing, buffer) end)
+			return trashed_path ~= nil or trash_error_code ~= c.WIN_NOT_YET
 		end, function()
-			if stop then stop() end
+			if stop_watching then stop_watching() end
 			c.win_trash_close(trashing)
-			told(now, not now and name_of(path) .. " can't go to the Recycle Bin: " .. text.why(trouble) or "")
+			callback(trashed_path, not trashed_path and get_file_name(file_path) .. " can't go to the Recycle Bin: " .. text_reader.error_message_from_code(trash_error_code) or "")
 		end)
 	end
 
 	-- What Windows has noted of a "$R…" is in the "$I…" beside it. Microsoft doesn't say so, and what is left without the other isn't shown.
-	local function forget(path)
-		--: is(path, String)
+	local function remove_info_file(trashed_path)
+		--: is(trashed_path, String)
 		--: returns()
-		local place, name = path:match("^(.*/)%$R([^/]+)$")
-		if place and name then files.remove(place .. "$I" .. name) end
+		local folder_path, file_name = trashed_path:match("^(.*/)%$R([^/]+)$")
+		if folder_path and file_name then files.remove(folder_path .. "$I" .. file_name) end
 	end
 
-	return { move_path_to_trash = function(path, seen, told)
-		folder.get_entry_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(found)
-			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
-			put_there(path, function(now, why)
-				local there = now
-				if not there or not seen then return told(there, why) end
+	return { move_path_to_trash = function(file_path, expected_version, callback)
+		folder.get_entry_if_unchanged(dependencies.get_folder(paths.dirname(file_path)), get_file_name(file_path), expected_version, function(result)
+			if result.discriminator ~= "done" then return callback(nil, results.error_message_from_result(result)) end
+			move_to_recycle_bin(file_path, function(new_trashed_path, error_message)
+				local trashed_path = new_trashed_path
+				if not trashed_path or not expected_version then return callback(trashed_path, error_message) end
 				-- Windows takes what has the path by then, so what it took is looked at, too.
-				folder.get_entry_if_unchanged(o.at(paths.dirname(there)), name_of(there), seen, function(after)
-					if after.discriminator == "done" then return told(there, "") end
-					move(there, path, nil, function(trouble)
-						if not trouble then forget(there) end
-						told(nil, name_of(path) .. " has changed since it was loaded" .. (trouble and ". The new version is now in the Recycle Bin" or ""))
+				folder.get_entry_if_unchanged(dependencies.get_folder(paths.dirname(trashed_path)), get_file_name(trashed_path), expected_version, function(result_after_move)
+					if result_after_move.discriminator == "done" then return callback(trashed_path, "") end
+					move_item(trashed_path, file_path, nil, function(restore_error)
+						if not restore_error then remove_info_file(trashed_path) end
+						callback(nil, get_file_name(file_path) .. " has changed since it was loaded" .. (restore_error and ". The new version is now in the Recycle Bin" or ""))
 					end)
 				end)
 			end)
 		end)
-	end, restore_from_trash = function(path, to, seen, told)
-		move(path, to, seen, function(why)
-			if not why then forget(path) end
-			told(why)
+	end, restore_from_trash = function(trashed_path, destination, expected_version, callback)
+		move_item(trashed_path, destination, expected_version, function(error_message)
+			if not error_message then remove_info_file(trashed_path) end
+			callback(error_message)
 		end)
-	end, add_file_content = function(path, content, told)
+	end, add_file_content = function(file_path, content, callback)
 		-- Windows only takes what lies somewhere, and notes that as its place: so it's a moment beside the other.
-		local stem, ending = path:match("^(.+)(%.[^./]+)$")
-		local number, free = 1, path
-		while not files.is_free(free) do
-			number = number + 1
-			free = (stem or path) .. " " .. number .. (ending or "")
+		local stem, extension = file_path:match("^(.+)(%.[^./]+)$")
+		local suffix_number, free_path = 1, file_path
+		while not files.is_free(free_path) do
+			suffix_number = suffix_number + 1
+			free_path = (stem or file_path) .. " " .. suffix_number .. (extension or "")
 		end
-		local ok, why = files.replace_file(free, content)
-		if not ok then return told(nil, why or "it can't be written") end
-		put_there(free, function(there, trouble)
-			if not there then files.remove(free) end
-			told(there, trouble)
+		local has_succeeded, error_message = files.replace_file(free_path, content)
+		if not has_succeeded then return callback(nil, error_message or "it can't be written") end
+		move_to_recycle_bin(free_path, function(trashed_path, move_error)
+			if not trashed_path then files.remove(free_path) end
+			callback(trashed_path, move_error)
 		end)
-	end, delete = function(path, seen, told)
-		return folder.remove_entry_with_contents_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
-			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
-			forget(path)
-			told(nil)
+	end, delete = function(trashed_path, expected_version, callback)
+		return folder.remove_entry_with_contents_if_unchanged(dependencies.get_folder(paths.dirname(trashed_path)), get_file_name(trashed_path), expected_version, function(result)
+			if result.discriminator ~= "done" then return callback(results.error_message_from_result(result)) end
+			remove_info_file(trashed_path)
+			callback(nil)
 		end)
-	end, is_in_trash = function(path) return path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
+	end, is_in_trash = function(file_path) return file_path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
 end
 
-return trash
+return create_trash

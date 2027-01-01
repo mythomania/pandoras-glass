@@ -6,177 +6,177 @@
 --   passing.over(event, later) -> what, Given: of a WIN_DRAGGED_OVER; or nil
 --   passing.drag(offered, along, ended) -> whether it begins; ended(): the window that goes along can be closed
 --   passing.leave(): what is offered stays on the clipboard once the program ends, as far as it can be told at once
-local desks = require("windows.window_events")
-local formats_of = require("windows.formats")
+local window_events = require("windows.window_events")
+local clipboard_formats = require("windows.formats")
 local memories = require("bind.memory")
-local selections = require("window.data_exchange")
+local data_exchange_interface = require("window.data_exchange")
 local windows = require("window.window")
 local win = require("c.win")
 
---: local Offered = selections.DataSource
---: local Given = selections.DataOffer
---: local Event = desks.Event
---: local Out = formats_of.Out
---: Later = Function({ Function({}, {}) }, {})
---: M = { heard = Function({ Event }, {}), offer = Function({ String, Optional(Offered) }, {}), given = Function({ String, Later }, { Optional(Given) }), over = Function({ Event, Later }, { Optional(windows.DragPhase), Optional(Given) }), drag = Function({ Offered, Optional(win.win_window), Function({ Boolean }, {}) }, { Boolean }), leave = Function({}, {}) }
---: Offer = { offered = Offered, formats = List(Out) }
+--: local DataSource = data_exchange_interface.DataSource
+--: local DataOffer = data_exchange_interface.DataOffer
+--: local NativeWindowEvent = window_events.NativeWindowEvent
+--: local OfferedFormat = clipboard_formats.OfferedFormat
+--: ScheduleCallback = Function({ Function({}, {}) }, {})
+--: DataExchange = { handle_native_event = Function({ NativeWindowEvent }, {}), set_data_source = Function({ String, Optional(DataSource) }, {}), get_data_offer = Function({ String, ScheduleCallback }, { Optional(DataOffer) }), read_drag_event = Function({ NativeWindowEvent, ScheduleCallback }, { Optional(windows.DragPhase), Optional(DataOffer) }), start_drag = Function({ DataSource, Optional(win.win_window), Function({ Boolean }, {}) }, { Boolean }), render_all_formats = Function({}, {}) }
+--: FormattedDataSource = { data_source = DataSource, formats = List(OfferedFormat) }
 
-local WHATS = { [0] = "enter", "move", "leave", "drop" } --: is(WHATS, Map(Number, windows.DragPhase))
-local function nothing() end
+local DRAG_PHASES = { [0] = "enter", "move", "leave", "drop" } --: is(DRAG_PHASES, Map(Number, windows.DragPhase))
+local function do_nothing() end
 
 return function(c, memory, log)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
 	--: is(log, Function({ String }, {}))
-	local formats = formats_of(c, memory)
+	local formats = clipboard_formats(c, memory)
 	-- ours: what is on the clipboard from here; dragged: what is dragged from here; over: what is over a window of ours
-	local ours, dragged, over, drag_ended = nil, nil, nil, nothing
-	--: is(ours, Optional(Offer)); is(dragged, Optional(Offer)); is(over, Optional(Given)); is(drag_ended, Function({ Boolean }, {}))
-	local reads = {}
-	--: is(reads, Map(Number, Function({ Optional(String) }, {})))
+	local clipboard_source, dragged_source, hovering_offer, on_drag_ended = nil, nil, nil, do_nothing
+	--: is(clipboard_source, Optional(FormattedDataSource)); is(dragged_source, Optional(FormattedDataSource)); is(hovering_offer, Optional(DataOffer)); is(on_drag_ended, Function({ Boolean }, {}))
+	local pending_reads = {}
+	--: is(pending_reads, Map(Number, Function({ Optional(String) }, {})))
 
-	local function numbers_of(list)
-		--: is(list, List(Out))
+	local function format_ids_buffer(offered_formats)
+		--: is(offered_formats, List(OfferedFormat))
 		--: returns(memories.Doubles)
-		local numbers = memory.Doubles(#list)
-		for index, one in ipairs(list) do numbers:set(index - 1, one.format) end
-		return numbers
+		local format_ids = memory.Doubles(#offered_formats)
+		for index, offered_format in ipairs(offered_formats) do format_ids:set(index - 1, offered_format.format_id) end
+		return format_ids
 	end
 
 	-- give(bytes or nil) is called once, now or later.
-	local function make(offer, format, give)
-		--: is(offer, Optional(Offer)); is(format, Number); is(give, Function({ Optional(String) }, {}))
+	local function render_format(formatted_source, format_id, callback)
+		--: is(formatted_source, Optional(FormattedDataSource)); is(format_id, Number); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
-		for _, one in ipairs(offer and offer.formats or {}) do
-			if offer and one.format == format then
-				local is_over = false
-				return offer.offered.provide_data(one.mime, function(bytes)
-					if is_over then return end
-					is_over = true
-					give(bytes and one.to(bytes))
+		for _, offered_format in ipairs(formatted_source and formatted_source.formats or {}) do
+			if formatted_source and offered_format.format_id == format_id then
+				local is_answered = false
+				return formatted_source.data_source.provide_data(offered_format.media_type, function(bytes)
+					if is_answered then return end
+					is_answered = true
+					callback(bytes and offered_format.encode(bytes))
 				end)
 			end
 		end
-		give(nil)
+		callback(nil)
 	end
 
 	-- Read within this program: with all its types, and as they are.
-	local function own_given(offered, later)
-		--: is(offered, Offered); is(later, Later)
-		--: returns(Given)
+	local function create_offer_of_this_app(data_source, schedule)
+		--: is(data_source, DataSource); is(schedule, ScheduleCallback)
+		--: returns(DataOffer)
 		local types = {}
 		--: is(types, Map(String, Boolean))
-		for _, mime in ipairs(offered.media_types) do types[mime] = true end
-		return { media_types = types, read = function(mime, fn)
-			if not types[mime] then return later(function() fn(nil) end) end
-			offered.provide_data(mime, function(bytes) later(function() fn(bytes) end) end)
-		end, set_accepted_type = nothing, finish_reading = nothing }
+		for _, media_type in ipairs(data_source.media_types) do types[media_type] = true end
+		return { media_types = types, read = function(media_type, callback)
+			if not types[media_type] then return schedule(function() callback(nil) end) end
+			data_source.provide_data(media_type, function(bytes) schedule(function() callback(bytes) end) end)
+		end, set_accepted_type = do_nothing, finish_reading = do_nothing }
 	end
 
-	local function given_of(numbers, is_dragged, later)
-		--: is(numbers, List(Number)); is(is_dragged, Boolean); is(later, Later)
-		--: returns(Given)
-		local by_type, types = formats.given(numbers), {}
+	local function create_offer_from_formats(format_ids, is_dragged, schedule)
+		--: is(format_ids, List(Number)); is(is_dragged, Boolean); is(schedule, ScheduleCallback)
+		--: returns(DataOffer)
+		local formats_by_media_type, types = formats.find_available_formats(format_ids), {}
 		--: is(types, Map(String, Boolean))
-		for mime in pairs(by_type) do types[mime] = true end
-		return { media_types = types, read = function(mime, fn)
-			local known = by_type[mime]
-			local ask = known and c.win_ask(known.format, is_dragged and 1 or 0)
-			if not known or not ask then return later(function() fn(nil) end) end
-			reads[ask] = function(bytes) later(function() fn(bytes and known.from(bytes)) end) end
-		end, set_accepted_type = nothing, finish_reading = nothing }
+		for media_type in pairs(formats_by_media_type) do types[media_type] = true end
+		return { media_types = types, read = function(media_type, callback)
+			local available_format = formats_by_media_type[media_type]
+			local request_id = available_format and c.win_ask(available_format.format_id, is_dragged and 1 or 0)
+			if not available_format or not request_id then return schedule(function() callback(nil) end) end
+			pending_reads[request_id] = function(bytes) schedule(function() callback(bytes and available_format.decode(bytes)) end) end
+		end, set_accepted_type = do_nothing, finish_reading = do_nothing }
 	end
 
-	local function heard(event)
-		--: is(event, Event)
+	local function handle_native_event(event)
+		--: is(event, NativeWindowEvent)
 		--: returns()
-		local kind, numbers = event.kind, event.numbers
-		if kind == c.WIN_ASKED then
-			local ask, format, is_dragged = numbers[1], numbers[2], numbers[3] == 1
-			if not ask or not format then return end
-			make(is_dragged and dragged or not is_dragged and ours or nil, format, function(bytes) c.win_answer(ask, memory.view(bytes or ""), bytes and 1 or 0) end)
-		elseif kind == c.WIN_GIVEN then
-			local ask, size = numbers[1] or 0, numbers[2] or -1
-			local fn = reads[ask]
-			reads[ask] = nil
+		local event_type, event_values = event.event_type, event.event_values
+		if event_type == c.WIN_ASKED then
+			local request_id, format_id, is_dragged = event_values[1], event_values[2], event_values[3] == 1
+			if not request_id or not format_id then return end
+			render_format(is_dragged and dragged_source or not is_dragged and clipboard_source or nil, format_id, function(bytes) c.win_answer(request_id, memory.view(bytes or ""), bytes and 1 or 0) end)
+		elseif event_type == c.WIN_GIVEN then
+			local request_id, byte_count = event_values[1] or 0, event_values[2] or -1
+			local callback = pending_reads[request_id]
+			pending_reads[request_id] = nil
 			local bytes = nil
-			if size >= 0 then
-				local room = memory.Bytes(size)
-				local length = c.win_take(ask, room)
-				bytes = length and room:text(0, length)
+			if byte_count >= 0 then
+				local buffer = memory.Bytes(byte_count)
+				local length = c.win_take(request_id, buffer)
+				bytes = length and buffer:text(0, length)
 			end
-			if fn then fn(bytes) end
-		elseif kind == c.WIN_OFFER_GONE then ours = nil
-		elseif kind == c.WIN_DRAG_ENDED then
-			local offer, ended = dragged, drag_ended
-			dragged, drag_ended = nil, nothing
-			ended(numbers[1] == 1)
-			local tell = offer and offer.offered.on_offer_ended
-			if tell then tell(numbers[1] == 1 and "accepted" or "canceled") end
+			if callback then callback(bytes) end
+		elseif event_type == c.WIN_OFFER_GONE then clipboard_source = nil
+		elseif event_type == c.WIN_DRAG_ENDED then
+			local formatted_source, callback = dragged_source, on_drag_ended
+			dragged_source, on_drag_ended = nil, do_nothing
+			callback(event_values[1] == 1)
+			local on_offer_ended = formatted_source and formatted_source.data_source.on_offer_ended
+			if on_offer_ended then on_offer_ended(event_values[1] == 1 and "accepted" or "canceled") end
 		end
 	end
 
-	local passing = {
-		heard = heard,
-		offer = function(which, offered)
-			--: is(which, String); is(offered, Optional(Offered))
-			if which ~= "clipboard" or not offered and not ours then return end
-			local offer = nil
-			--: is(offer, Optional(Offer))
-			if offered then offer = { offered = offered, formats = formats.offered(offered.media_types) } end
-			local ok = c.win_offer(numbers_of(offer and offer.formats or {}))
-			if ok then ours = offer else log("another program holds on to the clipboard") end
+	local data_exchange = {
+		handle_native_event = handle_native_event,
+		set_data_source = function(selection_name, data_source)
+			--: is(selection_name, String); is(data_source, Optional(DataSource))
+			if selection_name ~= "clipboard" or not data_source and not clipboard_source then return end
+			local formatted_source = nil
+			--: is(formatted_source, Optional(FormattedDataSource))
+			if data_source then formatted_source = { data_source = data_source, formats = formats.list_offered_formats(data_source.media_types) } end
+			local has_succeeded = c.win_offer(format_ids_buffer(formatted_source and formatted_source.formats or {}))
+			if has_succeeded then clipboard_source = formatted_source else log("another program holds on to the clipboard") end
 		end,
-		given = function(which, later)
-			--: is(which, String); is(later, Later)
-			if which ~= "clipboard" then return nil end
-			if ours then return own_given(ours.offered, later) end
-			local size = 64
+		get_data_offer = function(selection_name, schedule)
+			--: is(selection_name, String); is(schedule, ScheduleCallback)
+			if selection_name ~= "clipboard" then return nil end
+			if clipboard_source then return create_offer_of_this_app(clipboard_source.data_source, schedule) end
+			local max_format_count = 64
 			while true do
-				local room = memory.Doubles(size)
-				local count = c.win_offered(room)
-				if not count or count == 0 then return nil end
-				if count <= size then
-					local numbers = {}
-					--: is(numbers, List(Number))
-					for index = 1, count do numbers[index] = room:get(index - 1) end
-					return given_of(numbers, false, later)
+				local buffer = memory.Doubles(max_format_count)
+				local format_count = c.win_offered(buffer)
+				if not format_count or format_count == 0 then return nil end
+				if format_count <= max_format_count then
+					local format_ids = {}
+					--: is(format_ids, List(Number))
+					for index = 1, format_count do format_ids[index] = buffer:get(index - 1) end
+					return create_offer_from_formats(format_ids, false, schedule)
 				end
-				size = count
+				max_format_count = format_count
 			end
 		end,
-		over = function(event, later)
-			--: is(event, Event); is(later, Later)
-			local what = WHATS[event.numbers[3] or 0]
-			if what == "enter" then
-				local numbers = {}
-				--: is(numbers, List(Number))
-				for number in event.text:gmatch("%d+") do numbers[#numbers + 1] = tonumber(number) end
-				local offer = dragged
-				local given = offer and event.numbers[4] == 1 and own_given(offer.offered, later) or given_of(numbers, true, later)
-				given.set_accepted_type = function(mime) c.win_drag_take(mime and 1 or 0) end
-				given.finish_reading = function() c.win_drag_done() end
-				over = given
+		read_drag_event = function(event, schedule)
+			--: is(event, NativeWindowEvent); is(schedule, ScheduleCallback)
+			local drag_phase = DRAG_PHASES[event.event_values[3] or 0]
+			if drag_phase == "enter" then
+				local format_ids = {}
+				--: is(format_ids, List(Number))
+				for number in event.text:gmatch("%d+") do format_ids[#format_ids + 1] = tonumber(number) end
+				local formatted_source = dragged_source
+				local data_offer = formatted_source and event.event_values[4] == 1 and create_offer_of_this_app(formatted_source.data_source, schedule) or create_offer_from_formats(format_ids, true, schedule)
+				data_offer.set_accepted_type = function(media_type) c.win_drag_take(media_type and 1 or 0) end
+				data_offer.finish_reading = function() c.win_drag_done() end
+				hovering_offer = data_offer
 			end
-			local given = over
-			if what == "leave" or what == "drop" then over = nil end
-			if given and what then return what, given end
+			local data_offer = hovering_offer
+			if drag_phase == "leave" or drag_phase == "drop" then hovering_offer = nil end
+			if data_offer and drag_phase then return drag_phase, data_offer end
 			return nil, nil
 		end,
-		drag = function(offered, along, ended)
-			--: is(offered, Offered); is(along, Optional(win.win_window)); is(ended, Function({ Boolean }, {}))
-			local offer = { offered = offered, formats = formats.offered(offered.media_types) } --: is(offer, Offer)
-			if dragged or #offer.formats == 0 or not c.win_drag(numbers_of(offer.formats), along) then return false end
-			dragged, drag_ended = offer, ended
+		start_drag = function(data_source, icon_window, callback)
+			--: is(data_source, DataSource); is(icon_window, Optional(win.win_window)); is(callback, Function({ Boolean }, {}))
+			local formatted_source = { data_source = data_source, formats = formats.list_offered_formats(data_source.media_types) } --: is(formatted_source, FormattedDataSource)
+			if dragged_source or #formatted_source.formats == 0 or not c.win_drag(format_ids_buffer(formatted_source.formats), icon_window) then return false end
+			dragged_source, on_drag_ended = formatted_source, callback
 			return true
 		end,
-		leave = function()
-			local offer = ours
-			for _, one in ipairs(offer and offer.formats or {}) do
-				make(offer, one.format, function(bytes) if bytes then c.win_leave(one.format, memory.view(bytes)) end end)
+		render_all_formats = function()
+			local formatted_source = clipboard_source
+			for _, offered_format in ipairs(formatted_source and formatted_source.formats or {}) do
+				render_format(formatted_source, offered_format.format_id, function(bytes) if bytes then c.win_leave(offered_format.format_id, memory.view(bytes)) end end)
 			end
 		end,
 	}
-	--: is(passing, M)
-	return passing
+	--: is(data_exchange, DataExchange)
+	return data_exchange
 end

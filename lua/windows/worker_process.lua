@@ -3,123 +3,123 @@
 --   companions.new({ c, memory, turns, root, now_ms }) -> start; as windows.system has them
 --   companions.inside(c, memory, root) -> an Inside; root: as windows.system has it
 local worker_processes = require("worker_process")
-local files_of = require("windows.files")
+local file_modules = require("windows.files")
 local folders = require("folders.disk_folder")
 local memories = require("bind.memory")
 local net_streams = require("net.streams")
-local starting = require("windows.starting")
-local streams = require("windows.streams")
-local turns_of = require("windows.event_loop")
-local watching = require("windows.file_watcher")
+local process_starters = require("windows.starting")
+local stream_factories = require("windows.streams")
+local event_loops = require("windows.event_loop")
+local file_watchers = require("windows.file_watcher")
 local win = require("c.win")
 
-local LEAVE_MS, LOOK_MS = 2000, 10
+local EXIT_TIMEOUT_MS, POLL_INTERVAL_MS = 2000, 10
 -- What is kept of what it writes to its standard error (bytes).
-local MOST_SAID = 4096
+local MAX_STDERR_BYTES = 4096
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, root = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: WorkerProcessDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, root = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local M = {}
 
-function M.new(opts)
-	--: is(opts, Options)
-	local c, turns = opts.c, opts.turns
+function M.create_worker_process_starter(dependencies)
+	--: is(dependencies, WorkerProcessDependencies)
+	local c, event_loop = dependencies.c, dependencies.event_loop
 	-- LuaJIT opens files by the names of Windows.
-	local root = opts.root:sub(2)
-	local start_program = starting(c, opts.memory, turns).program
+	local root = dependencies.root:sub(2)
+	local start_process = process_starters(c, dependencies.memory, event_loop).start_process
 
-	local Other = {}
-	Other.__index = Other
-	function Other:read(max)
-		--: is(max, Number)
-		return self.program.from:read(max)
+	local WorkerProcessStream = {}
+	WorkerProcessStream.__index = WorkerProcessStream
+	function WorkerProcessStream:read(max_byte_count)
+		--: is(max_byte_count, Number)
+		return self.started_process.output:read(max_byte_count)
 	end
-	function Other:write(data)
+	function WorkerProcessStream:write(data)
 		--: is(data, String)
-		return self.program.to:write(data)
+		return self.started_process.input:write(data)
 	end
-	function Other:watch(handler, mode)
+	function WorkerProcessStream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
 		--: returns()
-		self.program.from:watch(mode ~= "write" and handler or nil, "read")
-		self.program.to:watch((mode == "write" or mode == "both") and handler or nil, "write")
+		self.started_process.output:watch(mode ~= "write" and handler or nil, "read")
+		self.started_process.input:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
-	function Other:close()
+	function WorkerProcessStream:close()
 		if not self.is_open then return end
 		self.is_open = false
-		local program, leave_at = self.program, opts.now_ms() + LEAVE_MS
-		program.from:close()
-		program.to:close()
-		local function look()
-			if c.win_program_result(program.own) < 0 and opts.now_ms() < leave_at then return turns.wake(look, opts.now_ms() + LOOK_MS) end
+		local program, timeout_at_ms = self.started_process, dependencies.now_ms() + EXIT_TIMEOUT_MS
+		program.output:close()
+		program.input:close()
+		local function close_after_exit()
+			if c.win_program_result(program.win_program) < 0 and dependencies.now_ms() < timeout_at_ms then return event_loop.schedule(close_after_exit, dependencies.now_ms() + POLL_INTERVAL_MS) end
 			program.close()
 		end
-		look()
+		close_after_exit()
 	end
-	--: extends(Other, net_streams.Stream)
+	--: extends(WorkerProcessStream, net_streams.Stream)
 
-	local function start(file, arguments)
-		--: is(file, String); is(arguments, List(String))
-		local words = { root .. "/lua/" .. file, root, "1" }
-		if file:find("^start=") then words[1], words[2] = root .. "/lua/pdog/start.lua", file end
-		for _, one in ipairs(arguments) do words[#words + 1] = one end
-		local program, why = start_program({ path = opts.root .. "/bin/luajit.exe", words = words, directory = opts.root, environment = nil, container = nil, most_bytes = nil, pipes = c.WIN_PIPES_FOR_US })
-		if not program then return nil, why end
-		local said = ""
-		program.said:watch(function()
-			local piece = program.said:read(MOST_SAID)
-			if piece then
-				said = (said .. piece):sub(-MOST_SAID)
+	local function start_worker_process(lua_file, arguments)
+		--: is(lua_file, String); is(arguments, List(String))
+		local process_arguments = { root .. "/lua/" .. lua_file, root, "1" }
+		if lua_file:find("^start=") then process_arguments[1], process_arguments[2] = root .. "/lua/pdog/start.lua", lua_file end
+		for _, argument in ipairs(arguments) do process_arguments[#process_arguments + 1] = argument end
+		local started_process, error_message = start_process({ program_path = dependencies.root .. "/bin/luajit.exe", arguments = process_arguments, working_directory_path = dependencies.root, environment = nil, container = nil, max_memory_bytes = nil, pipe_mode = c.WIN_PIPES_FOR_US })
+		if not started_process then return nil, error_message end
+		local stderr_text = ""
+		started_process.stderr:watch(function()
+			local chunk = started_process.stderr:read(MAX_STDERR_BYTES)
+			if chunk then
+				stderr_text = (stderr_text .. chunk):sub(-MAX_STDERR_BYTES)
 				return
 			end
-			program.said:watch(nil)
-			if said ~= "" then opts.log(file .. ": " .. said) end
+			started_process.stderr:watch(nil)
+			if stderr_text ~= "" then dependencies.log(lua_file .. ": " .. stderr_text) end
 		end)
-		return setmetatable({ program = program, is_open = true }, Other), nil
+		return setmetatable({ started_process = started_process, is_open = true }, WorkerProcessStream), nil
 	end
-	--: is(start, worker_processes.StartWorkerProcess)
-	return start
+	--: is(start_worker_process, worker_processes.StartWorkerProcess)
+	return start_worker_process
 end
 
-function M.inside(c, memory, root)
+function M.create_worker_context(c, memory, root)
 	--: is(root, String)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
-	local turns = turns_of(c, function(why) error(why, 0) end)
-	local stream, files = streams(c, memory, turns), files_of(c, memory)
-	local from, to = c.win_parent(0), c.win_parent(1)
-	if not from or not to then return nil end
-	local reads, writes = stream(from), stream(to)
-	local Parent = {}
-	Parent.__index = Parent
-	function Parent:read(max)
-		--: is(max, Number)
-		return self.reads:read(max)
+	local event_loop = event_loops(c, function(error_message) error(error_message, 0) end)
+	local create_stream, file_access = stream_factories(c, memory, event_loop), file_modules(c, memory)
+	local win_input, win_output = c.win_parent(0), c.win_parent(1)
+	if not win_input or not win_output then return nil end
+	local input, output = create_stream(win_input), create_stream(win_output)
+	local ParentStream = {}
+	ParentStream.__index = ParentStream
+	function ParentStream:read(max_byte_count)
+		--: is(max_byte_count, Number)
+		return self.input:read(max_byte_count)
 	end
-	function Parent:write(data)
+	function ParentStream:write(data)
 		--: is(data, String)
-		return self.writes:write(data)
+		return self.output:write(data)
 	end
-	function Parent:watch(handler, mode)
+	function ParentStream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
-		self.reads:watch(mode ~= "write" and handler or nil, "read")
-		self.writes:watch((mode == "write" or mode == "both") and handler or nil, "write")
+		self.input:watch(mode ~= "write" and handler or nil, "read")
+		self.output:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
-	function Parent:close()
-		self.reads:close()
-		self.writes:close()
+	function ParentStream:close()
+		self.input:close()
+		self.output:close()
 	end
-	--: extends(Parent, net_streams.Stream)
+	--: extends(ParentStream, net_streams.Stream)
 	-- TODO: SetPriorityClass with PROCESS_MODE_BACKGROUND_BEGIN
-	local start = M.new({ c = c, memory = memory, turns = turns, root = root, now_ms = c.win_now_ms, log = function(_) end })
-	local context = { create_disk_folders = function(is_low)
-		--: is(is_low, Boolean)
-		local disk = folders({ is_low_priority = is_low, start_worker_process = start, schedule = turns.wake, now_ms = c.win_now_ms, watch_folder = watching({ c = c, memory = memory, turns = turns }) })
-		return { get_folder = disk.get_folder, close = disk.close }
-	end, lower_priority = function() end, memory = memory, files = files.on_disk, random_bytes = files.random, now_ms = c.win_now_ms, now_unix_seconds = c.win_unix_time, wait = turns.wait, schedule = turns.wake,
-		parent_stream = setmetatable({ reads = reads, writes = writes }, Parent) }
+	local start_worker_process = M.create_worker_process_starter({ c = c, memory = memory, event_loop = event_loop, root = root, now_ms = c.win_now_ms, log = function(_) end })
+	local context = { create_disk_folders = function(is_low_priority)
+		--: is(is_low_priority, Boolean)
+		local disk_folders = folders({ is_low_priority = is_low_priority, start_worker_process = start_worker_process, schedule = event_loop.schedule, now_ms = c.win_now_ms, watch_folder = file_watchers({ c = c, memory = memory, event_loop = event_loop }) })
+		return { get_folder = disk_folders.get_folder, close = disk_folders.close }
+	end, lower_priority = function() end, memory = memory, files = file_access.files, random_bytes = file_access.random_bytes, now_ms = c.win_now_ms, now_unix_seconds = c.win_unix_time, wait = event_loop.wait, schedule = event_loop.schedule,
+		parent_stream = setmetatable({ input = input, output = output }, ParentStream) }
 	--: is(context, worker_processes.WorkerContext)
 	return context
 end

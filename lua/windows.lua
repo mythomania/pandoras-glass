@@ -42,12 +42,12 @@ return function(options)
 	local requested_libraries = {}
 	for _, name in ipairs(options.libraries or {}) do requested_libraries[name] = open_library(name) end
 	if options.companion_of then
-		local worker_context = require("windows.worker_process").inside(system_options.c, system_options.memory, assert(require("windows.buffer_strings")(system_options.c, system_options.memory).written_path(options.root)))
+		local worker_context = require("windows.worker_process").create_worker_context(system_options.c, system_options.memory, assert(require("windows.buffer_strings")(system_options.c, system_options.memory).path_from_native_path(options.root)))
 		return worker_context, requested_libraries
 	end
 	local buffer_strings = require("windows.buffer_strings")(system_options.c, system_options.memory)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
-	system_options.root = assert(buffer_strings.written_path(options.root))
+	system_options.root = assert(buffer_strings.path_from_native_path(options.root))
 	return require("windows.system")(system_options)
 end

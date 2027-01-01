@@ -4,88 +4,88 @@
 --   watch(is_ready, handler) -> stop. handler() runs whenever is_ready() after something happened. What makes it ready has to be something of data/c/win/source, as only that ends the waiting
 local win = require("c.win")
 
---: Watched = { is_ready = Function({}, { Boolean }), handler = Function({}, {}) }
---: M = { watch = Function({ Function({}, { Boolean }), Function({}, {}) }, { Function({}, {}) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), wait = Function({ Number }, { Boolean }) }
+--: EventSource = { is_ready = Function({}, { Boolean }), handler = Function({}, {}) }
+--: WindowsEventLoop = { watch = Function({ Function({}, { Boolean }), Function({}, {}) }, { Function({}, {}) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), wait = Function({ Number }, { Boolean }) }
 
 return function(c, log)
 	--: is(c, win.Library)
 	--: is(log, Function({ String }, {}))
-	local watched, wakes, last, in_handler = {}, {}, 0, false
-	--: is(watched, Map(Number, Watched)); is(wakes, Map(Function({}, {}), Number))
+	local event_sources, scheduled_times, last_source_id, is_in_handler = {}, {}, 0, false
+	--: is(event_sources, Map(Number, EventSource)); is(scheduled_times, Map(Function({}, {}), Number))
 
 	local function watch(is_ready, handler)
 		--: is(is_ready, Function({}, { Boolean })); is(handler, Function({}, {}))
 		--: returns(Function({}, {}))
-		last = last + 1
-		local own = last
-		watched[own] = { is_ready = is_ready, handler = handler }
-		return function() watched[own] = nil end
+		last_source_id = last_source_id + 1
+		local source_id = last_source_id
+		event_sources[source_id] = { is_ready = is_ready, handler = handler }
+		return function() event_sources[source_id] = nil end
 	end
-	local function wake(handler, time)
-		--: is(handler, Function({}, {})); is(time, Optional(Number))
+	local function schedule(handler, time_ms)
+		--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
 		--: returns()
-		wakes[handler] = time
+		scheduled_times[handler] = time_ms
 	end
 
 	-- Returns what went wrong, or nil.
-	local function serve(handler)
+	local function call_handler(handler)
 		--: is(handler, Function({}, {}))
 		--: returns(Optional(LuaErrorMessage))
-		in_handler = true
-		local ok, err = pcall(function()
+		is_in_handler = true
+		local has_succeeded, error_message = pcall(function()
 			handler()
 		end)
-		in_handler = false
-		return not ok and (err or "a handler failed") or nil
+		is_in_handler = false
+		return not has_succeeded and (error_message or "a handler failed") or nil
 	end
 
 	local function wait(timeout_ms)
 		--: is(timeout_ms, Number)
 		--: returns(Boolean)
-		if in_handler then error("a handler can't wait: what it would wait for runs after it") end
-		local now = c.win_now_ms()
-		for _, time in pairs(wakes) do
-			local left = math.max(0, math.ceil(time - now))
-			timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)
+		if is_in_handler then error("a handler can't wait: what it would wait for runs after it") end
+		local now_ms = c.win_now_ms()
+		for _, time_ms in pairs(scheduled_times) do
+			local remaining_ms = math.max(0, math.ceil(time_ms - now_ms))
+			timeout_ms = timeout_ms < 0 and remaining_ms or math.min(timeout_ms, remaining_ms)
 		end
-		local list = {}
-		--: is(list, List(Number))
-		for key, one in pairs(watched) do
-			list[#list + 1] = key
+		local source_ids = {}
+		--: is(source_ids, List(Number))
+		for source_id, event_source in pairs(event_sources) do
+			source_ids[#source_ids + 1] = source_id
 			-- One that didn't take all it could says so without anything new.
-			if one.is_ready() then timeout_ms = 0 end
+			if event_source.is_ready() then timeout_ms = 0 end
 		end
-		local happened, code = c.win_wait(timeout_ms)
-		if not happened then error("cannot wait: error " .. (code or 0) .. " of Windows", 0) end
-		local served = false
-		for _, key in ipairs(list) do
-			local one = watched[key]
-			if one and one.is_ready() then
-				served = true
-				local err = serve(one.handler)
-				if err then
-					watched[key] = nil
-					log(err)
+		local event_count, error_code = c.win_wait(timeout_ms)
+		if not event_count then error("cannot wait: error " .. (error_code or 0) .. " of Windows", 0) end
+		local has_called_handler = false
+		for _, source_id in ipairs(source_ids) do
+			local event_source = event_sources[source_id]
+			if event_source and event_source.is_ready() then
+				has_called_handler = true
+				local error_message = call_handler(event_source.handler)
+				if error_message then
+					event_sources[source_id] = nil
+					log(error_message)
 				end
 			end
 		end
-		local due = {}
-		--: is(due, List(Function({}, {})))
-		now = c.win_now_ms()
-		for handler, time in pairs(wakes) do
-			if time <= now then due[#due + 1] = handler end
+		local due_handlers = {}
+		--: is(due_handlers, List(Function({}, {})))
+		now_ms = c.win_now_ms()
+		for handler, time_ms in pairs(scheduled_times) do
+			if time_ms <= now_ms then due_handlers[#due_handlers + 1] = handler end
 		end
-		for _, handler in ipairs(due) do
+		for _, handler in ipairs(due_handlers) do
 			-- One before it may have stopped it.
-			if wakes[handler] then
-				wakes[handler] = nil
-				served = true
-				local err = serve(handler)
-				if err then log(err) end
+			if scheduled_times[handler] then
+				scheduled_times[handler] = nil
+				has_called_handler = true
+				local error_message = call_handler(handler)
+				if error_message then log(error_message) end
 			end
 		end
-		return served
+		return has_called_handler
 	end
-	local own = { watch = watch, wake = wake, wait = wait } --: is(own, M)
-	return own
+	local event_loop = { watch = watch, schedule = schedule, wait = wait } --: is(event_loop, WindowsEventLoop)
+	return event_loop
 end

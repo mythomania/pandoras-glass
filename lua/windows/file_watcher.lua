@@ -4,46 +4,46 @@
 --   file(path, heard) -> stop, or nil and why. path: of a folder. heard: files.file_system's Heard, with "changed", "lost" or "gone". Folders in it aren't watched
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
-local texts = require("windows.buffer_strings")
-local turns_of = require("windows.event_loop")
+local buffer_strings = require("windows.buffer_strings")
+local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
-local ROOM = 65536
+local BUFFER_BYTES = 65536
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M }
+--: FileWatcherDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop }
 
-return function(opts)
-	--: is(opts, Options)
-	local c = opts.c
-	local why = texts(c, opts.memory).why
-	local function file(path, heard)
-		--: is(path, String); is(heard, on_disk.FileSystemEventCallback)
+return function(dependencies)
+	--: is(dependencies, FileWatcherDependencies)
+	local c = dependencies.c
+	local error_message_from_code = buffer_strings(c, dependencies.memory).error_message_from_code
+	local function watch_folder(path, callback)
+		--: is(path, String); is(callback, on_disk.FileSystemEventCallback)
 		--: returns(Optional(Function({}, {})), Optional(String))
 		if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
-		local own, code = c.win_watch_folder(path, 0)
-		if not own then return nil, path .. ": " .. why(code) end
-		local room, came, is_over = opts.memory.Bytes(ROOM), 0, false
-		local about = opts.memory.Doubles(c.WIN_ABOUT)
-		local stop = opts.turns.watch(function()
-			if came == 0 then came = c.win_watch_next(own, room) end
-			return came > 0
+		local win_watch, error_code = c.win_watch_folder(path, 0)
+		if not win_watch then return nil, path .. ": " .. error_message_from_code(error_code) end
+		local buffer, byte_count, is_stopped = dependencies.memory.Bytes(BUFFER_BYTES), 0, false
+		local file_info = dependencies.memory.Doubles(c.WIN_ABOUT)
+		local stop = dependencies.event_loop.watch(function()
+			if byte_count == 0 then byte_count = c.win_watch_next(win_watch, buffer) end
+			return byte_count > 0
 		end, function()
-			local names = room:text(0, came)
-			came = 0
+			local names = buffer:text(0, byte_count)
+			byte_count = 0
 			if names == "\0" then
-				local is_there = c.win_look(path, 1, about) and about:get(0) == c.WIN_FOLDER
-				return heard(is_there and "lost" or "gone", "")
+				local is_folder = c.win_look(path, 1, file_info) and file_info:get(0) == c.WIN_FOLDER
+				return callback(is_folder and "lost" or "gone", "")
 			end
 			for name in names:gmatch("[^%z]+") do
-				if not is_over then heard("changed", name) end
+				if not is_stopped then callback("changed", name) end
 			end
 		end)
 		return function()
-			if is_over then return end
-			is_over = true
+			if is_stopped then return end
+			is_stopped = true
 			stop()
-			c.win_watch_close(own)
+			c.win_watch_close(win_watch)
 		end, nil
 	end
-	return file
+	return watch_folder
 end

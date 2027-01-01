@@ -7,226 +7,226 @@
 local bit = require("bit")
 local utf8 = require("unicode.utf8")
 local memories = require("bind.memory")
-local texts_of = require("windows.buffer_strings")
+local buffer_strings = require("windows.buffer_strings")
 local win = require("c.win")
 
---: Turned = Function({ String }, { Optional(String) })
---: Out = { format = Number, mime = String, to = Turned }
---: In = { format = Number, from = Turned }
---: Known = { mime = String, format = Number, to = Turned, from = Turned }
+--: FormatConverter = Function({ String }, { Optional(String) })
+--: OfferedFormat = { format_id = Number, media_type = String, encode = FormatConverter }
+--: AvailableFormat = { format_id = Number, decode = FormatConverter }
+--: KnownFormat = { media_type = String, format_id = Number, encode = FormatConverter, decode = FormatConverter }
 
 local CF_DIB, CF_UNICODETEXT, CF_HDROP = 8, 13, 15
 
-local function u16(n) return string.char(n % 256, math.floor(n / 256) % 256) end
-local function u32(n) return u16(n % 65536) .. u16(math.floor(n / 65536)) end
-local function read_u16(s, at)
-	--: is(s, String); is(at, Number)
+local function encode_u16(value) return string.char(value % 256, math.floor(value / 256) % 256) end
+local function encode_u32(value) return encode_u16(value % 65536) .. encode_u16(math.floor(value / 65536)) end
+local function read_u16(bytes, position)
+	--: is(bytes, String); is(position, Number)
 	--: returns(Number)
-	local a, b = s:byte(at, at + 1)
-	return (a or 0) + (b or 0) * 256
+	local low_byte, high_byte = bytes:byte(position, position + 1)
+	return (low_byte or 0) + (high_byte or 0) * 256
 end
-local function read_u32(s, at)
-	--: is(s, String); is(at, Number)
+local function read_u32(bytes, position)
+	--: is(bytes, String); is(position, Number)
 	--: returns(Number)
-	return read_u16(s, at) + read_u16(s, at + 2) * 65536
+	return read_u16(bytes, position) + read_u16(bytes, position + 2) * 65536
 end
 
 -- UTF-8 to UTF-16 and back. What isn't UTF-8 comes out as U+FFFD; the text ends at a zero.
-local function to_utf16(s)
-	--: is(s, String)
+local function utf16_from_utf8(text)
+	--: is(text, String)
 	--: returns(String)
-	local out, at = {}, 1
-	while at <= #s do
-		local lead = s:byte(at) or 0
-		local more = lead < 0x80 and 0 or lead >= 0xF0 and lead < 0xF8 and 3 or lead >= 0xE0 and lead < 0xF0 and 2 or lead >= 0xC2 and lead < 0xE0 and 1 or nil
-		local code = more and (more == 0 and lead or bit.band(lead, bit.rshift(0x3F, more))) or 0xFFFD
-		local is_whole = more ~= nil
-		for next_ = at + 1, at + (more or 0) do
-			local byte = s:byte(next_) or 0
-			if byte < 0x80 or byte >= 0xC0 then is_whole = false end
-			code = code * 64 + byte % 64
+	local parts, position = {}, 1
+	while position <= #text do
+		local first_byte = text:byte(position) or 0
+		local continuation_byte_count = first_byte < 0x80 and 0 or first_byte >= 0xF0 and first_byte < 0xF8 and 3 or first_byte >= 0xE0 and first_byte < 0xF0 and 2 or first_byte >= 0xC2 and first_byte < 0xE0 and 1 or nil
+		local code_point = continuation_byte_count and (continuation_byte_count == 0 and first_byte or bit.band(first_byte, bit.rshift(0x3F, continuation_byte_count))) or 0xFFFD
+		local is_valid = continuation_byte_count ~= nil
+		for continuation_position = position + 1, position + (continuation_byte_count or 0) do
+			local byte = text:byte(continuation_position) or 0
+			if byte < 0x80 or byte >= 0xC0 then is_valid = false end
+			code_point = code_point * 64 + byte % 64
 		end
-		if not is_whole then code, more = 0xFFFD, 0 end
-		if code >= 0x10000 then
-			code = code - 0x10000
-			out[#out + 1] = u16(0xD800 + math.floor(code / 1024)) .. u16(0xDC00 + code % 1024)
-		else out[#out + 1] = u16(code) end
-		at = at + 1 + (more or 0)
+		if not is_valid then code_point, continuation_byte_count = 0xFFFD, 0 end
+		if code_point >= 0x10000 then
+			code_point = code_point - 0x10000
+			parts[#parts + 1] = encode_u16(0xD800 + math.floor(code_point / 1024)) .. encode_u16(0xDC00 + code_point % 1024)
+		else parts[#parts + 1] = encode_u16(code_point) end
+		position = position + 1 + (continuation_byte_count or 0)
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
-local function from_utf16(s)
-	--: is(s, String)
+local function utf8_from_utf16(bytes)
+	--: is(bytes, String)
 	--: returns(String, Number)
-	local out, at = {}, 1
-	while at < #s do
-		local code = read_u16(s, at)
-		if code == 0 then break end
-		at = at + 2
-		if code >= 0xD800 and code < 0xE000 then
-			local low = read_u16(s, at)
-			if code < 0xDC00 and low >= 0xDC00 and low < 0xE000 then
-				code, at = 0x10000 + (code - 0xD800) * 1024 + low - 0xDC00, at + 2
-			else code = 0xFFFD end
+	local parts, position = {}, 1
+	while position < #bytes do
+		local code_point = read_u16(bytes, position)
+		if code_point == 0 then break end
+		position = position + 2
+		if code_point >= 0xD800 and code_point < 0xE000 then
+			local low_surrogate = read_u16(bytes, position)
+			if code_point < 0xDC00 and low_surrogate >= 0xDC00 and low_surrogate < 0xE000 then
+				code_point, position = 0x10000 + (code_point - 0xD800) * 1024 + low_surrogate - 0xDC00, position + 2
+			else code_point = 0xFFFD end
 		end
-		out[#out + 1] = utf8.encode_code_point(code)
+		parts[#parts + 1] = utf8.encode_code_point(code_point)
 	end
-	return table.concat(out), at + 2
+	return table.concat(parts), position + 2
 end
 
-local function same(s) return s end
---: is(same, Turned)
+local function copy_unchanged(bytes) return bytes end
+--: is(copy_unchanged, FormatConverter)
 
-local function text_to(s) return to_utf16((s:gsub("\r\n", "\n"):gsub("\n", "\r\n"))) .. "\0\0" end
---: is(text_to, Turned)
-local function text_from(s) return ((from_utf16(s)):gsub("\r\n", "\n")) end
---: is(text_from, Turned)
+local function encode_text(text) return utf16_from_utf8((text:gsub("\r\n", "\n"):gsub("\n", "\r\n"))) .. "\0\0" end
+--: is(encode_text, FormatConverter)
+local function decode_text(bytes) return ((utf8_from_utf16(bytes)):gsub("\r\n", "\n")) end
+--: is(decode_text, FormatConverter)
 
 -- https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format: where things begin and end is written at the top, in 10 digits each.
-local function html_to(s)
-	--: is(s, String)
-	local function head(start, finish, first, last)
-		--: is(start, Number); is(finish, Number); is(first, Number); is(last, Number)
+local function encode_html(html)
+	--: is(html, String)
+	local function format_header(html_start, html_end, fragment_start, fragment_end)
+		--: is(html_start, Number); is(html_end, Number); is(fragment_start, Number); is(fragment_end, Number)
 		--: returns(String)
-		return ("Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n"):format(start, finish, first, last)
+		return ("Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n"):format(html_start, html_end, fragment_start, fragment_end)
 	end
-	local before, after = "<html><body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body></html>"
-	local start = #head(0, 0, 0, 0)
-	local first = start + #before
-	return head(start, first + #s + #after, first, first + #s) .. before .. s .. after .. "\0"
+	local prefix, suffix = "<html><body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body></html>"
+	local html_start = #format_header(0, 0, 0, 0)
+	local fragment_start = html_start + #prefix
+	return format_header(html_start, fragment_start + #html + #suffix, fragment_start, fragment_start + #html) .. prefix .. html .. suffix .. "\0"
 end
---: is(html_to, Turned)
-local function html_from(s)
-	--: is(s, String)
-	local first, last = tonumber(s:match("StartFragment:(%d+)") or ""), tonumber(s:match("EndFragment:(%d+)") or "")
-	if not first or not last or first > last or last > #s then return nil end
-	return s:sub(first + 1, last)
+--: is(encode_html, FormatConverter)
+local function decode_html(bytes)
+	--: is(bytes, String)
+	local fragment_start, fragment_end = tonumber(bytes:match("StartFragment:(%d+)") or ""), tonumber(bytes:match("EndFragment:(%d+)") or "")
+	if not fragment_start or not fragment_end or fragment_start > fragment_end or fragment_end > #bytes then return nil end
+	return bytes:sub(fragment_start + 1, fragment_end)
 end
---: is(html_from, Turned)
+--: is(decode_html, FormatConverter)
 
 -- DROPFILES: where the names begin, a point, whether that's in the title bar, whether they're UTF-16; then the names, each with a zero, and one more.
-local function files_to(s)
-	--: is(s, String)
-	local names = {}
-	for line in s:gmatch("[^\r\n]+") do
+local function encode_file_list(uri_list)
+	--: is(uri_list, String)
+	local native_paths = {}
+	for line in uri_list:gmatch("[^\r\n]+") do
 		local path = line:match("^file://localhost(/.*)$") or line:match("^file://(/.*)$")
 		if path then
-			path = path:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)
-			names[#names + 1] = to_utf16((path:gsub("^/UNC/", "//"):gsub("^/(%a:)", "%1"):gsub("/", "\\"))) .. "\0\0"
+			path = path:gsub("%%(%x%x)", function(hex_digits) return string.char(tonumber(hex_digits, 16) or 0) end)
+			native_paths[#native_paths + 1] = utf16_from_utf8((path:gsub("^/UNC/", "//"):gsub("^/(%a:)", "%1"):gsub("/", "\\"))) .. "\0\0"
 		elseif line:sub(1, 1) ~= "#" then return nil end
 	end
-	if #names == 0 then return nil end
-	return u32(20) .. u32(0) .. u32(0) .. u32(0) .. u32(1) .. table.concat(names) .. "\0\0"
+	if #native_paths == 0 then return nil end
+	return encode_u32(20) .. encode_u32(0) .. encode_u32(0) .. encode_u32(0) .. encode_u32(1) .. table.concat(native_paths) .. "\0\0"
 end
---: is(files_to, Turned)
-local function files_from(s)
-	--: is(s, String)
-	local at, lines = read_u32(s, 1) + 1, {}
+--: is(encode_file_list, FormatConverter)
+local function decode_file_list(bytes)
+	--: is(bytes, String)
+	local position, uri_lines = read_u32(bytes, 1) + 1, {}
 	-- Those without UTF-16 are from programs for Windows 98.
-	if read_u32(s, 17) == 0 then return nil end
-	while at < #s do
-		local name, used = from_utf16(s:sub(at))
-		if name == "" then break end
-		at = at + used - 1
-		local path = name:gsub("\\", "/"):gsub("^//", "/UNC/"):gsub("^(%a:)", "/%1")
-		lines[#lines + 1] = "file://" .. path:gsub("[^%w%-%._~/:]", function(char) return ("%%%02X"):format(char:byte() or 0) end) .. "\r\n"
+	if read_u32(bytes, 17) == 0 then return nil end
+	while position < #bytes do
+		local native_path, byte_count = utf8_from_utf16(bytes:sub(position))
+		if native_path == "" then break end
+		position = position + byte_count - 1
+		local path = native_path:gsub("\\", "/"):gsub("^//", "/UNC/"):gsub("^(%a:)", "/%1")
+		uri_lines[#uri_lines + 1] = "file://" .. path:gsub("[^%w%-%._~/:]", function(character) return ("%%%02X"):format(character:byte() or 0) end) .. "\r\n"
 	end
-	return #lines > 0 and table.concat(lines) or nil
+	return #uri_lines > 0 and table.concat(uri_lines) or nil
 end
---: is(files_from, Turned)
+--: is(decode_file_list, FormatConverter)
 
 -- A picture there is a .bmp without its first 14 bytes. The last four of them say where the pixels begin: after the head, three masks if it has some beside it, and the palette.
-local function bitmap_to(s)
-	--: is(s, String)
-	return s:sub(1, 2) == "BM" and s:sub(15) or nil
+local function encode_bitmap(bytes)
+	--: is(bytes, String)
+	return bytes:sub(1, 2) == "BM" and bytes:sub(15) or nil
 end
---: is(bitmap_to, Turned)
-local function bitmap_from(s)
-	--: is(s, String)
-	if #s < 40 then return nil end
-	local head, depth, how, colors = read_u32(s, 1), read_u16(s, 15), read_u32(s, 17), read_u32(s, 33)
-	if colors == 0 and depth <= 8 then colors = 2 ^ depth end
-	return "BM" .. u32(14 + #s) .. u32(0) .. u32(14 + head + (head == 40 and how == 3 and 12 or 0) + 4 * colors) .. s
+--: is(encode_bitmap, FormatConverter)
+local function decode_bitmap(bytes)
+	--: is(bytes, String)
+	if #bytes < 40 then return nil end
+	local header_size, bits_per_pixel, compression, palette_size = read_u32(bytes, 1), read_u16(bytes, 15), read_u32(bytes, 17), read_u32(bytes, 33)
+	if palette_size == 0 and bits_per_pixel <= 8 then palette_size = 2 ^ bits_per_pixel end
+	return "BM" .. encode_u32(14 + #bytes) .. encode_u32(0) .. encode_u32(14 + header_size + (header_size == 40 and compression == 3 and 12 or 0) + 4 * palette_size) .. bytes
 end
---: is(bitmap_from, Turned)
+--: is(decode_bitmap, FormatConverter)
 
-local function address_from(s) return (from_utf16(s)) .. "\r\n" end
---: is(address_from, Turned)
-local function nothing_to() return nil end
---: is(nothing_to, Turned)
+local function decode_url(bytes) return (utf8_from_utf16(bytes)) .. "\r\n" end
+--: is(decode_url, FormatConverter)
+local function encode_nothing() return nil end
+--: is(encode_nothing, FormatConverter)
 
 return function(c, memory)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
-	local texts = texts_of(c, memory)
-	local function named(name)
-		--: is(name, String)
+	local text_reader = buffer_strings(c, memory)
+	local function get_format_id(format_name)
+		--: is(format_name, String)
 		--: returns(Number)
-		return c.win_format(name) or 0
+		return c.win_format(format_name) or 0
 	end
-	local all = nil
-	--: is(all, Optional(List(Known)))
-	local function known()
-		--: returns(List(Known))
-		if all then return all end
-		local list = {
-			{ mime = "text/plain;charset=utf-8", format = CF_UNICODETEXT, to = text_to, from = text_from },
-			{ mime = "text/html", format = named("HTML Format"), to = html_to, from = html_from },
-			{ mime = "text/rtf", format = named("Rich Text Format"), to = same, from = same },
-			{ mime = "image/png", format = named("PNG"), to = same, from = same },
-			{ mime = "image/jpeg", format = named("JFIF"), to = same, from = same },
-			{ mime = "image/gif", format = named("GIF"), to = same, from = same },
-			{ mime = "image/bmp", format = CF_DIB, to = bitmap_to, from = bitmap_from },
-			{ mime = "text/uri-list", format = CF_HDROP, to = files_to, from = files_from },
-			{ mime = "text/uri-list", format = named("UniformResourceLocatorW"), to = nothing_to, from = address_from },
+	local known_formats = nil
+	--: is(known_formats, Optional(List(KnownFormat)))
+	local function list_known_formats()
+		--: returns(List(KnownFormat))
+		if known_formats then return known_formats end
+		local formats = {
+			{ media_type = "text/plain;charset=utf-8", format_id = CF_UNICODETEXT, encode = encode_text, decode = decode_text },
+			{ media_type = "text/html", format_id = get_format_id("HTML Format"), encode = encode_html, decode = decode_html },
+			{ media_type = "text/rtf", format_id = get_format_id("Rich Text Format"), encode = copy_unchanged, decode = copy_unchanged },
+			{ media_type = "image/png", format_id = get_format_id("PNG"), encode = copy_unchanged, decode = copy_unchanged },
+			{ media_type = "image/jpeg", format_id = get_format_id("JFIF"), encode = copy_unchanged, decode = copy_unchanged },
+			{ media_type = "image/gif", format_id = get_format_id("GIF"), encode = copy_unchanged, decode = copy_unchanged },
+			{ media_type = "image/bmp", format_id = CF_DIB, encode = encode_bitmap, decode = decode_bitmap },
+			{ media_type = "text/uri-list", format_id = CF_HDROP, encode = encode_file_list, decode = decode_file_list },
+			{ media_type = "text/uri-list", format_id = get_format_id("UniformResourceLocatorW"), encode = encode_nothing, decode = decode_url },
 		}
-		--: is(list, List(Known))
-		all = list
-		return list
+		--: is(formats, List(KnownFormat))
+		known_formats = formats
+		return formats
 	end
 
-	local function offered(types)
-		--: is(types, List(String))
-		--: returns(List(Out))
-		local list, has = {}, {}
-		--: is(list, List(Out)); is(has, Map(Number, Boolean))
-		local function add(format, mime, to)
-			--: is(format, Number); is(mime, String); is(to, Turned)
+	local function list_offered_formats(media_types)
+		--: is(media_types, List(String))
+		--: returns(List(OfferedFormat))
+		local offered_formats, has_format_id = {}, {}
+		--: is(offered_formats, List(OfferedFormat)); is(has_format_id, Map(Number, Boolean))
+		local function add_format(format_id, media_type, encode)
+			--: is(format_id, Number); is(media_type, String); is(encode, FormatConverter)
 			--: returns()
-			if format == 0 or has[format] then return end
-			has[format] = true
-			list[#list + 1] = { format = format, mime = mime, to = to }
+			if format_id == 0 or has_format_id[format_id] then return end
+			has_format_id[format_id] = true
+			offered_formats[#offered_formats + 1] = { format_id = format_id, media_type = media_type, encode = encode }
 		end
-		for _, mime in ipairs(types) do
+		for _, media_type in ipairs(media_types) do
 			local is_known = false
-			for _, one in ipairs(known()) do
-				if one.mime == mime and one.to ~= nothing_to then
-					add(one.format, mime, one.to)
+			for _, known_format in ipairs(list_known_formats()) do
+				if known_format.media_type == media_type and known_format.encode ~= encode_nothing then
+					add_format(known_format.format_id, media_type, known_format.encode)
 					is_known = true
 				end
 			end
 			-- Others go by their own name, as browsers do it, too. One without "/" is of X11.
-			if not is_known and mime:find("/", 1, true) and not mime:find("^x%-special/") and not mime:find("^text/plain") then add(named(mime), mime, same) end
+			if not is_known and media_type:find("/", 1, true) and not media_type:find("^x%-special/") and not media_type:find("^text/plain") then add_format(get_format_id(media_type), media_type, copy_unchanged) end
 		end
-		return list
+		return offered_formats
 	end
 
-	local function given(numbers)
-		--: is(numbers, List(Number))
-		--: returns(Map(String, In))
-		local by_type, has = {}, {}
-		--: is(by_type, Map(String, In)); is(has, Map(Number, Boolean))
-		for _, format in ipairs(numbers) do has[format] = true end
-		for _, one in ipairs(known()) do
-			if has[one.format] and not by_type[one.mime] then by_type[one.mime] = { format = one.format, from = one.from } end
+	local function find_available_formats(format_ids)
+		--: is(format_ids, List(Number))
+		--: returns(Map(String, AvailableFormat))
+		local formats_by_media_type, has_format_id = {}, {}
+		--: is(formats_by_media_type, Map(String, AvailableFormat)); is(has_format_id, Map(Number, Boolean))
+		for _, format_id in ipairs(format_ids) do has_format_id[format_id] = true end
+		for _, known_format in ipairs(list_known_formats()) do
+			if has_format_id[known_format.format_id] and not formats_by_media_type[known_format.media_type] then formats_by_media_type[known_format.media_type] = { format_id = known_format.format_id, decode = known_format.decode } end
 		end
-		for _, format in ipairs(numbers) do
-			local name = format >= 0xC000 and texts.take(function(room) return c.win_format_name(format, room) end)
-			if name and name:find("^%l[%w%-%.]*/[%w%-%.%+;=]+$") and not by_type[name] then by_type[name] = { format = format, from = same } end
+		for _, format_id in ipairs(format_ids) do
+			local format_name = format_id >= 0xC000 and text_reader.read_text(function(buffer) return c.win_format_name(format_id, buffer) end)
+			if format_name and format_name:find("^%l[%w%-%.]*/[%w%-%.%+;=]+$") and not formats_by_media_type[format_name] then formats_by_media_type[format_name] = { format_id = format_id, decode = copy_unchanged } end
 		end
-		return by_type
+		return formats_by_media_type
 	end
 
-	return { offered = offered, given = given }
+	return { list_offered_formats = list_offered_formats, find_available_formats = find_available_formats }
 end

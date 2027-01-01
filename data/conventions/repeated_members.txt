@@ -473,7 +473,7 @@ lua/commands/process_runner.lua ProcessFileChange: path
 lua/commands/process_runner.lua FileChanges: is_complete
 lua/commands/process_runner.lua ProcessListener: on_exit
 lua/commands/process_runner.lua RunningProcess: write stop
-lua/commands/process_runner.lua Program: path name run
+lua/commands/process_runner.lua Program: path name is_sandboxed run
 lua/commands/process_runner.lua ProgramOpener: open
 lua/commands/argument_list.lua Argument: words
 lua/commands/argument_list.lua Call: program arguments
@@ -1202,7 +1202,7 @@ lua/pdog/presentation.lua Tool: id run
 lua/pdog/presentation.lua Point: x y
 lua/pdog/presentation.lua Passing: on_drag_moved find_draggable_content copied find_accepted_media_type on_drag_over_changed on_drop_or_paste
 lua/pdog/presentation.lua Around: root is_part
-lua/pdog/presentation.lua WindowOptions: around spot person title ui_state view initial_size page get_theme controls press hover remember passing on_closed
+lua/pdog/presentation.lua WindowOptions: around spot person title ui_state view initial_size page get_theme controls press hover remember on_closed
 lua/pdog/presentation.lua Window: state come replace open_chooser close forget switch_to_window request_activation set_title size move_and_resize copy read_clipboard clipboard list_element_paths_at box open_menu move drag
 lua/pdog/presentation.lua PaletteOptions: title ui_state page pictures commands hear get_theme takes take on_closed
 lua/pdog/presentation.lua PaletteWindow: close
@@ -2207,7 +2207,7 @@ lua/kernel/netlink.lua Operation: name doc does request reply set header takes g
 lua/kernel/netlink.lua Message: flags number body
 lua/kernel/netlink.lua Family: name version operations groups sets ask answer
 lua/kernel/yaml.lua Node: text items fields order
-lua/keys/global_shortcuts.lua ShortcutTrigger: key shift ctrl alt super
+lua/keys/global_shortcuts.lua ShortcutTrigger: key shift ctrl alt
 lua/keys/global_shortcuts.lua ShortcutRequest: description
 lua/keys/global_shortcuts.lua ShortcutAssignedEvent: discriminator shortcut_request
 lua/keys/global_shortcuts.lua ShortcutPressedEvent: discriminator shortcut_request
@@ -2251,7 +2251,7 @@ lua/linux/gpu_process.lua Sent: done file
 lua/linux/gpu_process.lua Export: fd offset pitch modifier max_width_px
 lua/linux/gpu_process.lua Options: c memory architecture root socket now_ms log files getenv kept_in told
 lua/linux/gpu_process.lua Writer: finish
-lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list log pipes wake now_ms
+lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list log wake now_ms
 lua/linux/commands.lua Wall: path reads
 lua/linux/commands.lua Options: c memory socket now_ms environment
 lua/linux/commands.lua Seen: size mtime mtime_nsec
@@ -4545,7 +4545,7 @@ lua/model_weights/safetensors.lua Pair: key value
 lua/model_weights/safetensors.lua Header: metadata tensors ends_at
 lua/model_weights/tensor.lua Tensor: name type shape parameters size_bytes
 lua/model_weights/tensor.lua Totals: parameters size_bytes types
-lua/window/saved_position.lua MonitorGeometry: name x y width height is_active
+lua/window/saved_position.lua MonitorGeometry: name monitor_description x y width height work_area is_active
 lua/window/saved_position.lua WindowPlacement: monitor_connector_name x y width height workspace is_floating is_sticky desktop_name
 lua/window/saved_position.lua ScreenPosition: monitor_connector_name x y
 lua/window/saved_position.lua WindowDesktopState: desktop_name workspace is_floating is_sticky
@@ -4598,33 +4598,32 @@ lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_m
 lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms
 lua/window/window.lua VisiblePopup: has_grab display_list x y box
 lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag
-lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log
-lua/windows/commands.lua Seen: size mtime mtime_nsec
-lua/windows/commands.lua Snapshot: files is_whole
-lua/windows/worker_process.lua Options: c memory turns root now_ms log
-lua/windows/window_events.lua Event: kind time shift ctrl alt super numbers text
-lua/windows/window_events.lua Screen: name about all free scale
-lua/windows/window_events.lua Desk: own screens
-lua/windows/formats.lua Out: format mime to
-lua/windows/formats.lua In: format from
-lua/windows/formats.lua Known: mime format to from
-lua/windows/sandboxed_process.lua Options: c memory turns root random_bytes notes now_ms log
-lua/windows/sandboxed_process_child.lua Read: size read
-lua/windows/sandboxed_process_child.lua System: c memory
-lua/windows/network.lua Options: c memory turns now_ms now_unix_seconds certificates random_bytes decoder tls log
-lua/windows/native_window.lua System: c memory turns desk passing glyphs windows now_ms log
-lua/windows/data_exchange.lua M: heard offer given over drag leave
-lua/windows/data_exchange.lua Offer: offered formats
-lua/windows/sound_lines.lua Options: c memory turns now_ms
-lua/windows/standing.lua System: c memory desk windows
-lua/windows/starting.lua What: path words directory environment container most_bytes pipes
-lua/windows/starting.lua Program: own to from said close
-lua/windows/system.lua Options: collector getenv index_keeping c hb sqlite tls memory root app_id name log
-lua/windows/trash.lua Options: at c memory turns files
-lua/windows/event_loop.lua Watched: is_ready handler
-lua/windows/event_loop.lua M: watch wake wait
-lua/windows/file_watcher.lua Options: c memory turns
-lua/windows/window.lua Queue: events callbacks
+lua/windows/commands.lua ProgramOpenerDependencies: c memory event_loop files random_bytes container_records_path now_ms environment is_sandboxed log
+lua/windows/commands.lua FileFingerprint: size mtime mtime_nsec
+lua/windows/commands.lua FolderSnapshot: files is_complete
+lua/windows/worker_process.lua WorkerProcessDependencies: c memory event_loop root now_ms log
+lua/windows/window_events.lua NativeWindowEvent: time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed text
+lua/windows/window_events.lua Monitor: name monitor_description bounds work_area scale
+lua/windows/formats.lua OfferedFormat: format_id media_type encode
+lua/windows/formats.lua AvailableFormat: format_id decode
+lua/windows/formats.lua KnownFormat: media_type format_id encode decode
+lua/windows/sandboxed_process.lua SandboxedProcessDependencies: c memory event_loop root random_bytes container_records_path now_ms log
+lua/windows/sandboxed_process_child.lua ReadableFileSource: size read
+lua/windows/sandboxed_process_child.lua ChildProcessLibraries: c memory
+lua/windows/network.lua Options: c memory event_loop now_ms now_unix_seconds certificates random_bytes decoder tls log
+lua/windows/native_window.lua NativeWindowSystem: c memory event_loop now_ms log
+lua/windows/data_exchange.lua DataExchange: set_data_source get_data_offer start_drag
+lua/windows/data_exchange.lua FormattedDataSource: formats
+lua/windows/sound_lines.lua PlaybackDeviceDependencies: c memory event_loop now_ms
+lua/windows/standing.lua DesktopWindowDependencies: c memory desk windows
+lua/windows/starting.lua ProcessOptions: program_path arguments environment container max_memory_bytes
+lua/windows/starting.lua StartedProcess: input output close
+lua/windows/system.lua SystemOptions: collector getenv index_keeping c hb sqlite tls memory root app_id name log
+lua/windows/trash.lua TrashDependencies: get_folder c memory event_loop files
+lua/windows/event_loop.lua EventSource: is_ready handler
+lua/windows/event_loop.lua WindowsEventLoop: watch schedule wait
+lua/windows/file_watcher.lua FileWatcherDependencies: c memory event_loop
+lua/windows/window.lua WindowQueue: events callbacks
 lua/writing/syntax_error_highlighting.lua QueryGroup: keywords
 lua/writing/external_checker.lua CheckerOutput: stderr_text exit_code
 lua/writing/external_checker.lua CheckerEdit: start_byte end_byte new_text
