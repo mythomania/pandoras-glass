@@ -69,7 +69,7 @@ return function(options)
 	local own = { find_items = function(conditions, told)
 		local of_key = {} --: is(of_key, List(property.Condition))
 		for _, one in ipairs(conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
-		return collections.filter(function(listed)
+		return collections.find_matching_files(function(listed)
 			return list(function(key) return property.matches_conditions({ { discriminator = "text", name = key_property, text = key } }, of_key) == true end, nil, listed)
 		end, conditions, told)
 	end, add_file = function(file, told)
@@ -82,6 +82,6 @@ return function(options)
 		local wanted, why = placed(properties)
 		if not wanted then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return objects.beginning(wanted.key, wanted.key, nil, wanted.about, making(wanted.key))(told)
-	end, list_property_names = function(told) return collections.list_names(function(listed) return list(function() return true end, nil, listed) end, told) end } --: is(own, collections.Collection)
+	end, list_property_names = function(told) return collections.list_property_names_of_files(function(listed) return list(function() return true end, nil, listed) end, told) end } --: is(own, collections.Collection)
 	return own
 end

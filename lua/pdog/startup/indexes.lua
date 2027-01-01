@@ -10,7 +10,7 @@ local known_names = require("pdog.file_name_cache")
 local note_files = require("pdog.note_files")
 
 --: Indexes = { folders = indexed_folders.IndexedFolders, names = known_names.KnownNames, close = Function({}, {}) }
---: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, settings = own_settings.Settings, properties = file_finding.ReadProperties, notebook_folders = Function({}, { List(note_files.Folder) }) }
+--: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, settings = own_settings.Settings, properties = file_finding.PropertyReader, notebook_folders = Function({}, { List(note_files.Folder) }) }
 
 return function(o)
 	--: is(o, Options)

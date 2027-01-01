@@ -29,10 +29,10 @@ local function tail_of(file, from_byte, size)
 	--: is(from_byte, Number)
 	--: is(size, Number)
 	--: returns(files.File)
-	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, told)
-		return file.read_part({ from_byte = from_byte + range.from_byte, count_bytes = math.max(0, math.min(range.count_bytes, size - from_byte - range.from_byte)) }, told)
+	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacked_bytes_before_start = file.unpacked_bytes_before_start and file.unpacked_bytes_before_start + from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, callback)
+		return file.read_part({ from_byte = from_byte + range.from_byte, byte_count = math.max(0, math.min(range.byte_count, size - from_byte - range.from_byte)) }, callback)
 	end } --: is(tail, files.File)
-	tail.read = function(told) return files.read_whole(tail, told) end
+	tail.read = function(callback) return files.read_whole_file(tail, callback) end
 	return tail
 end
 
@@ -50,11 +50,11 @@ return function(options, kind)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(Number) }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 8 }, function(head)
 			if head.discriminator ~= "done" then return fail(head) end
 			if head.value:sub(1, #beginning) == beginning then return next_(0) end
 			if head.value:sub(1, 2) ~= "MZ" and head.value:sub(1, 4) ~= "\127ELF" then return next_(nil) end
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = PROGRAM }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = PROGRAM }, function(got)
 				if got.discriminator ~= "done" then return fail(got) end
 				local found = got.value:find(beginning, 1, true)
 				next_(found and found - 1)
@@ -70,7 +70,7 @@ return function(options, kind)
 		--: returns()
 		find_beginning(steps, file, fail, function(from_byte)
 			if not from_byte then return fail(results.failed("it isn't a " .. kind .. " archive")) end
-			steps.set_current_operation(files.find_size(file, function(size)
+			steps.set_current_operation(files.find_file_size(file, function(size)
 				if size.discriminator ~= "done" then return fail(size) end
 				local tail = tail_of(file, from_byte, size.value)
 				local function open()
@@ -98,8 +98,8 @@ return function(options, kind)
 						if item.discriminator == "file" then
 							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(own.index)
 							before = before + (entry.size_bytes or 0)
-							local other = entry.same_as and by_path[entry.same_as]
-							if other then own.first, item.file_id, item.size_bytes = known[other] and known[other].first or other, other.file_id, other.size_bytes end
+							local other_item = entry.same_as and by_path[entry.same_as]
+							if other_item then own.first, item.file_id, item.size_bytes = known[other_item] and known[other_item].first or other_item, other_item.file_id, other_item.size_bytes end
 						elseif item.discriminator == "link" and not item.leads_to then item.discriminator = "other" end
 						items[#items + 1], known[item], streams[item] = item, own, stream
 						by_path[entry.path] = item
@@ -122,13 +122,13 @@ return function(options, kind)
 		local entry = assert(known[item])
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
-		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.deliver_later(tools, told, results.failed("it's encrypted")) end } end
-		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = decompressed_random_access.reader(tools, function() return stream(own.index) end, held.size_bytes) }
+		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed("it's encrypted")) end } end
+		return { unpacks_before_bytes = own.before_bytes + (file.unpacked_bytes_before_start or 0), read_part = decompressed_random_access.reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
 
-	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, told)
+	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, callback)
 		local steps = results.create_operation_sequence()
-		find_beginning(steps, file, told, function(found) told(results.success(found ~= nil)) end)
+		find_beginning(steps, file, callback, function(found) callback(results.success(found ~= nil)) end)
 		return steps.operation
 	end } })
 end

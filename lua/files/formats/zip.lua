@@ -62,12 +62,12 @@ end
 local function changed_at(extra)
 	--: is(extra, String)
 	--: returns(Optional(Number))
-	local at = 1
-	while at + 4 <= #extra do
-		local size = number(extra, at + 2, 2)
-		if extra:sub(at, at + 1) == "UT" and size >= 5 and number(extra, at + 4, 1) % 2 == 1 then return number(extra, at + 5, 4) end
-		if number(extra, at, 2) == 10 and size >= 16 and number(extra, at + 8, 2) == 1 and number(extra, at + 10, 2) >= 8 then return number(extra, at + 12, 8) / 1e7 - 11644473600 end
-		at = at + 4 + size
+	local position = 1
+	while position + 4 <= #extra do
+		local size = number(extra, position + 2, 2)
+		if extra:sub(position, position + 1) == "UT" and size >= 5 and number(extra, position + 4, 1) % 2 == 1 then return number(extra, position + 5, 4) end
+		if number(extra, position, 2) == 10 and size >= 16 and number(extra, position + 8, 2) == 1 and number(extra, position + 10, 2) >= 8 then return number(extra, position + 12, 8) / 1e7 - 11644473600 end
+		position = position + 4 + size
 	end
 	return nil
 end
@@ -75,14 +75,14 @@ end
 local function without_64(extra)
 	--: is(extra, String)
 	--: returns(String, Optional(String))
-	local at, kept, found = 1, {}, nil
+	local position, kept, found = 1, {}, nil
 	--: is(kept, List(String)); is(found, Optional(String))
-	while at + 4 <= #extra + 1 do
-		local size = number(extra, at + 2, 2)
-		if extra:sub(at, at + 1) == "\1\0" then found = extra:sub(at + 4, at + 3 + size) else kept[#kept + 1] = extra:sub(at, at + 3 + size) end
-		at = at + 4 + size
+	while position + 4 <= #extra + 1 do
+		local size = number(extra, position + 2, 2)
+		if extra:sub(position, position + 1) == "\1\0" then found = extra:sub(position + 4, position + 3 + size) else kept[#kept + 1] = extra:sub(position, position + 3 + size) end
+		position = position + 4 + size
 	end
-	kept[#kept + 1] = extra:sub(at)
+	kept[#kept + 1] = extra:sub(position)
 	return table.concat(kept), found
 end
 
@@ -121,12 +121,12 @@ local function read_entries(list, count, shift, listed_at)
 	end
 	local by_place = {}
 	--: is(by_place, List(Entry))
-	for i, one in ipairs(entries) do by_place[i] = one end
+	for i, entry in ipairs(entries) do by_place[i] = entry end
 	table.sort(by_place, function(a, b) return a.local_header_offset < b.local_header_offset end)
-	for i, one in ipairs(by_place) do
+	for i, entry in ipairs(by_place) do
 		local following = by_place[i + 1]
-		if following then one.next_at = following.local_header_offset end
-		if one.local_header_offset < 0 or one.local_header_offset + ENTRY_BYTES + #one.path + one.packed_bytes > one.next_at then return nil, "entries overlap or are missing" end
+		if following then entry.next_at = following.local_header_offset end
+		if entry.local_header_offset < 0 or entry.local_header_offset + ENTRY_BYTES + #entry.path + entry.packed_bytes > entry.next_at then return nil, "entries overlap or are missing" end
 	end
 	local first = by_place[1]
 	return { entries = entries, first_at = first and first.local_header_offset or listed_at, comment = "" }, nil
@@ -145,12 +145,12 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number, Number, Number, Number, String }, {}))
 		--: returns()
-		steps.set_current_operation(files.find_size(file, function(sized)
+		steps.set_current_operation(files.find_file_size(file, function(sized)
 			if sized.discriminator ~= "done" then return fail(sized) end
 			local size = sized.value
 			if size == 0 then return next_(0, 0, 0, 0, "\0\0") end
 			local tail = math.min(size, END_BYTES + LONGEST_COMMENT + PLACE_64_BYTES)
-			steps.set_current_operation(file.read_part({ from_byte = size - tail, count_bytes = tail }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = size - tail, byte_count = tail }, function(got)
 				if got.discriminator ~= "done" then return fail(got) end
 				local text, found = got.value, nil
 				--: is(found, Optional(Number))
@@ -161,23 +161,23 @@ return function(tools)
 					end
 				end
 				if not found then return fail(results.failed("it isn't a ZIP archive, or it's incomplete")) end
-				local at = found
-				local count, bytes, from, comment = number(text, at + 10, 2), number(text, at + 12, 4), number(text, at + 16, 4), text:sub(at + 20)
-				local ends_at = size - tail + at - 1
-				if text:sub(at - PLACE_64_BYTES, at - PLACE_64_BYTES + 3) ~= PLACE_64 then
+				local position = found
+				local count, bytes, from, comment = number(text, position + 10, 2), number(text, position + 12, 4), number(text, position + 16, 4), text:sub(position + 20)
+				local ends_at = size - tail + position - 1
+				if text:sub(position - PLACE_64_BYTES, position - PLACE_64_BYTES + 3) ~= PLACE_64 then
 					local listed_at = ends_at - bytes
 					-- What was put before the archive afterwards isn't in its own numbers.
 					if listed_at < from then return fail(results.failed("this ZIP archive is incomplete")) end
 					return next_(count, bytes, listed_at, listed_at - from, comment)
 				end
 				-- 4.3.14 and 4.3.15: right before that, but for data that nobody has defined.
-				local said = number(text, at - PLACE_64_BYTES + 8, 8)
+				local said = number(text, position - PLACE_64_BYTES + 8, 8)
 				local function read_64(place, or_else)
 					--: is(place, Number)
 					--: is(or_else, Function({}, {}))
 					--: returns()
 					if place < 0 or place + END_64_BYTES > ends_at then return or_else() end
-					steps.set_current_operation(file.read_part({ from_byte = place, count_bytes = END_64_BYTES }, function(long)
+					steps.set_current_operation(file.read_part({ from_byte = place, byte_count = END_64_BYTES }, function(long)
 						if long.discriminator ~= "done" then return fail(long) end
 						local own = long.value
 						if own:sub(1, 4) ~= END_64 then return or_else() end
@@ -202,7 +202,7 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = entry.local_header_offset, byte_count = ENTRY_BYTES }, function(head)
 			if head.discriminator ~= "done" then return fail(head) end
 			local from = entry.local_header_offset + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
 			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its local file header doesn't match the central directory")) end
@@ -216,23 +216,23 @@ return function(tools)
 		--: returns(archives.Content)
 		local entry = assert(known[item])
 		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "its compression method isn't supported" or nil
-		if why then return { unpacks_before_bytes = nil, read_part = function(_, told) return results.deliver_later(tools, told, results.failed(why)) end } end
+		if why then return { unpacks_before_bytes = nil, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed(why)) end } end
 		if entry.method == STORED then
 			local from, crc, checked = nil, 0, 0
 			--: is(from, Optional(Number))
-			local function read_part(range, told)
+			local function read_part(range, callback)
 				--: is(range, files.Range)
-				--: is(told, results.ResultCallback(String))
+				--: is(callback, results.ResultCallback(String))
 				--: returns(Running)
-				local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
+				local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.byte_count, entry.size - range.from_byte))
 				local function go_on(begins_at)
 					--: is(begins_at, Number)
 					--: returns()
 					from = begins_at
-					steps.set_current_operation(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
-						if got.discriminator ~= "done" then return told(got) end
-						if #got.value ~= count then return told(results.failed("the archive is incomplete")) end
-						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return told(got) end
+					steps.set_current_operation(file.read_part({ from_byte = begins_at + range.from_byte, byte_count = count }, function(got)
+						if got.discriminator ~= "done" then return callback(got) end
+						if #got.value ~= count then return callback(results.failed("the archive is incomplete")) end
+						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return callback(got) end
 						-- Whoever reads it from the beginning on gets it checked.
 						decompressed_random_access.slowly(tools, steps, got.value, function(slice)
 							crc, checked = inflate.crc32(crc, slice) % 2 ^ 32, checked + #slice
@@ -240,30 +240,30 @@ return function(tools)
 						end, function()
 							if steps.is_canceled() then
 								checked = -1
-								return told({ discriminator = "stopped" })
+								return callback({ discriminator = "stopped" })
 							end
-							if checked == entry.size and crc ~= entry.crc then told(results.failed("it's damaged: the checksum doesn't match")) else told(got) end
+							if checked == entry.size and crc ~= entry.crc then callback(results.failed("it's damaged: the checksum doesn't match")) else callback(got) end
 						end)
 					end))
 				end
-				if from then go_on(from) else find_content(steps, file, entry, told, go_on) end
+				if from then go_on(from) else find_content(steps, file, entry, callback, go_on) end
 				return steps.operation
 			end
-			return { read_part = read_part, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + entry.local_header_offset }
+			return { read_part = read_part, unpacks_before_bytes = file.unpacked_bytes_before_start and file.unpacked_bytes_before_start + entry.local_header_offset }
 		end
 		local function start()
 			--: returns(decompressed_random_access.Stream)
 			local stream = nil
 			--: is(stream, Optional(decompressed_random_access.Stream))
-			return { read = function(told)
+			return { read = function(callback)
 				local steps = results.create_operation_sequence()
 				local function go_on(own)
 					--: is(own, decompressed_random_access.Stream)
 					--: returns()
-					steps.set_current_operation(own.read(told))
+					steps.set_current_operation(own.read(callback))
 				end
 				if stream then go_on(stream) else
-					find_content(steps, file, entry, told, function(from)
+					find_content(steps, file, entry, callback, function(from)
 						-- As gzip data, whose head and end say no more than what is known here (RFC 1952).
 						local own = decompressed_random_access.inflating(tools, file, from, entry.packed_bytes, "\31\139\8\0\0\0\0\0\0\255", four(entry.crc) .. four(entry.size % 2 ^ 32))
 						stream = own
@@ -273,7 +273,7 @@ return function(tools)
 				return steps.operation
 			end, close = function() if stream then stream.close() end end }
 		end
-		return { read_part = decompressed_random_access.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.local_header_offset or 0) }
+		return { read_part = decompressed_random_access.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacked_bytes_before_start or 0) + (file.unpacked_bytes_before_start and entry.local_header_offset or 0) }
 	end
 
 	local function list(steps, file, fail, next_)
@@ -283,11 +283,11 @@ return function(tools)
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
-			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("it contains too many files to list")) end
-			steps.set_current_operation(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
+			if count > archives.MOST_ITEMS or files.find_size_error(bytes) then return fail(results.failed("it contains too many files to list")) end
+			steps.set_current_operation(file.read_part({ from_byte = listed_at, byte_count = math.max(1, bytes) }, function(listed)
 				if listed.discriminator ~= "done" then return fail(listed) end
-				local directory, why = read_entries(listed.value, count, shift, listed_at)
-				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (why or ""))) end
+				local directory, error_message = read_entries(listed.value, count, shift, listed_at)
+				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (error_message or ""))) end
 				directory.comment = comment
 				local items, links, loses, is_signed = {}, {}, {}, false
 				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.DataLoss))
@@ -308,23 +308,23 @@ return function(tools)
 					next_(listing)
 				end
 				-- An APK can have its signature right before the directory.
-				local at = 0
+				local index = 0
 				local function next_link()
 					--: returns()
-					at = at + 1
-					local link = links[at]
+					index = index + 1
+					local link = links[index]
 					if link then
 						if (link.size_bytes or 0) > LONGEST_LINK then
 							link.discriminator = "other"
 							return next_link()
 						end
-						return steps.set_current_operation(content(file, link).read_part({ from_byte = 0, count_bytes = LONGEST_LINK }, function(got)
+						return steps.set_current_operation(content(file, link).read_part({ from_byte = 0, byte_count = LONGEST_LINK }, function(got)
 							if got.discriminator == "done" then link.leads_to = got.value else link.discriminator = "other" end
 							next_link()
 						end))
 					end
 					if is_signed or listed_at < 16 or #directory.entries == 0 then return finish() end
-					steps.set_current_operation(file.read_part({ from_byte = listed_at - 16, count_bytes = 16 }, function(got)
+					steps.set_current_operation(file.read_part({ from_byte = listed_at - 16, byte_count = 16 }, function(got)
 						if got.discriminator ~= "done" then return fail(got) end
 						is_signed = got.value == "APK Sig Block 42"
 						finish()
@@ -462,7 +462,7 @@ return function(tools)
 				else
 					local written = entry.path:sub(-1) == "/" and path .. "/" or path
 					-- The name is also before the content (section 4.3.7).
-					return steps.set_current_operation(job.file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(got)
+					return steps.set_current_operation(job.file.read_part({ from_byte = entry.local_header_offset, byte_count = ENTRY_BYTES }, function(got)
 						if got.discriminator ~= "done" then return fail(got) end
 						local head = got.value
 						local rest = entry.local_header_offset + ENTRY_BYTES + number(head, 27, 2)
@@ -483,19 +483,19 @@ return function(tools)
 		go_on(1)
 	end
 
-	local function recognize(file, told)
+	local function recognize(file, callback)
 		--: is(file, files.File)
-		--: is(told, results.ResultCallback(Boolean))
+		--: is(callback, results.ResultCallback(Boolean))
 		--: returns(Running)
-		if file.size_bytes == 0 then return results.deliver_later(tools, told, results.success(false)) end
+		if file.size_bytes == 0 then return results.deliver_later(tools, callback, results.success(false)) end
 		if not file.size_bytes then
 			-- Its end can only be found by unpacking all of it.
-			return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got)
-				if got.discriminator == "done" then told(results.success(got.value == ENTRY or got.value == END)) else told(got) end
+			return file.read_part({ from_byte = 0, byte_count = 4 }, function(got)
+				if got.discriminator == "done" then callback(results.success(got.value == ENTRY or got.value == END)) else callback(got) end
 			end)
 		end
 		local steps = results.create_operation_sequence()
-		find_end(steps, file, function(trouble) if trouble.discriminator == "failed" then told(results.success(false)) else told(trouble) end end, function() told(results.success(true)) end)
+		find_end(steps, file, function(trouble) if trouble.discriminator == "failed" then callback(results.success(false)) else callback(trouble) end end, function() callback(results.success(true)) end)
 		return steps.operation
 	end
 

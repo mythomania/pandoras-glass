@@ -69,7 +69,7 @@ function M.new(o)
 			told(results.success(file_of(result.value, path)))
 		end
 		local given = { is_same_as = function(other) return file.is_same_as(own_files[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version,
-			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
+			is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
 		if change and replace then
 			local keep = change.keep
 			given.replace = function(content, told)

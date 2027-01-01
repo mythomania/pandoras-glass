@@ -83,7 +83,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 | **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/sequential_table.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
-A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+A sheet over 256 MB unpacked (`file.MAX_BYTES_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
 
 ### A database of somebody else
 

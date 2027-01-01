@@ -4,7 +4,7 @@
 --     on_disk(path) -> a File of model_3d.open_model for the file at this path. What the model names is only read below the folder of
 --       that file, also where links lead
 --     reached(file, beside) -> one for a files.file.File that has no path, such as an entry of an archive. It's read as a whole,
---       so only up to file.MOST_AT_ONCE. beside(names, told): the file that these names lead to from its folder, as
+--       so only up to file.MAX_BYTES_AT_ONCE. beside(names, told): the file that these names lead to from its folder, as
 --       pdog.resource_file's beside tells it
 local files = require("files.file")
 local memories = require("bind.memory")
@@ -65,8 +65,8 @@ return function(o)
 		--: returns(openings.File)
 		local own = { read = function(done)
 			local size = file.size_bytes
-			if size and size > files.MOST_AT_ONCE then
-				return o.wake(function() done(nil, ("Can't read this model: files over %d MiB can only be read from a disk."):format(files.MOST_AT_ONCE / 2 ^ 20)) end, 0)
+			if size and size > files.MAX_BYTES_AT_ONCE then
+				return o.wake(function() done(nil, ("Can't read this model: files over %d MiB can only be read from a disk."):format(files.MAX_BYTES_AT_ONCE / 2 ^ 20)) end, 0)
 			end
 			file.read(function(content)
 				if content.discriminator ~= "done" then return done(nil, results.error_message_from_result(content)) end
@@ -79,7 +79,7 @@ return function(o)
 				local function go_on()
 					local count = min(PIECE, size - at)
 					if count <= 0 then return done(nil) end
-					other.read_part({ from_byte = at, count_bytes = count }, function(part)
+					other.read_part({ from_byte = at, byte_count = count }, function(part)
 						if part.discriminator ~= "done" then return done("it can't be read") end
 						if #part.value ~= count then return done("it's shorter than the model says") end
 						into:write_string(at, part.value)

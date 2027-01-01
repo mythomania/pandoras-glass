@@ -260,7 +260,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		end
 		local first_bytes, error_message, byte_count = read_first_bytes(image.original_path)
 		if not first_bytes then return fail(error_message, false) end
-		local size_problem = files.problem_of_size(byte_count)
+		local size_problem = files.find_size_error(byte_count)
 		if size_problem then return fail("Can't be converted: " .. size_problem .. ".", false) end
 		local bytes, read_error = disk.read_file(image.original_path)
 		if not bytes then return fail(describe_failure("Can't be read", read_error), false) end

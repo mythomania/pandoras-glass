@@ -50,7 +50,7 @@ local function read(steps, source, range, told, next_)
 		find(steps, source, told, function(entry, size)
 			local from, count = range(size)
 			if count <= 0 then return next_("", from, size) end
-			steps.set_current_operation(entry.file.read_part({ from_byte = from, count_bytes = count }, function(result)
+			steps.set_current_operation(entry.file.read_part({ from_byte = from, byte_count = count }, function(result)
 				if result.discriminator == "done" then return next_(result.value, from, size) end
 				if left <= 1 or result.discriminator == "stopped" then return told(result) end
 				try(left - 1)

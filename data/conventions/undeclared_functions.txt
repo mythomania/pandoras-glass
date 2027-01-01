@@ -82,7 +82,6 @@ lua/feeds/yt_dlp.lua: return
 lua/files/archive_writer.lua: return
 lua/files/disk_worker.lua: return
 lua/files/disks.lua: return
-lua/files/embedded_parts.lua: return
 lua/files/libarchive_entry_streams.lua: return
 lua/files/formats/asar.lua: return
 lua/files/formats/gzip.lua: return

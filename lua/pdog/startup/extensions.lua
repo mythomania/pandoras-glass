@@ -144,7 +144,7 @@ function M.start(o)
 	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (sys.find_app_folder_path("state") or o.person_home) .. "/extension_packages", package_files = sys.files,
 		copy_package = function(file, path, told)
 			return write_new(path, function(write, filled)
-				return files.read_in_pieces(file, files.PIECE, write, function(read)
+				return files.read_in_chunks(file, files.COPY_CHUNK_BYTES, write, function(read)
 					if read.discriminator ~= "done" then return filled(read) end
 					filled(results.success_without_value)
 				end)

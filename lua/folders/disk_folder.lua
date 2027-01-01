@@ -182,7 +182,7 @@ return function(options)
 						local chunk_value, current_status = values[1], disk_worker_tasks.to_status(values[2])
 						local chunk = type(chunk_value) == "string" and chunk_value or ""
 						content_parts[#content_parts + 1], read_byte_count, last_status = chunk, read_byte_count + #chunk, current_status
-						local error_message = files.problem_of_size(read_byte_count)
+						local error_message = files.find_size_error(read_byte_count)
 						if error_message then return finish(results.failed(error_message)) end
 						operation_sequence.report_progress({ completed_count = read_byte_count, total_count = requested_byte_count or current_status and current_status.size - start_offset or nil, unit = "bytes" })
 						if #chunk < chunk_size then return finish(results.success(table.concat(content_parts))) end
@@ -340,9 +340,9 @@ return function(options)
 			end
 			local known_file = { path = path, identity = identities.get_identity(path), status = status } --: is(known_file, KnownFile)
 			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_nsec / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.permission_bits % 128 >= 64,
-				unpacks_before_bytes = nil, data_losses_on_change = {},
+				unpacked_bytes_before_start = nil, data_losses_on_change = {},
 				read = function(callback) return read(path, nil, 0, nil, callback) end,
-				read_part = function(range, callback) return read(path, status, range.from_byte, range.count_bytes, callback) end,
+				read_part = function(range, callback) return read(path, status, range.from_byte, range.byte_count, callback) end,
 				set_is_program = function(is_program, callback)
 					run_task("set_is_program", { path, disk_worker_tasks.to_value(status), is_program }, true, callback, function(values)
 						local new_status = disk_worker_tasks.to_status(values[1])
@@ -369,7 +369,7 @@ return function(options)
 							if type(property_value) ~= "table" then property_name = nil
 							elseif property_value.discriminator == "fields" then property_name, property_text = property_value.fields.name, property_value.fields.text
 							else property_name = nil end
-							if type(property_name) == "string" and type(property_text) == "string" then properties[#properties + 1] = text_properties.read({ name = property_name, text = property_text }) end
+							if type(property_name) == "string" and type(property_text) == "string" then properties[#properties + 1] = text_properties.property_from_stored_property({ name = property_name, text = property_text }) end
 						end
 						finish(results.success(properties))
 					end)
@@ -379,7 +379,7 @@ return function(options)
 				--: is(change_type, String)
 				--: returns(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))
 				return function(changed_property, callback)
-				local _, error_message = text_properties.write(changed_property)
+				local _, error_message = text_properties.stored_property_from_property(changed_property)
 				-- A property that can't be stored can't exist either, so removing it succeeds.
 				if error_message or changed_property.discriminator ~= "text" then return results.deliver_later(event_loop, callback, change_type == "remove" and results.success_without_value or results.failed(error_message or "")) end
 				return run_change("change_properties", { path, disk_worker_tasks.to_value(status), change_type, changed_property.name, changed_property.text }, callback)
@@ -394,7 +394,7 @@ return function(options)
 					return { cancel = function() end }
 				end
 				local open_replacement_writer = create_writer_opener("begin_again", { path, disk_worker_tasks.to_value(status) }, file_after_change)
-				file.replace, file.replace_in_pieces = function(content, callback) return files.write_whole(open_replacement_writer, content, MAX_MESSAGE_BYTES, callback) end, function(_, callback) return open_replacement_writer(callback) end
+				file.replace, file.replace_in_chunks = function(content, callback) return files.write_in_chunks(open_replacement_writer, content, MAX_MESSAGE_BYTES, callback) end, function(_, callback) return open_replacement_writer(callback) end
 			end
 			known_files_by_file[file] = known_file
 			return file
@@ -410,7 +410,7 @@ return function(options)
 			local break_hard_link = nil
 			--: is(break_hard_link, Optional(Function({ results.ResultCallback(folders.FileEntry) }, { Operation })))
 			if status.hard_link_count > 1 then
-				break_hard_link = function(callback) return files.write_content(file, create_writer_opener("begin_again", { path, disk_worker_tasks.to_value(status) }, function(new_status)
+				break_hard_link = function(callback) return files.copy_content(file, create_writer_opener("begin_again", { path, disk_worker_tasks.to_value(status) }, function(new_status)
 					--: is(new_status, Status)
 					return M.create_file_entry(path, name, new_status)
 				end), callback) end
@@ -638,7 +638,7 @@ return function(options)
 						end)
 					end, callback)
 				end,
-				add_file = function(new_file, callback) return run_if_name_valid(new_file.name, callback, function() return files.write_whole(create_new_file_opener(new_file.name), new_file.content, MAX_MESSAGE_BYTES, callback) end) end,
+				add_file = function(new_file, callback) return run_if_name_valid(new_file.name, callback, function() return files.write_in_chunks(create_new_file_opener(new_file.name), new_file.content, MAX_MESSAGE_BYTES, callback) end) end,
 				add_file_in_chunks = function(new_file, callback) return run_if_name_valid(new_file.name, callback, function() return create_new_file_opener(new_file.name)(callback) end) end,
 				add_hard_link = function(new_hard_link, callback)
 					return run_if_name_valid(new_hard_link.name, callback, function()

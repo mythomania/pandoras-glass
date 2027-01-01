@@ -1635,8 +1635,8 @@ lua/feeds/feed_parser.lua Read: about entries
 lua/feeds/yt_dlp.lua Options: tools program environment address place folder every_ms
 lua/feeds/yt_dlp.lua Read: about entries
 lua/files/archive.lua Item: path discriminator size_bytes changed_at_unix_seconds is_program leads_to
-lua/files/archive.lua Listing: items problems loses_if_changed
-lua/files/archive.lua Content: read_part unpacks_before_bytes
+lua/files/archive.lua Listing: items problems
+lua/files/archive.lua Content: read_part
 lua/files/archive.lua Kept: item path is_program
 lua/files/archive.lua New: path discriminator leads_to same_as is_program size_bytes content
 lua/files/archive.lua Job: file listing kept new
@@ -1647,8 +1647,7 @@ lua/files/archive.lua Options: tools codec
 lua/files/archive.lua Raw: write finish give_up
 lua/files/archive.lua Latest: version
 lua/files/archive.lua State: file listing found is_folder names places problems
-lua/files/attribute_names.lua Written: set remove
-lua/files/collection.lua NewFile: content properties
+lua/files/collection.lua NewCollectionFile: content properties
 lua/files/collection.lua Collection: add_file add_file_in_chunks
 lua/files/disk_worker_tasks.lua Measuring: device paths reading is_done
 lua/files/disk_worker_tasks.lua Writing: file folder name part status before folder_path
@@ -1660,9 +1659,9 @@ lua/files/disks.lua Process: link waiting last count rest ended
 lua/files/disks.lua -: name given done
 lua/files/previous_versions.lua PreviousVersionSource: label subscribe
 lua/files/file.lua ExpectedContentSize: size_bytes
-lua/files/file.lua Range: from_byte count_bytes
-lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program unpacks_before_bytes read read_part replace list_properties set_property add_another_property remove_property
-lua/files/file_search.lua ReadProperties: version read
+lua/files/file.lua Range: from_byte byte_count
+lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program read read_part replace list_properties set_property add_another_property remove_property
+lua/files/file_search.lua PropertyReader: read_properties
 lua/files/formats/asar.lua Entry: names fields offset size problem
 lua/files/formats/asar.lua Tree: fields files
 lua/files/formats/asar.lua Directory: content_at fields
@@ -1681,15 +1680,13 @@ lua/files/path_identities.lua PathIdentities: record_rename record_removal recor
 lua/files/gitignore.lua Token: discriminator byte is_not ranges
 lua/files/gitignore.lua Piece: tokens name
 lua/files/gitignore.lua Rule: pieces is_not is_whole
-lua/files/container_formats.lua OneContent: discriminator file
-lua/files/container_formats.lua FolderInside: discriminator folder problems loses_if_changed
-lua/files/container_formats.lua FilesInside: discriminator problems loses_if_changed
-lua/files/container_formats.lua Format: name recognize
-lua/files/file_categories.lua Kind: id label one
-lua/files/link_resolution.lua Place: directory name
-lua/files/link_resolution.lua Files: is_link read_link
-lua/files/link_resolution.lua Watched: directory name
-lua/files/link_resolution.lua WatchedFiles: can_write find_file_type
+lua/files/container_formats.lua SingleFileContent: discriminator file
+lua/files/container_formats.lua FolderContent: discriminator folder problems data_losses_on_inner_change
+lua/files/container_formats.lua CollectionContent: discriminator problems data_losses_on_inner_change
+lua/files/container_formats.lua ContainerFormat: name is_recognized
+lua/files/file_categories.lua FileCategory: id label
+lua/files/link_resolution.lua LinkReader: is_link read_link
+lua/files/link_resolution.lua WatchPathInspector: can_write find_file_type
 lua/files/libarchive.lua Entry: path discriminator size_bytes seconds mode leads_to same_as is_encrypted
 lua/files/libarchive.lua Next: entry
 lua/files/libarchive.lua Archive: read close is_closed
@@ -1697,8 +1694,7 @@ lua/files/libarchive.lua Libarchive: read
 lua/files/trash_list.lua Options: trash get_folder event_loop
 lua/files/trash_list.lua ListedRow: row version_tag
 lua/files/move_items.lua Options: get_folder files
-lua/files/text_properties.lua NamedText: name text
-lua/files/text_properties.lua Change: put take
+lua/files/text_properties.lua StoredProperty: name text
 lua/files/file_system.lua ExtendedAttribute: name text
 lua/files/file_system.lua FileStatus: file_type device_id size mtime mtime_nsec is_hidden
 lua/files/file_system.lua DirectoryIterator: device_id next close
@@ -1716,10 +1712,10 @@ lua/files/archive_writer.lua Writer: add piece end_file finish close
 lua/files/archive_writer.lua Raw: add piece end_file finish
 lua/files/archive_writer.lua Item: path entry
 lua/files/archive_writer.lua Packing: formats writer write
-lua/files/embedded_parts.lua Part: from_byte count_bytes properties
-lua/files/embedded_parts.lua Listing: parts problems loses_if_changed
-lua/files/embedded_parts.lua Options: tools name recognize list
-lua/files/embedded_parts.lua Known: outer from_byte count_bytes
+lua/files/embedded_parts.lua EmbeddedPart: from_byte byte_count properties
+lua/files/embedded_parts.lua EmbeddedPartList: parts problems
+lua/files/embedded_parts.lua EmbeddedPartsFormatOptions: event_loop name is_recognized
+lua/files/embedded_parts.lua EmbeddedFileOrigin: from_byte byte_count
 lua/files/temporary_files.lua Options: files now_unix_seconds directory
 lua/files/read_ahead.lua ReadAhead: callback result
 lua/files/read_values.lua Tools: now_ms schedule
@@ -1745,8 +1741,8 @@ lua/files/permanent_drives.lua PermanentDrive: disk_id name
 lua/files/permanent_drives.lua PermanentDrives: list add remove
 lua/files/trash.lua TrashInfo: path origin
 lua/files/trash.lua Trash: is_in_trash
-lua/files/trashed.lua Changes: changed_rows gone
-lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
+lua/files/trash_rows.lua TrashRowChanges: changed_rows gone
+lua/files/trash_rows.lua TrashListing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
 lua/video/ass_events.lua AssStyle: text_style numpad_alignment

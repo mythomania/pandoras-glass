@@ -48,7 +48,7 @@ function M.read(folder, told)
 	local function read_text(file, most, next_)
 		--: is(file, files.File); is(most, Number); is(next_, Function({ String, Boolean }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = most + 1 }, function(read)
 			if read.discriminator ~= "done" then return told(read) end
 			next_(read.value:sub(1, most), #read.value <= most)
 		end))
@@ -69,7 +69,7 @@ function M.read(folder, told)
 				table.sort(package.compiled_files)
 				return told(results.success(package))
 			end
-			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, count_bytes = 4 }, function(read)
+			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, byte_count = 4 }, function(read)
 				if read.discriminator == "stopped" then return told(read) end
 				if read.discriminator == "done" and BEGINS[read.value:sub(1, 4)] then package.compiled_files[#package.compiled_files + 1] = one.nameless_path else end
 				look_into(i + 1)

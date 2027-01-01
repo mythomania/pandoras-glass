@@ -1,78 +1,81 @@
--- Where a path leads, link by link.
---
---   leading.places(files, path) -> the places whose change can make `path` another file: each link on the way, also those that are directories, and at last what it leads to, which may not be there. Each as directory and name, the
---     directory without links. files: has is_link and read_link, as files.file_system
---   leading.watched(files, path) -> the places to follow so as to notice every change of what `path` leads to: those of `places` whose directory exists, and the directories above them, as those can be missing or be replaced.
---     The ones above are included as far up as the person can write, as others don't change them; is_above: it's one of those. files: also has can_write and kind
+-- Finds all the places in the file system that determine what a path with symbolic links leads to.
 local M = {}
 
---: Place = { directory = String, name = String }
---: Files = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }) }
+-- directory_path: Doesn't contain links.
+--: PathEntry = { directory_path = String, base_name = String }
+--: LinkReader = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }) }
 
--- As Linux has it, for links that lead to themselves.
-local MOST_LINKS = 40
+-- As on Linux. Without a limit, a link to itself would never end.
+local MAX_LINKS = 40
 
+-- Returns each link on the way, including links to directories, and finally the target, which doesn't need to exist. The path leads to
+-- another file only if one of these entries changes.
 function M.list_links_and_target(files, path)
-	--: is(files, Files); is(path, String)
-	--: returns(List(Place))
-	local out, rest, at, count = {}, {}, "", 0 --: is(out, List(Place)); is(rest, List(String))
-	-- The names still to go, the next one at the end.
-	local function add(names)
-		--: is(names, String)
+	--: is(files, LinkReader); is(path, String)
+	--: returns(List(PathEntry))
+	local path_entries, remaining_names, current_path, link_count = {}, {}, "", 0 --: is(path_entries, List(PathEntry)); is(remaining_names, List(String))
+	-- The next one is the last one.
+	local function add(relative_path)
+		--: is(relative_path, String)
 		--: returns()
-		local all = {} --: is(all, List(String))
-		for one in names:gmatch("[^/]+") do all[#all + 1] = one end
-		for i = #all, 1, -1 do rest[#rest + 1] = all[i] or "" end
+		local path_parts = {} --: is(path_parts, List(String))
+		for path_part in relative_path:gmatch("[^/]+") do path_parts[#path_parts + 1] = path_part end
+		for i = #path_parts, 1, -1 do remaining_names[#remaining_names + 1] = path_parts[i] or "" end
 	end
 	add(path)
-	while #rest > 0 do
-		local name = table.remove(rest) or ""
+	while #remaining_names > 0 do
+		local name = table.remove(remaining_names) or ""
 		if name == "." then continue end
 		if name == ".." then
-			at = at:match("^(.*)/") or ""
+			current_path = current_path:match("^(.*)/") or ""
 			continue
 		end
-		local here = at .. "/" .. name
-		local leads_to = count < MOST_LINKS and files.is_link(here) and files.read_link(here) or nil
-		if leads_to or #rest == 0 then out[#out + 1] = { directory = at == "" and "/" or at, name = name } end
-		if leads_to then
-			count = count + 1
-			if leads_to:sub(1, 1) == "/" then at = "" end
-			add(leads_to)
-		else at = here end
+		local entry_path = current_path .. "/" .. name
+		local link_target = link_count < MAX_LINKS and files.is_link(entry_path) and files.read_link(entry_path) or nil
+		if link_target or #remaining_names == 0 then path_entries[#path_entries + 1] = { directory_path = current_path == "" and "/" or current_path, base_name = name } end
+		if link_target then
+			link_count = link_count + 1
+			if link_target:sub(1, 1) == "/" then current_path = "" end
+			add(link_target)
+		else current_path = entry_path end
 	end
-	return out
+	return path_entries
 end
 
---: Watched = { directory = String, name = String, is_above = Boolean }
---: WatchedFiles = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), find_file_type = Function({ String }, { Optional(String) }) }
---: extends(WatchedFiles, Files)
+--: WatchLocation = { directory_path = String, base_name = String, is_ancestor = Boolean }
+-- is_ancestor: The entry is a directory above one of those that list_links_and_target returns.
+--: extends(WatchLocation, PathEntry)
+--: WatchPathInspector = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), find_file_type = Function({ String }, { Optional(String) }) }
+--: extends(WatchPathInspector, LinkReader)
 
 function M.list_watch_locations(files, path)
-	--: is(files, WatchedFiles); is(path, String)
-	--: returns(List(Watched))
-	local out, known = {}, {} --: is(out, List(Watched)); is(known, Set(String))
-	local function add(directory, name, is_above)
-		--: is(directory, String); is(name, String); is(is_above, Boolean)
+	-- Returns the entries to watch for noticing every change of what the path leads to: those of list_links_and_target whose directory
+	-- exists, and the directories above them, because they can be missing or replaced. Goes up from each only until an existing directory
+	-- whose parent this user can't write to, because only others could replace that one.
+	--: is(files, WatchPathInspector); is(path, String)
+	--: returns(List(WatchLocation))
+	local watch_locations, is_listed = {}, {} --: is(watch_locations, List(WatchLocation)); is(is_listed, Set(String))
+	local function add(directory, name, is_ancestor)
+		--: is(directory, String); is(name, String); is(is_ancestor, Boolean)
 		--: returns()
 		local key = directory .. "\0" .. name
-		if known[key] or files.find_file_type(directory) ~= "dir" then return end
-		known[key] = true
-		out[#out + 1] = { directory = directory, name = name, is_above = is_above }
+		if is_listed[key] or files.find_file_type(directory) ~= "dir" then return end
+		is_listed[key] = true
+		watch_locations[#watch_locations + 1] = { directory_path = directory, base_name = name, is_ancestor = is_ancestor }
 	end
-	for _, place in ipairs(M.list_links_and_target(files, path)) do
-		add(place.directory, place.name, false)
-		local at = place.directory
-		while at ~= "/" do
-			local above, name = at:match("^(.*)/([^/]+)$")
-			if not above or not name then break end
-			if above == "" then above = "/" end
-			if files.find_file_type(at) == "dir" and not files.can_write(above) then break end
-			add(above, name, true)
-			at = above
+	for _, path_entry in ipairs(M.list_links_and_target(files, path)) do
+		add(path_entry.directory_path, path_entry.base_name, false)
+		local descendant_path = path_entry.directory_path
+		while descendant_path ~= "/" do
+			local parent_path, name = descendant_path:match("^(.*)/([^/]+)$")
+			if not parent_path or not name then break end
+			if parent_path == "" then parent_path = "/" end
+			if files.find_file_type(descendant_path) == "dir" and not files.can_write(parent_path) then break end
+			add(parent_path, name, true)
+			descendant_path = parent_path
 		end
 	end
-	return out
+	return watch_locations
 end
 
 return M

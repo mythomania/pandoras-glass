@@ -89,7 +89,7 @@ function M.create_tile_reader(options)
 			end
 			for _, waiting_callback in ipairs(waiting_callbacks) do waiting_callback(result) end
 		end
-		file.read_part({ from_byte = 0, count_bytes = format_detection.MAX_BYTES }, function(first_bytes)
+		file.read_part({ from_byte = 0, byte_count = format_detection.MAX_BYTES }, function(first_bytes)
 			if first_bytes.discriminator ~= "done" then return report_result(first_bytes) end
 			if not format_detection.detect_image_format(first_bytes.value) and (format_detection.detect_video_format(first_bytes.value) or (size_bytes or 0) > MAX_UNRECOGNIZED_BYTES) then return report_result(results.failed("This isn't an image.")) end
 			file.read(function(file_content)

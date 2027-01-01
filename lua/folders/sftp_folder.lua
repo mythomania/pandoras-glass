@@ -295,7 +295,7 @@ return function(options)
 			data_losses_on_change = {},
 			read = function(callback)
 				local operation_sequence = results.create_operation_sequence_with_progress()
-				local error_message = files.problem_of_size(attributes.size or 0)
+				local error_message = files.find_size_error(attributes.size or 0)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				operation_sequence.set_current_operation(sftp.get(connection, { path = path }, results_from_responses.create_response_callback(false, callback, function(content) callback(results.success(content)) end),
 					{ on_progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total_count = total_bytes, unit = "bytes" }) end }))
@@ -304,12 +304,12 @@ return function(options)
 			read_part = function(range, callback)
 				local operation_sequence = results.create_operation_sequence()
 				check_unchanged(operation_sequence, path, name, attributes, callback, function()
-					operation_sequence.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.count_bytes }, results_from_responses.create_response_callback(false, callback, function(content) callback(results.success(content)) end)))
+					operation_sequence.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.byte_count }, results_from_responses.create_response_callback(false, callback, function(content) callback(results.success(content)) end)))
 				end)
 				return operation_sequence.operation
 			end,
-			replace = function(content, callback) return files.write_whole(open_replacement_writer, content, MAX_BYTES_IN_FLIGHT, callback) end,
-			replace_in_pieces = function(_, callback) return open_replacement_writer(callback) end,
+			replace = function(content, callback) return files.write_in_chunks(open_replacement_writer, content, MAX_BYTES_IN_FLIGHT, callback) end,
+			replace_in_chunks = function(_, callback) return open_replacement_writer(callback) end,
 			set_is_program = permissions and function(is_executable, callback)
 				local operation_sequence = results.create_operation_sequence()
 				local new_attributes = { permissions = permissions_with_executable(permissions % PERMISSION_LIMIT, is_executable) } --: is(new_attributes, Attributes)
@@ -467,7 +467,7 @@ return function(options)
 			add_file = function(new_file, callback)
 				local error_message = folders.find_name_error(new_file.name)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
-				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(files.write_whole(create_new_file_opener(new_file.name), new_file.content, MAX_BYTES_IN_FLIGHT, callback)) end)
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(files.write_in_chunks(create_new_file_opener(new_file.name), new_file.content, MAX_BYTES_IN_FLIGHT, callback)) end)
 			end,
 			add_file_in_chunks = function(new_file, callback)
 				local name = new_file.name

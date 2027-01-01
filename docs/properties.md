@@ -15,7 +15,7 @@ here was concluded by the coordinator or by the agent that built it, and is name
 | Part | Does |
 |---|---|
 | `lua/search/editable_properties.lua` | the interface: `list`, `set` (replaces all of a name), `add_another`, `remove`; and `either(own, kept)` for a thing whose own storage refuses some |
-| `lua/files/attribute_names.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
+| `lua/files/extended_attributes.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
 | `lua/files/disk_worker_tasks.lua` | a file's `list_properties`, `set_property`, `add_another_property`, `remove_property` (they existed) now go through that |
 | `lua/search/stored_editable_properties.lua` | the implementation in the app's store (`object_store.store`), by a key, and what was set recently; it tells of every change with the keys, and carries from one key to another |
 | `lua/search/sorted_texts.lua` | texts in order, to find the kept things in a folder that moves without going through all of them |

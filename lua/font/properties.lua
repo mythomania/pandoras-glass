@@ -130,19 +130,19 @@ end
 -- Returns a reader of font_family and font_style for TrueType, OpenType and WOFF files, and for the first font of a collection. Files that
 -- aren't named like fonts are passed to `others`. WOFF2 isn't supported, because all of the file would have to be decompressed.
 function M.create_property_reader(options, others)
-	--: is(options, Tools); is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
+	--: is(options, Tools); is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
 	local inflater = inflate(options.memory)
 	local function read(file, name, callback)
 		--: is(file, files.File); is(name, Optional(String)); is(callback, results.ResultCallback(Optional(List(property.Property))))
-		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read(file, name, callback) end
+		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read_properties(file, name, callback) end
 		local operations = results.create_operation_sequence()
 		local nothing = results.success(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
 		-- Without them, the file can still be found by its name.
 		local function read_part(start_offset, count, on_bytes)
 			--: is(start_offset, Number); is(count, Number); is(on_bytes, Function({ String }, {}))
 			--: returns()
-			operations.set_current_operation(file.read_part({ from_byte = start_offset, count_bytes = count }, function(result)
+			operations.set_current_operation(file.read_part({ from_byte = start_offset, byte_count = count }, function(result)
 				if result.discriminator == "failed" then return callback(nothing) end
 				if result.discriminator ~= "done" then return callback(result) end
 				on_bytes(result.value)
@@ -178,9 +178,9 @@ function M.create_property_reader(options, others)
 		end)
 		return operations.operation
 	end
-	--: is(read, file_finding.ReadPropertiesOf)
+	--: is(read, file_finding.ReadPropertiesFunction)
 	-- Has to change when `read` returns something else for the same file.
-	local own = { version = others.version .. ", fonts 1", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { reader_version = others.reader_version .. ", fonts 1", read_properties = read } --: is(own, file_finding.PropertyReader)
 	return own
 end
 

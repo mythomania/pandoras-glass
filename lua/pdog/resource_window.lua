@@ -2770,7 +2770,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
 					--: returns()
-					reach.call(at, "read_part", { discriminator = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
+					reach.call(at, "read_part", { discriminator = "object", fields = { from_byte = from, byte_count = text_files.PART } }, function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
@@ -2800,7 +2800,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
 			hear = told_saving(hear)
-			reach.call(at, "replace_in_pieces", { discriminator = "object", fields = {} }, function(begun)
+			reach.call(at, "replace_in_chunks", { discriminator = "object", fields = {} }, function(begun)
 				if begun.discriminator ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
@@ -2959,14 +2959,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					hear(results.success(true))
 				end)
 			end,
-			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.save_state_immediately(own) end end, key = function(id) return bindings.find_command_key_label(program.bindings, id) end, sign = function(id)
+			replace_parts = part.can.replace_in_chunks and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.save_state_immediately(own) end end, key = function(id) return bindings.find_command_key_label(program.bindings, id) end, sign = function(id)
 				local one = people[id]
 				return one and one.sign
 			end, label = word_action, get_address = function() return mine.address end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.create_file(name, bytes, (thing.split_entry_address(mine.address)), own, said) end,
 			add_to = program.save_location_prompt and function(name, bytes, folder_at, opens, told) if program.save_location_prompt then program.save_location_prompt.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
-				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
+				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
 					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end

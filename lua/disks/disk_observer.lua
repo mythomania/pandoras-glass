@@ -11,7 +11,7 @@ local file_observer = require("files.file_observer")
 local folder = require("folders.folder")
 local folder_observer = require("folders.folder_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FileContentWriter.write", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = call_observer.RedactedCredentials, result = Optional(results.Result(disk.Opened)) }
 --: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
 --: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
@@ -21,9 +21,9 @@ local folder_observer = require("folders.folder_observer")
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(call_observer.SubscriptionEvent(List(disk.Disk))) }
 --: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
---: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore, property_observer.Call, file_observer.FileContentWriter_write, file_observer.FileContentWriter_finish, file_observer.FileContentWriter_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_chunks, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), FileContentWriter = Optional(Function({ file.FileContentWriter }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -81,7 +81,7 @@ end
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(file_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File }
 end
 
 local function folder_watcher(watcher)
@@ -92,7 +92,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriter = visitor.NewFileWriter, FileEntry = visitor.FileEntry, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File, NewFileWriter = visitor.NewFileWriter, FileEntry = visitor.FileEntry, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
@@ -470,11 +470,11 @@ function M.visit(call, visitor)
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
 	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -482,7 +482,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.replace" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -598,11 +598,11 @@ function M.to_text(call)
 		return change_plan_observer.to_text(call)
 	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_observer.to_text(call)
@@ -610,7 +610,7 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
 		return file_observer.to_text(call)

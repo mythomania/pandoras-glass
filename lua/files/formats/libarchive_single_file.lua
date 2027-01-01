@@ -17,10 +17,10 @@ return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
 	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
-	return single_file_compression({ tools = tools, name = kind, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got) if got.discriminator == "done" then told(results.success(got.value == beginning)) else told(got) end end)
+	return single_file_compression({ tools = tools, name = kind, recognize = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = #beginning }, function(got) if got.discriminator == "done" then callback(results.success(got.value == beginning)) else callback(got) end end)
 	end, look = function(steps, file, fail, next_)
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = #beginning }, function(got)
 			if got.discriminator ~= "done" then return fail(got) end
 			if got.value ~= beginning then return fail(results.failed("it isn't " .. kind .. " data")) end
 			local stream = libarchive_entry_streams(tools, function() return options.libarchive.read(file, nil, { "raw" }, { kind }) end)

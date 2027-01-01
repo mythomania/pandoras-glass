@@ -77,8 +77,8 @@ return function(options)
 		end
 		go_on()
 	end
-	local own = { find_items = function(conditions, told) return collections.filter(all, conditions, told) end,
-		list_property_names = function(told) return collections.list_names(all, told) end } --: is(own, collections.Collection)
+	local own = { find_items = function(conditions, told) return collections.find_matching_files(all, conditions, told) end,
+		list_property_names = function(told) return collections.list_property_names_of_files(all, told) end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
 	if name_new_file then own.add_file, own.add_file_in_chunks = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = describe }) end
 	return own

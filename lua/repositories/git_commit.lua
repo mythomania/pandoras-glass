@@ -145,7 +145,7 @@ return function(o)
 		local function part(file)
 			--: is(file, file_of.File)
 			--: returns()
-			file.read_part({ from_byte = from, count_bytes = count }, function(result)
+			file.read_part({ from_byte = from, byte_count = count }, function(result)
 				if job ~= own then return end
 				if result.discriminator ~= "done" then return fail(own, results.error_message_from_result(result)) end
 				give(own, result.value)
@@ -277,7 +277,7 @@ return function(o)
 			folder.find_entry_by_name(name, function(found)
 				local one = found.discriminator == "done" and found.value or nil
 				if not one or one.discriminator ~= "file" then return told(nil) end
-				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
+				one.file.read_part({ from_byte = 0, byte_count = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
 			end)
 		end
 		local function based(base, to)

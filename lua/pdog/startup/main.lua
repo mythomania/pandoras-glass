@@ -49,7 +49,7 @@ local things_at = require("pdog.address_resolution")
 local ui_windows = require("ui.window")
 local versions_of = require("pdog.versions")
 
---: extends(files_on_disk.FileSystem, leading.WatchedFiles); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
+--: extends(files_on_disk.FileSystem, leading.WatchPathInspector); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
 --: extends(on_disks.DiskFolders, listed_here.Disk)
 
 --: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String }
@@ -279,7 +279,7 @@ return function(outside, start)
 	local shelf_folder = require("pdog.shelf_folder").new({ history = history, folder_at = disk.get_folder, path_of = on_disk.path_from_address, now = function(path) return kept_early and kept_early.on_disk.now_at(path) end, find = function(at, told) assert(things_early, "nothing can be found yet").find(at, told) end, tools = tools_ })
 	begins[require("pdog.shelf").PLACE] = function(side) return require("folders.folder_codec").Folder(side).write(shelf_folder.folder, require("pdog.shelf").PLACE) end
 	-- What an address can lead to: with more here, other kinds of things are there.
-	local types = described.merge({}, { require("folders.folder_types"), require("files.file_types"), require("pdog.resource_opener_types"), require("processes.program_rows_types"), require("schedules.service_rows_types"), require("audio_io.sound_graph_types"), require("audio_io.connection_store_types"), require("pdog.sound_rows_types"), require("pdog.history_rows_types"), require("files.trashed_types"), require("pdog.search_rows_types"), require("software.software_rows_types"), require("search.item_list_types"), require("disks.drive_rows_types") })
+	local types = described.merge({}, { require("folders.folder_types"), require("files.file_types"), require("pdog.resource_opener_types"), require("processes.program_rows_types"), require("schedules.service_rows_types"), require("audio_io.sound_graph_types"), require("audio_io.connection_store_types"), require("pdog.sound_rows_types"), require("pdog.history_rows_types"), require("files.trash_rows_types"), require("pdog.search_rows_types"), require("software.software_rows_types"), require("search.item_list_types"), require("disks.drive_rows_types") })
 
 	-- Where things go that aren't put into a folder, and what is removed ------------------------------------
 

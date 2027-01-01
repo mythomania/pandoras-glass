@@ -163,7 +163,7 @@ function M.read_metadata_segments(file, callback)
 		--: is(offset, Number); is(byte_count, Number); is(continuation, Function({ String }, {}))
 		if is_over then return end
 		if offset >= window_offset and offset + byte_count <= window_offset + #window then return continuation(window:sub(offset - window_offset + 1, offset - window_offset + byte_count)) end
-		operation_sequence.set_current_operation(file.read_part({ from_byte = offset, count_bytes = math.min(math.max(byte_count, WINDOW_BYTES), file_size - offset) }, function(read_result)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = offset, byte_count = math.min(math.max(byte_count, WINDOW_BYTES), file_size - offset) }, function(read_result)
 			if is_over then return end
 			if read_result.discriminator ~= "done" then
 				is_over = true

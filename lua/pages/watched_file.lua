@@ -59,7 +59,7 @@ end
 local function read_at_most(file, most_bytes, told)
 	--: is(file, files.File); is(most_bytes, Number); is(told, results.ResultCallback(results.Content(String)))
 	--: returns(results.Operation)
-	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
+	return file.read_part({ from_byte = 0, byte_count = most_bytes + 1 }, function(result)
 		--: is(result, results.Result(results.Content(String)))
 		if result.discriminator == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
 		told(result)

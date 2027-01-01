@@ -20,10 +20,10 @@ return function(sys)
 		for _, message in ipairs(messages) do
 			local list, why = nil, nil
 			--: is(list, Optional(List(process_protocol.Value))); is(why, Optional(String))
-			local ok, trouble = pcall(function()
+			local ok, error_message = pcall(function()
 				list, why = work(message.name, message.values)
 			end)
-			if not ok then list, why = nil, trouble end
+			if not ok then list, why = nil, error_message end
 			local answer = { word = list and "done" or "failed", id = message.id, name = "", values = list or { why or "unknown error" } }
 			--: is(answer, process_protocol.Message)
 			own:send(process_protocol.write(answer))

@@ -29,16 +29,16 @@ local function read_head(text)
 	--: is(text, String)
 	--: returns(Optional(Head))
 	if text:sub(1, 3) ~= "\31\139\8" or #text < 10 then return nil end
-	local flags, at = text:byte(4) or 0, 11
+	local flags, position = text:byte(4) or 0, 11
 	local seconds = (text:byte(5) or 0) + (text:byte(6) or 0) * 256 + (text:byte(7) or 0) * 65536 + (text:byte(8) or 0) * 2 ^ 24
 	local head = { flags = flags, seconds = seconds, name = nil, comment = nil } --: is(head, Head)
-	if flags % (2 * HAS_EXTRA) >= HAS_EXTRA then at = at + 2 + (text:byte(11) or 0) + (text:byte(12) or 0) * 256 end
+	if flags % (2 * HAS_EXTRA) >= HAS_EXTRA then position = position + 2 + (text:byte(11) or 0) + (text:byte(12) or 0) * 256 end
 	local function take()
 		--: returns(Optional(String))
-		local ends = text:find("\0", at, true)
+		local ends = text:find("\0", position, true)
 		if not ends then return nil end
-		local found = text:sub(at, ends - 1)
-		at = ends + 1
+		local found = text:sub(position, ends - 1)
+		position = ends + 1
 		return found
 	end
 	if flags % (2 * HAS_NAME) >= HAS_NAME then head.name = take() end
@@ -56,7 +56,7 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ single_file_compression.Seen }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = HEAD }, function(got)
 			if got.discriminator ~= "done" then return fail(got) end
 			local head = read_head(got.value)
 			if not head then return fail(results.failed("it isn't gzip data")) end
@@ -69,7 +69,7 @@ return function(tools)
 		end))
 	end
 
-	return single_file_compression({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.discriminator == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
+	return single_file_compression({ tools = tools, name = "gzip", look = look, recognize = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = 3 }, function(got) if got.discriminator == "done" then callback(results.success(got.value == "\31\139\8")) else callback(got) end end)
 	end })
 end

@@ -28,13 +28,13 @@ function M.slowly(tools, steps, text, take, next_)
 	--: is(take, Function({ String }, { Optional(String) }))
 	--: is(next_, Function({ Optional(String) }, {}))
 	--: returns()
-	local at = 0
+	local position = 0
 	local function go_on()
 		--: returns()
-		if at >= #text then return next_(nil) end
-		local why = take(text:sub(at + 1, at + M.IN_A_ROW))
-		at = at + M.IN_A_ROW
-		if why or at >= #text then return next_(why) end
+		if position >= #text then return next_(nil) end
+		local why = take(text:sub(position + 1, position + M.IN_A_ROW))
+		position = position + M.IN_A_ROW
+		if why or position >= #text then return next_(why) end
 		if steps.is_canceled() then return next_("it was stopped") end
 		tools.schedule(go_on, tools.now_ms())
 	end
@@ -49,7 +49,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: is(head, String); is(tail, String)
 	--: returns(Stream)
 	local decoder, packed, packed_at, read, is_all, is_over = create_inflate(tools.memory).create_decoder(), head, 0, 0, false, false
-	return { close = function() is_over = true end, read = function(told)
+	return { close = function() is_over = true end, read = function(callback)
 		local steps, parts = results.create_operation_sequence(), {}
 		--: is(parts, List(String))
 		local function emit(chunk)
@@ -59,33 +59,33 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 		end
 		local function go_on()
 			--: returns()
-			if is_over then return told(results.success("")) end
-			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
+			if is_over then return callback(results.success("")) end
+			if steps.is_canceled() then return callback({ discriminator = "stopped" }) end
 			if packed_at < #packed then
 				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
 				packed_at = packed_at + #some
-				local ok, why = decoder:push(some, emit)
-				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				if #parts > 0 then return told(results.success(table.concat(parts))) end
+				local ok, error_message = decoder:push(some, emit)
+				if not ok then return callback(results.failed("it's damaged: " .. (error_message or "unknown error"))) end
+				if #parts > 0 then return callback(results.success(table.concat(parts))) end
 				return tools.schedule(go_on, tools.now_ms())
 			end
 			if is_all then
 				is_over = true
-				local ok, why = decoder:finish()
-				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				return told(results.success(""))
+				local ok, error_message = decoder:finish()
+				if not ok then return callback(results.failed("it's damaged: " .. (error_message or "unknown error"))) end
+				return callback(results.success(""))
 			end
 			local count = math.min(PIECE, count_bytes and count_bytes - read or PIECE)
 			local function got(part)
 				--: is(part, results.Result(String))
-				if part.discriminator ~= "done" then return told(part) end
+				if part.discriminator ~= "done" then return callback(part) end
 				packed, packed_at, read = part.value, 0, read + #part.value
 				is_all = #part.value < count or read == count_bytes
 				if is_all then packed = packed .. tail end
 				tools.schedule(go_on, tools.now_ms())
 			end
 			--: is(got, results.ResultCallback(String))
-			steps.set_current_operation(file.read_part({ from_byte = from_byte + read, count_bytes = count }, got))
+			steps.set_current_operation(file.read_part({ from_byte = from_byte + read, byte_count = count }, got))
 		end
 		tools.schedule(go_on, tools.now_ms())
 		return steps.operation
@@ -115,13 +115,13 @@ function M.reader(tools, start, size)
 			tools.schedule(first, tools.now_ms())
 		end
 	end
-	return function(range, told)
-		local steps, parts, left, from = results.create_operation_sequence(), {}, range.count_bytes, range.from_byte
+	return function(range, callback)
+		local steps, parts, left, from = results.create_operation_sequence(), {}, range.byte_count, range.from_byte
 		--: is(parts, List(String))
 		local function finish(result)
 			--: is(result, results.Result(String))
 			next_one()
-			told(result)
+			callback(result)
 		end
 		--: is(finish, results.ResultCallback(String))
 		local function fail(trouble)
@@ -162,8 +162,8 @@ function M.reader(tools, start, size)
 			if from < at then begin() end
 			go_on()
 		end
-		local problem = files.problem_of_size(range.count_bytes)
-		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
+		local problem = files.find_size_error(range.byte_count)
+		if problem then return results.deliver_later(tools, callback, results.failed(problem)) end
 		if is_busy then queue[#queue + 1] = first
 		else
 			is_busy = true

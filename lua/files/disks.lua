@@ -24,18 +24,18 @@ return function(opts)
 	local all, free, queue = {}, {}, {}
 	--: is(all, List(Process)); is(free, List(Process)); is(queue, List(Function({}, {})))
 	local is_closed = false
-	local function without(list, one)
-		--: is(list, List(Process)); is(one, Process)
-		for i, each in ipairs(list) do if each == one then return table.remove(list, i) end end
+	local function without(list, process)
+		--: is(list, List(Process)); is(process, Process)
+		for i, each in ipairs(list) do if each == process then return table.remove(list, i) end end
 		return nil
 	end
 	local function end_(process)
 		--: is(process, Process)
 		--: returns()
-		local own = process.link
-		if not own then return end
+		local link = process.link
+		if not link then return end
 		process.link = nil
-		own:close()
+		link:close()
 		without(all, process)
 		without(free, process)
 		local left = process.waiting
@@ -63,8 +63,8 @@ return function(opts)
 	end
 	local function start()
 		--: returns(Optional(Process), Optional(String))
-		local stream, why = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
-		if not stream then return nil, why end
+		local stream, error_message = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
+		if not stream then return nil, error_message end
 		local read = process_protocol.reader()
 		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
 		process.link = streams.create_link(stream, { on_data = function(data)
@@ -83,16 +83,16 @@ return function(opts)
 		all[#all + 1] = process
 		return process, nil
 	end
-	local function send(process, name, given, done)
-		--: is(process, Process); is(name, String); is(given, List(Value)); is(done, Done)
+	local function send(process, name, values, done)
+		--: is(process, Process); is(name, String); is(values, List(Value)); is(done, Done)
 		--: returns()
-		local own = process.link
-		if not own then return done(nil, nil) end
+		local link = process.link
+		if not link then return done(nil, nil) end
 		process.last, process.count = process.last + 1, process.count + 1
 		process.waiting[process.last] = done
-		local message = { word = "do", id = process.last, name = name, values = given }
+		local message = { word = "do", id = process.last, name = name, values = values }
 		--: is(message, process_protocol.Message)
-		own:send(process_protocol.write(message))
+		link:send(process_protocol.write(message))
 	end
 
 	local function disk()
@@ -100,32 +100,32 @@ return function(opts)
 		local mine, held, asked = nil, 0, {}
 		--: is(mine, Optional(Process)); is(held, Number); is(asked, List({ name = String, given = List(Value), done = Done }))
 		local function rest()
-			local own = mine
-			if not own or own.count > 0 or held > 0 then return end
+			local process = mine
+			if not process or process.count > 0 or held > 0 then return end
 			mine = nil
-			release(own)
+			release(process)
 		end
 		local function go_on()
 			--: returns()
 			if is_closed then return end
-			local own, why = table.remove(free), nil
-			if not own then own, why = start() end
+			local process, why = table.remove(free), nil
+			if not process then process, why = start() end
 			local all_asked = asked
 			asked = {}
-			if not own then
+			if not process then
 				local reason = why or "the process for disk access couldn't be started"
 				-- Later: whoever asks doesn't expect an answer yet.
 				return opts.schedule(function() for _, one in ipairs(all_asked) do one.done(nil, reason) end end, opts.now_ms())
 			end
-			mine = own
-			own.rest, own.ended = rest, function() mine, held = nil, 0 end
-			for _, one in ipairs(all_asked) do send(own, one.name, one.given, one.done) end
+			mine = process
+			process.rest, process.ended = rest, function() mine, held = nil, 0 end
+			for _, one in ipairs(all_asked) do send(process, one.name, one.given, one.done) end
 		end
-		local own = { ask = function(name, given, done)
-			--: is(name, String); is(given, List(Value)); is(done, Done)
+		local own = { ask = function(name, values, done)
+			--: is(name, String); is(values, List(Value)); is(done, Done)
 			local process = mine
-			if process then return send(process, name, given, done) end
-			asked[#asked + 1] = { name = name, given = given, done = done }
+			if process then return send(process, name, values, done) end
+			asked[#asked + 1] = { name = name, given = values, done = done }
 			if #asked > 1 then return end
 			if #free > 0 or #all < MOST then return go_on() end
 			queue[#queue + 1] = go_on
@@ -139,10 +139,10 @@ return function(opts)
 		is_closed = true
 		opts.schedule(end_idle, nil)
 		queue = {}
-		local one = all[1]
-		while one do
-			end_(one)
-			one = all[1]
+		local process = all[1]
+		while process do
+			end_(process)
+			process = all[1]
 		end
 	end
 end

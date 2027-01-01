@@ -38,7 +38,7 @@ local M = {}
 --: }
 --: Options = {
 --:   event_loop = Tools,
---:   reader = file_search.ReadProperties,
+--:   reader = file_search.PropertyReader,
 --:   names = List(String),
 --:   find_file = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}),
 --:   max_concurrent_reads = Number,
@@ -88,7 +88,7 @@ function M.new(o)
 	local tools, reader, indexed, saved = o.event_loop, o.reader, o.indexed, o.cache_storage
 	local wanted_names = {} --: is(wanted_names, Set(String))
 	for _, name in ipairs(o.names) do wanted_names[name] = true end
-	local version = reader.version .. "\0" .. table.concat(o.names, " ")
+	local version = reader.reader_version .. "\0" .. table.concat(o.names, " ")
 	local folders, count, uses = {}, 0, 0 --: is(folders, Map(String, Folder))
 	local is_loaded, is_saving = saved == nil, false
 	local asked = {} --: is(asked, Map(String, Wanted))
@@ -100,9 +100,9 @@ function M.new(o)
 	local function only_wanted(all)
 		--: is(all, List(Property))
 		--: returns(List(Property))
-		local out = {} --: is(out, List(Property))
-		for _, one in ipairs(all) do if wanted_names[one.name] then out[#out + 1] = one end end
-		return out
+		local properties = {} --: is(properties, List(Property))
+		for _, one in ipairs(all) do if wanted_names[one.name] then properties[#properties + 1] = one end end
+		return properties
 	end
 
 	local function folder_of(where)
@@ -120,8 +120,8 @@ function M.new(o)
 		local all = {} --: is(all, List(String))
 		for where in pairs(folders) do all[#all + 1] = where end
 		table.sort(all, function(a, b)
-			local one, other = folders[a], folders[b]
-			return (one and one.used or 0) < (other and other.used or 0)
+			local folder, other_folder = folders[a], folders[b]
+			return (folder and folder.used or 0) < (other_folder and other_folder.used or 0)
 		end)
 		return all
 	end
@@ -221,7 +221,7 @@ function M.new(o)
 		running = running + 1
 		o.find_file(one.where, one.name, function(file)
 			if not file then return done(NONE, "failed") end
-			reader.read(file, one.name, function(got) if got.discriminator == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
+			reader.read_properties(file, one.name, function(got) if got.discriminator == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
 		end)
 	end
 	go_on = function()
@@ -259,16 +259,16 @@ function M.new(o)
 				end
 				ask(where, names, function(found)
 					for i, one in ipairs(some) do
-						local there = found and found[i]
+						local properties = found and found[i]
 						if one.is_check then
 							local entry = entry_of(one.where, one.name, one.mark)
-							if there and entry and entry.from ~= "index" then
+							if properties and entry and entry.from ~= "index" then
 								entry.from = "index"
 								save_soon()
 							end
 						elseif asked[one.id] ~= one then continue
-						elseif there then
-							keep(one.where, one.name, one.mark, only_wanted(there), "index")
+						elseif properties then
+							keep(one.where, one.name, one.mark, only_wanted(properties), "index")
 							asked[one.id] = nil
 							one.told()
 						elseif since ~= stops then asked[one.id] = nil
@@ -294,12 +294,12 @@ function M.new(o)
 	local own = { find_cached_properties = function(where, name, mark)
 		local entry = entry_of(where, name, mark)
 		return entry and entry.properties
-	end, request_properties = function(where, name, mark, told, is_first)
+	end, request_properties = function(where, name, mark, callback, is_first)
 		local entry = entry_of(where, name, mark)
 		if entry then
 			if entry.from == "saved" then
 				entry.from = "read"
-				if indexed then ask_index_soon({ id = "", where = where, name = name, mark = mark, told = told, is_first = false, is_check = true, is_begun = false }) end
+				if indexed then ask_index_soon({ id = "", where = where, name = name, mark = mark, told = callback, is_first = false, is_check = true, is_begun = false }) end
 			end
 			return
 		end
@@ -318,7 +318,7 @@ function M.new(o)
 			end
 			return
 		end
-		local one = { id = id, where = where, name = name, mark = mark, told = told, is_first = is_first, is_check = false, is_begun = false } --: is(one, Wanted)
+		local one = { id = id, where = where, name = name, mark = mark, told = callback, is_first = is_first, is_check = false, is_begun = false } --: is(one, Wanted)
 		asked[id] = one
 		if indexed then return ask_index_soon(one) end
 		if is_first then first[#first + 1] = one else rest[#rest + 1] = one end

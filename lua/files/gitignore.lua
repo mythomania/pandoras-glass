@@ -18,15 +18,15 @@ local function piece_of(text)
 	--: is(text, String)
 	--: returns(Piece)
 	if text == "**" then return { tokens = nil, name = nil } end
-	local tokens, at, is_plain = {}, 1, true --: is(tokens, List(Token))
+	local tokens, position, is_plain = {}, 1, true --: is(tokens, List(Token))
 	local function add(is_, byte, is_not, ranges)
 		--: is(is_, String); is(byte, Number); is(is_not, Boolean); is(ranges, List(List(Number)))
 		--: returns()
 		tokens[#tokens + 1] = { discriminator = is_, byte = byte, is_not = is_not, ranges = ranges }
 	end
-	while at <= #text do
-		local sign = text:sub(at, at)
-		local inner = sign == "[" and text:match("^%[([!^]?%]?[^%]]*)%]", at) or nil
+	while position <= #text do
+		local sign = text:sub(position, position)
+		local inner = sign == "[" and text:match("^%[([!^]?%]?[^%]]*)%]", position) or nil
 		if sign == "*" then
 			is_plain = false
 			local last = tokens[#tokens]
@@ -36,7 +36,7 @@ local function piece_of(text)
 			add("any", 0, false, {})
 		elseif type(inner) == "string" and inner:find("[^!^]") then
 			is_plain = false
-			at = at + #inner + 1
+			position = position + #inner + 1
 			local is_not, ranges = inner:find("^[!^]") ~= nil, {} --: is(ranges, List(List(Number)))
 			if is_not then inner = inner:sub(2) end
 			local i = 1
@@ -49,13 +49,13 @@ local function piece_of(text)
 			end
 			add("set", 0, is_not, ranges)
 		else
-			if sign == "\\" and at < #text then at = at + 1 end
-			add("text", text:byte(at) or 0, false, {})
+			if sign == "\\" and position < #text then position = position + 1 end
+			add("text", text:byte(position) or 0, false, {})
 		end
-		at = at + 1
+		position = position + 1
 	end
 	local name = {} --: is(name, List(String))
-	if is_plain then for i, one in ipairs(tokens) do name[i] = string.char(one.byte) end end
+	if is_plain then for i, token in ipairs(tokens) do name[i] = string.char(token.byte) end end
 	return { tokens = tokens, name = is_plain and table.concat(name) or nil }
 end
 
@@ -76,15 +76,15 @@ end
 function M.parse(text)
 	--: is(text, String)
 	--: returns(Rules)
-	local out = {} --: is(out, Rules)
+	local rules = {} --: is(rules, Rules)
 	for line in text:gmatch("[^\r\n]+") do
 		if line:sub(1, 1) ~= "#" then
 			-- Spaces at the end count only after a backslash.
 			local rule = rule_of((line:gsub("([^\\ ]) +$", "%1")))
-			if rule then out[#out + 1] = rule end
+			if rule then rules[#rules + 1] = rule end
 		end
 	end
-	return out
+	return rules
 end
 
 -- So many rules can come from one text with braces.
@@ -94,15 +94,15 @@ function M.parse_comma_separated(text)
 	--: is(text, String)
 	--: returns(Rules)
 	local all, depth, from = {}, 0, 1 --: is(all, List(String))
-	for at = 1, #text + 1 do
-		local sign = text:sub(at, at)
+	for position = 1, #text + 1 do
+		local sign = text:sub(position, position)
 		if sign == "{" then depth = depth + 1 elseif sign == "}" then depth = math.max(0, depth - 1)
-		elseif at > #text or sign == "," and depth == 0 then
-			all[#all + 1] = text:sub(from, at - 1):match("^%s*(.-)%s*$")
-			from = at + 1
+		elseif position > #text or sign == "," and depth == 0 then
+			all[#all + 1] = text:sub(from, position - 1):match("^%s*(.-)%s*$")
+			from = position + 1
 		end
 	end
-	local out, i = {}, 1 --: is(out, Rules)
+	local rules, i = {}, 1 --: is(rules, Rules)
 	while i <= #all and #all < MOST_TYPED do
 		local one = all[i] or ""
 		local before, inner, after = one:match("^(.-){([^{}]*)}(.*)$")
@@ -110,37 +110,37 @@ function M.parse_comma_separated(text)
 			for part in (inner .. ","):gmatch("([^,]*),") do all[#all + 1] = before .. part .. after end
 		else
 			local rule = rule_of((one:gsub("^%./", "/")))
-			if rule then out[#out + 1] = rule end
+			if rule then rules[#rules + 1] = rule end
 		end
 		i = i + 1
 	end
-	return out
+	return rules
 end
 
 -- Goes back to the last * only, which is enough, so that it can't take long.
 local function fits(tokens, name)
 	--: is(tokens, List(Token)); is(name, String)
 	--: returns(Boolean)
-	local at, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
-	while at <= #name do
-		local token, byte, size = tokens[i], name:byte(at) or 0, 0
+	local position, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
+	while position <= #name do
+		local token, byte, size = tokens[i], name:byte(position) or 0, 0
 		if token and token.discriminator == "many" then
-			star, star_at, i = i, at, i + 1
+			star, star_at, i = i, position, i + 1
 		else
 			if token and token.discriminator == "text" then size = token.byte == byte and 1 or 0
 			elseif token then
-				size = #(name:match("^[\192-\255]?[\128-\191]*", at) or "")
+				size = #(name:match("^[\192-\255]?[\128-\191]*", position) or "")
 				if size == 0 then size = 1 end
 				if token.discriminator == "set" then
 					local is_in = false
-					for _, one in ipairs(token.ranges) do if byte >= (one[1] or 0) and byte <= (one[2] or 0) then is_in = true end end
+					for _, range in ipairs(token.ranges) do if byte >= (range[1] or 0) and byte <= (range[2] or 0) then is_in = true end end
 					if is_in == token.is_not then size = 0 end
 				end
 			end
-			if size > 0 then at, i = at + size, i + 1
+			if size > 0 then position, i = position + size, i + 1
 			elseif star then
 				star_at = star_at + 1
-				at, i = star_at, star + 1
+				position, i = star_at, star + 1
 			else return false end
 		end
 	end
@@ -162,17 +162,17 @@ end
 local function fits_path(pieces, names)
 	--: is(pieces, List(Piece)); is(names, List(String))
 	--: returns(Boolean)
-	local at, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
-	while at <= #names do
+	local index, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
+	while index <= #names do
 		local piece = pieces[i]
 		if piece and not piece.tokens then
 			-- At the end it's what is in the folder, and not the folder itself.
 			if i == #pieces then return true end
-			star, star_at, i = i, at, i + 1
-		elseif piece and fits_piece(piece, names[at] or "") then at, i = at + 1, i + 1
+			star, star_at, i = i, index, i + 1
+		elseif piece and fits_piece(piece, names[index] or "") then index, i = index + 1, i + 1
 		elseif star then
 			star_at = star_at + 1
-			at, i = star_at, star + 1
+			index, i = star_at, star + 1
 		else return false end
 	end
 	return i > #pieces
@@ -202,7 +202,7 @@ function M.is_path_or_ancestor_matched(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
 	--: returns(Boolean)
 	if M.match_path(rules, path, is_folder) then return true end
-	for at in path:gmatch("()/") do if M.match_path(rules, path:sub(1, at - 1), true) then return true end end
+	for position in path:gmatch("()/") do if M.match_path(rules, path:sub(1, position - 1), true) then return true end end
 	return false
 end
 

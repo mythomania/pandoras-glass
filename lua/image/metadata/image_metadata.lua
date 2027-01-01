@@ -28,7 +28,7 @@ local M = {}
 -- property_reader: Provides the properties by which images can be found. Never decodes an image, so metadata hidden in the pixels isn't
 -- included. Only reads the parts of the file that contain metadata.
 -- read_metadata(bytes, callback): Only decodes the image if it can have metadata in its pixels.
---: MetadataReader = { property_reader = file_finding.ReadProperties, read_metadata = Function({ String, Function({ ImageMetadata }, {}) }, {}) }
+--: MetadataReader = { property_reader = file_finding.PropertyReader, read_metadata = Function({ String, Function({ ImageMetadata }, {}) }, {}) }
 
 -- Change this whenever property_reader returns different properties for the same file.
 local VERSION = "image metadata 4"
@@ -132,8 +132,8 @@ function M.create_metadata_reader(options)
 		end))
 		return operation_sequence.operation
 	end
-	--: is(read_properties, file_finding.ReadPropertiesOf)
-	local metadata_reader = { read_metadata = read_metadata, property_reader = { version = VERSION, read = read_properties } } --: is(metadata_reader, MetadataReader)
+	--: is(read_properties, file_finding.ReadPropertiesFunction)
+	local metadata_reader = { read_metadata = read_metadata, property_reader = { reader_version = VERSION, read_properties = read_properties } } --: is(metadata_reader, MetadataReader)
 	return metadata_reader
 end
 

@@ -1,15 +1,15 @@
--- Lists what is in the trash (files.trashed) on every system whose files.trash can be listed.
+-- Lists what is in the trash (files.trash_rows) on every system whose files.trash can be listed.
 --
 -- While somebody is subscribed, it lists the items again after a folder of the trash has changed, and checks regularly whether the folders
 -- are still the same: disks are mounted and unmounted, and the first item on a disk creates its trash. Otherwise it doesn't watch or read
 -- anything.
 local folder = require("folders.folder")
 local results = require("results")
-local trashed = require("files.trashed")
+local trash_rows = require("files.trash_rows")
 local trashes = require("files.trash")
 
---: local Row = trashed.Row
---: local Changes = trashed.Changes
+--: local Row = trash_rows.TrashRow
+--: local Changes = trash_rows.TrashRowChanges
 --: local Running = results.Operation
 --: Options = {
 --:   trash = trashes.Trash,
@@ -42,8 +42,8 @@ local function create_row(trash_info)
 	--: is(trash_info, trashes.TrashInfo)
 	--: returns(ListedRow)
 	local trashed_at_unix_seconds = trash_info.trashed_at_unix_seconds
-	local row = { key = M.row_key_from_path(trash_info.path), name = trash_info.origin:match("([^/]+)/*$") or trash_info.origin, properties = { { discriminator = "text", name = trashed.PATH, text = trash_info.path }, { discriminator = "text", name = trashed.ORIGIN, text = trash_info.origin } } } --: is(row, Row)
-	if trashed_at_unix_seconds then row.properties[3] = { discriminator = "time", name = trashed.TRASHED, unix_seconds = trashed_at_unix_seconds } end
+	local row = { key = M.row_key_from_path(trash_info.path), name = trash_info.origin:match("([^/]+)/*$") or trash_info.origin, properties = { { discriminator = "text", name = trash_rows.PATH, text = trash_info.path }, { discriminator = "text", name = trash_rows.ORIGIN, text = trash_info.origin } } } --: is(row, Row)
+	if trashed_at_unix_seconds then row.properties[3] = { discriminator = "time", name = trash_rows.TRASHED, unix_seconds = trashed_at_unix_seconds } end
 	local listed_row = { row = row, version_tag = trash_info.origin .. "\0" .. tostring(trashed_at_unix_seconds) } --: is(listed_row, ListedRow)
 	return listed_row
 end
@@ -51,7 +51,7 @@ end
 -- Returns nil if this trash can't be listed.
 function M.create_trash_listing(o)
 	--: is(o, Options)
-	--: returns(Optional(trashed.Listing))
+	--: returns(Optional(trash_rows.TrashListing))
 	local list_trash_items, list_trash_folders, event_loop = o.trash.list_trash_items, o.trash.list_trash_folders, o.event_loop
 	if not list_trash_items or not list_trash_folders then return nil end
 	local listed_row_by_key, is_listed = {}, false --: is(listed_row_by_key, Map(String, ListedRow))
@@ -175,7 +175,7 @@ function M.create_trash_listing(o)
 			end
 			if #subscribers == 0 then update_folder_subscriptions() end
 		end }
-	end } --: is(listing, trashed.Listing)
+	end } --: is(listing, trash_rows.TrashListing)
 	return listing
 end
 

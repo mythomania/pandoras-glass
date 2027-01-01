@@ -25,10 +25,10 @@ local MOST_NAMES, DEEPEST = 2 ^ 27, 1000
 -- What Electron hashes at once, besides all of it.
 local HASHED = 4 * 2 ^ 20
 
-local function four(text, at)
-	--: is(text, String); is(at, Number)
+local function four(text, position)
+	--: is(text, String); is(position, Number)
 	--: returns(Number)
-	return (text:byte(at + 1) or 0) + (text:byte(at + 2) or 0) * 256 + (text:byte(at + 3) or 0) * 65536 + (text:byte(at + 4) or 0) * 2 ^ 24
+	return (text:byte(position + 1) or 0) + (text:byte(position + 2) or 0) * 256 + (text:byte(position + 3) or 0) * 65536 + (text:byte(position + 4) or 0) * 2 ^ 24
 end
 local function as_four(value)
 	--: is(value, Number)
@@ -61,7 +61,7 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 16 }, function(head)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 16 }, function(head)
 			if head.discriminator ~= "done" then return fail(head) end
 			local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
 			if head.value == "" then
@@ -70,7 +70,7 @@ return function(tools)
 			end
 			local count = names_bytes(head.value)
 			if not count or count > MOST_NAMES then return fail(results.failed("it isn't an asar archive")) end
-			steps.set_current_operation(file.read_part({ from_byte = 16, count_bytes = count }, function(got)
+			steps.set_current_operation(file.read_part({ from_byte = 16, byte_count = count }, function(got)
 				if got.discriminator ~= "done" then return fail(got) end
 				local value, why = nil, nil
 				--: is(value, Optional(json.Json)); is(why, Optional(String))
@@ -125,14 +125,14 @@ return function(tools)
 		--: is(item, archives.Item)
 		--: returns(archives.Content)
 		local entry = assert(known[item])
-		return { unpacks_before_bytes = file.unpacks_before_bytes, read_part = function(range, told)
-			if entry.problem then return results.deliver_later(tools, told, results.failed(entry.problem)) end
-			local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
-				if head.discriminator ~= "done" then return told(head) end
-				if count == 0 then return told(results.success("")) end
-				steps.set_current_operation(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, count_bytes = count }, function(got)
-					if got.discriminator == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
+		return { unpacks_before_bytes = file.unpacked_bytes_before_start, read_part = function(range, callback)
+			if entry.problem then return results.deliver_later(tools, callback, results.failed(entry.problem)) end
+			local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.byte_count, entry.size - range.from_byte))
+			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 8 }, function(head)
+				if head.discriminator ~= "done" then return callback(head) end
+				if count == 0 then return callback(results.success("")) end
+				steps.set_current_operation(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, byte_count = count }, function(got)
+					if got.discriminator == "done" and #got.value ~= count then callback(results.failed("the archive is incomplete")) else callback(got) end
 				end))
 			end))
 			return steps.operation
@@ -225,7 +225,7 @@ return function(tools)
 			local fields, inner = {}, {}
 			--: is(fields, Map(String, json.Json)); is(inner, Map(String, json.Json))
 			for name, value in pairs(tree.fields) do fields[name] = value end
-			for name, one in pairs(tree.files) do inner[name] = as_json(one) end
+			for name, file in pairs(tree.files) do inner[name] = as_json(file) end
 			fields.files = { discriminator = "object", fields = inner }
 			return { discriminator = "object", fields = fields }
 		end
@@ -255,7 +255,7 @@ return function(tools)
 		end)
 	end
 
-	return archives.format({ tools = tools, codec = { name = "asar", needs_size = false, takes_pieces = false, has_links = false, has_programs = true, has_same_files = false, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 17 }, function(got) if got.discriminator == "done" then told(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else told(got) end end)
+	return archives.format({ tools = tools, codec = { name = "asar", needs_size = false, takes_pieces = false, has_links = false, has_programs = true, has_same_files = false, list = list, content = content, write = write, recognize = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = 17 }, function(got) if got.discriminator == "done" then callback(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else callback(got) end end)
 	end } })
 end

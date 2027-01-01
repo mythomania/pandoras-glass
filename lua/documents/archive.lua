@@ -17,7 +17,7 @@ local function create_memory_file(dependencies, memory_file_content)
 	--: returns(files.File)
 	local content = memory_file_content.content
 	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(callback) return results.deliver_later(dependencies, callback, results.success(content)) end, read_part = function(range, callback)
-		return results.deliver_later(dependencies, callback, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
+		return results.deliver_later(dependencies, callback, results.success(content:sub(range.from_byte + 1, range.from_byte + range.byte_count)))
 	end, replace = function(new_content, callback)
 		memory_file_content.content = new_content
 		return results.deliver_later(dependencies, callback, results.success(create_memory_file(dependencies, memory_file_content)))
@@ -27,7 +27,7 @@ end
 local function open_folder(dependencies, file, callback)
 	--: is(dependencies, zip_format.ZipFormatDependencies); is(file, files.File); is(callback, results.ResultCallback(folders.Folder))
 	--: returns(results.Operation)
-	return zip_format(dependencies).look_inside(file, function(opening_result)
+	return zip_format(dependencies).read_inner_content(file, function(opening_result)
 		if opening_result.discriminator ~= "done" then return callback(opening_result) end
 		local opened_content = opening_result.value
 		if opened_content.discriminator ~= "folder" then return callback(results.failed("it isn't a ZIP archive")) end

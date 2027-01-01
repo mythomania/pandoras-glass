@@ -127,12 +127,12 @@ function M.new(files, random, view, find_memory_folder)
 			--: is(fallback_path, String); is(reason, String)
 			--: returns(AppFolder)
 			local app_folder = { path = fallback_path, preferred_path = path, is_persistent = false, is_fallback_folder = true, fallback_reason = reason, initialize_fallback_folder = function() if not fallback_operations.is_initialized(fallback_path) then fallback_operations.initialize_fallback_folder(path, fallback_path, choose_initial_content) end end,
-				list_other_existing_paths = function() return list_other_existing_paths(fallback_path) end, list_possible_paths = list_possible_paths, find_unmerged_fallback_folder = function() return nil end, use_fallback_folder = function(other, why) return M.app_folder_from_path(files, other) end } --: is(app_folder, AppFolder)
+				list_other_existing_paths = function() return list_other_existing_paths(fallback_path) end, list_possible_paths = list_possible_paths, find_unmerged_fallback_folder = function() return nil end, use_fallback_folder = function(other, error_message) return M.app_folder_from_path(files, other) end } --: is(app_folder, AppFolder)
 			return app_folder
 		end
 		local app_folder = M.app_folder_from_path(files, path)
 		app_folder.list_other_existing_paths, app_folder.list_possible_paths = function() return list_other_existing_paths(path) end, list_possible_paths
-		app_folder.use_fallback_folder = function(own, why) return create_fallback_app_folder(own, why) end
+		app_folder.use_fallback_folder = function(own, error_message) return create_fallback_app_folder(own, error_message) end
 		app_folder.find_unmerged_fallback_folder = function()
 			for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_operations.is_initialized(existing_path) then return existing_path end end
 			return nil

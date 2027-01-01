@@ -18,11 +18,11 @@ local SECTION_BYTES, MOST_SECTIONS, MOST_RESOURCES = 40, 96, 100000
 -- All tables of the resources lie at their beginning. More than that has nobody.
 local MOST_TABLES = 2 ^ 25
 
-local function number(text, at, count)
-	--: is(text, String); is(at, Number); is(count, Number)
+local function number(text, position, count)
+	--: is(text, String); is(position, Number); is(count, Number)
 	--: returns(Number)
 	local value = 0
-	for i = count, 1, -1 do value = value * 256 + (text:byte(at + i) or 0) end
+	for i = count, 1, -1 do value = value * 256 + (text:byte(position + i) or 0) end
 	return value
 end
 local function text_property(name, text)
@@ -41,9 +41,9 @@ return function(tools)
 		--: is(text, String)
 		--: returns(String)
 		-- All linkers put it right behind the first head. What is further away isn't looked for.
-		local at = number(text, 60, 4)
-		if text:sub(1, 2) ~= "MZ" or text:sub(at + 1, at + 4) ~= "PE\0\0" then return "" end
-		return text:sub(at + 1)
+		local position = number(text, 60, 4)
+		if text:sub(1, 2) ~= "MZ" or text:sub(position + 1, position + 4) ~= "PE\0\0" then return "" end
+		return text:sub(position + 1)
 	end
 
 	-- The resources: a tree of types, names and languages. next_(problem)
@@ -55,7 +55,7 @@ return function(tools)
 		--: is(take, Function({ Number, Number, List(property.Property) }, {}))
 		--: is(next_, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = table_at, byte_count = table_bytes }, function(got)
 			if got.discriminator ~= "done" then return next_(got, nil) end
 			local text, count, problem = got.value, 0, nil
 			--: is(problem, Optional(String))
@@ -114,19 +114,19 @@ return function(tools)
 		end))
 	end
 
-	return embedded_parts({ tools = tools, name = "Windows program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.discriminator == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
-	end, list = function(steps, file, size, fail, next_)
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+	return embedded_parts({ event_loop = tools, name = "Windows program", is_recognized = function(file, callback)
+		return file.read_part({ from_byte = 0, byte_count = HEAD }, function(got) if got.discriminator == "done" then callback(results.success(pe_of(got.value) ~= "")) else callback(got) end end)
+	end, list_embedded_parts = function(steps, file, size, fail, next_)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = HEAD }, function(got)
 			if got.discriminator ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
 			if head == "" then return fail(results.failed("it isn't a Windows program")) end
-			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, embedded_parts.Listing)
+			local listing = { parts = {}, problems = {}, data_losses_on_part_change = {} } --: is(listing, embedded_parts.EmbeddedPartList)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))
 				--: returns()
-				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
+				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, byte_count = count_bytes, properties = properties }
 				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
 			-- The COFF head has 20 bytes behind the four of the signature. 0x20b: 64 bits, where the head behind that is longer
@@ -136,11 +136,11 @@ return function(tools)
 			local sections, ends_at = {}, number(head, 24 + 60, 4)
 			--: is(sections, List(Section))
 			for i = 0, math.min(count, MOST_SECTIONS) - 1 do
-				local at = 24 + options_bytes + SECTION_BYTES * i
-				local address, bytes, from = number(head, at + 12, 4), number(head, at + 16, 4), number(head, at + 20, 4)
+				local position = 24 + options_bytes + SECTION_BYTES * i
+				local address, bytes, from = number(head, position + 12, 4), number(head, position + 16, 4), number(head, position + 20, 4)
 				if bytes > 0 and from > 0 then
 					sections[#sections + 1] = { address = address, from_byte = from, count_bytes = bytes }
-					take(from, bytes, { text_property("kind", "section"), text_property("name", head:sub(at + 1, at + 8):match("^[^%z]*") or "") })
+					take(from, bytes, { text_property("kind", "section"), text_property("name", head:sub(position + 1, position + 8):match("^[^%z]*") or "") })
 					ends_at = math.max(ends_at, from + bytes)
 				end
 			end
@@ -148,7 +148,7 @@ return function(tools)
 			local signed_at, signed_bytes = tables_count > 4 and number(head, tables + 32, 4) or 0, tables_count > 4 and number(head, tables + 36, 4) or 0
 			if signed_at > 0 and signed_bytes > 0 then
 				take(signed_at, signed_bytes, { text_property("kind", "signature") })
-				listing.loses_if_changed[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
+				listing.data_losses_on_part_change[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
 			end
 			local appended_to = signed_bytes > 0 and signed_at >= ends_at and signed_at or size
 			if appended_to > ends_at then take(ends_at, appended_to - ends_at, { text_property("kind", "appended") }) end

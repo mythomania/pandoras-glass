@@ -256,7 +256,7 @@ M.STATUSES = {
 --: is(M.STATUSES, List(Choice))
 
 local file_kinds = {} --: is(file_kinds, List(Choice))
-for i, one in ipairs(kinds.all_categories) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.count_noun_singular, many = one.counted_many } end
+for i, one in ipairs(kinds.categories) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.count_noun_singular, many = one.count_noun_plural } end
 
 -- Files of model weights (model_weights.model_weights), which files.file_categories has no kind for.
 local WEIGHTS = ".gguf .safetensors"
@@ -314,7 +314,7 @@ end
 M.by_name = by_name
 
 local places = {} --: is(places, Map(String, Number))
-for i, one in ipairs(kinds.all_categories) do places[one.id] = i end
+for i, one in ipairs(kinds.categories) do places[one.id] = i end
 
 -- Whether a word is one of those in a text of words with spaces between.
 local function is_among(word, words)
@@ -355,7 +355,7 @@ function M.supply(all, read)
 		--: is(key, String); is(part, String)
 		--: returns(Optional(Value))
 		local i = all.index[key] or 0
-		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(key) end
+		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_label_from_file_name(key) end
 		local one, known = read_parts[part], read and read.known(key)
 		return one and known and read_value(known, one.name) or nil
 	end

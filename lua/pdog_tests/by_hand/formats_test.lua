@@ -21,7 +21,7 @@ local function on_folder(f) return function()
 		return printed
 	end
 	function world.find(name) return world.value(function(told) return folders.get_entry_by_name(world.root, name, told) end).file end
-	function world.inside(name, file) return world.value(function(told) return world.format(name).look_inside(file, told) end) end
+	function world.inside(name, file) return world.value(function(told) return world.format(name).read_inner_content(file, told) end) end
 	function world.why(start)
 		local result = world.ask(start)
 		assert(result.discriminator == "failed", result.discriminator)
@@ -43,7 +43,7 @@ local ZIP = [[zip() {
 }; ]]
 
 local function read(world, file) return world.value((file.file or file).read) end
-local function part(world, file, from, count) return world.value(function(told) return file.read_part({ from_byte = from, count_bytes = count }, told) end) end
+local function part(world, file, from, count) return world.value(function(told) return file.read_part({ from_byte = from, byte_count = count }, told) end) end
 local function list(world, folder)
 	local all = {}
 	for _, one in ipairs(world.value(function(told) return results.list_all_ignoring_data_losses(folder.list, told) end)) do
@@ -76,7 +76,7 @@ for name, own in pairs(ONE) do
 		eq(inside.discriminator, "one content")
 		local file = inside.file
 		eq(file.size_bytes, nil)
-		eq(file.unpacks_before_bytes, 0)
+		eq(file.unpacked_bytes_before_start, 0)
 		eq(read(world, file) == content, true)
 		-- Going on, skipping some, going back, and beyond the end.
 		for _, one in ipairs({ { 0, 100 }, { 100, 1000 }, { 2000000, 70000 }, { 5, 10 }, { #content - 3, 100 }, { #content, 10 }, { #content + 5, 1 } }) do
@@ -84,7 +84,7 @@ for name, own in pairs(ONE) do
 		end
 		-- Another content, in pieces, and as a whole.
 		content = mixed(world, 5 * 2 ^ 20)
-		local writing = world.value(function(told) return file.replace_in_pieces({ size_bytes = #content }, told) end)
+		local writing = world.value(function(told) return file.replace_in_chunks({ size_bytes = #content }, told) end)
 		for at = 1, #content, 2 ^ 21 do world.value(function(told) return writing.write(content:sub(at, at + 2 ^ 21 - 1), told) end) end
 		local new = world.value(writing.finish)
 		eq(new.is_same_as(file), true)
@@ -97,7 +97,7 @@ for name, own in pairs(ONE) do
 		run(own.unpack)
 		eq(world.own.read("plain"), "short")
 		-- Given up, nothing has happened.
-		writing = world.value(function(told) return new.replace_in_pieces({ size_bytes = nil }, told) end)
+		writing = world.value(function(told) return new.replace_in_chunks({ size_bytes = nil }, told) end)
 		world.value(function(told) return writing.write("x", told) end)
 		world.value(writing.cancel)
 		eq(read(world, new), "short")
@@ -109,7 +109,7 @@ for name, own in pairs(ONE) do
 		world.own.write("other", packed:sub(1, 2 ^ 17) .. ("\85"):rep(100) .. packed:sub(2 ^ 17 + 101))
 		eq(world.ask(world.inside(name, world.find("other")).file.read).discriminator, "failed")
 		world.own.write("none", "something else")
-		eq(world.ask(function(told) return world.format(name).look_inside(world.find("none"), told) end).discriminator, "failed")
+		eq(world.ask(function(told) return world.format(name).read_inner_content(world.find("none"), told) end).discriminator, "failed")
 	end)
 end
 
@@ -133,7 +133,7 @@ for _, kind in ipairs({ "gnu", "pax", "ustar", "v7" }) do
 		world.shell([[mkdir -p "$(dirname "$3")" in; printf long > "$3"; echo 1 > in/a; chmod 750 in/a; ln in/a in/b; ln in/a in/c; ln -s ../large in/link; touch -d @1000000000.5 large
 			"$1" --format=$2 -cf made.tar in "$3" large in/link]], tar, kind, long)
 		local file = world.find("made.tar")
-		eq(world.value(function(told) return world.format("tar").recognize(file, told) end), true)
+		eq(world.value(function(told) return world.format("tar").is_recognized(file, told) end), true)
 		local inside = world.inside("tar", file)
 		local folder = inside.folder
 		-- "in/link" was packed twice.
@@ -238,7 +238,7 @@ M.what_strangers_put_into_a_tar = on_folder(function(world)
 	eq(world.ask(world.inside("tar", world.find("short.tar")).folder.list).discriminator, "done")
 	eq(world.ask(list(world, world.inside("tar", world.find("short.tar")).folder).a.file.read).discriminator, "failed")
 	world.own.write("broken.tar", entry("a", "0", "1") .. "not a head" .. ("x"):rep(502))
-	eq(world.ask(function(told) return world.format("tar").look_inside(world.find("broken.tar"), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return world.format("tar").read_inner_content(world.find("broken.tar"), told) end).discriminator, "failed")
 end)
 
 M.what_strangers_put_into_a_zip = on_folder(function(world)
@@ -258,14 +258,14 @@ M.what_strangers_put_into_a_zip = on_folder(function(world)
 		world.own.write("lies.zip", (text:gsub("\233\3%z%z", size)))
 		local file = list(world, world.inside("ZIP", world.find("lies.zip")).folder).zeros.file
 		eq(world.ask(file.read).discriminator, "failed")
-		eq(world.ask(function(told) return files.read_in_pieces(file, 65536, function(_, taken) return results.deliver_later(world.tools, taken, results.success_without_value) end, told) end).discriminator, "failed")
+		eq(world.ask(function(told) return files.read_in_chunks(file, 65536, function(_, taken) return results.deliver_later(world.tools, taken, results.success_without_value) end, told) end).discriminator, "failed")
 	end
 	-- Two entries that have the same bytes, as in the small archives that unpack to a petabyte.
 	local first, second = text:find("PK\1\2", 1, true), text:find("PK\5\6", 1, true)
 	local listed = text:sub(first, second - 1)
 	local ending = text:sub(second)
 	world.own.write("overlap.zip", text:sub(1, first - 1) .. listed .. listed:gsub("zeros", "zeroz") .. ending:sub(1, 8) .. "\2\0\2\0" .. string.char(#listed * 2 % 256, math.floor(#listed * 2 / 256), 0, 0) .. ending:sub(17))
-	eq(world.ask(function(told) return world.format("ZIP").look_inside(world.find("overlap.zip"), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return world.format("ZIP").read_inner_content(world.find("overlap.zip"), told) end).discriminator, "failed")
 end)
 
 M.what_unpacks_to_a_lot = on_folder(function(world)
@@ -276,7 +276,7 @@ M.what_unpacks_to_a_lot = on_folder(function(world)
 	local taken = 0
 	local result = world.ask(function(told)
 		local running
-		running = files.read_in_pieces(file, 2 ^ 20, function(piece, took)
+		running = files.read_in_chunks(file, 2 ^ 20, function(piece, took)
 			taken = taken + #piece
 			if taken > 5 * 2 ^ 20 then running.cancel() end
 			return results.deliver_later(world.tools, took, results.success_without_value)
@@ -311,9 +311,9 @@ end)
 M.what_a_change_would_lose = on_folder(function(world)
 	world.shell(ZIP .. "mkdir META-INF; echo 1 > META-INF/MADE.RSA; echo 1 > a.class; zip signed.jar META-INF/MADE.RSA a.class; zip -0 all.zip signed.jar; zip plain.jar a.class")
 	local jar = world.inside("ZIP", world.find("signed.jar"))
-	eq(jar.loses_if_changed[1].lost_item_description, "its signature")
+	eq(jar.data_losses_on_inner_change[1].lost_item_description, "its signature")
 	eq(list(world, jar.folder)["a.class"].file.data_losses_on_change[1].lost_item_description, "its signature")
-	eq(#world.inside("ZIP", world.find("plain.jar")).loses_if_changed, 0)
+	eq(#world.inside("ZIP", world.find("plain.jar")).data_losses_on_inner_change, 0)
 	local inner = list(world, world.inside("ZIP", world.find("all.zip")).folder)["signed.jar"].file
 	eq(#inner.data_losses_on_change, 0)
 	eq(#list(world, world.inside("ZIP", inner).folder)["a.class"].file.data_losses_on_change, 1)
@@ -373,7 +373,7 @@ M.a_program_with_a_zip_behind_it = on_folder(function(world)
 
 	world.own.write("setup.exe", windows_program("made up", world.own.read("in.zip")))
 	program = world.inside("Windows program", world.find("setup.exe"))
-	eq(program.loses_if_changed[1].lost_item_description, "its signature")
+	eq(program.data_losses_on_inner_change[1].lost_item_description, "its signature")
 	eq(read(world, find(world, program, "kind", "signature")[1]), "made up")
 
 	eq(which("linux"), "Linux program")

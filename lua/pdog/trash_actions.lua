@@ -1,4 +1,4 @@
--- The trash as a place of the program: what is done with the items in it and with all of it. What lists it is files.trashed, and what shows it pdog.viewers.trash.
+-- The trash as a place of the program: what is done with the items in it and with all of it. What lists it is files.trash_rows, and what shows it pdog.viewers.trash.
 --
 --   trash_place.new(options) -> TrashPlace. options:
 --     trash: files.trash' Trash. reach. kind(path): "dir", "file" for everything else that is there, or nil. make_folders(path): makes the folder and those above it that aren't there; nil, or why not

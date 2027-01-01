@@ -1,9 +1,9 @@
--- Shows the trash as a folder is shown: pdog.list_view's view over the rows of files.trashed, each with the file or folder that it is in the trash, so that an item
+-- Shows the trash as a folder is shown: pdog.list_view's view over the rows of files.trash_rows, each with the file or folder that it is in the trash, so that an item
 -- opens, previews, is dragged and is deleted as anywhere else. It has what a folder has no column for: where an item was, and when it was trashed.
 --
 --   trash(o, of) -> a Way. o: as pdog.list_view has them. of: id: of the Way. shows: the type of the listing. kind: what can be shown, sorted and filtered
 --     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (pdog.default_configuration's list_labels). shown(path): as a path is written for people
---     origin: the name of the rows' property that says where an item was (files.trashed's ORIGIN). nil: the rows only say where the items are (pdog.search_rows): an
+--     origin: the name of the rows' property that says where an item was (files.trash_rows's ORIGIN). nil: the rows only say where the items are (pdog.search_rows): an
 --       item is called as it is there, and the part "folder" is the path of the folder that it's in
 --     elsewhere: for rows that say an address instead of a path (pdog.search_rows' AT), of things that are in no folder; nil: there are no such rows.
 --       things: pdog.address_resolution's, which says what is at each address. where(at) -> what the part "folder" says of where a thing is, for every row: its folder,
@@ -29,7 +29,7 @@ local things_at = require("pdog.address_resolution")
 local links = require("pdog.link_targets")
 local search_rows = require("pdog.search_rows")
 local texts = require("unicode.text_operations")
-local trashed = require("files.trashed")
+local trashed = require("files.trash_rows")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
@@ -138,7 +138,7 @@ return function(o, of)
 				return nil
 			end
 			if not item or not all then return nil end
-			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(item.called)
+			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_label_from_file_name(item.called)
 			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return elsewhere and elsewhere.where(item.at) or of.shown(item.folder) elseif part == "trashed" then return item.trashed end
 			return nil
 		end

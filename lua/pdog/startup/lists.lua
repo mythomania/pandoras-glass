@@ -205,7 +205,7 @@ return function(o)
 	local trashed = require("files.trash_list").create_trash_listing({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
 	if trashed then
 		local place = require("pdog.trash_actions")
-		begins[place.PLACE] = function(side) return require("files.trashed_codec").Listing(side).write(trashed, place.PLACE) end
+		begins[place.PLACE] = function(side) return require("files.trash_rows_codec").TrashListing(side).write(trashed, place.PLACE) end
 		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
 	end
 	-- The steps of all windows. The windows are handed the same record (pdog.program's `history`), which is why it's made here and given back.

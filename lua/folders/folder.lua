@@ -200,8 +200,8 @@ function M.copy_file(file, destination, callback)
 	end
 	--: is(copy_metadata_and_finish, results.ResultCallback(FileEntry))
 	local add_file_in_chunks, add_file, size_bytes = folder.add_file_in_chunks, folder.add_file, file.size_bytes
-	if add_file_in_chunks and not (add_file and size_bytes and size_bytes <= files.PIECE) then
-		local write_operation = files.write_content(file, function(writer_callback) return add_file_in_chunks({ name = name, size_bytes = size_bytes }, writer_callback) end, copy_metadata_and_finish)
+	if add_file_in_chunks and not (add_file and size_bytes and size_bytes <= files.COPY_CHUNK_BYTES) then
+		local write_operation = files.copy_content(file, function(writer_callback) return add_file_in_chunks({ name = name, size_bytes = size_bytes }, writer_callback) end, copy_metadata_and_finish)
 		local follow_progress = write_operation.subscribe_to_progress
 		if follow_progress then follow_progress(operation_sequence.report_progress) end
 		operation_sequence.set_current_operation(write_operation)
@@ -210,7 +210,7 @@ function M.copy_file(file, destination, callback)
 			if content_result.discriminator ~= "done" then return callback(content_result) end
 			operation_sequence.set_current_operation(add_file({ name = name, content = content_result.value }, copy_metadata_and_finish))
 		end))
-	else operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 1 }, function() callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end)) end
+	else operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = 1 }, function() callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end)) end
 	return operation_sequence.operation
 end
 
@@ -273,7 +273,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 		end
 		-- size_bytes is nil, so that the file is copied in chunks.
 		local limited_file = { is_same_as = file.is_same_as, size_bytes = nil, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, data_losses_on_change = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(limited_file, files.File)
-		limited_file.read = function(content_callback) return files.read_whole(limited_file, content_callback) end
+		limited_file.read = function(content_callback) return files.read_whole_file(limited_file, content_callback) end
 		return limited_file
 	end
 	local function copy_entries(source, target_folder, relative_path, continuation)

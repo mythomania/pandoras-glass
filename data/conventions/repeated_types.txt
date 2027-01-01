@@ -363,11 +363,10 @@ lua/feeds/feed.lua: About Entry Feed
 lua/feeds/feed_parser.lua: Options Read
 lua/feeds/yt_dlp.lua: Options Read
 lua/files/archive.lua: Item Listing Content Kept New Job Segment Writer Options Raw State
-lua/files/attribute_names.lua: Written
-lua/files/collection.lua: NewFile Collection
+lua/files/collection.lua: Collection
 lua/files/disk_worker_tasks.lua: Answer Writing Taken Copying
 lua/files/disks.lua: Done Options Disk Process
-lua/files/file.lua: Range Writing File
+lua/files/file.lua: Range File
 lua/files/formats/asar.lua: Entry Tree Directory
 lua/files/formats/gzip.lua: Head
 lua/files/formats/gzip_packer.lua: Tools
@@ -378,20 +377,14 @@ lua/files/formats/windows_program.lua: Section
 lua/files/formats/zip.lua: Directory
 lua/files/formats/zip_parts.lua: Entry
 lua/files/gitignore.lua: Token Piece Rule Rules
-lua/files/container_formats.lua: Inside Format
-lua/files/file_categories.lua: Kind
-lua/files/link_resolution.lua: Place Files Watched
 lua/files/libarchive.lua: Entry Got Archive Start
 lua/files/trash_list.lua: Options
 lua/files/move_items.lua: Options
-lua/files/text_properties.lua: Change How
 lua/files/single_file_compression.lua: Seen Look Options
 lua/files/archive_writer.lua: Options Format Head Writer Raw Item
-lua/files/embedded_parts.lua: Part Listing Options Known
 lua/files/temporary_files.lua: Options
 lua/files/read_values.lua: Tools Asked Saved Options Entry Folder Wanted
 lua/files/s3_objects.lua: Options Headers
-lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
 lua/search/indexed_source.lua: EventLoopWithUnixTime
 lua/search/item_list.lua: Row Listing
@@ -821,7 +814,7 @@ lua/windows/standing.lua: System
 lua/windows/starting.lua: What Program
 lua/windows/system.lua: Which Options
 lua/windows/trash.lua: Options
-lua/windows/event_loop.lua: Watched M
+lua/windows/event_loop.lua: M
 lua/windows/file_watcher.lua: Options
 lua/windows/window.lua: Queue
 lua/writing/languages.lua: Grammar Language

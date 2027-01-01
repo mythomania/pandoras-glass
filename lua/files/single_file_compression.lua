@@ -18,7 +18,7 @@ local decompressed_random_access = require("files.decompressed_random_access")
 
 local function new(options)
 	--: is(options, Options)
-	--: returns(container_formats.Format)
+	--: returns(container_formats.ContainerFormat)
 	local tools = options.tools
 	-- The surrounding file of each content. Contents are the same file if those are.
 	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
@@ -29,40 +29,40 @@ local function new(options)
 		--: is(seen, Seen)
 		--: returns(files.File)
 		local read_part = decompressed_random_access.reader(tools, seen.start, seen.size_bytes)
-		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_pieces, seen.pack
-		local content = { is_same_as = function(other)
-			local other_outer = outer_of[other]
+		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_chunks, seen.pack
+		local content = { is_same_as = function(other_file)
+			local other_outer = outer_of[other_file]
 			return other_outer ~= nil and outer.is_same_as(other_outer)
-		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacks_before_bytes = outer.unpacks_before_bytes or 0, data_losses_on_change = outer.data_losses_on_change,
+		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacked_bytes_before_start = outer.unpacked_bytes_before_start or 0, data_losses_on_change = outer.data_losses_on_change,
 			read_part = read_part, read = function() error("it's set below") end } --: is(content, files.File)
 		outer_of[content] = outer
-		content.read = function(told) return files.read_whole(content, told) end
-		if #seen.properties > 0 then content.list_properties = function(told) return results.deliver_later(tools, told, results.success(seen.properties)) end end
-		local function replaced(steps, told)
+		content.read = function(callback) return files.read_whole_file(content, callback) end
+		if #seen.properties > 0 then content.list_properties = function(callback) return results.deliver_later(tools, callback, results.success(seen.properties)) end end
+		local function replaced(steps, callback)
 			--: is(steps, results.OperationSequence)
-			--: is(told, results.ResultCallback(files.File))
+			--: is(callback, results.ResultCallback(files.File))
 			--: returns(results.ResultCallback(files.File))
 			return function(result)
 				--: is(result, results.Result(files.File))
-				if result.discriminator ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return callback(result) end
 				local new = result.value
-				options.look(steps, new, function(trouble) told({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) told(results.success(content_of(new, now))) end)
+				options.look(steps, new, function(trouble) callback({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) callback(results.success(content_of(new, now))) end)
 			end
 		end
 		if pack and (outer_replace or outer_in_pieces) then
 			local pieces = outer_in_pieces ~= nil and not outer.is_size_needed_first
 			if outer_in_pieces and pieces then
 				content.is_size_needed_first = false
-				content.replace_in_pieces = function(coming, told)
+				content.replace_in_chunks = function(coming, callback)
 					local steps = results.create_operation_sequence()
 					steps.set_current_operation(outer_in_pieces({ size_bytes = nil }, function(begun)
-						if begun.discriminator ~= "done" then return told(begun) end
+						if begun.discriminator ~= "done" then return callback(begun) end
 						local writing, packer, came = begun.value, pack(), 0
 						local own_writing = { write = function(text, wrote)
-							local own = results.create_operation_sequence()
+							local operation_sequence = results.create_operation_sequence()
 							came = came + #text
-							own.set_current_operation(packer.piece(text, function(packed) if packed.discriminator == "done" then own.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
-							return own.operation
+							operation_sequence.set_current_operation(packer.piece(text, function(packed) if packed.discriminator == "done" then operation_sequence.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
+							return operation_sequence.operation
 						end, finish = function(finished)
 							if coming.size_bytes and came ~= coming.size_bytes then return results.deliver_later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
 							local own = results.create_operation_sequence_with_progress()
@@ -77,23 +77,23 @@ local function new(options)
 						end, cancel = function(gone)
 							packer.close()
 							return writing.cancel(gone)
-						end } --: is(own_writing, files.Writing)
-						told(results.success(own_writing))
+						end } --: is(own_writing, files.FileContentWriter)
+						callback(results.success(own_writing))
 					end))
 					return steps.operation
 				end
 			end
-			content.replace = function(text, told)
-				local in_pieces = content.replace_in_pieces
-				if in_pieces then return files.write_whole(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.PIECE, told) end
+			content.replace = function(text, callback)
+				local in_pieces = content.replace_in_chunks
+				if in_pieces then return files.write_in_chunks(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.COPY_CHUNK_BYTES, callback) end
 				local steps, packer = results.create_operation_sequence_with_progress(), pack()
 				steps.set_current_operation(packer.piece(text, function(first)
-					if first.discriminator ~= "done" then return told(first) end
+					if first.discriminator ~= "done" then return callback(first) end
 					steps.set_current_operation(packer.finish(function(last)
-						if last.discriminator ~= "done" then return told(last) end
+						if last.discriminator ~= "done" then return callback(last) end
 						local all = first.value .. last.value
-						if outer_replace then return steps.set_current_operation(outer_replace(all, replaced(steps, told))) end
-						if outer_in_pieces then steps.set_current_operation(files.write_whole(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.PIECE, replaced(steps, told))) end
+						if outer_replace then return steps.set_current_operation(outer_replace(all, replaced(steps, callback))) end
+						if outer_in_pieces then steps.set_current_operation(files.write_in_chunks(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.COPY_CHUNK_BYTES, replaced(steps, callback))) end
 					end))
 				end))
 				return steps.operation
@@ -102,11 +102,11 @@ local function new(options)
 		return content
 	end
 
-	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
+	return { name = options.name, is_recognized = options.recognize, read_inner_content = function(file, callback)
 		local steps = results.create_operation_sequence()
-		options.look(steps, file, told, function(seen)
-			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, container_formats.Inside)
-			told(results.success(found))
+		options.look(steps, file, callback, function(seen)
+			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, container_formats.InnerContent)
+			callback(results.success(found))
 		end)
 		return steps.operation
 	end }

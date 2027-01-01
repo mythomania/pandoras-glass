@@ -167,7 +167,7 @@ return function(o)
 			told(results.success(handed_out(body, nil)))
 		end
 		if wanted.format == CHAT then
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = recognized.MOST_BYTES }, function(begins)
+			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = recognized.MOST_BYTES }, function(begins)
 				if begins.discriminator ~= "done" then return told(begins) end
 				if not recognized.is(begins.value, CHAT) then return told(results.failed("It isn't a chat.")) end
 				steps.set_current_operation(chat_pieces.read(file, nil, function(piece)
@@ -181,7 +181,7 @@ return function(o)
 		local function read(bytes)
 			--: is(bytes, Number)
 			--: returns()
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = bytes }, function(part)
+			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = bytes }, function(part)
 				if part.discriminator ~= "done" then return told(part) end
 				local content = text_files.whole_letters(part.value, #part.value)
 				if not text_files.is_text(content) then return told(results.failed("Its encoding isn't UTF-8.")) end

@@ -79,11 +79,11 @@ A watcher receives typed data, not text: the function (`does`), the object (`on`
 Files are held by
 
 - **Collection** (`lua/files/collection.lua`), which finds files by their properties. A file can be in several collections.
-- **Folder** (`lua/folders/folder.lua`), where every item has one name. Its files are **PlacedFiles**: the name, operations on the place such as `rename`, `move_to` and `remove`, and the File in the field `file`.
+- **Folder** (`lua/folders/folder.lua`), where every item has one name. Its files are **FileEntries**: the name, operations on the place such as `rename`, `move_to` and `remove`, and the File in the field `file`.
 
 **Removing and deleting.** `placed.remove` removes the file from the folder; its content is only gone if it has no other place. `file.delete_everywhere` deletes it everywhere, and is nil if not all places are known.
 
-**Operations apply to exactly what was listed.** They fail if another item has taken the name since. Every implementation must check this, also for folders and links, and has no way to skip it. `entity_tag` identifies the item for code that only has its values, such as a page. It's `""` if the server doesn't provide anything to distinguish two folders, as with SFTP and most WebDAV servers. Because checking and acting are usually separate steps, items on disk are first renamed to an unguessable name and checked again before they are removed. Remaining race conditions are documented at the top of each implementation (`lua/linux/disk_work.lua` for disks).
+**Operations apply to exactly what was listed.** They fail if another item has taken the name since. Every implementation must check this, also for folders and links, and has no way to skip it. `entity_tag` identifies the item for code that only has its values, such as a page. It's `""` if the server doesn't provide anything to distinguish two folders, as with SFTP and most WebDAV servers. Because checking and acting are usually separate steps, items on disk are first renamed to an unguessable name and checked again before they are removed. Remaining race conditions are documented in each implementation (`lua/files/disk_worker_tasks.lua` for disks).
 
 **Changing a file, then its place.** Changes made through `file_entry.file` don't count as foreign, so `file_entry.rename`, `move_to` and `remove` still work afterwards, including after changes inside an archive. A FileEntry from another listing doesn't know of them and fails.
 
@@ -102,11 +102,11 @@ A ZIP is a file and also contains files. A **Format** takes a File and returns i
 | 7z, RAR | a Folder | no |
 | PE (exe), ELF | a Collection of sections, resources and trailing data | no |
 
-- `inside.find_formats` returns every format that recognizes the content, because an installer can be a program and a ZIP at the same time.
+- `container_formats.find_formats` returns every format that recognizes the content, because an installer can be a program and a ZIP at the same time.
 - Formats return ordinary Files and Folders, so they can be nested to any depth. Nothing is opened automatically, so an archive that contains itself is harmless.
 - **Changing nested content** replaces each surrounding file, the outermost atomically. If one of them can't be replaced, the functions for changing content are nil.
-- `file.loses_if_changed` lists what a change would break, such as a jar's signature.
-- `file.unpacks_before_bytes` says how much must be unpacked before the first byte of a partial read. Reading on from the previous end never starts over.
+- `file.data_losses_on_change` lists what a change would break, such as a jar's signature.
+- `file.unpacked_bytes_before_start` says how much must be unpacked before the first byte of a partial read. Reading on from the previous end never starts over.
 - **C code never processes untrusted archives in our process.** ZIP, tar, gzip, asar, PE and ELF are read by our own code; other formats by libarchive in a sandboxed process per archive (`lua/library_process/archives.lua`), without access to files, network or other programs. A malicious archive can only cause a failed read.
 
 Archives are untrusted. What a Folder can't represent is listed in `problems`:

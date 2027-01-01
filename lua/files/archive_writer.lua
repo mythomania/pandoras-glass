@@ -121,42 +121,42 @@ return function(o)
 	local function writer_of(raw, is_slow, packer)
 		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(single_file_compression.Packer))
 		--: returns(Writer)
-		local function through(text, told)
-			--: is(text, Optional(String)); is(told, results.ResultCallback(String))
+		local function through(text, callback)
+			--: is(text, Optional(String)); is(callback, results.ResultCallback(String))
 			--: returns(Running)
-			if not text or not packer or text == "" then return results.deliver_later(tools, told, results.success(text or "")) end
-			return packer.piece(text, told)
+			if not text or not packer or text == "" then return results.deliver_later(tools, callback, results.success(text or "")) end
+			return packer.piece(text, callback)
 		end
-		local out = { add = function(head, told)
-			local text, why = raw.add(head)
-			if not text then return results.deliver_later(tools, told, results.failed(why or "")) end
-			return through(text, told)
-		end, piece = function(text, told)
-			if not is_slow then return through(raw.piece(text), told) end
-			local own, made = results.create_operation_sequence(), {} --: is(made, List(String))
+		local writer = { add = function(head, callback)
+			local text, error_message = raw.add(head)
+			if not text then return results.deliver_later(tools, callback, results.failed(error_message or "")) end
+			return through(text, callback)
+		end, piece = function(text, callback)
+			if not is_slow then return through(raw.piece(text), callback) end
+			local operation_sequence, made = results.create_operation_sequence(), {} --: is(made, List(String))
 			tools.schedule(function()
-				decompressed_random_access.slowly(tools, own, text, function(slice)
+				decompressed_random_access.slowly(tools, operation_sequence, text, function(slice)
 					made[#made + 1] = raw.piece(slice)
 					return nil
 				end, function()
-					if own.is_canceled() then return told({ discriminator = "stopped" }) end
-					own.set_current_operation(through(table.concat(made), told))
+					if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+					operation_sequence.set_current_operation(through(table.concat(made), callback))
 				end)
 			end, tools.now_ms())
-			return own.operation
-		end, end_file = function(told) return through(raw.end_file(), told) end, finish = function(told)
-			if not packer then return results.deliver_later(tools, told, results.success(raw.finish())) end
-			local own = results.create_operation_sequence()
-			own.set_current_operation(packer.piece(raw.finish(), function(last)
-				if last.discriminator ~= "done" then return told(last) end
-				own.set_current_operation(packer.finish(function(ended)
-					if ended.discriminator ~= "done" then return told(ended) end
-					told(results.success(last.value .. ended.value))
+			return operation_sequence.operation
+		end, end_file = function(callback) return through(raw.end_file(), callback) end, finish = function(callback)
+			if not packer then return results.deliver_later(tools, callback, results.success(raw.finish())) end
+			local operation_sequence = results.create_operation_sequence()
+			operation_sequence.set_current_operation(packer.piece(raw.finish(), function(last)
+				if last.discriminator ~= "done" then return callback(last) end
+				operation_sequence.set_current_operation(packer.finish(function(ended)
+					if ended.discriminator ~= "done" then return callback(ended) end
+					callback(results.success(last.value .. ended.value))
 				end))
 			end))
-			return own.operation
-		end, close = function() if packer then packer.close() end end } --: is(out, Writer)
-		return out
+			return operation_sequence.operation
+		end, close = function() if packer then packer.close() end end } --: is(writer, Writer)
+		return writer
 	end
 
 	local own_formats = { { id = "zip", archive_extension = ".zip", label = "ZIP" }, { id = "tar.gz", archive_extension = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
@@ -186,9 +186,9 @@ return function(o)
 		return nil
 	end
 
-	local function write(to, items, total, take, told)
+	local function write(to, items, total, take, callback)
 		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
-		--: is(take, Function({ String, results.ResultCallback(results.NoValue) }, { Running })); is(told, results.ResultCallback(List(results.DataLoss)))
+		--: is(take, Function({ String, results.ResultCallback(results.NoValue) }, { Running })); is(callback, results.ResultCallback(List(results.DataLoss)))
 		--: returns(Running)
 		local steps, losses, before = results.create_operation_sequence_with_progress(), {}, 0 --: is(losses, List(results.DataLoss))
 		-- The next one is the last.
@@ -198,7 +198,7 @@ return function(o)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
 			to.close()
-			told(trouble)
+			callback(trouble)
 		end
 		local function put(get, next_)
 			--: is(get, Function({ results.ResultCallback(String) }, { Running })); is(next_, Function({}, {}))
@@ -216,13 +216,13 @@ return function(o)
 			--: returns()
 			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local item = table.remove(waiting)
-			if not item then return put(to.finish, function() told(results.success(losses)) end) end
+			if not item then return put(to.finish, function() callback(results.success(losses)) end) end
 			local entry, path = item.entry, item.path
 			if entry.discriminator == "folder" then
-				return steps.set_current_operation(results.list_all_ignoring_data_losses(entry.list, function(listed)
-					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.discriminator ~= "done" then return fail(listed) end
-					local all = listed.value
+				return steps.set_current_operation(results.list_all_ignoring_data_losses(entry.list, function(result)
+					--: is(result, results.Result(List(folders.Entry)))
+					if result.discriminator ~= "done" then return fail(result) end
+					local all = result.value
 					table.sort(all, function(a, b) return a.name > b.name end)
 					for _, one in ipairs(all) do waiting[#waiting + 1] = { path = path .. "/" .. one.name, entry = one } end
 					put(function(got) return to.add({ discriminator = "folder", path = path, seconds = entry.changed_at_unix_seconds }, got) end, go_on)
@@ -236,14 +236,14 @@ return function(o)
 			local file = entry.file
 			put(function(got) return to.add({ discriminator = "file", path = path, seconds = file.changed_at_unix_seconds, size_bytes = file.size_bytes, is_program = file.is_program }, got) end, function()
 				local read = 0
-				local reading = files.read_in_pieces(file, files.PIECE, function(piece, taken)
-					local own = results.create_operation_sequence()
-					own.set_current_operation(to.piece(piece, function(got)
+				local reading = files.read_in_chunks(file, files.COPY_CHUNK_BYTES, function(piece, taken)
+					local operation_sequence = results.create_operation_sequence()
+					operation_sequence.set_current_operation(to.piece(piece, function(got)
 						if got.discriminator ~= "done" then return taken(got) end
 						if got.value == "" then return taken(results.success_without_value) end
-						own.set_current_operation(take(got.value, taken))
+						operation_sequence.set_current_operation(take(got.value, taken))
 					end))
-					return own.operation
+					return operation_sequence.operation
 				end, function(result)
 					if result.discriminator ~= "done" then return fail(result) end
 					before = before + read

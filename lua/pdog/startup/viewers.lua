@@ -361,7 +361,7 @@ return function(o)
 			return key and require("pdog.sound_stream_list").thing_key(key) or nil
 		end }),
 		-- The trash: its items are files and folders, so they open by the Ways above.
-		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trashed").ORIGIN,
+		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		-- What a saved search finds, by the same Way: files and folders where they are, anything else as what is at its address.
