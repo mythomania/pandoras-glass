@@ -82,7 +82,7 @@ local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.time_zones")
 local desktop_shade = require("ui.desktop_color_scheme")
-local portal_keys = require("keys.portal_global_shortcuts")
+local portal_global_shortcuts = require("keys.portal_global_shortcuts")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
@@ -187,12 +187,12 @@ return function(opts)
 
 	local function read_file(p) return (file.read_file(p)) end
 
-	local bus = dbus({ connect = function(place, abstract) return socket.connect(place, abstract) end, watch = function(fd, handler) socket.watch(fd, handler) end,
-		uid = process.uid(), now_ms = process.now_ms, memory = memory })
+	local bus = dbus({ connect_socket = function(place, abstract) return socket.connect(place, abstract) end, watch_descriptor = function(fd, handler) socket.watch(fd, handler) end,
+		user_id = process.uid(), now_ms = process.now_ms, memory = memory })
 	local function connect_bus(address)
 		--: is(address, Optional(String))
 		--: returns(Optional(dbus.PolledConnection))
-		return address and (bus.connect(address, BUS_MS))
+		return address and (bus.open_connection(address, BUS_MS))
 	end
 	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
 
@@ -373,9 +373,9 @@ return function(opts)
 		--: is(o, windows.WindowOptions)
 		--: is(where, Optional(places.WindowRole))
 		conn:wait_until_ready()
-		local compose_options = { locale = locale, read_file = read_file,
-			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
-			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_folder = opts.root .. "/data/x11-locale" }
+		local compose_options = { locale_name = locale, read_file = read_file,
+			get_environment_variable = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
+			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_locale_folder = opts.root .. "/data/x11-locale" }
 		--: is(compose_options, compose_files.ComposeFileOptions)
 		return window.open({
 			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop_adapter = desktops.other(), can_attach_popups = attaches, can_read_toplevel_tags = pins_by_tags, connection = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
@@ -550,7 +550,7 @@ return function(opts)
 		end,
 		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
 		create_terminal_process_starter = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
-		connect_global_shortcuts = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		connect_global_shortcuts = function() return portal_global_shortcuts({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		capture_all_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 			local conn, why = start_connection()

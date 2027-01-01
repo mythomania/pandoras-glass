@@ -1,38 +1,36 @@
--- Where IBus's own bus is, as ibus_get_address (ibusshare.c) finds it:
--- $IBUS_ADDRESS, else the address file the running daemon keeps for this
--- display.
---
---   ibus_address(getenv, read_file, alive) -> D-Bus address, or nil
---     alive(pid): whether that process is there
+-- Finds the D-Bus address of IBus like ibus_get_address (ibusshare.c): $IBUS_ADDRESS, or else the address in the file that the daemon
+-- writes for each display.
 local path = require("path")
 
-local function trim(s)
-	--: is(s, String)
+local function trim(text)
+	--: is(text, String)
 	--: returns(String)
-	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+	return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-return function(getenv, read_file, alive)
-	--: is(getenv, Function({ String }, { Optional(String) }))
+-- Returns nil if no daemon is running for this display.
+return function(get_environment_variable, read_file, is_process_running)
+	--: is(get_environment_variable, Function({ String }, { Optional(String) }))
 	--: is(read_file, Function({ String }, { Optional(String), Optional(String) }))
-	--: is(alive, Function({ Number }, { Boolean }))
-	local function env(name)
-		local v = getenv(name)
-		return v ~= "" and v or nil
+	--: is(is_process_running, Function({ Number }, { Boolean }))
+	--: returns(Optional(String))
+	local function get_nonempty_environment_variable(name)
+		local variable_value = get_environment_variable(name)
+		return variable_value ~= "" and variable_value or nil
 	end
-	local given = env("IBUS_ADDRESS")
-	if given then return given end
-	local file = env("IBUS_ADDRESS_FILE")
-	if not file then
-		local display = env("WAYLAND_DISPLAY")
-		if not display then return nil end
-		local id = trim(read_file("/var/lib/dbus/machine-id") or read_file("/etc/machine-id") or "machine-id")
-		local config = env("XDG_CONFIG_HOME") or path.join(env("HOME") or "/", ".config")
-		file = path.join(config, "ibus", "bus", id .. "-unix-" .. display)
+	local configured_address = get_nonempty_environment_variable("IBUS_ADDRESS")
+	if configured_address then return configured_address end
+	local address_file_path = get_nonempty_environment_variable("IBUS_ADDRESS_FILE")
+	if not address_file_path then
+		local wayland_display = get_nonempty_environment_variable("WAYLAND_DISPLAY")
+		if not wayland_display then return nil end
+		local machine_id = trim(read_file("/var/lib/dbus/machine-id") or read_file("/etc/machine-id") or "machine-id")
+		local configuration_folder = get_nonempty_environment_variable("XDG_CONFIG_HOME") or path.join(get_nonempty_environment_variable("HOME") or "/", ".config")
+		address_file_path = path.join(configuration_folder, "ibus", "bus", machine_id .. "-unix-" .. wayland_display)
 	end
-	local text = read_file(file)
-	if not text then return nil end
-	local address = text:match("\nIBUS_ADDRESS=([^\n]*)") or text:match("^IBUS_ADDRESS=([^\n]*)")
-	local pid = tonumber(text:match("IBUS_DAEMON_PID=(%d+)"))
-	return address and pid and alive(pid) and address or nil
+	local address_file_text = read_file(address_file_path)
+	if not address_file_text then return nil end
+	local address = address_file_text:match("\nIBUS_ADDRESS=([^\n]*)") or address_file_text:match("^IBUS_ADDRESS=([^\n]*)")
+	local daemon_process_id = tonumber(address_file_text:match("IBUS_DAEMON_PID=(%d+)"))
+	return address and daemon_process_id and is_process_running(daemon_process_id) and address or nil
 end

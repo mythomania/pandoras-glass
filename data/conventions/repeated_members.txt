@@ -114,7 +114,7 @@ lua/annotated_lua/syntax.lua MethodCallNode: type from to args safe object metho
 lua/annotated_lua/syntax.lua NameNode: type from to name
 lua/annotated_lua/syntax.lua NilNode: type from to
 lua/annotated_lua/syntax.lua NumberNode: type from to value suffix
-lua/annotated_lua/syntax.lua NumericForNode: type from to var start limit step body
+lua/annotated_lua/syntax.lua NumericForNode: type from to start limit step body
 lua/annotated_lua/syntax.lua ParenNode: type from to expr
 lua/annotated_lua/syntax.lua ReadPattern: node ends kinds
 lua/annotated_lua/syntax.lua RepeatNode: type from to body test
@@ -259,7 +259,7 @@ lua/bind/call_plan.lua Place: of path kind
 lua/bind/call_plan.lua Ask: how call through type place other value high fields values message is_not
 lua/bind/call_plan.lua Piece: type offset
 lua/bind/call_plan.lua Slot: of name index
-lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper refers leads is_read callback reads wide is_new never pieces threads origin is_sealed
+lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper leads is_read callback reads wide is_new never pieces threads origin is_sealed
 lua/bind/call_plan.lua Result: how from type memory kind nullable length times release owners needs count is_new wide is_own less is_sealed freed
 lua/bind/call_plan.lua Failure: how value name
 lua/bind/call_plan.lua Callback: type params answer result keeper is_through stays has_threads
@@ -879,7 +879,7 @@ lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origi
 lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
 lua/drawings/drawing_tools.lua ItemDraft: points
 lua/files/formats/zip_parts.lua Entry: crc path flags method size comment outer next_at
-lua/input/xkb_keymap.lua Decl: var modifiers type key modmap keycode
+lua/input/xkb_keymap.lua KeymapDeclaration: key_type key keycode
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/sorted_filtered_list.lua Contents: keys mark
 lua/pdog/sorted_filtered_list.lua Filing: is_down fits
@@ -2145,58 +2145,42 @@ lua/browser_client/upload.lua Running: from state
 lua/browser_client/upload.lua Options: browser bytes reach doing now_ms
 lua/browser_client/upload.lua Uploading: stop
 lua/browser_client/viewers.lua Options: browser parts side buffers reach file_of seen blank can_change has_models view_of types now_ms log sound
-lua/input/compose.lua LocaleDataSource: root read
-lua/input/compose.lua ComposeParseOptions: locale source home read
-lua/input/compose.lua Token: kind value
-lua/input/compose.lua Node: next text sym
-lua/input/compose.lua ComposeTable: root
-lua/input/compose.lua Range: first last
-lua/input/compose.lua Data: letters
-lua/input/compose_files.lua ComposeFileOptions: getenv read_file locale decompress
-lua/dbus/polled_connection.lua PolledConnectionOptions: connect watch uid now_ms memory
+lua/input/compose.lua ComposeParseOptions: locale_name read_file
+lua/input/compose.lua ComposeToken: token_type
+lua/input/compose.lua InclusiveCodePointRange: first_code_point last_code_point
+lua/input/compose_files.lua ComposeFileOptions: read_file locale_name decompress
+lua/dbus/polled_connection.lua PolledConnectionOptions: user_id now_ms memory
 lua/dbus/polled_connection.lua IncomingReply: body error_name
-lua/dbus/polled_connection.lua SignalMatchRule: sender path interface member
-lua/dbus/polled_connection.lua IncomingCall: path interface member body sender
+lua/dbus/polled_connection.lua SignalMatchRule: sender_name object_path interface_name
+lua/dbus/polled_connection.lua IncomingCall: object_path interface_name method_name arguments sender_name
 lua/dbus/polled_connection.lua OutgoingReply: signature body error_name
-lua/dbus/polled_connection.lua ParsedMessage: kind body path interface member error_name id silent serial sender
-lua/input/dbus_value.lua Num: discriminator number
-lua/input/dbus_value.lua Text: discriminator text
-lua/input/dbus_value.lua Flag: discriminator flag
-lua/input/dbus_value.lua Items: discriminator items
-lua/input/dbus_value.lua Variant: discriminator signature value
+lua/dbus/polled_connection.lua ParsedMessage: message_type body object_path interface_name error_name sender_name
 lua/input/input_method.lua PreeditSegment: start_byte end_byte style
 lua/input/input_method.lua InputMethodPreedit: text segments
+lua/dbus/served_object.lua ServedInterface: interface_name
 lua/input/dbus_input_method.lua InputMethodDependencies: program_name now_ms
 lua/input/dbus_input_method.lua ScaledTextInputState: scale
 lua/input/dbus_input_method.lua InputMethodKeyEvent: keysym keycode time_ms is_repeat
-lua/input/dbus_input_method.lua Waiting: answered
-lua/input/dbus_input_method.lua Context: kind conn path stops
-lua/input/dbus_input_method.lua Told: focus
-lua/input/dbus_input_method.lua Attribute: type value start finish
+lua/input/dbus_input_method.lua InputContext: service connection object_path interface_name
 lua/input/keyboard.lua InterpretedKeyPress: key_name text keysym
-lua/input/xkb_keymap.lua Modifier: name real
-lua/input/xkb_keymap.lua Entry: mods mask level
-lua/input/xkb_keymap.lua Type: mods mask levels entries
-lua/input/xkb_keymap.lua Group: type levels
-lua/input/xkb_keymap.lua Key: code groups range redirect repeats modmap vmodmap
-lua/input/xkb_keymap.lua Tokens: kinds texts
-lua/input/xkb_keymap.lua Level: syms acts
-lua/input/xkb_keymap.lua Levels: field list
-lua/input/xkb_keymap.lua Call: name args
-lua/input/xkb_keymap.lua Pair: a b
-lua/input/xkb_keymap.lua Expr: number word refers call sum difference negative levels
-lua/input/xkb_keymap.lua Var: field index value
-lua/input/xkb_keymap.lua ModifierDecl: name value
-lua/input/xkb_keymap.lua InterpretDecl: sym match body
-lua/input/xkb_keymap.lua Named: name body
-lua/input/xkb_keymap.lua Mapped: name sym
-lua/input/xkb_keymap.lua ModmapDecl: keys
-lua/input/xkb_keymap.lua KeycodeDecl: name code
-lua/input/xkb_keymap.lua AliasDecl: name real
-lua/input/xkb_keymap.lua Types: list by_name default
-lua/input/xkb_keymap.lua Interpret: sym match mods repeats
-lua/input/xkb_keymap.lua GroupInfo: type syms acts
-lua/input/xkb_keymap.lua KeyInfo: groups vmodmap repeats range redirect
+lua/input/xkb_keymap.lua Modifier: name
+lua/input/xkb_keymap.lua KeyTypeEntry: declared_mask resolved_mask
+lua/input/xkb_keymap.lua KeyType: declared_mask resolved_mask entries
+lua/input/xkb_keymap.lua KeyLayout: key_type
+lua/input/xkb_keymap.lua KeymapKey: keycode layouts out_of_range_policy redirect_layout_index can_repeat virtual_modifier_mask
+lua/input/xkb_keymap.lua KeymapTokens: texts
+lua/input/xkb_keymap.lua LevelList: levels
+lua/input/xkb_keymap.lua FunctionCall: function_name arguments
+lua/input/xkb_keymap.lua KeymapExpression: number call sum difference negative levels
+lua/input/xkb_keymap.lua VirtualModifierDeclaration: name
+lua/input/xkb_keymap.lua InterpretDeclaration: keysym assignments
+lua/input/xkb_keymap.lua NamedBlock: name assignments
+lua/input/xkb_keymap.lua ModifierMapItem: key_name keysym
+lua/input/xkb_keymap.lua ModifierMapDeclaration: items
+lua/input/xkb_keymap.lua KeycodeDeclaration: key_name
+lua/input/xkb_keymap.lua KeyAliasDeclaration: key_name
+lua/input/xkb_keymap.lua Interpretation: keysym can_repeat
+lua/input/xkb_keymap.lua KeyDefinition: layouts virtual_modifier_mask can_repeat out_of_range_policy redirect_layout_index
 lua/folders/shared_text_file.lua TextFile: read remove
 lua/folders/shared_text_file.lua -: version text
 lua/persistent_processes/persistent_process.lua KeptMessage: discriminator
@@ -2211,10 +2195,10 @@ lua/kernel/sysfs_documentation.lua Pattern: pattern length
 lua/kernel/netlink.lua Attribute: name number type node
 lua/kernel/netlink.lua Attributes: by_name
 lua/kernel/netlink.lua Operation: name doc does request reply set header takes group
-lua/kernel/netlink.lua Message: flags number body
+lua/kernel/netlink.lua Message: message_type flags number body
 lua/kernel/netlink.lua Family: name version operations groups sets ask answer protocol
 lua/kernel/yaml.lua Node: text items fields order
-lua/keys/global_shortcuts.lua ShortcutTrigger: key shift ctrl alt super
+lua/keys/global_shortcuts.lua ShortcutTrigger: key_name has_shift has_ctrl has_alt has_super
 lua/keys/global_shortcuts.lua ShortcutRequest: description
 lua/keys/global_shortcuts.lua ShortcutAssignedEvent: discriminator shortcut_request
 lua/keys/global_shortcuts.lua ShortcutPressedEvent: discriminator shortcut_request
@@ -2933,7 +2917,7 @@ lua/pages/box_tree.lua Part: what style element box
 lua/pages/chromium.lua Png: decode
 lua/pages/chromium.lua Options: tools program place png arguments
 lua/pages/code_highlighting.lua Known: tree
-lua/pages/css.lua Word: text number unit from to is_whole
+lua/pages/css.lua Word: token_type text number unit from to is_whole
 lua/pages/css.lua Declaration: name is_important from to
 lua/pages/css.lua StyleRule: discriminator prelude declarations rules from
 lua/pages/css.lua AtRule: discriminator name prelude rules declarations from to
@@ -3846,7 +3830,7 @@ lua/terminals/terminal.lua Part: x y width height
 lua/terminals/terminal.lua Stretch: text column look
 lua/terminals/terminal.lua Character: discriminator text
 lua/terminals/terminal.lua Named: discriminator name
-lua/terminals/terminal.lua Press: key has_shift has_ctrl has_alt
+lua/terminals/terminal.lua Press: key has_shift has_ctrl has_alt has_super
 lua/terminals/terminal.lua Point: discriminator button column row x y has_shift has_ctrl has_alt
 lua/terminals/terminal.lua Size: columns rows
 lua/terminals/terminal.lua PictureData: kind width height bytes
@@ -4481,7 +4465,7 @@ lua/web/codec.lua BytesSuccess: discriminator bytes sensitivity
 lua/web/codec.lua EncodedEvent: discriminator value sensitivity
 lua/web/codec.lua RemoteMethod: side_effects can_destroy_data call subscribe_to_events
 lua/web/codec.lua RegisteredObject: address type_name sensitivity
-lua/web/codec.lua CallRequest: address side_effects types_hash
+lua/web/codec.lua CallRequest: address method_name side_effects types_hash
 lua/web/codec.lua DecodedSuccess: discriminator value type_name
 lua/web/codec.lua DecodedEvent: discriminator value
 lua/web/codec.lua Endpoint: find_object subscribe_to_events send_request
@@ -4601,7 +4585,7 @@ lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole
 lua/windows/worker_process.lua Options: c memory turns root now_ms log
-lua/windows/window_events.lua Event: kind time shift ctrl alt super numbers text
+lua/windows/window_events.lua Event: kind time shift ctrl alt numbers text
 lua/windows/window_events.lua Screen: name about all free scale
 lua/windows/window_events.lua Desk: own screens
 lua/windows/formats.lua Out: format mime to
@@ -4712,7 +4696,7 @@ lua/pdog_tests/page/things.lua Titles: count
 lua/pdog_tests/page/things.lua Songs: get ids find rename move all titles
 lua/pdog_tests/page/things.lua Handed: songs
 lua/pdog_tests/pages/lines.lua Line: depth says is_text
-lua/pdog_tests/screen_reader_test.lua Loop: conn far
+lua/pdog_tests/screen_reader_test.lua Loop: far
 lua/pdog_tests/screen_reader_test.lua Texts: status done
 lua/pdog_tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
 lua/pdog_tests/ui_test.lua Boxes: root set

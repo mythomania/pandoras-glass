@@ -16,7 +16,7 @@
 --     open_place(address, told): the folder on another machine at this address (folders.remote_folders), for pdog.remote_file_transfer; nil: none are reached
 --     open_inside: pdog.resource_opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.local_file_operations
 --     packing: files.archive_writer's, for "Compress…"; nil: no archives are made here
---     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.global_shortcuts' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
+--     anywhere: for calling up the search window while another program has the keyboard. keys(): a keys.global_shortcuts.GlobalShortcuts, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (pdog.palette_sources); nil: nothing
 --     history: the record of what was done and can be undone (pdog.history), which the windows tell of their steps; nil: there is none
@@ -1434,7 +1434,7 @@ function M.new(o)
 	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
 	-- Nobody waits for what a key starts: what went wrong is said here.
 	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
-	local FIND = { shortcut_id = "find", description = "Search files and actions", preferred_trigger = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.ShortcutRequest)
+	local FIND = { shortcut_id = "find", description = "Search files and actions", preferred_trigger = { key_name = "space", has_shift = false, has_ctrl = false, has_alt = false, has_super = true } } --: is(FIND, global_keys.ShortcutRequest)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
 		--: returns()
