@@ -15,7 +15,7 @@ local decompressed_random_access = require("files.decompressed_random_access")
 --: Kind = OneOf("7z", "RAR")
 --: Options = { event_loop = results.EventLoop, libarchive = libarchives.Libarchive }
 -- index: which one it is. first: whose content it has, if it has none of its own
---: Entry = { index = Number, before_bytes = Number, first = Optional(archives.Item), is_encrypted = Boolean }
+--: Entry = { index = Number, before_bytes = Number, first = Optional(archives.ArchiveItem), is_encrypted = Boolean }
 
 -- 7zFormat.txt of the LZMA SDK; RAR 5.0 and RAR 4.x, whose last byte tells them apart
 local BEGINNINGS, FORMATS = { ["7z"] = "7z\188\175\39\28", RAR = "Rar!\26\7" }, { ["7z"] = { "7zip" }, RAR = { "rar", "rar5" } }
@@ -40,8 +40,8 @@ return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
 	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
-	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { decompressed_random_access.ChunkStream })))
-	local known = weak_map() --: is(known, Map(archives.Item, Entry))
+	local streams = weak_map() --: is(streams, Map(archives.ArchiveItem, Function({ Number }, { decompressed_random_access.ChunkStream })))
+	local known = weak_map() --: is(known, Map(archives.ArchiveItem, Entry))
 
 	-- next_ gets where the archive begins, or nil if there is none.
 	local function find_beginning(steps, file, fail, next_)
@@ -66,7 +66,7 @@ return function(options, kind)
 		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ archives.Listing }, {}))
+		--: is(next_, Function({ archives.ArchiveListing }, {}))
 		--: returns()
 		find_beginning(steps, file, fail, function(from_byte)
 			if not from_byte then return fail(results.failed("it isn't a " .. kind .. " archive")) end
@@ -78,8 +78,8 @@ return function(options, kind)
 					return options.libarchive.open_sequential_archive(tail, tail.size_bytes, FORMATS[kind] or {}, {})
 				end
 				local archive, stream, before, by_path = open(), libarchive_entry_streams(tools, open), 0, {}
-				--: is(by_path, Map(String, archives.Item))
-				local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
+				--: is(by_path, Map(String, archives.ArchiveItem))
+				local listing = { items = {}, problems = {}, data_losses_on_archive_change = {} } --: is(listing, archives.ArchiveListing)
 				local items = listing.items
 				local function go_on()
 					--: returns()
@@ -93,17 +93,17 @@ return function(options, kind)
 							archive.close_archive()
 							return next_(listing)
 						end
-						local item = { path = entry.path, discriminator = entry.discriminator, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.changed_at_unix_seconds, is_program = nil, leads_to = entry.link_target, file_id = nil } --: is(item, archives.Item)
+						local item = { path = entry.path, discriminator = entry.discriminator, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.changed_at_unix_seconds, is_program = nil, link_target = entry.link_target, file_id = nil } --: is(item, archives.ArchiveItem)
 						local own = { index = #items + 1, before_bytes = before, first = nil, is_encrypted = entry.is_encrypted } --: is(own, Entry)
 						if item.discriminator == "file" then
 							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(own.index)
 							before = before + (entry.size_bytes or 0)
 							local other_item = entry.hard_link_path and by_path[entry.hard_link_path]
 							if other_item then own.first, item.file_id, item.size_bytes = known[other_item] and known[other_item].first or other_item, other_item.file_id, other_item.size_bytes end
-						elseif item.discriminator == "link" and not item.leads_to then item.discriminator = "other" end
+						elseif item.discriminator == "link" and not item.link_target then item.discriminator = "other" end
 						items[#items + 1], known[item], streams[item] = item, own, stream
 						by_path[entry.path] = item
-						if #items > archives.MOST_ITEMS then
+						if #items > archives.MAX_ITEMS then
 							archive.close_archive()
 							return fail(results.failed("it contains too many files to list"))
 						end
@@ -117,16 +117,16 @@ return function(options, kind)
 
 	local function content(file, item)
 		--: is(file, files.File)
-		--: is(item, archives.Item)
-		--: returns(archives.Content)
+		--: is(item, archives.ArchiveItem)
+		--: returns(archives.ArchiveItemContent)
 		local entry = assert(known[item])
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
-		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed("it's encrypted")) end } end
-		return { unpacks_before_bytes = own.before_bytes + (file.unpacked_bytes_before_start or 0), read_part = decompressed_random_access.create_range_reader(tools, function() return stream(own.index) end, held.size_bytes) }
+		if own.is_encrypted then return { unpacked_bytes_before_item = own.before_bytes, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed("it's encrypted")) end } end
+		return { unpacked_bytes_before_item = own.before_bytes + (file.unpacked_bytes_before_start or 0), read_part = decompressed_random_access.create_range_reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
 
-	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, callback)
+	return archives.create_archive_format({ event_loop = tools, codec = { name = kind, needs_size_in_advance = true, can_write_in_chunks = false, can_store_links = false, can_store_is_program = false, can_store_hard_links = false, encode_change = nil, list_items = list, open_item_content = content, is_recognized = function(file, callback)
 		local steps = results.create_operation_sequence()
 		find_beginning(steps, file, callback, function(found) callback(results.success(found ~= nil)) end)
 		return steps.operation

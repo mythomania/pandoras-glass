@@ -135,8 +135,8 @@ end
 return function(tools)
 	--: is(tools, ZipFormatDependencies)
 	local deflate, inflate = create_deflate(tools.memory), create_inflate(tools.memory)
-	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
-	local known = weak_map() --: is(known, Map(archives.Item, Entry))
+	local directories = weak_map() --: is(directories, Map(archives.ArchiveListing, Directory))
+	local known = weak_map() --: is(known, Map(archives.ArchiveItem, Entry))
 
 	-- next_ gets how many entries there are, the bytes of the directory, where it begins and by how much all is behind where it says, and the comment.
 	local function find_end(steps, file, fail, next_)
@@ -212,11 +212,11 @@ return function(tools)
 
 	local function content(file, item)
 		--: is(file, files.File)
-		--: is(item, archives.Item)
-		--: returns(archives.Content)
+		--: is(item, archives.ArchiveItem)
+		--: returns(archives.ArchiveItemContent)
 		local entry = assert(known[item])
 		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "its compression method isn't supported" or nil
-		if why then return { unpacks_before_bytes = nil, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed(why)) end } end
+		if why then return { unpacked_bytes_before_item = nil, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed(why)) end } end
 		if entry.method == STORED then
 			local from, crc, checked = nil, 0, 0
 			--: is(from, Optional(Number))
@@ -249,7 +249,7 @@ return function(tools)
 				if from then go_on(from) else find_content(steps, file, entry, callback, go_on) end
 				return steps.operation
 			end
-			return { read_part = read_part, unpacks_before_bytes = file.unpacked_bytes_before_start and file.unpacked_bytes_before_start + entry.local_header_offset }
+			return { read_part = read_part, unpacked_bytes_before_item = file.unpacked_bytes_before_start and file.unpacked_bytes_before_start + entry.local_header_offset }
 		end
 		local function start()
 			--: returns(decompressed_random_access.ChunkStream)
@@ -273,27 +273,27 @@ return function(tools)
 				return steps.operation
 			end, close_chunk_stream = function() if stream then stream.close_chunk_stream() end end }
 		end
-		return { read_part = decompressed_random_access.create_range_reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacked_bytes_before_start or 0) + (file.unpacked_bytes_before_start and entry.local_header_offset or 0) }
+		return { read_part = decompressed_random_access.create_range_reader(tools, start, entry.size), unpacked_bytes_before_item = (file.unpacked_bytes_before_start or 0) + (file.unpacked_bytes_before_start and entry.local_header_offset or 0) }
 	end
 
 	local function list(steps, file, fail, next_)
 		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ archives.Listing }, {}))
+		--: is(next_, Function({ archives.ArchiveListing }, {}))
 		--: returns()
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
-			if count > archives.MOST_ITEMS or files.find_size_error(bytes) then return fail(results.failed("it contains too many files to list")) end
+			if count > archives.MAX_ITEMS or files.find_size_error(bytes) then return fail(results.failed("it contains too many files to list")) end
 			steps.set_current_operation(file.read_part({ from_byte = listed_at, byte_count = math.max(1, bytes) }, function(listed)
 				if listed.discriminator ~= "done" then return fail(listed) end
 				local directory, error_message = read_entries(listed.value, count, shift, listed_at)
 				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (error_message or ""))) end
 				directory.comment = comment
 				local items, links, loses, is_signed = {}, {}, {}, false
-				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.DataLoss))
+				--: is(items, List(archives.ArchiveItem)); is(links, List(archives.ArchiveItem)); is(loses, List(results.DataLoss))
 				for i, entry in ipairs(directory.entries) do
 					local kind = kind_of(entry)
-					local item = { path = entry.path, discriminator = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra_field), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+					local item = { path = entry.path, discriminator = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra_field), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, link_target = nil, file_id = nil } --: is(item, archives.ArchiveItem)
 					if entry.path:sub(-1) == "/" or kind == FOLDER then item.discriminator = "folder" elseif kind == LINK then item.discriminator = "link" end
 					known[item], items[i] = entry, item
 					if item.discriminator == "link" then links[#links + 1] = item end
@@ -301,7 +301,7 @@ return function(tools)
 					for _, kind_of_signature in ipairs({ "RSA", "DSA", "EC", "SF" }) do is_signed = is_signed or upper:find("^META%-INF/[^/]*%." .. kind_of_signature .. "$") ~= nil end
 					is_signed = is_signed or entry.path:find("^_xmlsignatures/") ~= nil
 				end
-				local listing = { items = items, problems = {}, loses_if_changed = loses } --: is(listing, archives.Listing)
+				local listing = { items = items, problems = {}, data_losses_on_archive_change = loses } --: is(listing, archives.ArchiveListing)
 				directories[listing] = directory
 				local function finish()
 					if is_signed then loses[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" } end
@@ -319,7 +319,7 @@ return function(tools)
 							return next_link()
 						end
 						return steps.set_current_operation(content(file, link).read_part({ from_byte = 0, byte_count = LONGEST_LINK }, function(got)
-							if got.discriminator == "done" then link.leads_to = got.value else link.discriminator = "other" end
+							if got.discriminator == "done" then link.link_target = got.value else link.discriminator = "other" end
 							next_link()
 						end))
 					end
@@ -338,11 +338,11 @@ return function(tools)
 	-- next_ gets a new entry with this content, and its bytes.
 	local function pack(steps, new, fail, next_)
 		--: is(steps, results.OperationSequence)
-		--: is(new, archives.New)
+		--: is(new, archives.AddedItem)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Entry, List(String) }, {}))
 		--: returns()
-		local whole = new.discriminator == "link" and new.leads_to or new.content or ""
+		local whole = new.discriminator == "link" and new.link_target or new.content or ""
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
 		decompressed_random_access.process_in_steps(tools, steps, whole, function(piece)
@@ -365,19 +365,19 @@ return function(tools)
 
 	local function write(steps, job, fail, next_)
 		--: is(steps, results.OperationSequenceWithProgress)
-		--: is(job, archives.Job)
+		--: is(job, archives.ArchiveChange)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ archives.Writer }, {}))
+		--: is(next_, Function({ archives.ArchiveChangeWriter }, {}))
 		--: returns()
 		local directory = assert(directories[job.listing])
-		local before, listed, at, new = { archives.create_range_segment(0, directory.first_at) }, {}, directory.first_at, job.new
-		--: is(before, List(archives.Segment)); is(listed, List(String))
+		local before, listed, at, new = { archives.create_range_segment(0, directory.first_at) }, {}, directory.first_at, job.added_item
+		--: is(before, List(archives.ArchiveSegment)); is(listed, List(String))
 		local count = 0
 		local function put(segment)
-			--: is(segment, archives.Segment)
+			--: is(segment, archives.ArchiveSegment)
 			--: returns()
 			before[#before + 1] = segment
-			at = at + segment.count_bytes
+			at = at + segment.byte_count
 		end
 		local function list_entry(entry, path, from)
 			--: is(entry, Entry)
@@ -389,12 +389,12 @@ return function(tools)
 		end
 		local function ending(from)
 			--: is(from, Number)
-			--: returns(List(archives.Segment))
-			return { archives.text(zip_parts.encode_central_directory_end(count, table.concat(listed), from, directory.comment)) }
+			--: returns(List(archives.ArchiveSegment))
+			return { archives.segment_from_bytes(zip_parts.encode_central_directory_end(count, table.concat(listed), from, directory.comment)) }
 		end
 
 		local function add_new()
-			if not new then return next_({ before = before, piece = function() return "" end, after = function() return ending(at) end, size_bytes = nil }) end
+			if not new then return next_({ segments_before_content = before, encode_content_chunk = function() return "" end, get_segments_after_content = function() return ending(at) end, archive_size_bytes = nil }) end
 			local is_folder, own = new.discriminator == "folder", new
 			local path = is_folder and own.path .. "/" or own.path
 			if #path > ALL_ONES_16 then return fail(results.failed("the name is too long for a ZIP archive")) end
@@ -407,10 +407,10 @@ return function(tools)
 				return pack(steps, own, fail, function(entry, packed)
 					entry.last_mod_time_and_date, entry.extra_field, entry.outer, entry.flags = when, extra, outer, utf8_flag(path)
 					local from = at
-					put(archives.text(ENTRY .. two(PLAIN) .. two(entry.flags) .. two(entry.method) .. when .. four(entry.crc) .. four(entry.packed_bytes) .. four(entry.size) .. two(#path) .. two(#extra) .. path .. extra))
-					for _, text in ipairs(packed) do put(archives.text(text)) end
+					put(archives.segment_from_bytes(ENTRY .. two(PLAIN) .. two(entry.flags) .. two(entry.method) .. when .. four(entry.crc) .. four(entry.packed_bytes) .. four(entry.size) .. two(#path) .. two(#extra) .. path .. extra))
+					for _, text in ipairs(packed) do put(archives.segment_from_bytes(text)) end
 					list_entry(entry, path, from)
-					next_({ before = before, piece = function() return "" end, after = function() return ending(at) end, size_bytes = nil })
+					next_({ segments_before_content = before, encode_content_chunk = function() return "" end, get_segments_after_content = function() return ending(at) end, archive_size_bytes = nil })
 				end)
 			end
 			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
@@ -418,19 +418,19 @@ return function(tools)
 			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
 			local entry = { path = path, version_made_by = UNIX, version_needed_to_extract = is_long and NEEDS_64 or PLAIN, flags = HAS_SIZES_AFTER + utf8_flag(path), method = DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(entry, Entry)
 			local from, ones = at, is_long and four(ALL_ONES) or four(0)
-			put(archives.text(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
-			next_({ before = before, size_bytes = nil, piece = function(text)
+			put(archives.segment_from_bytes(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
+			next_({ segments_before_content = before, archive_size_bytes = nil, encode_content_chunk = function(text)
 				local packed = deflate.deflate_chunk(text, false)
 				entry.crc, entry.size, entry.packed_bytes = inflate.crc32(entry.crc, text) % 2 ^ 32, entry.size + #text, entry.packed_bytes + #packed
 				return packed
-			end, after = function()
+			end, get_segments_after_content = function()
 				local last = deflate.deflate_chunk("", true)
 				entry.packed_bytes = entry.packed_bytes + #last
 				local sizes = is_long and eight(entry.packed_bytes) .. eight(entry.size) or four(entry.packed_bytes) .. four(entry.size)
 				local text = last .. AFTER .. four(entry.crc) .. sizes
 				list_entry(entry, path, from)
 				local segments = ending(at + entry.packed_bytes - #last + #text)
-				table.insert(segments, 1, archives.text(text))
+				table.insert(segments, 1, archives.segment_from_bytes(text))
 				return segments
 			end })
 		end
@@ -439,10 +439,10 @@ return function(tools)
 			--: is(index, Number)
 			--: returns()
 			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
-			for i = index, #job.kept do
-				local kept = job.kept[i]
+			for i = index, #job.kept_items do
+				local kept = job.kept_items[i]
 				if not kept then break end
-				local entry, path, is_program = assert(known[kept.item]), kept.path, kept.is_program
+				local entry, path, is_program = assert(known[kept.item]), kept.new_path, kept.new_is_program
 				if is_program ~= nil then
 					local mode = mode_of(entry)
 					if mode == 0 then mode = FILE + 420 end
@@ -472,7 +472,7 @@ return function(tools)
 						if utf8_flag(written) > 0 and math.floor(flags / IS_UTF8) % 2 == 0 then flags = flags + IS_UTF8 end
 						list_entry({ path = written, version_made_by = entry.version_made_by, version_needed_to_extract = entry.version_needed_to_extract, flags = flags, method = entry.method, last_mod_time_and_date = entry.last_mod_time_and_date, crc = entry.crc, packed_bytes = entry.packed_bytes, size = entry.size, extra_field = entry.extra_field,
 							comment = entry.comment, internal_file_attributes = entry.internal_file_attributes, outer = entry.outer, local_header_offset = 0, next_at = 0 }, written, at)
-						put(archives.text(head:sub(1, 6) .. two(flags) .. head:sub(9, 26) .. two(#written) .. head:sub(29, 30) .. written))
+						put(archives.segment_from_bytes(head:sub(1, 6) .. two(flags) .. head:sub(9, 26) .. two(#written) .. head:sub(29, 30) .. written))
 						put(archives.create_range_segment(rest, entry.next_at - rest))
 						go_on(i + 1)
 					end))
@@ -499,5 +499,5 @@ return function(tools)
 		return steps.operation
 	end
 
-	return archives.format({ tools = tools, codec = { name = "ZIP", needs_size = false, takes_pieces = true, has_links = true, has_programs = true, has_same_files = false, recognize = recognize, list = list, content = content, write = write } })
+	return archives.create_archive_format({ event_loop = tools, codec = { name = "ZIP", needs_size_in_advance = false, can_write_in_chunks = true, can_store_links = true, can_store_is_program = true, can_store_hard_links = false, is_recognized = recognize, list_items = list, open_item_content = content, encode_change = write } })
 end

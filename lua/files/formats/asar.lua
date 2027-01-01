@@ -52,18 +52,18 @@ end
 
 return function(tools)
 	--: is(tools, results.EventLoop)
-	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
-	local known = weak_map() --: is(known, Map(archives.Item, Entry))
+	local directories = weak_map() --: is(directories, Map(archives.ArchiveListing, Directory))
+	local known = weak_map() --: is(known, Map(archives.ArchiveItem, Entry))
 
 	local function list(steps, file, fail, next_)
 		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ archives.Listing }, {}))
+		--: is(next_, Function({ archives.ArchiveListing }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 16 }, function(head)
 			if head.discriminator ~= "done" then return fail(head) end
-			local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
+			local listing = { items = {}, problems = {}, data_losses_on_archive_change = {} } --: is(listing, archives.ArchiveListing)
 			if head.value == "" then
 				directories[listing] = { content_at = 0, has_hashes = false, fields = {} }
 				return next_(listing)
@@ -96,12 +96,12 @@ return function(tools)
 						local path = table.concat(own, "/")
 						if fields then
 							local inner, link, size, offset = fields_of(fields.files), fields.link, fields.size, tonumber(type(fields.offset) == "string" and fields.offset or "")
-							local item = { path = path, discriminator = "other", size_bytes = nil, changed_at_unix_seconds = nil, is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+							local item = { path = path, discriminator = "other", size_bytes = nil, changed_at_unix_seconds = nil, is_program = nil, link_target = nil, file_id = nil } --: is(item, archives.ArchiveItem)
 							local entry = { names = own, fields = fields, offset = offset, size = type(size) == "number" and size or 0, problem = nil } --: is(entry, Entry)
 							if inner then item.discriminator = "folder"
 							elseif type(link) == "string" then
 								-- From the top of the archive on, and not from where the link is.
-								item.discriminator, item.leads_to = "link", ("../"):rep(#above) .. link
+								item.discriminator, item.link_target = "link", ("../"):rep(#above) .. link
 							elseif type(size) == "number" and size >= 0 and size == math.floor(size) then
 								item.discriminator, item.size_bytes, item.is_program = "file", size, fields.executable == true
 								if fields.unpacked == true then entry.problem = "it's stored outside the archive, in the .unpacked folder"
@@ -122,10 +122,10 @@ return function(tools)
 
 	local function content(file, item)
 		--: is(file, files.File)
-		--: is(item, archives.Item)
-		--: returns(archives.Content)
+		--: is(item, archives.ArchiveItem)
+		--: returns(archives.ArchiveItemContent)
 		local entry = assert(known[item])
-		return { unpacks_before_bytes = file.unpacked_bytes_before_start, read_part = function(range, callback)
+		return { unpacked_bytes_before_item = file.unpacked_bytes_before_start, read_part = function(range, callback)
 			if entry.problem then return results.deliver_later(tools, callback, results.failed(entry.problem)) end
 			local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.byte_count, entry.size - range.from_byte))
 			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 8 }, function(head)
@@ -164,12 +164,12 @@ return function(tools)
 
 	local function write(steps, job, fail, next_)
 		--: is(steps, results.OperationSequenceWithProgress)
-		--: is(job, archives.Job)
+		--: is(job, archives.ArchiveChange)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ archives.Writer }, {}))
+		--: is(next_, Function({ archives.ArchiveChangeWriter }, {}))
 		--: returns()
-		local directory, segments, at, new = assert(directories[job.listing]), {}, 0, job.new
-		--: is(segments, List(archives.Segment))
+		local directory, segments, at, new = assert(directories[job.listing]), {}, 0, job.added_item
+		--: is(segments, List(archives.ArchiveSegment))
 		local top, places = { fields = {}, files = {} }, {} --: is(top, Tree); is(places, Map(String, Number))
 		-- Where the fields of a path go, with the folders above it.
 		local function put(names, fields)
@@ -197,9 +197,9 @@ return function(tools)
 			for name in path:gmatch("[^/]+") do names[#names + 1] = name end
 			return names
 		end
-		for _, kept in ipairs(job.kept) do
+		for _, kept in ipairs(job.kept_items) do
 			local entry = assert(known[kept.item])
-			local names = kept.path and split(kept.path) or entry.names
+			local names = kept.new_path and split(kept.new_path) or entry.names
 			local fields = {}
 			--: is(fields, Map(String, json.Json))
 			for name, value in pairs(entry.fields) do fields[name] = value end
@@ -215,7 +215,7 @@ return function(tools)
 				end
 				fields.offset = ("%.0f"):format(there)
 			end
-			if kept.is_program ~= nil then fields.executable = kept.is_program or nil end
+			if kept.new_is_program ~= nil then fields.executable = kept.new_is_program or nil end
 			put(names, fields)
 		end
 		local function as_json(tree)
@@ -234,8 +234,8 @@ return function(tools)
 			for name, value in pairs(directory.fields) do if name ~= "files" then top.fields[name] = value end end
 			local names = json.serialize(as_json(top))
 			local padded = names .. ("\0"):rep(-#names % 4)
-			table.insert(segments, 1, archives.text(as_four(4) .. as_four(#padded + 8) .. as_four(#padded + 4) .. as_four(#names) .. padded))
-			next_({ before = segments, piece = function(piece) return piece end, after = function() return {} end, size_bytes = nil })
+			table.insert(segments, 1, archives.segment_from_bytes(as_four(4) .. as_four(#padded + 8) .. as_four(#padded + 4) .. as_four(#names) .. padded))
+			next_({ segments_before_content = segments, encode_content_chunk = function(piece) return piece end, get_segments_after_content = function() return {} end, archive_size_bytes = nil })
 		end
 		if not new then return finish() end
 		if not json.is_utf8(new.path) then return fail(results.failed("names in an asar archive must be valid UTF-8")) end
@@ -246,7 +246,7 @@ return function(tools)
 		local whole = new.content or ""
 		local fields = { size = #whole, offset = ("%.0f"):format(at) } --: is(fields, Map(String, json.Json))
 		if new.is_program then fields.executable = true end
-		segments[#segments + 1] = archives.text(whole)
+		segments[#segments + 1] = archives.segment_from_bytes(whole)
 		put(split(new.path), fields)
 		if not directory.has_hashes then return finish() end
 		hash(steps, whole, fail, function(hashed)
@@ -255,7 +255,7 @@ return function(tools)
 		end)
 	end
 
-	return archives.format({ tools = tools, codec = { name = "asar", needs_size = false, takes_pieces = false, has_links = false, has_programs = true, has_same_files = false, list = list, content = content, write = write, recognize = function(file, callback)
+	return archives.create_archive_format({ event_loop = tools, codec = { name = "asar", needs_size_in_advance = false, can_write_in_chunks = false, can_store_links = false, can_store_is_program = true, can_store_hard_links = false, list_items = list, open_item_content = content, encode_change = write, is_recognized = function(file, callback)
 		return file.read_part({ from_byte = 0, byte_count = 17 }, function(got) if got.discriminator == "done" then callback(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else callback(got) end end)
 	end } })
 end

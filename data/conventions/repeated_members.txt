@@ -1634,19 +1634,16 @@ lua/feeds/feed_parser.lua Options: tools visitor formats address read_html every
 lua/feeds/feed_parser.lua Read: about entries
 lua/feeds/yt_dlp.lua Options: tools program environment address place folder every_ms
 lua/feeds/yt_dlp.lua Read: about entries
-lua/files/archive.lua Item: path discriminator size_bytes changed_at_unix_seconds is_program leads_to
-lua/files/archive.lua Listing: items problems
-lua/files/archive.lua Content: read_part
-lua/files/archive.lua Kept: item path is_program
-lua/files/archive.lua New: path discriminator leads_to is_program size_bytes content
-lua/files/archive.lua Job: file listing kept new
-lua/files/archive.lua Segment: from_byte count_bytes text
-lua/files/archive.lua Writer: before piece after size_bytes
-lua/files/archive.lua Codec: name list content write
-lua/files/archive.lua Options: tools codec
-lua/files/archive.lua Raw: write finish give_up
-lua/files/archive.lua Latest: version
-lua/files/archive.lua State: file listing found is_folder names places problems
+lua/files/archive.lua ArchiveItem: path discriminator size_bytes changed_at_unix_seconds is_program link_target
+lua/files/archive.lua ArchiveListing: items problems
+lua/files/archive.lua ArchiveItemContent: read_part
+lua/files/archive.lua KeptItem: item
+lua/files/archive.lua AddedItem: path discriminator link_target is_program size_bytes content
+lua/files/archive.lua ArchiveChange: file listing
+lua/files/archive.lua ArchiveSegment: from_byte byte_count bytes
+lua/files/archive.lua ArchiveCodec: is_recognized name list_items
+lua/files/archive.lua ArchiveFormatOptions: event_loop codec
+lua/files/archive.lua ArchiveState: file listing problems
 lua/files/collection.lua NewCollectionFile: content properties
 lua/files/collection.lua Collection: add_file add_file_in_chunks
 lua/files/disk_worker_tasks.lua Measuring: device paths reading is_done
