@@ -1573,8 +1573,6 @@ function Window:get_device_pointer_position(pointer_target)
 	return self.pointer_x * pointer_target.surface.scale, self.pointer_y * pointer_target.surface.scale
 end
 
--- offset: Where the position is in the payload.
--- time_ms: nil if the event contains none.
 -- Returns whether the pointer is within the bounds of the surface that has the pointer focus.
 function Window:is_pointer_within_surface(surface)
 	--: is(surface, Surface)
@@ -1582,6 +1580,8 @@ function Window:is_pointer_within_surface(surface)
 	return self.pointer_x >= 0 and self.pointer_y >= 0 and self.pointer_x < surface.logical_width and self.pointer_y < surface.logical_height
 end
 
+-- offset: Where the position is in the payload.
+-- time_ms: nil if the event contains none.
 function Window:handle_pointer_motion(payload, offset, time_ms)
 	--: is(payload, String); is(offset, Number); is(time_ms, Optional(Number))
 	--: returns()
