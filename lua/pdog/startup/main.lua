@@ -780,7 +780,8 @@ return function(outside, start)
 		create_external_question_source = function(question_access)
 			return app_external_question_source.create_app_external_question_source({ external_question_access = question_access, create_condition_variable = coroutine_condition_variable.create_condition_variable })
 		end,
-		create_window_control_rows = require("pdog.startup.window_control_rows")(settings, shipped.main_row_control_ids_by_view_id),
+		create_window_control_rows = require("pdog.startup.window_control_rows")(settings, shipped.main_row_control_ids_by_view_id, shipped.default_suggested_action_ids_by_view_id,
+			function(action_id) return people[action_id] and people[action_id].label or action_id end),
 		shipped = {
 			anywhere = shipped.default_global_shortcuts,
 			sources = shipped.sources,

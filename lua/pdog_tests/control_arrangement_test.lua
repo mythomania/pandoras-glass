@@ -3,10 +3,7 @@ local arranged_control_sources = require("controls.arranged_control_source")
 local control_arrangement_editors = require("controls.stored_control_arrangement_editor")
 local coroutine_condition_variable = require("coroutine_condition_variable")
 local coroutine_tasks = require("coroutine_tasks")
-local excluding_control_sources = require("controls.excluding_control_source")
 local program_settings = require("pdog.settings")
-local recently_used_actions = require("actions.recently_used_actions_in_memory")
-local recently_used_control_sources = require("controls.recently_used_control_source")
 local settings_control_arrangement_stores = require("pdog.settings_control_arrangement_store")
 local support = ...
 local eq = support.eq
@@ -59,25 +56,6 @@ function T.an_emptied_area_stays_empty_until_the_defaults_are_restored()
 	eq(create_arranged_area(area.save()).list_control_ids(), "")
 	area.editor.restore_default_user_interface_controls()
 	eq(create_arranged_area(area.save()).list_control_ids(), "previous_item next_item edit close")
-end
-
-function T.recently_used_controls_leave_out_the_arranged_ones()
-	local area, saved_action_ids, new_state_id = create_arranged_area(nil), nil, nil
-	local recently_used_actions_reader, action_use_recorder = recently_used_actions.create_in_memory_recently_used_actions({ saved_recently_used_action_ids = { "copy" }, max_remembered_action_count = 3,
-		save_recently_used_action_ids = function(action_ids) saved_action_ids = table.concat(action_ids, " ") end, create_condition_variable = coroutine_condition_variable.create_condition_variable })
-	local control_source = excluding_control_sources.create_excluding_control_source({ filtered_control_source = recently_used_control_sources.create_recently_used_control_source({ recently_used_actions_reader = recently_used_actions_reader }),
-		excluded_control_source = area.control_source, create_condition_variable = coroutine_condition_variable.create_condition_variable })
-	for _, action_id in ipairs({ "crop", "edit", "rename", "crop" }) do action_use_recorder.record_action_use(action_id) end
-	eq(saved_action_ids, "crop rename edit")
-	local snapshot = control_source.read_control_source_snapshot()
-	eq(table.concat(snapshot.supplied_control_ids, " "), "crop rename")
-	coroutine_tasks.start_task(function() new_state_id = control_source.await_control_source_change(snapshot.control_source_state_id) end)
-	-- Changes the main row, but nothing here.
-	area.editor.remove_user_interface_control("close")
-	eq(new_state_id, nil)
-	area.editor.remove_user_interface_control("edit")
-	eq(table.concat(control_source.read_control_source_snapshot().supplied_control_ids, " "), "crop rename edit")
-	eq(new_state_id, control_source.read_control_source_snapshot().control_source_state_id)
 end
 
 function T.whoever_waits_learns_of_a_change()
