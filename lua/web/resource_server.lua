@@ -23,10 +23,7 @@ local CONTENT_WRITER_METHODS = { "write", "finish", "cancel" }
 local HASH_DIGITS = 12
 
 --: local Json = json.Json
---: local files = require("files.file")
---: FileByteRangeCodec = codec.JsonCodec(files.Range)
---: FileByteRangeCodecNeed = { file_byte_range_codec = FileByteRangeCodec }
---: is_data_type(FileByteRangeCodecNeed)
+--: local json_codec_types = require("web.json_codec_types")
 -- By name, the functions that write the first objects of all paths, such as
 -- function(endpoint) return folder_codec.Folder(endpoint).write(home, "home") end.
 --: RootWriters = Map(String, Function({ codec.Endpoint }, { String }))
@@ -41,9 +38,9 @@ local HASH_DIGITS = 12
 --: ContentReader = { size_bytes = Optional(Number), content_tag = Optional(String), read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
 -- create_change_key: Returns a new key each time, also after a restart of the program. If nil, the device can only read, and objects only
 --   list the methods that read.
---: ResourceServerOptions = { file_byte_range_codec = FileByteRangeCodec, root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
+--: ResourceServerOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
 --: is_data_type(ResourceServerOptions)
---: extends(ResourceServerOptions, FileByteRangeCodecNeed)
+--: extends(ResourceServerOptions, json_codec_types.FileByteRangeCodecNeed)
 -- includes_change_time: values_hash depends on the time of the last change.
 --: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
 --: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }
@@ -80,7 +77,7 @@ local function forget_object(self, path)
 	cache.current_generation[path], cache.previous_generation[path] = nil, nil
 	return true
 end
---: extends(ResourceServer, FileByteRangeCodecNeed)
+--: extends(ResourceServer, json_codec_types.FileByteRangeCodecNeed)
 
 function M.new(options)
 	--: is(options, ResourceServerOptions)

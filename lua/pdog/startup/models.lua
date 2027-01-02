@@ -15,6 +15,8 @@ local openings = require("model_3d.open_model")
 local way = require("pdog.viewer")
 local looks = require("pdog.appearance")
 local own_settings = require("pdog.settings")
+local codec = require("web.codec")
+local file_codec = require("files.file_codec")
 
 --: Models = { opening = Optional(openings.Opening), files = Optional(model_files_of.ModelFiles), way = Optional(way.Viewer), limits = Function({}, { declared_settings.ModelLimits }) }
 --: Options = { look = looks.Looks, settings = own_settings.Settings, path_of = Function({ String }, { Optional(String) }) }
@@ -40,7 +42,7 @@ return function(o, file_system, memory_allocator, event_loop, read_image, model_
 		drawer = require("model_3d.card_drawer")({ memory = memory_allocator, card = model_card, schedule = event_loop.schedule, now_ms = event_loop.now_ms,
 			most_bytes = function() return limits().max_geometry_mebibytes.value * 2 ^ 20 end, longest_ms = function() return limits().max_draw_seconds_per_frame.value * 1000 end,
 			most_textures = function() return limits().max_texture_memory_mebibytes.value * 2 ^ 20 end }) })
-	local model_way = model_opening and model_files and require("pdog.viewers.model").new({ now_ms = event_loop.now_ms, opener = require("pdog.opening_models")({ path_of = on_disk.path_of, opening = model_opening, files = model_files, set_of = function(path) return look.get_theme("model", path).model end }) })
+	local model_way = model_opening and model_files and require("pdog.viewers.model").new({ now_ms = event_loop.now_ms, opener = require("pdog.opening_models")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { path_of = on_disk.path_of, opening = model_opening, files = model_files, set_of = function(path) return look.get_theme("model", path).model end }) })
 	local out = { opening = model_opening, files = model_files, way = model_way, limits = limits } --: is(out, Models)
 	return out
 end

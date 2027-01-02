@@ -18,6 +18,7 @@ local model_way = require("pdog.viewers.model")
 local declared_settings = require("pdog.settings_schema")
 local scenes = require("model_3d.scene")
 local shown = require("ui.window_renderer")
+local json_codec_types = require("web.json_codec_types")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -48,14 +49,14 @@ local function lacks_of(all)
 	return out
 end
 
-return function(o)
-	--: is(o, Options)
+return function(file_byte_range_codec, o)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local function file_of(reach, types, at, part)
 		--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(at, String); is(part, thing.Resource)
 		--: returns(model_opening.File)
 		local path = o.path_of(at)
 		if path then return o.files.on_disk(path) end
-		return o.files.reached(file_at.file_from_resource(reach, types, part), function(names, told) file_at.find_file_by_relative_path(reach, types, at, names, told) end)
+		return o.files.reached(file_at.file_from_resource(file_byte_range_codec, reach, types, part), function(names, told) file_at.find_file_by_relative_path(file_byte_range_codec, reach, types, at, names, told) end)
 	end
 	local opener = { open = function(around, told)
 		local path = o.path_of(around.get_address()) or around.get_address()

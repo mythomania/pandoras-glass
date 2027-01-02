@@ -64,6 +64,8 @@ local thing_windows = require("pdog.resource_window")
 local things_at = require("pdog.address_resolution")
 local ui_windows = require("ui.window")
 local versions_of = require("pdog.versions")
+local codec = require("web.codec")
+local file_codec = require("files.file_codec")
 
 --: extends(files_on_disk.FileSystem, leading.WatchPathInspector); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
 --: extends(on_disks.DiskFolders, listed_here.Disk)
@@ -708,7 +710,7 @@ return function(outside, start)
 	end
 	local hiding = require("pdog.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end })
 	local versions = versions_of.new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) outside.execute(line) end, wake = sys.schedule, now_ms = sys.now_ms, own_state = own_state })
-	local made_program = require("pdog.program").new({ loses_changes = loses, history = listings.history, versions = versions, stands = sys.get_desktop_window_service, hiding = { set = function(is_hidden, done)
+	local made_program = require("pdog.program").new(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { loses_changes = loses, history = listings.history, versions = versions, stands = sys.get_desktop_window_service, hiding = { set = function(is_hidden, done)
 		hiding.set(is_hidden, function(ok, why)
 			done(ok, why)
 			if tray_early then tray_early.menu_changed() end
@@ -727,7 +729,7 @@ return function(outside, start)
 		share = function(path, bound)
 			return require("pdog.sharing_window").open({ sharing = sharing, shown = sys.files.native_path_from_path, is_folder = function(which) return sys.files.find_file_type(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.get_theme(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 		end,
-		list = lists.list, measure = require("pdog.startup.disk_usage")(disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")({ disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, on_disk.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = function(one)
+		list = lists.list, measure = require("pdog.startup.disk_usage")(disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, on_disk.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = function(one)
 			-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 			local name = one.name:lower()
 			if require("files.file_categories").category_id_from_file_name(name) == "audio" then return ("%08x"):format(look.get_theme(nil, nil).colors.secondary_text_color) end

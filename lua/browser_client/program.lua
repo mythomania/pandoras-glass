@@ -435,7 +435,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Viewer))
 	local usage = usages.create_usage_tracker({}, function() end)
-	local smalls = smalls_of({ disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
+	local smalls = smalls_of(file_codec.Range(carried.DATA_ONLY_ENDPOINT), { disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -623,7 +623,7 @@ return function(browser, parts)
 			local new = thing.read(types, found.value.type_name, only_read(found.value.value))
 			if not new or not now then return told(nil, "unsupported type.") end
 			if new.type_name == thing.LINK then return told(nil, "Open the link to see its target.") end
-			thing_windows.open(now, { address = one.address, versioned_address = found.value.address, type_name = new.type_name, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
+			thing_windows.open(file_codec.Range(carried.DATA_ONLY_ENDPOINT), now, { address = one.address, versioned_address = found.value.address, type_name = new.type_name, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
 				{ is_read_only = true, windows = place, on_window_closed = function() return true end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end })
 		end)
 	end
@@ -797,7 +797,7 @@ return function(browser, parts)
 			if out == nil then out = own_state end
 			local asked = wanted_as --: is(asked, Optional(thing_windows.ViewRequest))
 			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, fallback_target = { saved_state = own_state, target_presentation = apart.target_presentation, opened = nil } } end
-			thing_windows.open(program, { address = at, versioned_address = found.value.address, type_name = one.type_name, name = own_name, value = one.value, can = one.can }, out, function(own, why)
+			thing_windows.open(file_codec.Range(carried.DATA_ONLY_ENDPOINT), program, { address = at, versioned_address = found.value.address, type_name = one.type_name, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
 				if not from then opening[key] = nil end
 				local id, moves = named.id, moves_now

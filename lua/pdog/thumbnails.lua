@@ -21,6 +21,7 @@ local results = require("results")
 local texts = require("unicode.text_operations")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
+local json_codec_types = require("web.json_codec_types")
 
 --: local Json = json.Json
 local Kept = {} --: is_interface(Kept)
@@ -44,8 +45,8 @@ local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
 local NAMES = 12
 
-return function(o)
-	--: is(o, Options)
+return function(file_byte_range_codec, o)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local reach, noted, known, count, last, waiting, busy = o.resource_client, changes.create_change_log(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
 	local function go_on()
@@ -122,7 +123,7 @@ return function(o)
 				hear(result)
 			end)
 		end
-		reach.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
+		reach.call(file_at, "read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, "")), function(got)
 			local begins = got.discriminator == "done" and got.value.value or nil
 			if type(begins) ~= "string" then return done() end
 			local last = 0

@@ -96,9 +96,10 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 -- is_device_read_only(device_id): Whether methods that change something are missing for the device. If the function is nil, none are.
 -- create_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
 -- saved_devices, save_devices: initial_devices and on_devices_changed of web.device_registry.
---: SiteOptions = { file_byte_range_codec = resource_server.FileByteRangeCodec, site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
+--: local json_codec_types = require("web.json_codec_types")
+--: SiteOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
 --: is_data_type(SiteOptions)
---: extends(SiteOptions, resource_server.FileByteRangeCodecNeed)
+--: extends(SiteOptions, json_codec_types.FileByteRangeCodecNeed)
 
 local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -1004,7 +1005,7 @@ function HostedSite:stop()
 	for _, http_connection in ipairs(copy_http_connections(self)) do close_connection(http_connection) end
 end
 
---: extends(HostedSite, resource_server.FileByteRangeCodecNeed)
+--: extends(HostedSite, json_codec_types.FileByteRangeCodecNeed)
 M.HostedSite = HostedSite
 M.WebServer = WebServer
 

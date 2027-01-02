@@ -33,17 +33,17 @@ local json = require("web.json")
 local M = {}
 
 --: local PhysicalKey = key_places.PhysicalKey
---: local reaching = require("web.resource_server")
+--: local json_codec_types = require("web.json_codec_types")
 --: SoundPackDependencies = {
 --:   sound_output = sound_outputs.SoundOutput,
 --:   pack_sound_decoder = decoded_sounds.SoundDecoder,
 --:   decode_pack_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   generate_random_bytes = Function({ Number }, { String }),
 --:   default_folder_viewer = way.Viewer,
---:   file_byte_range_codec = reaching.FileByteRangeCodec,
+--:   file_byte_range_codec = json_codec_types.FileByteRangeCodec,
 --: }
 --: is_data_type(SoundPackDependencies)
---: extends(SoundPackDependencies, reaching.FileByteRangeCodecNeed)
+--: extends(SoundPackDependencies, json_codec_types.FileByteRangeCodecNeed)
 --: SoundPackViewers = {
 --:   pack_folder_viewer = way.Viewer,
 --:   pack_file_viewer = way.Viewer,
@@ -67,7 +67,7 @@ local ZIP_SIGNATURE = "PK\3\4"
 
 -- path_names: the path relative to the folder. The result is the content of the file.
 local function read_file_in_folder(file_byte_range_codec, context, folder_address, path_names, max_bytes, callback)
-	--: is(file_byte_range_codec, reaching.FileByteRangeCodec)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(context, way.ViewerContext); is(folder_address, String); is(path_names, List(String)); is(max_bytes, Number); is(callback, results.ResultCallback(String))
 	--: returns()
 	local address = folder_address
@@ -92,7 +92,7 @@ end
 -- Calls back with the address of the only top-level folder of a ZIP if that folder contains the config.json of a sound pack, otherwise with nil. __MACOSX is ignored, like in Mechvibes (is_archive_noise in soundpack_validator.rs).
 -- Listing an archive with many entries is slow, so config.json is checked first.
 local function find_pack_folder(file_byte_range_codec, context, archive_address, first_bytes, callback)
-	--: is(file_byte_range_codec, reaching.FileByteRangeCodec)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(context, way.ViewerContext); is(archive_address, String); is(first_bytes, String); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
 	local folder_name = zip_beginning.find_first_folder(first_bytes)

@@ -122,6 +122,7 @@ local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local written = require("pdog.edited_texts")
 local keepings = require("pdog.persistent_references")
+local json_codec_types = require("web.json_codec_types")
 
 local M = {}
 
@@ -355,8 +356,8 @@ local function key_of(at)
 	return disk.path_from_address(at) or at:match("^[^#]*") or at
 end
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(file_byte_range_codec, o)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	--: returns(Program)
 	local reach, all, recent, is_due, is_ending, opening = o.reach, {}, {}, false, false, 0
 	--: is(all, List(Own)); is(recent, List(Recent)); is(opening, Number)
@@ -916,7 +917,7 @@ function M.new(o)
 		find_thing(at, one.name, function(found, why)
 			if not found or not now or is_ending then return told(nil, why) end
 			local was = done_in.before(key_of(at))
-			thing_windows.open(now, found, was, function(own, trouble)
+			thing_windows.open(file_byte_range_codec, now, found, was, function(own, trouble)
 				if own and was then done_in.took(key_of(at)) end
 				if own then insides[own] = false end
 				told(own, trouble)
@@ -1033,7 +1034,7 @@ function M.new(o)
 			if not one or not now then return finish(nil, why) end
 			local asked = wanted --: is(asked, Optional(thing_windows.ViewRequest))
 			if wanted and apart then asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = own_was, target_presentation = apart.target_presentation, opened = nil } } end
-			thing_windows.open(now, one, was, finish, as, spot, nil, into, asked)
+			thing_windows.open(file_byte_range_codec, now, one, was, finish, as, spot, nil, into, asked)
 		end)
 	end
 
@@ -2501,7 +2502,7 @@ function M.new(o)
 				if not found or not now or is_ending then return hear({}, why, {}) end
 				local is_heard = false
 				-- With what its window was closed with, as that is what it opens with.
-				thing_windows.open(now, found, done_in.before(key_of(at)), function(_, trouble) if not is_heard then hear({}, trouble, {}) end end, nil, nil, nil, nil, { views = function(ids, defaults)
+				thing_windows.open(file_byte_range_codec, now, found, done_in.before(key_of(at)), function(_, trouble) if not is_heard then hear({}, trouble, {}) end end, nil, nil, nil, nil, { views = function(ids, defaults)
 					is_heard = true
 					hear(ids, "", defaults)
 				end })

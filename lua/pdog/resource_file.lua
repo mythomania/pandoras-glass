@@ -13,6 +13,7 @@ local json = require("web.json")
 local results = require("results")
 local thing = require("pdog.resource")
 local values = require("web.json_validation")
+local json_codec_types = require("web.json_codec_types")
 
 local M = {}
 
@@ -43,7 +44,8 @@ local function losses_of(value)
 	return out
 end
 
-local function file_of(reach, types, part)
+local function file_of(file_byte_range_codec, reach, types, part)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(part, thing.Resource)
 	--: returns(files.File)
 	local at, value = part.versioned_address, part.value
@@ -60,13 +62,13 @@ local function file_of(reach, types, part)
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
 		unpacked_bytes_before_start = number_of(value.unpacked_bytes_before_start), data_losses_on_change = losses_of(value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
-		read_part = function(range, told) return bytes("read_part", { discriminator = "object", fields = { from_byte = range.from_byte, byte_count = range.byte_count } }, told) end,
+		read_part = function(range, told) return bytes("read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = range.from_byte, byte_count = range.byte_count }, "")), told) end,
 		replace = part.can.replace and function(content, told)
 			return reach.call(at, "replace", content, function(got)
 				if got.discriminator ~= "done" then return told(got) end
 				local new = thing.read(types, part.type_name, got.value.value)
 				if not new then return told(results.failed(OTHER)) end
-				told(results.success(file_of(reach, types, new)))
+				told(results.success(file_of(file_byte_range_codec, reach, types, new)))
 			end)
 		end or nil } --: is(own, files.File)
 	return own
@@ -74,7 +76,8 @@ end
 
 M.file_from_resource = file_of
 
-function M.find_file_by_relative_path(reach, types, at, names, told)
+function M.find_file_by_relative_path(file_byte_range_codec, reach, types, at, names, told)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(at, String); is(names, List(String)); is(told, results.ResultCallback(files.File))
 	--: returns()
 	local to = thing.split_entry_address(thing.strip_version(at))
@@ -85,12 +88,12 @@ function M.find_file_by_relative_path(reach, types, at, names, told)
 		local one = thing.read(types, found.value.type_name, found.value.value)
 		local part = one and thing.find_part_of_type(types, one, "files.file.File")
 		if not part then return told(results.failed(OTHER)) end
-		told(results.success(file_of(reach, types, part)))
+		told(results.success(file_of(file_byte_range_codec, reach, types, part)))
 	end)
 end
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(file_byte_range_codec, o)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	--: returns(At)
 	local function find(told)
 		--: is(told, results.ResultCallback(thing.Resource))
@@ -106,7 +109,7 @@ function M.new(o)
 	local function look(told)
 		return find(function(found)
 			if found.discriminator ~= "done" then return told(found) end
-			told(results.success(file_of(o.reach, o.types, found.value)))
+			told(results.success(file_of(file_byte_range_codec, o.reach, o.types, found.value)))
 		end)
 	end
 	--: is(look, Look)
