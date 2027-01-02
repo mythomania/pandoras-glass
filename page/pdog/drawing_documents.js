@@ -11,7 +11,7 @@ import * as looks from "../ui/style_sheets.js";
 /** @import { Document } from "./theme.js" */
 /** @import { Surface } from "../browser_client/canvas_document.js" */
 /** @import { Operation } from "../results.js" */
-/** @import { File } from "./rendered_texts.js" */
+/** @typedef {import("../files/file.js").File} File */
 
 /** Rules in addition to those of lua/pages/from_document.lua, which are for a whole page. */
 const OWN = new CSSStyleSheet();
@@ -191,7 +191,7 @@ export default function drawing_documents({ documents, syntax_highlighter, langu
 				stop();
 				revoke();
 			});
-			const address = image.dataset.src ?? "";
+			const address = image.dataset["src"] ?? "";
 			/** @param {(file: File | undefined) => void} told */
 			const find = (told) => {
 				if (!/^(https?:)?\/\//i.test(address) && !PACKED.has(format_now)) return picture_at(around.get_address(), address, told);
@@ -243,7 +243,7 @@ export default function drawing_documents({ documents, syntax_highlighter, langu
 			template.innerHTML = html;
 			for (const link of template.content.querySelectorAll("a[href]")) if (link instanceof HTMLAnchorElement) {
 				const to = link.getAttribute("href") ?? "";
-				link.dataset.to = to;
+				link.dataset["to"] = to;
 				if (/^(https?:|mailto:|\/\/)/i.test(to)) Object.assign(link, { target: "_blank", rel: "noopener noreferrer" });
 				// Other links are paths in the app, which the browser can't open. The click handler below follows them.
 				else if (!to.startsWith("#")) link.href = "#";
@@ -293,7 +293,7 @@ export default function drawing_documents({ documents, syntax_highlighter, langu
 			});
 		}
 		inside.addEventListener("click", (e) => {
-			const link = e.target instanceof Element ? e.target.closest("a[data-to]") : undefined, to = link instanceof HTMLElement ? link.dataset.to ?? "" : undefined;
+			const link = e.target instanceof Element ? e.target.closest("a[data-to]") : undefined, to = link instanceof HTMLElement ? link.dataset["to"] ?? "" : undefined;
 			if (to === undefined) return;
 			if (to.startsWith("#")) {
 				e.preventDefault();

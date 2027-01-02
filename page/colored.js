@@ -250,18 +250,18 @@ class ColoredField {
 		this.#sizes.disconnect();
 		this.#over.remove();
 		this.#node.removeEventListener("scroll", this.#scrolled);
-		delete this.#node.dataset.colored;
+		delete this.#node.dataset["colored"];
 	}
 
 	#place() {
 		const node = this.#node, over = this.#over;
 		if (!node.isConnected) return;
-		delete node.dataset.colored;
+		delete node.dataset["colored"];
 		const ink = getComputedStyle(node).color;
 		lay_over(node, over);
 		over.style.color = ink;
 		node.style.setProperty("--ink", ink);
-		node.dataset.colored = "";
+		node.dataset["colored"] = "";
 		this.#follow();
 		this.#coloring.show(this.#text, ink);
 	}
