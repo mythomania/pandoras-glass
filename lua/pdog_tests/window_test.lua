@@ -55,7 +55,7 @@ function T.a_buffer_shows_the_picture()
 			comp:release()
 			win:poll(0)
 		end
-		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.device_width, win.device_height) end
+		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.device_width, win.device_height, support.blend_premultiplied_pixels_source_over) end
 		local before, rects = comp:shown(), {}
 		local was = before and before:bytes():text(0, before:size() * 4)
 		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do

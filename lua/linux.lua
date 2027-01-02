@@ -63,6 +63,22 @@ return function(options)
 		end
 		return worker_context, requested_libraries, open_pictures
 	end
+	-- The functions that reach memory by address and that make machine code go to the compilers of lua/vector_operations only,
+	-- so nobody else can choose the compiler: docs/c.md, "Security".
+	local function load_vector_operation_source(source)
+		return assert(loadstring(source, "=vector operation"))()
+	end
+	local vector_operation_compiler = require("vector_operations.plain_lua_vector_operation_compiler").create_plain_lua_vector_operation_compiler(
+		{ find_uint32_memory_address = binder.find_uint32_memory_address, load_plain_lua_row_function_factory = load_vector_operation_source })
+	-- A process may run new machine code if LuaJIT may compile and the system lets memory become executable, which the
+	-- compiler finds out each time.
+	if jit.arch == "x64" and jit.status() then
+		vector_operation_compiler = require("vector_operations.sse2_vector_operation_compiler").create_sse2_vector_operation_compiler(
+			{ find_uint32_memory_address = binder.find_uint32_memory_address, load_sse2_row_function_factory = load_vector_operation_source,
+				executable_memory = require("bind.raw_executable_memory")(ffi), machine_code_calling_convention = "system_v",
+				fallback_vector_operation_compiler = vector_operation_compiler })
+	end
+	system_options.vector_operation_compiler = vector_operation_compiler
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls
 	return require("linux.system").create_computer(system_options)
