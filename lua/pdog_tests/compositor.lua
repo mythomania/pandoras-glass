@@ -7,11 +7,14 @@
 --   compositor.new(opts) -> comp; opts: { globals = { [interface] = version },
 --     states (a list of xdg_toplevel states), width, height (0: the client's
 --     choice), decoration (its mode, 1 client side, 2 server side),
---     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0 }
+--     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0,
+--     on_request(interface, id, opcode, payload): called with each request, after what it makes exists }
 --   comp:open(opts) -> window: a window.window on it; opts: { width, height,
 --     touch, window_role, and any of the window's read_keymap, load_cursor_image,
 --     create_input_method, can_read_toplevel_tags, keyboard_focus_mode_watch and
 --     should_request_close_on_press_outside_window }
+--   comp:connect_without_window() -> a wayland.connection to it
+--   comp:add_server_object(id, interface), comp:has_unreceived_events(), comp:is_connection_closed()
 --   comp.requests: { { interface, id, opcode, payload } }, all it got
 --   comp:find(interface, opcode) -> the last such request, or nil
 --   comp:id(interface) -> the newest object of interface; comp.surface: the
@@ -69,6 +72,7 @@ local MAKES = {
 	zwp_text_input_manager_v3 = { { "zwp_text_input_v3", 0 } },
 	zwlr_layer_shell_v1 = { [0] = { "zwlr_layer_surface_v1", 0 } },
 	hyprland_focus_grab_manager_v1 = { [0] = { "hyprland_focus_grab_v1", 0 } },
+	zcosmic_toplevel_info_v1 = { { "zcosmic_toplevel_handle_v1", 0 } },
 }
 local DESTROYS = {
 	wl_shm_pool = 1, wl_buffer = 0, wl_pointer = 1, wl_keyboard = 0, wl_output = 0, wl_data_source = 1, wl_data_offer = 2,
@@ -235,6 +239,7 @@ function Compositor:request(id, opcode, payload)
 		if interface == "wl_shm_pool" then self.pixels[made] = self.pixels[id] end
 	end
 	self:popup_request(interface, id, opcode, payload)
+	if self.opts.on_request then self.opts.on_request(interface, id, opcode, payload) end
 	if interface == "wl_display" and opcode == 0 then
 		local callback = read_u32(payload, 0)
 		self:event(callback, 0, u32(0))
@@ -338,6 +343,13 @@ local function socket(self)
 		close = function() self.closed = true end,
 	}
 end
+
+-- A new connection to it, without a window.
+function Compositor:connect_without_window() return connections(socket(self), function() end) end
+-- An object that this side makes, whose id is from 0xff000000 on.
+function Compositor:add_server_object(id, interface) self.objects[id] = interface end
+function Compositor:has_unreceived_events() return #self.out > 0 end
+function Compositor:is_connection_closed() return self.closed or false end
 
 function Compositor:open(opts)
 	opts = opts or {}

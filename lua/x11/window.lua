@@ -881,6 +881,8 @@ end
 
 function X11Window:switch_to_window()
 	--: returns()
+	-- A window that "Hide all windows" withdrew is mapped again, and takes the keyboard once it is (handle_mapped).
+	if self.is_hidden_by_program then return self:set_hidden_by_program(false, true) end
 	self:activate(window_properties.SOURCE_USER, self.last_server_time)
 end
 
