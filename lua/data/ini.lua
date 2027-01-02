@@ -275,6 +275,12 @@ return function(o)
 			local cut = parts.gone_from(text, span.from, span.to)
 			local after = one.node_type == "record" and text:match("^%s*\n()", cut.pos + #cut.removed + 1)
 			if after then cut = part(text, cut.pos, after - 1, "") end
+			-- The last section goes with the empty lines before it.
+			if one.node_type == "record" and not find(text, "%S", cut.pos + #cut.removed + 1) then
+				local from = cut.pos
+				while from > 1 and find(sub(text, from - 1, from), "^[\r\n]\n$") do from = from - 1 end
+				cut = part(text, from, #text, "")
+			end
 			out[#out + 1] = cut
 		end
 		return out, nil

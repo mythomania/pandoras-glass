@@ -4724,3 +4724,15 @@ lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminat
 lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
 lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
 lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator
+lua/declared_state/declared_entry_state.lua EntryHasValue: discriminator
+lua/declared_state/declared_entry_state.lua EntryIsAbsent: discriminator
+lua/declared_state/declared_state_engine.lua DeclaredStateOutdated: discriminator
+lua/declared_state/declared_state_engine.lua DeclarationsUnreadable: discriminator
+lua/declared_state/declared_state_engine.lua DeclarationRejected: discriminator
+lua/declared_state/declared_state_engine.lua ChangeReversalImpossible: discriminator
+lua/declared_state/declared_state_engine.lua RequestedTargetPlanFailed: discriminator
+lua/declared_state/declared_state_engine.lua DeclarationMergeUndecided: discriminator
+lua/declared_state/declared_state_engine.lua DeclaredStateChangeIncomplete: discriminator
+lua/declared_state/versioned_text_files.lua NewestTextFileVersionOutdated: discriminator
+lua/files/replaceable_text_file.lua TextFileStateOutdated: discriminator
+lua/files/replaceable_text_file.lua TextFileReplacementInterrupted: discriminator

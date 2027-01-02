@@ -22,7 +22,7 @@ local M = {}
 --: }
 -- unreadable_entry_path: {} for the whole target.
 --: UnreadableTargetEntry = { unreadable_entry_path = List(String), unreadable_entry_reason = String }
--- target_state_id: differs from that of another snapshot if anything has changed in between.
+-- target_state_id: differs from that of another snapshot if anything has changed in between, also whether a program that would overwrite a change is running.
 -- snapshot_entries: only what is set. What is missing has its default, unless it's in unreadable_snapshot_entries.
 --: TargetSnapshot = { target_state_id = String, snapshot_entries = List(TargetEntry), unreadable_snapshot_entries = List(UnreadableTargetEntry) }
 
@@ -48,11 +48,13 @@ local M = {}
 --: RequiredUserAgreement = { user_agreement_id = String, user_agreement_title = String, user_agreement_text = String }
 -- irreversible_effect_descriptions, unknown_effect_descriptions, newly_granted_permission_descriptions: for display.
 -- unknown_effect_descriptions: what nobody can know in advance, such as what an installer does. If it's empty, the preview is complete.
+-- is_change_postponed_until_program_ends: applying would change nothing now, because a running program would overwrite it.
 --: TargetChangePreview = {
 --:   previewed_target_effects = List(PreviewedTargetEffect), previewed_file_edits = List(PreviewedFileEdit),
 --:   irreversible_effect_descriptions = List(String), unknown_effect_descriptions = List(String), newly_granted_permission_descriptions = List(String),
 --:   required_user_agreements = List(RequiredUserAgreement), required_download_size_bytes = Optional(Number), disk_usage_change_bytes = Optional(Number),
 --:   requires_administrator_rights = Boolean, required_restart_scope = Optional(OneOf("program", "session", "computer")),
+--:   is_change_postponed_until_program_ends = Boolean,
 --: }
 
 -- "waiting for program to end": it wasn't written, because the running program would overwrite it. It has to be planned again later.
