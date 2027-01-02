@@ -188,4 +188,21 @@ function tests.relative_urls_between_addresses()
 	end
 end
 
+function tests.links_lead_to_the_same_files_after_a_move()
+	local new_path_by_path = { ["/docs/a.md"] = "/a.html", ["/docs/sub/b%20c.md"] = "/sub/b%20c.html", ["/docs/stays.png"] = "/docs/stays.png" }
+	local function find_url_after_move(url)
+		if url.host ~= "h" then return url end
+		local new_path = new_path_by_path[url.path]
+		return new_path and addresses.parse_url("http://h" .. new_path .. "?ignored#ignored")
+	end
+	for _, case in ipairs({
+		{ "sub/b c.md", "sub/b%20c.html" }, { "sub/b%20c.md?q#f", "sub/b%20c.html?q#f" }, { "#f", "#f" }, { "a.md", "a.html" }, { "stays.png", "docs/stays.png" }, { "/docs/stays.png", "/docs/stays.png" },
+		{ "http://h/docs/a.md#f", "#f" }, { "https://Other.example/x y", "https://Other.example/x y" }, { "mailto:x@y", "mailto:x@y" }, { "gone.md", nil }, { "http://", nil },
+	}) do
+		eq(addresses.find_link_destination_after_move(case[1], addresses.parse_url("http://h/docs/a.md"), addresses.parse_url("http://h/a.html"), find_url_after_move), case[2], case[1])
+	end
+	local relative_destination = addresses.find_link_destination_after_move("../stays.png", addresses.parse_url("http://h/docs/sub/b%20c.md"), addresses.parse_url("http://h/docs/other/b.html"), find_url_after_move)
+	eq(relative_destination, "../stays.png", "a link that is still right stays as it is written")
+end
+
 return tests
