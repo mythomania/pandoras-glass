@@ -504,6 +504,15 @@ return function(outside)
 		end
 	end
 
+	-- The address and size of a memory of UInt32s, and whether it may be written, for code that accesses it without a wrapper
+	-- of C: lua/vector_operations. nil for anything else.
+	function raw.find_uint32_memory_address(value)
+		if type(value) == "table" and value.layout == raw.plain.UInt32s then
+			return value.p, value.length, value.store.count == 0
+		end
+		return nil, nil, nil
+	end
+
 	-- The methods of all layouts.
 	local function add_common(class, layout)
 		class.__index = class

@@ -10,6 +10,8 @@ local paints = require("draw.paint")
 local memories = require("bind.memory")
 local painters = require("draw.painter")
 local resampled_images = require("draw.resampled_image")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
@@ -29,7 +31,9 @@ local huge = math.huge
 --:   coverage_factory = shape_coverages.CoverageFactory, memory = memories.Memory, group_surfaces = Map(Number, Surface),
 --:   level_surface = Optional(Surface), painter = Optional(painters.Painter),
 --:   deferred_render_tasks = Optional(List(resampled_images.DeferredRenderTask)),
+--:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
+--: extends(Surface, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 
 local M = {}
 
@@ -37,24 +41,28 @@ local M = {}
 --: local FilterPlan = filters.FilterPlan
 
 -- Returns a surface for existing pixels, whose clip is the whole surface. Its field `pixels` can be replaced by others of the same size.
-function M.wrap_pixels(memory, pixels, width, height)
+-- blend_premultiplied_pixels_source_over: that of draw.premultiplied_source_over_blending.
+function M.wrap_pixels(memory, pixels, width, height, blend_premultiplied_pixels_source_over)
 	--: is(memory, memories.Memory)
 	--: is(pixels, Pixels)
 	--: is(width, Number); is(height, Number)
+	--: is(blend_premultiplied_pixels_source_over, vector_operation_interface.PixelRowOperationFunction)
 	--: returns(Surface)
 	local group_surfaces = {}
 	--: is(group_surfaces, Map(Number, Surface))
 	local surface = { pixels = pixels, width = width, height = height, stride = width, x0 = 0, y0 = 0, x1 = width, y1 = height, nearest_squared_distances = memory.Doubles(width),
-		coverage_row = memory.Doubles(width), color_row = memory.UInt32s(width), coverage_factory = shape_coverages.new(memory, width), memory = memory, group_surfaces = group_surfaces, level_surface = nil, painter = nil, deferred_render_tasks = nil }
+		coverage_row = memory.Doubles(width), color_row = memory.UInt32s(width), coverage_factory = shape_coverages.new(memory, width), memory = memory, group_surfaces = group_surfaces, level_surface = nil, painter = nil, deferred_render_tasks = nil,
+		blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over }
 	--: is(surface, Surface)
 	return surface
 end
 
 -- Returns a surface with new pixels, which are all transparent.
-function M.create_surface(memory, width, height)
+function M.create_surface(memory, width, height, blend_premultiplied_pixels_source_over)
 	--: is(memory, memories.Memory); is(width, Number); is(height, Number)
+	--: is(blend_premultiplied_pixels_source_over, vector_operation_interface.PixelRowOperationFunction)
 	--: returns(Surface)
-	return M.wrap_pixels(memory, memory.UInt32s(width * height), width, height)
+	return M.wrap_pixels(memory, memory.UInt32s(width * height), width, height, blend_premultiplied_pixels_source_over)
 end
 
 -- One for each memory, so that all its surfaces share the caches of paints and images.
@@ -80,7 +88,7 @@ function M.get_group_surface(surface, nesting_depth)
 	--: returns(Surface)
 	local group_surface = surface.group_surfaces[nesting_depth]
 	if not group_surface then
-		group_surface = M.create_surface(surface.memory, surface.width, surface.height)
+		group_surface = M.create_surface(surface.memory, surface.width, surface.height, surface.blend_premultiplied_pixels_source_over)
 		group_surface.group_surfaces = surface.group_surfaces
 		surface.group_surfaces[nesting_depth] = group_surface
 	end
@@ -96,7 +104,8 @@ function M.get_level_surface(surface, min_width, min_height)
 	local level_surface = surface.level_surface
 	if not level_surface or level_surface.width < min_width or level_surface.height < min_height then
 		-- In steps, so that no new one is needed for each size while the user resizes something.
-		level_surface = M.create_surface(surface.memory, ceil(max(min_width, level_surface and level_surface.width or 0) / 256) * 256, ceil(max(min_height, level_surface and level_surface.height or 0) / 256) * 256)
+		level_surface = M.create_surface(surface.memory, ceil(max(min_width, level_surface and level_surface.width or 0) / 256) * 256, ceil(max(min_height, level_surface and level_surface.height or 0) / 256) * 256,
+			surface.blend_premultiplied_pixels_source_over)
 		surface.level_surface = level_surface
 	end
 	return level_surface
@@ -356,6 +365,20 @@ function M.draw_mask(surface, mask, width, height, x, y, color)
 	end
 end
 
+-- Draws source_pixels[source_row_offset + x] over the surface's pixels[row_offset + x], for x from x0 to x1 - 1. Each
+-- argument can have a fraction, as positions and clips can: each index is then cut to a whole number by itself, which the
+-- operation on a whole row can't do.
+local function composite_pixel_row_source_over(surface, row_offset, source_pixels, source_row_offset, x0, x1)
+	--: is(surface, Surface); is(row_offset, Number); is(source_pixels, Pixels); is(source_row_offset, Number); is(x0, Number); is(x1, Number)
+	--: returns()
+	local pixels = surface.pixels
+	if row_offset % 1 == 0 and source_row_offset % 1 == 0 and x0 % 1 == 0 and x1 % 1 == 0 then
+		surface.blend_premultiplied_pixels_source_over(pixels, row_offset + x0, source_pixels, source_row_offset + x0, x1 - x0)
+	else
+		for x = x0, x1 - 1 do pixels:set(row_offset + x, composite_pixel(pixels:get(row_offset + x), source_pixels:get(source_row_offset + x))) end
+	end
+end
+
 -- x, y: the top left corner, a whole pixel. The image is premultiplied. is_opaque: no pixel is transparent, so that they can be copied.
 -- nil: unknown.
 function M.draw_image(surface, image_pixels, width, height, x, y, is_opaque)
@@ -370,14 +393,7 @@ function M.draw_image(surface, image_pixels, width, height, x, y, is_opaque)
 		for pixel_y = y0, y1 - 1 do pixels:copy(pixel_y * stride + x0, image_pixels, (pixel_y - y) * width + x0 - x, x1 - x0) end
 		return
 	end
-	for pixel_y = y0, y1 - 1 do
-		local image_offset = (pixel_y - y) * width - x
-		local row_offset = pixel_y * stride
-		for pixel_x = x0, x1 - 1 do
-			-- Also for opaque and transparent pixels, because telling them apart takes longer than calculating them.
-			pixels:set(row_offset + pixel_x, composite_pixel(pixels:get(row_offset + pixel_x), image_pixels:get(image_offset + pixel_x)))
-		end
-	end
+	for pixel_y = y0, y1 - 1 do composite_pixel_row_source_over(surface, pixel_y * stride, image_pixels, (pixel_y - y) * width - x, x0, x1) end
 end
 
 -- Draws a premultiplied color over a pixel, with a coverage from 0 to 255.
@@ -414,7 +430,7 @@ function M.fill_coverage(surface, coverage, x0, y0, x1, y1, color, paint_rows)
 			if done_x0 == covered_x1 and even_coverage * 255 >= 254.5 and even_x1 > even_x0 then
 				-- They are covered completely, so the coverage isn't needed.
 				done_x0, done_x1 = even_x0, even_x1
-				for x = even_x0, even_x1 - 1 do pixels:set(row_offset + x, composite_pixel(pixels:get(row_offset + x), color_row:get(x))) end
+				composite_pixel_row_source_over(surface, row_offset, color_row, 0, even_x0, even_x1)
 			end
 			for x = covered_x0, done_x0 - 1 do composite_with_coverage(pixels, row_offset + x, color_row:get(x), floor((x >= even_x0 and x < even_x1 and even_coverage or coverage_row:get(x)) * 255 + 0.5)) end
 			for x = done_x1, covered_x1 - 1 do composite_with_coverage(pixels, row_offset + x, color_row:get(x), floor(coverage_row:get(x) * 255 + 0.5)) end
