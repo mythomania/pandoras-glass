@@ -60,11 +60,35 @@ return { moved_declarations = {
 - References in all files are rewritten, and the `require`s that they need are added. One that only annotations use is a `--:` line. A `require` that nothing uses any more goes.
 - A local that is referred to from outside of what moves with it becomes a field of the destination's table.
 - Moved code takes along the `require`s that it uses and other names for globals, such as `local max = math.max`. If it uses another local of its module, nothing is moved: name that one too, or first change the code so that it is handed what it needs.
-- Both modules have to end in `return` and the name of their table, or for the source a table written there. A declaration inside a function, such as in a module that is a constructor, can't be moved.
+- Both modules have to end in `return` and the name of their table, or for the source a table written there. A declaration inside a function moves as below.
 - A file that loads the module with another function than `require`, and reads a moved name from it, stops the move.
 - Where a module is used other than by reading one of its fields, such as handed on as a value, it is listed: it may reach what moved.
 - Modules that would require each other are a new error, also if only their annotations need each other.
 - The exceptions in `data/conventions` go along. A new module has no comment at its top: write one.
+
+### Out of a function
+
+With `source_function`, declarations of a function's own locals move to a new module, which splits a file that is one large function:
+
+```lua
+return { moved_declarations = {
+	{ source_module = "app.window", source_function = "M.open", declaration_names = { "say", "show_copied" }, destination_module = "app.window_messages" },
+} }
+```
+
+The new module has one constructor, `create_<module name>`, which the source calls where the declarations were:
+
+```lua
+local say, show_copied = window_messages.create_window_messages(kept, function(value) said = value end)
+```
+
+- `source_function` is a function at the top level of its module. A declaration is a `local` of the function itself, with `function name`, `name = function` and `function name.field` for one that is declared without a value or is a table. Other assignments stay where they are.
+- What the moved code used of the function, and of the module's own locals, is a parameter of the constructor. A variable that is still assigned after the call, or that the moved code assigns, is handed as `get_name` and `set_name`. What the code that stays uses of what moved is what the constructor returns, in the same way. Arguments and results are positional, as the fields of a record would each need a name that no other type has.
+- The new module requires the helper modules that its code uses. A module that the source loads though it implements an interface (`data/conventions/loaded_implementations.txt`) is passed on instead: as the interface that its table is declared as, or, if there is none, each function that the moved code uses of it.
+- The types of the parameters and results are those that annotations state, or what the checker infers. A type that only the source module declares has to move to a module of its own first, as the new module can't require the source.
+- The program has to do the same as before, so nothing is moved if the constructor would have to be called after the first use of what moved, or if a declaration that runs code would run before or after other code than it did. It also isn't moved where a type can't be written, where one statement assigns several variables of which some stay, or where the moved code uses `...` or `self` of the function. All of this is listed.
+- Narrowing doesn't reach through `get_name()`, so a test for `nil` of such a variable can become a new error: keep the value in a local first.
+- One change has one move out of a function, and no other moved declarations.
 
 A change has either `steps`, moved files or moved declarations, as all of it refers to the code as it is before. `--in` only limits `steps`.
 

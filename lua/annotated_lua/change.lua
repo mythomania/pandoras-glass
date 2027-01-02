@@ -32,6 +32,7 @@ require("annotated_lua.form.handing")
 require("annotated_lua.form.list_edits")
 require("annotated_lua.form.unneeded")
 local new_declaration_mover = require("annotated_lua.form.move_declarations")
+local new_function_declaration_mover = require("annotated_lua.form.move_declarations_out_of_function")
 local new_file_moves = require("annotated_lua.file_moves")
 local new_changes = require("annotated_lua.form.changes")
 local new_meaning = require("annotated_lua.form.meaning")
@@ -675,14 +676,29 @@ if change.moved_files_and_folders then
 		end
 	end
 else
-	local planner = new_declaration_mover({ files = files, read = world.read, find_names = find_names, resolve = world.resolve })
-	local planned, why = planner(change.moved_declarations)
+	local reader = { files = files, read = world.read, find_names = find_names, resolve = world.resolve, facts = facts_of, compile = outside.compile,
+		types = function() return check.types end,
+		type_named = function(path, name)
+			local file = check.file(path)
+			if not name then return file and file.type_names and file.type_names() or {} end
+			return file and file.type_named(name)
+		end }
+	local out_of_function = nil
+	for _, move in ipairs(change.moved_declarations) do out_of_function = out_of_function or type(move) == "table" and move.source_function and move end
+	local planned, why
+	if not out_of_function then
+		planned, why = new_declaration_mover(reader)(change.moved_declarations)
+	elseif #change.moved_declarations > 1 then
+		why = "a move out of a function is the only move of its change"
+	else
+		planned, why = new_function_declaration_mover(reader)(out_of_function)
+	end
 	if not planned then
 		outside.print_error(why)
 		return false
 	end
 	for _, move in ipairs(change.moved_declarations) do
-		add_move(move.source_module .. ": " .. table.concat(move.declaration_names, ", "), move.destination_module)
+		add_move(move.source_module .. (move.source_function and " " .. move.source_function or "") .. ": " .. table.concat(move.declaration_names, ", "), move.destination_module)
 	end
 	for path, one in require("annotated_lua.in_order")(planned.results) do
 		local result = result_of(path)

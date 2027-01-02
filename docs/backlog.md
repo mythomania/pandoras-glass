@@ -112,7 +112,8 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **Remove:** what still needs it, and what nothing needs afterwards.
 - One general, composable query for rare questions (what something reaches, who implements an interface, who reads or writes a field, duplicates). Answers say where they may be incomplete.
 - **Change every place at once,** "ideally eventually this would be THE control surface for semantic refactors". Built for Lua (`change.lua`, [changing_code.md](changing_code.md)), with
-  renaming locals and moving files and declarations. Missing: `Mutable` on the same base; moving declarations out of a function; several kinds of change in one request; keeping the request so
+  renaming locals and moving files and declarations, also out of a function. Missing: `Mutable` on the same base; moving interfaces to another module, and the `--: local Name = module.Name`
+  aliases that moved types use; several kinds of change in one request; keeping the request so
   it can be undone, varied and compared. Nothing about a single change is built in ("hard coding is forbidden").
 - **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
 - **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
