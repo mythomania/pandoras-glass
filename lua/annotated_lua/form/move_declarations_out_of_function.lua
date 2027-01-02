@@ -1,15 +1,19 @@
--- Moves declarations out of a function into a new module, whose constructor, `create_<module name>`, gets what the moved code used from around it as arguments, and is called where the declarations were.
+-- Moves declarations out of a function into two new modules: one declares an interface, and one implements it with a constructor, which gets what the moved code used from around it
+-- as arguments and returns an object with that interface. The source calls the constructor where the declarations were, and reads what moved from that object. The source doesn't load the
+-- implementation: change.lua hands the constructor down to it from the composition root.
 --
 -- move_declarations_out_of_function(repository_reader) -> plan(requested_move). repository_reader: of move_declarations.lua, and:
 --   facts(path) -> facts of facts.lua, or false; types() -> types.lua of the checker that gave the last facts; type_named(path, name?): as signatures.lua takes it
 --   compile(source) -> bytecode, or nil and why
--- plan(requested_move) -> as plan of move_declarations.lua; or nil and why the move can't be read
---   requested_move: { source_module, source_function, declaration_names, destination_module }. source_function: a function at the top level of the module, as it is written, such as "M.open"
+-- plan(requested_move) -> plan, or nil and why the move can't be read
+--   requested_move: { source_module, source_function, declaration_names, destination_module, interface_module, interface_name, member_names_by_declaration }.
+--     source_function: a function at the top level of the module, as it is written, such as "M.open". member_names_by_declaration: one for each moved declaration that the code that stays uses
+--   plan: { results = { [source path] = { places, uses } }, created = { [path] = source }, problems, source_file_edits: edits of rewrite.lua to the source file, without the constructor call,
+--     constructor = { source_file_path, constructor_name, constructor_call_position, call_text_before_constructor, call_text_after_constructor, added_require_position, implementation_module, implementation_local_name, interface_local_name,
+--     constructor_type_parts, modules_of_constructor_type, constructor_dependency_type_name } }. The call is call_text_before_constructor, what stands for the constructor there, and call_text_after_constructor.
 --
--- What the moved code uses of the function, and of the module's own locals, becomes a parameter of the constructor. A variable that is still assigned when that has been called, or that the
--- moved code assigns, is handed as the functions `get_name` and `set_name`. What the code that stays uses of the moved declarations is what the constructor returns, in the same way.
--- Arguments and results are positional: the fields of a record would each need a name that no other type has.
--- The new module requires the helper modules that its code uses. A module that the source loads though it implements an interface (data/conventions/loaded_implementations.txt)
+-- Two modules that share a variable which changes are still one piece. So a variable that is assigned after the constructor is called moves together with everything that uses it, or nothing moves.
+-- The new modules require the helper modules that their code uses. A module that the source loads though it implements an interface (data/conventions/loaded_implementations.txt)
 -- isn't one, so the source, which loads it already, passes it on: as the interface that its table is declared as, or, if it isn't declared as one, each function that the
 -- moved code uses of it, with the type that the module states for it.
 --
@@ -157,22 +161,33 @@ local function rename_in_type(text, rename)
 	return table.concat(parts)
 end
 
--- The function that assigns a variable. Its parameter must not hide the variable.
-local function setter_function_source(variable_name)
-	local parameter_name = variable_name == "value" and "new_value" or "value"
-	return "function(" .. parameter_name .. ") " .. variable_name .. " = " .. parameter_name .. " end"
-end
+local LUA_KEYWORDS = {}
+for word in ("and break do else elseif end false for function goto if in local nil not or repeat return then true until while"):gmatch("%S+") do LUA_KEYWORDS[word] = true end
+
+local function is_name(text) return type(text) == "string" and text:find("^[%a_][%w_]*$") ~= nil and not LUA_KEYWORDS[text] end
+
+-- "WindowMessages" -> "window_messages"
+local function snake_case(name) return (name:gsub("(%l)(%u)", "%1_%2"):gsub("(%u)(%u%l)", "%1_%2"):lower()) end
 
 return function(repository_reader)
 	return function(requested_move)
-		if type(requested_move.source_module) ~= "string" or type(requested_move.source_function) ~= "string" or type(requested_move.destination_module) ~= "string" or type(requested_move.declaration_names) ~= "table" or not requested_move.declaration_names[1] then
-			return nil, "a move out of a function is { source_module = \"a.b\", source_function = \"M.name\", declaration_names = { \"name\" }, destination_module = \"a.c\" }"
+		local member_names = requested_move.member_names_by_declaration
+		local function is_text(field) return type(requested_move[field]) == "string" end
+		if not (is_text("source_module") and is_text("source_function") and is_text("destination_module") and is_text("interface_module") and is_name(requested_move.interface_name)
+			and type(requested_move.declaration_names) == "table" and requested_move.declaration_names[1] and type(member_names) == "table") then
+			return nil, "a move out of a function is { source_module = \"a.b\", source_function = \"M.name\", declaration_names = { \"name\" }, destination_module = \"a.c\", "
+				.. "interface_module = \"a.d\", interface_name = \"Name\", member_names_by_declaration = { name = \"member\" } }"
+		end
+		if requested_move.destination_module == requested_move.interface_module then return nil, "the interface and its implementation are two modules" end
+		for declaration_name, member_name in pairs(member_names) do
+			if not is_name(member_name) then return nil, "'" .. tostring(declaration_name) .. "' needs a name that a member can have" end
 		end
 		local source_path = repository_reader.resolve("lua/", requested_move.source_module)
 		if not source_path then return nil, "there is no module '" .. requested_move.source_module .. "'" end
-		local destination_path = "lua/" .. requested_move.destination_module:gsub("%.", "/") .. ".lua"
+		local function new_path_of(module) return "lua/" .. module:gsub("%.", "/") .. ".lua" end
+		local destination_path, interface_path = new_path_of(requested_move.destination_module), new_path_of(requested_move.interface_module)
 		for _, file in ipairs(repository_reader.files) do
-			if file == destination_path then return nil, "'" .. requested_move.destination_module .. "' is there already: what moves out of a function goes to a new module" end
+			if file == destination_path or file == interface_path then return nil, "'" .. file .. "' is there already: what moves out of a function goes to new modules" end
 		end
 		local source_text = repository_reader.read(source_path)
 		local source_chunk = syntax.parse(source_text)
@@ -542,9 +557,6 @@ return function(repository_reader)
 						if use.node.from < dependency.first_use.from then dependency.first_use = use.node end
 						dependency.is_read = dependency.is_read or not use.is_write
 						dependency.is_written = dependency.is_written or use.is_write
-						if use.is_write and (use.statement.type ~= "Assign" or #use.statement.targets ~= 1 or #use.statement.values ~= 1) then
-							add_problem(use.node.from, "the moved code assigns '" .. id.name .. "', which stays, together with other things")
-						end
 					end
 				end
 			end
@@ -553,13 +565,6 @@ return function(repository_reader)
 		for _, returned_local in pairs(returned_locals_by_id) do returned_locals[#returned_locals + 1] = returned_local end
 		table.sort(dependencies, function(a, b) return a.id.from < b.id.from end)
 		table.sort(returned_locals, function(a, b) return a.id.from < b.id.from end)
-		for _, returned_local in ipairs(returned_locals) do
-			for _, use in ipairs(references_by_local[returned_local.id]) do
-				if use.is_write and not (use.block and use.block.is_moved) and (use.statement.type ~= "Assign" or #use.statement.targets ~= 1 or #use.statement.values ~= 1) then
-					add_problem(use.node.from, "the code that stays assigns '" .. returned_local.name .. "', which moves, together with other things")
-				end
-			end
-		end
 
 		for _, statement_block in ipairs(moved_statement_blocks) do
 			walk(statement_block.statement, function(node)
@@ -658,8 +663,93 @@ return function(repository_reader)
 			return true
 		end
 
+		-- What else would have to move so that no module shares this variable with another one
+		local function why_it_cannot_be_shared(one)
+			if parameter[one.id] then return "it is a parameter of the function, which can't move, so the code that uses it can't either" end
+			if not function_locals[one.id] then return "it is a local of the module, so the code that uses it can't move out of the function" end
+			local moving, waiting, statement_lines = {}, { one.id }, {}
+			for id in pairs(moved_locals) do moving[id] = true waiting[#waiting + 1] = id end
+			moving[one.id] = true
+			local function changes_later(id)
+				for _, use in ipairs(references_by_local[id] or {}) do
+					if use.is_write and (use.depth > 0 or use.block and use.block.index >= constructor_call_index) then return true end
+				end
+				return false
+			end
+			local is_changing_and_moving = { [one.id] = true }
+			local function add(id)
+				if not moving[id] then moving[id] = true waiting[#waiting + 1] = id end
+			end
+			-- Whatever uses a changing variable that moves, moves, and so does every changing variable that it uses.
+			local count = 1
+			while waiting[count] do
+				local id = waiting[count]
+				count = count + 1
+				if changes_later(id) then is_changing_and_moving[id] = true end
+				for _, use in ipairs(is_changing_and_moving[id] and references_by_local[id] or {}) do
+					if use.block and (use.block.is_other or not next(use.block.subjects)) then statement_lines[tonumber(line_of(source_text, use.node.from))] = true
+					elseif use.block then
+						for subject in pairs(use.block.subjects) do add(subject) end
+					end
+				end
+				for other, list in pairs(references_by_local) do
+					if function_locals[other] and not parameter[other] and changes_later(other) then
+						for _, use in ipairs(list) do
+							if use.block and use.block.subjects[id] then is_changing_and_moving[other] = true add(other) break end
+						end
+					end
+				end
+			end
+			local names, lines = {}, {}
+			for id in pairs(moving) do
+				if not moved_locals[id] then names[#names + 1] = id end
+			end
+			table.sort(names, function(a, b) return a.from < b.from end)
+			for index, id in ipairs(names) do names[index] = id.name end
+			for line in pairs(statement_lines) do lines[#lines + 1] = line end
+			table.sort(lines)
+			local parts = {}
+			if names[1] then parts[#parts + 1] = "these would have to move too: " .. table.concat(names, ", ") end
+			if lines[1] then parts[#parts + 1] = "these lines use what would move and aren't declarations, so they can't move: " .. table.concat(lines, ", ") end
+			return table.concat(parts, ". ")
+		end
+		-- One problem for all variables that can't be shared for the same reason
+		local unshareable_by_reason, unshareable_reasons = {}, {}
+		local function note_unshareable(one, position)
+			local reason = why_it_cannot_be_shared(one)
+			if not unshareable_by_reason[reason] then
+				unshareable_by_reason[reason], unshareable_reasons[#unshareable_reasons + 1] = { variable_names = {}, position = position }, reason
+			end
+			table.insert(unshareable_by_reason[reason].variable_names, "'" .. one.name .. "'")
+		end
+		for _, dependency in ipairs(dependencies) do
+			if not is_fixed(dependency, false) then note_unshareable(dependency, dependency.first_use.from) end
+		end
+		for _, returned_local in ipairs(returned_locals) do
+			if not is_fixed(returned_local, true) then note_unshareable(returned_local, returned_local.first_use) end
+		end
+		for _, reason in ipairs(unshareable_reasons) do
+			local unshareable = unshareable_by_reason[reason]
+			add_problem(unshareable.position, "two modules can't share a variable that is assigned after the constructor is called, as both what moves and what stays use " .. table.concat(unshareable.variable_names, ", ") .. ": " .. reason)
+		end
+
+		-- The members: what the code that stays uses of what moves
+		local declaration_by_member, is_returned_name = {}, {}
+		for _, returned_local in ipairs(returned_locals) do
+			local member_name = member_names[returned_local.name]
+			is_returned_name[returned_local.name] = true
+			if not member_name then add_problem(returned_local.first_use, "'" .. returned_local.name .. "' is used by the code that stays: give its member a name in member_names_by_declaration")
+			elseif declaration_by_member[member_name] then add_problem(returned_local.id.from, "'" .. declaration_by_member[member_name] .. "' and '" .. returned_local.name .. "' would both be the member '" .. member_name .. "'")
+			else declaration_by_member[member_name], returned_local.member_name = returned_local.name, member_name end
+		end
+		for declaration_name in require("annotated_lua.in_order")(member_names) do
+			if not is_returned_name[declaration_name] then add_problem(source_function_node.from, "'" .. tostring(declaration_name) .. "' has a member name, but the code that stays doesn't use it, or it doesn't move") end
+		end
+		if not returned_locals[1] then add_problem(source_function_node.from, "the code that stays uses nothing of what moves, so there would be an object without members") end
+		if problems[1] then return failed() end
+
 		---------------------------------------------------------------------------------------------------------------
-		-- The types of what the constructor gets and returns
+		-- The types of what the constructor gets and what the members are
 
 		local facts = repository_reader.facts(source_path)
 		if not facts then return nil, source_path .. " can't be checked" end
@@ -854,31 +944,15 @@ return function(repository_reader)
 			local result = rename_in_type(text, rename)
 			return not why and result or nil, why
 		end
-		local constructor_parameters, constructor_results = {}, {}
-		-- accessor_names_by_local[Id] = { get?, set? }: what stands for the variable, as parameters of the constructor or as its results
-		local parameter_access, result_access = {}, {}
-		local function add_value(list, accessor_names_by_local, one, is_returned)
+		local constructor_parameters = {}
+		local function type_of_or_problem(one, from)
 			local text, why = type_of_variable(one)
 			if not text then
-				add_problem(is_returned and one.id.from or one.first_use.from, ("no type can be written for '%s' (%s%s): give it one with an annotation"):format(one.name, why and why.is or "unknown", why and why.detail and ": " .. tostring(why.detail) or ""))
-				text = "?"
+				add_problem(from, ("no type can be written for '%s' (%s%s): give it one with an annotation"):format(one.name, why and why.is or "unknown", why and why.detail and ": " .. tostring(why.detail) or ""))
+				return "?"
 			end
 			use_names_of_type(text, one.id.from)
-			if is_fixed(one, is_returned) then
-				list[#list + 1] = { name = one.name, type = text, argument = one.name }
-				return
-			end
-			accessor_names_by_local[one.id] = {}
-			if one.is_read then
-				local name = unused_name({ "get_" .. one.name, "read_" .. one.name }, one.id.from)
-				accessor_names_by_local[one.id].get = name
-				list[#list + 1] = { name = name, type = "Function({}, { " .. text .. " })", argument = "function() return " .. one.name .. " end" }
-			end
-			if one.is_written then
-				local name = unused_name({ "set_" .. one.name, "write_" .. one.name }, one.id.from)
-				accessor_names_by_local[one.id].set = name
-				list[#list + 1] = { name = name, type = "Function({ " .. text .. " }, {})", argument = setter_function_source(one.name) }
-			end
+			return text
 		end
 		do
 			local used_names = {}
@@ -893,7 +967,7 @@ return function(repository_reader)
 						end
 					end)
 				end
-				add_value(constructor_parameters, parameter_access, dependency, false)
+				constructor_parameters[#constructor_parameters + 1] = { name = dependency.name, type = type_of_or_problem(dependency, dependency.first_use.from), argument = dependency.name }
 			end
 		end
 		table.sort(used_module_functions, function(a, b) return a.text < b.text end)
@@ -915,42 +989,85 @@ return function(repository_reader)
 			constructor_parameters[#constructor_parameters + 1] = { name = name, type = text, argument = used_module_function.text }
 			for _, use in ipairs(used_module_function.uses) do add_edit(edits_by_moved_block[use.block], use.node.from, use.node.to, name) end
 		end
-		for _, returned_local in ipairs(returned_locals) do add_value(constructor_results, result_access, returned_local, true) end
+		-- members: { name, declaration_name, comment, parameter_names?, annotations? (of a function), type? (of another value) }[]
+		local members = {}
+		for _, returned_local in ipairs(returned_locals) do
+			local member = { name = returned_local.member_name, declaration_name = returned_local.name }
+			members[#members + 1] = member
+			local func = function_of_local(returned_local.id)
+			if func then
+				local annotations, typed_parameters, has_results = {}, {}, false
+				local function text(node) return (source_text:sub(node.from, node.to):gsub("%s*\n%s*%-%-:%s*", " ")) end
+				local is_parameter_of_member = {}
+				for _, id in ipairs(func.params) do is_parameter_of_member[id] = true end
+				for _, statement in ipairs(func.body) do
+					for _, annotation_statement in ipairs(statement.type == "Annotation" and statement.statements or {}) do
+						local call = annotation_statement.type == "CallStatement" and annotation_statement.call
+						local callee = call and call.callee and call.callee.name
+						if callee == "returns" then
+							local results = {}
+							for index, node in ipairs(call.args) do results[index] = text(node) use_names_of_type(results[index], node.from) end
+							annotations[#annotations + 1], has_results = "returns(" .. table.concat(results, ", ") .. ")", true
+						elseif callee == "is" and call.args[2] and call.args[1].type == "Name" and is_parameter_of_member[declarations_by_name[call.args[1]]] then
+							local parameter_type = text(call.args[2])
+							use_names_of_type(parameter_type, call.args[2].from)
+							annotations[#annotations + 1] = "is(" .. call.args[1].name .. ", " .. parameter_type .. ")"
+							typed_parameters[declarations_by_name[call.args[1]]] = true
+						end
+					end
+				end
+				local parameter_names, is_typed = {}, has_results and not func.vararg
+				for index, id in ipairs(func.params) do parameter_names[index], is_typed = id.name, is_typed and typed_parameters[id] == true end
+				if not is_typed then add_problem(returned_local.id.from, "'" .. returned_local.name .. "' needs types for all its parameters and results before it can be a member: annotate it") end
+				member.parameter_names, member.annotations = parameter_names, annotations
+			else
+				member.type = type_of_or_problem(returned_local, returned_local.id.from)
+				if member.type:find("^Function%(") then add_problem(returned_local.id.from, "'" .. returned_local.name .. "' is a function that isn't declared as one, so its member has no parameter names: declare it with `function`") end
+			end
+			-- The comment above the declaration is the member's contract.
+			for _, statement_block in ipairs(moved_statement_blocks) do
+				if statement_block.subjects[returned_local.id] and not member.comment then
+					local comment = source_text:sub(statement_block.from, statement_block.statement.from - 1):gsub("[ \t]*$", "")
+					if comment:find("^%s*%-%-") then
+						member.comment = comment:gsub("\n[ \t]+", "\n"):gsub("^[ \t]+", "")
+						statement_block.contract_to = statement_block.statement.from
+					end
+				end
+			end
+		end
 		if problems[1] then return failed() end
 
 		---------------------------------------------------------------------------------------------------------------
 		-- The edits
 
-		-- A read becomes a call of `get`, an assignment a call of `set`.
-		local function rewrite_uses(accessor_names_by_local, in_moved_code)
-			for id, one in pairs(accessor_names_by_local) do
-				for _, use in ipairs(references_by_local[id]) do
-					local is_moved_use = use.block ~= nil and use.block.is_moved == true
-					if is_moved_use == in_moved_code then
-						local list = in_moved_code and edits_by_moved_block[use.block] or edits_of_source
-						if use.is_write then
-							local value = use.statement.values[1]
-							add_edit(list, use.statement.from, value.from - 1, one.set .. "(")
-							add_edit(list, value.to + 1, value.to, ")")
-						else
-							add_edit(list, use.node.from, use.node.to, one.get .. "()")
-						end
-						if not in_moved_code then changed_places[#changed_places + 1] = { move = 1, line = line_of(source_text, use.node.from), text = source_text:match("[^\n]*", line_start(source_text, use.node.from)) } end
-					end
+		local implementation_module_name = requested_move.destination_module:match("[^.]*$")
+		local interface_module_name = requested_move.interface_module:match("[^.]*$")
+		local object_base_name = snake_case(requested_move.interface_name)
+		local object_name = unused_name({ object_base_name, object_base_name .. "_object" }, source_function_node.from)
+		local constructor_name = unused_name({ "create_" .. object_base_name }, source_function_node.from)
+		local function module_local_for(module_name) return module_name == object_name and module_name .. "_module" or module_name end
+		local implementation_local, interface_local = module_local_for(implementation_module_name), module_local_for(interface_module_name)
+		if implementation_local == interface_local then add_problem(source_function_node.from, "the interface and its implementation need module names that differ") end
+		for _, constructor_parameter in ipairs(constructor_parameters) do
+			local name = constructor_parameter.name
+			if name == implementation_local or name == interface_local then add_problem(source_function_node.from, "the moved code uses '" .. name .. "', which is also the name of a new module") end
+		end
+
+		for _, returned_local in ipairs(returned_locals) do
+			for _, use in ipairs(references_by_local[returned_local.id]) do
+				if not (use.block and use.block.is_moved) then
+					add_edit(edits_of_source, use.node.from, use.node.to, object_name .. "." .. returned_local.member_name)
+					changed_places[#changed_places + 1] = { move = 1, line = line_of(source_text, use.node.from), text = source_text:match("[^\n]*", line_start(source_text, use.node.from)) }
 				end
 			end
 		end
-		rewrite_uses(parameter_access, true)
-		rewrite_uses(result_access, false)
-
-		local module_name = requested_move.destination_module:match("[^.]*$")
-		local module_local = unused_name({ module_name, module_name .. "_module" }, source_function_node.from)
 
 		local body = {}
 		for number, statement_block in ipairs(moved_statement_blocks) do
 			-- A blank line after it stays between it and the next one.
 			local is_blank_after = number < #moved_statement_blocks and source_text:find("^[ \t]*\n", statement_block.to + 1)
-			body[#body + 1] = rewrite.apply(source_text, edits_by_moved_block[statement_block], statement_block.from, statement_block.to) .. (is_blank_after and "\n" or "")
+			local body_from = statement_block.contract_to and line_start(source_text, statement_block.contract_to) or statement_block.from
+			body[#body + 1] = rewrite.apply(source_text, edits_by_moved_block[statement_block], body_from, statement_block.to) .. (is_blank_after and "\n" or "")
 			changed_places[#changed_places + 1] = { move = 1, line = line_of(source_text, statement_block.statement.from), text = source_text:sub(statement_block.statement.from, statement_block.statement.to):match("[^\n]*") }
 			local to = statement_block.to
 			local blank = source_text:match("^[ \t]*\n()", to + 1)
@@ -958,48 +1075,118 @@ return function(repository_reader)
 			add_edit(edits_of_source, statement_block.from, to, "")
 		end
 
-		local head = {}
-		for name, one in pairs(new_module_requires) do head[#head + 1] = ("%slocal %s = require(\"%s\")"):format(one.is_annotation and "--: " or "", name, one.module) end
-		table.sort(head, function(a, b) return (a:gsub("^%-%-: ", "")) < (b:gsub("^%-%-: ", "")) end)
-		local aliases = {}
-		for statement in pairs(new_module_type_aliases) do aliases[#aliases + 1] = "--: " .. source_text:sub(statement.from, statement.to):gsub("^%-%-:%s*", "") end
-		table.sort(aliases)
-		for statement in pairs(global_aliases_to_copy) do head[#head + 1] = source_text:sub(statement.from, statement.to) end
-
-		local function list_of(list, field)
+		local function require_lines(requires)
+			local lines = {}
+			for name, one in pairs(requires) do lines[#lines + 1] = ("%slocal %s = require(\"%s\")"):format(one.is_annotation and "--: " or "", name, one.module) end
+			table.sort(lines, function(a, b) return (a:gsub("^%-%-: ", "")) < (b:gsub("^%-%-: ", "")) end)
+			return lines
+		end
+		local function alias_lines(statements)
+			local lines = {}
+			for statement in pairs(statements) do lines[#lines + 1] = "--: " .. source_text:sub(statement.from, statement.to):gsub("^%-%-:%s*", "") end
+			table.sort(lines)
+			return lines
+		end
+		local function join_field_values(list, field)
 			local parts = {}
 			for index, one in ipairs(list) do parts[index] = one[field] end
 			return table.concat(parts, ", ")
 		end
-		local lines = {}
-		for _, group in ipairs({ head, aliases }) do
-			if group[1] then lines[#lines + 1] = table.concat(group, "\n") .. "\n\n" end
-		end
-		lines[#lines + 1] = "local " .. module_local .. " = {}\n\nfunction " .. module_local .. ".create_" .. module_name .. "(" .. list_of(constructor_parameters, "name") .. ")\n"
-		for _, constructor_parameter in ipairs(constructor_parameters) do lines[#lines + 1] = "\t--: is(" .. constructor_parameter.name .. ", " .. constructor_parameter.type .. ")\n" end
-		lines[#lines + 1] = "\t--: returns(" .. list_of(constructor_results, "type") .. ")\n"
-		lines[#lines + 1] = table.concat(body, "")
-		local returns = {}
-		for _, returned_local in ipairs(returned_locals) do
-			local accessor_names_by_local = result_access[returned_local.id]
-			if not accessor_names_by_local then returns[#returns + 1] = returned_local.name
-			else
-				if accessor_names_by_local.get then returns[#returns + 1] = "function() return " .. returned_local.name .. " end" end
-				if accessor_names_by_local.set then returns[#returns + 1] = setter_function_source(returned_local.name) end
+		local function add_file_head_lines(lines, groups)
+			for _, group in ipairs(groups) do
+				if group[1] then lines[#lines + 1] = table.concat(group, "\n") .. "\n\n" end
 			end
 		end
-		if returns[1] then lines[#lines + 1] = "\treturn " .. table.concat(returns, ", ") .. "\n" end
-		lines[#lines + 1] = "end\n\nreturn " .. module_local .. "\n"
+
+		-- The interface. Its types can only name what annotations of the source name.
+		local interface_requires, interface_aliases = {}, {}
+		local function add_interface_names(type_text)
+			rename_in_type(type_text, function(name)
+				if new_module_requires[name] then interface_requires[name] = { module = new_module_requires[name].module, is_annotation = true }
+				else
+					local named = type_names_in_source[name]
+					if named and named.kind == "require" then interface_requires[name] = { module = named.module, is_annotation = true }
+					elseif named and named.kind == "alias" and not interface_aliases[named.statement] then
+						interface_aliases[named.statement] = true
+						local first = first_name(named.statement.values[1])
+						if first then add_interface_names(first.name) end
+					end
+				end
+			end)
+		end
+		local interface_name = requested_move.interface_name
+		local dependency_type_name = interface_name .. "ConstructorDependency"
+		local parameter_types = {}
+		for index, constructor_parameter in ipairs(constructor_parameters) do
+			parameter_types[index] = constructor_parameter.type
+			add_interface_names(constructor_parameter.type)
+		end
+		local parameter_list = parameter_types[1] and "{ " .. table.concat(parameter_types, ", ") .. " }" or "{}"
+
+		-- The constructor's type as other files write it: the parts of form/carry.lua, in which a module is named apart, as each file has its own name for it
+		local modules_of_constructor_type = { [interface_local] = requested_move.interface_module }
+		local function mark_module_name(module_name) return "\1" .. module_name .. "\1" end
+		local function qualify_by_module(name, member)
+			local required = new_module_requires[name] or type_names_in_source[name]
+			if not required then return nil end
+			local suffix = member and "." .. member or ""
+			if required.kind == "alias" then
+				local value = required.statement.values[1]
+				local of = value.type == "Index" and value.object.type == "Name" and type_names_in_source[value.object.name]
+				if not of or of.kind ~= "require" then return nil end
+				modules_of_constructor_type[value.object.name] = of.module
+				return mark_module_name(value.object.name) .. "." .. value.key.value .. suffix
+			end
+			modules_of_constructor_type[name] = required.module
+			return mark_module_name(name) .. suffix
+		end
+		local marked_type = "Function(" .. rename_in_type(parameter_list, qualify_by_module) .. ", { " .. mark_module_name(interface_local) .. "." .. interface_name .. " })"
+		local constructor_type_parts = {}
+		for plain, module_name in (marked_type .. "\1\1"):gmatch("([^\1]*)\1([^\1]*)\1") do
+			if plain ~= "" then constructor_type_parts[#constructor_type_parts + 1] = plain end
+			if module_name ~= "" then constructor_type_parts[#constructor_type_parts + 1] = { module = module_name } end
+		end
+
+		local declarations = { "local " .. interface_name .. " = {} --: is_interface(" .. interface_name .. ")\n" }
+		for _, member in ipairs(members) do
+			local full_name = interface_name .. "." .. member.name
+			declarations[#declarations + 1] = member.comment or ""
+			if member.type then
+				add_interface_names(member.type)
+				declarations[#declarations + 1] = full_name .. " = {} --: is_interface_field(" .. full_name .. ", " .. member.type .. ")\n"
+			else
+				declarations[#declarations + 1] = "function " .. full_name .. "(" .. table.concat(member.parameter_names, ", ") .. ")\n"
+				for _, annotation in ipairs(member.annotations) do
+					add_interface_names(annotation:match("^returns%((.*)%)$") or annotation:match("^is%([%w_]+, (.*)%)$"))
+					declarations[#declarations + 1] = "\t--: " .. annotation .. "\n"
+				end
+				declarations[#declarations + 1] = "end\n"
+			end
+		end
+		local interface_lines = {}
+		add_file_head_lines(interface_lines, { require_lines(interface_requires), alias_lines(interface_aliases) })
+		interface_lines[#interface_lines + 1] = "local " .. interface_module_name .. " = {}\n\n" .. table.concat(declarations)
+			.. "\n--: " .. dependency_type_name .. " = { " .. constructor_name .. " = Function(" .. parameter_list .. ", { " .. interface_name .. " }) }"
+			.. "\n--: is_data_type(" .. dependency_type_name .. ")\n\n"
+			.. interface_module_name .. "." .. interface_name .. " = " .. interface_name .. "\n\nreturn " .. interface_module_name .. "\n"
+		local interface_source = table.concat(interface_lines)
+
+		-- The implementation
+		new_module_requires[interface_local] = { module = requested_move.interface_module, is_annotation = true }
+		local head = require_lines(new_module_requires)
+		for statement in pairs(global_aliases_to_copy) do head[#head + 1] = source_text:sub(statement.from, statement.to) end
+		local lines = {}
+		add_file_head_lines(lines, { head, alias_lines(new_module_type_aliases) })
+		lines[#lines + 1] = "local " .. implementation_module_name .. " = {}\n\nfunction " .. implementation_module_name .. "." .. constructor_name .. "(" .. join_field_values(constructor_parameters, "name") .. ")\n"
+		for _, constructor_parameter in ipairs(constructor_parameters) do lines[#lines + 1] = "\t--: is(" .. constructor_parameter.name .. ", " .. constructor_parameter.type .. ")\n" end
+		lines[#lines + 1] = "\t--: returns(" .. interface_local .. "." .. interface_name .. ")\n"
+		lines[#lines + 1] = table.concat(body, "")
+		local items = {}
+		for index, member in ipairs(members) do items[index] = member.name .. " = " .. member.declaration_name end
+		lines[#lines + 1] = "\treturn { " .. table.concat(items, ", ") .. " }\nend\n\nreturn " .. implementation_module_name .. "\n"
 		local destination_source = table.concat(lines)
 
-		-- The call
-		local indentation = source_text:match("^[ \t]*", moved_statement_blocks[1].from)
-		local call = module_local .. ".create_" .. module_name .. "(" .. list_of(constructor_parameters, "argument") .. ")"
-		if constructor_results[1] then call = "local " .. list_of(constructor_results, "name") .. " = " .. call end
-		local at = constructor_call_position or line_start(source_text, source_function_node.to)
-		add_edit(edits_of_source, at, at - 1, indentation .. call .. "\n")
-
-		-- The `require` of the new module, after the others
+		-- The `require`s of the source that are added for the call go after the others.
 		local last, first
 		for _, statement in ipairs(source_chunk.body) do
 			local one = statement.type == "Annotation" and statement.statements[1] or statement
@@ -1009,8 +1196,7 @@ return function(repository_reader)
 				if last then break end
 			end
 		end
-		local require_at = last and line_end(source_text, last.to) + 1 or line_start(source_text, (first or whole_statement).from)
-		add_edit(edits_of_source, require_at, require_at - 1, ("local %s = require(\"%s\")\n"):format(module_local, requested_move.destination_module))
+		local require_position = last and line_end(source_text, last.to) + 1 or line_start(source_text, (first or whole_statement).from)
 
 		-- A `require` that only the moved code used goes.
 		for id, own_require in pairs(requires_to_copy) do
@@ -1043,18 +1229,27 @@ return function(repository_reader)
 				covered_up_to = math.max(covered_up_to, edit.to)
 			end
 		end
-		local new_source, pieces = rewrite.apply(source_text, applied_edits)
 		-- LuaJIT limits a function to 60 upvalues and 200 locals.
-		for _, one in ipairs({ { source_path, new_source }, { destination_path, destination_source } }) do
+		for _, one in ipairs({ { destination_path, destination_source }, { interface_path, interface_source } }) do
 			local code, why = repository_reader.compile(one[2])
 			if not code then add_problem(source_function_node.from, "LuaJIT can't compile the new " .. one[1] .. ": " .. tostring(why)) end
 		end
 		if problems[1] then return failed() end
 
+		local call_position = constructor_call_position or line_start(source_text, source_function_node.to)
 		return {
-			results = { [source_path] = { source = new_source, pieces = pieces, places = changed_places, uses = possible_other_uses } },
-			created = { [destination_path] = destination_source },
-			renamed = {}, problems = {},
+			results = { [source_path] = { places = changed_places, uses = possible_other_uses } },
+			created = { [destination_path] = destination_source, [interface_path] = interface_source },
+			renamed = {}, problems = {}, source_file_edits = applied_edits,
+			constructor = {
+				source_file_path = source_path, constructor_name = constructor_name, constructor_call_position = call_position,
+				call_text_before_constructor = source_text:match("^[ \t]*", moved_statement_blocks[1].from) .. "local " .. object_name .. " = ",
+				call_text_after_constructor = "(" .. join_field_values(constructor_parameters, "argument") .. ")\n",
+				added_require_position = require_position,
+				implementation_module = requested_move.destination_module, implementation_local_name = implementation_local,
+				interface_local_name = interface_local, constructor_type_parts = constructor_type_parts, modules_of_constructor_type = modules_of_constructor_type,
+				constructor_dependency_type_name = dependency_type_name,
+			},
 		}
 	end
 end

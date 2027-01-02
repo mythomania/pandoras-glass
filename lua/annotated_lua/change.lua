@@ -484,6 +484,26 @@ local function is_chosen(path)
 	return not folders[1]
 end
 local concerned, results, carried = {}, {}, nil
+-- For carry.lua. The types of a file only come from those that it requires. One without types can get anything.
+local knowing = {}
+local function files_knowing(path)
+	if not knowing[path] then
+		local has, list = dependents_of(path), {}
+		for _, other in ipairs(files) do
+			if has[other] or not world.is_typed(other) then list[#list + 1] = other end
+		end
+		knowing[path] = list
+	end
+	return knowing[path]
+end
+-- A file that was read for another one has to be checked again for its facts, so those that others require come first.
+local function in_checking_order(paths)
+	table.sort(paths, function(one, other)
+		if depth_of(one) ~= depth_of(other) then return depth_of(one) < depth_of(other) end
+		return one < other
+	end)
+	return paths
+end
 -- What moving does besides changing texts. new_path_of[path]: where a file goes. created[path]: a new module
 local new_path_of, created, moved_declarations = {}, {}, {}
 if not (change.moved_files_and_folders or change.moved_declarations) then
@@ -579,26 +599,6 @@ do
 			if not has_result[path] then has_result[path], concerned[#concerned + 1] = true, path end
 			return results[path].refused
 		end
-		-- The types of a file only come from those that it requires. One without types can get anything.
-		local knowing = {}
-		local function files_knowing(path)
-			if not knowing[path] then
-				local has, list = dependents_of(path), {}
-				for _, other in ipairs(files) do
-					if has[other] or not world.is_typed(other) then list[#list + 1] = other end
-				end
-				knowing[path] = list
-			end
-			return knowing[path]
-		end
-		-- A file that was read for another one has to be checked again for its facts, so those that others require come first.
-		local function in_checking_order(paths)
-			table.sort(paths, function(one, other)
-				if depth_of(one) ~= depth_of(other) then return depth_of(one) < depth_of(other) end
-				return one < other
-			end)
-			return paths
-		end
 		carried = changes.carry(change.handed, seeds, { files_knowing = files_knowing, in_checking_order = in_checking_order, look = look, requires_of = requires_of, files = files, other_files = other_texts, places = places_of, write = write })
 		table.sort(concerned)
 	end
@@ -623,6 +623,89 @@ local function result_of(path)
 	end
 	return results[path]
 end
+-- The source of a move out of a function gets the constructor from the composition root: each function on the way is handed it by those that call it (form/carry.lua). Writes the
+-- new sources of all these files into planned.results. What can't be handed on is in `carried`, and nothing is saved then.
+local function hand_constructor_down(planned)
+	local constructor = planned.constructor
+	local source_file_path, call_position = constructor.source_file_path, constructor.constructor_call_position
+	local composition_root_condition = nil
+	for _, convention in ipairs(repository.conventions) do composition_root_condition = composition_root_condition or convention.composition_root_condition end
+	local constructor_to_carry, why = changes.constructor_to_hand_down(constructor, composition_root_condition)
+	if not constructor_to_carry then return why end
+	local modules_by_local_name = { [constructor.implementation_local_name] = constructor.implementation_module }
+	for local_name, module in pairs(constructor.modules_of_constructor_type) do modules_by_local_name[local_name] = module end
+	local handing_change = { modules = modules_by_local_name, steps = {}, created_module_names = { [constructor.implementation_local_name] = true, [constructor.interface_local_name] = true } }
+	-- Only the implementation is used while the program runs.
+	handing_change.annotation_module_names = {}
+	for local_name in pairs(constructor.modules_of_constructor_type) do handing_change.annotation_module_names[local_name] = true end
+	local need_key = source_file_path .. ":constructor"
+	local constructor_parts, handed_sources_by_path = nil, {}
+	local function constructor_places_in_file(path)
+		if path ~= source_file_path then return {} end
+		return { { key = need_key, from = call_position, to = call_position, names = {}, keeps = function() return true end, is_in_hole = function() return false end } }
+	end
+	local function write_handed_file(path, edits, text_of)
+		if path == source_file_path then constructor_parts = text_of(need_key, constructor.constructor_name, call_position) end
+		if not edits[1] then handed_sources_by_path[path] = nil return {} end
+		if repository.named_by_others[path] then
+			local refused = {}
+			for _, edit in ipairs(edits) do refused[#refused + 1] = { key = edit.key, reason = "the file " .. repository.named_by_others[path] } end
+			return refused
+		end
+		local places = {}
+		for index, edit in ipairs(edits) do places[index] = edit end
+		local new_source, pieces, refused = unpack(look(path, function(file) return { changes.write(handing_change, file, places, { edits = edits, text_of = text_of }) } end), 1, 4)
+		handed_sources_by_path[path] = { source = new_source, pieces = pieces }
+		return refused
+	end
+	carried = changes.carry(constructor_to_carry, { { key = need_key, path = source_file_path, from = call_position, to = call_position, needs = { { name = constructor.constructor_name, at = call_position } }, gone = {} } },
+		{ files_knowing = files_knowing, in_checking_order = in_checking_order, look = look, requires_of = requires_of, files = files, other_files = other_texts, places = constructor_places_in_file, write = write_handed_file })
+
+	for path, one in pairs(handed_sources_by_path) do
+		planned.results[path] = planned.results[path] or { places = {}, uses = {} }
+		local result = planned.results[path]
+		result.source, result.pieces = one.source, one.pieces
+		if path ~= source_file_path then result.places[#result.places + 1] = { move = 1, line = "1", text = "hands on " .. constructor.constructor_name } end
+	end
+	if not constructor_parts then return nil end
+
+	-- The call, and the other edits of the source, on top of what was handed down to it
+	local original = world.read(source_file_path)
+	local handed_result = handed_sources_by_path[source_file_path] or { source = original, pieces = { { old_from = 1, old_to = #original, new_from = 1 } } }
+	local new_position = changes.new_mover(handed_result.pieces)
+	local constructor_expression_parts, added_requires = {}, {}
+	for index, part in ipairs(constructor_parts) do
+		if type(part) == "table" then
+			added_requires[part.module] = true
+			constructor_expression_parts[index] = part.module
+		else
+			constructor_expression_parts[index] = part
+		end
+	end
+	local edits = { { from = call_position, to = call_position - 1, parts = { constructor.call_text_before_constructor .. table.concat(constructor_expression_parts) .. constructor.call_text_after_constructor } } }
+	for name in pairs(added_requires) do
+		edits[#edits + 1] = { from = constructor.added_require_position, to = constructor.added_require_position - 1, parts = { ("local %s = require(\"%s\")\n"):format(name, modules_by_local_name[name]) } }
+	end
+	for _, edit in ipairs(planned.source_file_edits) do edits[#edits + 1] = edit end
+	for index, edit in ipairs(edits) do
+		local from = new_position(edit.from)
+		local to = edit.to < edit.from and from and from - 1 or new_position(edit.to)
+		if not from or not to then return "what is handed down to " .. source_file_path .. " changes text that also moves" end
+		edits[index] = { from = from, to = to, parts = edit.parts, place = "move", order = index }
+	end
+	table.sort(edits, function(one, other)
+		if one.from ~= other.from then return one.from < other.from end
+		if one.to ~= other.to then return one.to < other.to end
+		return one.order < other.order
+	end)
+	local new_source, pieces = rewrite.apply(handed_result.source, edits)
+	local code, compile_failure = outside.compile(new_source)
+	local result = planned.results[source_file_path]
+	result.source, result.pieces = new_source, changes.join_rewrite_pieces(handed_result.pieces, pieces)
+	if not code then result.reasons_to_stay = { "LuaJIT can't compile the new " .. source_file_path .. ": " .. tostring(compile_failure) } end
+	return nil
+end
+
 if change.moved_files_and_folders then
 	local moves = new_file_moves(repository, outside.names, all_paths)
 	local lines = {}
@@ -711,9 +794,16 @@ else
 	for _, move in ipairs(change.moved_declarations) do
 		add_move(move.source_module .. (move.source_function and " " .. move.source_function or "") .. ": " .. table.concat(move.declaration_names, ", "), move.destination_module)
 	end
+	local handed_down_failure = nil
+	if planned.constructor and not planned.problems[1] then handed_down_failure = hand_constructor_down(planned) end
+	if handed_down_failure then
+		outside.print_error(handed_down_failure)
+		return false
+	end
 	for path, one in require("annotated_lua.in_order")(planned.results) do
 		local result = result_of(path)
-		result.source, result.pieces = one.source, one.pieces
+		if one.source then result.source, result.pieces = one.source, one.pieces end
+		for _, reason in ipairs(one.reasons_to_stay or {}) do table.insert(result.open, { reason = reason, line = "1", text = path, from = 0, to = 0 }) end
 		for _, place in ipairs(one.places) do result.places[#result.places + 1] = { step = place.move, line = place.line, text = one_line(place.text, 100), shape = path } end
 		for _, use in ipairs(one.uses) do result.uses[#result.uses + 1] = { title = use.reason, line = use.line, text = one_line(use.text, 80), from = 0, to = 0 } end
 	end

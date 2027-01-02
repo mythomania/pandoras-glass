@@ -69,26 +69,32 @@ return { moved_declarations = {
 
 ### Out of a function
 
-With `source_function`, declarations of a function's own locals move to a new module, which splits a file that is one large function:
+With `source_function`, declarations of a function's own locals move out of it, which splits a file that is one large function:
 
 ```lua
-return { moved_declarations = {
-	{ source_module = "app.window", source_function = "M.open", declaration_names = { "say", "show_copied" }, destination_module = "app.window_messages" },
-} }
+return { moved_declarations = { {
+	source_module = "app.window", source_function = "M.open", declaration_names = { "say", "show_copied" },
+	destination_module = "app.window_messages", interface_module = "app.window_message_display", interface_name = "WindowMessageDisplay",
+	member_names_by_declaration = { say = "show_window_message", show_copied = "show_copied_address" },
+} } }
 ```
 
-The new module has one constructor, `create_<module name>`, which the source calls where the declarations were:
+Two modules are created. `interface_module` declares the interface, with a member for each moved declaration that the code that stays uses, and the type of its constructor. `destination_module` implements it: `create_window_message_display(...)` gets what the moved code used from around it as arguments, and returns an object with the interface. The source calls it where the declarations were, and reads the members from the object:
 
 ```lua
-local say, show_copied = window_messages.create_window_messages(kept, function(value) said = value end)
+local window_message_display = create_window_message_display(kept)
+window_message_display.show_window_message("Saved")
 ```
+
+The source doesn't load the implementation. The constructor is handed down to it from the composition root (`lua/pdog/startup/`), as in "Handing something down": every function on the way gets it from those that call it, and where that chain can't go on, nothing is saved.
 
 - `source_function` is a function at the top level of its module. A declaration is a `local` of the function itself, with `function name`, `name = function` and `function name.field` for one that is declared without a value or is a table. Other assignments stay where they are.
-- What the moved code used of the function, and of the module's own locals, is a parameter of the constructor. A variable that is still assigned after the call, or that the moved code assigns, is handed as `get_name` and `set_name`. What the code that stays uses of what moved is what the constructor returns, in the same way. Arguments and results are positional, as the fields of a record would each need a name that no other type has.
-- The new module requires the helper modules that its code uses. A module that the source loads though it implements an interface (`data/conventions/loaded_implementations.txt`) is passed on instead: as the interface that its table is declared as, or, if there is none, each function that the moved code uses of it.
-- The types of the parameters and results are those that annotations state, or what the checker infers. A type that only the source module declares has to move to a module of its own first, as the new module can't require the source.
-- The program has to do the same as before, so nothing is moved if the constructor would have to be called after the first use of what moved, or if a declaration that runs code would run before or after other code than it did. It also isn't moved where a type can't be written, where one statement assigns several variables of which some stay, or where the moved code uses `...` or `self` of the function. All of this is listed.
-- Narrowing doesn't reach through `get_name()`, so a test for `nil` of such a variable can become a new error: keep the value in a local first.
+- `member_names_by_declaration` names the members, as many local names are too vague to be read outside their function. A declaration without a name, and two with the same one, are listed.
+- A function that becomes a member needs annotations for all its parameters and results. Its contract is the comment above it, which moves to the interface.
+- Two modules that share a variable which changes are still one piece. So a variable that is assigned after the constructor is called moves together with everything that uses it, or nothing moves, and what else would have to move is listed.
+- The new modules require the helper modules that their code uses. A module that the source loads though it implements an interface (`data/conventions/loaded_implementations.txt`) is passed on instead: as the interface that its table is declared as, or, if there is none, each function that the moved code uses of it.
+- The types of the parameters and members are those that annotations state, or what the checker infers. A type that only the source module declares has to move to a module of its own first, as the new modules can't require the source.
+- The program has to do the same as before, so nothing is moved if the constructor would have to be called after the first use of what moved, or if a declaration that runs code would run before or after other code than it did. It also isn't moved where a type can't be written, or where the moved code uses `...` or `self` of the function. All of this is listed.
 - One change has one move out of a function, and no other moved declarations.
 
 A change has either `steps`, moved files or moved declarations, as all of it refers to the code as it is before. `--in` only limits `steps`.
