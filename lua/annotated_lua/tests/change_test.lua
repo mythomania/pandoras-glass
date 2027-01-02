@@ -31,9 +31,11 @@ require("annotated_lua.file_moves")
 require("annotated_lua.source_file")
 require("annotated_lua.syntax")
 require("pdog.conventions")
+require("annotated_lua.vocabulary_check")
+require("pdog.vocabulary")
 local cache = outside.cache()
 
-local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "", ["data/conventions/undeclared_interfaces.txt"] = "", ["data/conventions/loaded_implementations.txt"] = "" }
+local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "", ["data/conventions/undeclared_interfaces.txt"] = "", ["data/conventions/loaded_implementations.txt"] = "", ["data/conventions/paths_following_vocabulary.txt"] = "" }
 
 -- Runs change.lua on these sources. how: { arguments, fails_at?, stops_at? }: the file that can't be written, or at which the program is stopped. Gives the sources afterwards, what was printed and whether it succeeded.
 local function run(sources, change, how)
