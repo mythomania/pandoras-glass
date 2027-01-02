@@ -25,4 +25,26 @@ function M.create_single_element_view(element, scrolling_layout, scroll_bar_stat
 	return { discriminator = "view", key = "all", single_element = element, item_source = SINGLE_ITEM_SOURCE, create_item_element = create_empty_drawing, scrolling_layout = scrolling_layout, scroll_bar_state = scroll_bar_state, should_fit_content = should_fit_content, anchored_style_sheet = anchored_style_sheet }
 end
 
+-- The element as it is while it's at most this high, and otherwise scrolled in this height.
+local function create_height_limited_layout_manager(max_height_px)
+	--: is(max_height_px, Number)
+	--: returns(elements.LayoutManager)
+	local layout_manager = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, available_space)
+		local view = children.get_child(1)
+		local width_px, height_px = view:measure(available_space.width, max_height_px)
+		view:set_position(0, 0)
+		return width_px, height_px
+	end } --: is(layout_manager, elements.LayoutManager)
+	return layout_manager
+end
+
+function M.create_height_limited_scrolling_element(element, max_height_px, scrolling_layout, scroll_bar_state)
+	--: is(element, elements.Element)
+	--: is(max_height_px, Number)
+	--: is(scrolling_layout, elements.ScrollingLayout)
+	--: is(scroll_bar_state, scroll_bars.ScrollBarState)
+	--: returns(elements.Element)
+	return { discriminator = "group", layout_manager = create_height_limited_layout_manager(max_height_px), children = { M.create_single_element_view(element, scrolling_layout, scroll_bar_state, true) } }
+end
+
 return M

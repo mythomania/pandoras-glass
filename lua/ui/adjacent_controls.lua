@@ -350,10 +350,23 @@ function AdjacentControls:handle_event(event)
 	return false
 end
 
+-- A popup that is closed under the pointer doesn't report that the pointer left it. One that is opened there reports that it entered.
+local function report_pointer_left_closed_popup(self, key)
+	--: is(self, AdjacentControls)
+	--: is(key, String)
+	--: returns()
+	if self.hovered_control_key ~= key then return end
+	self.hovered_control_key, self.pointer_changed_at_ms = nil, self.options.now_ms()
+	self.options.on_pointer_event("leave", key, 0, 0)
+end
+
 -- Must be called when the size of the window has changed. update() opens them again.
 function AdjacentControls:close_all_popups()
 	--: returns()
-	for _, placed_popup in pairs(self.popups_by_key) do placed_popup.popup:close() end
+	for key, placed_popup in pairs(self.popups_by_key) do
+		placed_popup.popup:close()
+		report_pointer_left_closed_popup(self, key)
+	end
 	self.popups_by_key, self.frozen_row, self.row_boxes, self.undrawn_rows = {}, nil, {}, {}
 end
 
@@ -390,6 +403,7 @@ function AdjacentControls:update()
 			local existing_popup = self.popups_by_key[control.key]
 			if existing_popup and (existing_popup.placement ~= control.placement or existing_popup.popup.is_closed) then
 				existing_popup.popup:close()
+				report_pointer_left_closed_popup(self, control.key)
 				existing_popup = nil
 			end
 			local anchor_box, row = control.anchor_box, get_row_key(control)
@@ -400,7 +414,7 @@ function AdjacentControls:update()
 			if existing_popup and has_new_popup[row] and not anchor_box then
 				existing_popup.popup:close()
 				self.popups_by_key[control.key], existing_popup = nil, nil
-				if self.hovered_control_key == control.key then self.hovered_control_key = nil end
+				report_pointer_left_closed_popup(self, control.key)
 			end
 			local previous_popup, previous_box = last_popups[row], nil --: is(previous_box, Optional(popups.DeviceRect))
 			if previous_popup then
@@ -470,7 +484,7 @@ function AdjacentControls:update()
 					-- A popup that hasn't been drawn can't be moved (xdg_popup.reposition), so open it again at the right position.
 					existing_popup.popup:close()
 					self.popups_by_key[control.key], existing_popup = nil, nil
-					if self.hovered_control_key == control.key then self.hovered_control_key = nil end
+					report_pointer_left_closed_popup(self, control.key)
 				end
 			end
 			if not existing_popup then
@@ -507,7 +521,7 @@ function AdjacentControls:update()
 		if not is_control_shown[key] then
 			placed_popup.popup:close()
 			self.popups_by_key[key] = nil
-			if self.hovered_control_key == key then self.hovered_control_key = nil end
+			report_pointer_left_closed_popup(self, key)
 		end
 	end
 	self.row_boxes, self.undrawn_rows = row_boxes, undrawn_rows

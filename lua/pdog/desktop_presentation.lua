@@ -61,6 +61,7 @@ local windows = require("window.window")
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
 --:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
 --:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
+--:   create_height_limited_scrolling_element = Function({ elements.Element, Number, elements.ScrollingLayout, bars.ScrollBarState }, { elements.Element }),
 --: }
 --: is_data_type(Options)
 
@@ -496,7 +497,7 @@ local function open_window(o, options, over, is_added)
 	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
 	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
 	-- One table, as the function that uses both is at LuaJIT's limit of 60 upvalues.
-	local control_row_interaction = { is_pointer_over_control_rows = false, is_control_row_drag_in_progress = false }
+	local control_row_interaction = { is_pointer_over_control_rows = false, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new() }
 	local function report_control_drag_in_progress(is_in_progress)
 		--: is(is_in_progress, Boolean)
 		--: returns()
@@ -531,10 +532,10 @@ local function open_window(o, options, over, is_added)
 				noted:record_change("control rows")
 			end
 			local window_rows = shown_rows.window_control_rows
-			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions",
+			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true,
 				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end,
 				open_row_context_menu = function() open_main_row_context_menu(shown_rows) end, report_control_drag_in_progress = report_control_drag_in_progress, create_empty_row_placeholder_element = function() return text_near("Drag buttons here", { role = "status", name = "Drag buttons here" }) end })
-			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
+			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
 				find_user_interface_control = function(action_id)
 					local current = control("actions")
 					local current_rows = current and current.control_rows_of_window
@@ -554,7 +555,11 @@ local function open_window(o, options, over, is_added)
 			end
 		end
 		if #row_elements == 0 then return nothing() end
-		return { discriminator = "group", layout_manager = CONTROL_ROWS, children = row_elements }
+		local control_rows_element = { discriminator = "group", layout_manager = CONTROL_ROWS, children = row_elements } --: is(control_rows_element, elements.Element)
+		-- A popup can't be higher than the screen.
+		local _, max_popup_height_px = window.window:get_available_popup_size(true)
+		if not max_popup_height_px then return control_rows_element end
+		return o.create_height_limited_scrolling_element(control_rows_element, max_popup_height_px, arranges.scrolling_list_layout, control_row_interaction.scroll_bar_state)
 	end
 	-- What the control under the pointer does, and the path of the thing for those that are about it. It has a popup of its own, and only the pointer's rest brings it up: nothing that can be pressed moves because of it.
 	local function say_hint(key, is_said)

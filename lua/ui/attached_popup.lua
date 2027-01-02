@@ -290,6 +290,8 @@ end
 function AttachedPopup:close()
 	--: returns()
 	self.is_closed = true
+	-- The release of a button that is pressed in it won't arrive.
+	self.input:cancel_gesture()
 	self.ui:close()
 	self.popup:close()
 end

@@ -969,6 +969,11 @@ end
 function Input:cancel_gesture()
 	--: returns()
 	local pointing, gesture = self.raw_pointer_press, self.gesture
+	if not pointing and not gesture and not self.pan_gesture then return end
+	if gesture and gesture.dragging_path and not gesture.is_finished then
+		local control = get_control(find_node(self, gesture.dragging_path))
+		if control and control.on_drag_cancel then control.on_drag_cancel() end
+	end
 	if gesture and gesture.selection_frame_gesture then end_frame(self, gesture.selection_frame_gesture) end
 	if gesture and gesture.paint_gesture then end_stroke(self, gesture) end
 	self.gesture, self.raw_pointer_press, self.pan_gesture = nil, nil, nil

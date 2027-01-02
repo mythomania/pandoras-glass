@@ -43,7 +43,7 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 		open_row_context_menu = function() context_menu_count = context_menu_count + 1 end,
 		create_empty_row_placeholder_element = function() return { discriminator = "group", control = { role = "status", name = "Drag buttons here" }, layout_manager = EMPTY_ROW_PLACEHOLDER_LAYOUT, children = { { discriminator = "text", text = "Drag buttons here", style = user_preferences.get_text_style(14), color = 0xffffffff } } } end,
 		row_control_source = arranged_control_sources.create_arranged_control_source(arrangement), row_arrangement_editor = control_arrangement_editors.create_stored_control_arrangement_editor(arrangement),
-		row_accessibility_label = "Actions", redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error, is_row_order_held = function() return false end,
+		row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error, is_row_order_held = function() return false end,
 		find_user_interface_control = find_test_button_control })
 	local offered_row = offered_control_ids and row_control_areas.create_row_control_area({
 		row_control_source = { read_control_source_snapshot = function()
@@ -52,7 +52,7 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 			for _, control_id in ipairs(offered_control_ids) do if not is_arranged[control_id] then offered[#offered + 1] = control_id end end
 			return { control_source_state_id = table.concat(offered, " "), supplied_control_ids = offered }, nil
 		end, await_control_source_change = function() error("not awaited") end },
-		row_accessibility_label = "Recently used", redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
+		row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
 		is_row_order_held = function() return true end, drop_target_of_row_below = drop_target, report_control_drag_in_progress = function(is_in_progress) is_drag_in_progress = is_in_progress end, find_user_interface_control = find_test_button_control })
 	local column_layout = arranges.create_column_layout(3)
 	local window = test_windows.new({ user_preferences = user_preferences, glyphs = support.glyphs(), memory = support.memory, ui_state = persistent_state.new(nil), width = 600, height = 300, clock = { now_ms = 0 }, create_root_element = function()
@@ -65,7 +65,29 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 		local node = window:get_node("button", LABELS[action_id])
 		return node.drawn_x + node.width / 2, node.drawn_y + node.height / 2
 	end
-	return { window = window, get_center = get_center, count_context_menus = function() return context_menu_count end, is_drag_in_progress = function() return is_drag_in_progress end, list_shown = function(row_index)
+	-- The buttons line by line, as "a b | c".
+	local function list_shown_buttons_by_line()
+		local found, is_found = {}, {}
+		for y = 0, 299, 5 do
+			for x = 0, 599, 5 do
+				for _, node in ipairs(window.input:list_nodes_at(x, y)) do
+					local control = node.element.control
+					if control and control.role == "button" and not is_found[control.name] and node.drawn_x <= (row_width_px or 600) then
+						is_found[control.name] = true
+						for action_id, label in pairs(LABELS) do if label == control.name then found[#found + 1] = { action_id = action_id, left = node.drawn_x, top = node.drawn_y } end end
+					end
+				end
+			end
+		end
+		table.sort(found, function(a, b) return a.top < b.top or a.top == b.top and a.left < b.left end)
+		local parts = {}
+		for i, button in ipairs(found) do
+			if i > 1 and button.top ~= found[i - 1].top then parts[#parts + 1] = "|" end
+			parts[#parts + 1] = button.action_id
+		end
+		return table.concat(parts, " ")
+	end
+	return { window = window, get_center = get_center, list_shown_buttons_by_line = list_shown_buttons_by_line, count_context_menus = function() return context_menu_count end, is_drag_in_progress = function() return is_drag_in_progress end, list_shown = function(row_index)
 		-- Goes by what is at each place, as a button that is dragged to the other row is in both.
 		local shown, is_listed = {}, {}
 		local y = offered_row and row_index ~= 1 and 48 or 15
@@ -158,20 +180,81 @@ function T.a_disabled_button_moves_but_does_nothing()
 	eq(row.list_shown(), "share previous_item edit close")
 end
 
-function T.what_does_not_fit_is_left_out_but_stays_in_the_arrangement()
+local LEFT_BUTTON_PRESS_MODIFIERS = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = 0 }
+
+function T.a_narrow_row_shows_all_buttons_on_more_lines()
+	for _, width in ipairs({ 200, 1 }) do
+		local row = open_row(nil, width)
+		local shown = row.list_shown_buttons_by_line()
+		eq(shown:gsub(" |", ""), "previous_item edit share close")
+		eq(shown:find("|") ~= nil, true)
+		row.window:press_element("button", "Close")
+		eq(row.list_pressed(), "close")
+	end
+end
+
+function T.a_button_moves_between_lines()
 	local row = open_row(nil, 200)
-	eq(row.list_shown(), "previous_item edit")
-	local x, y = row.get_center("edit")
-	row.window:drag(x, y, 2, y)
-	eq(row.list_stored(), "edit previous_item share close")
-	-- To the visible end, and past the edge.
-	x, y = row.get_center("edit")
-	row.window:drag(x, y, 199, y)
+	eq(row.list_shown_buttons_by_line(), "previous_item edit | share | close")
+	local x, y = row.get_center("close")
+	local to_x, to_y = row.get_center("previous_item")
+	row.window:drag(x, y, to_x - 20, to_y)
+	eq(row.list_stored(), "close previous_item edit share")
+	eq(row.list_shown_buttons_by_line(), "close previous_item | edit | share")
+	x, y = row.get_center("close")
+	row.window:drag(x, y, 190, row.window:get_node("button", LABELS.share).drawn_y + 5)
 	eq(row.list_stored(), "previous_item edit share close")
-	x, y = row.get_center("previous_item")
-	row.window:drag(x, y, 500, y)
-	eq(row.list_stored(), "edit previous_item share close")
-	eq(row.list_shown(), "edit previous_item")
+	eq(row.list_pressed(), "")
+end
+
+function T.a_wrapped_row_keeps_its_height_while_a_button_is_dragged()
+	local row = open_row(nil, 200)
+	local x, y = row.get_center("share")
+	local _, close_y = row.get_center("close")
+	row.window.input:press_button(x, y, "left", LEFT_BUTTON_PRESS_MODIFIERS)
+	-- Out of the row: one line less would be enough.
+	row.window:move_pointer(x, y + 200)
+	eq(row.list_shown_buttons_by_line(), "previous_item edit | close")
+	local toolbar = row.window:get_node("toolbar", "Actions")
+	eq(toolbar.height > close_y, true)
+	row.window.input:release_button(x, y + 200)
+	row.window:process_pending_changes()
+	eq(row.list_stored(), "previous_item edit close")
+	eq(row.window:get_node("toolbar", "Actions").height < close_y, true)
+end
+
+function T.a_button_of_the_row_above_can_be_dragged_into_a_lower_line()
+	local row = open_row(nil, 200, { "find" })
+	local x, y = row.get_center("find")
+	local to_x, to_y = row.get_center("close")
+	row.window.input:press_button(x, y, "left", LEFT_BUTTON_PRESS_MODIFIERS)
+	row.window:move_pointer(x + 10, y)
+	row.window:move_pointer(to_x - 10, to_y)
+	row.window.input:release_button(to_x - 10, to_y)
+	row.window:process_pending_changes()
+	eq(row.list_stored(), "previous_item edit share find close")
+end
+
+function T.the_row_above_leaves_out_what_does_not_fit()
+	local row = open_row(nil, 100, { "find", "remove" }, {})
+	eq(row.list_shown_buttons_by_line(), "find")
+end
+
+function T.a_canceled_drag_changes_nothing_and_ends()
+	local row = open_row(nil, nil, { "find" })
+	local x, y = row.get_center("find")
+	local to_x, to_y = row.get_center("edit")
+	row.window.input:press_button(x, y, "left", LEFT_BUTTON_PRESS_MODIFIERS)
+	row.window:move_pointer(x + 10, y)
+	row.window:move_pointer(to_x, to_y)
+	eq(row.is_drag_in_progress(), true)
+	row.window.input:cancel_gesture()
+	row.window:process_pending_changes()
+	eq(row.is_drag_in_progress(), false)
+	eq(row.list_shown(1), "find")
+	eq(row.list_shown(2), "previous_item edit share close")
+	eq(row.list_stored(), nil)
+	eq(row.list_pressed(), "")
 end
 
 function T.letting_go_beside_a_button_does_not_press_it()
