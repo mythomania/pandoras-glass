@@ -295,12 +295,10 @@ local function create_window(system, options, window_role)
 	local focus_grab_manager_global = options.should_request_close_on_press_outside_window and window_role.discriminator == "ordinary"
 		and connection:find_global(hyprland_focus_grabs.FOCUS_GRAB_MANAGER_INTERFACE)
 	if focus_grab_manager_global then
-		self.hyprland_focus_grab = hyprland_focus_grabs.create_hyprland_focus_grab({ connection = connection,
-			focus_grab_manager_id = connection:bind(focus_grab_manager_global, 1),
-			on_focus_grab_cleared = function()
-				-- A popup with a grab replaces this one. It is started again when the popup is closed.
-				if not self:has_open_popup_with_grab() then self:request_close_for_press_outside_window() end
-			end })
+		self.hyprland_focus_grab = hyprland_focus_grabs.create_hyprland_focus_grab(connection, connection:bind(focus_grab_manager_global, 1), function()
+			-- A popup with a grab replaces this one. It is started again when the popup is closed.
+			if not self:has_open_popup_with_grab() then self:request_close_for_press_outside_window() end
+		end)
 	end
 	local session_manager_global = session and connection:find_global("xdg_session_manager_v1")
 	if session and session_manager_global then

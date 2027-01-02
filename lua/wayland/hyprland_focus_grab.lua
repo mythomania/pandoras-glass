@@ -10,12 +10,6 @@ local M = {}
 
 M.FOCUS_GRAB_MANAGER_INTERFACE = "hyprland_focus_grab_manager_v1"
 
--- focus_grab_manager_id: The bound global.
--- on_focus_grab_cleared: Called when Hyprland ends the grab: after a press outside of the surfaces, or when something else, such as a popup with a
---   grab, takes the input.
---: HyprlandFocusGrabOptions = { connection = connections.Connection, focus_grab_manager_id = Number, on_focus_grab_cleared = Function({}, {}) }
---: is_data_type(HyprlandFocusGrabOptions)
-
 local HyprlandFocusGrab = {}
 HyprlandFocusGrab.__index = HyprlandFocusGrab
 
@@ -24,7 +18,7 @@ HyprlandFocusGrab.__index = HyprlandFocusGrab
 function HyprlandFocusGrab:include_surfaces_in_focus_grab(wl_surface_ids)
 	--: is(wl_surface_ids, List(Number))
 	--: returns()
-	local connection = self.options.connection
+	local connection = self.connection
 	local is_now_in_focus_grab_by_wl_surface_id, was_surface_added = {}, false --: is(is_now_in_focus_grab_by_wl_surface_id, Map(Number, Boolean))
 	for _, wl_surface_id in ipairs(wl_surface_ids) do
 		if not self.is_in_focus_grab_by_wl_surface_id[wl_surface_id] then
@@ -40,22 +34,24 @@ end
 -- Ends the grab. Call this before the surfaces are destroyed, or on_focus_grab_cleared is called.
 function HyprlandFocusGrab:close()
 	--: returns()
-	self.options.connection:destroy(self.focus_grab_object_id, 3)
+	self.connection:destroy(self.focus_grab_object_id, 3)
 end
 
 -- Grabs nothing until include_surfaces_in_focus_grab() is called.
-function M.create_hyprland_focus_grab(options)
-	--: is(options, HyprlandFocusGrabOptions)
+-- focus_grab_manager_id: The bound global.
+-- on_focus_grab_cleared: Called when Hyprland ends the grab: after a press outside of the surfaces, or when something else, such as a popup
+--   with a grab, takes the input.
+function M.create_hyprland_focus_grab(connection, focus_grab_manager_id, on_focus_grab_cleared)
+	--: is(connection, connections.Connection); is(focus_grab_manager_id, Number); is(on_focus_grab_cleared, Function({}, {}))
 	--: returns(HyprlandFocusGrab)
-	local self = setmetatable({ options = options, focus_grab_object_id = 0, is_in_focus_grab_by_wl_surface_id = {} }, HyprlandFocusGrab)
+	local self = setmetatable({ connection = connection, focus_grab_object_id = 0, is_in_focus_grab_by_wl_surface_id = {} }, HyprlandFocusGrab)
 	--: is(self.is_in_focus_grab_by_wl_surface_id, Map(Number, Boolean))
-	local connection = options.connection
 	self.focus_grab_object_id = connection:new_id(function(opcode)
 		if opcode ~= 0 then return end -- cleared
 		self.is_in_focus_grab_by_wl_surface_id = {}
-		options.on_focus_grab_cleared()
+		on_focus_grab_cleared()
 	end)
-	connection:send(options.focus_grab_manager_id, 0, u32(self.focus_grab_object_id)) -- create_grab
+	connection:send(focus_grab_manager_id, 0, u32(self.focus_grab_object_id)) -- create_grab
 	return self
 end
 
