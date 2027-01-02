@@ -1,6 +1,6 @@
 # Typed values about things
 
-Not built. Quotes are the user's words; the rest is a proposal by an LLM, based on [settled.md](settled.md), "Things", and on how the store works today ([store.md](store.md)).
+Only step 1 of "Order of work" is built ([store.md](store.md), "Structured data"). Quotes are the user's words; the rest is a proposal by an LLM, based on [settled.md](settled.md), "Things", and on how the store works today ([store.md](store.md)).
 
 It's for everything that somebody or a program says about a thing: a rating, a due date, who is in a picture, the text of a note. It replaces `search.property` with its fixed kinds of values, extended attributes, tags,
 and the Markdown in `notes/store_notebook.lua`.
@@ -13,7 +13,7 @@ This is the relational model, in the store that exists.
 - **A value of it is an object in the store**, as a row is in a table. Its fields are the object's fields, and a thing it's about is a link. History, undo, sorting, links in both directions, and a program's statements beside the
   user's already work for these. A value can be about several things or none.
 - **What belongs together is one field.** A size is one field with a width and a height, so it can't be made of a width by a program and a height by the user.
-- **The store gets one more kind of value: structured data**, made of lists, records, text, numbers, booleans, and references to objects and contents. Formatted text is such a value, and so is an action with its arguments.
+- **The store has one more kind of value: structured data**, made of lists, records, text, numbers, booleans, and references to objects and contents. Formatted text is such a value, and so is an action with its arguments.
   - The store finds the references in it, so links to a note, erasing and unused contents work as for other fields.
   - A reference is written from an object that the store handed out and read as one. Knowing an id still gives no access.
 - **Each type has a repository**: save, delete, find those about a thing, find by conditions. It's one generic interface, `Repository(T)`. Code gets the repository of the type that it needs and not the store.
