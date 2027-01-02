@@ -2,6 +2,7 @@
 local compose = require("input.compose")
 local compose_files = require("input.compose_files")
 local dbus = require("dbus.polled_connection")
+local unix_socket_polled_dbus_connection = require("dbus.unix_socket_polled_dbus_connection")
 local value = require("dbus.variant_values")
 local ibus_address = require("input.ibus_address")
 local input_method = require("input.dbus_input_method")
@@ -81,7 +82,7 @@ end
 function T.a_bus_that_refuses_or_is_silent()
 	local now, answer = 0, nil
 	local closed = 0
-	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return now end,
+	local bus = unix_socket_polled_dbus_connection.create_unix_socket_polled_dbus_connector({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return now end,
 		connect_socket = function(path, abstract)
 			if path == "/none" then return nil, "no such socket" end
 			eq(abstract, path == "name")
@@ -100,11 +101,12 @@ function T.a_bus_that_refuses_or_is_silent()
 	eq(bus.open_connection("tcp:host=x", 100), nil)
 end
 
--- Has the methods of a PolledConnection. answer(member, args) returns the reply, or nil for none.
+-- fake_dbus_connection: A PolledConnection. The other fields are what it was told. answer(member, args) returns the reply, or nil for none.
 local function fake_bus(answer)
 	local bus = { calls = {}, signals = {} }
-	function bus:call_method(_, _, _, member, _, args, on_reply)
-		self.calls[#self.calls + 1] = { member = member, args = args, reply = on_reply }
+	local fake_dbus_connection = { unique_dbus_connection_name = ":1.1", dbus_disconnect_reason = nil, emit_signal = function() end, set_method_call_handler = function() end, dispatch_until = function() end }
+	function fake_dbus_connection:call_method(_, _, _, member, _, args, on_reply)
+		bus.calls[#bus.calls + 1] = { member = member, args = args, reply = on_reply }
 		local body = answer(member, args)
 		if on_reply and body then on_reply(body) end
 	end
@@ -113,13 +115,15 @@ local function fake_bus(answer)
 			if self.calls[i].member == member then return self.calls[i] end
 		end
 	end
-	function bus:subscribe_to_signal(match, fn)
-		self.signals[match.signal_name] = fn
-		return function() self.signals[match.signal_name] = nil end
+	function fake_dbus_connection:subscribe_to_signal(match, fn)
+		bus.signals[match.signal_name] = fn
+		return function() bus.signals[match.signal_name] = nil end
 	end
-	function bus:set_readable_callback(handler) self.handler = handler end
-	function bus.read_and_dispatch() end
-	function bus:close() self.disconnect_reason = "closed" end
+	function fake_dbus_connection:set_readable_callback(handler) bus.handler = handler end
+	function fake_dbus_connection:read_and_dispatch() return false end
+	function fake_dbus_connection:close_polled_dbus_connection() self.dbus_disconnect_reason = "closed" end
+	--: is(fake_dbus_connection, dbus.PolledConnection)
+	bus.fake_dbus_connection = fake_dbus_connection
 	return bus
 end
 
@@ -140,7 +144,7 @@ function T.fcitx()
 		if member == "GetNameOwner" then return { is_success = true, body = { text(":1.5") } } end
 		if member == "CreateInputContext" then return { is_success = true, body = { text("/ic") } } end
 	end)
-	local im, got = open(bus)
+	local im, got = open(bus.fake_dbus_connection)
 	eq(bus:last("CreateInputContext").args[1].items[1].items[2].text, "org.example.Test")
 	local surrounding = bus:last("SetSurroundingText").args
 	eq(surrounding[1].text, "né") eq(surrounding[2].number, 2, "in code points")
@@ -175,7 +179,7 @@ function T.ibus()
 		if member == "CreateInputContext" then return { is_success = true, body = { text("/ic") } } end
 		if member == "GetNameOwner" then return { is_success = true, body = { text(":1.1") } } end
 	end)
-	local im, got = open(nil, bus)
+	local im, got = open(nil, bus.fake_dbus_connection)
 	eq(bus:last("CreateInputContext").args[1].text, "org.example.Test")
 	bus.signals.CommitText({ variant("(sa{sv}sv)", items({ text("IBusText"), items({}), text("é"), variant("s", text("")) })) })
 	bus.handler()
@@ -188,7 +192,7 @@ function T.ibus()
 	eq(#got.forwarded, 1)
 	-- Without a session bus too, IBus' connection is closed.
 	im:close()
-	eq(bus.disconnect_reason, "closed")
+	eq(bus.fake_dbus_connection.dbus_disconnect_reason, "closed")
 end
 
 -- A bus that answers Hello, then whatever is put in received.
@@ -196,7 +200,7 @@ local function served(received)
 	local closed = { false }
 	local sent = {}
 	local greeting = { "OK 1\r\n", "l\2\1\1\8\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\3\0\0\0:.1\0" }
-	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return 0 end,
+	local bus = unix_socket_polled_dbus_connection.create_unix_socket_polled_dbus_connector({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return 0 end,
 		connect_socket = function()
 			return { fd = -1, close = function() closed[1] = true end,
 				send = function(_, bytes) sent[#sent + 1] = bytes return true end,
@@ -227,7 +231,7 @@ function T.values_from_the_bus()
 	-- One that ends too early and an array of nothing are passed over.
 	received[1] = signal("s", "\9\0\0\0a\0") .. signal("a()", "\8\0\0\0\0\0\0\0" .. ("\0"):rep(8)) .. signal("y", "\7")
 	conn:read_and_dispatch(0)
-	eq(#got, 2) eq(got[2][1].number, 7) eq(conn.disconnect_reason, nil)
+	eq(#got, 2) eq(got[2][1].number, 7) eq(conn.dbus_disconnect_reason, nil)
 	stop()
 	received[1] = signal("y", "\8")
 	conn:read_and_dispatch(0)

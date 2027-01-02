@@ -3,14 +3,14 @@
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
 -- EXIT_TIMEOUT_MS: How long the program may take to exit after its input was closed, before it's killed.
 local EXIT_TIMEOUT_MS, EXIT_CHECK_INTERVAL_MS = 2000, 20
 local MAX_STDERR_BYTES = 4096
 
---: ProgramConnectorDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: ProgramConnectorDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 local M = {}
 

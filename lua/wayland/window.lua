@@ -25,7 +25,7 @@ local memory = require("bind.memory")
 local popups = require("window.popup")
 local region = require("draw.region")
 local saved_positions = require("window.saved_position")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local toplevel_tag_pinning = require("wayland.toplevel_tag_pinning")
 local wayland_data_exchange = require("wayland.data_exchange")
 local window_positions = require("wayland.window_positions")
@@ -337,7 +337,7 @@ end
 -- socket: A new connection to the compositor. This function closes it.
 -- can_read_toplevel_tags: As in WaylandWindowSystem.
 function M.find_role_error(socket, close_descriptor, can_read_toplevel_tags, window_role)
-	--: is(socket, sockets.Socket); is(close_descriptor, Function({ libc.Descriptor }, {}))
+	--: is(socket, socket_event_loops.Socket); is(close_descriptor, Function({ libc.Descriptor }, {}))
 	--: is(can_read_toplevel_tags, Function({}, { Boolean })); is(window_role, WindowRole)
 	--: returns(Optional(String))
 	local connection = connections(socket, close_descriptor)

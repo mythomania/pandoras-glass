@@ -9,7 +9,7 @@ local linux_files = require("linux.files")
 local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
 local protocol = require("library_process.protocol")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local triangle_pipeline = require("gpu.triangle_pipeline")
 
 --: local Value = protocol.Value
@@ -36,7 +36,7 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --:   memory = memories.Memory,
 --:   architecture = String,
 --:   root = String,
---:   socket_event_loop = sockets.SocketEventLoop,
+--:   socket_event_loop = socket_event_loops.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --:   files = linux_files.M,
@@ -477,7 +477,7 @@ function M.create_gpu_process(options)
 		first_start_delay_ms = options.first_start_delay_ms, is_first_start_scheduled = false, has_drawn = false, ready_at_ms = 0, process_id = 0, connection = nil, decode = protocol.reader(), painter = nil, command_writer = nil, shared_nodes = nil, received_descriptors = {}, export_callbacks = {}, submitted_commands = {},
 		unused_command_files = {}, used_image_ids = {}, submission_count = 0, attempt_count = 0, restart_at_ms = 0, is_closed = false, on_readable = function() end, on_timeout = function() end }, GpuProcess)
 	--: is(self.gpu, Optional(gpu_list.Card)); is(self.compositor_major, Optional(Number)); is(self.compositor_minor, Optional(Number))
-	--: is(self.connection, Optional(sockets.Socket)); is(self.painter, Optional(gpu_painter.GpuPainter)); is(self.command_writer, Optional(CommandWriter))
+	--: is(self.connection, Optional(socket_event_loops.Socket)); is(self.painter, Optional(gpu_painter.GpuPainter)); is(self.command_writer, Optional(CommandWriter))
 	--: is(self.shared_nodes, Optional(List(List(Number)))); is(self.received_descriptors, List(libc.Descriptor)); is(self.export_callbacks, List(ExportCallback))
 	--: is(self.submitted_commands, List(SubmittedCommands)); is(self.unused_command_files, List(CommandFile)); is(self.used_image_ids, Set(Number)); is(self.driver_paths, List(String)); is(self.driver_errors, List(String))
 	--: is(self.on_readable, Function({}, {})); is(self.on_timeout, Function({}, {}))

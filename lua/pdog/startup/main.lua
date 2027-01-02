@@ -25,9 +25,11 @@ local following_files = require("pdog.path_watcher")
 local indexes_of = require("pdog.startup.indexes")
 local languages = require("writing.languages")
 local leading = require("files.link_resolution")
+local libc = require("c.libc")
 local listed_here = require("pdog.local_folder_snapshot")
 local looking = require("pdog.open_folder_search")
 local looks = require("pdog.appearance")
+local memories = require("bind.memory")
 local notes_source = require("pdog.notes_source")
 local on_disks = require("folders.disk_folder")
 local origins = require("pdog.download_origin")
@@ -35,12 +37,14 @@ local own_places = require("files.app_folders")
 local pixel_images = require("draw.pixel_image")
 
 local passing = require("pdog.startup.single_instance")
+local polled_connections = require("dbus.polled_connection")
 local programs = require("pdog.program")
 local results = require("results")
 local saved_searches_of = require("pdog.saved_searches")
 local servers_of = require("web.server")
 local set_properties_of = require("pdog.set_properties")
 local shipped = require("pdog.default_configuration")
+local socket_event_loops = require("linux.socket_event_loop")
 local starting_kept = require("pdog.startup.persistent_references")
 local starting_remote = require("pdog.startup.remote")
 local desktop_notification_display = require("notifications.desktop_notification_display")
@@ -65,8 +69,11 @@ local versions_of = require("pdog.versions")
 --: extends(on_disks.DiskFolders, listed_here.Disk)
 
 --: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String,
---:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }) }
---: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency)
+--:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
+--:   create_polled_dbus_connector = Function({ polled_connections.PolledConnectionOptions }, { polled_connections.PolledConnector }),
+--:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }) }
+--: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency); extends(ComputerOptions, polled_connections.PolledDbusConnectorConstructorDependency)
+--: extends(ComputerOptions, socket_event_loops.SocketEventLoopConstructorDependency)
 --: Outside = {
 --:   root = String,
 --:   is_linux = Boolean,
@@ -87,7 +94,8 @@ local INTERRUPTED = "interrupted!"
 return function(outside, start)
 	--: is(outside, Outside); is(start, passing.Start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
-	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start"), create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus })
+	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start"), create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus,
+		create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop })
 	local home = sys.home_folder_path
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.app_folders). Everything below is handed the path and works the same in either.
 	local function place_for(which)

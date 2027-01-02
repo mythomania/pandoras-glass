@@ -13,10 +13,11 @@ local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local system = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("pdog.startup.process_names").name(kept_items == "programs" and "linux/process_daemon" or "linux/terminal_daemon") })
 local length_prefixed_messages = require("object_store.length_prefixed_messages")
-local socket_event_loop = require("linux.sockets").create_socket_event_loop(system.c, system.memory, function() end)
+-- Nobody reads the errors of handlers.
+local socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop(system.c, system.memory, function() end)
 local start_socket = socket_event_loop.socket_from_descriptor(require("linux.process_startup").duplicate_inherited_socket(system.c))
 local run_daemon = kept_items == "programs" and require("linux.process_daemon").run_process_daemon or require("linux.terminal_daemon").run_terminal_daemon
-local has_succeeded, run_error = pcall(run_daemon, system.c, system.memory, { daemon_folder_path = daemon_folder_path, exit_when_idle_ms = tonumber(exit_when_idle_ms), max_kept_bytes = tonumber(max_kept_bytes) }, function(error_message)
+local has_succeeded, run_error = pcall(run_daemon, system.c, system.memory, socket_event_loop, { daemon_folder_path = daemon_folder_path, exit_when_idle_ms = tonumber(exit_when_idle_ms), max_kept_bytes = tonumber(max_kept_bytes) }, function(error_message)
 	start_socket:send(length_prefixed_messages.encode_message(error_message == "" and "unknown error" or error_message or ""))
 	start_socket:close()
 end)

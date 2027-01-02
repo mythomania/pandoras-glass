@@ -10,7 +10,7 @@ local memories = require("bind.memory")
 local pipewire_protocol = require("audio_io.pipewire_protocol")
 local pulse_peak_meters = require("audio_io.pulse_peak_meters")
 local results = require("results")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local sound_graph = require("audio_io.sound_graph")
 local spa_pod = require("audio_io.spa_pod")
 
@@ -20,7 +20,7 @@ local spa_pod = require("audio_io.spa_pod")
 -- app_name: what the server shows to other programs.
 -- subscribe_to_peak_levels: from audio_io.pulse_peak_meters. If it is nil, the graph has no create_level_meter.
 --: Options = {
---:   connect = Function({}, { Optional(sockets.Socket), Optional(String) }),
+--:   connect = Function({}, { Optional(socket_event_loops.Socket), Optional(String) }),
 --:   watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
 --:   memory = memories.Memory,
 --:   close_descriptor = Function({ libc.Descriptor }, {}),

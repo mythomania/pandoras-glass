@@ -5,7 +5,7 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local pulse_protocol = require("audio_io.pulse_protocol")
 local results = require("results")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local sound_graph = require("audio_io.sound_graph")
 
 -- endpoint_key: for the reported PeakLevel.
@@ -19,7 +19,7 @@ local sound_graph = require("audio_io.sound_graph")
 --: }
 -- As in audio_io.pulse_sound_output.
 --: Options = {
---:   connect = Function({}, { Optional(sockets.Socket), Optional(String) }),
+--:   connect = Function({}, { Optional(socket_event_loops.Socket), Optional(String) }),
 --:   read_cookie = Function({}, { Optional(String) }),
 --:   watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
 --:   memory = memories.Memory,

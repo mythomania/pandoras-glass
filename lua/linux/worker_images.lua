@@ -11,9 +11,9 @@ local luajit_processes = require("linux.luajit_processes")
 local ffmpeg_media = require("linux.ffmpeg_media")
 local memories = require("bind.memory")
 local sandboxed_process = require("sandboxed_process.process")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
---: WorkerImageDependencies = { c = libc.Library, harfbuzz_library = c_harfbuzz.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }) }
+--: WorkerImageDependencies = { c = libc.Library, harfbuzz_library = c_harfbuzz.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }) }
 --: extends(WorkerImageDependencies, luajit_processes.LuajitProcessDependencies)
 
 local M = {}

@@ -2,7 +2,7 @@
 --
 -- The protocol is only specified by PulseAudio's source, here version 17: the frames in src/pulsecore/pstream.c, the encoding of values in tagstruct.c, the commands in native-common.h, and their arguments in protocol-native.c.
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local libc = require("c.libc")
 
 local char, floor = string.char, math.floor
@@ -177,7 +177,7 @@ end
 
 -- Gets the reply's arguments, or nil and an error message if the server refused the command.
 --: ReplyCallback = Function({ Optional(Reader), Optional(String) }, {})
--- socket: connected to the server. watch: as in linux.sockets.
+-- socket: connected to the server. watch: as in linux.socket_event_loop.
 -- cookie: COOKIE_BYTES bytes with which the server authenticates its user's programs, nil if there is none.
 -- app_name, app_id: what the server shows to the user and to other programs.
 -- on_server_message(command, arguments): for messages that aren't replies.
@@ -185,7 +185,7 @@ end
 -- on_client_name_set(): PipeWire's server only finds the streams of other programs from now on.
 -- on_captured_bytes(channel, bytes): samples of a record stream. If it is nil, such a message ends the connection.
 -- on_disconnected(reason): can be called before connect() returns. Not called after close().
---: PulseConnectionOptions = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, cookie = Optional(String), app_name = String, app_id = String, on_server_message = Function({ Number, Reader }, {}), on_authenticated = Function({}, {}), on_client_name_set = Optional(Function({}, {})), on_captured_bytes = Optional(Function({ Number, String }, {})), on_disconnected = Function({ String }, {}) }
+--: PulseConnectionOptions = { socket = socket_event_loops.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, cookie = Optional(String), app_name = String, app_id = String, on_server_message = Function({ Number, Reader }, {}), on_authenticated = Function({}, {}), on_client_name_set = Optional(Function({}, {})), on_captured_bytes = Optional(Function({ Number, String }, {})), on_disconnected = Function({ String }, {}) }
 
 -- is_authenticated: whether commands can be sent. end_reason: why the connection ended, nil while it is open.
 local Connection = {}

@@ -54,7 +54,7 @@ local path = require("path")
 local png_decoder = require("draw.png_decoder")
 local processes = require("linux.processes")
 local web_server = require("web.server")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local object_store = require("object_store.open_store")
 local search_indexes = require("search.indexes")
 local file_system_info = require("linux.file_system_info")
@@ -102,7 +102,10 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   name = Optional(String),
 --:   log = Function({ String }, {}),
 --:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
+--:   create_polled_dbus_connector = Function({ polled_connection.PolledConnectionOptions }, { polled_connection.PolledConnector }),
+--:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }),
 --: }
+--: extends(LinuxSystemOptions, polled_connection.PolledDbusConnectorConstructorDependency); extends(LinuxSystemOptions, socket_event_loops.SocketEventLoopConstructorDependency)
 --: extends(LinuxSystemOptions, dbus_bus_constructors.DbusBusConstructorDependency)
 --: extends(linux_connections.SocketConnection, web_server.Connection)
 --: extends(listeners.SocketListener, web_server.Listener)
@@ -127,7 +130,7 @@ function M.create_computer(options)
 	--: returns(platform_interface.Computer)
 	local log, memory = options.log, options.memory
 	local process_functions, file_functions = processes.create_process_functions(options.c), linux_files(options.c, memory)
-	local socket_event_loop = sockets.create_socket_event_loop(options.c, memory, log)
+	local socket_event_loop = options.create_socket_event_loop(options.c, memory, log)
 	local descriptor_functions = descriptors.create_descriptor_functions(options.c, memory, socket_event_loop.watch_descriptor, options.map_shared_memory)
 	local decompressor = inflate(memory)
 	local png_reader = png_decoder(memory, decompressor)
@@ -192,7 +195,7 @@ function M.create_computer(options)
 
 	local function read_file(file_path) return (file_functions.read_file(file_path)) end
 
-	local input_bus_client = polled_connection({ connect_socket = function(address, is_abstract) if is_abstract then return socket_event_loop.connect_to_abstract_name(address) end return socket_event_loop.connect_to_path(address) end, watch_descriptor = function(fd, handler) socket_event_loop.watch_descriptor(fd, handler) end,
+	local input_bus_client = options.create_polled_dbus_connector({ connect_socket = function(address, is_abstract) if is_abstract then return socket_event_loop.connect_to_abstract_name(address) end return socket_event_loop.connect_to_path(address) end, watch_descriptor = function(fd, handler) socket_event_loop.watch_descriptor(fd, handler) end,
 		user_id = process_functions.get_user_id(), now_ms = process_functions.now_ms, memory = memory })
 	local function connect_input_bus(address)
 		--: is(address, Optional(String))
@@ -224,13 +227,13 @@ function M.create_computer(options)
 				has_reply, address = true, reply.is_success and dbus_value.as_text(reply.body[1]) or nil
 			end)
 			session_bus:dispatch_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
-			session_bus:close()
+			session_bus:close_polled_dbus_connection()
 		end
 		return connect_input_bus(address)
 	end
 
 	local function connect_to_pulse_server()
-		--: returns(Optional(sockets.Socket), Optional(String))
+		--: returns(Optional(socket_event_loops.Socket), Optional(String))
 		-- Server addresses separated by spaces, of which the first that accepts a connection is used. Each can begin with the "{id}" of the
 		-- computer it's for (PulseAudio 17, src/pulse/context.c, try_next_connection, and src/pulsecore/parseaddr.c).
 		local server_addresses = get_nonempty_variable("PULSE_SERVER")
@@ -271,7 +274,7 @@ function M.create_computer(options)
 	-- PipeWire 1.6, src/modules/module-protocol-native/local-socket.c. PIPEWIRE_REMOTE is a path, or a name in the runtime directory, which
 	-- is the first of these variables that is set.
 	local function connect_to_pipewire()
-		--: returns(Optional(sockets.Socket), Optional(String))
+		--: returns(Optional(socket_event_loops.Socket), Optional(String))
 		local socket_path = get_nonempty_variable("PIPEWIRE_REMOTE") or "pipewire-0"
 		if not path.is_absolute(socket_path) then
 			local runtime_folder_path = get_nonempty_variable("PIPEWIRE_RUNTIME_DIR") or get_nonempty_variable("XDG_RUNTIME_DIR")
@@ -284,7 +287,7 @@ function M.create_computer(options)
 	end
 
 	local function connect_to_compositor()
-		--: returns(Optional(sockets.Socket), Optional(String))
+		--: returns(Optional(socket_event_loops.Socket), Optional(String))
 		local socket_path = get_nonempty_variable("WAYLAND_DISPLAY")
 		if not socket_path then return nil, "no Wayland compositor: WAYLAND_DISPLAY isn't set" end
 		if not path.is_absolute(socket_path) then
@@ -306,7 +309,7 @@ function M.create_computer(options)
 			has_reply, is_running = true, reply.is_success and dbus_value.as_flag(reply.body[1]) == true
 		end)
 		session_bus:dispatch_until(function() return has_reply end, BUS_RESPONSE_TIMEOUT_MS)
-		session_bus:close()
+		session_bus:close_polled_dbus_connection()
 		return is_running
 	end
 

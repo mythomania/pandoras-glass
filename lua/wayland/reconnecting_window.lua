@@ -27,7 +27,7 @@ local windows = require("window.window")
 --: OpenWindowFunction = Function({ Connection, WindowOptions, Optional(WindowRole), Boolean },
 --:   { Optional(wayland_windows.Window), Optional(String) })
 -- connect(): Returns a connection that may not be ready yet, or nil and an error message.
--- wait(duration_ms): As in linux.sockets. Only takes integers.
+-- wait(duration_ms): As in linux.socket_event_loop. Only takes integers.
 --: ReconnectingWindowSystem = {
 --:   connect = Function({}, { Optional(Connection), Optional(String) }), open = OpenWindowFunction, now_ms = Function({}, { Number }),
 --:   wait = Function({ Number }, { Boolean }),

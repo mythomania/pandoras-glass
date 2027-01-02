@@ -4,13 +4,13 @@ local codec = require("kernel.netlink")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local protocol = require("library_process.protocol")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 --: local Descriptor = libc.Descriptor
 --: local Value = protocol.Value
 --: local Fields = protocol.Fields
 -- read_family_description(family_name): Returns the content of its file in data/kernel/netlink, or nil.
---: NetlinkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, read_family_description = Function({ String }, { Optional(String) }) }
+--: NetlinkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, read_family_description = Function({ String }, { Optional(String) }) }
 -- error_category: "kernel_error": the kernel reported an error. "permission_denied": this user may not do that. "unsupported": this kernel
 --   doesn't have it. "invalid_request": the family's description doesn't have it. "closed": the connection was closed.
 -- errno: 0 if there is none.
