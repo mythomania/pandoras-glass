@@ -1368,37 +1368,37 @@ lua/pdog/startup/action_results.lua Answers: stop
 lua/pdog/startup/action_results.lua One: result heard is_gone who known
 lua/pdog/startup/bookmarks.lua Options: files random_bytes open_database cache home config tools properties kept store path_of
 lua/pdog/startup/run_action.lua Options: c memory source log exit environment execute read_input write
-lua/pdog/startup/text_checkers.lua Options: sys settings languages path_of
-lua/pdog/startup/checking_names.lua Options: sys log look settings home say
-lua/pdog/startup/clipboard.lua Options: sys log state zone say file_name
+lua/pdog/startup/text_checkers.lua Options: settings languages path_of
+lua/pdog/startup/checking_names.lua Options: log look settings home say
+lua/pdog/startup/clipboard.lua Options: log state zone say file_name
 lua/pdog/startup/indexes.lua Indexes: folders names close
-lua/pdog/startup/indexes.lua Options: sys log state settings properties notebook_folders
+lua/pdog/startup/indexes.lua Options: log state settings properties notebook_folders
 lua/pdog/startup/persistent_references.lua Kept: on_disk keeping
-lua/pdog/startup/persistent_references.lua Options: sys state saving reach follow is_in_trash log
-lua/pdog/startup/lists.lua Options: sys sounds trash folder interval_ms open reach written say notify
+lua/pdog/startup/persistent_references.lua Options: state saving reach follow is_in_trash log
+lua/pdog/startup/lists.lua Options: sounds trash folder interval_ms open reach written say notify
 lua/pdog/startup/main.lua ComputerOptions: root app_id name log libraries index_keeping mixer_name
 lua/pdog/startup/main.lua Outside: root is_linux computer exit execute write
 lua/pdog/startup/media_controls.lua Options: stage path_of bus wake now_ms now_unix_seconds
 lua/pdog/startup/models.lua Models: opening files way limits
-lua/pdog/startup/models.lua Options: sys look settings path_of
+lua/pdog/startup/models.lua Options: look settings path_of
 lua/pdog/startup/notebooks.lua Notebooks: folders
 lua/pdog/startup/single_instance.lua Few: c memory
 lua/pdog/startup/single_instance.lua Outside: root arguments is_linux getenv exit execute read_file read_input write write_error
 lua/pdog/startup/single_instance.lua Start: log source state web can_change dropped named action arguments
 lua/pdog/startup/remote.lua Remote: place remote places saved close
-lua/pdog/startup/remote.lua Options: sys root state log confirm changed settings again
-lua/pdog/startup/repositories.lua Options: sys path_of log
+lua/pdog/startup/remote.lua Options: root state log confirm changed settings again
+lua/pdog/startup/repositories.lua Options: path_of log
 lua/pdog/startup/schemas.lua Schemas: data settings list kept loading
-lua/pdog/startup/schemas.lua Options: sys root log state look settings saving home path_of
+lua/pdog/startup/schemas.lua Options: root log state look settings saving home path_of
 lua/pdog/startup/search_sources.lua SearchSources: notes
 lua/pdog/startup/search_sources.lua NoteOptions: folders look has_texts path_of read open
-lua/pdog/startup/sharing.lua Options: sys character_names log state source home saving settings look reach types disk trash models ways coloring schemas sources notebook_folders index_of
+lua/pdog/startup/sharing.lua Options: character_names log state source home saving settings look reach types disk trash models ways coloring schemas sources notebook_folders index_of
 lua/pdog/startup/installed_software.lua Software: running_at listed
 lua/pdog/startup/sound_connections.lua Sounds: listing
-lua/pdog/startup/sound_connections.lua Options: sys open saving state log
+lua/pdog/startup/sound_connections.lua Options: open saving state log
 lua/pdog/startup/viewers.lua Spectrograms: tiles look
 lua/pdog/startup/viewers.lua Ways: list stage peaks_of spectrograms metadata cropping letters blank
-lua/pdog/startup/viewers.lua Options: sys things properties character_names saving settings person coloring schemas loading unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
+lua/pdog/startup/viewers.lua Options: things properties character_names saving settings person coloring schemas loading unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
 lua/pdog/neighbor_navigation.lua Known: at name
 lua/pdog/neighbor_navigation.lua Stepping: step position count go glance follow out
 lua/pdog/tabs.lua Group: id list front rank
