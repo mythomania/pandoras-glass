@@ -6,6 +6,7 @@ local socket_event_loops = require("linux.socket_event_loop")
 local termination_signals = require("linux.termination_signals")
 
 --: LuajitProcessDependencies = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: is_data_type(LuajitProcessDependencies)
 -- start_luajit(program_arguments, stdin_descriptor, socket_descriptor, glibc_loader_path): Returns the process ID, or nil and an error
 --   message. program_arguments: Of LuaJIT, beginning with the Lua file. stdin_descriptor: nil for /dev/null. socket_descriptor: Becomes
 --   descriptor 3. The process inherits no others. glibc_loader_path: Starts the LuaJIT for glibc with this loader, which can load libraries

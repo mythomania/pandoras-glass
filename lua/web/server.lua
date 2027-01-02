@@ -80,6 +80,7 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 -- now_unix_seconds(): The current time in seconds since 1970. Only used to show when a device was connected.
 -- random(count): Returns cryptographically secure random bytes.
 --: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: is_data_type(WebServerOptions)
 -- origin: Such as "https://example.org". url_path_prefix: "" or a path such as "/files".
 --: BaseUrl = { origin = String, url_path_prefix = String }
 -- site_name: Part of the name of the cookie, because programs on the same host receive each other's cookies. Consists of lowercase letters,
@@ -96,6 +97,7 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 -- create_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
 -- saved_devices, save_devices: initial_devices and on_devices_changed of web.device_registry.
 --: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
+--: is_data_type(SiteOptions)
 
 local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },

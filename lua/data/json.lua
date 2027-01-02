@@ -22,6 +22,7 @@ local pieces = require("text.piece_tree")
 --: local New = language.New
 --: local Part = edits.TextReplacement
 --: Options = { has_lines = Boolean, is_loose = Boolean, pause = Optional(Function({}, {})) }
+--: is_data_type(Options)
 --: Span = { from = Number, to = Number }
 -- Those of one list or record that go, by key, and between which places they are.
 --: Group = { now = Inside, gone = Set(String), from = Number, to = Number }

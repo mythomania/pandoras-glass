@@ -46,6 +46,7 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --:   create_command_writer = Optional(Function({ triangle_pipeline.Costs }, { CommandWriter })),
 --:   first_start_delay_ms = Optional(Number),
 --: }
+--: is_data_type(GpuProcessOptions)
 --: extends(GpuProcessOptions, luajit_processes.LuajitProcessDependencies)
 
 local READ_BYTES = 65536

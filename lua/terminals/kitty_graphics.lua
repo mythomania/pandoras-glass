@@ -22,6 +22,7 @@ local byte, floor, min = string.byte, math.floor, math.min
 --: Removal = { which = OneOf("all", "picture", "here"), number = Number, name = Number, forgets = Boolean }
 --: Done = { place = Optional(Place), removal = Optional(Removal), answer = Optional(String) }
 --: Options = { decompress = Function({ String }, { Optional(String) }), most_bytes = Number }
+--: is_data_type(Options)
 
 local LARGEST = 10000
 local SIGNATURE = "\137PNG\r\n\26\n"

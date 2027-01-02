@@ -14,6 +14,7 @@ local M = {}
 -- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
 -- get_image_replacement: without it, all images are shown.
 --: Options = { get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), get_image_replacement = Optional(GetImageReplacement) }
+--: is_data_type(Options)
 -- Gets the address of an image. Returns what to show instead of it, or nil to show the image.
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
 -- label: comes after the text alternative of the image. target_url: without it, the replacement is plain text.

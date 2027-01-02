@@ -22,6 +22,7 @@ local M = {}
 -- Replaces the conversion of a rule by a more precise one. text_from_value returns nil if it can't express the value. find_end(text,
 -- position): Returns the position after a match that starts at position, or nil; without it, the grammar decides.
 --: RuleCodec = { data_type = Type, value_from_text = Function({ String }, { Json }), text_from_value = Function({ Json }, { Optional(String) }), find_end = Optional(Function({ String, Number }, { Optional(Number) })) }
+--: is_data_type(RuleCodec)
 -- text_rules: Rules that are texts, whatever they contain. default_field_name: The name of a field that no rule names, "word" by default.
 --: AbnfCodecOptions = { rule_codecs = Map(String, RuleCodec), text_rules = Set(String), default_field_name = Optional(String) }
 -- The match of a node. The children are in the order of the inner nodes.

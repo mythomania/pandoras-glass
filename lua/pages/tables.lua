@@ -15,6 +15,7 @@ local max, min = math.max, math.min
 -- How to lay out the boxes in a table. measure_contents: the min-content and max-content width without border and padding. layout_contents:
 -- gets a width, returns a fragment as high as the content. layout_block, measure_block: for captions, with margins, border and padding.
 --: CellLayout = { measure_contents = Function({ Box }, { Number, Number }), layout_contents = Function({ Box, Number }, { BoxFragment }), layout_block = Function({ Box, Number }, { BoxFragment }), measure_block = Function({ Box }, { Number, Number }) }
+--: is_data_type(CellLayout)
 -- measure: the min-content and max-content width of the table's border box. get_used_width, layout: get the available width.
 --: TableLayout = { measure = Function({ Box }, { Number, Number }), get_used_width = Function({ Box, Number }, { Number }), layout = Function({ Box, Number }, { BoxFragment }) }
 -- row, column: from 1. border_and_padding: percentages count as 0. percentage: of `width`, or 0. is_constrained: `width` is a length

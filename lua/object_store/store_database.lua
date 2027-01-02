@@ -26,6 +26,7 @@ local M = {}
 --: local Address = record_encoding.StatementAddress
 --: StoreDatabaseOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
+--: is_data_type(StoreDatabaseOptions)
 -- encoded_description: Can be set until the callback of make_change returns. undo_name: "" if the change can't be undone by name.
 --: NewChange = { encoded_description = String, program_name = String, program_version = String, undo_name = String }
 -- has_waited: Whether the change has already waited in a queue. If another process is writing, make_change then returns at once.

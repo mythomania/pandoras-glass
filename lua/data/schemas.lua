@@ -28,6 +28,7 @@ local M = {}
 --: local Settings = schema_settings.Settings
 --: Fetched = Function({ Optional(String), Optional(String), Optional(String) }, {})
 --: Options = { settings = Function({}, { Settings }), is_downloaded_automatically = Function({ String }, { Boolean }), list = Function({}, { Optional(String) }), home_folder_path = String, read_local = Function({ String }, { Optional(String), Optional(String) }), read_cached_schema = Function({ String }, { Optional(String) }), write_cached_schema = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
+--: is_data_type(Options)
 --: Origin = OneOf("file", "settings", "list")
 --: SchemaLookupResult = { origin = Optional(Origin), description = Optional(descriptions.Description), missing_schema_urls = List(String), downloaded_schema_urls = List(String), error_message = Optional(String), unchecked = List(String) }
 --: Schemas = { find_schema = Function({ String, Optional(String), String, Optional(String) }, { SchemaLookupResult }), download_schemas = Function({ List(String), Function({ Optional(String) }, {}) }, {}), is_always = Function({ String }, { Boolean }), site = Function({ String }, { String }) }

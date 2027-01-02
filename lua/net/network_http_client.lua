@@ -10,6 +10,7 @@ local urls = require("net.urls")
 local M = {}
 
 --: NetworkHttpClientDependencies = { computer_network = networks.Network, create_condition_variable = Function({}, { condition_variables.ConditionVariable }) }
+--: is_data_type(NetworkHttpClientDependencies)
 --: extends(NetworkHttpClientDependencies, condition_variables.ConditionVariableDependency)
 -- unread_pieces: of the body. response_failure: why nothing more comes.
 --: HttpResponseState = { unread_pieces = List(String), is_response_complete = Boolean, response_failure = Optional(http_clients.HttpClientError), response_change = condition_variables.ConditionVariable, stop_request = Function({}, {}) }

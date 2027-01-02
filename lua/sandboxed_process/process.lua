@@ -26,11 +26,42 @@ local MIN_CHECK_INTERVAL_MS = 10
 -- terminate_after(max_ms, callback): Waits for the process to exit, and kills it after this time. nil: kills it immediately. Calls
 --   callback(exit_description).
 -- close(): Closes the connection and releases the shared memory.
---: ProcessHandle = { set_readable_handler = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), accept_message_attachments = Function({ String }, { Boolean }), get_progress = Function({}, { Optional(Number), Number }), read_shared_memory = Function({ Number, memories.Bytes }, { Boolean }), terminate_after = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
+local ProcessHandle = {} --: is_interface(ProcessHandle)
+function ProcessHandle.set_readable_handler(on_readable)
+	--: is(on_readable, Optional(Function({}, {})))
+	--: returns()
+end
+function ProcessHandle.read(max_byte_count)
+	--: is(max_byte_count, Number)
+	--: returns(Optional(String))
+end
+function ProcessHandle.write(written_bytes)
+	--: is(written_bytes, String)
+	--: returns()
+end
+function ProcessHandle.accept_message_attachments(message_type_letter)
+	--: is(message_type_letter, String)
+	--: returns(Boolean)
+end
+function ProcessHandle.get_progress()
+	--: returns(Optional(Number), Number)
+end
+function ProcessHandle.read_shared_memory(byte_offset, destination)
+	--: is(byte_offset, Number); is(destination, memories.Bytes)
+	--: returns(Boolean)
+end
+function ProcessHandle.terminate_after(max_wait_ms, on_terminated)
+	--: is(max_wait_ms, Optional(Number)); is(on_terminated, Function({ String }, {}))
+	--: returns()
+end
+function ProcessHandle.close()
+	--: returns()
+end
 -- Starts sandboxed_process/child_start.lua. Returns nil and the error if it couldn't be started or sandboxed.
 --: StartProcess = Function({ SandboxedProcessOptions }, { Optional(ProcessHandle), Optional(String) })
 -- log(message): Receives the errors of response callbacks.
 --: ProcessStarterDependencies = { start_process = StartProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(ProcessStarterDependencies)
 -- module_folder_path, module_name, libraries: As in child_start.lua.
 -- input_file: Stays open and has to be closed by the caller. The process has its own position in it.
 -- readable_file_paths: Further files that the process may read. They must not contain the user's data: an attacker who controls the process

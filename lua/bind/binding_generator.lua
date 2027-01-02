@@ -19,6 +19,7 @@ local wrappers = require("bind.wrappers")
 --: local Trouble = make_library.Trouble
 --: local About = library_file.File
 --: Outside = { read = Function({ String }, { Optional(String) }), platform = String, provided = Map(String, Boolean) }
+--: is_data_type(Outside)
 
 local function problem(file, from, message)
 	--: is(file, String); is(from, Number); is(message, String)

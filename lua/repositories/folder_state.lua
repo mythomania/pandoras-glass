@@ -31,10 +31,13 @@ local M = {}
 --:   items = Function({ Map(String, Status), Optional(Status) }, {}),
 --:   on_ended = Function({ Optional(String) }, {}),
 --: }
---: FolderStates = {
---:   label = String,
---:   read = Function({ String, Heard }, { Optional(Function({}, {})) }),
---: }
+--: is_data_type(Heard)
+local FolderStates = {} --: is_interface(FolderStates)
+FolderStates.label = {} --: is_interface_field(FolderStates.label, String)
+function FolderStates.read(folder_path, heard_callbacks)
+	--: is(folder_path, String); is(heard_callbacks, Heard)
+	--: returns(Optional(Function({}, {})))
+end
 
 local RANK = { ignored = 1, new = 2, changed = 3, conflicted = 4 } --: is(RANK, Map(String, Number))
 
@@ -60,4 +63,5 @@ function M.create_first_matching(list)
 	return own
 end
 
+M.FolderStates = FolderStates
 return M

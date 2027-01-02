@@ -21,6 +21,7 @@ local sources = require("software.software_source")
 --:   home_folder_path = String,
 --:   find_program = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 local SHARED = { bin = true, Applications = true, AppImages = true, Downloads = true, Desktop = true, apps = true, Apps = true, opt = true } --: is(SHARED, Set(String))
 

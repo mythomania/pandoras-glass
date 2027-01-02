@@ -17,6 +17,7 @@ local M = {}
 -- runs_scripts: runs the scripts of the page. They can only make GET requests, also through load_page_resource, and have no cookies and no
 -- storage.
 --: EngineSource = { html = results.Content(String), viewport = EngineViewport, font_size_px = Number, load_page_resource = Optional(LoadPageResource), runs_scripts = Boolean }
+--: is_data_type(EngineSource)
 -- A resource that wasn't loaded, or a link that the user activated (is_link). The page stays where it is in both cases.
 -- url: in the same form as for LoadPageResource.
 --: UnloadedRequest = { url = String, is_link = Boolean }
@@ -26,6 +27,7 @@ local M = {}
 -- on_content_changed(): called when read_accessibility_tree might return something else, even if only positions changed.
 -- on_ended(error_message): called if the engine exits by itself. No other callback follows.
 --: EngineCallbacks = { on_frame = Function({ pixel_images.PixelImage }, {}), on_unloaded_request = Function({ UnloadedRequest }, {}), on_content_changed = Function({}, {}), on_ended = Function({ String }, {}) }
+--: is_data_type(EngineCallbacks)
 -- x, y: from the upper left corner of the view, in logical pixels. press_count: 2 for the second press of a double-click.
 -- scroll_x, scroll_y: how far "wheel" scrolls.
 --: EnginePointerInput = { pointer_action = OneOf("down", "up", "move", "wheel", "leave"), x = Number, y = Number, button = OneOf("left", "middle", "right", "none"), press_count = Number, scroll_x = Number, scroll_y = Number, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean }
@@ -46,9 +48,65 @@ local M = {}
 -- activate(node): scrolls to the element, focuses it and clicks it. scroll_into_view(node): scrolls the page until the element is visible.
 -- get_scroll_fraction(): returns how far the page is scrolled, from 0 to 1. The engine doesn't draw the page's scroll bar, so that the
 -- caller can.
---: EngineView = { resize = Function({ EngineViewport }, {}), send_pointer_input = Function({ EnginePointerInput }, {}), send_key_input = Function({ EngineKeyInput }, {}), insert_text = Function({ String }, {}), find_text = Function({ String, Number, results.ResultCallback(EngineSearchState) }, { results.Operation }), read_selected_text = Function({ results.ResultCallback(String) }, { results.Operation }), select_all = Function({}, {}), read_accessibility_tree = Function({ results.ResultCallback(AccessibilityNode) }, { results.Operation }), activate = Function({ AccessibilityNode }, {}), scroll_into_view = Function({ AccessibilityNode }, {}), get_scroll_fraction = Function({}, { Number }), scroll_to_fraction = Function({ Number }, {}), close = Function({}, {}) }
+local EngineView = {} --: is_interface(EngineView)
+function EngineView.resize(viewport)
+	--: is(viewport, EngineViewport)
+	--: returns()
+end
+function EngineView.send_pointer_input(pointer_input)
+	--: is(pointer_input, EnginePointerInput)
+	--: returns()
+end
+function EngineView.send_key_input(key_input)
+	--: is(key_input, EngineKeyInput)
+	--: returns()
+end
+function EngineView.insert_text(inserted_text)
+	--: is(inserted_text, String)
+	--: returns()
+end
+function EngineView.find_text(search_text, match_offset, on_searched)
+	--: is(search_text, String); is(match_offset, Number); is(on_searched, results.ResultCallback(EngineSearchState))
+	--: returns(results.Operation)
+end
+function EngineView.read_selected_text(on_text_read)
+	--: is(on_text_read, results.ResultCallback(String))
+	--: returns(results.Operation)
+end
+function EngineView.select_all()
+	--: returns()
+end
+function EngineView.read_accessibility_tree(on_tree_read)
+	--: is(on_tree_read, results.ResultCallback(AccessibilityNode))
+	--: returns(results.Operation)
+end
+function EngineView.activate(accessibility_node)
+	--: is(accessibility_node, AccessibilityNode)
+	--: returns()
+end
+function EngineView.scroll_into_view(accessibility_node)
+	--: is(accessibility_node, AccessibilityNode)
+	--: returns()
+end
+function EngineView.get_scroll_fraction()
+	--: returns(Number)
+end
+function EngineView.scroll_to_fraction(scroll_fraction)
+	--: is(scroll_fraction, Number)
+	--: returns()
+end
+function EngineView.close()
+	--: returns()
+end
 -- name: the name of the browser engine for the user.
 -- open_page(source, callbacks, callback): calls back as soon as the first image of the page is there.
---: WebEngine = { name = String, open_page = Function({ EngineSource, EngineCallbacks, results.ResultCallback(EngineView) }, { results.Operation }) }
+local WebEngine = {} --: is_interface(WebEngine)
+WebEngine.name = {} --: is_interface_field(WebEngine.name, String)
+function WebEngine.open_page(page_source, engine_callbacks, on_opened)
+	--: is(page_source, EngineSource); is(engine_callbacks, EngineCallbacks); is(on_opened, results.ResultCallback(EngineView))
+	--: returns(results.Operation)
+end
 
+M.EngineView = EngineView
+M.WebEngine = WebEngine
 return M

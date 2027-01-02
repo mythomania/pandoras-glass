@@ -25,6 +25,7 @@ local MINUTE_MS = 60000
 -- describe_access(device): Returns what the device has access to. The text is followed by a comma and when the device was connected.
 -- access_description: A sentence about what a newly connected device can do.
 --: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.TimerQueue, memory = memories.Memory }
+--: is_data_type(DeviceConnectionViewOptions)
 
 local DeviceConnectionView = {}
 DeviceConnectionView.__index = DeviceConnectionView

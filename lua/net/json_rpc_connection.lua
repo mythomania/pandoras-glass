@@ -15,6 +15,7 @@ local M = {}
 -- answer_request, on_notification: For what the server sends. All calls share a stream, so nothing tells which call it belongs to.
 -- answer_request returns nil for an unknown method. on_disconnected: Called when an open connection was lost or closed.
 --: JsonRpcConnectionOptions = { initialize_session = InitializeSession, answer_request = Function({ String, schema.Fields }, { Optional(Json) }), on_deferred_request = Optional(Function({ json_rpc_peer.DeferredRequest }, { Boolean })), on_notification = Function({ String, schema.Fields }, {}), on_disconnected = Function({ String }, {}) }
+--: is_data_type(JsonRpcConnectionOptions)
 
 function M.connect(event_loop, connector, service_description, options)
 	--: is(event_loop, results.EventLoop)

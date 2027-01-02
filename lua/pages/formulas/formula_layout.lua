@@ -29,6 +29,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- font_size_px: that of the text around the formula. is_display: whether the formula has a line of its own. Without it, <math display> says
 -- so.
 --: Options = { get_fonts = Function({ Number, Boolean }, { LayoutFonts }), font_size_px = Number, is_display = Optional(Boolean) }
+--: is_data_type(Options)
 -- x, y: the start of the box's baseline, relative to the start of the formula's baseline.
 --: ElementBox = { element = Element, x = Number, y = Number, width = Number, ascent = Number, descent = Number }
 -- In logical pixels. draw: gets the x and y of the start of the baseline, and the color.

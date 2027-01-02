@@ -20,11 +20,47 @@ local MAX_MS_AFTER_INPUT = 1000
 -- Gets the content and its media type. Without content, the request fails.
 --: Respond = Function({ Optional(String), String }, {})
 --: EngineRequest = { url = String, is_page_navigation = Boolean, respond = Respond }
+--: is_data_type(EngineRequest)
 -- Has to be called once the engine has processed the command.
 --: OnHandled = Function({}, {})
 -- What each engine implements itself.
 -- evaluate(script, callback): runs the script in an isolated world of the page. Calls back with the string that it returns, or nil.
---: EngineCommands = { evaluate = Function({ String, Function({ Optional(String) }, {}) }, {}), resize = Function({ web_engine.EngineViewport }, {}), send_pointer_input = Function({ web_engine.EnginePointerInput, OnHandled }, {}), send_key_input = Function({ web_engine.EngineKeyInput, OnHandled }, {}), insert_text = Function({ String, OnHandled }, {}), read_accessibility_tree = Function({ results.ResultCallback(web_engine.AccessibilityNode) }, {}), activate = Function({ web_engine.AccessibilityNode, OnHandled }, {}), scroll_into_view = Function({ web_engine.AccessibilityNode, OnHandled }, {}), stop = Function({}, {}) }
+local EngineCommands = {} --: is_interface(EngineCommands)
+function EngineCommands.evaluate(script, on_evaluated)
+	--: is(script, String); is(on_evaluated, Function({ Optional(String) }, {}))
+	--: returns()
+end
+function EngineCommands.resize(viewport)
+	--: is(viewport, web_engine.EngineViewport)
+	--: returns()
+end
+function EngineCommands.send_pointer_input(pointer_input, on_handled)
+	--: is(pointer_input, web_engine.EnginePointerInput); is(on_handled, OnHandled)
+	--: returns()
+end
+function EngineCommands.send_key_input(key_input, on_handled)
+	--: is(key_input, web_engine.EngineKeyInput); is(on_handled, OnHandled)
+	--: returns()
+end
+function EngineCommands.insert_text(inserted_text, on_handled)
+	--: is(inserted_text, String); is(on_handled, OnHandled)
+	--: returns()
+end
+function EngineCommands.read_accessibility_tree(on_tree_read)
+	--: is(on_tree_read, results.ResultCallback(web_engine.AccessibilityNode))
+	--: returns()
+end
+function EngineCommands.activate(accessibility_node, on_handled)
+	--: is(accessibility_node, web_engine.AccessibilityNode); is(on_handled, OnHandled)
+	--: returns()
+end
+function EngineCommands.scroll_into_view(accessibility_node, on_handled)
+	--: is(accessibility_node, web_engine.AccessibilityNode); is(on_handled, OnHandled)
+	--: returns()
+end
+function EngineCommands.stop()
+	--: returns()
+end
 --: ControlOptions = { event_loop = results.EventLoop, source = web_engine.EngineSource, callbacks = web_engine.EngineCallbacks, commands = EngineCommands }
 -- What the engine reports. handle_exit(error_message): the process has exited or can't be used.
 --: EngineControl = { handle_request = Function({ EngineRequest }, {}), handle_document_parsed = Function({}, {}), handle_frame = Function({ pixel_images.PixelImage }, {}), handle_exit = Function({ String }, {}), is_closed = Function({}, { Boolean }), has_view = Function({}, { Boolean }), cancel = Function({}, {}) }
@@ -418,4 +454,5 @@ function M.create_control(options, on_opened)
 		end }
 end
 
+M.EngineCommands = EngineCommands
 return M

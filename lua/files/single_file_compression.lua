@@ -8,14 +8,27 @@ local decompressed_random_access = require("files.decompressed_random_access")
 --: local Operation = results.Operation
 -- compress_chunk(bytes, callback), finish_compression(callback): Return the compressed bytes to write next.
 -- cancel_compression(): Releases what the compressor uses.
---: Compressor = { compress_chunk = Function({ String, results.ResultCallback(String) }, { Operation }), finish_compression = Function({ results.ResultCallback(String) }, { Operation }), cancel_compression = Function({}, {}) }
+local Compressor = {} --: is_interface(Compressor)
+function Compressor.compress_chunk(content_chunk, on_compressed)
+	--: is(content_chunk, String); is(on_compressed, results.ResultCallback(String))
+	--: returns(Operation)
+end
+function Compressor.finish_compression(on_compressed)
+	--: is(on_compressed, results.ResultCallback(String))
+	--: returns(Operation)
+end
+function Compressor.cancel_compression()
+	--: returns()
+end
 -- What the file says about its content, and how to read and write it.
 -- open_content_stream(): Returns a stream from the beginning.
 -- create_compressor: nil if the format can't be written.
 --: CompressedFileInfo = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), content_properties = List(property.Property), open_content_stream = Function({}, { decompressed_random_access.ChunkStream }), create_compressor = Optional(Function({}, { Compressor })) }
+--: is_data_type(CompressedFileInfo)
 -- Takes the operation sequence, the file, on_failed and the continuation.
 --: ReadCompressedFileInfo = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ CompressedFileInfo }, {}) }, {})
 --: CompressionFormatOptions = { event_loop = results.EventLoop, name = String, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), read_compressed_file_info = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ CompressedFileInfo }, {}) }, {}) }
+--: is_data_type(CompressionFormatOptions)
 
 local function create_compression_format(options)
 	--: is(options, CompressionFormatOptions)

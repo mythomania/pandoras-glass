@@ -27,6 +27,7 @@ local M = {}
 -- question_key: its id as JSON, as it can be a text or a number.
 --: ReceivedRequest = { question_key = String, question_name = String, question_params = Fields, question_message = KeptMessage }
 --: RpcUses = { on_request_sent = Function({ SaidRequest }, {}), on_notification_sent = Function({ String, Fields, KeptMessage }, {}), on_response_received = Function({ SaidRequest, Optional(Json), Optional(rpc.ErrorObject), KeptMessage }, {}), on_notification_received = Function({ String, Fields, KeptMessage }, {}), on_request_received = Function({ ReceivedRequest }, {}), question_answered = Function({ String, KeptMessage }, {}), on_invalid_message = Function({ KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: is_data_type(RpcUses)
 --: extends(RpcUses, talking.TalkBasics)
 --: ResponseCallback = Function({ Optional(Json), Optional(rpc.ErrorObject) }, {})
 --: RpcTalk = { ask_program = Function({ Function({}, { Optional(String), Fields, String }), results.ResultCallback(results.NoValue), ResponseCallback }, {}), answer_question = Function({ String, Function({}, { Optional(Json), String }), results.ResultCallback(results.NoValue) }, {}), is_question_open = Function({ String }, { Boolean }), program_talk = talking.MessageClient }

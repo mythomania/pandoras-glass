@@ -25,6 +25,7 @@ local MAX_RUNNING_CALLS = 256
 --: local Progress = results.Progress
 --: HttpResponseCallback = Function({ HttpResponse }, {})
 --: CompletionListener = { on_call_finished = Function({}, {}), on_call_progress = Function({ Progress }, {}) }
+--: is_data_type(CompletionListener)
 --: PendingResponse = { send_http_response = HttpResponseCallback, accepted_response_at_ms = Optional(Number) }
 -- read_request: Identifies the request if it only reads, nil for a change.
 -- expires_at_ms: nil while the call is running or somebody waits for it.
@@ -32,6 +33,7 @@ local MAX_RUNNING_CALLS = 256
 -- program_started_at_ms: No call from before this time is known.
 -- schedule_processing(): Has to make the event loop call process_pending_work() soon.
 --: CallRegistryOptions = { resource_server = resource_server.ResourceServer, now_ms = Function({}, { Number }), random_bytes = Function({ Number }, { String }), program_started_at_ms = Number, schedule_processing = Function({}, {}) }
+--: is_data_type(CallRegistryOptions)
 
 local CallRegistry = {}
 CallRegistry.__index = CallRegistry

@@ -14,6 +14,7 @@ local results = require("results")
 local decompressed_random_access = require("files.decompressed_random_access")
 
 --: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
+--: is_data_type(ZipFormatDependencies)
 --: extends(ZipFormatDependencies, decompressed_random_access.InflateDependencies)
 --: extends(ZipFormatDependencies, results.EventLoop)
 --: local Operation = results.Operation

@@ -30,6 +30,7 @@ local wire_format = require("wayland.wire_format")
 --:   desktop_scripts_path = String,
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(DesktopDependencies)
 -- get_hyprland(has_restarted): Returns nil if another desktop is running. has_restarted: Whether the compositor has restarted, so the
 --   environment variable names the previous instance.
 -- get_other_desktop(): Returns the desktop if it's another supported one, or nil.

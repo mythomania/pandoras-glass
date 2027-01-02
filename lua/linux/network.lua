@@ -17,6 +17,7 @@ local CERTIFICATE_PATHS = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/
 
 -- tls_library: nil if the program was started without it. Then no TLS connector can be created.
 --: NetworkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), create_content_decoder = Function({}, { net_http.ContentDecoder }), tls_library = Optional(c_tls.Library) }
+--: is_data_type(NetworkDependencies)
 
 --: local NetworkClientDependencies = net_network.NetworkClientDependencies
 --: extends(NetworkClientDependencies, routes.HttpServiceDependencies)

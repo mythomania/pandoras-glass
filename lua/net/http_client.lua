@@ -12,13 +12,28 @@ local failures = require("failures")
 -- send_http_request(request): Returns once the head of the response has arrived. Redirects aren't followed.
 -- read_http_response(response): Waits for the next piece of the body and returns it, or "" once the body is complete.
 -- close_http_response(response): Ends the connection. A call that waits for the next piece returns OutcomeUnknown.
---: HttpClient = {
---:   find_url_problem = Function({ String }, { String, Nil }, { Nil, failures.AccessRevoked }),
---:   send_http_request = Function({ HttpClientRequest }, { StartedHttpResponse, Nil }, { Nil, HttpClientError }),
---:   read_http_response = Function({ StartedHttpResponse }, { String, Nil }, { Nil, HttpClientError }),
---:   close_http_response = Function({ StartedHttpResponse }, { True, Nil }, { Nil, failures.AccessRevoked }),
---: }
+local HttpClient = {} --: is_interface(HttpClient)
+function HttpClient.find_url_problem(url)
+	--: is(url, String)
+	--: returns(String, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
+function HttpClient.send_http_request(request)
+	--: is(request, HttpClientRequest)
+	--: returns(StartedHttpResponse, Nil)
+	--: returns(Nil, HttpClientError)
+end
+function HttpClient.read_http_response(response)
+	--: is(response, StartedHttpResponse)
+	--: returns(String, Nil)
+	--: returns(Nil, HttpClientError)
+end
+function HttpClient.close_http_response(response)
+	--: is(response, StartedHttpResponse)
+	--: returns(True, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
 -- What a constructor needs to be given to send HTTP requests.
 --: HttpClientDependency = { http_client = HttpClient }
 
-return {}
+return { HttpClient = HttpClient }

@@ -23,6 +23,7 @@ local M = {}
 --: IndexFileSearch = { find_next_items = Function({ Number, Number }, { List(FoundItem), Boolean }) }
 -- is_read_only: For searching while another process writes. The file has to exist and have the current version.
 --: IndexFileOptions = { library = c_sqlite.Library, path = String, now_ms = Function({}, { Number }), is_read_only = Boolean }
+--: is_data_type(IndexFileOptions)
 
 -- A file with another version is created again, because the content can always be read from the source.
 local VERSION = 2

@@ -10,7 +10,17 @@ local tar_headers = require("files.formats.tar_headers")
 local results = require("results")
 
 --: local Operation = results.Operation
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
+local EventLoopWithUnixTime = {} --: is_interface(EventLoopWithUnixTime)
+function EventLoopWithUnixTime.now_ms()
+	--: returns(Number)
+end
+function EventLoopWithUnixTime.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
+function EventLoopWithUnixTime.now_unix_seconds()
+	--: returns(Number)
+end
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 -- entry_offset: Where the headers that only apply to this entry begin.
 -- pax_records: Only those of this entry, without the global ones.

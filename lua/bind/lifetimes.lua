@@ -19,6 +19,7 @@ local refuse = checks.refuse
 
 --: local Address = checks.Address
 --: Ending = { symbol = String, call = Function({ Address }, {}) }
+--: is_data_type(Ending)
 --   The C function that releases a reference
 --: Kind = { name = String, is_number = Boolean, registry = Map(Number, Cell) }
 --: Cell = { pointer = Optional(Address), kind = Optional(Kind), key = Number, ending = Optional(Ending), count = Number,
@@ -76,6 +77,7 @@ end
 
 --: Outside = { number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
 --:     unguard = Function({ Guard }, {}), handles = Map(Cell, Handle) }
+--: is_data_type(Outside)
 
 return function(outside)
 	--: is(outside, Outside)

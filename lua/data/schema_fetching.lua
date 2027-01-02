@@ -9,6 +9,7 @@ local visiting = require("net.url_fetcher")
 
 --: Allowed = Optional(Function({ String }, { Boolean }))
 --: Options = { create_tcp_connector = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), dependencies = visiting.UrlFetcherDependencies, most_bytes = Number }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

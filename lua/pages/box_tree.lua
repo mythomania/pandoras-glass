@@ -38,6 +38,7 @@ local floor = math.floor
 --: BoxTree = { root = Box, text_blocks = List(TextBlockBox) }
 -- is_details_open: overrides the `open` attribute of <details>.
 --: Options = { is_details_open = Optional(Function({ Element }, { Boolean })) }
+--: is_data_type(Options)
 
 -- Counter styles --------------------------------------------------------------------------------------------------------------
 

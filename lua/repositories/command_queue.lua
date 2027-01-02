@@ -19,6 +19,7 @@ local M = {}
 
 --: Runner = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.PathCapability, environment = List(String), is_busy_message = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
 --: Options = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.PathCapability, environment = List(String), is_busy_message = Function({ String }, { Boolean }) }
+--: is_data_type(Options)
 
 function M.new(options)
 	--: is(options, Options)

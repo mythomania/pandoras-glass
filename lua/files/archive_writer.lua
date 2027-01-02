@@ -14,6 +14,7 @@ local decompressed_random_access = require("files.decompressed_random_access")
 
 --: local Operation = results.Operation
 --: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
+--: is_data_type(ArchiveWriterDependencies)
 --: extends(ArchiveWriterDependencies, results.EventLoop)
 --: extends(ArchiveWriterDependencies, gzip_packer.GzipCompressorDependencies)
 --: ArchiveWriterOptions = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }

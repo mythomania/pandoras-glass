@@ -19,6 +19,7 @@ local memories = require("bind.memory")
 --:   model_files = file_system.FileSystem,
 --:   reader_options = create_model_reader.ModelReaderOptions,
 --: }
+--: is_data_type(ModelSupportOptions)
 -- read_3d_model(source, callback): The callback gets a model, which the receiver has to close, or nil and an error message for the user.
 -- select_gpu(gpu): To be called with the graphics card that draws the windows, as in linux.gpu_process. Models are drawn on the same one,
 --   or with the software driver if the CPU draws the windows or the graphics card can't be used.

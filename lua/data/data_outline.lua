@@ -38,6 +38,7 @@ local M = {}
 --: local Doc = language.Doc
 --: local Edit = language.Edit
 --: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.ListSelection, query_queue = asking.ItemQueryQueue, name = String, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), show_message = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
+--: is_data_type(Options)
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), default_text = Optional(String) }

@@ -51,25 +51,50 @@ local results = require("results")
 --:   key = String,
 --:   version = String,
 --: }
---: Source = {
---:   id = String,
---:   name = String,
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Package))) }, { Running })),
---:   find_owner = Function({ String }, { Optional(String) }),
---:   list_updates = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Update)) }, { Running }))),
---:   install = Optional(ChangeRequirements),
---:   remove = Optional(ChangeRequirements),
---:   update = Optional(ChangeRequirements),
---: }
---: Disk = {
---:   read_file = Function({ String }, { Optional(String) }),
---:   read_beginning = Function({ String, Number }, { Optional(String) }),
---:   list = Function({ String }, { Optional(List(String)) }),
---:   find_file_type = Function({ String }, { Optional(String) }),
---:   size = Function({ String }, { Optional(Number) }),
---:   read_modified_unix_seconds = Function({ String }, { Optional(Number) }),
---:   real = Function({ String }, { Optional(String) }),
---:   origin = Function({ String }, { Optional(String) }),
---: }
+local Source = {} --: is_interface(Source)
+Source.id = {} --: is_interface_field(Source.id, String)
+Source.name = {} --: is_interface_field(Source.name, String)
+Source.list = {} --: is_interface_field(Source.list, results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Package))) }, { Running })))
+function Source.find_owner(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+Source.list_updates = {} --: is_interface_field(Source.list_updates, Optional(results.ReadOnly(Function({ results.ResultCallback(List(Update)) }, { Running }))))
+Source.install = {} --: is_interface_field(Source.install, Optional(ChangeRequirements))
+Source.remove = {} --: is_interface_field(Source.remove, Optional(ChangeRequirements))
+Source.update = {} --: is_interface_field(Source.update, Optional(ChangeRequirements))
+local Disk = {} --: is_interface(Disk)
+function Disk.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function Disk.read_beginning(file_path, byte_count)
+	--: is(file_path, String); is(byte_count, Number)
+	--: returns(Optional(String))
+end
+function Disk.list(folder_path)
+	--: is(folder_path, String)
+	--: returns(Optional(List(String)))
+end
+function Disk.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function Disk.size(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(Number))
+end
+function Disk.read_modified_unix_seconds(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(Number))
+end
+function Disk.real(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(String))
+end
+function Disk.origin(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(String))
+end
 
-return {}
+return { Source = Source, Disk = Disk }

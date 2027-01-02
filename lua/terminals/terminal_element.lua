@@ -50,6 +50,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: DidNotArrive = { discriminator = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
 --: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.UiState, picture = Optional(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) })), on_event = Function({ Said }, {}) }
+--: is_data_type(Options)
 --: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }

@@ -32,16 +32,38 @@ local object_store = require("object_store.store")
 --   that ends the subscription.
 -- record_recent_property(property): Records that the user has just set this property, here or in other storage.
 -- list_recent_properties(): Returns the last MAX_RECENT_PROPERTIES recorded properties without duplicates, newest first.
---: EditablePropertyStore = {
---:   get_editable_properties = Function({ String }, { editable_properties.EditableProperties }),
---:   list_items_with_properties = Function({ Function({ List(ItemProperties) }, {}) }, {}),
---:   get_properties = Function({ String }, { List(property.Property) }),
---:   replace_all_properties = Function({ List(ItemProperties), String, Optional(Function({}, {})), results.ResultCallback(NoValue) }, { Operation }),
---:   move_properties = Function({ List(PropertyMove), String, results.ResultCallback(NoValue) }, { Operation }),
---:   subscribe_to_changed_items = Function({ Function({ List(String) }, {}) }, { Function({}, {}) }),
---:   record_recent_property = Function({ property.Property }, {}),
---:   list_recent_properties = Function({}, { List(property.Property) }),
---: }
+local EditablePropertyStore = {} --: is_interface(EditablePropertyStore)
+function EditablePropertyStore.get_editable_properties(item_key)
+	--: is(item_key, String)
+	--: returns(editable_properties.EditableProperties)
+end
+function EditablePropertyStore.list_items_with_properties(on_listed)
+	--: is(on_listed, Function({ List(ItemProperties) }, {}))
+	--: returns()
+end
+function EditablePropertyStore.get_properties(item_key)
+	--: is(item_key, String)
+	--: returns(List(property.Property))
+end
+function EditablePropertyStore.replace_all_properties(item_properties, change_label, apply_related_change, on_replaced)
+	--: is(item_properties, List(ItemProperties)); is(change_label, String); is(apply_related_change, Optional(Function({}, {}))); is(on_replaced, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
+function EditablePropertyStore.move_properties(property_moves, change_label, on_moved)
+	--: is(property_moves, List(PropertyMove)); is(change_label, String); is(on_moved, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
+function EditablePropertyStore.subscribe_to_changed_items(on_items_changed)
+	--: is(on_items_changed, Function({ List(String) }, {}))
+	--: returns(Function({}, {}))
+end
+function EditablePropertyStore.record_recent_property(recent_property)
+	--: is(recent_property, property.Property)
+	--: returns()
+end
+function EditablePropertyStore.list_recent_properties()
+	--: returns(List(property.Property))
+end
 
 local OBJECT_TYPE, RECENT_OBJECT_NAME = "settable properties", "recently set properties"
 local MAX_RECENT_PROPERTIES = 40

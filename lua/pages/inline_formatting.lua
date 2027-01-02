@@ -26,6 +26,7 @@ local LAYOUT_UNIT = 1 / 64
 --: AtomicInlineSize = { width = Number, height = Number, baseline = Number }
 -- measure: the min-content and max-content width. layout: gets the available width.
 --: AtomicInline = { measure = Function({}, { Number, Number }), layout = Function({ Number }, { AtomicInlineSize }) }
+--: is_data_type(AtomicInline)
 -- is_wbr: from a <wbr>, so that spaces before and after it still collapse with each other.
 --: TextItem = { discriminator = "text", text = String, style = Style, element = Optional(Element), is_wbr = Boolean }
 -- is_first_fragment, is_last_fragment: false if the inline box is split there by a block in it.
@@ -37,6 +38,7 @@ local LAYOUT_UNIT = 1 / 64
 -- has_quirky_line_height: for quirks and limited-quirks mode, where a line box without text of the root inline box can be lower than
 -- line-height ("line height calculation quirk").
 --: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, get_language = Function({ Optional(Element) }, { Optional(String) }) }
+--: is_data_type(Options)
 
 -- has_start_edge, has_end_edge: false if the box continues in another block there.
 --: InlineBox = { style = Style, element = Optional(Element), parent = Optional(InlineBox), has_start_edge = Boolean, has_end_edge = Boolean, font = page_fonts.Font, font_size = Number }

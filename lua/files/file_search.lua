@@ -15,7 +15,9 @@ local M = {}
 -- there are none. Should only fail if that is unavoidable, because the file then can't be found by its name either.
 --: ReadPropertiesFunction = Function({ files.File, Optional(String), results.ResultCallback(Optional(List(property.Property))) }, { Operation })
 -- reader_version: Has to change if read_properties returns something else for the same file. An index then reads all files again.
---: PropertyReader = { reader_version = String, read_properties = ReadPropertiesFunction }
+local PropertyReader = {} --: is_interface(PropertyReader)
+PropertyReader.reader_version = {} --: is_interface_field(PropertyReader.reader_version, String)
+PropertyReader.read_properties = {} --: is_interface_field(PropertyReader.read_properties, ReadPropertiesFunction)
 
 -- For create_searchable_from_requests of search.searchable. read_text: nil to leave out the text. property_reader: nil to only use the
 -- properties that are stored with the file.
@@ -77,4 +79,5 @@ function M.add_text_search(file_source, read_text)
 	end }
 end
 
+M.PropertyReader = PropertyReader
 return M

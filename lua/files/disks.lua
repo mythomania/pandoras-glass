@@ -17,6 +17,7 @@ local MAX_PROCESSES = 32
 --: TaskCallback = Function({ Optional(List(Value)), Optional(String) }, {})
 -- has_low_priority: For the processes.
 --: DiskClientOptions = { start_worker_process = worker_processes.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), has_low_priority = Optional(Boolean) }
+--: is_data_type(DiskClientOptions)
 -- For one folder, so that a slow one only delays itself. One process carries out its tasks in order, and no other client uses that process
 -- until all of them are finished.
 -- run_task(task_name, values, callback)

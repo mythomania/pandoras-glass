@@ -6,16 +6,19 @@ local streams = require("net.streams")
 
 --: local Address = urls.Url
 --: UrlFetcherDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }) }
+--: is_data_type(UrlFetcherDependencies)
 --: extends(UrlFetcherDependencies, http.HttpClientDependencies)
 --: extends(UrlFetcherDependencies, results.EventLoop)
 -- get_allowed_connector(scheme, host, port): Returns nil if access isn't allowed. It's also asked for each redirect.
 -- headers: Sent with every request, such as { "User-Agent", ... }. has_cookies: Whether to store cookies as long as the fetcher exists and
 -- send them back. should_follow_redirect(url): Every redirect is followed without this function.
 --: UrlFetcherOptions = { dependencies = UrlFetcherDependencies, get_allowed_connector = Function({ String, String, Number }, { Optional(streams.Connector) }), headers = List(http.HeaderField), has_cookies = Boolean, should_follow_redirect = Optional(Function({ Address }, { Boolean })) }
+--: is_data_type(UrlFetcherOptions)
 --: UrlRequest = { method = String, url = Address, headers = List(http.HeaderField), body = String }
 -- on_response_head: Gets the URL after all redirects. on_ended: Called once, with nil if the response is complete. A status other than 2xx
 -- isn't an error.
 --: UrlRequestHandlers = { on_response_head = Function({ Address, http.ResponseHead }, {}), on_response_bytes = Function({ String }, {}), on_ended = Function({ Optional(results.ErrorResult) }, {}) }
+--: is_data_type(UrlRequestHandlers)
 --: FetchedContent = { url = Address, content_type = String, content = String }
 -- fetch(url, max_bytes, callback): Fetches a whole resource. Fails if it is larger than max_bytes, if nothing arrives for 20 s, or if the
 -- status isn't 2xx, with "not now" for 429 and 503.

@@ -4,6 +4,7 @@ local results = require("results")
 local decompressed_random_access = require("files.decompressed_random_access")
 
 --: GzipCompressorDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(GzipCompressorDependencies)
 --: extends(GzipCompressorDependencies, results.EventLoop)
 
 local HAS_NAME, HAS_COMMENT = 8, 16

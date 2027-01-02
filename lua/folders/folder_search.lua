@@ -12,11 +12,22 @@ local M = {}
 --: local Operation = results.Operation
 -- folder_names: The names of the folders that lead to the entry, outermost first.
 --: FolderSearchResult = { entry = folders.Entry, folder_names = List(String) }
---: FolderSearchEventLoop = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+local FolderSearchEventLoop = {} --: is_interface(FolderSearchEventLoop)
+function FolderSearchEventLoop.now_ms()
+	--: returns(Number)
+end
+function FolderSearchEventLoop.now_unix_seconds()
+	--: returns(Number)
+end
+function FolderSearchEventLoop.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
 --: extends(FolderSearchEventLoop, results.EventLoop)
 -- get_entry_skip_reasons(entry): Part of the entry's stamp. Folders for which it isn't "" aren't watched.
 -- max_watched_folders: nil for MAX_WATCHED_FOLDERS.
 --: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_watched_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(FolderSourceOptions)
 -- A path that was reported and isn't reported again for delay_ms.
 --: PendingChange = { delay_ms = Number, has_changed_again = Boolean }
 --: RequestEntryPage = Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { Operation })
@@ -384,4 +395,5 @@ function M.create_index_source(options)
 	end, is_notified_immediately = function() return notify_listener ~= nil and not has_unwatched_folders end, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS, has_hierarchical_keys = true, version = (options.read_text and "texts 1" or "1") .. FILE_PROPERTIES_VERSION .. (options.read_properties and " " .. options.read_properties.reader_version or "") }
 end
 
+M.FolderSearchEventLoop = FolderSearchEventLoop
 return M
