@@ -16,6 +16,7 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - Who it's for: "we are a user facing tool first and foremost".
 - What it does to all the software out there, in one word: "unifies." It covers what KDE covers: "at least as broad as kde". What it is up
   against: "we *need* to compete with something that picked a direction and spent years refining it, and come out immeasurably better".
+  "in general it must be strictly better than all software out there".
 - "not everything is a file"; "what people do on a computer is... *doing*". What doing should be like: "i'd have an thing i want to do. and i could
   just assemble the pieces which would be right there. and then it gets done".
 - A person has to be able to make and change what is on the screen and what is behind it, as easily as they understand a button. Today, "even if

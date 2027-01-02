@@ -104,7 +104,7 @@ input 405d0faf312ed281 data/c/windows/stdlib.h
 input 405d0faf312ed281 data/c/windows/string.h
 input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
-input cdade786b1f2d709 lua/bind/binding_generator.lua
+input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
 input bcd605cca060384f lua/bind/call_plan.lua
 input 94bc6d50b1937a14 lua/bind/call_plan_builder.lua
@@ -112,14 +112,14 @@ input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
 input 88b74f46bacd413a lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
-input c78cdf04648b94d6 lua/bind/expressions.lua
+input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 0ee91a2d8a77670d lua/bind/from_headers/write_bindings.lua
 input 5f5cbb5813425299 lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input dce3b9fde18c29a2 lua/bind/lifetimes.lua
-input 55b000b2986d76d9 lua/bind/preprocess.lua
+input 35535b9d5b49c119 lua/bind/lifetimes.lua
+input e8cbea8bc933239b lua/bind/preprocess.lua
 input 1e7e87d83badca2d lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua

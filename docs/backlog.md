@@ -9,16 +9,18 @@ of the agent whose last message holds the design or findings, in the `subagents/
 What is decided is in settled.md, "Safety and privacy". The notifications are the first part that is built this way (`lua/pdog/startup/notifications.lua`).
 
 1. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. That function isn't
-   built. The checker already reports each `require` of an implementation outside of the composition root (types.md, "Our conventions"), but only finds those of interfaces that are
-   declared as code: the ones of the notifications and of D-Bus. The other types with functions are in `data/conventions/undeclared_interfaces.txt`. Each becomes an interface or data when
-   its part is rebuilt. A test puts its own objects together, so it can load implementations.
+   built. The checker already reports each `require` of an implementation outside of the composition root (types.md, "Our conventions"). 690 files load 1,631 of them
+   (`data/conventions/loaded_implementations.txt`). It doesn't find those of the types in `data/conventions/undeclared_interfaces.txt`: interfaces as code can't have type parameters, or
+   methods that take `self`. A test puts its own objects together, so it can load implementations.
    `annotated_lua/serving_editor.lua` and `annotated_lua/workers_apart.lua` load `linux/sockets.lua`, which implements `linux/socket_event_loop.lua`, and have to be handed the event loop instead.
    `pdog/start.lua` adds the constructor of the event loop for every program started with `start=`, until those programs pass it themselves. The start files of helper processes still load other implementations.
 2. **Files can't exchange anything through a module that they both load.** That takes `Mutable` being checked (docs/types.md, "Readonly"), and a rule that
    a helper module has no state that changes after loading. At most 155 files break the second, by a text search.
 3. **The checker reports a function behind a revocable proxy whose declared results don't allow `nil` and the failure for revoked access.**
-4. **Logging calls,** where the composition root wraps the constructors.
-5. Everything else is rebuilt this way.
+4. **Logging calls,** where the composition root wraps the constructors. An interface has to be able to say which of its functions aren't logged, such as those for audio samples.
+   `folders/file_call_filter.lua` finds the calls that are about a file, and gets none until then.
+5. **Everything else is rebuilt this way, one area at a time:** its interfaces are redesigned with what the best programs of that area can do in mind, get names that are clear
+   by themselves, and return their answers instead of taking callbacks. Its constructors become ordinary functions. The declarations of January 2 only changed the form of the interfaces.
 
 ## In progress
 
@@ -375,6 +377,9 @@ might as well think carefully about it".
     can be tried in its window ([key_sounds.md](key_sounds.md)); nothing sounds while other windows have the keyboard. If that is built: where each key has a sound of its own, somebody who hears them, also in a call or a
     recording, can work out a password. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
   - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
+- **Comparing with a branch in the file browser,** instead of only with the last commit: which files differ, by how many lines, sorted and filtered by that, also with text that
+  is typed the way a person would write it. Opening a file shows its changes. Asked for by the user; not designed yet.
+- **Better than VS Code:** "low prio". The same tasks done in both, and what is worse in the app becomes a defect.
 - **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes, and it has one
   ([screens.md](screens.md), "The tray icon").
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
