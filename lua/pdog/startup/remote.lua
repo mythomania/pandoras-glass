@@ -22,9 +22,7 @@ local remotes = require("folders.remote_folders")
 local results = require("results")
 local sftp = require("net.sftp")
 local codec = require("web.codec")
-local disk_module = require("pdog.disk")
-local resource_opener_codec = require("pdog.resource_opener_codec")
-local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
+--: local disk_module = require("pdog.disk")
 
 -- What isn't for a program that the app starts, or is set anew here.
 local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, PDOG_ASKPASS_SOCKET = true, PDOG_ASKPASS_TOKEN = true }
@@ -49,7 +47,8 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 --: }
 --: is_data_type(Options)
 
-return function(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables)
+return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, Options)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(generate_random_bytes, Function({ Number }, { String })); is(installed_programs, Optional(installed.InstalledPrograms)); is(network_access, networks.Network); is(serve_request_socket, Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) }))); is(list_environment_variables, Optional(Function({}, { List(String) })))
 	local tools = { now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule, random_bytes = generate_random_bytes } --: is(tools, remotes.RemoteFoldersDependencies)

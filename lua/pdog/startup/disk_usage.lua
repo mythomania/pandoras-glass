@@ -2,14 +2,13 @@
 --
 --   space(disk) -> measure(folder_at) -> a search.item_list Listing (disks.disk_usage's), or nil: the folder there isn't on such a disk, so it's measured through its lists
 --     disk: linux.system's create_disk_folders()
-local disks = require("pdog.disk")
+--: local disk_module = require("pdog.disk")
 local on_disk = require("folders.disk_folder")
 local space_use = require("disks.disk_usage")
 local codec = require("web.codec")
-local resource_opener_codec = require("pdog.resource_opener_codec")
-local disk_addresses = disks.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
-return function(disk)
+return function(disk_addresses, disk)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(disk, on_disk.DiskFolders)
 	local measure = disk.measure_disk_usage
 	return function(folder_at)

@@ -9,12 +9,10 @@ local abilities = require("computer.platform_interface")
 local following = require("pdog.folder_watcher")
 local keeping = require("pdog.persistent_references")
 local kept_on_disk = require("pdog.disk_references")
-local disk = require("pdog.disk")
+--: local disk_module = require("pdog.disk")
 local reaching = require("pdog.resource_client")
 local savings = require("files.save_queue")
 local codec = require("web.codec")
-local resource_opener_codec = require("pdog.resource_opener_codec")
-local disk_addresses = disk.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 local M = {}
 
@@ -31,7 +29,8 @@ local M = {}
 
 M.NAME = "kept.json"
 
-function M.new(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes)
+function M.new(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, Options)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(generate_random_bytes, Function({ Number }, { String }))
 	--: returns(Kept)

@@ -63,9 +63,7 @@ local weights = require("model_weights.model_weights")
 local web_loading = require("pdog.web_loading")
 local codec = require("web.codec")
 local file_codec = require("files.file_codec")
-local disk_module = require("pdog.disk")
-local resource_opener_codec = require("pdog.resource_opener_codec")
-local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
+--: local disk_module = require("pdog.disk")
 
 --: extends(drawn_document.Fit, pictures.ImageSize)
 
@@ -115,7 +113,8 @@ local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_c
 --: }
 --: is_data_type(Options)
 
-return function(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
+return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, Options)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(generate_random_bytes, Function({ Number }, { String })); is(memory_allocator, memories.Memory); is(read_image, Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request })); is(open_image_source, Function({ sources.MediaSource, pictures.ImageOpenedCallback, Optional(pictures.ImageInfo) }, { pictures.Request })); is(open_video, Function({ sources.MediaSource, films.VideoOpenedCallback }, {})); is(play_video, Function({ films.OpenVideo, Optional(video_player.PlayerOptions) }, { video_player.Player })); is(sound_output_device, sound_output.SoundOutput); is(gpu_selector, Optional(abilities.GpuSelector)); is(image_encoder, Optional(image_encoders.ImageEncoder)); is(glyph_images, glyphs.GlyphImages); is(font_reader, font_readers.FontReader); is(font_library, fonts.Fonts); is(user_font_folder_path, Optional(String)); is(syntax_languages, List(languages.Language)); is(pdf_support, open_pdf.Opening); is(open_database, Optional(Function({ String }, { sqlite.DatabaseClient }))); is(network_access, networks.Network); is(collect_garbage_for_ms, Function({ Number }, { Boolean }))
 	local settings, person, coloring, data_schemas, loading, font_families, model_way = o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way

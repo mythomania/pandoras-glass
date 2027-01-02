@@ -15,7 +15,7 @@ local process_runner = require("commands.process_runner")
 local abilities = require("computer.platform_interface")
 local changing = require("pdog.changing_extensions")
 local confirms = require("pdog.confirmation_dialog")
-local disk = require("pdog.disk")
+--: local disk_module = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local extensible = require("extensions.extensible")
 local extension_ways = require("pdog.viewers.extension")
@@ -32,8 +32,6 @@ local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 local codec = require("web.codec")
-local resource_opener_codec = require("pdog.resource_opener_codec")
-local disk_addresses = disk.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 local M = {}
 
@@ -68,7 +66,8 @@ local function folder_and_name(path)
 	return path:match("^(.*)/([^/]+)/*$")
 end
 
-function M.start(o, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner)
+function M.start(disk_addresses, o, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, StartingExtensions)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_environment_variable, Function({ String }, { Optional(String) })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })))
 	--: returns(StartedExtensions)

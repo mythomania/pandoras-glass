@@ -347,7 +347,7 @@ return function(outside, start)
 	local lists = require("pdog.local_folder_snapshot")({ disk = disk, reached = reached, reach = reach, types = types, path_of = disk_addresses.path_from_address })
 	local given = require("pdog.startup.exported_files")(sys.files, sys.create_app_folder, sys.now_unix_seconds)
 	local follow = require("pdog.folder_watcher").new({ resource_client = reach, path_from_address = disk_addresses.path_from_address, at_path = function(path) return disk_addresses.folder_address_from_path(reach, path) end, now_ms = sys.now_ms, schedule = sys.schedule })
-	local kept = starting_kept.new({ state = state, saving = saving, reach = reach, follow = follow, is_in_trash = trash.is_in_trash, log = log }, sys.files, tools_, sys.now_unix_seconds, sys.random_bytes)
+	local kept = starting_kept.new(disk_addresses, { state = state, saving = saving, reach = reach, follow = follow, is_in_trash = trash.is_in_trash, log = log }, sys.files, tools_, sys.now_unix_seconds, sys.random_bytes)
 	kept_early, met = kept, kept.on_disk.met
 	local fonts = require("pdog.startup.fonts")(sys.fonts, root)
 	local person_of = fonts.person_of
@@ -435,7 +435,7 @@ return function(outside, start)
 	local look = require("pdog.appearance").new({ first = shipped.default_appearance, settings = settings, usual_font = fonts.usual })
 	look_early = look
 	-- changed: told when a machine comes or goes, once the windows are there to say it.
-	local remote_places = starting_remote({ root = root, state = state, log = log, confirm = function(asked) app().confirm(asked) end, changed = function(server) if program then app().remote_changed(server) end end,
+	local remote_places = starting_remote(disk_addresses, { root = root, state = state, log = log, confirm = function(asked) app().confirm(asked) end, changed = function(server) if program then app().remote_changed(server) end end,
 		settings = function() return settings end, again = function(server) if program then app().look_again(server) end end },
 		sys.files, tools_, sys.now_unix_seconds, sys.random_bytes, sys.installed_programs, sys.network, sys.serve_requests, sys.list_environment)
 	remote_early = remote_places
@@ -549,7 +549,7 @@ return function(outside, start)
 		begin = function(at, listing) begins[at] = function(side) return require("pdog.search_rows_codec").Listing(side).write(listing, at) end end }) or nil
 	searches_early = saved_searches or nil
 	local kind_of = set_properties and set_properties.kind_of or nil
-	local extensions = require("pdog.startup.extensions").start({ open_archive = opener.open_inside, folder_on_disk = disk.get_folder, new_archives = require("pdog.startup.archive_writers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive), person_home = home,
+	local extensions = require("pdog.startup.extensions").start(disk_addresses, { open_archive = opener.open_inside, folder_on_disk = disk.get_folder, new_archives = require("pdog.startup.archive_writers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive), person_home = home,
 		shows_at = function(at, title) app().open(at, title) end, address_on_disk = function(path) return disk_addresses.entry_address_from_path(reach, path) end, asks_person = function(asked) app().confirm(asked) end, tells_person = function(text) app().say(text) end },
 		sys.files, tools_, sys.find_app_folder_path, sys.getenv, sys.installed_programs, sys.create_command_runner)
 	local function find_index_of_path(path) return indexes_early and indexes_early.folders.place(path) end
@@ -558,7 +558,7 @@ return function(outside, start)
 	local media_playback = require("pdog.startup.media_playback")(settings, disk_addresses.path_from_address, log,
 		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.find_app_folder_path, sys.get_storage_properties, sys.connect_dbus, sys.open_video, sys.play_video, sys.sound_output_device)
 	local sound_connection_view_options = require("pdog.startup.sound_connections").create_viewer_options(sys.files, sys.getenv, sys.read_image, sys.list_desktop_windows)
-	local ways = require("pdog.startup.viewers")({ things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
+	local ways = require("pdog.startup.viewers")(disk_addresses, { things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return disk_addresses.entry_address_from_path(reach, path) end,
 		index_of = find_index_of_path, wave_color = function() return look.get_theme(nil, nil).colors.secondary_text_color end, log = log,
 		run_way = require("pdog.startup.script_runner")(sys.create_terminal_process_starter, sys.installed_programs, sys.list_environment, sys.files, tools_, disk_addresses.path_from_address),
@@ -732,7 +732,7 @@ return function(outside, start)
 		share = function(path, bound)
 			return require("pdog.sharing_window").open({ sharing = sharing, shown = sys.files.native_path_from_path, is_folder = function(which) return sys.files.find_file_type(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.get_theme(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 		end,
-		list = lists.list, measure = require("pdog.startup.disk_usage")(disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = function(one)
+		list = lists.list, measure = require("pdog.startup.disk_usage")(disk_addresses, disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = function(one)
 			-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 			local name = one.name:lower()
 			if require("files.file_categories").category_id_from_file_name(name) == "audio" then return ("%08x"):format(look.get_theme(nil, nil).colors.secondary_text_color) end
