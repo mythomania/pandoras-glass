@@ -529,6 +529,7 @@ function M.create_computer(options)
 		wait_for_events = socket_event_loop.wait_for_events,
 		schedule = socket_event_loop.schedule,
 		list_local_ip_addresses = function() return local_ip_addresses.list_local_ip_addresses(read_file) end,
+		listen_for_incoming_connections = listen,
 		web_server = web_server.new({ listen = listen, schedule = socket_event_loop.schedule, memory = memory, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, random_bytes = random_bytes, log = log }),
 		connect_dbus = connect_dbus,
 		network = linux_network.create_network({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, read_file = function(path) return (file_functions.read_file(path)) end, random_bytes = random_bytes, create_content_decoder = decompressor.create_decoder, tls_library = options.tls_library }),

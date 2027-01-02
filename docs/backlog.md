@@ -347,7 +347,7 @@ Still being discussed ("we're not done"), nothing built.
 - A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
 - **Serving folders** ("static http server when btw"; the least it has to do: the user's ~/git/lua/cli/http_static.lua, and "copyparty as other floor", https://github.com/9001/copyparty). One feature: a
   folder from any storage, what each visitor may do with it, and the protocols it's served over. What a visitor may do is the object that the server is handed (read, only known addresses, only upload,
-  change), not a check in the server. First: everyone may read, over HTTP, at an origin of its own, because scripts in the served pages must not act as pdog's page.
+  change), not a check in the server. Built: everyone may read, over HTTP, from the command line (web.md, "Serving a folder").
   Later, from copyparty: accounts, links that expire, uploads that resume, folders as ZIP, WebDAV, SFTP and FTP, finding it in the local network, HTTPS of its own. Screens wait for the UI design.
 - **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
   somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
