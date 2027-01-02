@@ -14,6 +14,8 @@ local asks = require("pdog.open_requests")
 local changes = require("object_store.change_tracking")
 local colorers = require("pdog.open_text")
 local copying = require("pdog.clipboard_history")
+local dbus_bus_constructors = require("dbus.dbus_bus_constructor")
+local dbus_services = require("dbus.service")
 local declared = require("data.declared")
 local desktop_presentation = require("pdog.desktop_presentation")
 local display = require("draw.display_list")
@@ -62,7 +64,9 @@ local versions_of = require("pdog.versions")
 --: extends(files_on_disk.FileSystem, leading.WatchPathInspector); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
 --: extends(on_disks.DiskFolders, listed_here.Disk)
 
---: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String }
+--: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String,
+--:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }) }
+--: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency)
 --: Outside = {
 --:   root = String,
 --:   is_linux = Boolean,
@@ -83,7 +87,7 @@ local INTERRUPTED = "interrupted!"
 return function(outside, start)
 	--: is(outside, Outside); is(start, passing.Start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
-	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start") })
+	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start"), create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus })
 	local home = sys.home_folder_path
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.app_folders). Everything below is handed the path and works the same in either.
 	local function place_for(which)

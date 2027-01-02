@@ -19,11 +19,10 @@ local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local databases = require("linux.databases")
 local polled_connection = require("dbus.polled_connection")
-local dbus_connection = require("dbus.connection")
-local dbus_notes = require("dbus.notes")
+local dbus_bus_constructors = require("dbus.dbus_bus_constructor")
 local disk_folder = require("folders.disk_folder")
 local watcher = require("linux.watcher")
-local dbus_service = require("dbus.service")
+local dbus_services = require("dbus.service")
 local dbus_value = require("dbus.variant_values")
 local descriptors = require("linux.descriptors")
 local linux_files = require("linux.files")
@@ -102,7 +101,9 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   mixer_name = Optional(String),
 --:   name = Optional(String),
 --:   log = Function({ String }, {}),
+--:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
 --: }
+--: extends(LinuxSystemOptions, dbus_bus_constructors.DbusBusConstructorDependency)
 --: extends(linux_connections.SocketConnection, web_server.Connection)
 --: extends(listeners.SocketListener, web_server.Listener)
 --: extends(inflate.Decoder, http.ContentDecoder)
@@ -200,17 +201,16 @@ function M.create_computer(options)
 	end
 	local function connect_input_session_bus() return connect_input_bus(get_nonempty_variable("DBUS_SESSION_BUS_ADDRESS")) end
 
-	local create_bus_connection = dbus_connection({ sockets = socket_event_loop, now_ms = process_functions.now_ms, uid = process_functions.get_user_id(), memory = memory, log = log,
-		close = function(fd) options.c.close(fd) end })
 	local function connect_dbus(bus_name)
 		--: is(bus_name, OneOf("session", "system"))
-		--: returns(dbus_service.Bus)
+		--: returns(dbus_services.Bus)
 		-- D-Bus Specification, "Well-known Message Bus Instances". The default address of the session bus is that of systemd
 		-- (sd_bus_open_user.3).
 		local runtime_folder_path = get_nonempty_variable("XDG_RUNTIME_DIR")
 		local address = bus_name == "system" and (get_nonempty_variable("DBUS_SYSTEM_BUS_ADDRESS") or "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket")
 			or get_nonempty_variable("DBUS_SESSION_BUS_ADDRESS") or runtime_folder_path and "unix:path=" .. runtime_folder_path .. "/bus" or ""
-		return dbus_service(create_bus_connection(address), dbus_notes)
+		return options.create_dbus_bus({ dbus_server_address = address, dbus_socket_event_loop = socket_event_loop, get_dbus_clock_ms = process_functions.now_ms, dbus_user_id = process_functions.get_user_id(),
+			close_dbus_descriptor = function(fd) options.c.close(fd) end, dbus_message_memory = memory, log_dbus_error = log })
 	end
 
 	-- The accessibility bus has an address of its own, which the session bus knows.

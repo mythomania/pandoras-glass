@@ -8,8 +8,8 @@ of the agent whose last message holds the design or findings, in the `subagents/
 
 What is decided is in settled.md, "Safety and privacy". The notifications are the first part that is built this way (`lua/pdog/startup/notifications.lua`).
 
-1. **D-Bus interfaces in files of their own.** `dbus/service.lua` and `dbus/connection.lua` declare them next to the implementations, and about 40 files
-   and the generated modules in `dbus/made` load them from there.
+1. **More interfaces in files of their own.** `dbus/polled_connection.lua` and `linux/sockets.lua` still declare theirs next to the implementations. `dbus/service.lua`,
+   `dbus/connection.lua` and the generated modules in `dbus/made` no longer load one; `pdog/startup/dbus.lua` chooses the implementations.
 2. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. The checker reports
    an implementation among the ordinary modules: a file that creates an object of an interface from another file. Not counted yet: how many files that affects, and whether `elements.Element` is an interface.
 3. **Files can't exchange anything through a module that they both load.** That takes `Mutable` being checked (docs/types.md, "Readonly"), and a rule that
