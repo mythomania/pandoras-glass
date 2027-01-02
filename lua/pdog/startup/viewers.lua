@@ -5,7 +5,7 @@
 --     things: pdog.address_resolution's. where_is(at) -> what a list says of where a thing is that is in no folder
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); pdog.startup.main makes those tiles again when it changes
 --     saving: a files.save_queue. letters(size): how text in a picture is written
---     repositories: of pdog.startup.repositories, or nil. text_help: of pdog.startup.text_checkers, or nil. run_way: of pdog.startup.script_runner, or nil. schemas, loading: of pdog.startup.schemas. families: of pdog.startup.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as pdog.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil
+--     repositories: of pdog.startup.repositories, or nil. text_help: of pdog.startup.text_assistance, or nil. run_way: of pdog.startup.script_runner, or nil. schemas, loading: of pdog.startup.schemas. families: of pdog.startup.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as pdog.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil
 local image_orientation = require("image.orientation")
 local abilities = require("computer.platform_interface")
 local also = require("pdog.viewers.alternative_views")

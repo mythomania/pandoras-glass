@@ -237,8 +237,7 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 - **Replaceable interface text:** "arbitrary replacement of ui text a la ~/.config/quickshell/", where `Config.speak` changes each label when it's shown. Speech styles, the person's own wording and
   translations are all functions that can be replaced and combined. An element says by its type whether its text is interface text or content, so the checker reports each place that doesn't.
   Interface text keeps the values in it apart from its template, so that the name in "Move “notes.txt” to trash" stays as it is. Search still finds an action by its original label.
-- **Emoji shortcodes:** "discord style emoji shortcodes", "non monolithic". Suggestions come from one more `writing.language_assistant`. Replacing `:smile:` at the closing colon is an interface for
-  replacing text while typing, which abbreviations and `->` could use too. Undo brings back what was typed. Off in code. Most fields other than open files and data have no suggestions yet, nor do fields in the web page.
+- **Emoji shortcodes outside open text files** (built for those: documents.md): most other fields, such as search and rename, neither replace nor suggest them, and neither do fields in the web page.
 - **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
   `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
 - **Controls from a signature,** "design automation", "should internally be just another projection of the api": "buttons to do arbitrary things", "drop areas to do arbitrary things",
