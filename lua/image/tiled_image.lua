@@ -1,6 +1,6 @@
 -- Loads the tiles of an image (image.mipmap_tiles) from any source, caches them, and selects what to draw until all of them are loaded.
 -- Used by windows, pages and the GPU renderer alike. The type parameter I is the content of a tile: pixels in a window, an address in a
--- page. docs/media.md, "Pictures in steps", explains the design.
+-- page. docs/media.md, "Mipmap tiles", explains the design.
 local changes = require("object_store.change_tracking")
 local image_orientation = require("image.orientation")
 local mipmap_tiles = require("image.mipmap_tiles")

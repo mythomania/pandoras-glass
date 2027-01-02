@@ -51,7 +51,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
 | bilinear, and the mean of the area for shrinking (as today) | 1 | 4 | itself | the next larger step |
 | bicubic | 2 | 16 | bilinear | one step larger than that |
 
-- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic is chosen for fine detail, and the mean has weakened that:
+- **Which steps are right for what:** a mipmap level (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic is chosen for fine detail, and the mean has weakened that:
   the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `source_oversampling_log2` is 1 for it. Up to 16 pixels go into one in each direction then, and the card reads all 256 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it.
 - **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
 - **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.

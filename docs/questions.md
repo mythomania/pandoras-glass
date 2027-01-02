@@ -144,7 +144,7 @@ Taken by the app's agent, not settled by the user.
 - **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.
 
 ## Screenshots, the dialog for a place, and the portal
-Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, section 5, with the same numbers.
+Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, which explains the open ones (6 to 8) under the same numbers.
 
 1. **Where a screenshot lives until it's saved.** Taken: as a draft in the app's state, not among the person's files. Built as a PNG file in the state folder (`drafts/`), so that opening, restoring and unsaved changes work as for any file.
 2. **Closing an unsaved screenshot.** Taken: closing keeps the draft, and the search lists closed ones ("draft" narrows to them). Like unsaved changes, a draft isn't forgotten after a time: it stays until somebody saves it or deletes it in its window. Open: whether drafts that nobody opened for long should go by themselves.

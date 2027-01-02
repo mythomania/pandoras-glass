@@ -1,4 +1,4 @@
--- Plays a video. The sound that is heard is the clock, and the frames follow it ("Picture and sound in step" in docs/media.md).
+-- Plays a video. The sound that is heard is the clock, and the frames follow it ("Audio and video synchronization" in docs/media.md).
 --
 -- After ten seconds of pause, only the shown frame is kept and the processes of the video are stopped (OpenVideo:stop_idle_processes() in
 -- video.video_reader). The player schedules an update when there is another frame or line to show, so a program that waits for events wakes

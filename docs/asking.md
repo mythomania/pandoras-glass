@@ -16,7 +16,7 @@ script. And it's not a new kind of thing in the app:
   `actions/action.lua`, `resource_window.lua`]. `pdog do ACTION` starts one from outside [C: `pdog/open_requests.lua`]. What's missing is the way back.
 - **What is asked about is a thing in its ordinary window.** A text is edited where texts are edited, a picture where pictures are. No kind of thing gets a window or a
   start command of its own (docs/settled.md), so there is no "prompt window".
-- **Something new is a draft.** A thing that has no place yet exists for screenshots [C: docs/capture.md, "As built"]. "Write me a text" and "draw on a screenshot"
+- **Something new is a draft.** A thing that has no place yet exists for screenshots [C: docs/capture.md, "Unsaved screenshots and other drafts"]. "Write me a text" and "draw on a screenshot"
   begin as one.
 
 So three things are added: a result for `do`, two actions (`show`, `ask`), and a place where open asks are listed.
@@ -173,7 +173,7 @@ It may not, through this:
 
 **A caller inside a sandbox** can't reach the directory or the socket, and shouldn't. It would need the same two functions offered where sandboxes are let through:
 over D-Bus, behind a portal, with the thing handed as a file descriptor and the caller's identity taken from the portal, not from a process id. That's the serving
-side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not designed here.
+side that docs/capture.md plans for the file chooser ("Portal backend"). Not designed here.
 
 ## For the user to decide
 

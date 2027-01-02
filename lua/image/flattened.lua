@@ -1,4 +1,4 @@
--- Describes the files of drawing programs that contain a flattened image beside their layers (docs/media.md, "Layered files"). The app
+-- Describes the files of drawing programs that contain a flattened image beside their layers (docs/media.md, "Files with a flattened image inside"). The app
 -- shows that image and never renders layers. image.flattened_reading reads the files.
 local krita = require("image.flattened.krita")
 local openraster = require("image.flattened.openraster")
