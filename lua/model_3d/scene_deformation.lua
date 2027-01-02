@@ -14,7 +14,7 @@ local scenes = require("model_3d.scene")
 
 local M = {}
 
---: DeformedPrimitive = { node_index = Number, primitive_number = Number, primitive = scenes.Primitive, vertex_count = Number, is_skinned = Boolean }
+--: DeformedPrimitive = { node_index = Number, primitive_number = Number, primitive = scenes.Primitive, primitive_vertex_count = Number, is_skinned = Boolean }
 
 function M.find_morph_weights(scene, pose, node_index)
 	--: is(scene, scenes.Scene); is(pose, Optional(avatar_motion.AvatarPose)); is(node_index, Number)
@@ -36,7 +36,7 @@ function M.list_deformed_primitives(scene)
 			local is_skinned = skin ~= nil and attributes.joints_0 ~= nil and attributes.weights_0 ~= nil
 			local is_drawn = primitive.mode == "triangles" or primitive.mode == "triangle_strip" or primitive.mode == "triangle_fan"
 			if is_drawn and (is_skinned or #primitive.targets > 0) then
-				out[#out + 1] = { node_index = node_index, primitive_number = number, primitive = primitive, vertex_count = primitive.count, is_skinned = is_skinned }
+				out[#out + 1] = { node_index = node_index, primitive_number = number, primitive = primitive, primitive_vertex_count = primitive.count, is_skinned = is_skinned }
 			end
 		end
 	end)
@@ -46,7 +46,7 @@ end
 function M.read_vertices(scene, views, deformed_primitive)
 	--: is(scene, scenes.Scene); is(views, Map(Number, memories.View)); is(deformed_primitive, DeformedPrimitive)
 	--: returns(mesh_deformation.DeformableVertices)
-	local primitive, count = deformed_primitive.primitive, deformed_primitive.vertex_count
+	local primitive, count = deformed_primitive.primitive, deformed_primitive.primitive_vertex_count
 	local function read(view, parts)
 		--: is(view, Optional(scenes.View)); is(parts, Number)
 		--: returns(Optional(List(Number)))
@@ -66,17 +66,17 @@ function M.read_vertices(scene, views, deformed_primitive)
 	local node = scene.nodes[deformed_primitive.node_index]
 	local skin = deformed_primitive.is_skinned and node and node.skin and scene.skins[node.skin]
 	if skin then
-		local sets = {} --: is(sets, List({ joints = List(Number), weights = List(Number) }))
+		local sets = {} --: is(sets, List({ set_joint_numbers = List(Number), set_joint_weights = List(Number) }))
 		for set = 0, 1 do
 			local joints, weights = read(attributes["joints_" .. set], 4), read(attributes["weights_" .. set], 4)
-			if joints and weights then sets[#sets + 1] = { joints = joints, weights = weights } end
+			if joints and weights then sets[#sets + 1] = { set_joint_numbers = joints, set_joint_weights = weights } end
 		end
 		influences = 4 * #sets
 		for vertex = 0, count - 1 do
 			for number, set in ipairs(sets) do
 				for part = 1, 4 do
 					local at = vertex * influences + 4 * (number - 1) + part
-					joint_numbers[at], joint_weights[at] = set.joints[4 * vertex + part] or 0, set.weights[4 * vertex + part] or 0
+					joint_numbers[at], joint_weights[at] = set.set_joint_numbers[4 * vertex + part] or 0, set.set_joint_weights[4 * vertex + part] or 0
 				end
 			end
 		end

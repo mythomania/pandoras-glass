@@ -373,7 +373,7 @@ function M.new(o)
 			-- flying: the held ids of FLIES. Several at once add up, and a diagonal is as fast as a straight line.
 			-- held_turns: by id of TURN_DIRECTIONS, whether its key is still down, and how far it has to turn even if it isn't (radians).
 			local flying, held_turns, is_faster, held_move_timer, last_held_move_ms = {}, {}, false, nil, 0
-			--: is(flying, Set(String)); is(held_turns, Map(String, { is_key_down = Boolean, owed_radians = Number })); is(held_move_timer, Optional(timing.Timer))
+			--: is(flying, Set(String)); is(held_turns, Map(String, { is_turn_key_down = Boolean, owed_radians = Number })); is(held_move_timer, Optional(timing.Timer))
 			local function move_view_by_held_keys()
 				held_move_timer = nil
 				local seen = view
@@ -385,10 +385,10 @@ function M.new(o)
 				for id, held_turn in pairs(held_turns) do
 					local direction = TURN_DIRECTIONS[id] or {}
 					local angle = TURN_RADIANS_PER_SECOND * seconds
-					if not held_turn.is_key_down then angle = min(angle, held_turn.owed_radians) end
+					if not held_turn.is_turn_key_down then angle = min(angle, held_turn.owed_radians) end
 					held_turn.owed_radians = max(0, held_turn.owed_radians - angle)
 					yaw, pitch = yaw + (direction[1] or 0) * angle, pitch + (direction[2] or 0) * angle
-					if not held_turn.is_key_down and held_turn.owed_radians <= 0 then finished[#finished + 1] = id end
+					if not held_turn.is_turn_key_down and held_turn.owed_radians <= 0 then finished[#finished + 1] = id end
 				end
 				for _, id in ipairs(finished) do held_turns[id] = nil end
 				local right, up, forward = 0, 0, 0
@@ -432,10 +432,10 @@ function M.new(o)
 				if TURN_DIRECTIONS[id] then
 					local held_turn = held_turns[id]
 					if is_down then
-						held_turns[id] = { is_key_down = true, owed_radians = (held_turn and held_turn.owed_radians or 0) + STEP }
+						held_turns[id] = { is_turn_key_down = true, owed_radians = (held_turn and held_turn.owed_radians or 0) + STEP }
 						schedule_held_key_moves()
 					elseif held_turn then
-						held_turn.is_key_down = false
+						held_turn.is_turn_key_down = false
 						if held_turn.owed_radians <= 0 then held_turns[id] = nil end
 					end
 					return true
@@ -500,7 +500,7 @@ function M.new(o)
 			local behavior = avatar_scene and avatar_scene.avatar
 			local chosen_expression_index, is_gaze_following = 0, true
 			local selectable_expression_indices = {} --: is(selectable_expression_indices, List(Number))
-			for index, expression in ipairs(behavior and behavior.expressions or {}) do
+			for index, expression in ipairs(behavior and behavior.avatar_expressions or {}) do
 				if not GAZE_PRESETS[expression.preset] then selectable_expression_indices[#selectable_expression_indices + 1] = index end
 			end
 			local function choose_expression(index)
@@ -523,15 +523,15 @@ function M.new(o)
 			end
 			local expression_chooser = { id = "model_expression", label = around.label("model_expression") or "Expression", get_value_text = function()
 				noted:record_read("expression")
-				local expression = behavior and behavior.expressions[chosen_expression_index]
-				return expression and expression.name or nil
+				local expression = behavior and behavior.avatar_expressions[chosen_expression_index]
+				return expression and expression.expression_name or nil
 			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
 				noted:record_read("expression")
 				local choices = { { id = "0", label = "None", is_checked = chosen_expression_index == 0 } }
 				--: is(choices, List(choosers.ChooserChoice))
 				for _, index in ipairs(selectable_expression_indices) do
-					local expression = behavior and behavior.expressions[index]
-					if expression then choices[#choices + 1] = { id = ("%d"):format(index), label = expression.name, is_checked = chosen_expression_index == index } end
+					local expression = behavior and behavior.avatar_expressions[index]
+					if expression then choices[#choices + 1] = { id = ("%d"):format(index), label = expression.expression_name, is_checked = chosen_expression_index == index } end
 				end
 				return { { label = "", discriminator = "one", choices = choices } }
 			end, select_choice = function(id)

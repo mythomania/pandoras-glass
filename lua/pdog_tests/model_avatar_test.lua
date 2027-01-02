@@ -3,6 +3,7 @@
 local avatar_motion = require("model_3d.avatar_motion")
 local gltf = require("model_3d.gltf")
 local json = require("web.json")
+--: local Json = json.Json
 local mesh_deformation = require("model_3d.mesh_deformation")
 local scene_deformation = require("model_3d.scene_deformation")
 local scene_serialization = require("model_3d.scene_serialization")
@@ -36,7 +37,7 @@ end
 
 -- A Lua table as JSON: a list if it has a first element, and an object otherwise.
 local function json_text(value)
-	--: is(value, Unknown)
+	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return json.serialize_text(value) end
 	if type(value) == "number" then return json.serialize_number(value) end
@@ -69,7 +70,7 @@ end
 
 -- A GLB with these nodes and extensions. The mesh has two morph targets, which move its first corner by 1 along x and y.
 local function make_glb(nodes, extensions)
-	--: is(nodes, List(Unknown)); is(extensions, Unknown)
+	--: is(nodes, List(Json)); is(extensions, Json)
 	--: returns(String)
 	local positions = float_bytes({ 0, 1.5, 0, 0.1, 1.5, 0, 0.3, 1.5, 0 })
 	local first_target, second_target = float_bytes({ 1, 0, 0, 0, 0, 0, 0, 0, 0 }), float_bytes({ 0, 1, 0, 0, 0, 0, 0, 0, 0 })
@@ -78,7 +79,7 @@ local function make_glb(nodes, extensions)
 	local inverse_bind = float_bytes({ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1.5, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.3, -1.5, 0, 1 })
 	local binary = positions .. first_target .. second_target .. joints .. weights .. inverse_bind
 	local views, at = {}, 0
-	--: is(views, List(Unknown))
+	--: is(views, List(Json))
 	for _, part in ipairs({ positions, first_target, second_target, joints, weights, inverse_bind }) do
 		views[#views + 1] = { buffer = 0, byteOffset = at, byteLength = #part }
 		at = at + #part
@@ -151,8 +152,8 @@ local function check_avatar(glb, happy_name, inner_eye_degrees)
 	--: returns()
 	local scene, views = read_scene(glb)
 	local behavior = assert(scene.avatar, "no avatar")
-	eq(behavior.expressions[1].name, happy_name)
-	eq(behavior.expressions[1].preset, "happy")
+	eq(behavior.avatar_expressions[1].expression_name, happy_name)
+	eq(behavior.avatar_expressions[1].preset, "happy")
 	assert(behavior.gaze and behavior.gaze.moves_eye_bones)
 	eq(#behavior.spring_bone_chains, 1)
 	eq(#behavior.spring_bone_colliders, 1)
@@ -223,7 +224,7 @@ local function check_avatar(glb, happy_name, inner_eye_degrees)
 end
 
 local function eq_tables(got, want, what)
-	--: is(got, Unknown); is(want, Unknown); is(what, String)
+	--: is(got, Json); is(want, Json); is(what, String)
 	--: returns()
 	if type(got) ~= "table" or type(want) ~= "table" then return eq(got, want, what) end
 	for name, value in pairs(want) do eq_tables(got[name], value, what .. "." .. tostring(name)) end
@@ -243,8 +244,8 @@ end
 function T.binary_expressions_and_constraints()
 	local scene = read_scene(make_version_1_glb())
 	local behavior = assert(scene.avatar)
-	eq(behavior.expressions[2].name, "Wink")
-	eq(behavior.expressions[2].is_binary, true)
+	eq(behavior.avatar_expressions[2].expression_name, "Wink")
+	eq(behavior.avatar_expressions[2].is_binary, true)
 	eq(#behavior.node_constraints, 1)
 	eq(behavior.node_constraints[1].constraint_kind, "rotation")
 end

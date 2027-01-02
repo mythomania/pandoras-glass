@@ -327,35 +327,35 @@ function M.write(scene, to)
 	local avatar = scene.avatar
 	number(avatar and 1 or 0)
 	if not avatar then return end
-	number(#avatar.expressions)
-	for _, expression in ipairs(avatar.expressions) do
-		text(expression.name)
+	number(#avatar.avatar_expressions)
+	for _, expression in ipairs(avatar.avatar_expressions) do
+		text(expression.expression_name)
 		text(expression.preset)
 		flag(expression.is_binary)
 		choice(GAZE_OVERRIDE_AT, expression.gaze_override)
 		number(#expression.morph_target_binds)
 		for _, bind in ipairs(expression.morph_target_binds) do
-			number(bind.node)
+			number(bind.morph_node)
 			number(bind.morph_target)
-			number(bind.weight)
+			number(bind.morph_weight)
 		end
 		number(#expression.material_color_binds)
 		for _, bind in ipairs(expression.material_color_binds) do
-			number(bind.material)
-			row(bind.color, 4)
+			number(bind.color_material)
+			row(bind.bound_color, 4)
 		end
 		number(#expression.texture_transform_binds)
 		for _, bind in ipairs(expression.texture_transform_binds) do
-			number(bind.material)
-			row(bind.scale, 2)
-			row(bind.offset, 2)
+			number(bind.transform_material)
+			row(bind.bound_uv_scale, 2)
+			row(bind.bound_uv_offset, 2)
 		end
 	end
 	local gaze = avatar.gaze
 	number(gaze and 1 or 0)
 	if gaze then
 		flag(gaze.moves_eye_bones)
-		number(gaze.head)
+		number(gaze.head_node)
 		number(gaze.left_eye or 0)
 		number(gaze.right_eye or 0)
 		row(gaze.offset_from_head, 3)
@@ -367,10 +367,10 @@ function M.write(scene, to)
 	end
 	number(#avatar.spring_bone_chains)
 	for _, chain in ipairs(avatar.spring_bone_chains) do
-		number(#chain.joints)
-		for _, joint in ipairs(chain.joints) do
-			number(joint.node)
-			number(joint.tail or 0)
+		number(#chain.chain_joints)
+		for _, joint in ipairs(chain.chain_joints) do
+			number(joint.swinging_node)
+			number(joint.tail_node or 0)
 			number(joint.hit_radius)
 			number(joint.stiffness)
 			number(joint.gravity_power)
@@ -378,12 +378,12 @@ function M.write(scene, to)
 			number(joint.drag_force)
 		end
 		numbers(chain.colliders)
-		number(chain.center or 0)
+		number(chain.chain_center_node or 0)
 	end
 	number(#avatar.spring_bone_colliders)
 	for _, collider in ipairs(avatar.spring_bone_colliders) do
-		number(collider.node)
-		row(collider.offset, 3)
+		number(collider.collider_node)
+		row(collider.collider_offset, 3)
 		number(collider.radius)
 		local capsule_tail = collider.capsule_tail
 		number(capsule_tail and 1 or 0)
@@ -391,11 +391,11 @@ function M.write(scene, to)
 	end
 	number(#avatar.node_constraints)
 	for _, constraint in ipairs(avatar.node_constraints) do
-		number(constraint.node)
-		number(constraint.source)
+		number(constraint.constrained_node)
+		number(constraint.constraint_source_node)
 		choice(CONSTRAINT_KIND_AT, constraint.constraint_kind)
 		row(constraint.axis, 3)
-		number(constraint.weight)
+		number(constraint.constraint_weight)
 	end
 end
 
@@ -747,10 +747,10 @@ function M.read(from, most_made)
 		local name, preset, is_binary, gaze_override = text(), text(), flag(), choice(GAZE_OVERRIDES)
 		local morph_target_binds, material_color_binds, texture_transform_binds = {}, {}, {}
 		--: is(morph_target_binds, List(scenes.AvatarMorphTargetBind)); is(material_color_binds, List(scenes.AvatarMaterialColorBind)); is(texture_transform_binds, List(scenes.AvatarTextureTransformBind))
-		for place = 1, length() do morph_target_binds[place] = { node = index(node_count), morph_target = whole(), weight = number() } end
-		for place = 1, length() do material_color_binds[place] = { material = index(material_count), color = row(4) } end
-		for place = 1, length() do texture_transform_binds[place] = { material = index(material_count), scale = row(2), offset = row(2) } end
-		return { name = name, preset = preset, is_binary = is_binary, gaze_override = gaze_override, morph_target_binds = morph_target_binds,
+		for place = 1, length() do morph_target_binds[place] = { morph_node = index(node_count), morph_target = whole(), morph_weight = number() } end
+		for place = 1, length() do material_color_binds[place] = { color_material = index(material_count), bound_color = row(4) } end
+		for place = 1, length() do texture_transform_binds[place] = { transform_material = index(material_count), bound_uv_scale = row(2), bound_uv_offset = row(2) } end
+		return { expression_name = name, preset = preset, is_binary = is_binary, gaze_override = gaze_override, morph_target_binds = morph_target_binds,
 			material_color_binds = material_color_binds, texture_transform_binds = texture_transform_binds }
 	end
 	local function read_avatar()
@@ -762,7 +762,7 @@ function M.read(from, most_made)
 		if flag() then
 			local moves_eye_bones, head, left_eye, right_eye, offset_from_head = flag(), index(node_count), optional_index(node_count), optional_index(node_count), row(3)
 			local horizontal_inner, horizontal_outer, vertical_down, vertical_up = range_map(), range_map(), range_map(), range_map()
-			gaze = { moves_eye_bones = moves_eye_bones, head = head, left_eye = left_eye, right_eye = right_eye, offset_from_head = offset_from_head,
+			gaze = { moves_eye_bones = moves_eye_bones, head_node = head, left_eye = left_eye, right_eye = right_eye, offset_from_head = offset_from_head,
 				horizontal_inner = horizontal_inner, horizontal_outer = horizontal_outer, vertical_down = vertical_down, vertical_up = vertical_up }
 		end
 		for place = 1, length() do
@@ -770,7 +770,7 @@ function M.read(from, most_made)
 			--: is(joints, List(scenes.SpringBoneJoint))
 			for at = 1, length() do
 				local node, tail = index(node_count), optional_index(node_count)
-				joints[at] = { node = node, tail = tail, hit_radius = number(), stiffness = number(), gravity_power = number(), gravity_direction = row(3), drag_force = number() }
+				joints[at] = { swinging_node = node, tail_node = tail, hit_radius = number(), stiffness = number(), gravity_power = number(), gravity_direction = row(3), drag_force = number() }
 				pause()
 			end
 			local used = {}
@@ -778,13 +778,13 @@ function M.read(from, most_made)
 			local count = length()
 			-- The list of colliders comes after the chains, so these are compared with it below.
 			for at = 1, count do used[at] = whole() end
-			chains[place] = { joints = joints, colliders = used, center = optional_index(node_count) }
+			chains[place] = { chain_joints = joints, colliders = used, chain_center_node = optional_index(node_count) }
 		end
 		for place = 1, length() do
 			local node, offset, radius = index(node_count), row(3), number()
 			local capsule_tail = nil --: is(capsule_tail, Optional(List(Number)))
 			if flag() then capsule_tail = row(3) end
-			colliders[place] = { node = node, offset = offset, radius = radius, capsule_tail = capsule_tail }
+			colliders[place] = { collider_node = node, collider_offset = offset, radius = radius, capsule_tail = capsule_tail }
 		end
 		for _, chain in ipairs(chains) do
 			for _, collider in ipairs(chain.colliders) do
@@ -794,9 +794,9 @@ function M.read(from, most_made)
 		end
 		for place = 1, length() do
 			local node, source, kind, axis, weight = index(node_count), index(node_count), choice(CONSTRAINT_KINDS), row(3), number()
-			constraints[place] = { node = node, source = source, constraint_kind = kind, axis = axis, weight = weight }
+			constraints[place] = { constrained_node = node, constraint_source_node = source, constraint_kind = kind, axis = axis, constraint_weight = weight }
 		end
-		return { expressions = expressions, gaze = gaze, spring_bone_chains = chains, spring_bone_colliders = colliders, node_constraints = constraints }
+		return { avatar_expressions = expressions, gaze = gaze, spring_bone_chains = chains, spring_bone_colliders = colliders, node_constraints = constraints }
 	end
 
 	local front = number()

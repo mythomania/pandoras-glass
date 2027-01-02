@@ -110,10 +110,10 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 -- expression's weight. preset: its name among those that VRM 1 defines, such as "happy", "blink" or "lookLeft", or "".
 -- is_binary: its weight counts as 1 above 0.5 and as 0 otherwise. gaze_override: what it does to the expressions that turn
 -- the eyes while it's used: "none", "block" (they're off) or "blend" (they're weakened by its weight).
---: AvatarMorphTargetBind = { node = Number, morph_target = Number, weight = Number }
---: AvatarMaterialColorBind = { material = Number, color = List(Number) }
---: AvatarTextureTransformBind = { material = Number, scale = List(Number), offset = List(Number) }
---: AvatarExpression = { name = String, preset = String, is_binary = Boolean, gaze_override = String,
+--: AvatarMorphTargetBind = { morph_node = Number, morph_target = Number, morph_weight = Number }
+--: AvatarMaterialColorBind = { color_material = Number, bound_color = List(Number) }
+--: AvatarTextureTransformBind = { transform_material = Number, bound_uv_scale = List(Number), bound_uv_offset = List(Number) }
+--: AvatarExpression = { expression_name = String, preset = String, is_binary = Boolean, gaze_override = String,
 --:     morph_target_binds = List(AvatarMorphTargetBind), material_color_binds = List(AvatarMaterialColorBind), texture_transform_binds = List(AvatarTextureTransformBind) }
 --
 -- How far an eye turns, or how much of an expression is used, for an angle to what is looked at: the angle, at most
@@ -122,22 +122,22 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --: GazeRangeMap = { input_max_degrees = Number, output_max = Number, curve = List(Number) }
 -- moves_eye_bones: the eyes are nodes that turn; otherwise the expressions "lookLeft" and so on are used. offset_from_head:
 -- from the head node to between the eyes, in the head's coordinates. inner: toward the nose. outer: away from it.
---: AvatarGaze = { moves_eye_bones = Boolean, head = Number, left_eye = Optional(Number), right_eye = Optional(Number), offset_from_head = List(Number),
+--: AvatarGaze = { moves_eye_bones = Boolean, head_node = Number, left_eye = Optional(Number), right_eye = Optional(Number), offset_from_head = List(Number),
 --:     horizontal_inner = GazeRangeMap, horizontal_outer = GazeRangeMap, vertical_down = GazeRangeMap, vertical_up = GazeRangeMap }
 --
--- A spring bone: a node that swings, as hair does. Its end is at `tail`, or 7 cm beyond it if that is nil. gravity_direction
--- is in the scene's coordinates. A chain's joints swing against its colliders. center: the inertia is that of movement
+-- A spring bone: a node that swings, as hair does. Its end is at `tail_node`, or 7 cm beyond it if that is nil. gravity_direction
+-- is in the scene's coordinates. A chain's joints swing against its colliders. chain_center_node: the inertia is that of movement
 -- relative to this node instead of to the room.
---: SpringBoneJoint = { node = Number, tail = Optional(Number), hit_radius = Number, stiffness = Number, gravity_power = Number, gravity_direction = List(Number), drag_force = Number }
---: SpringBoneChain = { joints = List(SpringBoneJoint), colliders = List(Number), center = Optional(Number) }
--- A sphere around `offset` in the node's coordinates, or a capsule from there to capsule_tail.
---: SpringBoneCollider = { node = Number, offset = List(Number), radius = Number, capsule_tail = Optional(List(Number)) }
+--: SpringBoneJoint = { swinging_node = Number, tail_node = Optional(Number), hit_radius = Number, stiffness = Number, gravity_power = Number, gravity_direction = List(Number), drag_force = Number }
+--: SpringBoneChain = { chain_joints = List(SpringBoneJoint), colliders = List(Number), chain_center_node = Optional(Number) }
+-- A sphere around `collider_offset` in the node's coordinates, or a capsule from there to capsule_tail.
+--: SpringBoneCollider = { collider_node = Number, collider_offset = List(Number), radius = Number, capsule_tail = Optional(List(Number)) }
 --
--- `node` takes its rotation from `source`, by `weight` from 0 to 1. constraint_kind: "rotation", "roll" (only around
--- `axis`, one of the node's own) or "aim" (`axis` points at the source).
---: NodeConstraint = { node = Number, source = Number, constraint_kind = String, axis = List(Number), weight = Number }
+-- `constrained_node` takes its rotation from `constraint_source_node`, by `constraint_weight` from 0 to 1. constraint_kind: "rotation", "roll" (only around
+-- `axis`, one of the constrained node's own) or "aim" (`axis` points at the source).
+--: NodeConstraint = { constrained_node = Number, constraint_source_node = Number, constraint_kind = String, axis = List(Number), constraint_weight = Number }
 --
---: AvatarBehavior = { expressions = List(AvatarExpression), gaze = Optional(AvatarGaze), spring_bone_chains = List(SpringBoneChain),
+--: AvatarBehavior = { avatar_expressions = List(AvatarExpression), gaze = Optional(AvatarGaze), spring_bone_chains = List(SpringBoneChain),
 --:     spring_bone_colliders = List(SpringBoneCollider), node_constraints = List(NodeConstraint) }
 
 -- One of several sets of nodes to show, if the file has more than one.

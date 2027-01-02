@@ -17,6 +17,7 @@ local folds = require("model_3d.scene_normalization")
 local scenes = require("model_3d.scene")
 local solid = require("gpu.triangle_pipeline")
 local memories = require("bind.memory")
+--: local avatar_motion = require("model_3d.avatar_motion")
 
 local M = {}
 
@@ -29,14 +30,11 @@ local floor, huge, max = math.floor, math.huge, math.max
 -- many tables and node matrices.
 --: Layout = { places = List(Number), tables = Number, matrices = Number, deformed_vertices = Number, words = Number, draws = Number, nodes = Number }
 -- A primitive whose vertices a pose moved. position_place, normal_place: the bytes of the records where they are.
--- is_in_scene_coordinates: a skin moved them, and the node's matrix doesn't apply. least, most, boxes, sizes: of the moved
--- vertices, as a Primitive has them; without least, the primitive can't be drawn.
---: DeformedPlacement = { position_place = Number, normal_place = Optional(Number), is_in_scene_coordinates = Boolean, least = Optional(List(Number)),
---:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
--- deformed_by_node: by node and then by primitive number. base_color_by_material, texture_transform_by_material: as an
--- AvatarPose has them.
---: PosedScene = { node_matrices = List(List(Number)), deformed_by_node = Map(Number, Map(Number, DeformedPlacement)),
---:     base_color_by_material = Map(Number, List(Number)), texture_transform_by_material = Map(Number, List(Number)) }
+-- is_in_scene_coordinates: a skin moved them, and the node's matrix doesn't apply. moved_bounds: what scene.check_primitive
+-- finds around the moved vertices; without it, the primitive can't be drawn.
+--: DeformedPlacement = { position_place = Number, normal_place = Optional(Number), is_in_scene_coordinates = Boolean, moved_bounds = Optional(scenes.Sound) }
+-- deformed_by_node: by node and then by primitive number.
+--: PosedScene = { avatar_pose = avatar_motion.AvatarPose, deformed_by_node = Map(Number, Map(Number, DeformedPlacement)) }
 -- at: the word of its table. count: vertices. image: whose picture is its color, if it has one. blends: it's translucent,
 -- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
 -- index_size: 2 or 4 if the card can read its indices itself, which are then that many bytes each from byte index_at
@@ -134,7 +132,7 @@ function M.write(scene, layout, words, has, fold, posed)
 	--: is(has, Has); is(fold, Fold); is(posed, Optional(PosedScene))
 	--: returns(List(Draw))
 	local floats = words:floats()
-	local world = posed and posed.node_matrices or scenes.calculate_world_matrices(scene)
+	local world = posed and posed.avatar_pose.node_matrices or scenes.calculate_world_matrices(scene)
 	local places = layout.places
 	-- Writes a matrix from a node's coordinates, folded, to the words at `at`, and returns it.
 	local function write_matrix(at, given)
@@ -187,7 +185,7 @@ function M.write(scene, layout, words, has, fold, posed)
 				for word = at, at + solid.DRAW - 1 do words:set(word, 0) end
 				local attributes = primitive.attributes
 				local indices = primitive.indices
-				local is_whole = has(node.mesh or 0, number) and count > 0 and (not deformed or deformed.least ~= nil) and put(at, "position", attributes.position)
+				local is_whole = has(node.mesh or 0, number) and count > 0 and (not deformed or deformed.moved_bounds ~= nil) and put(at, "position", attributes.position)
 					and (not indices or put(at, "indices", indices, 1))
 				-- Points the table at vertices that are in the records themselves.
 				local function put_deformed(name, place)
@@ -212,7 +210,7 @@ function M.write(scene, layout, words, has, fold, posed)
 					end
 					put(at, "color", attributes.color_0)
 					local material = primitive.material and scene.materials[primitive.material]
-					local base = posed and posed.base_color_by_material[primitive.material or 0] or material and material.base_color or { 1, 1, 1, 1 }
+					local base = posed and posed.avatar_pose.base_color_by_material[primitive.material or 0] or material and material.base_color or { 1, 1, 1, 1 }
 					for i = 1, 4 do floats:set(at + named("base") + i - 1, base[i] or 1) end
 					local alpha = material and ALPHAS[material.alpha_mode] or solid.alphas.opaque
 					words:set(at + named("alpha"), alpha)
@@ -228,7 +226,7 @@ function M.write(scene, layout, words, has, fold, posed)
 						words:set(at + named("wrap_down"), WRAPS[texture.wrap_v] or solid.wraps["repeat"])
 						-- KHR_texture_transform: scaled, turned counter-clockwise, moved.
 						local s, c = math.sin(texture.rotation), math.cos(texture.rotation)
-						local changed = posed and posed.texture_transform_by_material[primitive.material or 0]
+						local changed = posed and posed.avatar_pose.texture_transform_by_material[primitive.material or 0]
 						local sx, sy = changed and changed[1] or texture.scale[1] or 1, changed and changed[2] or texture.scale[2] or 1
 						local uv = { c * sx, s * sx, -s * sy, c * sy, changed and changed[3] or texture.offset[1] or 0, changed and changed[4] or texture.offset[2] or 0 }
 						for i = 1, 6 do floats:set(at + named("uv_a") + i - 1, uv[i] or 0) end
@@ -242,7 +240,7 @@ function M.write(scene, layout, words, has, fold, posed)
 						local position = attributes.position
 						if size > 0 and indices.stride == size and first % size == 0 and position and position.count <= 2 ^ 24 then index_at, index_size = first, size end
 					end
-					local bounds = deformed or primitive
+					local bounds = deformed and deformed.moved_bounds or primitive
 					local draw = { at = at, count = count, image = image, blends = alpha == solid.alphas.blend, matrix = matrix, least = bounds.least,
 						most = bounds.most, boxes = bounds.boxes, sizes = bounds.sizes, index_at = index_at, index_size = index_size }
 					--: is(draw, Draw)

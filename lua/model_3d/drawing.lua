@@ -54,7 +54,7 @@ function Shown.subscribe_to_changes(on_shown_model_changed)
 	--: returns()
 end
 -- Draws the avatar as this pose has moved it from the next frame on. For a scene without an avatar it does nothing.
-function Shown.set_avatar_pose(avatar_pose)
+function Shown.set_shown_avatar_pose(avatar_pose)
 	--: is(avatar_pose, avatar_motion.AvatarPose)
 	--: returns()
 end

@@ -119,22 +119,22 @@ local function read_version_1_expressions(vrm, mapping)
 			local bind = fields_of(raw)
 			local node, target = index_of(bind.node, #mapping.scene_nodes), bind.index
 			if node and type(target) == "number" and target >= 0 and target % 1 == 0 and target < 2 ^ 31 then
-				morphs[#morphs + 1] = { node = node, morph_target = target + 1, weight = number_or(bind.weight, 1) }
+				morphs[#morphs + 1] = { morph_node = node, morph_target = target + 1, morph_weight = number_or(bind.weight, 1) }
 			end
 		end
 		for _, raw in ipairs(items_of(fields.materialColorBinds)) do
 			local bind = fields_of(raw)
 			local material = type(bind.material) == "number" and mapping.material_index_by_file_position[bind.material + 1] or nil
 			-- Only the base color is drawn, so the other colors are left out.
-			if material and bind.type == "color" then colors[#colors + 1] = { material = material, color = numbers_or(bind.targetValue, { 1, 1, 1, 1 }) } end
+			if material and bind.type == "color" then colors[#colors + 1] = { color_material = material, bound_color = numbers_or(bind.targetValue, { 1, 1, 1, 1 }) } end
 		end
 		for _, raw in ipairs(items_of(fields.textureTransformBinds)) do
 			local bind = fields_of(raw)
 			local material = type(bind.material) == "number" and mapping.material_index_by_file_position[bind.material + 1] or nil
-			if material then transforms[#transforms + 1] = { material = material, scale = numbers_or(bind.scale, { 1, 1 }), offset = numbers_or(bind.offset, { 0, 0 }) } end
+			if material then transforms[#transforms + 1] = { transform_material = material, bound_uv_scale = numbers_or(bind.scale, { 1, 1 }), bound_uv_offset = numbers_or(bind.offset, { 0, 0 }) } end
 		end
 		local override = text_or(fields.overrideLookAt, "none")
-		out[#out + 1] = { name = name, preset = preset, is_binary = fields.isBinary == true, gaze_override = (override == "block" or override == "blend") and override or "none",
+		out[#out + 1] = { expression_name = name, preset = preset, is_binary = fields.isBinary == true, gaze_override = (override == "block" or override == "blend") and override or "none",
 			morph_target_binds = morphs, material_color_binds = colors, texture_transform_binds = transforms }
 	end
 	local expressions = fields_of(vrm.expressions)
@@ -188,7 +188,7 @@ local function read_version_0_expressions(vrm, mapping)
 				for _, node in ipairs(nodes_of_mesh[mesh] or {}) do
 					if binds_left > 0 then
 						binds_left = binds_left - 1
-						morphs[#morphs + 1] = { node = node, morph_target = target + 1, weight = number_or(bind.weight, 100) / 100 }
+						morphs[#morphs + 1] = { morph_node = node, morph_target = target + 1, morph_weight = number_or(bind.weight, 100) / 100 }
 					end
 				end
 			end
@@ -202,16 +202,16 @@ local function read_version_0_expressions(vrm, mapping)
 						binds_left = binds_left - 1
 						if property == "_Color" then
 							local color = numbers_or(value.targetValue, { 1, 1, 1, 1 })
-							colors[#colors + 1] = { material = material, color = { linear_from_srgb(color[1] or 1), linear_from_srgb(color[2] or 1), linear_from_srgb(color[3] or 1), color[4] or 1 } }
+							colors[#colors + 1] = { color_material = material, bound_color = { linear_from_srgb(color[1] or 1), linear_from_srgb(color[2] or 1), linear_from_srgb(color[3] or 1), color[4] or 1 } }
 						else
 							local st = numbers_or(value.targetValue, { 1, 1, 0, 0 })
-							transforms[#transforms + 1] = { material = material, scale = { st[1] or 1, st[2] or 1 }, offset = { st[3] or 0, 1 - (st[4] or 0) - (st[2] or 1) } }
+							transforms[#transforms + 1] = { transform_material = material, bound_uv_scale = { st[1] or 1, st[2] or 1 }, bound_uv_offset = { st[3] or 0, 1 - (st[4] or 0) - (st[2] or 1) } }
 						end
 					end
 				end
 			end
 		end
-		out[#out + 1] = { name = name, preset = preset, is_binary = group.isBinary == true, gaze_override = "none", morph_target_binds = morphs,
+		out[#out + 1] = { expression_name = name, preset = preset, is_binary = group.isBinary == true, gaze_override = "none", morph_target_binds = morphs,
 			material_color_binds = colors, texture_transform_binds = transforms }
 	end
 	return out
@@ -247,7 +247,7 @@ local function read_version_1_gaze(vrm, bones)
 		local curve = {} --: is(curve, List(Number))
 		return { input_max_degrees = number_or(map.inputMaxValue, 90), output_max = number_or(map.outputScale, moves_eye_bones and 10 or 1), curve = curve }
 	end
-	return { moves_eye_bones = moves_eye_bones, head = head, left_eye = bones.leftEye, right_eye = bones.rightEye,
+	return { moves_eye_bones = moves_eye_bones, head_node = head, left_eye = bones.leftEye, right_eye = bones.rightEye,
 		offset_from_head = numbers_or(look.offsetFromHeadBone, { 0, 0.06, 0 }), horizontal_inner = range_map(look.rangeMapHorizontalInner),
 		horizontal_outer = range_map(look.rangeMapHorizontalOuter), vertical_down = range_map(look.rangeMapVerticalDown), vertical_up = range_map(look.rangeMapVerticalUp) }
 end
@@ -268,7 +268,7 @@ local function read_version_0_gaze(vrm, bones, node_count)
 		return { input_max_degrees = number_or(map.xRange, 90), output_max = number_or(map.yRange, 10) / (moves_eye_bones and 1 or 100), curve = curve }
 	end
 	local offset = opposite_z(xyz_of(first_person.firstPersonBoneOffset, { 0, 0.06, 0 }))
-	return { moves_eye_bones = moves_eye_bones, head = head, left_eye = bones.leftEye, right_eye = bones.rightEye, offset_from_head = offset,
+	return { moves_eye_bones = moves_eye_bones, head_node = head, left_eye = bones.leftEye, right_eye = bones.rightEye, offset_from_head = offset,
 		horizontal_inner = range_map(first_person.lookAtHorizontalInner), horizontal_outer = range_map(first_person.lookAtHorizontalOuter),
 		vertical_down = range_map(first_person.lookAtVerticalDown), vertical_up = range_map(first_person.lookAtVerticalUp) }
 end
@@ -286,7 +286,7 @@ local function read_version_1_springs(extensions, mapping)
 		local is_capsule = shape.capsule ~= nil
 		local form = fields_of(is_capsule and shape.capsule or shape.sphere)
 		if node and (shape.capsule ~= nil or shape.sphere ~= nil) then
-			colliders[#colliders + 1] = { node = node, offset = numbers_or(form.offset, { 0, 0, 0 }), radius = number_or(form.radius, 0),
+			colliders[#colliders + 1] = { collider_node = node, collider_offset = numbers_or(form.offset, { 0, 0, 0 }), radius = number_or(form.radius, 0),
 				capsule_tail = is_capsule and numbers_or(form.tail, { 0, 0, 0 }) or nil }
 			collider_at[position] = #colliders
 		end
@@ -303,7 +303,7 @@ local function read_version_1_springs(extensions, mapping)
 			local node, tail = index_of(joint.node, #nodes), index_of(fields_of(raw_joints[at + 1]).node, #nodes)
 			if node and tail and not is_head[node] then
 				is_head[node] = true
-				joints[#joints + 1] = { node = node, tail = tail, hit_radius = number_or(joint.hitRadius, 0), stiffness = number_or(joint.stiffness, 1),
+				joints[#joints + 1] = { swinging_node = node, tail_node = tail, hit_radius = number_or(joint.hitRadius, 0), stiffness = number_or(joint.stiffness, 1),
 					gravity_power = number_or(joint.gravityPower, 0), gravity_direction = numbers_or(joint.gravityDir, { 0, -1, 0 }), drag_force = number_or(joint.dragForce, 0.5) }
 			end
 		end
@@ -319,7 +319,7 @@ local function read_version_1_springs(extensions, mapping)
 				end
 			end
 		end
-		if #joints > 0 then chains[#chains + 1] = { joints = joints, colliders = used, center = index_of(chain.center, #nodes) } end
+		if #joints > 0 then chains[#chains + 1] = { chain_joints = joints, colliders = used, chain_center_node = index_of(chain.center, #nodes) } end
 	end
 	return chains, colliders
 end
@@ -337,7 +337,7 @@ local function read_version_0_springs(vrm, mapping)
 		for _, raw_collider in ipairs(items_of(group.colliders)) do
 			local collider = fields_of(raw_collider)
 			if node then
-				colliders[#colliders + 1] = { node = node, offset = opposite_z(xyz_of(collider.offset, { 0, 0, 0 })), radius = number_or(collider.radius, 0), capsule_tail = nil }
+				colliders[#colliders + 1] = { collider_node = node, collider_offset = opposite_z(xyz_of(collider.offset, { 0, 0, 0 })), radius = number_or(collider.radius, 0), capsule_tail = nil }
 				own[#own + 1] = #colliders
 			end
 		end
@@ -368,12 +368,12 @@ local function read_version_0_springs(vrm, mapping)
 			-- A node that an earlier root led to is left out with all below it.
 			if node and not is_taken[at] then
 				is_taken[at] = true
-				joints[#joints + 1] = { node = at, tail = node.children[1], hit_radius = hit_radius, stiffness = stiffness, gravity_power = gravity_power,
+				joints[#joints + 1] = { swinging_node = at, tail_node = node.children[1], hit_radius = hit_radius, stiffness = stiffness, gravity_power = gravity_power,
 					gravity_direction = gravity_direction, drag_force = drag }
 				for _, child in ipairs(node.children) do waiting[#waiting + 1] = child end
 			end
 		end
-		if #joints > 0 then chains[#chains + 1] = { joints = joints, colliders = used, center = index_of(group.center, #nodes) } end
+		if #joints > 0 then chains[#chains + 1] = { chain_joints = joints, colliders = used, chain_center_node = index_of(group.center, #nodes) } end
 	end
 	return chains, colliders
 end
@@ -400,7 +400,7 @@ local function read_constraints(mapping)
 			end
 			local has_axis = kind == "rotation" or axis[1] ~= 0 or axis[2] ~= 0 or axis[3] ~= 0
 			if source and source ~= at and has_axis then
-				out[#out + 1] = { node = at, source = source, constraint_kind = kind, axis = axis, weight = math.max(0, math.min(1, number_or(fields.weight, 1))) }
+				out[#out + 1] = { constrained_node = at, constraint_source_node = source, constraint_kind = kind, axis = axis, constraint_weight = math.max(0, math.min(1, number_or(fields.weight, 1))) }
 			end
 		end
 	end
@@ -425,7 +425,7 @@ function M.read(root, mapping)
 		expressions, gaze = read_version_1_expressions(vrm, mapping), read_version_1_gaze(vrm, bones)
 		chains, colliders = read_version_1_springs(extensions, mapping)
 	end
-	return { expressions = expressions, gaze = gaze, spring_bone_chains = chains, spring_bone_colliders = colliders, node_constraints = read_constraints(mapping) }
+	return { avatar_expressions = expressions, gaze = gaze, spring_bone_chains = chains, spring_bone_colliders = colliders, node_constraints = read_constraints(mapping) }
 end
 
 return M

@@ -98,7 +98,7 @@ return function(o)
 		local first_vertex_of = {} --: is(first_vertex_of, List(Number))
 		for at, deformed in ipairs(deformed_primitives) do
 			first_vertex_of[at] = deformed_vertex_count
-			deformed_vertex_count = deformed_vertex_count + deformed.vertex_count
+			deformed_vertex_count = deformed_vertex_count + deformed.primitive_vertex_count
 		end
 		local layout, why = on_card.calculate_layout(scene, deformed_vertex_count)
 		if not layout then return told(nil, why) end
@@ -135,7 +135,7 @@ return function(o)
 		-- avatar_pose: what the next frame shows, nil for the scene as the file has it; is_pose_written: the records have it.
 		-- is_posed_sent: the card's process has those records.
 		local avatar_pose, is_pose_written, is_posed_sent = nil, true, true --: is(avatar_pose, Optional(avatar_motion.AvatarPose))
-		--: DeformedVertexState = { deformer = mesh_deformation.MeshDeformer, placement = on_card.DeformedPlacement, positions = List(Number), normals = List(Number), has_normals = Boolean }
+		--: DeformedVertexState = { deformer = mesh_deformation.MeshDeformer, vertex_placement = on_card.DeformedPlacement, deformed_positions = List(Number), deformed_normals = List(Number), has_normals = Boolean }
 		local deformed_states = {} --: is(deformed_states, Map(Number, DeformedVertexState))
 
 		-- Where the box pieces of the moved vertices are, as scene.check_primitive finds them for the file's own.
@@ -148,11 +148,7 @@ return function(o)
 				attributes = { position = { buffer = 0, at = placement.position_place, stride = 12, count = vertex_count, parts = 3, kind = "float32", is_normalized = false } } }
 			--: is(moved, scenes.Primitive)
 			local result = scenes.check_primitive(moved, buffers).check_more(math.huge)
-			if result.discriminator == "sound" then
-				placement.least, placement.most, placement.boxes, placement.sizes = result.least, result.most, result.boxes, result.sizes
-			else
-				placement.least, placement.most, placement.boxes, placement.sizes = nil, nil, nil, nil
-			end
+			if result.discriminator == "sound" then placement.moved_bounds = result else placement.moved_bounds = nil end
 		end
 
 		-- Moves the vertices that the pose moves otherwise than before, and returns what gpu_scene writes of the pose.
@@ -168,30 +164,29 @@ return function(o)
 					if not state then
 						local vertices = scene_deformation.read_vertices(scene, views, deformed)
 						local first_word = layout.deformed_vertices + 6 * (first_vertex_of[at] or 0)
-						local placed = { position_place = 4 * first_word, normal_place = vertices.normals and 4 * (first_word + 3 * deformed.vertex_count) or nil,
+						local placed = { position_place = 4 * first_word, normal_place = vertices.normals and 4 * (first_word + 3 * deformed.primitive_vertex_count) or nil,
 							is_in_scene_coordinates = deformed.is_skinned }
 						--: is(placed, on_card.DeformedPlacement)
-						state = { deformer = mesh_deformation.create_deformer(vertices), positions = {}, normals = {}, has_normals = vertices.normals ~= nil, placement = placed }
+						state = { deformer = mesh_deformation.create_deformer(vertices), deformed_positions = {}, deformed_normals = {}, has_normals = vertices.normals ~= nil, vertex_placement = placed }
 						--: is(state, DeformedVertexState)
 						deformed_states[at] = state
 					end
-					local placement = state.placement
+					local placement = state.vertex_placement
 					local weights = scene_deformation.find_morph_weights(scene, pose, deformed.node_index)
-					if state.deformer.deform_vertices(pose.node_matrices, weights, state.positions, state.normals) then
+					if state.deformer.deform_vertices(pose.node_matrices, weights, state.deformed_positions, state.deformed_normals) then
 						local first = placement.position_place / 4
-						for number = 1, 3 * deformed.vertex_count do floats:set(first + number - 1, state.positions[number] or 0) end
+						for number = 1, 3 * deformed.primitive_vertex_count do floats:set(first + number - 1, state.deformed_positions[number] or 0) end
 						if state.has_normals then
-							for number = 1, 3 * deformed.vertex_count do floats:set(first + 3 * deformed.vertex_count + number - 1, state.normals[number] or 0) end
+							for number = 1, 3 * deformed.primitive_vertex_count do floats:set(first + 3 * deformed.primitive_vertex_count + number - 1, state.deformed_normals[number] or 0) end
 						end
-						bound_deformed_vertices(deformed.primitive, placement, deformed.vertex_count)
+						bound_deformed_vertices(deformed.primitive, placement, deformed.primitive_vertex_count)
 					end
 					local of_node = by_node[deformed.node_index] or {}
 					--: is(of_node, Map(Number, on_card.DeformedPlacement))
 					of_node[deformed.primitive_number], by_node[deformed.node_index] = placement, of_node
 				end
 			end
-			return { node_matrices = pose.node_matrices, deformed_by_node = by_node, base_color_by_material = pose.base_color_by_material,
-				texture_transform_by_material = pose.texture_transform_by_material }
+			return { avatar_pose = pose, deformed_by_node = by_node }
 		end
 
 		local function rewrite()
@@ -524,7 +519,7 @@ return function(o)
 			rewrite()
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles") end
 			ask_pictures()
-			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, set_avatar_pose = set_avatar_pose, is_whole = function() return awaited == 0 end, close = close }, nil)
+			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, set_shown_avatar_pose = set_avatar_pose, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
 
 		local function check()

@@ -212,10 +212,10 @@ local function map_gaze_angle(range_map, degrees)
 	return evaluate_curve(range_map.curve, min(abs(degrees), most) / most) * range_map.output_max
 end
 
--- A spring bone as it's simulated: axis: toward its end, in its own coordinates at rest, and length in the scene. The
--- end is at (x, y, z) and was at (before_x, ...), in the room, or in the coordinates of `center`.
---: SpringBoneState = { joint = scenes.SpringBoneJoint, colliders = List(Number), center = Optional(Number), axis = List(Number), length = Number,
---:     x = Number, y = Number, z = Number, before_x = Number, before_y = Number, before_z = Number }
+-- A spring bone as it's simulated: rest_axis: toward its end, in its own coordinates at rest. bone_length: in the scene. The
+-- end is at (tail_x, tail_y, tail_z) and was at (before_x, ...), in the room, or in the coordinates of `inertia_center_node`.
+--: SpringBoneState = { joint = scenes.SpringBoneJoint, chain_collider_numbers = List(Number), inertia_center_node = Optional(Number), rest_axis = List(Number), bone_length = Number,
+--:     tail_x = Number, tail_y = Number, tail_z = Number, before_x = Number, before_y = Number, before_z = Number }
 
 return function(scene, now_ms)
 	--: is(scene, scenes.Scene); is(now_ms, Function({}, { Number }))
@@ -293,7 +293,7 @@ return function(scene, now_ms)
 	local constraints = {} --: is(constraints, List(scenes.NodeConstraint))
 	do
 		local on_node = {} --: is(on_node, Map(Number, scenes.NodeConstraint))
-		for _, constraint in ipairs(behavior.node_constraints) do on_node[constraint.node] = constraint end
+		for _, constraint in ipairs(behavior.node_constraints) do on_node[constraint.constrained_node] = constraint end
 		-- The nearest constraint on a node or above it.
 		local nearest = {} --: is(nearest, Map(Number, scenes.NodeConstraint))
 		for _, at in ipairs(parents_first) do
@@ -308,7 +308,7 @@ return function(scene, now_ms)
 			while #waiting > 0 do
 				local constraint = waiting[#waiting]
 				if not constraint then break end
-				local at = constraint.node
+				local at = constraint.constrained_node
 				if is_placed[at] or on_node[at] ~= constraint then
 					table.remove(waiting)
 				elseif is_waiting[at] then
@@ -320,9 +320,9 @@ return function(scene, now_ms)
 					is_waiting[at] = true
 					local node = nodes[at]
 					local parent = node and node.parent
-					local of_source, of_parent = nearest[constraint.source], parent and nearest[parent]
-					if of_source and not is_waiting[of_source.node] then waiting[#waiting + 1] = of_source end
-					if of_parent and not is_waiting[of_parent.node] then waiting[#waiting + 1] = of_parent end
+					local of_source, of_parent = nearest[constraint.constraint_source_node], parent and nearest[parent]
+					if of_source and not is_waiting[of_source.constrained_node] then waiting[#waiting + 1] = of_source end
+					if of_parent and not is_waiting[of_parent.constrained_node] then waiting[#waiting + 1] = of_parent end
 				end
 			end
 		end
@@ -331,7 +331,7 @@ return function(scene, now_ms)
 	local function apply_constraint(constraint)
 		--: is(constraint, scenes.NodeConstraint)
 		--: returns()
-		local at, source = constraint.node, constraint.source
+		local at, source = constraint.constrained_node, constraint.constraint_source_node
 		local own, source_rest = rest_rotation[at] or {}, rest_rotation[source] or {}
 		local source_now = rotations[source] or source_rest
 		local ax, ay, az = constraint.axis[1] or 0, constraint.axis[2] or 0, constraint.axis[3] or 0
@@ -358,19 +358,19 @@ return function(scene, now_ms)
 			local from_to = quaternion_between(fx, fy, fz, tx, ty, tz)
 			target = multiply_quaternions(invert_quaternion(above), multiply_quaternions(from_to, rest_here))
 		end
-		rotations[at] = slerp(own, target, constraint.weight)
+		rotations[at] = slerp(own, target, constraint.constraint_weight)
 	end
 
 	-- Spring bones, by node.
 	local spring_state_by_node, has_springs = {}, false
 	--: is(spring_state_by_node, Map(Number, SpringBoneState))
 	for _, chain in ipairs(behavior.spring_bone_chains) do
-		for _, joint in ipairs(chain.joints) do
-			local at = joint.node
+		for _, joint in ipairs(chain.chain_joints) do
+			local at = joint.swinging_node
 			local own = rest_world[at]
 			if own then
 				local ox, oy, oz
-				local tail = joint.tail and rest_world[joint.tail]
+				local tail = joint.tail_node and rest_world[joint.tail_node]
 				if tail then
 					ox, oy, oz = transform_point_back(own, tail[13] or 0, tail[14] or 0, tail[15] or 0)
 				else
@@ -383,11 +383,11 @@ return function(scene, now_ms)
 				local length = sqrt(dx * dx + dy * dy + dz * dz)
 				local axis_x, axis_y, axis_z = normalize(ox, oy, oz)
 				if length > 1e-6 and length < math.huge then
-					local center = chain.center
+					local center = chain.chain_center_node
 					local center_rest = center and rest_world[center]
 					if center_rest then x, y, z = transform_point_back(center_rest, x, y, z) end
-					spring_state_by_node[at] = { joint = joint, colliders = chain.colliders, center = center_rest and center or nil, axis = { axis_x, axis_y, axis_z }, length = length,
-						x = x, y = y, z = z, before_x = x, before_y = y, before_z = z }
+					spring_state_by_node[at] = { joint = joint, chain_collider_numbers = chain.colliders, inertia_center_node = center_rest and center or nil, rest_axis = { axis_x, axis_y, axis_z }, bone_length = length,
+						tail_x = x, tail_y = y, tail_z = z, before_x = x, before_y = y, before_z = z }
 					has_springs = true
 				end
 			end
@@ -418,11 +418,11 @@ return function(scene, now_ms)
 		local gaze = behavior.gaze
 		local target = viewer_position
 		if not gaze or not target or not is_following then return weights end
-		local head, head_rest = world[gaze.head], rest_world_rotation[gaze.head]
+		local head, head_rest = world[gaze.head_node], rest_world_rotation[gaze.head_node]
 		if not head or not head_rest then return weights end
 		local offset = gaze.offset_from_head
 		local ox, oy, oz = transform_point(head, offset[1] or 0, offset[2] or 0, offset[3] or 0)
-		local space = multiply_quaternions(world_rotation[gaze.head] or {}, invert_quaternion(head_rest))
+		local space = multiply_quaternions(world_rotation[gaze.head_node] or {}, invert_quaternion(head_rest))
 		local x, y, z = rotate_vector(invert_quaternion(space), (target[1] or 0) - ox, (target[2] or 0) - oy, (target[3] or 0) - oz)
 		-- left: the model's, which is up crossed with its front.
 		local left, ahead = x * front_z, z * front_z
@@ -462,7 +462,7 @@ return function(scene, now_ms)
 	local function apply_expressions(gaze_weights)
 		--: is(gaze_weights, Map(String, Number))
 		--: returns()
-		local chosen = behavior.expressions[chosen_expression]
+		local chosen = behavior.avatar_expressions[chosen_expression]
 		local is_gaze_overridden = chosen ~= nil and chosen.gaze_override ~= "none"
 		local function weight_of(index, expression)
 			--: is(index, Number); is(expression, scenes.AvatarExpression)
@@ -475,55 +475,55 @@ return function(scene, now_ms)
 		end
 		local morphs, colors, transforms = {}, {}, {}
 		--: is(morphs, Map(Number, List(Number))); is(colors, Map(Number, List(Number))); is(transforms, Map(Number, List(Number)))
-		for _, expression in ipairs(behavior.expressions) do
+		for _, expression in ipairs(behavior.avatar_expressions) do
 			for _, bind in ipairs(expression.morph_target_binds) do
-				local node = nodes[bind.node]
+				local node = nodes[bind.morph_node]
 				local mesh = node and node.mesh and scene.meshes[node.mesh]
 				if node and mesh and bind.morph_target <= #mesh.weights then
-					local weights = morphs[bind.node]
+					local weights = morphs[bind.morph_node]
 					if not weights then
 						weights = {}
 						for target, fallback in ipairs(mesh.weights) do weights[target] = node.weights and node.weights[target] or fallback end
-						morphs[bind.node] = weights
+						morphs[bind.morph_node] = weights
 					end
 				end
 			end
 			for _, bind in ipairs(expression.material_color_binds) do
-				local material = scene.materials[bind.material]
-				if material and not colors[bind.material] then colors[bind.material] = { material.base_color[1] or 1, material.base_color[2] or 1, material.base_color[3] or 1, material.base_color[4] or 1 } end
+				local material = scene.materials[bind.color_material]
+				if material and not colors[bind.color_material] then colors[bind.color_material] = { material.base_color[1] or 1, material.base_color[2] or 1, material.base_color[3] or 1, material.base_color[4] or 1 } end
 			end
 			for _, bind in ipairs(expression.texture_transform_binds) do
-				if not transforms[bind.material] then transforms[bind.material] = material_texture_transform(bind.material) end
+				if not transforms[bind.transform_material] then transforms[bind.transform_material] = material_texture_transform(bind.transform_material) end
 			end
 		end
 		-- What expressions change starts from 0 for morph targets, and from the material's own values otherwise.
-		for _, expression in ipairs(behavior.expressions) do
+		for _, expression in ipairs(behavior.avatar_expressions) do
 			for _, bind in ipairs(expression.morph_target_binds) do
-				local weights = morphs[bind.node]
+				local weights = morphs[bind.morph_node]
 				if weights and weights[bind.morph_target] then weights[bind.morph_target] = 0 end
 			end
 		end
-		for index, expression in ipairs(behavior.expressions) do
+		for index, expression in ipairs(behavior.avatar_expressions) do
 			local weight = weight_of(index, expression)
 			if weight > 0 then
 				for _, bind in ipairs(expression.morph_target_binds) do
-					local weights = morphs[bind.node]
+					local weights = morphs[bind.morph_node]
 					local before = weights and weights[bind.morph_target]
-					if weights and before then weights[bind.morph_target] = before + weight * bind.weight end
+					if weights and before then weights[bind.morph_target] = before + weight * bind.morph_weight end
 				end
 				for _, bind in ipairs(expression.material_color_binds) do
-					local material, color = scene.materials[bind.material], colors[bind.material]
+					local material, color = scene.materials[bind.color_material], colors[bind.color_material]
 					if material and color then
-						for i = 1, 4 do color[i] = (color[i] or 0) + weight * ((bind.color[i] or 0) - (material.base_color[i] or 1)) end
+						for i = 1, 4 do color[i] = (color[i] or 0) + weight * ((bind.bound_color[i] or 0) - (material.base_color[i] or 1)) end
 					end
 				end
 				for _, bind in ipairs(expression.texture_transform_binds) do
-					local transform, own = transforms[bind.material], material_texture_transform(bind.material)
+					local transform, own = transforms[bind.transform_material], material_texture_transform(bind.transform_material)
 					if transform then
-						transform[1] = (transform[1] or 1) + weight * ((bind.scale[1] or 1) - (own[1] or 1))
-						transform[2] = (transform[2] or 1) + weight * ((bind.scale[2] or 1) - (own[2] or 1))
-						transform[3] = (transform[3] or 0) + weight * ((bind.offset[1] or 0) - (own[3] or 0))
-						transform[4] = (transform[4] or 0) + weight * ((bind.offset[2] or 0) - (own[4] or 0))
+						transform[1] = (transform[1] or 1) + weight * ((bind.bound_uv_scale[1] or 1) - (own[1] or 1))
+						transform[2] = (transform[2] or 1) + weight * ((bind.bound_uv_scale[2] or 1) - (own[2] or 1))
+						transform[3] = (transform[3] or 0) + weight * ((bind.bound_uv_offset[1] or 0) - (own[3] or 0))
+						transform[4] = (transform[4] or 0) + weight * ((bind.bound_uv_offset[2] or 0) - (own[4] or 0))
 					end
 				end
 			end
@@ -544,9 +544,9 @@ return function(scene, now_ms)
 			local known = colliders[index]
 			if known then return known end
 			local collider = behavior.spring_bone_colliders[index]
-			local matrix = collider and world[collider.node]
+			local matrix = collider and world[collider.collider_node]
 			if not collider or not matrix then return nil end
-			local offset, tail = collider.offset, collider.capsule_tail or collider.offset
+			local offset, tail = collider.collider_offset, collider.capsule_tail or collider.collider_offset
 			local x, y, z = rotate_vector(to_room, transform_point(matrix, offset[1] or 0, offset[2] or 0, offset[3] or 0))
 			local tx, ty, tz = rotate_vector(to_room, transform_point(matrix, tail[1] or 0, tail[2] or 0, tail[3] or 0))
 			local placed = { x, y, z, tx - x, ty - y, tz - z, collider.radius }
@@ -562,14 +562,14 @@ return function(scene, now_ms)
 				local joint = spring.joint
 				local here, rest_here = world[at] or {}, world_rotation[at] or {}
 				local head_x, head_y, head_z = rotate_vector(to_room, here[13] or 0, here[14] or 0, here[15] or 0)
-				local center = spring.center
+				local center = spring.inertia_center_node
 				local center_matrix = center and world[center]
-				local x, y, z, before_x, before_y, before_z = spring.x, spring.y, spring.z, spring.before_x, spring.before_y, spring.before_z
+				local x, y, z, before_x, before_y, before_z = spring.tail_x, spring.tail_y, spring.tail_z, spring.before_x, spring.before_y, spring.before_z
 				if center_matrix then
 					x, y, z = rotate_vector(to_room, transform_point(center_matrix, x, y, z))
 					before_x, before_y, before_z = rotate_vector(to_room, transform_point(center_matrix, before_x, before_y, before_z))
 				end
-				local axis = spring.axis
+				local axis = spring.rest_axis
 				local toward_x, toward_y, toward_z = rotate_vector(to_room, rotate_vector(rest_here, axis[1] or 0, axis[2] or 0, axis[3] or 0))
 				local keeps = 1 - max(0, min(1, joint.drag_force))
 				local stiff, heavy = STEP_SECONDS * joint.stiffness, STEP_SECONDS * joint.gravity_power
@@ -577,14 +577,14 @@ return function(scene, now_ms)
 				local next_x = x + (x - before_x) * keeps + toward_x * stiff + (gravity[1] or 0) * heavy
 				local next_y = y + (y - before_y) * keeps + toward_y * stiff + (gravity[2] or 0) * heavy
 				local next_z = z + (z - before_z) * keeps + toward_z * stiff + (gravity[3] or 0) * heavy
-				local length = spring.length
+				local length = spring.bone_length
 				local function keep_length()
 					local dx, dy, dz = normalize(next_x - head_x, next_y - head_y, next_z - head_z)
 					if dx == 0 and dy == 0 and dz == 0 then dx, dy, dz = toward_x, toward_y, toward_z end
 					next_x, next_y, next_z = head_x + dx * length, head_y + dy * length, head_z + dz * length
 				end
 				keep_length()
-				for _, index in ipairs(spring.colliders) do
+				for _, index in ipairs(spring.chain_collider_numbers) do
 					local collider = collider_in_room(index)
 					if collider then
 						local cx, cy, cz, sx, sy, sz = collider[1] or 0, collider[2] or 0, collider[3] or 0, collider[4] or 0, collider[5] or 0, collider[6] or 0
@@ -608,9 +608,9 @@ return function(scene, now_ms)
 				if center_matrix then
 					local bx, by, bz = transform_point_back(center_matrix, rotate_vector(from_room, x, y, z))
 					local ax, ay, az = transform_point_back(center_matrix, rotate_vector(from_room, next_x, next_y, next_z))
-					spring.before_x, spring.before_y, spring.before_z, spring.x, spring.y, spring.z = bx, by, bz, ax, ay, az
+					spring.before_x, spring.before_y, spring.before_z, spring.tail_x, spring.tail_y, spring.tail_z = bx, by, bz, ax, ay, az
 				else
-					spring.before_x, spring.before_y, spring.before_z, spring.x, spring.y, spring.z = x, y, z, next_x, next_y, next_z
+					spring.before_x, spring.before_y, spring.before_z, spring.tail_x, spring.tail_y, spring.tail_z = x, y, z, next_x, next_y, next_z
 				end
 				local dx, dy, dz = rotate_vector(invert_quaternion(rest_here), rotate_vector(from_room, next_x - head_x, next_y - head_y, next_z - head_z))
 				dx, dy, dz = normalize(dx, dy, dz)
@@ -634,7 +634,7 @@ return function(scene, now_ms)
 			simulated_heading = heading
 			return false
 		end
-		for _, constraint in ipairs(constraints) do rotations[constraint.node] = nil end
+		for _, constraint in ipairs(constraints) do rotations[constraint.constrained_node] = nil end
 		for at in pairs(expression_rotations) do rotations[at] = nil end
 		place_all_nodes()
 		apply_expressions(compute_gaze())
