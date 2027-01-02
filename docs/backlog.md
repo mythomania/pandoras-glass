@@ -542,6 +542,10 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **"Hide all windows" on Windows** is written (`windows/window_hiding.lua`) but not connected: `win.dll` has to be rebuilt first
   ([windows.md](windows.md)). Tried in Wine with a DLL built for the test, never on Windows.
 - **"Hide all windows" on COSMIC** was never tried on COSMIC, only against the tests' own compositor.
+- **"Show all windows" when no window is hidden anymore:** after every hidden window was shown one at a time, by opening what it shows, the action still
+  reads "Show all windows", and the next Ctrl+Alt+H does nothing visible. It should hide the windows. Seen on Hyprland.
+- **"Show all windows" on KDE and GNOME** also brings back a window that was shown by opening what it shows and that the user then minimized. From
+  the code, not tried.
 - **Windows: a `.txt` file and "History" don't open**: opening a `.txt` file given on the command line, and choosing "History" in search, both
   say "unsupported file type". Seen in Wine, not tried on Windows.
 
