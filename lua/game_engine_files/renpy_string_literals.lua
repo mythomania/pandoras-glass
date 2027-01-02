@@ -10,6 +10,16 @@ local M = {}
 -- that is only a comment. string_literals: Those that begin in the line.
 --: RenpySourceLine = { line_number = Number, line_start_byte = Number, line_end_byte = Number, indentation = Number, preceding_comment = Optional(String), line_string_literals = List(RenpyStringLiteral), line_code = String }
 
+-- Patterns that could begin or end anywhere in a run of whitespace take quadratic time, and these files come from strangers.
+function M.trim_whitespace(text)
+	--: is(text, String)
+	--: returns(String)
+	local first_position, last_position = text:find("%S"), #text
+	if not first_position then return "" end
+	while text:find("^%s", last_position) do last_position = last_position - 1 end
+	return text:sub(first_position, last_position)
+end
+
 local LETTERS_OF_PREFIXES = "[rRuUbBfF]"
 
 -- Returns the logical lines that aren't empty. Raises an error for the user if a string or bracket isn't closed. pause(): Called at least every few milliseconds.
@@ -142,10 +152,12 @@ function M.decode_dialogue_literal(source, literal)
 	if literal.literal_prefix == "r" then return content end
 	-- One with three quotes is several paragraphs, each of which is shown by itself.
 	if #literal.quote_characters == 3 then
-		content = content:gsub(" *\n *", "\n"):gsub("^%s+", ""):gsub("%s+$", "")
+		local content_lines = {} --: is(content_lines, List(String))
+		for content_line in (content .. "\n"):gmatch("([^\n]*)\n") do content_lines[#content_lines + 1] = content_line:find("[^ ]") and content_line or "" end
+		content = table.concat(content_lines, "\n")
 		local paragraphs = {} --: is(paragraphs, List(String))
 		for paragraph in (content .. "\n\n"):gmatch("(.-)\n\n+") do
-			local trimmed_paragraph = paragraph:match("^%s*(.-)%s*$") or ""
+			local trimmed_paragraph = M.trim_whitespace(paragraph)
 			if trimmed_paragraph ~= "" then paragraphs[#paragraphs + 1] = unescape_dialogue((trimmed_paragraph:gsub("[ \n]+", " "))) end
 		end
 		return table.concat(paragraphs, "\n\n")
@@ -239,12 +251,13 @@ function M.find_python_code_texts(source, code_start_byte, code_end_byte, litera
 		end
 		-- More than enough for the names of these functions.
 		local code_before = source:sub(math.max(code_start_byte, first_literal.literal_start_byte - 64) + 1, first_literal.literal_start_byte)
-		local code_behind = source:sub(last_literal.literal_end_byte + 1, code_end_byte)
+		local behind_position = source:find("%S", last_literal.literal_end_byte + 1) or code_end_byte + 1
+		local character_behind = behind_position <= code_end_byte and source:sub(behind_position, behind_position) or ""
 		local role = nil --: is(role, Optional(OneOf("marked for translation", "character name", "whole expression")))
 		local function_name = (" " .. code_before):match("[^%w_.]([%a_][%w_]*)%s*%(%s*$")
-		if function_name and (function_name == "_" or function_name == "__" or function_name == "___" or function_name == "_p") and code_behind:find("^%s*%)") then role = "marked for translation"
-		elseif function_name == "Character" and code_behind:find("^%s*[,)]") then role = "character name"
-		elseif not source:sub(code_start_byte + 1, first_literal.literal_start_byte):find("%S") and not code_behind:find("%S") then role = "whole expression" end
+		if function_name and (function_name == "_" or function_name == "__" or function_name == "___" or function_name == "_p") and character_behind == ")" then role = "marked for translation"
+		elseif function_name == "Character" and (character_behind == ")" or character_behind == ",") then role = "character name"
+		elseif index == 1 and character_behind == "" and not source:sub(code_start_byte + 1, first_literal.literal_start_byte):find("%S") then role = "whole expression" end
 		if text and role then texts[#texts + 1] = { python_text = text, python_text_role = role, text_start_byte = first_literal.literal_start_byte, text_end_byte = last_literal.literal_end_byte }
 		elseif first_literal.literal_prefix ~= "b" then other_string_count = other_string_count + 1 end
 		index = index + literal_count

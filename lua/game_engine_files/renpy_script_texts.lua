@@ -5,6 +5,7 @@ local game_save = require("game_engine_files.game_save")
 local game_texts = require("game_engine_files.game_texts")
 local json = require("web.json")
 local renpy_string_literals = require("game_engine_files.renpy_string_literals")
+local renpy_text_losses = require("game_engine_files.renpy_text_losses")
 local results = require("results")
 
 local M = {}
@@ -26,35 +27,36 @@ local STATEMENT_KEYWORDS = {
 -- The statements of screens whose first argument is a text (renpy/screenlang.py).
 local SCREEN_TEXT_STATEMENTS = { text = true, textbutton = true, label = true } --: is(SCREEN_TEXT_STATEMENTS, Set(String))
 
--- replaced_from_byte, replaced_to_byte: The source of the text. dialogue_literal: The literal, if it has the rules of Ren'Py's own statements rather than Python's.
+-- text_from_byte, text_to_byte: The source of the text. dialogue_literal: The literal, if it has the rules of Ren'Py's own statements rather than Python's.
 --: RenpyScriptTextPlace = { text_from_byte = Number, text_to_byte = Number, dialogue_literal = Optional(RenpyStringLiteral) }
 --: FoundRenpyScriptTexts = { script_texts = List(game_texts.GameText), script_text_places = List(RenpyScriptTextPlace), other_string_count = Number, unknown_statement_count = Number }
 
--- who_source: nil for the narrator.
---: DialogueStatement = { who_source = Optional(String), what_literal = RenpyStringLiteral }
+-- who_source: The variable of the character, or a name. nil for the narrator. who_literal: If it's a name.
+--: DialogueStatement = { who_source = Optional(String), who_literal = Optional(RenpyStringLiteral), what_literal = RenpyStringLiteral }
 -- Returns nil if the line isn't dialogue (say_statement in renpy/parser.py).
 local function find_dialogue_statement(source, line)
 	--: is(source, String); is(line, RenpySourceLine)
 	--: returns(Optional(DialogueStatement))
 	local first_literal, second_literal = line.line_string_literals[1], line.line_string_literals[2]
 	if not first_literal or first_literal.literal_prefix ~= "" and first_literal.literal_prefix ~= "r" then return nil end
-	local who_source, what_literal = nil, first_literal --: is(who_source, Optional(String))
-	local code_before = source:sub(line.line_start_byte + 1, first_literal.literal_start_byte):match("^%s*(.-)%s*$") or ""
+	local who_source, who_literal, what_literal = nil, nil, first_literal --: is(who_source, Optional(String)); is(who_literal, Optional(RenpyStringLiteral))
+	local code_before = renpy_string_literals.trim_whitespace(source:sub(line.line_start_byte + 1, first_literal.literal_start_byte))
 	if code_before == "" then
 		-- A name as a string, and maybe attributes of its image.
 		if second_literal and source:sub(first_literal.literal_end_byte + 1, second_literal.literal_start_byte):find("^[%w_%-%s@\128-\255]*$") then
+			who_literal = first_literal
 			who_source, what_literal = renpy_string_literals.find_python_literal_text(source, first_literal), second_literal
 			-- "a" with x, or "a" id b, "c"
 			if source:find("^%s+with%s", first_literal.literal_end_byte + 1) or source:find("^%s+id%s", first_literal.literal_end_byte + 1) then return nil end
 		end
 	else
 		local first_word = code_before:match("^[%a_\128-\255][%w_\128-\255]*")
-		if not first_word or STATEMENT_KEYWORDS[first_word] or not code_before:find("^[%a_\128-\255][%w_.\128-\255]*[%w_%-%s@\128-\255]*$") then return nil end
 		who_source = code_before:match("^[%w_.\128-\255]+")
+		if not first_word or STATEMENT_KEYWORDS[first_word] or not who_source or not code_before:find("^[%w_%-%s@\128-\255]*$", #who_source + 1) then return nil end
 	end
-	local code_behind = source:sub(what_literal.literal_end_byte + 1, line.line_end_byte):match("^%s*(.-)%s*$") or ""
+	local code_behind = renpy_string_literals.trim_whitespace(source:sub(what_literal.literal_end_byte + 1, line.line_end_byte))
 	if code_behind ~= "" and code_behind:sub(1, 1) ~= "#" and code_behind:sub(1, 1) ~= "(" and not (code_behind:find("^nointeract%f[^%w_]") or code_behind:find("^with%s") or code_behind:find("^id%s")) then return nil end
-	return { who_source = who_source, what_literal = what_literal }
+	return { who_source = who_source, who_literal = who_literal, what_literal = what_literal }
 end
 
 local function find_script_texts(source, pause)
@@ -107,7 +109,7 @@ local function find_script_texts(source, pause)
 			block = blocks[#blocks]
 		end
 		if not block then break end
-		local code, category, language = line.line_code:match("^%s*(.-)%s*$") or "", block.block_category, block.block_language
+		local code, category, language = renpy_string_literals.trim_whitespace((line.line_code:gsub("%s+", " "))), block.block_category, block.block_language
 		local first_word, inner_category = code:match("^[%a_$][%w_]*") or "", "other" --: is(inner_category, RenpyBlockCategory)
 		local first_literal = line.line_string_literals[1]
 		if category == "translated strings" then
@@ -135,6 +137,10 @@ local function find_script_texts(source, pause)
 						local original_statement = original_line and find_dialogue_statement(comment, original_line)
 						if original_statement then original_dialogue = renpy_string_literals.decode_dialogue_literal(comment, original_statement.what_literal) end
 					end)
+				end
+				local who_literal = dialogue.who_literal
+				if who_literal and dialogue.who_source then
+					add_text("name", dialogue.who_source, nil, nil, line, { text_from_byte = who_literal.literal_start_byte, text_to_byte = who_literal.literal_end_byte, dialogue_literal = nil })
 				end
 				add_dialogue_literal(language and "translation" or "dialogue", dialogue.what_literal, dialogue.who_source, original_dialogue, line)
 			else
@@ -174,20 +180,6 @@ local function find_script_texts(source, pause)
 	return found
 end
 
--- What changing a text that isn't a translation does. Ren'Py finds the translation of dialogue by a checksum of the statement, and of other texts by the text.
--- is_dialogue_found_by_text: Whether the first is the case for this file.
-function M.create_translation_data_losses(script_texts, new_text_by_index, is_dialogue_found_by_text)
-	--: is(script_texts, List(game_texts.GameText)); is(new_text_by_index, Map(Number, String)); is(is_dialogue_found_by_text, Boolean)
-	--: returns(List(results.DataLoss))
-	for index in pairs(new_text_by_index) do
-		local script_text = script_texts[index]
-		if script_text and script_text.game_text_role ~= "translation" and (script_text.game_text_role ~= "dialogue" or is_dialogue_found_by_text) then
-			return { { recognized_cause = nil, lost_item_description = "the translations of the changed texts into other languages, if the game has any", identifying_content = nil, reason = "Ren'Py finds the translation of a text by the original text, so it shows the changed text in these languages too", changes_missing_since_unix_seconds = nil } }
-		end
-	end
-	return {}
-end
-
 function M.create_renpy_script_text_format(dependencies)
 	--: is(dependencies, game_save.GameFileFormatDependencies)
 	--: returns(game_texts.GameTextFormat)
@@ -205,14 +197,7 @@ function M.create_renpy_script_text_format(dependencies)
 			operation_sequence.set_current_operation(dependencies.run_computation_in_slices(function(pause)
 				if not json.is_utf8(content) then error("the script isn't valid UTF-8", 0) end
 				local found = find_script_texts(content, pause)
-				local unread_text_losses = {} --: is(unread_text_losses, List(results.DataLoss))
-				if found.unknown_statement_count > 0 then
-					unread_text_losses[1] = { recognized_cause = nil, lost_item_description = ("the texts in %d statements"):format(found.unknown_statement_count), identifying_content = nil, reason = "these statements aren't part of Ren'Py or couldn't be recognized", changes_missing_since_unix_seconds = nil }
-				end
-				if found.other_string_count > 0 then
-					unread_text_losses[#unread_text_losses + 1] = { recognized_cause = nil, lost_item_description = ("%d strings in code"):format(found.other_string_count), identifying_content = nil, reason = "nothing marks them as texts that the game shows", changes_missing_since_unix_seconds = nil }
-				end
-				text_file = { unread_text_losses = unread_text_losses, list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.script_texts), create_changed_text_content = function(changes, change_callback)
+				text_file = { unread_text_losses = renpy_text_losses.create_unread_text_losses(found.unknown_statement_count, found.other_string_count), list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.script_texts), create_changed_text_content = function(changes, change_callback)
 					local new_content, data_losses = content, {} --: is(data_losses, List(results.DataLoss))
 					return dependencies.run_computation_in_slices(function(pause_changes)
 						local new_text_by_index, parts, position = game_texts.index_game_text_changes(#found.script_texts, changes), {}, 0
@@ -230,7 +215,7 @@ function M.create_renpy_script_text_format(dependencies)
 						end
 						parts[#parts + 1] = content:sub(position + 1)
 						new_content = table.concat(parts)
-						data_losses = M.create_translation_data_losses(found.script_texts, new_text_by_index, true)
+						data_losses = renpy_text_losses.create_translation_data_losses(found.script_texts, new_text_by_index, true)
 					end, function(result)
 						if result.discriminator ~= "done" then return change_callback(result) end
 						change_callback(results.success_with_data_losses(new_content, data_losses))
