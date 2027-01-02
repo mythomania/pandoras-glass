@@ -30,11 +30,13 @@
 --   declared($x): where the field or type that $x names is declared: { path, type_name, name, text }. text: the type that is declared for a field
 --   type_text($x): its type as an annotation writes it
 --   role($x): "local", "field", "type", "global", "file" (the text in `require("...")`), or nil. in_annotation($x). path(): of the file
+--   local_declaration_line($x): the line on which the local variable that $x names is declared, or nil
 local conditions = require("annotated_lua.form.conditions")
 local describe = require("annotated_lua.describing")
 local new_annotations = require("annotated_lua.annotations")
 local new_naming = require("annotated_lua.naming")
 local patterns = require("annotated_lua.form.patterns")
+local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
 local children = syntax.children
 local ask = conditions.ask
@@ -663,6 +665,12 @@ return function(world)
 			end
 			local declaration = own.type == "Name" and file.names.declarations[own]
 			return type(declaration) == "string" and "global" or declaration and declaration.type == "Name" and "type" or (declaration or own.type == "Id") and "local" or nil
+		end,
+		local_declaration_line = function(node)
+			local own = node and name_node(node)
+			local declaration = own and (own.type == "Id" and own or own.type == "Name" and file.names.declarations[own])
+			if type(declaration) ~= "table" or declaration.type ~= "Id" then return nil end
+			return tonumber(tostring(source_file.place(file.source, declaration.from)):match("^%d+"))
 		end,
 		in_annotation = function(one)
 			local node = one.type and one or one.list[one.first]

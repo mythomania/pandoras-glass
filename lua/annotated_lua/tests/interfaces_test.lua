@@ -25,6 +25,11 @@ local CONSTRUCTOR = LOAD .. "local M = {}\nfunction M.create()\n\t--: returns(no
 local CASES = {
 	{ "an interface, a constructor and a user", { notifier = INTERFACE, screen = CONSTRUCTOR,
 		main = LOAD .. "local function tell(notifier)\n\t--: is(notifier, notifiers.Notifier)\n\t--: returns(Boolean)\n\tlocal is_shown, problem = notifier.show(notifier.sender_name)\n\tif notifier.withdraw then notifier.withdraw() end\n\tif is_shown then return true end\n\treturn #problem > 1\nend\nreturn tell" }, {} },
+	{ "a file that loads an implementation of an interface with a type parameter", { notifier = "local Store = {} --: is_interface(Store(T))\nfunction Store.take()\n\t--: returns(Optional(T))\nend\nreturn { Store = Store }",
+		screen = 'local stores = require("notifier")\nlocal M = {}\nfunction M.create()\n\t--: returns(stores.Store(String))\n\treturn { take = function() return nil end }\nend\nreturn M', main = 'return require("screen")' }, { "main loads screen" } },
+	{ "a file that implements an interface with a type parameter for its caller", { notifier = "local Store = {} --: is_interface(Store(T))\nfunction Store.take()\n\t--: returns(Optional(T))\nend\nreturn { Store = Store }",
+		screen = 'local stores = require("notifier")\nlocal M = {}\nfunction M.create(first)\n\t--: is(first, T)\n\t--: returns(stores.Store(T))\n\treturn { take = function() return first end }\nend\nreturn M', main = 'local screens = require("screen")\nlocal store = screens.create("a")\nlocal first = store.take()\nreturn first and first:upper()' }, { "main loads screen" } },
+	{ "is_data_type of an interface with a type parameter", { notifier = "local Store = {} --: is_interface(Store(T))\nfunction Store.take()\n\t--: returns(Optional(T))\nend\n--: is_data_type(Store)\nreturn Store" }, { "notifier: 'is_data_type' needs" } },
 	{ "a file that loads an implementation", { notifier = INTERFACE, screen = CONSTRUCTOR, main = 'return require("screen")' }, { "main loads screen" } },
 	{ "only the types of an implementation", { notifier = INTERFACE, screen = CONSTRUCTOR, main = '--: local screens = require("screen")\nreturn {}' }, {} },
 
