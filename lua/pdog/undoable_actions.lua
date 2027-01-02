@@ -32,6 +32,7 @@
 --   edited or saved by replacing it since; a folder or link there has to be the same one. In the trash nothing is saved, and names are given again, so there it always has to be the same item.
 --   Undoing an addition also fails if the item was changed since.
 --   Nothing is overwritten: if a name is taken, a number is added. Removed things go to the system's trash.
+local text_operations = require("unicode.text_operations")
 local described = require("web.type_descriptions")
 local folders = require("folders.folder")
 local http = require("web.http")
@@ -844,18 +845,22 @@ function M.new(o)
 		--: is(told, Added); is(properties, Optional(List(property.TextProperty)))
 		--: returns()
 		folder_at = thing.strip_version(folder_at)
-		add_all({ { name = name, is_folder = false, write = function(free, written)
-			if type(content) ~= "string" then return content(folder_at, free, written) end
+		add_all({ { name = name, is_folder = false, write = function(free, report_write_outcome)
+			-- It is written under a free name. Why that failed is said with the name that was asked for.
+			local report_write_outcome_naming_requested_file = function(why)
+				report_write_outcome(why and text_operations.replace_first_occurrence(why, free, name))
+			end --: is(report_write_outcome_naming_requested_file, Told)
+			if type(content) ~= "string" then return content(folder_at, free, report_write_outcome_naming_requested_file) end
 			reach.call(folder_at, "add_file", folder_change_json_codecs.new_file_json_codec.write({ name = free, content = content }, ""), function(result)
-				if result.discriminator ~= "done" then return why_into(folder_at, results.error_message_from_result(result), written) end
+				if result.discriminator ~= "done" then return why_into(folder_at, results.error_message_from_result(result), report_write_outcome_naming_requested_file) end
 				local all = properties or {}
-				if #all == 0 then return written(nil) end
+				if #all == 0 then return report_write_outcome_naming_requested_file(nil) end
 				look(thing.in_folder(reach, thing.strip_version(folder_at), free), function(new)
 					in_turn(#all, function(i, done)
 						local one, file = all[i], new and thing.find_part_of_type(types, new, "files.file.File")
 						if not one or not file or not file.can.set_property then return done(nil) end
 						reach.call(file.address, "set_property", folder_change_json_codecs.text_property_json_codec.write(one, ""), function() done(nil) end)
-					end, written)
+					end, report_write_outcome_naming_requested_file)
 				end)
 			end)
 		end } }, folder_at, told)

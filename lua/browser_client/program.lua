@@ -16,6 +16,12 @@ local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
 local contents = require("browser_client.file_urls")
 local doing = require("pdog.undoable_actions")
+local new_item_saving_module = require("pdog.new_item_saving")
+local parsing = require("pdog.typed_save_path_parsing")
+local destination_lookup = require("pdog.save_destination_lookup")
+local replacing = require("pdog.existing_file_replacement_decision")
+local item_access = require("pdog.read_only_item_access")
+local prompts = require("pdog.status_line_text_prompt")
 local fields = require("ui.text_field")
 local file_codec = require("files.file_codec")
 local file_types = require("files.file_types")
@@ -162,6 +168,38 @@ local function two(number)
 	--: is(number, Number)
 	--: returns(String)
 	return (number < 10 and "0" or "") .. number
+end
+
+-- A page knows neither the computer's home folder nor its paths, has no folder windows that could take a save prompt over, and replaces nothing.
+--: local reaching = require("pdog.resource_client")
+--: PageNewItemSavingDependencies = { page_resource_client = reaching.ResourceClient, page_type_descriptions = described.TypeDescriptions, page_create_file = Function({ String, doing.Content, String, doing.Added }, {}), page_log = Function({ String }, {}), list_window_owns = Function({}, { List(thing_windows.ResourceWindow) }) }
+--: is_data_type(PageNewItemSavingDependencies)
+local function create_page_new_item_saving(page)
+	--: is(page, PageNewItemSavingDependencies)
+	--: returns(new_item_saving_module.NewItemSaving, prompts.StatusLinePromptHost, Function({ prompts.StatusLinePromptViewDependencies }, { prompts.StatusLinePromptView }))
+	local save_prompt_host = prompts.create_status_line_prompt_host(function()
+		for _, own in ipairs(page.list_window_owns()) do own.placing() end
+	end)
+	local saved_item_access = item_access.create_read_only_item_access(page.page_resource_client, page.page_type_descriptions)
+	local new_item_saving = new_item_saving_module.create_new_item_saving({
+		parse_typed_path = parsing.parse_typed_save_path,
+		look_up_destination = destination_lookup.create_save_destination_lookup({ find_resource_at_address = saved_item_access.find_resource_at_address, find_entry_in_folder = saved_item_access.find_entry_in_folder,
+			find_child_item_address = saved_item_access.find_child_item_address, find_containing_folder_address = saved_item_access.find_containing_folder_address,
+			find_local_folder_address = nil, find_local_folder_path = nil,
+			find_displayed_folder_path = function() return nil end, local_home_folder_path = nil, destination_type_descriptions = page.page_type_descriptions }),
+		decide_about_existing_file = replacing.create_existing_file_replacement_decision({ is_same_file_address = function(address, other_address) return address == other_address end, has_unsaved_changes = function() return false end, ask_to_confirm = nil }),
+		new_item_prompt_host = save_prompt_host,
+		find_default_folder_address = function(item_address)
+			local folder = thing.split_entry_address(item_address)
+			return folder
+		end,
+		show_folder_with_prompt = nil,
+		written_item_access = saved_item_access,
+		create_new_item_file = page.page_create_file, replaced_file_operations = nil,
+		adjust_unfinished_save_count = function() end,
+		report_save_failure_of_closed_window = function(message) page.page_log(message) end,
+	})
+	return new_item_saving, save_prompt_host, prompts.create_status_line_prompt_view
 end
 
 return function(json_codecs, browser, parts)
@@ -549,36 +587,40 @@ return function(json_codecs, browser, parts)
 		if open_kept and not entry.requested_viewer_id then open_kept(entry.address, function() end) elseif open_at then open_at(entry.address, entry.requested_viewer_id, nil, 0, { is_back = true }) end
 	end
 	-- As pdog.program has it.
-	local function save_as(own, name, content, folder_at, taken, finished)
-		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+	local function continue_window_with_saved_file(own, saved_address, taken, finished)
+		--: is(own, Own); is(saved_address, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
 		--: returns()
-		local function failed(why)
+		local from, to = own.resource.address, thing.strip_version(saved_address)
+		local function show_opening_failure(why)
 			--: is(why, String)
 			--: returns()
+			-- The file is written, so this isn't a failure to save it.
 			taken(false)
-			own.show_message("Not saved: " .. why)
+			own.show_message("Saved, but it can't be opened: " .. why)
 			finished()
 		end
-		work.create_file(name, content, folder_at, function(change, why, at)
-			local go_on = open_at
-			if not change or not go_on then return failed(why) end
-			local from, to = own.resource.address, thing.strip_version(at)
-			taken(true)
-			kept[to] = own.serialize_state()
-			order[#order + 1] = to
-			go_on(to, nil, function(new, trouble)
-				if not new then return failed(trouble) end
-				closed.is_passing[own], closed.is_replaced[own] = true, true
-				own.close()
-				kept[from] = nil
-				not_saved.drop(from)
-				history.replaceState(nil, "", link_to(to))
-				save()
-				new.show_message("Saved as “" .. new.resource.name .. "”")
-				finished()
-			end, 0)
-		end)
+		local go_on = open_at
+		if not go_on then return show_opening_failure("this page can't open it.") end
+		taken(true)
+		kept[to] = own.serialize_state()
+		order[#order + 1] = to
+		go_on(to, nil, function(new, trouble)
+			if not new then return show_opening_failure(trouble) end
+			closed.is_passing[own], closed.is_replaced[own] = true, true
+			own.close()
+			kept[from] = nil
+			not_saved.drop(from)
+			history.replaceState(nil, "", link_to(to))
+			save()
+			new.show_message("Saved as “" .. new.resource.name .. "”")
+			finished()
+		end, 0)
 	end
+	local new_item_saving, save_prompt_host, create_save_prompt_view = create_page_new_item_saving({ page_resource_client = reach, page_type_descriptions = types, page_create_file = function(name, content, folder_address, on_created) work.create_file(name, content, folder_address, on_created) end, page_log = log, list_window_owns = function()
+		local out = {} --: is(out, List(Own))
+		for i, one in ipairs(windows) do out[i] = one.own end
+		return out
+	end })
 	closed.last = function()
 		local last = closed.list.list_entries()[1]
 		if not last then return nil end
@@ -635,7 +677,7 @@ return function(json_codecs, browser, parts)
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { find_window_control_rows = nil --[[ pages can't change the settings that a row is arranged in, so they have the most used actions ]], trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
+		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, continue_window_with_saved_file = continue_window_with_saved_file, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
 		find_external_question = nil, on_window_closing = nil,
 		-- What a page keeps is in the browser's storage, not in the program's folders.
@@ -666,8 +708,7 @@ return function(json_codecs, browser, parts)
 		kept_view = nil, keep_view = nil,
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
 		unpack = nil, pack = nil, pack_formats = nil,
-		-- A place for something new is asked in folder windows of the desktop (actions.new_item_location).
-		save_location_prompt = nil,
+		new_item_saving = new_item_saving, save_prompt_host = save_prompt_host, create_save_prompt_view = create_save_prompt_view, finish_adding_saved_file = nil,
 		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,
 		appearance = { get_theme = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)
