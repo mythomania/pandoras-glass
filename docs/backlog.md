@@ -420,6 +420,22 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   other file systems such as tmpfs or network folders. Folder sizes add up the files' own sizes, not the space taken on the drive, which differs with compression, shared data and hard links.
   Missing: both of these, and a list of connected devices (lsusb, lspci). Partitioning can be planned in code (`lua/disks/partitioning.lua`) but has no screen; it waits for the UI design and has
   to show what will happen before anything is written. Similar tools to compare with: lsblk, sensors, ss, smartctl.
+  Compared on January 2, 2027 with the usual Linux command-line tools, by reading the code; nothing was run. Also missing:
+  - **Built below the UI, nothing offers it:** Wi-Fi and other network connections (`lua/networks/`); shut down, restart, sleep (`lua/power/`); the system's logs, kernel messages included
+    (`lua/logs/`); kernel parameters (`lua/settings/sysctl.lua`); Bluetooth devices (`lua/nearby_devices/`); screen brightness and arrangement (`lua/screens/`).
+  - **Acting as administrator** (`sudo`): editing a system file, changing what another user owns or ending their program. Only drives and system services ask for a password, through polkit.
+  - **Running a command:** no action opens a terminal with a shell, or runs a typed command. The terminal itself is built ([terminals.md](terminals.md)), with a daemon that keeps programs running
+    when the app restarts, and tmux panes. The app uses it only for "Run…" on a script or program file, without the daemon.
+  - **Users and groups:** adding and removing accounts, passwords, group membership, account locking and expiry, who is logged in, past logins.
+  - **Permissions and ownership:** seeing or changing them, making a file executable, ACLs, file attributes such as "immutable", searching by owner or permissions.
+  - **Files:** setting a file's modification time; making a hard link; checksums, and verifying a download against one; finding duplicate files; seeing the bytes of a file (a file of unknown
+    type shows only its name) or the strings in it; splitting and joining; erasing so that it can't be recovered; recovering deleted files.
+  - **Comparing and text:** two folders; two files that aren't text; applying a patch; removing duplicate lines, counting words and lines; following a file as it grows (`tail -f`).
+  - **Drives:** checking and repairing a file system (`fsck`); formatting or renaming a volume; resizing or moving a partition (`lua/disks/partitioning.lua` keeps or deletes, so this isn't in the
+    code either; it can format what it creates); writing an installer image to a USB stick; saving a drive to an image; changing an encrypted drive's passphrase, or encrypting one; swap;
+    mounting at startup or with options; bad blocks; TRIM; LVM, RAID and Btrfs subvolumes. Swap and unformatted partitions aren't listed at all.
+  - **The computer as a whole:** total processor and memory use, swap, load and uptime; processor, memory, mainboard and kernel version; which program has a file or drive open
+    (`lsof`); a program's priority and processor cores; kernel modules and device drivers; computer name, clock and time zone.
 - **A whole desktop:** "DE when? idk. i guess less 'DE' and more 'everything' (settings, desktop, start menu, etc", "possible should wait for the non-monolithic ui re design".
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
