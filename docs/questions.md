@@ -190,6 +190,9 @@ Details: [models.md](models.md).
 - The drawing card is the windows' card. A picture is given up after 10 s ("takes too long"); is 10 s right? Pieces take up to 50 ms, so a hostile file can slow the desktop to about 20 fps.
   Textures over 8192 px are left out. A scene too small or large for the card shows a message ("we can optionally pre-scale on cpu iff we think it makes sense": nodes are pre-scaled).
 - Ctrl+wheel and zoom keys zoom toward the pointer, Home resets, arrows turn.
+- A held arrow key turns 90 degrees per second; a tap turns 15 degrees smoothly.
+- VRM: a control beside the model picks one expression, and nothing blinks by itself. Turning the view left or right, by key or drag (not up or
+  down), turns the model, so hair swings. The eyes look at the viewer unless "Look ahead" is chosen.
 - Setting names under `model` (`directional_light_intensity`, `ambient_light_intensity`, `directional_light_azimuth_degrees`, `..._elevation_degrees`,
   `camera_vertical_field_of_view_degrees`, `open_at_first_file_camera`, `supersampling_per_axis`); old names are reported, not applied. (You asked for standard names: "idk standard".)
 - Lighting and camera actions step by 0.25 and 15 or 5 degrees, write for this model only, and have no keys.
