@@ -275,7 +275,7 @@ return function(disk_addresses, o)
 	end, trashed = function(at)
 		local path, noted = disk_addresses.path_from_address(at), trash.find_trash_info
 		return path and noted and trash.is_in_trash(path) and noted(path) or nil
-	end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
+	end, put_in_trash = put_in_trash, put_back = function(one, _, folder_at, name, told)
 		local from, to = disk_addresses.path_from_address(one.address), disk_addresses.path_from_address(thing.strip_version(folder_at))
 		if not from or not to then return told(NOT_HERE) end
 		trash.restore_from_trash(from, to .. "/" .. name, thing.find_entity_tag(one), function(why) told(why) end)

@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "098e1ca5"
+local TYPES_HASH = "42d4e05d"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, program_rows.Row))
@@ -45,7 +45,7 @@ function M.Row(endpoint)
 		remote_methods["end_now"] = { side_effects = "can repeat", can_destroy_data = true, call = function(_, result_path, callback)
 			return codec.serve_call(end_now_function, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "processes.program_rows.Row", codec.create_json_object_without_null_fields({ ["key"] = codec.text.write(value.key, path .. "/key"), ["name"] = codec.text.write(value.name, path .. "/name"), ["properties"] = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "processes.program_rows.Row", codec.create_json_object_without_null_fields({ { field_name = "key", field_value = codec.text.write(value.key, path .. "/key") }, { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "properties", field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") } }), remote_methods)
 		Row_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -86,7 +86,7 @@ function M.Changes(endpoint)
 		--: is(value, program_rows.Changes)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["changed_rows"] = codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows"), ["removed_keys"] = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") })
+		return codec.create_json_object_without_null_fields({ { field_name = "changed_rows", field_value = codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { field_name = "removed_keys", field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

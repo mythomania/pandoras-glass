@@ -78,12 +78,9 @@ return function(folder_change_json_codecs, remote_files_json_codecs, reach, file
 		return steps.operation
 	end
 
-	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts_with(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
-		given_folder(folder_at, function(folder, why)
-			if folder == nil then return told(why) end
-			local request = folder_change_json_codecs.folder_entry_destination_json_codec.write({ folder = folder, name = name }, "")
-			reach.call(one.versioned_address, "move_to", request, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
-		end)
+	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts_with(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder, _, name, told)
+		local request = folder_change_json_codecs.folder_entry_destination_json_codec.write({ folder = folder, name = name }, "")
+		reach.call(one.versioned_address, "move_to", request, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
 	return files
 end

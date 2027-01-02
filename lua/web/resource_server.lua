@@ -97,8 +97,9 @@ function M.new(options)
 		register_object = function(path, type_name, object_fields, remote_methods)
 			local values_hash, method_names = "", {}
 			--: is(method_names, List(String))
-			local fields_json = json.serialize_surrogateescape(object_fields)
-			if next(object_fields.fields) ~= nil then values_hash = hash.hex_from_bytes(hash.sha256(fields_json)):sub(1, HASH_DIGITS)
+			-- The hash is that of the fields without the braces, so that addresses that earlier versions saved stay valid.
+			local serialized_fields_text = json.serialize_surrogateescape(object_fields):sub(2, -2)
+			if serialized_fields_text ~= "" then values_hash = hash.hex_from_bytes(hash.sha256(serialized_fields_text)):sub(1, HASH_DIGITS)
 			elseif path:find("/~%d+$") then
 				-- Nothing distinguishes the object from another one that gets the same path later.
 				server.unkeyed_object_count = server.unkeyed_object_count + 1
@@ -109,10 +110,14 @@ function M.new(options)
 			local address = values_hash == "" and path or path .. "#" .. values_hash
 			local can = {} --: is(can, List(Json))
 			for index, name in ipairs(method_names) do can[index] = name end
-			local fields = { at = address, can = { discriminator = "list", items = can } } --: is(fields, Map(String, Json))
-			for name, value in pairs(object_fields.fields) do fields[name] = value end
-			local registered_object = { address = address, type_name = type_name, object_json_value = { discriminator = "object", fields = fields }, remote_methods = remote_methods, sensitivity = codec.get_sensitivity() } --: is(registered_object, codec.RegisteredObject)
-			local cached_object = { registered_object = registered_object, values_hash = values_hash, includes_change_time = fields_json:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(cached_object, CachedObject)
+			local fields, field_order = { at = address, can = { discriminator = "list", items = can } }, { "at", "can" }
+			--: is(fields, Map(String, Json)); is(field_order, List(String))
+			for _, name in ipairs(object_fields.field_order or {}) do fields[name], field_order[#field_order + 1] = object_fields.fields[name], name end
+			-- The fields were serialized for the hash, and the object's text is made from that.
+			local object_json_text = '{"at":' .. json.serialize_surrogateescape_text(address) .. ',"can":' .. json.serialize_surrogateescape({ discriminator = "list", items = can }) .. (serialized_fields_text == "" and "" or "," .. serialized_fields_text) .. "}"
+			local object_json_value = { discriminator = "object", fields = fields, field_order = field_order, cached_surrogateescape_json_text = object_json_text } --: is(object_json_value, json.JsonObject)
+			local registered_object = { address = address, type_name = type_name, object_json_value = object_json_value, remote_methods = remote_methods, sensitivity = codec.get_sensitivity() } --: is(registered_object, codec.RegisteredObject)
+			local cached_object = { registered_object = registered_object, values_hash = values_hash, includes_change_time = serialized_fields_text:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(cached_object, CachedObject)
 			local cache = get_cache(server, path)
 			cache.current_generation[path] = cached_object
 			local is_content_writer = path:find("^calls/") ~= nil
@@ -125,7 +130,8 @@ function M.new(options)
 		find_object = function(address)
 			local path, values_hash = address:match("^([^#]*)#?(.*)$")
 			local cached_object = path and find_cached_object(server, path)
-			return cached_object and cached_object.values_hash == values_hash and cached_object.registered_object or nil
+			-- As in resolve_address, an address without a hash means the current object.
+			return cached_object and (values_hash == "" or cached_object.values_hash == values_hash) and cached_object.registered_object or nil
 		end,
 		create_item_path = function(path, key, item_number)
 			if key then return (path:gsub("%++$", "")) .. "/" .. percent_encoding.encode_resource_address_part(key) end

@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "67569804"
+local TYPES_HASH = "04e6dbf5"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local RenderedTexts_by_registered_object = weak_maps.create() --: is(RenderedTexts_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, rendered_texts.RenderedTexts))
@@ -20,7 +20,7 @@ function M.What(endpoint)
 		--: is(value, rendered_texts.What)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["format"] = codec.text.write(value.format, path .. "/format"), ["text"] = codec.content.write(value.text, path .. "/text"), ["file"] = codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file"), ["is_once"] = codec.boolean.write(value.is_once, path .. "/is_once"), ["from"] = codec.optional(codec.text).write(value.from, path .. "/from") })
+		return codec.create_json_object_without_null_fields({ { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") }, { field_name = "text", field_value = codec.content.write(value.text, path .. "/text") }, { field_name = "file", field_value = codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file") }, { field_name = "is_once", field_value = codec.boolean.write(value.is_once, path .. "/is_once") }, { field_name = "from", field_value = codec.optional(codec.text).write(value.from, path .. "/from") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.Beginning(endpoint)
 		--: is(value, rendered_texts.Beginning)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["format"] = codec.text.write(value.format, path .. "/format"), ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file") })
+		return codec.create_json_object_without_null_fields({ { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") }, { field_name = "file", field_value = file_codec.File(endpoint).write(value.file, path .. "/file") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.Rendered(_)
 		--: is(value, rendered_texts.Rendered)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["html"] = codec.content.write(value.html, path .. "/html"), ["css"] = codec.text.write(value.css, path .. "/css"), ["next"] = codec.optional(codec.text).write(value.next, path .. "/next") })
+		return codec.create_json_object_without_null_fields({ { field_name = "html", field_value = codec.content.write(value.html, path .. "/html") }, { field_name = "css", field_value = codec.text.write(value.css, path .. "/css") }, { field_name = "next", field_value = codec.optional(codec.text).write(value.next, path .. "/next") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -86,7 +86,7 @@ function M.Block(_)
 		--: is(value, rendered_texts.Block)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["format"] = codec.text.write(value.format, path .. "/format"), ["text"] = codec.content.write(value.text, path .. "/text"), ["number"] = codec.number.write(value.number, path .. "/number") })
+		return codec.create_json_object_without_null_fields({ { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") }, { field_name = "text", field_value = codec.content.write(value.text, path .. "/text") }, { field_name = "number", field_value = codec.number.write(value.number, path .. "/number") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -108,7 +108,7 @@ function M.Picture(endpoint)
 		--: is(value, rendered_texts.Picture)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["format"] = codec.text.write(value.format, path .. "/format"), ["file"] = codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file"), ["address"] = codec.content.write(value.address, path .. "/address"), ["is_once"] = codec.boolean.write(value.is_once, path .. "/is_once") })
+		return codec.create_json_object_without_null_fields({ { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") }, { field_name = "file", field_value = codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file") }, { field_name = "address", field_value = codec.content.write(value.address, path .. "/address") }, { field_name = "is_once", field_value = codec.boolean.write(value.is_once, path .. "/is_once") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

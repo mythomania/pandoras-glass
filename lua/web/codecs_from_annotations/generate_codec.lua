@@ -124,7 +124,7 @@ function M.write(parse, module_name, read_module, hash)
 					read_fields[#read_fields + 1] = is_optional and ('%s = method_names["%s"] and %s or nil'):format(field_name, field_name, request_code) or ("%s = %s"):format(field_name, request_code)
 				end
 			elseif field_type.type == "String" then
-				literal_expressions[#literal_expressions + 1] = ('["%s"] = %q'):format(field_name, field_type.value)
+				literal_expressions[#literal_expressions + 1] = ('{ field_name = "%s", field_value = %q }'):format(field_name, field_type.value)
 				write_expressions[#write_expressions + 1] = literal_expressions[#literal_expressions]
 				read_fields[#read_fields + 1] = ("%s = %q"):format(field_name, field_type.value)
 			else
@@ -132,7 +132,7 @@ function M.write(parse, module_name, read_module, hash)
 				local marks = field_type.marks or callee_name == "Optional" and arguments[1].marks
 				if marks and marks.Key then key_field_name = field_name end
 				local field_codec = codec_expression(field_type)
-				write_expressions[#write_expressions + 1] = ('["%s"] = %s.write(value.%s, path .. "/%s")'):format(field_name, field_codec, field_name, field_name)
+				write_expressions[#write_expressions + 1] = ('{ field_name = "%s", field_value = %s.write(value.%s, path .. "/%s") }'):format(field_name, field_codec, field_name, field_name)
 				read_fields[#read_fields + 1] = ("%s = %s.read(fields.%s)"):format(field_name, field_codec, field_name)
 			end
 		end

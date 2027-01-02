@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "d6bf58f3"
+local TYPES_HASH = "cf0145f0"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local ImageTileReader_by_registered_object = weak_maps.create() --: is(ImageTileReader_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, tiles.ImageTileReader))
@@ -20,7 +20,7 @@ function M.TiledImageInfo(_)
 		--: is(value, tiles.TiledImageInfo)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["width"] = codec.number.write(value.width, path .. "/width"), ["height"] = codec.number.write(value.height, path .. "/height"), ["frame_count"] = codec.number.write(value.frame_count, path .. "/frame_count"), ["has_alpha"] = codec.boolean.write(value.has_alpha, path .. "/has_alpha"), ["should_display_file"] = codec.boolean.write(value.should_display_file, path .. "/should_display_file"), ["media_type"] = codec.text.write(value.media_type, path .. "/media_type"), ["finest_mipmap_level"] = codec.number.write(value.finest_mipmap_level, path .. "/finest_mipmap_level"), ["display_warning"] = codec.optional(codec.text).write(value.display_warning, path .. "/display_warning"), ["shows_preview"] = codec.boolean.write(value.shows_preview, path .. "/shows_preview") })
+		return codec.create_json_object_without_null_fields({ { field_name = "width", field_value = codec.number.write(value.width, path .. "/width") }, { field_name = "height", field_value = codec.number.write(value.height, path .. "/height") }, { field_name = "frame_count", field_value = codec.number.write(value.frame_count, path .. "/frame_count") }, { field_name = "has_alpha", field_value = codec.boolean.write(value.has_alpha, path .. "/has_alpha") }, { field_name = "should_display_file", field_value = codec.boolean.write(value.should_display_file, path .. "/should_display_file") }, { field_name = "media_type", field_value = codec.text.write(value.media_type, path .. "/media_type") }, { field_name = "finest_mipmap_level", field_value = codec.number.write(value.finest_mipmap_level, path .. "/finest_mipmap_level") }, { field_name = "display_warning", field_value = codec.optional(codec.text).write(value.display_warning, path .. "/display_warning") }, { field_name = "shows_preview", field_value = codec.boolean.write(value.shows_preview, path .. "/shows_preview") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.Tile(_)
 		--: is(value, tiles.Tile)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["mipmap_level"] = codec.number.write(value.mipmap_level, path .. "/mipmap_level"), ["column"] = codec.number.write(value.column, path .. "/column"), ["row"] = codec.number.write(value.row, path .. "/row"), ["frame_number"] = codec.number.write(value.frame_number, path .. "/frame_number") })
+		return codec.create_json_object_without_null_fields({ { field_name = "mipmap_level", field_value = codec.number.write(value.mipmap_level, path .. "/mipmap_level") }, { field_name = "column", field_value = codec.number.write(value.column, path .. "/column") }, { field_name = "row", field_value = codec.number.write(value.row, path .. "/row") }, { field_name = "frame_number", field_value = codec.number.write(value.frame_number, path .. "/frame_number") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.TileRequest(endpoint)
 		--: is(value, tiles.TileRequest)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["tile"] = M.Tile(endpoint).write(value.tile, path .. "/tile") })
+		return codec.create_json_object_without_null_fields({ { field_name = "file", field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { field_name = "tile", field_value = M.Tile(endpoint).write(value.tile, path .. "/tile") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

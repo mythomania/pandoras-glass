@@ -116,25 +116,32 @@ M.no_value = { write = function() return { discriminator = "object", fields = {}
 	json_validation.expect_fields(value)
 	return {}
 end, key_from_value = no_key, types_hash = "" } --: is(M.no_value, JsonCodec(results.NoValue))
-M.credentials = { write = function(value) return { discriminator = "object", fields = { user_name = value.user_name, password = write_password(value.password) } } end, read = function(value)
+M.credentials = { write = function(value) return { discriminator = "object", fields = { user_name = value.user_name, password = write_password(value.password) }, field_order = { "user_name", "password" } } end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	return { user_name = json_validation.expect_text(f.user_name), password = json_validation.expect_text(f.password) }
 end, key_from_value = no_key, types_hash = "" } --: is(M.credentials, JsonCodec(results.Credentials))
 
 local NULL = { discriminator = "null" } --: is(NULL, Json)
 
--- Returns a JSON object with these fields, except those that are null: an absent value has no field.
-function M.create_json_object_without_null_fields(fields)
-	--: is(fields, Map(String, Json))
+--: JsonObjectField = { field_name = String, field_value = Optional(Json) }
+
+-- Returns a JSON object with these fields, which are serialized in this order, except those whose value is nil or null: an absent value has no field.
+local function create_json_object_without_null_fields(object_fields_in_order)
+	--: is(object_fields_in_order, List(JsonObjectField))
 	--: returns(json.JsonObject)
-	local present_fields = {} --: is(present_fields, Map(String, Json))
-	for name, value in pairs(fields) do
-		if type(value) ~= "table" then present_fields[name] = value
-		elseif value.discriminator ~= "null" then present_fields[name] = value
+	local present_fields, field_order = {}, {}
+	--: is(present_fields, Map(String, Json)); is(field_order, List(String))
+	for _, object_field in ipairs(object_fields_in_order) do
+		local value, is_present = object_field.field_value, true
+		if value == nil then is_present = false
+		elseif type(value) ~= "table" then is_present = true
+		elseif value.discriminator == "null" then is_present = false
 		else end
+		if is_present then present_fields[object_field.field_name], field_order[#field_order + 1] = value, object_field.field_name end
 	end
-	return { discriminator = "object", fields = present_fields }
+	return { discriminator = "object", fields = present_fields, field_order = field_order }
 end
+M.create_json_object_without_null_fields = create_json_object_without_null_fields
 
 function M.optional(value_codec)
 	--: is(value_codec, JsonCodec(T))
@@ -150,10 +157,8 @@ end
 
 M.data_loss = { write = function(value)
 	local content = value.identifying_content
-	local fields = { what = value.lost_item_description, why = value.reason } --: is(fields, Map(String, Json))
-	fields.cause, fields.since_unix_seconds = value.recognized_cause, value.changes_missing_since_unix_seconds
-	if content then fields.content = write_content(content) end
-	return { discriminator = "object", fields = fields }
+	return create_json_object_without_null_fields({ { field_name = "what", field_value = value.lost_item_description }, { field_name = "cause", field_value = value.recognized_cause }, { field_name = "why", field_value = value.reason },
+		{ field_name = "content", field_value = content and write_content(content) }, { field_name = "since_unix_seconds", field_value = value.changes_missing_since_unix_seconds } })
 end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	local content = nil --: is(content, Optional(String))
@@ -188,7 +193,7 @@ function M.with_data_losses(value_codec, endpoint)
 	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(results.WithDataLosses(T)))
 	local data_losses_codec = M.list(M.data_loss, endpoint)
-	return { write = function(value, path) return { discriminator = "object", fields = { value = value_codec.write(value.value, path), losses = data_losses_codec.write(value.data_losses, path) } } end, read = function(value)
+	return { write = function(value, path) return create_json_object_without_null_fields({ { field_name = "value", field_value = value_codec.write(value.value, path) }, { field_name = "losses", field_value = data_losses_codec.write(value.data_losses, path) } }) end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		return { value = value_codec.read(f.value), data_losses = data_losses_codec.read(f.losses) }
 	end, key_from_value = no_key, types_hash = value_codec.types_hash }
@@ -198,11 +203,11 @@ end
 -- fields: The fields that distinguish the object's type from the others of a OneOf.
 function M.create_json_reference(address, distinguishing_fields)
 	--: is(address, String)
-	--: is(distinguishing_fields, Map(String, Json))
+	--: is(distinguishing_fields, List(JsonObjectField))
 	--: returns(json.JsonObject)
-	local fields = { at = address } --: is(fields, Map(String, Json))
-	for name, value in pairs(distinguishing_fields) do fields[name] = value end
-	return { discriminator = "object", fields = fields }
+	local reference_fields = { { field_name = "at", field_value = address } } --: is(reference_fields, List(JsonObjectField))
+	for _, distinguishing_field in ipairs(distinguishing_fields) do reference_fields[#reference_fields + 1] = distinguishing_field end
+	return create_json_object_without_null_fields(reference_fields)
 end
 
 -- Returns the set of method names from the `can` field of an object.
@@ -317,13 +322,14 @@ function M.list_page(item_codec, endpoint)
 	--: returns(JsonCodec(results.ListPage(T)))
 	local items_codec, data_losses_codec = M.list(item_codec, endpoint), M.list(M.data_loss, endpoint)
 	return { write = function(value, path)
-		local list_more, fields = value.list_more, { items = items_codec.write(value.items, path) } --: is(fields, Map(String, Json))
-		if #value.data_losses > 0 then fields.losses = data_losses_codec.write(value.data_losses, path) end
+		local list_more, items = value.list_more, items_codec.write(value.items, path)
+		local losses, more = nil, nil --: is(losses, Optional(Json)); is(more, Optional(String))
+		if #value.data_losses > 0 then losses = data_losses_codec.write(value.data_losses, path) end
 		if list_more then
 			local entry = endpoint.register_object(path .. "+", "", { discriminator = "object", fields = {} }, { list_more = { side_effects = "reads", call = function(_, _, callback) return M.serve_call(list_more, M.list_page(item_codec, endpoint), path .. "+", callback) end } })
-			fields.more = entry.address
+			more = entry.address
 		end
-		return { discriminator = "object", fields = fields }
+		return create_json_object_without_null_fields({ { field_name = "items", field_value = items }, { field_name = "losses", field_value = losses }, { field_name = "more", field_value = more } })
 	end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		local items, data_losses, list_more = items_codec.read(f.items), {}, nil

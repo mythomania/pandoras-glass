@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "1644b89b"
+local TYPES_HASH = "50faa491"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Opener_by_registered_object = weak_maps.create() --: is(Opener_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, resource_opener.Opener))
@@ -20,7 +20,7 @@ function M.Where(_)
 		--: is(value, resource_opener.Where)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["path"] = codec.text.write(value.path, path .. "/path") })
+		return codec.create_json_object_without_null_fields({ { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.Inside(endpoint)
 		--: is(value, resource_opener.Inside)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["path"] = codec.text.write(value.path, path .. "/path"), ["within"] = codec.list(codec.text, endpoint).write(value.within, path .. "/within") })
+		return codec.create_json_object_without_null_fields({ { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") }, { field_name = "within", field_value = codec.list(codec.text, endpoint).write(value.within, path .. "/within") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.Place(_)
 		--: is(value, resource_opener.Place)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["address"] = codec.text.write(value.address, path .. "/address") })
+		return codec.create_json_object_without_null_fields({ { field_name = "address", field_value = codec.text.write(value.address, path .. "/address") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

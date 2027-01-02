@@ -25,7 +25,7 @@ function M.TrashRow(endpoint)
 		local address = TrashRow_addresses.get(value)
 		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
-		local registered_object = endpoint.register_object(path, "files.trash_rows.TrashRow", codec.create_json_object_without_null_fields({ ["key"] = codec.text.write(value.key, path .. "/key"), ["name"] = codec.text.write(value.name, path .. "/name"), ["properties"] = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "files.trash_rows.TrashRow", codec.create_json_object_without_null_fields({ { field_name = "key", field_value = codec.text.write(value.key, path .. "/key") }, { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "properties", field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") } }), remote_methods)
 		TrashRow_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -61,7 +61,7 @@ function M.TrashRowChanges(endpoint)
 		--: is(value, trash_rows.TrashRowChanges)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["changed_rows"] = codec.list(M.TrashRow(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows"), ["removed_keys"] = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") })
+		return codec.create_json_object_without_null_fields({ { field_name = "changed_rows", field_value = codec.list(M.TrashRow(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { field_name = "removed_keys", field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

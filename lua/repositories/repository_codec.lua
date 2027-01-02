@@ -6,7 +6,7 @@ local json_validation = require("web.json_validation")
 local weak_maps = require("web.weak_map")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "5904455e"
+local TYPES_HASH = "a03c8336"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local FileThen_by_registered_object = weak_maps.create() --: is(FileThen_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.FileThen))
@@ -39,7 +39,7 @@ function M.Line(_)
 		--: is(value, repository.Line)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["text"] = codec.content.write(value.text, path .. "/text"), ["author_name"] = codec.text.write(value.author_name, path .. "/author_name"), ["saved_at_unix_seconds"] = codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds"), ["description"] = codec.content.write(value.description, path .. "/description") })
+		return codec.create_json_object_without_null_fields({ { field_name = "text", field_value = codec.content.write(value.text, path .. "/text") }, { field_name = "author_name", field_value = codec.text.write(value.author_name, path .. "/author_name") }, { field_name = "saved_at_unix_seconds", field_value = codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds") }, { field_name = "description", field_value = codec.content.write(value.description, path .. "/description") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -74,7 +74,7 @@ function M.FileThen(endpoint)
 				return codec.serve_call(list_lines_function, codec.list(M.Line(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.FileThen", codec.create_json_object_without_null_fields({ ["path"] = codec.text.write(value.path, path .. "/path") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.FileThen", codec.create_json_object_without_null_fields({ { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") } }), remote_methods)
 		FileThen_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -111,7 +111,7 @@ function M.Change(endpoint)
 		--: is(value, repository.Change)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["path"] = codec.text.write(value.path, path .. "/path"), ["before"] = codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before"), ["after"] = codec.optional(M.FileThen(endpoint)).write(value.after, path .. "/after") })
+		return codec.create_json_object_without_null_fields({ { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") }, { field_name = "before", field_value = codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before") }, { field_name = "after", field_value = codec.optional(M.FileThen(endpoint)).write(value.after, path .. "/after") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -158,7 +158,7 @@ function M.Version(endpoint)
 				return codec.serve_call(function(on_result) return add_name_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.Version", codec.create_json_object_without_null_fields({ ["key"] = codec.text.write(value.key, path .. "/key"), ["description"] = codec.content.write(value.description, path .. "/description"), ["author_name"] = codec.text.write(value.author_name, path .. "/author_name"), ["saved_at_unix_seconds"] = codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Version", codec.create_json_object_without_null_fields({ { field_name = "key", field_value = codec.text.write(value.key, path .. "/key") }, { field_name = "description", field_value = codec.content.write(value.description, path .. "/description") }, { field_name = "author_name", field_value = codec.text.write(value.author_name, path .. "/author_name") }, { field_name = "saved_at_unix_seconds", field_value = codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds") } }), remote_methods)
 		Version_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -207,7 +207,7 @@ function M.NamedVersion(endpoint)
 		remote_methods["remove"] = { side_effects = "can repeat", call = function(_, result_path, callback)
 			return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "repositories.repository.NamedVersion", codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["version"] = M.Version(endpoint).write(value.version, path .. "/version") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.NamedVersion", codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "version", field_value = M.Version(endpoint).write(value.version, path .. "/version") } }), remote_methods)
 		NamedVersion_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -243,7 +243,7 @@ function M.SomeToSave(endpoint)
 		--: is(value, repository.SomeToSave)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["description"] = codec.content.write(value.description, path .. "/description"), ["changes"] = codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes") })
+		return codec.create_json_object_without_null_fields({ { field_name = "description", field_value = codec.content.write(value.description, path .. "/description") }, { field_name = "changes", field_value = codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -265,7 +265,7 @@ function M.PartToSave(endpoint)
 		--: is(value, repository.PartToSave)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["change"] = M.Change(endpoint).write(value.change, path .. "/change"), ["content"] = codec.optional(codec.content).write(value.content, path .. "/content") })
+		return codec.create_json_object_without_null_fields({ { field_name = "change", field_value = M.Change(endpoint).write(value.change, path .. "/change") }, { field_name = "content", field_value = codec.optional(codec.content).write(value.content, path .. "/content") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -287,7 +287,7 @@ function M.PartsToSave(endpoint)
 		--: is(value, repository.PartsToSave)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["description"] = codec.content.write(value.description, path .. "/description"), ["parts"] = codec.list(M.PartToSave(endpoint), endpoint).write(value.parts, path .. "/parts") })
+		return codec.create_json_object_without_null_fields({ { field_name = "description", field_value = codec.content.write(value.description, path .. "/description") }, { field_name = "parts", field_value = codec.list(M.PartToSave(endpoint), endpoint).write(value.parts, path .. "/parts") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -321,7 +321,7 @@ function M.Conflict(endpoint)
 		remote_methods["settle_by_removing"] = { side_effects = "can repeat", call = function(_, result_path, callback)
 			return codec.serve_call(settle_by_removing_function, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "repositories.repository.Conflict", codec.create_json_object_without_null_fields({ ["path"] = codec.text.write(value.path, path .. "/path"), ["before"] = codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before"), ["ours"] = codec.optional(M.FileThen(endpoint)).write(value.ours, path .. "/ours"), ["theirs"] = codec.optional(M.FileThen(endpoint)).write(value.theirs, path .. "/theirs") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Conflict", codec.create_json_object_without_null_fields({ { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") }, { field_name = "before", field_value = codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before") }, { field_name = "ours", field_value = codec.optional(M.FileThen(endpoint)).write(value.ours, path .. "/ours") }, { field_name = "theirs", field_value = codec.optional(M.FileThen(endpoint)).write(value.theirs, path .. "/theirs") } }), remote_methods)
 		Conflict_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -361,7 +361,7 @@ function M.Conflicted(endpoint)
 		--: is(path, String)
 		--: returns(json.Json)
 		local address = Conflicted_addresses.get(value)
-		if address then return codec.create_json_reference(address, { ["discriminator"] = "conflicted" }) end
+		if address then return codec.create_json_reference(address, { { field_name = "discriminator", field_value = "conflicted" } }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local finish_function = value.finish
 		remote_methods["finish"] = { side_effects = "changes", call = function(json_value, result_path, callback)
@@ -374,7 +374,7 @@ function M.Conflicted(endpoint)
 				return codec.serve_call(give_up_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.Conflicted", codec.create_json_object_without_null_fields({ ["discriminator"] = "conflicted", ["conflicts"] = codec.list(M.Conflict(endpoint), endpoint).write(value.conflicts, path .. "/conflicts") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Conflicted", codec.create_json_object_without_null_fields({ { field_name = "discriminator", field_value = "conflicted" }, { field_name = "conflicts", field_value = codec.list(M.Conflict(endpoint), endpoint).write(value.conflicts, path .. "/conflicts") } }), remote_methods)
 		Conflicted_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -411,7 +411,7 @@ function M.MergedVersion(endpoint)
 		--: is(value, repository.MergedVersion)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["discriminator"] = "merged", ["version"] = M.Version(endpoint).write(value.version, path .. "/version") })
+		return codec.create_json_object_without_null_fields({ { field_name = "discriminator", field_value = "merged" }, { field_name = "version", field_value = M.Version(endpoint).write(value.version, path .. "/version") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -432,7 +432,7 @@ function M.NothingNew(_)
 	local function write(_, _)
 		--: is(_, repository.NothingNew); is(_, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["discriminator"] = "nothing new" })
+		return codec.create_json_object_without_null_fields({ { field_name = "discriminator", field_value = "nothing new" } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -508,7 +508,7 @@ function M.Branch(endpoint)
 				return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.Branch", codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["is_current"] = codec.boolean.write(value.is_current, path .. "/is_current") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Branch", codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "is_current", field_value = codec.boolean.write(value.is_current, path .. "/is_current") } }), remote_methods)
 		Branch_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -593,7 +593,7 @@ function M.GotAll(_)
 	local function write(_, _)
 		--: is(_, repository.GotAll); is(_, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["discriminator"] = "done" })
+		return codec.create_json_object_without_null_fields({ { field_name = "discriminator", field_value = "done" } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -616,14 +616,14 @@ function M.NeedsLogin(endpoint)
 		--: is(path, String)
 		--: returns(json.Json)
 		local address = NeedsLogin_addresses.get(value)
-		if address then return codec.create_json_reference(address, { ["discriminator"] = "needs login" }) end
+		if address then return codec.create_json_reference(address, { { field_name = "discriminator", field_value = "needs login" } }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local go_on_function = value.go_on
 		remote_methods["go_on"] = { side_effects = "changes", call = function(json_value, result_path, callback)
 			local argument = codec.credentials.read(json_value)
 			return codec.serve_call(function(on_result) return go_on_function(argument, on_result) end, M.Got(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "repositories.repository.NeedsLogin", codec.create_json_object_without_null_fields({ ["discriminator"] = "needs login", ["for_what"] = codec.text.write(value.for_what, path .. "/for_what") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.NeedsLogin", codec.create_json_object_without_null_fields({ { field_name = "discriminator", field_value = "needs login" }, { field_name = "for_what", field_value = codec.text.write(value.for_what, path .. "/for_what") } }), remote_methods)
 		NeedsLogin_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -702,7 +702,7 @@ function M.Source(endpoint)
 				return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.Source", codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["address"] = codec.text.write(value.address, path .. "/address") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Source", codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "address", field_value = codec.text.write(value.address, path .. "/address") } }), remote_methods)
 		Source_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -741,7 +741,7 @@ function M.NewSource(_)
 		--: is(value, repository.NewSource)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["address"] = codec.text.write(value.address, path .. "/address") })
+		return codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "address", field_value = codec.text.write(value.address, path .. "/address") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -862,7 +862,7 @@ function M.Repository(endpoint)
 				return codec.serve_call(list_names_function, codec.list(M.NamedVersion(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "repositories.repository.Repository", codec.create_json_object_without_null_fields({ ["is_seen_by_others"] = codec.boolean.write(value.is_seen_by_others, path .. "/is_seen_by_others"), ["branches"] = codec.optional(M.Branches(endpoint)).write(value.branches, path .. "/branches"), ["sources"] = codec.optional(M.Sources(endpoint)).write(value.sources, path .. "/sources") }), remote_methods)
+		local registered_object = endpoint.register_object(path, "repositories.repository.Repository", codec.create_json_object_without_null_fields({ { field_name = "is_seen_by_others", field_value = codec.boolean.write(value.is_seen_by_others, path .. "/is_seen_by_others") }, { field_name = "branches", field_value = codec.optional(M.Branches(endpoint)).write(value.branches, path .. "/branches") }, { field_name = "sources", field_value = codec.optional(M.Sources(endpoint)).write(value.sources, path .. "/sources") } }), remote_methods)
 		Repository_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
