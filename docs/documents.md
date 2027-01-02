@@ -51,11 +51,11 @@ Typing the closing colon of an emoji shortcode such as `:smile:` replaces it wit
 JoyPixels' as emojibase-data has them, which are close to Discord's (`writing/from_emojibase.lua`, `licenses/emojibase.txt`). Suggestions leave out skin tones until "_t" is typed.
 
 - `writing.typed_text_replacer` is the interface for replacing text while typing. It's given the end of the caret's line after each typed text, so an implementation can act on any last character, such as the
-  space after an abbreviation or the ">" of "->". Shortcodes are `writing.emoji_shortcode_replacer` and `writing.emoji_shortcode_assistant`, a `writing.language_assistant`. Only
-  `pdog/startup/text_assistance.lua` chooses them, so they can be removed or replaced there.
+  space after an abbreviation or the ">" of "->". `writing.typed_text_suggester` is the same for suggestions. Shortcodes are `writing.emoji_shortcode_replacer` and
+  `writing.emoji_shortcode_suggester`. Only `pdog/startup/text_assistance.lua` chooses them, so they can be removed or replaced there.
 - Nothing is replaced or suggested in code: files in a programming or data language, and in prose the text between fences or "`" (`text/markdown_code_detection.lua`).
-- Neither costs more in a longer text. The suggestions' assistant takes changes as edits and keeps the text as a piece tree. What the fences of each part of the text do is kept with the tree, so all of the text is read
-  once, when the file is opened.
+- Opening a file costs nothing for either, and typing no more in a longer file: both are given only the end of the caret's line. Fences are the exception, as all of the text before has to be read once. That is done
+  in slices of a few milliseconds from when editing starts, if replacing or suggestions are on. Until it's done, which takes seconds for tens of megabytes, a shortcode in prose stays as typed and isn't suggested.
 - The opening colon mustn't follow a letter, a digit or ":", so that `key:value:` and IPv6 addresses stay as typed.
 - The setting `typing_help.replace_text_while_typing` turns replacing off, and `typing_help.completion_suggestions` the suggestions.
 

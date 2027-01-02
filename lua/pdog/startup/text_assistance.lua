@@ -12,6 +12,7 @@ local own_settings = require("pdog.settings")
 local results = require("results")
 local text_help = require("pdog.text_help")
 local typed_text_replacers = require("writing.typed_text_replacer")
+local typed_text_suggesters = require("writing.typed_text_suggester")
 local way = require("pdog.viewer")
 
 return function(sys, settings, shipped, path_of, folder_at, root)
@@ -27,13 +28,15 @@ return function(sys, settings, shipped, path_of, folder_at, root)
 		if around.is_derived then return end
 		-- In the order in which they're asked.
 		local typed_text_replacers_of_field = { emoji_shortcode_implementations.create_emoji_shortcode_replacer() } --: is(typed_text_replacers_of_field, List(typed_text_replacers.TypedTextReplacer))
-		field:set_typed_text_replacers(function()
-			if around.get_theme("text", around.resource).help.replace_text_while_typing then return typed_text_replacers_of_field end
+		local typed_text_suggesters_of_field = { emoji_shortcode_implementations.create_emoji_shortcode_suggester() } --: is(typed_text_suggesters_of_field, List(typed_text_suggesters.TypedTextSuggester))
+		local function get_typing_help_settings() return around.get_theme("text", around.resource).help end
+		field:set_typed_text_assistance({ list_typed_text_replacers = function()
+			if get_typing_help_settings().replace_text_while_typing then return typed_text_replacers_of_field end
 			return no_typed_text_replacers
-		end)
-		if not field.code_options then
-			field:prepare_source_code_detection()
-			text_help(around, event_loop, field, "text"):add_assistant(emoji_shortcode_implementations.create_emoji_shortcode_assistant(function(byte_offset) return field:is_byte_offset_in_source_code(byte_offset) end))
-		end
+		end, typed_text_suggesters = typed_text_suggesters_of_field, is_typed_text_assistance_wanted = function()
+			local typing_help_settings = get_typing_help_settings()
+			return typing_help_settings.replace_text_while_typing or typing_help_settings.completion
+		end, now_ms = sys.now_ms, schedule = sys.schedule })
+		if not field.code_options then text_help(around, event_loop, field, "text"):set_typed_text_suggestion_source(function(caret) return field:list_typed_text_suggestions(caret) end) end
 	end
 end

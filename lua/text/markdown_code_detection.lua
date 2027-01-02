@@ -1,8 +1,8 @@
 -- Whether a place in prose is in code as Markdown writes it, which Typst and plain notes do too: between fences of three or more "`" or "~" at the start of a line, or after
 -- an opening "`" on the same line. A code span that goes over several lines isn't recognized, and neither is an indented code block.
 --
--- What the fences of each part of the text do is kept, as data.brackets keeps what brackets do. So the first question about a text reads all of it (prepare_markdown_fence_summaries),
--- and later ones cost what has changed since and the height of the tree, however long the text is.
+-- What the fences of each part of the text do is kept, as data.brackets keeps what brackets do. So all of a text has to be read once, which prepare_markdown_fence_summaries_until does
+-- in slices, and after that a question costs what has changed since and the height of the tree, however long the text is.
 local pieces = require("text.piece_tree")
 
 local M = {}
@@ -142,11 +142,23 @@ local function summarize_markdown_of_piece_tree_before(all, byte_offset)
 	return join_markdown_text_summaries(summarize_markdown_of_piece_tree(left), summarize_markdown_of_piece_tree_before(right, byte_offset - left.byte_count))
 end
 
--- Reads what hasn't been read of the text yet, which takes as long as the text is. For when it's opened, so that nothing typed waits for it.
-function M.prepare_markdown_fence_summaries(content)
-	--: is(content, pieces.PieceTree)
-	--: returns()
-	summarize_markdown_of_piece_tree(content)
+-- Reads what hasn't been read of the text yet, until now_ms() reaches deadline_ms. Returns whether all of it has been read now. What was read is kept, also for the parts that a
+-- changed text shares with this one, so calling this again goes on where it stopped.
+function M.prepare_markdown_fence_summaries_until(content, deadline_ms, now_ms)
+	--: is(content, pieces.PieceTree); is(deadline_ms, Number); is(now_ms, Function({}, { Number }))
+	--: returns(Boolean)
+	local function summarize_piece_tree_before_deadline(all)
+		--: is(all, pieces.PieceTree)
+		--: returns(Boolean)
+		if markdown_summaries_by_piece_tree[all] then return true end
+		local left, right = pieces.get_parts(all)
+		if left and right then
+			if not summarize_piece_tree_before_deadline(left) or not summarize_piece_tree_before_deadline(right) then return false end
+		elseif now_ms() >= deadline_ms then return false end
+		summarize_markdown_of_piece_tree(all)
+		return true
+	end
+	return summarize_piece_tree_before_deadline(content)
 end
 
 function M.is_byte_offset_inside_markdown_code(content, byte_offset)

@@ -8,6 +8,7 @@ local language_assistant = require("writing.language_assistant")
 local piece_tree = require("text.piece_tree")
 local results = require("results")
 local short_markdown = require("documents.short_markdown")
+local typed_text_suggesters = require("writing.typed_text_suggester")
 
 local M = {}
 
@@ -125,6 +126,14 @@ function Help:add_assistant(assistant, document_name, folder_path, should_wait)
 	return remove
 end
 
+-- Adds suggestions to those of the assistants: list_typed_text_suggestions(caret) returns them for the text before the caret.
+function Help:set_typed_text_suggestion_source(list_typed_text_suggestions)
+	--: is(list_typed_text_suggestions, Function({ Number }, { List(typed_text_suggesters.TypedTextSuggestion) }))
+	--: returns()
+	self.list_typed_text_suggestions = list_typed_text_suggestions
+	self.options.on_help_changed()
+end
+
 -- As ask_again() in writing.assisted_text.
 function Help:request_problems_again(assistant)
 	--: is(assistant, Optional(language_assistant.LanguageAssistant))
@@ -161,7 +170,7 @@ end
 function Help:is_feature_available(feature)
 	--: is(feature, HelpFeature)
 	--: returns(Boolean)
-	if not self.assisted_text:has_assistants() then return false end
+	if not self.assisted_text:has_assistants() then return feature == "complete" and self.list_typed_text_suggestions ~= nil and self.edited_text.can_change end
 	if feature == "problems" then return self.options.get_help_settings().should_mark_problems end
 	if feature == "definitions" or feature == "uses" then
 		return self.assisted_text:can_any_assistant(function(text)
@@ -412,11 +421,7 @@ local function request_completions(self, is_called)
 	self.cancel_request()
 	local edited_text = self.edited_text
 	local caret = edited_text.caret
-	self.cancel_request = self.assisted_text:request_answers(function(text, told_one)
-		--: is(text, language_assistant.OpenText); is(told_one, results.ResultCallback(List(language_assistant.Completion)))
-		local complete = text.complete
-		return complete and complete(caret, told_one)
-	end, function(answers, error_messages)
+	local function show_completions(answers, error_messages)
 		--: is(answers, List(assisted_text.AssistantAnswer(List(language_assistant.Completion)))); is(error_messages, List(String))
 		if edited_text.caret ~= caret then return end
 		local items, start_byte, is_known = {}, caret, {} --: is(items, List(PopupItem)); is(is_known, Set(String))
@@ -431,6 +436,15 @@ local function request_completions(self, is_called)
 				items[#items + 1] = { label = completion.label, explanation = completion.explanation, text_changes = text_changes }
 			end
 		end
+		local list_typed_text_suggestions = self.list_typed_text_suggestions
+		for _, suggestion in ipairs(list_typed_text_suggestions and list_typed_text_suggestions(caret) or {}) do
+			local label, typed_text_replacement = suggestion.suggestion_label, suggestion.typed_text_replacement
+			if is_known[label] then continue end
+			is_known[label] = true
+			local replaced_start_byte = caret - typed_text_replacement.replaced_byte_count_before_caret
+			start_byte = min(start_byte, replaced_start_byte)
+			items[#items + 1] = { label = label, explanation = nil, text_changes = { { relative_path = self.options.document_name, start_byte = replaced_start_byte, end_byte = caret, new_text = typed_text_replacement.replacement_for_typed_text } } }
+		end
 		-- Don't suggest what is already in the text, unless the user has asked for suggestions.
 		local single_item = #items == 1 and items[1]
 		local change = single_item and single_item.text_changes[1]
@@ -440,7 +454,17 @@ local function request_completions(self, is_called)
 			return self:close_popup()
 		end
 		set_popup(self, { kind = "completion", start_byte = start_byte, end_byte = caret, popup_texts = {}, popup_items = items, active_item_index = is_called and 1 or 0, captures_item_keys = true, caret_byte = caret, was_requested_by_command = is_called, was_opened_by_pointer = false })
-	end, not is_called)
+	end
+	-- With no assistant, request_answers would never answer.
+	if not self.assisted_text:has_assistants() then
+		self.cancel_request = do_nothing
+		return show_completions({}, {})
+	end
+	self.cancel_request = self.assisted_text:request_answers(function(text, told_one)
+		--: is(text, language_assistant.OpenText); is(told_one, results.ResultCallback(List(language_assistant.Completion)))
+		local complete = text.complete
+		return complete and complete(caret, told_one)
+	end, show_completions, not is_called)
 end
 
 local function has_single_caret(self)

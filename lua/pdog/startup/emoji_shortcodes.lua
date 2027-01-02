@@ -1,19 +1,19 @@
--- Constructs what emoji shortcodes give a text field: a replacer (writing.typed_text_replacer) and a LanguageAssistant that suggests them (writing.language_assistant).
+-- Constructs what emoji shortcodes give a text field: a replacer (writing.typed_text_replacer) and a suggester (writing.typed_text_suggester).
 --
 --   emoji_shortcodes(sys, root) -> EmojiShortcodeImplementations
 local abilities = require("computer.platform_interface")
-local emoji_shortcode_assistants = require("writing.emoji_shortcode_assistant")
+local emoji_shortcode_suggesters = require("writing.emoji_shortcode_suggester")
 local failures = require("failures")
-local language_assistants = require("writing.language_assistant")
 local emoji_shortcode_replacers = require("writing.emoji_shortcode_replacer")
 local revocable_access = require("revocable_access")
 local emoji_shortcode_lists = require("writing.emoji_shortcode_list")
 local typed_text_replacers = require("writing.typed_text_replacer")
+local typed_text_suggesters = require("writing.typed_text_suggester")
 
 -- Both are called once for each text field that gets them.
 --: EmojiShortcodeImplementations = {
 --:   create_emoji_shortcode_replacer = Function({}, { typed_text_replacers.TypedTextReplacer }),
---:   create_emoji_shortcode_assistant = Function({ Function({ Number }, { Boolean }) }, { language_assistants.LanguageAssistant }),
+--:   create_emoji_shortcode_suggester = Function({}, { typed_text_suggesters.TypedTextSuggester }),
 --: }
 
 -- The list is far smaller than this once it's unpacked.
@@ -37,9 +37,9 @@ return function(sys, root)
 			local emoji_shortcode_replacer_access = revocable_access.create_revocable_access(failures.access_revoked)
 			return revocable_access.wrap_constructor_with_revocable_proxy(emoji_shortcode_replacer_access, emoji_shortcode_replacers.create_emoji_shortcode_replacer)({ load_emoji_shortcode_list = load_emoji_shortcode_list })
 		end,
-		-- No proxy: the functions of a LanguageAssistant can't answer that access is revoked.
-		create_emoji_shortcode_assistant = function(is_byte_offset_in_source_code)
-			return emoji_shortcode_assistants.create_emoji_shortcode_language_assistant({ now_ms = sys.now_ms, schedule = sys.schedule, load_emoji_shortcode_list = load_emoji_shortcode_list, is_byte_offset_in_source_code = is_byte_offset_in_source_code })
+		create_emoji_shortcode_suggester = function()
+			local emoji_shortcode_suggester_access = revocable_access.create_revocable_access(failures.access_revoked)
+			return revocable_access.wrap_constructor_with_revocable_proxy(emoji_shortcode_suggester_access, emoji_shortcode_suggesters.create_emoji_shortcode_suggester)({ load_emoji_shortcode_list = load_emoji_shortcode_list })
 		end,
 	}
 end

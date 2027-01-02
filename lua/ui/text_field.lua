@@ -12,7 +12,9 @@ local text_edit = require("text.edit")
 local field_help = require("ui.field_help")
 local text_folding = require("text.folding")
 local markdown_code = require("text.markdown_code_detection")
+local results = require("results")
 local typed_text_replacers = require("writing.typed_text_replacer")
+local typed_text_suggesters = require("writing.typed_text_suggester")
 local text_layout = require("text.layout")
 local line_edits = require("text.line_edits")
 local virtualized_layout = require("text.virtualized_layout")
@@ -271,6 +273,31 @@ function Field:is_editable()
 	return self.edited_text.can_change
 end
 
+-- How long one slice of reading the text for is_byte_offset_in_source_code() may take, and how long that may wait for the rest of it.
+local SOURCE_CODE_DETECTION_SLICE_MS, MAX_SOURCE_CODE_DETECTION_WAIT_MS = 4, 2
+
+-- Reads the text for is_byte_offset_in_source_code() in slices, between which the program goes on. Reading all of a long text takes seconds.
+local function prepare_source_code_detection_in_slices(self)
+	--: is(self, Field)
+	--: returns()
+	local typed_text_assistance = self.typed_text_assistance
+	if not typed_text_assistance or self.is_preparing_source_code_detection or self.code_options or self.edited_text.password then return end
+	local now_ms, schedule = typed_text_assistance.now_ms, typed_text_assistance.schedule
+	local function prepare_source_code_detection_slice()
+		self.is_preparing_source_code_detection = not markdown_code.prepare_markdown_fence_summaries_until(self.edited_text.content, now_ms() + SOURCE_CODE_DETECTION_SLICE_MS, now_ms)
+		if self.is_preparing_source_code_detection then schedule(prepare_source_code_detection_slice, now_ms()) end
+	end
+	self.is_preparing_source_code_detection = true
+	schedule(prepare_source_code_detection_slice, now_ms())
+end
+
+local function prepare_typed_text_assistance(self)
+	--: is(self, Field)
+	--: returns()
+	local typed_text_assistance = self.typed_text_assistance
+	if typed_text_assistance and typed_text_assistance.is_typed_text_assistance_wanted() then prepare_source_code_detection_in_slices(self) end
+end
+
 -- In a read-only field, the user can still select and copy text. Keys that would change the text are passed on to the elements around the
 -- field.
 function Field:set_editable(is_editable)
@@ -284,6 +311,7 @@ function Field:set_editable(is_editable)
 	end
 	edited_text:set_can_change(is_editable)
 	if is_editable and help then help:prepare_for_editing() end
+	if is_editable then prepare_typed_text_assistance(self) end
 	-- A read-only field doesn't show its caret, and scrolling doesn't move it. So it could be outside of the visible part.
 	local editor_layout = styled_editor and styled_editor.editor.virtualized_layout
 	if is_editable and editor_layout and #editor_layout.viewport_layout.paragraphs > 0 then
@@ -464,52 +492,82 @@ function Field:replace_range(start_byte, end_byte, text)
 	return true
 end
 
--- Sets what replaces text while it's typed (writing.typed_text_replacer), such as emoji shortcodes: list_typed_text_replacers() returns them, and is asked each time, so that it can
--- follow the settings. The first one that proposes a replacement is used. nil: nothing is replaced.
-function Field:set_typed_text_replacers(list_typed_text_replacers)
-	--: is(list_typed_text_replacers, Optional(Function({}, { List(typed_text_replacers.TypedTextReplacer) })))
+-- What helps with text while a person types it. list_typed_text_replacers(): what replaces it (writing.typed_text_replacer), asked each time, so that it can be turned off.
+-- typed_text_suggesters: what suggests replacements (writing.typed_text_suggester). is_typed_text_assistance_wanted(): whether either is on; if not, nothing is done in advance.
+-- now_ms, schedule: run that work in slices.
+--: TypedTextAssistance = {
+--:   list_typed_text_replacers = Function({}, { List(typed_text_replacers.TypedTextReplacer) }), typed_text_suggesters = List(typed_text_suggesters.TypedTextSuggester),
+--:   is_typed_text_assistance_wanted = Function({}, { Boolean }), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}),
+--: }
+--: is_data_type(TypedTextAssistance)
+--: extends(TypedTextAssistance, results.EventLoop)
+function Field:set_typed_text_assistance(typed_text_assistance)
+	--: is(typed_text_assistance, Optional(TypedTextAssistance))
 	--: returns()
-	self.list_typed_text_replacers = list_typed_text_replacers
+	self.typed_text_assistance = typed_text_assistance
 end
 
--- Whether the text at a position is code, where nothing is replaced or suggested for prose: a text that is edited as code, and code within prose.
+-- Whether the text at this place is code: the field is for code, or what is there is code as Markdown writes it. Also true while a long text hasn't been read far enough to tell.
 function Field:is_byte_offset_in_source_code(byte_offset)
 	--: is(byte_offset, Number)
 	--: returns(Boolean)
 	if self.code_options then return true end
 	local highlighting = self.live_highlighting
-	if highlighting then
-		for _, range in ipairs(highlighting:get_ranges_between(byte_offset, byte_offset + 1)) do
-			if range.highlight_name:find("^text%.literal") or range.highlight_name:find("^markup%.raw") then return true end
+	for _, range in ipairs(highlighting and highlighting:get_ranges_between(byte_offset, byte_offset + 1) or {}) do
+		if range.start_byte <= byte_offset and byte_offset < range.end_byte and (range.highlight_name:find("^text%.literal") or range.highlight_name:find("^markup%.raw")) then return true end
+	end
+	local typed_text_assistance, content = self.typed_text_assistance, self.edited_text.content
+	if typed_text_assistance then
+		local now_ms = typed_text_assistance.now_ms
+		if not markdown_code.prepare_markdown_fence_summaries_until(content, now_ms() + MAX_SOURCE_CODE_DETECTION_WAIT_MS, now_ms) then
+			prepare_source_code_detection_in_slices(self)
+			return true
 		end
 	end
-	-- Highlighting alone doesn't tell: within a fence that names a language it's that language's.
-	return markdown_code.is_byte_offset_inside_markdown_code(self.edited_text.content, byte_offset)
+	return markdown_code.is_byte_offset_inside_markdown_code(content, byte_offset)
 end
 
--- Reads the whole text, so that is_byte_offset_in_source_code() doesn't have to while something is typed. For when the text is opened.
-function Field:prepare_source_code_detection()
-	--: returns()
-	markdown_code.prepare_markdown_fence_summaries(self.edited_text.content)
+-- At least this much of the caret's line is handed to a replacer or suggester, as writing.typed_text_replacer says.
+local MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_ASSISTANCE = 200
+
+local function get_line_text_before_caret(edited_text, caret)
+	--: is(edited_text, text_edit.Text); is(caret, Number)
+	--: returns(String)
+	local line_text = edited_text:get_text_range(math.max(0, caret - MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_ASSISTANCE), caret):match("[^\r\n]*$") or ""
+	return (line_text:gsub("^[\128-\191]+", ""))
 end
 
--- At least this much of the caret's line is handed to a replacer, as writing.typed_text_replacer says.
-local MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_REPLACERS = 200
+-- Returns what the suggesters suggest at this place, which is the caret: nothing in code, a password or a read-only field.
+function Field:list_typed_text_suggestions(caret)
+	--: is(caret, Number)
+	--: returns(List(typed_text_suggesters.TypedTextSuggestion))
+	local typed_text_assistance, edited_text = self.typed_text_assistance, self.edited_text
+	local suggestions = {} --: is(suggestions, List(typed_text_suggesters.TypedTextSuggestion))
+	if not typed_text_assistance or not edited_text.can_change or edited_text.password or self.code_options then return suggestions end
+	local line_text_before_caret = get_line_text_before_caret(edited_text, caret)
+	for _, suggester in ipairs(typed_text_assistance.typed_text_suggesters) do
+		for _, suggestion in ipairs(suggester.propose_typed_text_suggestions(line_text_before_caret) or {}) do
+			local replaced_byte_count = suggestion.typed_text_replacement.replaced_byte_count_before_caret
+			if replaced_byte_count <= #line_text_before_caret and not self:is_byte_offset_in_source_code(caret - replaced_byte_count) then suggestions[#suggestions + 1] = suggestion end
+		end
+	end
+	return suggestions
+end
 
 -- Must be called after a person has typed text. Replaces what the replacers propose at each caret, as one undo step of its own. Returns whether anything was replaced.
 function Field:apply_typed_text_replacers()
 	--: returns(Boolean)
-	local list_replacers, edited_text = self.list_typed_text_replacers, self.edited_text
-	if not list_replacers or not edited_text.can_change or edited_text.password or self.code_options then return false end
-	local replacers = list_replacers()
+	local typed_text_assistance, edited_text = self.typed_text_assistance, self.edited_text
+	if not typed_text_assistance or not edited_text.can_change or edited_text.password or self.code_options then return false end
+	prepare_typed_text_assistance(self)
+	local replacers = typed_text_assistance.list_typed_text_replacers()
 	if #replacers == 0 then return false end
 	local replacements, selections_after, offset_change, previous_end_byte = {}, {}, 0, 0 --: is(replacements, List(text_edit.TextReplacement)); is(selections_after, List(text_edit.Selection))
 	local main_selection, main_index = edited_text.selected[#edited_text.selected], 1
 	for i, selection in ipairs(edited_text:list_selections_in_order()) do
 		local caret = selection.caret
 		if selection.anchor == caret then
-			local line_text_before_caret = edited_text:get_text_range(math.max(0, caret - MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_REPLACERS), caret):match("[^\r\n]*$") or ""
-			line_text_before_caret = line_text_before_caret:gsub("^[\128-\191]+", "")
+			local line_text_before_caret = get_line_text_before_caret(edited_text, caret)
 			for _, replacer in ipairs(replacers) do
 				local typed_text_replacement = replacer.propose_typed_text_replacement(line_text_before_caret)
 				if not typed_text_replacement then continue end
