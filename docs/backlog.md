@@ -593,10 +593,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - VRM avatars don't move in web pages (nor in previews and tiles). For web pages: the page compiler rejects `model_3d.avatar_motion`,
   `model_3d.mesh_deformation` and `model_3d.scene` (table writes it can't prove are inside a list, `math.deg`, `math.rad`, `math.ldexp`,
   `%.6f`), and the scene, the behavior and the moved vertices have to be sent to the page.
-- After a model's view turns, parts of the previous frame stay visible where the new one is transparent. Seen in headless sway, also without the
-  changes for avatars and held keys; not tried on other compositors.
-- `lua/annotated_lua/change.lua` fails with "loaded too late" (from `annotated_lua/starting.lua`) when it renames methods, unless run with
-  `--no-check`, which saves nothing.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
 - Thumbnails of a permanently deleted folder's files stay until the size limit.

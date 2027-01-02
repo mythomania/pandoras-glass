@@ -115,8 +115,6 @@ local floor, min, max = math.floor, math.min, math.max
 local MOST_BYTES = 2 ^ 30
 -- How much memory that was given back waits for the next that need some, and the least that is asked for at once.
 local SPARE, LEAST = 8, 65536
--- For how long Card:overwrite_buffer_bytes waits for an order that reads the buffer (ms): far longer than one order may draw for.
-local LONGEST_WAIT_BEFORE_OVERWRITING_BUFFER_MS = 5000
 
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
@@ -374,8 +372,9 @@ return function(vk, memory, shaders, close_descriptor)
 		return buffer
 	end
 
-	-- Replaces `size` bytes of a buffer from byte `at`, once no order that was submitted reads it: fill(into) writes them.
-	-- Orders that are submitted afterwards see them, as the memory is coherent. Returns why not, if it can't.
+	-- Replaces `size` bytes of a buffer from byte `at`: fill(into) writes them. Orders that are submitted afterwards see them,
+	-- as the memory is coherent. Never waits: returns why not if an order that reads the buffer isn't done. The card's process
+	-- waits for each order before it reads the next, so there none is left.
 	function Card:overwrite_buffer_bytes(one, at, size, fill)
 		--: is(one, Buffer); is(at, Number); is(size, Number); is(fill, Function({ Bytes }, {}))
 		--: returns(Optional(String))
@@ -383,7 +382,7 @@ return function(vk, memory, shaders, close_descriptor)
 		if not own then error("this was given back", 2) end
 		if at < 0 or size < 0 or at + size > one.size then error("beyond the end of the buffer", 2) end
 		local ticket = own.ticket
-		if ticket and ticket:wait(LONGEST_WAIT_BEFORE_OVERWRITING_BUFFER_MS) ~= "done" then return "the card is still drawing with it" end
+		if ticket and ticket:wait(0) ~= "done" then return "the card is still drawing with it" end
 		fill(own.mapped:subarray(at, size))
 		return nil
 	end
