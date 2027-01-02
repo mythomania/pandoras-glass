@@ -430,7 +430,7 @@ return function(c)
 		elseif not c.is_tricky(kinds) then
 			return { k = "logical", op = "&&", left = c.value(left), right = c.maybe(c.value, right), at = node.from }
 		elseif not kinds["false"] and not kinds.any then
-			return choose(differs(c.value(left), UNDEFINED), c.maybe(c.value, right), UNDEFINED, node.from)
+			return choose(c.test(left), c.maybe(c.value, right), UNDEFINED, node.from)
 		end
 		local one, other = c.twice(left, "and")
 		if not one then

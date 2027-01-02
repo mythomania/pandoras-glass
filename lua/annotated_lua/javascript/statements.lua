@@ -208,7 +208,8 @@ return function(c)
 		elseif keyword == "let" then
 			-- Of another local, TypeScript knows what is written there.
 			local other = c.id_of(stripped)
-			needs_type = c.type_text(id) ~= c.found_text(node) or other and c.gets_nil(id) and not writer.is_optional(c.type_text(other))
+			-- The constants of a browser object have the type of their one number in TypeScript.
+			needs_type = c.type_text(id) ~= c.found_text(node) or stripped.type == "Index" and c.type_text(id) == "number" or other and c.gets_nil(id) and not writer.is_optional(c.type_text(other))
 				or (c.binding_of[stripped] or c.binding_of[c.id_of(stripped)] or {}).is_this
 		elseif facts.stated(id) then
 			local text = c.type_text(id)
