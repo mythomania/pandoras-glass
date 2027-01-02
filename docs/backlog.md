@@ -522,7 +522,11 @@ client?": what is open is kept on the computer and can be listed and brought bac
   "only in the app for now. if we need online docs then weve failed". "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
-  links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); that of the public website is in the repository `pandoras-glass-website`, without documents or a design yet. The home page text is undecided.
+  links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); that of the public website is in the repository `pandoras-glass-website`, without documents or a design yet.
+  - The home page, nothing designed: people "should understand the entire app or something. what makes this different than any other software (if it even is different)". "pdog the app and pdog the
+    mindset aren't the same thing"; the mindset: "zero friction. computer as will". "'saying' is a terrible way to achieve this", and showing one chosen task is "overfitting". Most people would
+    scroll, and shouldn't see a normal page then; what they see instead is open ("idk").
+  - "pdog web, if/when it exists... it's not the homepage": it "*can* be the root page but that doesnt make it the homepage".
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
   i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
