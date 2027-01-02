@@ -410,7 +410,7 @@ function M.start(disk_addresses, o, file_system, event_loop, find_app_folder_pat
 		if program.update_extension then
 			out[#out + 1] = { id = "update_extension", required_parameters = {}, run = function(_, context)
 				context.finish()
-				o.asks_person({ question = "Update " .. name .. " in " .. program.app_name .. "?", description = "Installs the newest version from the app's extension marketplace that it can run, and what else that needs. " .. (program.activation_notice or ""), yes = "Update", run = function()
+				o.asks_person({ question = "Update " .. name .. " in " .. program.app_name .. "?", description = "Installs the newest version in its extension marketplace that " .. program.app_name .. " can run, and any extensions that version needs. " .. (program.activation_notice or ""), yes = "Update", run = function()
 					o.tells_person("Updating " .. name .. " in " .. program.app_name .. "…")
 					in_turn(rows, function(one, told) changes.update_in(one.in_program, one.there_extension, told) end, done)
 				end })

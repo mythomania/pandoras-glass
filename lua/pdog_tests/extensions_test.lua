@@ -221,7 +221,7 @@ function T.microsofts_marketplace_is_never_asked()
 		for _, host in ipairs({ "marketplace.visualstudio.com", "Marketplace.VisualStudio.com", "x.gallery.vsassets.io", "marketplace.visualstudio.com." }) do
 			local of_microsoft = read("code", "https://" .. host .. "/_apis/public/gallery")
 			eq(of_microsoft.installation_gallery_url, nil, host)
-			eq(of_microsoft.update_check_obstacle, "Microsoft's terms don't allow pdog to ask its marketplace", host)
+			eq(of_microsoft.update_check_obstacle, "Microsoft's terms forbid asking its marketplace", host)
 		end
 		eq(read("codium", "https://open-vsx.org/vscode/gallery").installation_gallery_url.host, "open-vsx.org")
 		eq(read("codium", "https://open-vsx.org/vscode/gallery", { VSCODE_GALLERY_SERVICE_URL = "https://marketplace.visualstudio.com/_apis/public/gallery" }).installation_gallery_url, nil)
@@ -391,7 +391,13 @@ function T.a_check_for_updates_marks_the_list_and_is_kept()
 		end
 		eq(marked_version(again), "2")
 		eq(own.result(function(told) return own.program.update_extension("one@made-up", told) end).discriminator, "done")
-		eq(marked_version(again), nil)
+		eq(marked_version(again), "Up to date")
+		-- A check that finds nothing newer says so, and one that was never made says that.
+		again.check_for_extension_updates(function() end)
+		go()
+		eq(marked_version(again), "Up to date")
+		record = nil
+		eq(marked_version(listed(tools, { own.program }, storage, function() return 3000 end)), "Not checked")
 	end)
 end
 

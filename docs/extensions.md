@@ -30,7 +30,7 @@ GNOME Shell:
 
 ## Updates
 
-The list's "Update" column shows the newer version that the last check found, or "Unknown:" and why that can't be told. "Check for updates" in the list runs a check. The setting `extensions.check_for_extension_updates_daily` (off by default) runs one a day. Nothing is installed by itself, and there is no notification.
+The list's "Update" column shows the newer version that the last check found, "Up to date", "Not checked", or "Unknown:" and why that can't be told. It is empty for one that can't be changed. "Check for updates" runs a check; it is in the menu of the list itself (right-click its header) and in search (Ctrl+K). The setting `extensions.check_for_extension_updates_daily` (off by default) runs one a day. Nothing is installed by itself, and there is no notification.
 
 A check sends which extensions are installed to their marketplace, so it only happens in those two ways. Extensions that can't be changed aren't sent. Only versions that the installed program version can run are offered: `engines.vscode` for VS Code extensions, `shell-version` for GNOME Shell's. Pre-releases are only offered for an extension that is on a pre-release.
 
@@ -49,4 +49,5 @@ Firefox and Chromium can only be listed (one program per profile): no command in
 - `bin/luajit lua/pdog_tests/run.lua extensions` covers manifest parsing and version ranges, undo, both marketplaces with made-up answers, GNOME Shell installs and failed updates in made-up folders, and the composition root with a made-up `gnome-shell`.
 - Tried once against the real Open VSX and extensions.gnome.org, with made-up `codium` and `gnome-shell` programs: the check found the updates, and a GNOME Shell extension was updated.
 - Tried with VS Code 1.147, sandboxed without network, with separate extension and data folders (before update checks).
-- Not tried: a real GNOME Shell, VSCodium, OpenVSCode Server or code-server; the "Update" column, "Check for updates", the daily setting and the page of a `.shell-extension.zip` file on screen.
+- Tried on screen in a headless compositor, with made-up programs, extensions and marketplace answers: the list, "Check for updates", an update with its confirmation and undo, the daily setting, and the page of a `.shell-extension.zip` file with "Install…".
+- Not tried: a real GNOME Shell, VSCodium, OpenVSCode Server or code-server.

@@ -96,7 +96,7 @@ function M.read_vscode_installation(command_path, command_name, disk, environmen
 	if type(address) ~= "string" or address == "" then return unavailable("it isn't set up with a marketplace") end
 	local url = urls.parse_url(address)
 	if not url or url.scheme ~= "https" or url.userinfo then return unavailable("its marketplace has no https address") end
-	if is_of_microsoft(url.host) then return unavailable("Microsoft's terms don't allow pdog to ask its marketplace") end
+	if is_of_microsoft(url.host) then return unavailable("Microsoft's terms forbid asking its marketplace") end
 	return { installation_package_json_path = package_json_path, installation_gallery_url = url, update_check_obstacle = nil }
 end
 

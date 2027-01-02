@@ -149,11 +149,11 @@ M.software = { id = "software", label = "Installed software", has_folders = fals
 -- An app is chosen by its program_id (extensions.extensible).
 M.extensions = { id = "extensions", label = "Extensions", has_folders = false, can_items_have_thumbnails = false, words_in = nil,
 	parts = {
-		{ id = "app", name = "app", label = "App", wide = 10, begins_down = false },
+		{ id = "app", name = "app", label = "App", wide = 12, begins_down = false },
 		{ id = "version", name = "version", label = "Version", wide = 7, begins_down = false },
-		{ id = "available_update", name = "available_update", label = "Update", wide = 12, begins_down = false },
-		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
-		{ id = "identifier", name = "identifier", label = "ID", wide = 16, begins_down = false },
+		{ id = "available_update", name = "available_update", label = "Update", wide = 20, begins_down = false },
+		{ id = "note", name = "note", label = "Description", wide = 22, begins_down = false },
+		{ id = "identifier", name = "identifier", label = "ID", wide = 17, begins_down = false },
 		{ id = "fixed", name = "fixed", label = "Can't be changed", wide = 13, begins_down = false },
 		{ id = "folder", name = "folder", label = "Folder", wide = 20, begins_down = false },
 	},

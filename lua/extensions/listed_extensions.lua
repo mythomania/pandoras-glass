@@ -13,7 +13,7 @@
 --   Rows have no functions: what changes an extension can be undone, which the functions of rows can't (pdog.changing_extensions). Properties, of which a row has those that are known:
 --     app: the program. program: its program_id. version. identifier: the extension's id. note: what it says it is. folder: where its files are
 --     fixed: why it can't be changed or removed here, as extensions.extensible has it
---     available_update: the newer version that the last check found, or "Unknown: " and why that can't be told. Not set for one that is up to date or wasn't checked. What was found no longer counts
+--     available_update: the newer version that the last check found, "Up to date", "Not checked", or "Unknown: " and why that can't be told. Not set for one that can't be changed or whose program has no check. What was found no longer counts
 --       once the extension or its program has another version
 local extensible = require("extensions.extensible")
 local property = require("search.property")
@@ -127,14 +127,17 @@ return function(tools, programs, update_record_storage, get_current_unix_seconds
 	local function available_update_of(program, one)
 		--: is(program, Extensible); is(one, Installed)
 		--: returns(Optional(String))
-		local reason = program.update_check_unavailable_reason
+		local reason, state = program.update_check_unavailable_reason, states[program.program_id]
 		if reason then return "Unknown: " .. reason end
-		local of, state = findings_by_program_id[program.program_id], states[program.program_id]
-		if not of or not state or of.checked_program_version ~= (state.installed_program_version or "") then return nil end
-		local finding = of.findings_by_extension_id[one.extension_id]
-		if not finding or finding.checked_installed_version ~= (one.extension_version or "") then return nil end
+		-- What can't be changed here has no updates to speak of: why it can't is said beside it.
+		if not program.find_extension_updates or not state or state.program_fixed or one.extension_fixed then return nil end
+		local of, installed = findings_by_program_id[program.program_id], one.extension_version or ""
+		local finding = of and of.checked_program_version == (state.installed_program_version or "") and of.findings_by_extension_id[one.extension_id] or nil
+		if not finding then return "Not checked" end
+		if finding.found_available_version == installed then return "Up to date" end
+		if finding.checked_installed_version ~= installed then return "Not checked" end
 		if finding.unknown_update_reason then return "Unknown: " .. finding.unknown_update_reason end
-		return finding.found_available_version
+		return finding.found_available_version or "Up to date"
 	end
 	local function row_now(program, one)
 		--: is(program, Extensible); is(one, Installed)
@@ -275,6 +278,8 @@ return function(tools, programs, update_record_storage, get_current_unix_seconds
 			find_updates(checkable, function(found)
 				if found.discriminator ~= "done" then return done(0, results.error_message_from_result(found)) end
 				local by_id, count = {}, 0 --: is(by_id, Map(String, ExtensionUpdateFinding))
+				-- One that nothing is said about has no newer version that the program can run.
+				for id, installed in pairs(version_by_id) do by_id[id] = { checked_installed_version = installed, found_available_version = nil, unknown_update_reason = nil } end
 				for _, update in ipairs(found.value.value) do
 					local installed = version_by_id[update.updatable_extension_id]
 					if installed then

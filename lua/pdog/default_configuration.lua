@@ -826,6 +826,8 @@ M.slots = {
 	trash = { "copy_path", "reload", "redo", "close", "filter", "sort", "undo", "find" },
 	-- A saved search itself, with nothing chosen in it.
 	saved_search = { "remove_saved_search", "reload", "redo", "close", "filter", "sort", "undo", "find" },
+	-- The list of extensions itself, with nothing chosen in it.
+	extensions = { "check_extension_updates", "reload", "redo", "close", "filter", "sort", "undo", "find" },
 	["pdog.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
