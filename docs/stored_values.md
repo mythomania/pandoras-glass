@@ -17,8 +17,11 @@ This is the relational model, in the store that exists.
   - The store finds the references in it, so links to a note, erasing and unused contents work as for other fields.
   - A reference is written from an object that the store handed out and read as one. Knowing an id still gives no access.
 - **Each type has a repository**: save, delete, find those about a thing, find by conditions. It's one generic interface, `Repository(T)`. Code gets the repository of the type that it needs and not the store.
+- **A table is one object, and its rows aren't objects.** They are in a storage that suits it, such as a database file of its own, as a table can have a billion of them ([calculations.md](calculations.md)). Each row has a key that stays
+  the same, so that something can refer to it.
 - **Fields exist at runtime**, as settled for interfaces. A condition or an order is made from a field, so its type is checked and the store can use its index.
 - **Reading checks the data.** The code for this is generated from the type, as for the web page (`web/codecs_from_annotations`). Data that doesn't fit is an error that the caller gets, and is never changed or removed.
+  This is for types that code declares. A table that a person types takes anything, and its types are guesses stored beside what was typed (calculations.md).
 
 ### Files
 
