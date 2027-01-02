@@ -1,7 +1,7 @@
 -- The views (pdog.viewer) that a page has, with what the computer does for them.
 --
 --   views.new(o, told): told(ways), or told(nil, why), once the computer has said what they need
---     seen, reach: as in browser_client.program. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer can read 3D models. linked(from, address): where an address leads that is written in the thing at `from`, or nil. view_of(format): the computer's setting for how files of that format open, or nil
+--     seen, reach: as in browser_client.program. shared_folder_address: the address of the shared folder. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer can read 3D models. linked(from, address): where an address leads that is written in the thing at `from`, or nil. view_of(format): the computer's setting for how files of that format open, or nil
 local asking = require("browser_client.resource_requests")
 local browsers = require("web.browser")
 local carried = require("web.codec")
@@ -60,7 +60,7 @@ local seens = require("pdog.theme")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = pixel_images.PixelImage, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
+--: Options = { browser = browsers.Window, shared_folder_address = String, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = pixel_images.PixelImage, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
 --:   sound = playing_here.Sound }
 --: is_data_type(Options)
 
@@ -134,9 +134,10 @@ function M.new(o, told)
 		local palette = {} --: is(palette, List(color_choosers.NamedColor))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
-		ways[#ways + 1] = folder({ blank = o.blank, create_full_bar_value_tracker = parts.create_full_bar_value_tracker,
+		local folder_way = folder({ blank = o.blank, create_full_bar_value_tracker = parts.create_full_bar_value_tracker,
 			-- The browser scrolls the column headers together with the rows.
 			item_list_scroll_bar_width_rem = 0 }, playing_here.new(o.browser, o.types, o.sound, { waveforms = coming("waveforms", waveforms_codec.Waveforms(side), side, log), file_of = file_of }), one_playing.new())
+		ways[#ways + 1] = folder_way
 		-- Before pictures, for which the computer is asked about every file that isn't a text.
 		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_codec.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
 			ink = function() return seen(nil, nil, nil).document.ink end }), nil)
@@ -227,6 +228,8 @@ function M.new(o, told)
 		end, create_thumbnail = nil } --: is(large_chat, way.Viewer)
 		ways[#ways + 1] = derived.ahead(large_chat, { jsonl = true })
 		ways[#ways + 1] = derived.ahead(also.new(text_way, { alternative_views = { card, chat }, return_action_id = "as_text" }), { json = true, jsonl = true })
+		-- After the text view, so that a text isn't tried as an archive each time it opens.
+		ways[#ways + 1] = o.parts.create_archive_viewer(o.shared_folder_address, folder_way)
 		ways[#ways + 1] = unknown()
 		told(ways, "")
 	end)

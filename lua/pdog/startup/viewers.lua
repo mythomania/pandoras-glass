@@ -268,7 +268,7 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 		local grid = require("ui.grid").new({ event_loop = event_loop, table = first, is_thumbnail = true })
 		return require("ui.grid_view").new(grid, { user_preferences = small.person, ui_state = small.kept, accessible_name = small.key, thumbnail_options = { text_size_px = small.size, height_px = small.height_px, corner_radius_px = small.get_theme().corner_radii_px.control * 0.5 }, get_colors = function() return small.get_theme().cells end })
 	end }, sound_voices, stage, o.repositories, properties_set and require("pdog.property_columns").create_property_columns_provider({ names = properties_set.names, kind_of = properties_set.kind_of, of = properties_set.of, follow = properties_set.follow, key_of = properties_set.key_of, suggest = properties_set.suggest(false, nil).suggest }))
-	local archive_way = require("pdog.viewers.archive")({ disk_addresses = disk_addresses, folder = folder_way })
+	local archive_way = require("pdog.viewers.archive")({ find_archive_folder_address_from_file_address = disk_addresses.inside_at_of, folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("image.flattened")
 	local LAYERED = { id = "layered_image", value = "archive", label = "layered image" } --: is(LAYERED, also.Kind)

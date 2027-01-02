@@ -31,6 +31,8 @@ function whole_of(bytes) {
  * @returns {[string | undefined, boolean]}
  */
 export function recognized(bytes, language, most) {
+	// The header of a Ren'Py archive, which opens as a folder: as in lua/pdog/text_files.lua.
+	if (/^RPA-[23]\.0 [0-9a-fA-F]/.test(bytes)) return [undefined, false];
 	if (is_text(most === undefined ? bytes : whole_letters(bytes, most))) return ["utf-8", false];
 	const all = bytes_from_text(bytes), is_whole = most === undefined || all.length < most, even = is_whole ? all : all.subarray(0, all.length - all.length % 2);
 	const marked = MARKS.find(([, a, b]) => all[0] === a && all[1] === b)?.[0];

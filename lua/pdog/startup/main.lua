@@ -297,7 +297,8 @@ return function(outside, start)
 	-- Folders on other machines: made once there are settings, which have the saved ones.
 	local remote_early = nil --: is(remote_early, Optional(starting_remote.Remote))
 	local tools_ = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools_, results.EventLoop)
-	local opener = require("pdog.local_opener")({ place = function(address, told) return assert(remote_early, "no server can be reached yet").place(address, told) end, at = disk.get_folder, kind = function(path) return sys.files.find_file_type(path) end, home = home, tools = { now_ms = sys.now_ms, schedule = sys.schedule }, formats = require("pdog.startup.archive_readers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive) })
+	local archive_formats = require("pdog.startup.archive_readers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive)
+	local opener = require("pdog.local_opener")({ place = function(address, told) return assert(remote_early, "no server can be reached yet").place(address, told) end, at = disk.get_folder, kind = function(path) return sys.files.find_file_type(path) end, home = home, tools = { now_ms = sys.now_ms, schedule = sys.schedule }, formats = archive_formats })
 	local notations = require("colors.notation")
 	local json = require("web.json")
 	local clock = sys.read_time_zone_file()
@@ -558,8 +559,9 @@ return function(outside, start)
 	searches_early = saved_searches or nil
 	local kind_of = set_properties and set_properties.kind_of or nil
 	local extensions = require("pdog.startup.extensions").start(disk_addresses, { open_archive = opener.open_inside, folder_on_disk = disk.get_folder, new_archives = require("pdog.startup.archive_writers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive), person_home = home,
-		shows_at = function(at, title) app().open(at, title) end, address_on_disk = function(path) return disk_addresses.entry_address_from_path(reach, path) end, asks_person = function(asked) app().confirm(asked) end, tells_person = function(text) app().say(text) end },
-		sys.files, tools_, sys.find_app_folder_path, sys.getenv, sys.installed_programs, sys.create_command_runner)
+		shows_at = function(at, title) app().open(at, title) end, address_on_disk = function(path) return disk_addresses.entry_address_from_path(reach, path) end, asks_person = function(asked) app().confirm(asked) end, tells_person = function(text) app().say(text) end,
+		is_daily_update_check_on = function() return settings.now().extensions.check_for_extension_updates_daily.value end },
+		sys.files, tools_, sys.find_app_folder_path, sys.getenv, sys.installed_programs, sys.create_command_runner, sys.network, sys.now_unix_seconds, sys.cpu_architecture, outside.is_linux)
 	local function find_index_of_path(path) return indexes_early and indexes_early.folders.place(path) end
 	local screenshot_draft_storage = require("pdog.startup.screenshot_draft_storage")(sys.start_computer_worker_process, sys.memory, tools_, sys.random_bytes, sys.files, function(why) app().say("Can't save the screenshot draft: " .. why) end)
 	local file_property_readers = require("pdog.startup.file_property_readers")(saving, disk_addresses.path_from_address, function(path) return disk.get_folder(path) end, find_index_of_path,
@@ -603,7 +605,7 @@ return function(outside, start)
 	indexes_early = indexes
 	local sources = require("pdog.startup.search_sources")(tools_, sys.now_unix_seconds, sys.random_bytes, zone)
 	local shares = require("pdog.startup.sharing")({ character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
-		notebook_folders = notebooks.folders, index_of = index_of,
+		notebook_folders = notebooks.folders, index_of = index_of, container_formats = archive_formats,
 		-- In the usual state folder even if `state=` names another one, because browsers don't know that one.
 		browser_origin_ports = require("pdog.browser_origin_ports").create_browser_origin_ports(sys.files, place_for("state").path .. "/browser_origin_ports", log) },
 		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.random_bytes, sys.create_app_folder, sys.open_image_source, sys.open_video, sys.font_reader, sys.start_page_builder, sys.web_server, sys.list_local_ip_addresses, sys.collect_garbage_for_ms)

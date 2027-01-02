@@ -1,10 +1,13 @@
 -- The composition root of the web page, as lua/pdog/startup/ is the one of the desktop: it chooses what implements each thing that browser_client.program
 -- gets. page/pdog/start.js starts it.
 --
---   main(browser, program_parts). program_parts: its colorer, new_pdf_viewer, font_specimen, window_replacements, find_item_containing_folder and dragged_items are set here;
+--   main(browser, program_parts). program_parts: its colorer, new_pdf_viewer, font_specimen, window_replacements, find_item_containing_folder, dragged_items and create_archive_viewer are set here;
 -- page/pdog/start.js still makes all the others
 local browser_types = require("web.browser")
 local browser_font_specimen = require("browser_client.browser_font_specimen")
+local archive_viewer = require("pdog.viewers.archive")
+local disk = require("pdog.disk")
+local resource_opener_codec = require("pdog.resource_opener_codec")
 local create_find_item_containing_folder = require("pdog.find_item_containing_folder")
 local dragged_items = require("pdog.dragged_items")
 local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_tracker_by_rounded_maximum")
@@ -42,6 +45,12 @@ return function(browser, program_parts)
 	program_parts.create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker
 	program_parts.dragged_items = dragged_items.create_dragged_items({ find_item_containing_folder = find_item_containing_folder, item_list_formats = {} })
 	local endpoint = codec.DATA_ONLY_ENDPOINT
+	local disk_addresses = disk.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(endpoint), archive_to_open_json_codec = resource_opener_codec.Inside(endpoint), remote_place_to_open_json_codec = resource_opener_codec.Place(endpoint) })
+	program_parts.create_archive_viewer = function(shared_folder_address, folder_viewer)
+		--: is(shared_folder_address, String); is(folder_viewer, viewer_types.Viewer)
+		--: returns(viewer_types.Viewer)
+		return archive_viewer({ find_archive_folder_address_from_file_address = disk.create_shared_folder_archive_address_finder(disk_addresses, shared_folder_address), folder = folder_viewer }).way
+	end
 	local folder_change_json_codecs = { folder_json_codec = folder_codec.Folder(endpoint), folder_entry_destination_json_codec = folder_codec.EntryDestination(endpoint), new_file_json_codec = folder_codec.NewFile(endpoint),
 		new_file_metadata_json_codec = folder_codec.NewFileMetadata(endpoint), new_link_json_codec = folder_codec.NewLink(endpoint), text_property_json_codec = property_codec.TextProperty(endpoint) } --: is(folder_change_json_codecs, json_codec_types.FolderChangeJsonCodecs)
 	local remote_files_json_codecs = { move_to_trash_request_json_codec = remote_files_codec.What(endpoint), move_to_trash_result_json_codec = remote_files_codec.Put(endpoint), remote_copy_request_json_codec = remote_files_codec.ToCopy(endpoint),
