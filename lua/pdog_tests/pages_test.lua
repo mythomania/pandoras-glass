@@ -249,7 +249,7 @@ local function submit_form_in_failing_browser(submitted_page_call_limit, is_canc
 		return result
 	end
 	local loaded = wait_for_result(function(told) return loader.load_page("http://made-up.invalid/form", told) end)
-	assert(loaded.discriminator == "done", loaded.error_message)
+	assert(loaded.discriminator == "done", "the page with the form can't be loaded")
 	return wait_for_result(function(told) return loaded.value.forms[1].submit({}, told) end).discriminator
 end
 

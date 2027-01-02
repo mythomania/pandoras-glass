@@ -174,6 +174,7 @@ function M.create_page_loader(options)
 					if result.discriminator == "done" or not can_be_submitted then return callback(result) end
 					callback({ discriminator = "unclear", error_message = "the form may have been submitted, but the page after it can't be read: " .. results.error_message_from_result(result) })
 				end
+				--: is(report_submission_result, PageCallback)
 				return run_in_turn(report_submission_result, function(operation_sequence, finish)
 					with_session_id(operation_sequence, finish, function(session_id)
 						local function submit_form()
@@ -184,6 +185,7 @@ function M.create_page_loader(options)
 								can_be_submitted = false
 								finish(error_result)
 							end
+							--: is(report_submission_error, OnError)
 							run_script(operation_sequence, session_id, true, SUBMIT_FORM_SCRIPT, { extracted_form.form_number, { discriminator = "list", items = json_entries } }, report_submission_error, function(script_error)
 								if script_error ~= "" then return report_submission_error(results.failed(script_error)) end
 								wait_until_stable(operation_sequence, session_id, finish)
