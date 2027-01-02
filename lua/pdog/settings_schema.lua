@@ -636,6 +636,19 @@ function Sound.read(at)
 	}, Sound)
 end
 
+local KeySounds = {}
+KeySounds.__index = KeySounds
+function KeySounds.read(at)
+	--: is(at, At)
+	--: returns(KeySounds)
+	return setmetatable({
+		play_key_sounds_in_all_apps = setting(at, "play_key_sounds_in_all_apps", SWITCH, false, "Play the sound pack while any app has the keyboard. Needs the key sound service (docs/key_sounds.md)."),
+		key_sound_pack_folder = setting(at, "key_sound_pack_folder", TEXT, "", "Folder of the Mechvibes sound pack, absolute or starting with ~/."),
+		key_sound_volume_percent = setting(at, "key_sound_volume_percent", whole(0, 100), 100, "Volume of the key sounds."),
+		play_random_key_sounds = setting(at, "play_random_key_sounds", SWITCH, false, "Each key press plays a random one of the pack's key sounds, so that a recording of the sound doesn't show which key was pressed."),
+	}, KeySounds)
+end
+
 local OPENS_IN = { "same_tab", "new_tab", "new_window" } --: is(OPENS_IN, List(String))
 local Tabs = {}
 Tabs.__index = Tabs
@@ -715,6 +728,7 @@ function Settings.read(at)
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
 		saved_servers = named(at, "saved_servers", SavedServer.read, {}, "Folders on servers that the search window offers, with the name as shown."),
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
+		key_sounds = KeySounds.read(section(at, "key_sounds", "Sounds of a mechanical keyboard while typing in any app. An administrator can lock these settings.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		notifications = Notifications.read(section(at, "notifications", "Where notifications are shown.")),
