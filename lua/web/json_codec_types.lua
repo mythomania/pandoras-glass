@@ -15,6 +15,9 @@
 --: FileJsonCodec = codec.JsonCodec(files.File)
 --: FileJsonCodecNeed = { file_json_codec = FileJsonCodec }
 --: is_data_type(FileJsonCodecNeed)
+-- The access has methods, so its codec needs the connection that carries their calls.
+--: CreateDeviceSettingsAccessJsonCodecDependency = { create_device_settings_access_json_codec = Function({ codec.Endpoint }, { codec.JsonCodec(settings_documents_for_device.DeviceSettingsAccess) }) }
+--: is_data_type(CreateDeviceSettingsAccessJsonCodecDependency)
 --: ExpectedContentSizeJsonCodec = codec.JsonCodec(files.ExpectedContentSize)
 --: ExpectedContentSizeJsonCodecNeed = { expected_content_size_json_codec = ExpectedContentSizeJsonCodec }
 --: is_data_type(ExpectedContentSizeJsonCodecNeed)
@@ -44,9 +47,10 @@
 --: is_data_type(RemoteFilesJsonCodecs)
 --: extends(RemoteFilesJsonCodecs, DataLossJsonCodecNeed)
 -- All that the program of a page is handed
---: PageProgramJsonCodecs = { folder_change_json_codecs = FolderChangeJsonCodecs, remote_files_json_codecs = RemoteFilesJsonCodecs, file_byte_range_codec = FileByteRangeCodec, expected_content_size_json_codec = ExpectedContentSizeJsonCodec, device_settings_access_json_codec = codec.JsonCodec(settings_documents_for_device.DeviceSettingsAccess) }
+--: PageProgramJsonCodecs = { folder_change_json_codecs = FolderChangeJsonCodecs, remote_files_json_codecs = RemoteFilesJsonCodecs, file_byte_range_codec = FileByteRangeCodec, expected_content_size_json_codec = ExpectedContentSizeJsonCodec, create_device_settings_access_json_codec = Function({ codec.Endpoint }, { codec.JsonCodec(settings_documents_for_device.DeviceSettingsAccess) }) }
 --: is_data_type(PageProgramJsonCodecs)
 --: extends(PageProgramJsonCodecs, FolderChangeJsonCodecsNeed)
+--: extends(PageProgramJsonCodecs, CreateDeviceSettingsAccessJsonCodecDependency)
 --: extends(PageProgramJsonCodecs, FileByteRangeCodecNeed)
 --: extends(PageProgramJsonCodecs, ExpectedContentSizeJsonCodecNeed)
 

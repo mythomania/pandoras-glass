@@ -59,6 +59,7 @@ local M = {}
 --: is_data_type(Options)
 --: extends(Options, json_codec_types.FileByteRangeCodecNeed)
 --: extends(Options, json_codec_types.FileJsonCodecNeed)
+--: extends(Options, json_codec_types.CreateDeviceSettingsAccessJsonCodecDependency)
 --: extends(Options, servers.DeviceReplacementListener)
 
 local AT, REMOVED = "shared", "removed"

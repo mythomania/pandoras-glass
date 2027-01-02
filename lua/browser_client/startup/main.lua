@@ -61,6 +61,6 @@ return function(browser, program_parts)
 	local remote_files_json_codecs = { move_to_trash_request_json_codec = remote_files_codec.What(endpoint), move_to_trash_result_json_codec = remote_files_codec.Put(endpoint), remote_copy_request_json_codec = remote_files_codec.ToCopy(endpoint),
 		remote_copy_result_json_codec = remote_files_codec.Copied(endpoint), data_loss_json_codec = codec.data_loss } --: is(remote_files_json_codecs, json_codec_types.RemoteFilesJsonCodecs)
 	local json_codecs = { folder_change_json_codecs = folder_change_json_codecs, remote_files_json_codecs = remote_files_json_codecs, file_byte_range_codec = file_codec.Range(endpoint),
-		expected_content_size_json_codec = file_codec.ExpectedContentSize(endpoint), device_settings_access_json_codec = device_settings_access_codec.DeviceSettingsAccess(endpoint) } --: is(json_codecs, json_codec_types.PageProgramJsonCodecs)
+		expected_content_size_json_codec = file_codec.ExpectedContentSize(endpoint), create_device_settings_access_json_codec = device_settings_access_codec.DeviceSettingsAccess } --: is(json_codecs, json_codec_types.PageProgramJsonCodecs)
 	start_program(json_codecs, browser, program_parts)
 end

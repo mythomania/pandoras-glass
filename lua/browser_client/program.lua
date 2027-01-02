@@ -924,7 +924,7 @@ return function(json_codecs, browser, parts)
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
 	carried.call_remote_method(side, "search", "", "reads", nil, search_codec.Search(side), function(found) if found.discriminator == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
-	carried.call_remote_method(side, "settings", "", "reads", nil, json_codecs.device_settings_access_json_codec, function(found) if found.discriminator == "done" then here.connect_to_computer(found.value) else log(results.error_message_from_result(found)) end end)
+	carried.call_remote_method(side, "settings", "", "reads", nil, json_codecs.create_device_settings_access_json_codec(side), function(found) if found.discriminator == "done" then here.connect_to_computer(found.value) else log(results.error_message_from_result(found)) end end)
 	views.new({ settings_viewers = viewers_of_settings, browser = browser, shared_folder_address = SHARED, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end,
 		master = function() return settings.sound.master_volume_percent.value / 100 end, display = function()
 			local now = settings.sound
