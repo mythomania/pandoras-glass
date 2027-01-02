@@ -120,8 +120,6 @@ lua/nearby_devices/kde_connect.lua: return
 lua/networks/iwd.lua: return
 lua/networks/network_manager.lua: return
 lua/notes/notebook_implementation.lua: return
-lua/notifications/desktop.lua: return
-lua/notifications/desktop_notices.lua: return
 lua/pdf/fonts.lua: return
 lua/pdf/open_pdf.lua: return
 lua/pdf/view.lua: View.refill View.scale View.page View.select_all View.ask View.close

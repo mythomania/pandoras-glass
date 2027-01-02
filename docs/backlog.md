@@ -4,6 +4,20 @@ What is in progress, what comes next and what waits for an answer, as of Decembe
 settled.md; the choices here that aren't marked as the user's were made by the assistant. "Report" names the transcript
 of the agent whose last message holds the design or findings, in the `subagents/` folder of the session.
 
+## Dependency injection, interfaces and capabilities
+
+What is decided is in settled.md, "Safety and privacy". The notifications are the first part that is built this way (`lua/pdog/startup/notifications.lua`).
+
+1. **D-Bus interfaces in files of their own.** `dbus/service.lua` and `dbus/connection.lua` declare them next to the implementations, and about 40 files
+   and the generated modules in `dbus/made` load them from there.
+2. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. The checker reports
+   an implementation among the ordinary modules: a file that creates an object of an interface from another file. Not counted yet: how many files that affects, and whether `elements.Element` is an interface.
+3. **Files can't exchange anything through a module that they both load.** That takes `Mutable` being checked (docs/types.md, "Readonly"), and a rule that
+   a helper module has no state that changes after loading. At most 155 files break the second, by a text search.
+4. **The checker reports a function behind a revocable proxy whose declared results don't allow `nil` and the failure for revoked access.**
+5. **Logging calls,** where the composition root wraps the constructors.
+6. Everything else is rebuilt this way.
+
 ## In progress
 
 Each on a branch of its own, from `together`.
@@ -530,6 +544,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **Vectorizing plain loops** by itself: not planned. "Umm, err ... that's really tough" (Pall), and a mistake in it could break any loop.
 - A candidate, not asked for: compiling the making of a function whose captured variables never change (`FNEW`). A loop that makes a
   callback each time isn't compiled today: about 80 ns for each, against 1.5 for returning the answer.
+
+## Known defects
+
+- The checker reports no wrong arguments for a generic function that is a field of a record: `{ wrap = Function({ T }, { T }) }`.
+- pdog's notification windows: if the screen is full, a new one opens below its edge, where it can expire without having been seen.
 
 ## The language and the checker, later
 

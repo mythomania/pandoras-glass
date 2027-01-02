@@ -14,7 +14,7 @@ programs, rolling back, and partitioning disks. `unknowns` lists what can't be p
 
 - `BrightnessControls` and `ScreenManager` (arrangement). `plug_name` links the two.
 - `PowerSupply` (read-only) and `Computer` (can shut down).
-- `Notifier` (show notifications) and `Notices` (receive those of other programs).
+- `Notifier` (show notifications) and `NotificationSource` (receive those of others, such as other programs or whoever sends to the phone).
 - `Secrets` lists only names. Only `read_secret` returns a secret, and it's never logged.
 
 **Three kinds of pausing.** A `RunningProgram` is suspended without its cooperation, which also works for containers and virtual machines, but others waiting for it may time out. A `Player` pauses playback. A `Task` is held: the current run finishes, and no new one starts.
@@ -68,5 +68,5 @@ Behavior:
 - **Volume** is a single number. Changing it keeps the balance between the channels, unlike WirePlumber's `wpctl`.
 - **Wi-Fi with user accounts (802.1X):** without a certificate check, a fake access point would receive the password. So we only join these networks with an existing profile.
 - **Ports of JACK and PipeWire** get new numbers after a restart, so they're looked up by more than their number before a change.
-- **Notifications:** a desktop reports what happened to a notification. A push service only confirms that it was sent ("handed on").
+- **Notifications:** a desktop reports what happened to a notification. A push service only confirms that it was sent, so such a `ShownNotification` has no `await_notification_response`.
 - **Secrets:** notes are read one at a time, because KeePass's command-line program needs one run per entry.

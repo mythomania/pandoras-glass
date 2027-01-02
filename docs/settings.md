@@ -37,6 +37,7 @@ undo = ["ctrl+z"]
 | `sound` | master volume, and the volume a video or sound starts with |
 | `magnifier` | its magnification when opened, the largest, and per step |
 | `desktop` | global shortcuts for search and the shelf, running without windows, the tray icon (`tray_icon`), drops on the desktop, and `controls_beside_windows`: whether the controls beside a window are popups or part of the window (`by_desktop`, `popups`, `part_of_window`; [screens.md](screens.md), "Part of the window") |
+| `notifications` | where notifications are shown: whether the app shows those of other programs (`show_from_other_programs`), and a phone, through a topic of an [ntfy](https://ntfy.sh) server (`phone_server`, `phone_topic`, `phone_access_token_file`): which notifications also go there (`phone_sources`), and whether the app shows what others send there (`show_from_phone`) |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them. An action can have its arguments with it, as a binding of its own: `"set_property name=rating value=5" = ["ctrl+5"]` ([properties.md](properties.md)) |
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.

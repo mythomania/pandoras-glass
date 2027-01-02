@@ -33,7 +33,7 @@
 local offered = require("pdog.available_actions")
 local arranging = require("pdog.list_sorting")
 local asking = require("pdog.external_questions")
-local notifiers = require("notifications.notifier")
+local external_question_sources = require("pdog.external_question_source")
 local pixel_images = require("draw.pixel_image")
 local switches = require("pdog.toggles")
 local arounds = require("pdog.window_layout")
@@ -167,7 +167,7 @@ local M = {}
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
--- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
+-- create_external_question_source(question_access): Also returns a function to call when the questions, or what is known about them, may have changed.
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: pdog.download_origin'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
 -- is_gone(at): pdog.address_resolution's: nothing was at this address when it was looked for last; nil: nobody looks
@@ -181,7 +181,7 @@ local M = {}
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
---:   notifier = Optional(Function({}, { Optional(notifiers.Notifier) })),
+--:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
@@ -272,6 +272,8 @@ local M = {}
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
 --:   say = Function({ String }, {}),
+--:   key_binding_index = bindings.BindingIndex,
+--:   external_question_source = external_question_sources.ExternalQuestionSource,
 --:   notify = Function({ String, Function({}, {}) }, {}),
 --:   asked = Function({ List(String), Optional(String) }, {}),
 --:   show_shelf = Function({ Optional(String) }, {}),
@@ -288,6 +290,7 @@ local M = {}
 --:   search = looking.Look,
 --:   searched_folders = Function({}, { List(String) }),
 --: }
+--: extends(Program, external_question_sources.ExternalQuestionSourceDependency)
 -- key: pdog.persistent_references's, of the file or folder.
 --: Recent = { key = String, is_folder = Boolean }
 --: OfferedAction = { offered_id = String, offered_label = String }
@@ -1525,8 +1528,8 @@ function M.new(o)
 	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
 	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
 	local open_for_ask = function(path, token, types) end --: is(open_for_ask, Function({ String, Optional(String), Boolean }, {}))
-	-- Which program's asks the notifications are about: set below.
-	local tell_asks = function() end --: is(tell_asks, Function({}, {}))
+	-- Set below.
+	local on_external_questions_changed = function() end --: is(on_external_questions_changed, Function({}, {}))
 	local asked_now = asking.new({ path_of = disk.path_from_address, read_file = o.read_file, place_text = short, forget = function(own) forget_window(own) end, write_out = function(from, to)
 		local bytes, why = o.read_file(from)
 		local write = o.write_file
@@ -1537,7 +1540,7 @@ function M.new(o)
 		return nil
 	end, changed = function()
 		for _, own in ipairs(all) do own.ask_changed() end
-		tell_asks()
+		on_external_questions_changed()
 	end, now_unix_seconds = o.now_unix_seconds, now_ms = o.now_ms, wake = o.wake })
 	local function window_of(ask)
 		--: is(ask, asking.Ask)
@@ -1574,9 +1577,22 @@ function M.new(o)
 		return out
 	end
 	local show_waiting = function() end --: is(show_waiting, Function({}, {}))
-	local notifier = o.notifier
-	local ask_notices = notifier and require("pdog.ask_notices").new({ notifier = notifier, list = asked_now.list, says = asked_now.says, open = go_to_ask, now_ms = o.now_ms, wake = o.wake }) or nil
-	if ask_notices then tell_asks = ask_notices.follow end
+	local question_ids_by_ask, last_question_number = weak_map(), 0 --: is(question_ids_by_ask, Map(asking.Ask, external_question_sources.ExternalQuestionId))
+	local external_question_source, signal_question_change = o.create_external_question_source({ list_open_external_questions = function()
+		local open_questions = {} --: is(open_questions, List(external_question_sources.ListedExternalQuestion))
+		for index, ask in ipairs(asked_now.list()) do
+			local question_id = question_ids_by_ask[ask]
+			if not question_id then
+				last_question_number = last_question_number + 1
+				local new_question_id = { external_question_number = last_question_number } --: is(new_question_id, external_question_sources.ExternalQuestionId)
+				question_id, question_ids_by_ask[ask] = new_question_id, new_question_id
+			end
+			open_questions[index] = { external_question_id = question_id, asker_description = asked_now.says(ask), question_text = ask.how.question, questioned_thing_name = ask.name,
+				was_question_window_in_front = ask.was_seen, only_shows_thing = ask.how.shows }
+		end
+		return open_questions
+	end, bring_external_question_to_front = function(question_id) for _, ask in ipairs(asked_now.list()) do if question_ids_by_ask[ask] == question_id then go_to_ask(ask) end end end })
+	on_external_questions_changed = signal_question_change
 	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
 	local function capture_screen(done, hear)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
@@ -2821,7 +2837,7 @@ function M.new(o)
 		-- What is on a disk is itself. Anything else can stand for a place, such as a drive, and is opened as that place.
 		if disk.path_from_address(at) then return open(at, name) end
 		find_thing(at, name, function(one) if not one or not lead(one, nil, say, function(place) open(place.address, place.name) end) then open(at, name) end end)
-	end, notify = function(text, clicked) notice(text, clicked) end, front = function()
+	end, key_binding_index = bound, external_question_source = external_question_source, notify = function(text, clicked) notice(text, clicked) end, front = function()
 		local own = all[#all]
 		return own and disk.path_from_address(own.resource.address) or nil
 	end, stays = function() return stays end, small = small_in_finder, search = look, searched_folders = function()
@@ -2830,7 +2846,6 @@ function M.new(o)
 		return out
 	end, confirm = confirm, finish = function()
 		-- Whoever asked hears that nobody answers any more, so nothing waits for the person.
-		if ask_notices then ask_notices.stop() end
 		done_in.settle()
 		keep(nothing)
 	end }

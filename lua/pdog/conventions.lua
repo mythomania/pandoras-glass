@@ -225,6 +225,7 @@ return {
 		["lua/windows.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/pdog/start.lua"] = "starts a program: hands it arg, io, os, xpcall and dofile",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",
+		["lua/revocable_access.lua"] = "forwards the functions of any object, whose types it can't state",
 		["lua/sandboxed_process/child_start.lua"] = "starts a program, with jit and dofile",
 		["lua/object_store/store_worker_start.lua"] = "starts a program, with dofile",
 		["lua/files/disk_worker_start.lua"] = "starts a program, with dofile",

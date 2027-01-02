@@ -656,6 +656,21 @@ function Desktop.read(at)
 	}, Desktop)
 end
 
+local Notifications = {}
+Notifications.__index = Notifications
+function Notifications.read(at)
+	--: is(at, At)
+	--: returns(Notifications)
+	return setmetatable({
+		show_from_other_programs = setting(at, "show_from_other_programs", SWITCH, false, "Show the notifications of other programs, instead of the program that the desktop has for it."),
+		phone_server = setting(at, "phone_server", TEXT, "", "URL of an ntfy server that passes notifications on to the phone. Whoever runs it can read them."),
+		phone_topic = setting(at, "phone_topic", TEXT, "", "The topic that the ntfy app on the phone is subscribed to. Without access control on the server, whoever knows its name can read it."),
+		phone_access_token_file = setting(at, "phone_access_token_file", TEXT, "", "Path of a file with the access token of the topic, if it needs one. Passwords are never kept here."),
+		phone_sources = setting(at, "phone_sources", list(choice({ "questions", "other_programs" })), {}, "Which notifications go to the phone, too. questions: what a program asks through this app. other_programs: those that show_from_other_programs is about."),
+		show_from_phone = setting(at, "show_from_phone", SWITCH, false, "Show here, too, what others send to the topic of the phone."),
+	}, Notifications)
+end
+
 local NOTATIONS, SHOWN = {}, {} --: is(NOTATIONS, List(String)); is(SHOWN, List(String))
 for i, one in ipairs(notations.all_notations) do NOTATIONS[i], SHOWN[i] = one.id, one.id .. ": " .. one.label end
 
@@ -693,6 +708,7 @@ function Settings.read(at)
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
+		notifications = Notifications.read(section(at, "notifications", "Where notifications are shown.")),
 		tabs = Tabs.read(section(at, "tabs", "Tabs: several files and folders in one window.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys. A command can have arguments: \"set_property name=rating value=5\"."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),

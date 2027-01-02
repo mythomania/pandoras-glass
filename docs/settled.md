@@ -174,6 +174,10 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "taking away ambient authority, my beloved". Code only gets the capabilities it's given, already restricted. The person's choosing of something is
   what grants it, with "presets" so that not each one is handed over by hand.
 - "only one file ever is allowed io/os/ffi". An ability is handed in, never granted by a list of files: "??????? ocaps".
+- The architecture is "DI + DIP + ocaps". Constructors are ordinary functions, and the composition root wraps them from outside: "this DOES NOT mean
+  wrapping every *constructor definition*".
+- Nobody gets "raw require". It stays, as it's "the standard way", but only finds interfaces and helper modules. Only the composition root can load
+  implementations. "no ocaps smuggling": files can't exchange anything through a module that they both load.
 - "make wrong stuff impossible to the fullest extent possible": no way around the type checker, and no `any`.
 - The log stores values, not text ("is logging text..."). Reading it grants the capabilities in it: "that's just ocaps". Private content is left out
   unless requested.
