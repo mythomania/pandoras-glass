@@ -11,7 +11,7 @@ local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 
-local function fixed(v) return u32(math.floor(v * 256)) end
+local fixed = compositor.encode_wayland_fixed_point_number
 
 local T = {}
 
@@ -388,21 +388,19 @@ function T.a_press_beside_a_window_arrives_on_surfaces_that_cover_the_screens()
 	end
 	assert(covering_surface_id and window_surface_id, "a layer surface for the window and one for the screen")
 	local pointer_id = comp:id("wl_pointer")
-	local function press_on(surface_id)
+	local function click_on(surface_id)
 		comp:event(pointer_id, 0, u32(1) .. u32(surface_id) .. fixed(5) .. fixed(5)) -- enter
-		comp:event(pointer_id, 3, u32(2) .. u32(0) .. u32(272) .. u32(1)) -- button
-		comp:event(pointer_id, 5) -- frame
+		comp:click_left_pointer_button()
 		local events = win:poll(-1)
-		comp:event(pointer_id, 3, u32(3) .. u32(0) .. u32(272) .. u32(0))
 		comp:event(pointer_id, 1, u32(4) .. u32(surface_id)) -- leave
 		comp:event(pointer_id, 5)
 		win:poll(0)
 		return events
 	end
-	local events_beside = press_on(covering_surface_id)
-	assert(pick(events_beside, "press_outside_window"), "reported")
-	eq(pick(events_beside, "pointer_button"), nil)
-	local events_on_window = press_on(window_surface_id)
+	local events_beside_window = click_on(covering_surface_id)
+	assert(pick(events_beside_window, "press_outside_window"), "reported")
+	eq(pick(events_beside_window, "pointer_button"), nil)
+	local events_on_window = click_on(window_surface_id)
 	assert(pick(events_on_window, "pointer_button"), "a press on the window")
 	eq(pick(events_on_window, "press_outside_window"), nil)
 	win:close()

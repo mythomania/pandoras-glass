@@ -61,7 +61,9 @@ All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` an
     `is`, `kind`, `type` or `tag`; it becomes `discriminator` ("i dont have any better ideas").
   - A reason as text is "awful horrible"; today's reasons are English text. A problem could be an interface; "either the way we handle it is consistent or it's not one thing". Being stopped
     isn't a problem. What types can refuse isn't a failure. What carries values in a `OneOf` is "just DUs but idk about unions".
-  - Two fixes that don't wait: reading can't end with "unclear", and what was done but failed afterwards is not unclear.
+  - Reading doesn't end with "unclear" (outside `lua/object_store`, `lua/repositories`, `lua/browser_client` and `lua/game_engine_files`, not looked at), but the shared type still allows it.
+    Once each function declares its own errors, those that read don't declare it. What was done but failed afterwards (renamed, but can't be found; written, but can't be read back; deleted,
+    but its tags stay) still ends with "unclear", and its text says that it was done. It becomes an error type of its own.
 - **Answers returned, not passed to callbacks** (settled.md). Trial on branch `pausing` (report abfa7f9ee1223d961): works. Needs first: how failure is reported; forgetting a cleanup that
   waits must not pass silently; a whole-program check that nothing pauses where it can't (drawing); the JavaScript; the `error` in `lua/pausing.lua`. Before the trial the user said
   "weird control flow just seems... bad in general" and "coroutines as objects in general are questionable". Idea: stopping never resumes the function and closes what it opened;
@@ -138,6 +140,7 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **No two of our interfaces share a member name.** Cut them by what things are, not by what callers need. Idea: compare words ignoring case and underscores, also with outside names.
 - **Rules of form as data:** refused form and replacement, none built into the program: module table name and presence, `local function`, multiple assignment, name case and construction. No
   rule is in force. A rewrite that can't be shown to change nothing is reported.
+- **`change.lua --write` empties exception lists if its standard input doesn't list every Lua file:** the exceptions of the missing files count as no longer needed. It should refuse instead; `--in` is for changing only some files.
 - **Find rare forms** by comparing trees, and propose them to a person. Duplicated code is found by `look_up_code.lua find-duplicated-code`, which compares trees, so also copies
   with other local names or constants. It doesn't find copies in which a statement was added, removed or changed in another way, and it only lists: nothing proposes them in
   the app, or writes the merge as a change for `change.lua`.
