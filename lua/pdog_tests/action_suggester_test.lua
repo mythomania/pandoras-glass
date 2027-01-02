@@ -1,8 +1,10 @@
 -- The suggesters of the row of suggested actions, and how their suggestions are combined (actions.action_suggester).
 local combined_action_suggesters = require("actions.combined_action_suggester")
 local contextual_action_uses = require("actions.contextual_action_use_in_memory")
+local coroutine_condition_variable = require("coroutine_condition_variable")
 local default_action_suggesters = require("actions.default_action_suggester")
 local follow_up_action_suggesters = require("actions.follow_up_action_suggester")
+local recently_used_actions = require("actions.recently_used_actions_in_memory")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -31,10 +33,18 @@ end
 local function list_frequent(state, context_name) return table.concat(state.reader.list_frequent_action_ids_in_context(context_name), " ") end
 
 function T.suggesters_take_turns_without_repeating_an_action()
-	local combined = combined_action_suggesters.create_combined_action_suggester({ max_suggested_action_count = 5, is_action_suggestible = function(action_id) return action_id ~= "edit" end,
+	local combined = combined_action_suggesters.create_combined_action_suggester({ is_action_suggestible = function(action_id) return action_id ~= "edit" end,
 		action_suggesters = { fixed_suggester("first", { "edit", "copy", "rename" }), fixed_suggester("second", {}), fixed_suggester("third", { "copy", "convert", "move_to", "pick_color", "find" }) } })
 	-- "copy" is both suggesters' first, so the third one adds its next, and the reason of "copy" is the first one's.
-	eq(list_suggestions(combined), "copy first, convert third, rename first, move_to third, pick_color third")
+	eq(list_suggestions(combined), "copy first, convert third, rename first, move_to third, pick_color third, find third")
+end
+
+function T.the_recently_used_actions_are_saved_the_last_used_first_up_to_their_limit()
+	local saved_action_ids = nil
+	local _, action_use_recorder = recently_used_actions.create_in_memory_recently_used_actions({ saved_recently_used_action_ids = { "copy" }, max_remembered_action_count = 3,
+		save_recently_used_action_ids = function(action_ids) saved_action_ids = table.concat(action_ids, " ") end, create_condition_variable = coroutine_condition_variable.create_condition_variable })
+	for _, action_id in ipairs({ "crop", "edit", "rename", "crop" }) do action_use_recorder.record_action_use(action_id) end
+	eq(saved_action_ids, "crop rename edit")
 end
 
 function T.the_default_selection_puts_unused_actions_first()

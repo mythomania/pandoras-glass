@@ -27,7 +27,7 @@ local values = require("web.json_validation")
 local MAX_REMEMBERED_ACTION_COUNT = 20
 local MAX_REMEMBERED_FOLDER_COUNT = 200
 -- Few enough to take in at a glance, and enough for each suggester to have a turn.
-local MAX_SUGGESTED_ACTION_COUNT = 6
+local MAX_SHOWN_SUGGESTED_ACTION_COUNT = 6
 
 -- default_suggested_action_ids_by_view_id: our own selection (pdog.default_configuration). find_action_label(id): the action's label.
 return function(settings, default_main_row_control_ids_by_view_id, default_suggested_action_ids_by_view_id, find_action_label)
@@ -129,7 +129,6 @@ return function(settings, default_main_row_control_ids_by_view_id, default_sugge
 				local window_action_suggester = wrap_with_new_revocable_access(combined_action_suggesters.create_combined_action_suggester)({
 					-- In the order in which they take turns, and in which their reasons count.
 					action_suggesters = { follow_up_suggester, folder_suggester, recently_used_suggester, default_suggester },
-					max_suggested_action_count = MAX_SUGGESTED_ACTION_COUNT,
 					is_action_suggestible = function(action_id)
 						local main_row = main_row_action_id_source.read_control_source_snapshot()
 						for _, main_row_action_id in ipairs(main_row and main_row.supplied_control_ids or {}) do
@@ -142,6 +141,8 @@ return function(settings, default_main_row_control_ids_by_view_id, default_sugge
 					suggested_action_control_source = wrap_with_new_revocable_access(suggested_action_control_sources.create_suggested_action_control_source)({ action_suggester = window_action_suggester,
 						action_use_history_change = action_use_history_change, record_action_suggestion_read = function() action_use_history_changes:record_read("action use history") end }),
 					window_action_suggester = window_action_suggester,
+					-- The row shows the first this many that fit, so the suggesters give all that they have.
+					max_shown_suggested_action_count = MAX_SHOWN_SUGGESTED_ACTION_COUNT,
 				}
 			end,
 			create_window_action_use_recorder = function(read_open_folder_address)

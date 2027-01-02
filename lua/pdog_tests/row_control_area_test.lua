@@ -16,7 +16,7 @@ local LABELS = { previous_item = "Previous item", edit = "Edit", share = "Share 
 
 -- offered_control_ids: those of a row above, from which buttons can be dragged into the arranged one. It has those of them that the arranged row lacks.
 local EMPTY_ROW_PLACEHOLDER_LAYOUT = arranges.create_row_layout(0)
-local function open_row(disabled_action_id, row_width_px, offered_control_ids, default_control_ids)
+local function open_row(disabled_action_id, row_width_px, offered_control_ids, default_control_ids, max_shown_offered_control_count)
 	local arranged_control_ids, pressed_action_ids, row_changes = nil, {}, change_tracking.create_change_log()
 	local arrangement = { control_arrangement_store = {
 		read_control_arrangement = function() return { control_arrangement_state_id = table.concat(arranged_control_ids or { "default" }, " "), arranged_control_ids = arranged_control_ids }, nil end,
@@ -52,7 +52,7 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 			for _, control_id in ipairs(offered_control_ids) do if not is_arranged[control_id] then offered[#offered + 1] = control_id end end
 			return { control_source_state_id = table.concat(offered, " "), supplied_control_ids = offered }, nil
 		end, await_control_source_change = function() error("not awaited") end },
-		row_accessibility_label = "Suggested actions", does_row_wrap_controls_onto_more_lines = false, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
+		row_accessibility_label = "Suggested actions", does_row_wrap_controls_onto_more_lines = false, max_shown_control_count = max_shown_offered_control_count, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
 		is_row_kept_unchanged = function() return true end, drop_target_of_row_below = drop_target, report_control_drag_in_progress = function(is_in_progress) is_drag_in_progress = is_in_progress end,
 		find_user_interface_control = function(control_id)
 			for _, arranged_control_id in ipairs(arranged_control_ids or arrangement.default_arranged_control_ids) do
@@ -247,6 +247,16 @@ end
 function T.the_row_above_leaves_out_what_does_not_fit()
 	local row = open_row(nil, 100, { "find", "remove" }, {})
 	eq(row.list_shown_buttons_by_line(), "find")
+end
+
+function T.the_row_above_skips_what_does_not_fit_and_shows_what_follows()
+	local row = open_row(nil, 100, { "share", "find", "remove" }, {})
+	eq(row.list_shown_buttons_by_line(), "find")
+end
+
+function T.the_row_above_shows_no_more_than_its_limit_of_those_that_fit()
+	local row = open_row(nil, 300, { "find", "remove", "edit" }, {}, 2)
+	eq(row.list_shown_buttons_by_line(), "find remove")
 end
 
 function T.a_canceled_drag_changes_nothing_and_ends()

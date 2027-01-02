@@ -11,7 +11,7 @@
 --: ActionSuggestionWindow = { read_open_folder_address = Function({}, { Optional(String) }), can_window_offer_action = Function({ String }, { Boolean }) }
 --: is_data_type(ActionSuggestionWindow)
 --: extends(ActionSuggestionWindow, folder_action_suggesters.OpenFolderAddressDependency)
---: SuggestedActionRow = { suggested_action_control_source = user_interface_control_sources.UserInterfaceControlSource, window_action_suggester = action_suggesters.ActionSuggester }
+--: SuggestedActionRow = { suggested_action_control_source = user_interface_control_sources.UserInterfaceControlSource, window_action_suggester = action_suggesters.ActionSuggester, max_shown_suggested_action_count = Number }
 
 -- create_window_action_use_recorder(read_open_folder_address): the recorder for the actions used in a window.
 -- action_use_history_eraser: deletes all that the suggestions were learned from.

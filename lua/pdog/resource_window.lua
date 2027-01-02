@@ -2300,7 +2300,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local asked = by.on_demand_options
 				if asked and asked.control and has_own[asked.control] then has_other_button_by_action_id[asked.action] = true end
 			end
-			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, read_open_folder_address = find_open_folder_address, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
+			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, read_open_folder_address = find_open_folder_address, is_window_content_being_edited = now_view ~= nil and editing ~= nil, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
 				noted:record_read("done")
 				local actions = actions_for({ mine })
 				return function(action_id)

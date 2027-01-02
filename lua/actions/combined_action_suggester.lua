@@ -5,8 +5,8 @@ local failures = require("failures")
 
 local M = {}
 
--- is_action_suggestible(id): false for an action that mustn't be suggested, such as one that has a button already. It takes none of the places.
---: CombinedActionSuggesterDependencies = { action_suggesters = List(action_suggester.ActionSuggester), max_suggested_action_count = Number, is_action_suggestible = Function({ String }, { Boolean }) }
+-- is_action_suggestible(id): false for an action that mustn't be suggested, such as one that has a button already.
+--: CombinedActionSuggesterDependencies = { action_suggesters = List(action_suggester.ActionSuggester), is_action_suggestible = Function({ String }, { Boolean }) }
 --: is_data_type(CombinedActionSuggesterDependencies)
 
 function M.create_combined_action_suggester(dependencies)
@@ -47,7 +47,7 @@ function M.create_combined_action_suggester(dependencies)
 					suggestion = suggestions[position]
 				end
 				next_suggestion_positions[i] = position
-				if suggestion and #combined_suggestions < dependencies.max_suggested_action_count then
+				if suggestion then
 					local action_id = suggestion.suggested_action_id
 					combined_suggestions[#combined_suggestions + 1], is_already_combined_by_action_id[action_id], has_added_in_this_round = { suggested_action_id = action_id, suggestion_reason = suggestion_reason_by_action_id[action_id] or suggestion.suggestion_reason }, true, true
 				end
