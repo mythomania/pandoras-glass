@@ -471,7 +471,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
-  - A click beside the search window probably doesn't close it: `on_focus_lost` in `lua/pdog/desktop_palette.lua` does nothing. Not tried.
+  - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
+    On Hyprland, `hyprland_focus_grab_v1` reports the click and keeps the keyboard in the window until then. Not known: whether the click also reaches what was clicked, what a drag
+    out of the window does, and how to tell a click on sway, KDE, GNOME and Windows.
   - The filter of the installed software is labeled "Always open this folder with this filter".
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
 - Trials are driven by screenshots; the UI work may give them text to read.
