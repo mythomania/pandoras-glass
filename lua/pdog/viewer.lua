@@ -53,6 +53,8 @@
 --     uses_key(key, tells_moved) -> whether it uses this key, before it's asked what is bound to it. tells_moved: key_moved is told of keys here; false: the system can't
 --     keep_still(is_still): a pointer button is down in it or a menu about it is open (true), or neither any more (false): what moves by itself, such as the rows of a list that
 --       sorts itself again, stays where it is meanwhile. Whoever shows the view calls it, and only when the value is another one. It can be closed while it's true
+--     add_folder_dragged_out_of_path(given): adds a link to a folder that was dragged out of the path at a window's name and dropped on this; given.finish_reading() is its to call. nil: it takes none
+--     closing_would_stop_playback_or_program(): whether closing it now would stop something that goes on, such as a video that plays or a program that runs. nil: never
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
 --     notes(): a line shown beside the name like says(), but which alone keeps it visible only if the second result is true
 --     reload(told): reads everything again and keeps unsaved changes. told(nil) when done, or told(why). nil: there is nothing to read
@@ -604,6 +606,8 @@ function View.serialize_state()
 	--: returns(Optional(Json))
 end
 View.get_status_message = {} --: is_interface_field(View.get_status_message, Optional(Function({}, { Optional(String) })))
+View.add_folder_dragged_out_of_path = {} --: is_interface_field(View.add_folder_dragged_out_of_path, Optional(Function({ selections.DataOffer }, {})))
+View.closing_would_stop_playback_or_program = {} --: is_interface_field(View.closing_would_stop_playback_or_program, Optional(Function({}, { Boolean })))
 View.hold = {} --: is_interface_field(View.hold, Optional(Function({ String, Boolean, Optional(String) }, { Boolean })))
 View.set_automatic_movement_paused = {} --: is_interface_field(View.set_automatic_movement_paused, Optional(Function({ Boolean }, {})))
 View.key_moved = {} --: is_interface_field(View.key_moved, Optional(Function({ Optional(Number), Boolean }, {})))

@@ -164,6 +164,7 @@ end
 --:   text = Function({}, { Optional(fields.Field) }),
 --:   go_to_text = Function({}, { Optional(fields.Field) }),
 --:   is_unsaved = Function({}, { Boolean }),
+--:   replacing_view_would_lose_unsaved_or_running_work = Function({}, { Boolean }),
 --:   save = Function({}, {}),
 --:   way = Function({}, { Optional(String) }),
 --:   id = Number,
@@ -315,6 +316,9 @@ function Trashing.empty(requesting_window)
 	--: is(requesting_window, ResourceWindow)
 	--: returns()
 end
+-- A folder above something (pdog.navigation). selected_entry_name: what the next folder on the way back down, or the thing itself, is called in it; "": nothing has a name there.
+--: ParentFolder = { parent_folder_address = String, parent_folder_name = String, selected_entry_name = String }
+--: is_data_type(ParentFolder)
 local Travel = {} --: is_interface(Travel)
 Travel.again = {} --: is_interface_field(Travel.again, Optional(Function({ ResourceWindow }, {})))
 function Travel.prepare_navigation_to_address(target_address, target_name, resource_window)
@@ -345,9 +349,13 @@ function Travel.forward(resource_window)
 	--: is(resource_window, ResourceWindow)
 	--: returns(Optional(Function({}, {})))
 end
-function Travel.up(resource_window)
-	--: is(resource_window, ResourceWindow)
-	--: returns(Optional(Function({}, {})))
+function Travel.list_parent_folders(resource_address)
+	--: is(resource_address, String)
+	--: returns(List(ParentFolder))
+end
+function Travel.show_in_parent_folder(resource_window, resource_address, folder_levels_up, open_destination)
+	--: is(resource_window, ResourceWindow); is(resource_address, String); is(folder_levels_up, Number); is(open_destination, Optional(String))
+	--: returns()
 end
 -- What is asked of a thing instead of the view that it opens with. Both go by the actions with the slot group "view" (pdog.default_configuration) that the opened view offers.
 --   view: the id of the one whose view is shown from the start, and no other before it
@@ -598,6 +606,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	before.text_fields = typed_before
 	local kept, beside_kept = keeping.new(before), keeping.new(nil)
 	local view, view_way, own, opened = nil, nil, nil, nil
+	-- WindowOptions' window_closing_would_stop_playback_or_program of the window that is shown.
+	local check_closing_would_stop_playback_or_program = nil --: is(check_closing_would_stop_playback_or_program, Optional(Function({}, { Boolean })))
 	-- What nests things in this window's view, once its options are made.
 	local nester = nil --: is(nester, Optional(presentations.Nester))
 	--: is(view, Optional(way.View)); is(view_way, Optional(way.Viewer)); is(own, Optional(ResourceWindow)); is(opened, Optional(presentations.Window))
@@ -996,6 +1006,19 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns(Optional(Thing))
 		local one = what[1]
 		return one and #what == 1 and thing.find_part_of_type(types, one, KIND) or nil
+	end
+	-- Of what an action is asked for, the address of what "Show in folder" goes up from: the one thing that is somewhere else than in what this window shows, such as a search result, or else what
+	-- the window shows. nil: these are things that it shows the contents of, which are in their folder already.
+	local function find_address_to_show_in_parent_folder(what)
+		--: is(what, List(Thing))
+		--: returns(Optional(String))
+		local one = what[1]
+		if one == mine then return not program.is_draft(mine.address) and mine.address or nil end
+		if not one or #what ~= 1 then return nil end
+		local folder_at = thing.split_entry_address(one.address)
+		if not folder_at or thing.strip_version(folder_at) == thing.strip_version(mine.address) then return nil end
+		local folder_path = program.display_path_from_address(folder_at)
+		return (not folder_path or folder_path ~= program.display_path_from_address(mine.address)) and one.address or nil
 	end
 	local function clipboard()
 		--: returns(Optional(selections.DataOffer))
@@ -1445,7 +1468,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			for _, one in ipairs(tabs.actions(here)) do add(one.id, now(one.run)) end
 		end
 		if travel and here and not inside then
-			local back, forward, up = travel.prepare_navigation_back(here), travel.forward(here), travel.up(here)
+			local back, forward = travel.prepare_navigation_back(here), travel.forward(here)
 			local field, revisit = is_self and here.text(), program.revisit_text
 			if field and revisit then
 				local files = program.files_at(here.resource.address, say)
@@ -1453,10 +1476,21 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			if back then add("go_back", now(back)) end
 			if forward then add("go_forward", now(forward)) end
-			if up then add("go_to_parent", now(up)) end
 			local before, after = is_self and travel.prepare_navigation_to_neighbor(here, -1), is_self and travel.prepare_navigation_to_neighbor(here, 1)
 			if before then add("previous_item", now(before)) end
 			if after then add("next_item", now(after)) end
+		end
+		-- "Show in folder": of one thing that is somewhere else than in what this window shows, such as a search result, that thing; else of what the window shows. Nothing for what this window shows
+		-- the contents of, as that is there already.
+		if travel and not inside and own then
+			local by, address_to_show_in_folder = own, find_address_to_show_in_parent_folder(what)
+			if address_to_show_in_folder and travel.list_parent_folders(address_to_show_in_folder)[1] then
+				out[#out + 1] = { id = "go_to_parent", required_parameters = {}, run = function(args, context)
+					local open_destination = args.open_destination
+					travel.show_in_parent_folder(by, address_to_show_in_folder, 1, type(open_destination) == "string" and open_destination or nil)
+					context.finish()
+				end }
+			end
 		end
 		local open_again = program.open_again
 		if open_again then add("open_again", now(function()
@@ -1924,6 +1958,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if event.control_id or person and person.is_here then return { mine } end
 		if x and y and now_open then return what_at(now_open.list_element_paths_at(x, y)) end
 		local all = chosen()
+		-- With things selected that are in what is shown, "Show in folder" is about what is shown, as Alt+Up is in file managers.
+		if id == "go_to_parent" and not find_address_to_show_in_parent_folder(all) then return { mine } end
 		if #all > 0 then return all end
 		if view and view.things and person and person.only_chosen then return {} end
 		return { mine }
@@ -1959,7 +1995,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			--: returns()
 			local _, order = actions_for(what)
 			for _, id in ipairs(order) do
-				if known[id] or is_here(id) ~= wants_here then continue end
+				-- "go_to_parent" is about the selected thing where that is elsewhere, and else about what the window shows.
+				if known[id] or is_here(id) ~= wants_here and not (wants_here and id == "go_to_parent") then continue end
 				known[id] = true
 				out[#out + 1] = { id = id, what = what }
 			end
@@ -2222,7 +2259,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function press_one(id)
 			--: is(id, String)
 			--: returns()
-			run(id, is_here(id) and { mine } or picked(), { input_surface = "control", position_px = nil }, nil)
+			local what = picked()
+			if is_here(id) or id == "go_to_parent" and not find_address_to_show_in_parent_folder(what) then what = { mine } end
+			run(id, what, { input_surface = "control", position_px = nil }, nil)
 		end
 		local function add(id, label, is_kept, list, is_cut)
 			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.ButtonDescription) })); is(is_cut, Optional(Boolean))
@@ -2286,6 +2325,27 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 
 	-- The controls for going to the neighbors of the thing, for the stepping that they were made for; items_end: what ends listening to it.
 	local items_of, items_bar, items_end = nil, nil, nil --: is(items_of, Optional(neighbors.Stepping)); is(items_bar, Optional(toolbars.Toolbar)); is(items_end, Optional(Function({}, {})))
+	-- Set from when a folder is dragged out of this window's path until that drag ends: a drop on this window does nothing.
+	local is_dragging_folder_out_of_own_path = false
+	-- A folder that is dragged out of the path is to be seen or handed to something, not moved: other programs aren't offered a move, a list of files takes it only with Ctrl or Shift
+	-- (pdog.drop_actions), and let go on the desktop it opens there.
+	local function drag_folder_out_of_path(folder, control_id)
+		--: is(folder, ParentFolder); is(control_id, String)
+		--: returns()
+		local window, by, tabbing = opened, own, program.tabs
+		if not window then return end
+		local one = { address = folder.parent_folder_address, versioned_address = folder.parent_folder_address, type_name = "folders.folder.Subfolder", name = folder.parent_folder_name, value = {}, can = {} } --: is(one, Thing)
+		local offered = program.offer({ one }, "carry")
+		local media_types = { handed.DRAGGED_OUT_OF_FOLDER_PATH } --: is(media_types, List(String))
+		for _, media_type in ipairs(offered.media_types) do media_types[#media_types + 1] = media_type end
+		is_dragging_folder_out_of_own_path = true
+		local dragged = { media_types = media_types, media_types_to_store = offered.media_types_to_store, allows_move = false, provide_data = offered.provide_data } --: is(dragged, selections.DataSource)
+		dragged.on_offer_ended = function(end_reason)
+			is_dragging_folder_out_of_own_path = false
+			if end_reason == "dropped outside" and tabbing and by then tabbing.let_go(by, dragged) end
+		end
+		if not window.drag(dragged, control_id) then is_dragging_folder_out_of_own_path = false end
+	end
 	local function controls()
 		--: returns(List(presentations.Control))
 		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:record_read(what) end
@@ -2334,7 +2394,27 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local notes, stays = tells()
 				if notes then lines[#lines + 1], is_kept = notes, is_kept or stays end
 			end
-			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), about = about_now(), is_kept = is_kept }
+			-- The folders above, for the path at the name, from the top down. They're listed only once the path is shown.
+			local travel_above, shown_by, address_to_show_in_folder = not inside and program.travel or nil, own, mine.address
+			local list_parent_folder_links = travel_above and shown_by and not program.is_draft(address_to_show_in_folder) and function()
+				--: returns(List(presentations.ParentFolderLink))
+				local folders_above, links = travel_above.list_parent_folders(address_to_show_in_folder), {} --: is(links, List(presentations.ParentFolderLink))
+				for levels_up = #folders_above, 1, -1 do
+					local folder = folders_above[levels_up]
+					if not folder then continue end
+					links[#links + 1] = { linked_folder_name = folder.parent_folder_name, show_linked_folder = function(open_destination)
+						--: is(open_destination, Optional(String))
+						--: returns()
+						travel_above.show_in_parent_folder(shown_by, address_to_show_in_folder, levels_up, open_destination)
+					end, drag_linked_folder = function(control_id)
+						--: is(control_id, String)
+						--: returns()
+						drag_folder_out_of_path(folder, control_id)
+					end }
+				end
+				return links
+			end or nil
+			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), about = about_now(), is_kept = is_kept, list_parent_folder_links = list_parent_folder_links }
 		end
 		local named, path = out[#out], program.display_path_from_address(mine.address)
 		-- What another program asks about it stays in sight for as long as it's open, and says so when nobody waits any more.
@@ -2440,7 +2520,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local id, what = each.id, each.what
 			if id == "find" then continue end
 			local one = what[1]
-			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", shortcut_text = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
+			-- Ctrl+Enter and Shift+Enter, as on anything else that opens somewhere.
+			local run_in_location = id == "go_to_parent" and function(open_destination)
+				--: is(open_destination, String)
+				--: returns()
+				run(id, what, { input_surface = "palette", position_px = nil }, { open_destination = open_destination })
+			end or nil
+			out[#out + 1] = { run_in_location = run_in_location, key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", shortcut_text = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
 		end
 		local places = view and view.places
 		for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, search_terms = one.words, secondary_text = one.note, run = one.go } end
@@ -2530,7 +2616,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
-		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { input_surface = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
+		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, replacing_view_would_lose_unsaved_or_running_work = function()
+			-- A window of something else than the thing itself, such as of its metadata or of a comparison, isn't brought back by Back, and one that another program waits for has to stay.
+			local is_asked_about = program.find_external_question and program.find_external_question(mine.address)
+			return new.unsaved ~= nil and new.unsaved() or check_closing_would_stop_playback_or_program ~= nil and check_closing_would_stop_playback_or_program() or as ~= nil or against_at ~= nil or is_asked_about ~= nil
+		end, save = function() run("save", { mine }, { input_surface = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
 			mine = { address = at, versioned_address = at, type_name = mine.type_name, name = name, value = mine.value, can = mine.can }
 			if own then own.resource = mine end
 			see_again()
@@ -2666,7 +2756,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			dropping = text
 			noted:record_change("dropping")
 		end
-		local options = { spot = spot, person = person_here, title = title_of(mine.name), ui_state = kept, view = new, initial_size = first_size, page = function() return program.layout(new.page(), palette_items) end, get_theme = seen_now, controls = controls, press = press,
+		local options = { window_closing_would_stop_playback_or_program = new.closing_would_stop_playback_or_program, spot = spot, person = person_here, title = title_of(mine.name), ui_state = kept, view = new, initial_size = first_size, page = function() return program.layout(new.page(), palette_items) end, get_theme = seen_now, controls = controls, press = press,
 			saved_presentation_state = remembered, remember = function(name, one)
 				remembered[name] = one
 				program.save()
@@ -2704,8 +2794,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				return offered_of(what, "carry"), where
 			end, copied = function() return nil end, find_accepted_media_type = function(given, is_dragged)
 				if not is_dragged then return nil end
-				show_held(given)
+				local is_dragged_out_of_folder_path = given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] == true
+				-- It's taken, so that it isn't a drop on the desktop, and then nothing is done with it.
+				if is_dragged_out_of_folder_path and is_dragging_folder_out_of_own_path then return handed.OWN end
 				local as, to = program.find_accepted_media_type(given), target()
+				-- A list of files doesn't show it as held there until a key says what would happen.
+				if is_dragged_out_of_folder_path and not program.drop_actions.verb(given, to) then show_held(nil) else show_held(given) end
 				local shows, does = given.set_drop_effect, program.drop_actions.verb(given, to)
 				if shows and does then shows((does == "move" or does == "trash") and "move" or does == "link" and "link" or "copy") end
 				show_drop(as and program.drop_actions.text(given, to) or "")
@@ -2718,6 +2812,17 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					show_drop("")
 				end
 			end, on_drop_or_paste = function(given, at)
+				if given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] then
+					local to, add_to_shown_view = target(), new.add_folder_dragged_out_of_path
+					local is_own = is_dragging_folder_out_of_own_path
+					local is_drop_ignored = is_own or to and not program.drop_actions.verb(given, to)
+					if is_drop_ignored or add_to_shown_view and not to then
+						if not is_drop_ignored and add_to_shown_view then add_to_shown_view(given) else given.finish_reading() end
+						show_drop("")
+						if new.things then new.things.over(nil) end
+						return
+					end
+				end
 				program.handle_drop_or_paste(given, target(), now_own, nil, at)
 				if new.things then new.things.over(nil) end
 			end },
@@ -2729,6 +2834,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				return tabs ~= nil and tabs.joins(given)
 			end, take = function(given, index)
 				local tabs = program.tabs
+				if given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] and is_dragging_folder_out_of_own_path then return given.finish_reading() end
 				if tabs then tabs.take(given, now_own, index) else given.finish_reading() end
 			end } or nil,
 			on_closed = function(is_lost)
@@ -2750,6 +2856,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if asked then asked(now_own, is_lost, go_on) else go_on() end
 			end } --: is(options, presentations.WindowOptions)
 		options = with_parts(options, new, now_own.close)
+		check_closing_would_stop_playback_or_program = options.window_closing_would_stop_playback_or_program
 		local window, why = present(options)
 		if not window then
 			new.close(way.do_nothing)

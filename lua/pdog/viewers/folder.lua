@@ -111,6 +111,7 @@ return function(o, voices, stage, repositories, more)
 				return out
 			end
 			view.label = function(id) return player.label(id) or own_label and own_label(id) end
+			view.closing_would_stop_playback_or_program = player.is_inline_media_playing
 			view.close = function(done)
 				player.close()
 				own_close(done)

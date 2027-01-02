@@ -929,7 +929,7 @@ return function(o)
 					close_film()
 					if tip_film then tip_film:close() end
 					done()
-				end, is_paper = is_plain } --: is(view, way.View)
+				end, is_paper = is_plain, closing_would_stop_playback_or_program = function() return player ~= nil and player.is_playing end } --: is(view, way.View)
 				offered = view
 				local share = o.shared
 				if share then

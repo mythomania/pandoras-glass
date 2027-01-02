@@ -9,6 +9,7 @@
 local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
 local besides = require("ui.adjacent_controls")
+--: local window_path_popups = require("pdog.window_path_popup")
 local buttons = require("ui.buttons")
 local control_height = require("ui.control_height")
 local bindings = require("ui.input_bindings")
@@ -52,7 +53,7 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.ScreenPosition)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: is_data_type(Tool)
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup }
 --: is_data_type(Options)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
@@ -180,8 +181,11 @@ local function open_window(o, options, over, is_added)
 	--: is(o, Options); is(options, presentations.WindowOptions); is(over, Optional(ui_windows.WindowContentHandle)); is(is_added, Boolean)
 	--: returns(Optional(presentations.Window), Optional(String))
 	local person, view, noted, beside_kept = o.person, options.view, changes.create_change_log(), keeping.new(nil)
-	local inside, beside, menu, opened = nil, nil, nil, nil
-	--: is(inside, Optional(ui_windows.WindowContext)); is(beside, Optional(besides.AdjacentControls)); is(menu, Optional(markings.MarkingMenu)); is(opened, Optional(ui_windows.WindowContentHandle))
+	local inside, opened = nil, nil
+	--: is(inside, Optional(ui_windows.WindowContext)); is(opened, Optional(ui_windows.WindowContentHandle))
+	-- What is made with the window. One table, as `with` is at LuaJIT's limit of 60 upvalues.
+	local popups_of_this_window = { adjacent_controls = nil, marking_menu = nil, window_path_popup = nil }
+	--: is(popups_of_this_window, { adjacent_controls = Optional(besides.AdjacentControls), marking_menu = Optional(markings.MarkingMenu), window_path_popup = Optional(window_path_popups.WindowPathPopup) })
 	local stays_here = false
 	-- What this content says of its window to o.states. is_pointed: the pointer is in the window. is_carried: the window is being moved since a press here.
 	local is_pointed, is_carried = false, false
@@ -476,6 +480,23 @@ local function open_window(o, options, over, is_added)
 		elseif tip_on == key then tip_of = nil end
 		noted:record_change("tip")
 	end
+	local function create_window_path_popup_of_this_window(find_window_name_control_box, is_window_path_popup_blocked, open_popup)
+		--: is(find_window_name_control_box, Function({}, { Optional(popups.DeviceRect) })); is(is_window_path_popup_blocked, Function({}, { Boolean }))
+		--: is(open_popup, Function({ Function({ String }, { elements.Element }), popups.DeviceRect, nears.PointerEventCallback }, { Optional(nears.AttachedPopup) }))
+		--: returns(window_path_popups.WindowPathPopup)
+		return o.create_window_path_popup({ get_now_ms = o.now_ms, window_path_popup_delay_ms = HINT_MS, window_path_popup_control_id = "window_path_popup", popup_user_preferences = person, get_popup_colors = colors_now, find_window_name_control_box = find_window_name_control_box, is_window_path_popup_blocked = is_window_path_popup_blocked, open_popup_beside_window_name = open_popup,
+			get_window_name_label = function()
+				local name = control("name")
+				return name and name.label or nil
+			end, get_window_name_hint = function() return hint_of("name") end, list_window_path_folder_links = function()
+				local name = control("name")
+				local list = name and name.list_parent_folder_links
+				local folder_links = list and list() or nil
+				return folder_links and folder_links[1] and folder_links or nil
+			end, press_window_name = function(input)
+				options.press(input, false, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = "name" })
+			end })
+	end
 	-- What another program asks about the thing: who asks, its question, and the buttons that answer, if anybody still waits.
 	local function ask_near()
 		--: returns(elements.Element)
@@ -569,7 +590,7 @@ local function open_window(o, options, over, is_added)
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		-- The row above the tab strip comes once the strip is there: it's opened where it belongs, as Hyprland 0.57.2 goes on sending the pointer to where a popup was before it was moved.
-		local strip = not o.tabs_above() and control("tabs") ~= nil and beside and beside:find_attached_popup("tabs")
+		local strip = not o.tabs_above() and control("tabs") ~= nil and popups_of_this_window.adjacent_controls and popups_of_this_window.adjacent_controls:find_attached_popup("tabs")
 		local waits = control("tabs") ~= nil and not o.tabs_above() and not (strip and strip:get_box())
 		for _, one in ipairs(controls_now()) do
 			if waits and not one.at and sides[one.id] == "top_left" then continue end
@@ -602,8 +623,8 @@ local function open_window(o, options, over, is_added)
 		local marks = markings.new({ user_preferences = person, get_colors = function() return options.get_theme().marking end, now_ms = given.now_ms, open_popup = function(root, x, y, pointer)
 			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, width = 1, height = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
 		end })
-		menu = marks
-		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, find_inner_row = function(control)
+		popups_of_this_window.marking_menu = marks
+		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil or popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.find_open_window_path_popup() ~= nil end, find_inner_row = function(control)
 			-- The tab strip and the controls above the window are two rows.
 			if control.anchor_box then return nil end
 			if control.placement == "tabs" then return o.tabs_above() and "top_left" or nil end
@@ -627,12 +648,12 @@ local function open_window(o, options, over, is_added)
 			local inner = nil --: is(inner, Optional(popups.DeviceRect))
 			if not before and not box and not past and control.placement == "tabs" and o.tabs_above() then
 				for _, other in ipairs(controls_now()) do
-					local near = sides[other.id] == "top_left" and beside and beside:find_attached_popup(other.id)
+					local near = sides[other.id] == "top_left" and popups_of_this_window.adjacent_controls and popups_of_this_window.adjacent_controls:find_attached_popup(other.id)
 					local its = near and near:get_box()
 					if its and (not inner or its.y < inner.y) then inner = its end
 				end
 			elseif not before and not box and not past and control.placement == "top_left" and not o.tabs_above() then
-				local near = beside and beside:find_attached_popup("tabs")
+				local near = popups_of_this_window.adjacent_controls and popups_of_this_window.adjacent_controls:find_attached_popup("tabs")
 				inner = near and near:get_box()
 			end
 			if inner then dy = inner.y - GAP * scale end
@@ -667,23 +688,53 @@ local function open_window(o, options, over, is_added)
 				end
 			end
 			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, width = box.width * scale, height = box.height * scale } or { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
-		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y)
+		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y, window_event)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
-				if HINTED[key] then say_hint(key, what == "enter") end
+				local shows_path = popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.notify_control_hover_changed(key, what == "enter")
+				if HINTED[key] then say_hint(key, what == "enter" and not shows_path) end
 				return
 			end
+			-- The folder that has what the window shows, which Shift and the middle button on the name go to.
+			local function find_folder_link_of_window_name()
+				--: returns(Optional(presentations.ParentFolderLink))
+				local name = key == "name" and control("name") or nil
+				local list = name and name.list_parent_folder_links
+				local folder_links = list and list() or nil
+				return folder_links and folder_links[#folder_links] or nil
+			end
+			local held = window_event and window_event.discriminator == "pointer_button" and window_event or nil
 			if what == "over" then over_x = x end
 			local event = { pointer_x = x, pointer_y = y, is_button_pressed = false, control_id = key } --: is(event, bindings.CommandEvent)
 			if HINTED[key] and (what == "drag" or what == "click") then say_hint(key, false) end
+			if what == "other_press" then
+				if key == "name" and held and held.button == 3 then
+					if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
+					options.press("right:down", false, event)
+				elseif held and held.button == 2 then
+					local folder = find_folder_link_of_window_name()
+					if folder then
+						say_hint(key, false)
+						if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
+						folder.show_linked_folder("new_tab")
+					end
+				end
+				return
+			end
+			if key == "name" and (what == "drag" or what == "click") and popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
+			if what == "click" and held and held.is_shift_pressed then
+				local folder = find_folder_link_of_window_name()
+				if folder then return folder.show_linked_folder("new_window") end
+			end
 			if what == "click" or what == "drag" then
-				local is_taken = options.press(word .. ":" .. what, false, event)
+				local is_taken = options.press(word .. (what == "click" and held and held.is_ctrl_pressed and key == "name" and ":ctrl+click" or ":" .. what), false, event)
 				-- From here on, the compositor has the pointer. If the window is moved in another way instead, the pressed element has to stay, because removing it would count as releasing the button.
-				if what == "drag" and is_taken and beside and not stays_here then beside:cancel_press() end
+				local adjacent_controls = popups_of_this_window.adjacent_controls
+				if what == "drag" and is_taken and adjacent_controls and not stays_here then adjacent_controls:cancel_press() end
 				stays_here = false
 			end
 		end })
-		beside = shown_now
+		popups_of_this_window.adjacent_controls = shown_now
 		-- The panel hangs from its control, over the content, so that what was pressed stays visible.
 		local function show_panel()
 			local id = open_id
@@ -696,6 +747,24 @@ local function open_window(o, options, over, is_added)
 			end
 			if panel then panel:draw_if_changed() end
 		end
+		-- Below the row of the name, the copy button and the other information; above it where the row lies over the content, as there is no room below the window then. box: the control's.
+		local function place_popup_beyond_window_name_row(box, x)
+			--: is(box, popups.DeviceRect); is(x, Number)
+			--: returns(nears.AttachedPopupPlacement)
+			local at = math.max(0, math.min(win.device_width - 1, x))
+			local is_over, top, bottom = box.y < win.device_height - 1, box.y, box.y + box.height
+			for _, other in ipairs({ "copy_path", "info", "name", "said" }) do
+				local beside_it = shown_now:find_attached_popup(other)
+				local its = beside_it and beside_it:get_box()
+				if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.height) end
+			end
+			return { anchor_rect = { x = at, y = win.device_height - 1, width = 1, height = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", offset_x = x - at, offset_y = is_over and top - win.device_height - GAP * win.scale or bottom - win.device_height + GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x" } }
+		end
+		popups_of_this_window.window_path_popup = create_window_path_popup_of_this_window(function()
+			local near = shown_now:find_attached_popup("name")
+			return near and near:get_box() or nil
+		end, function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end,
+			function(create_content, box, pointer) return open_near(create_content, place_popup_beyond_window_name_row(box, box.x), pointer, function(all) return all.menu end) end)
 		local tip, tip_x, moved_at = nil, 0, 0 --: is(tip, Optional(nears.AttachedPopup))
 		local tip_id = nil --: is(tip_id, Optional(String))
 		local function bar_now()
@@ -724,16 +793,7 @@ local function open_window(o, options, over, is_added)
 			if box.y < 0 then place = { anchor_rect = { x = at, y = 0, width = 1, height = 1 }, anchor = "top", gravity = "top", offset_x = 0, offset_y = box.y - GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x", "slide_y" } } end
 			-- Below the handle, so that neither covers the other, whichever edge of the screen is near.
 			if id == "handle" then place = { anchor_rect = { x = win.device_width - 1, y = 0, width = 1, height = 1 }, anchor = "top_left", gravity = "bottom_right", offset_x = box.x - win.device_width + 1, offset_y = box.y + box.height + GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } end
-			if id == "name" or id == "copy_path" or id == "info" then
-				-- Below their row; above it where the row lies over the content, as there is no room below the window then.
-				local is_over, top, bottom = box.y < win.device_height - 1, box.y, box.y + box.height
-				for _, other in ipairs({ "copy_path", "info", "name", "said" }) do
-					local beside_it = shown_now:find_attached_popup(other)
-					local its = beside_it and beside_it:get_box()
-					if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.height) end
-				end
-				place = { anchor_rect = { x = at, y = win.device_height - 1, width = 1, height = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", offset_x = x - at, offset_y = is_over and top - win.device_height - GAP * win.scale or bottom - win.device_height + GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x" } }
-			end
+			if id == "name" or id == "copy_path" or id == "info" then place = place_popup_beyond_window_name_row(box, x) end
 			if tip and (tip.is_closed or tip_id ~= id) then
 				tip:close()
 				tip = nil
@@ -969,6 +1029,24 @@ local function open_window(o, options, over, is_added)
 			-- One that is let go counts everywhere, or it would stay down.
 			if not is_down or not (marks:is_open() or panel or shown_now:find_attached_popup("typed") or given.input:does_text_field_take_key(nil)) then hear(kernel_number, is_down) end
 		end
+		-- An event that one of the popups beside the window or over it may be for. Returns whether it was. A function of its own, as handle_event is at LuaJIT's limit of 60 upvalues.
+		local function handle_popup_event(e)
+			--: is(e, windows.WindowEvent)
+			--: returns(Boolean)
+			if popups_of_this_window.window_path_popup and popups_of_this_window.window_path_popup.handle_window_path_popup_event(e) then return true end
+			local near = marks.attached_popup
+			if near and near:handle_event(e) then
+				if near.is_closed then marks:close() end
+				return true
+			end
+			if helps:handle_event(e) then return true end
+			local open_panel = panel
+			if open_panel and open_panel:handle_event(e) then
+				if open_panel.is_closed then open_chooser(nil) end
+				return true
+			end
+			return shown_now:handle_event(e)
+		end
 		return { list_faded_areas = function()
 			local all, tag = o.states, win.tag
 			return all and tag and all.of(tag).holes or {}
@@ -994,6 +1072,7 @@ local function open_window(o, options, over, is_added)
 					size = now
 					marks:close()
 					open_chooser(nil)
+					if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
 					shown_now:close_all_popups()
 				end
 				return false
@@ -1059,18 +1138,7 @@ local function open_window(o, options, over, is_added)
 				if other then return options.press(other, false, event) end
 				return e.button == 3 and options.press("right:down", false, event)
 			end
-			local near = marks.attached_popup
-			if near and near:handle_event(e) then
-				if near.is_closed then marks:close() end
-				return true
-			end
-			if helps:handle_event(e) then return true end
-			local open_panel = panel
-			if open_panel and open_panel:handle_event(e) then
-				if open_panel.is_closed then open_chooser(nil) end
-				return true
-			end
-			return shown_now:handle_event(e)
+			return handle_popup_event(e)
 		end, on_unhandled_event = function(e)
 			if e.discriminator ~= "key" then return end
 			local key = { key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms } --: is(key, controls.Key)
@@ -1099,6 +1167,7 @@ local function open_window(o, options, over, is_added)
 				rests_idle = shown_now.is_hidden_until_pointer_moves
 			end
 			shown_now:show_popups()
+			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.draw_window_path_popup_if_changed() end
 			show_tip()
 			show_hover()
 			show_panel()
@@ -1108,6 +1177,7 @@ local function open_window(o, options, over, is_added)
 		end, list_backdrop_areas = function()
 			local out = {} --: is(out, List(behinds.BackdropArea))
 			shown_now:add_backdrop_areas(out)
+			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.add_window_path_popup_backdrop_areas(out) end
 			if tip then tip:add_backdrop_areas(out) end
 			if hover then hover:add_backdrop_areas(out) end
 			if panel then panel:add_backdrop_areas(out) end
@@ -1117,15 +1187,16 @@ local function open_window(o, options, over, is_added)
 			return out
 		end, is_drawn = function()
 			local near = marks.attached_popup
-			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and (not hover or hover:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
+			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and (not popups_of_this_window.window_path_popup or popups_of_this_window.window_path_popup.is_window_path_popup_drawn()) and (not hover or hover:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, get_ms_until_next_event = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:get_ms_until_next_event() or math.huge, marks:get_ms_until_shown() or math.huge, shown_now:get_ms_until_next_event() or math.huge, marks.attached_popup and marks.attached_popup:get_ms_until_next_event() or math.huge, panel and panel:get_ms_until_next_event() or math.huge, tip and tip:get_ms_until_next_event() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:get_ms_until_next_event() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:get_ms_until_next_event() or math.huge, popups_of_this_window.window_path_popup and popups_of_this_window.window_path_popup.get_ms_until_window_path_popup_event() or math.huge, marks:get_ms_until_shown() or math.huge, shown_now:get_ms_until_next_event() or math.huge, marks.attached_popup and marks.attached_popup:get_ms_until_next_event() or math.huge, panel and panel:get_ms_until_next_event() or math.huge, tip and tip:get_ms_until_next_event() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:get_ms_until_next_event() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least
 		end, close = function()
 			marks:close()
+			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
 			if panel then panel:close() end
 			if tip then tip:close() end
 			end_hover()
@@ -1136,6 +1207,7 @@ local function open_window(o, options, over, is_added)
 			if all and tag then all.leave(tag, member) end
 			marks:close()
 			open_chooser(nil)
+			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
 			if tip then tip:close() end
 			tip = nil
 			end_hover()
@@ -1206,8 +1278,10 @@ local function open_window(o, options, over, is_added)
 	end, replace = function(new) return open_window(o, new, under, false) end, open_tab = function(new) return open_window(o, new, under, true) end, come = window.show_content, is_active_tab = window.is_content_shown, close = window.close, forget = window.discard_saved_position, switch_to_window = window.switch_to_window, request_activation = window.request_activation, set_title = window.set_title, size = window.get_size, move_and_resize = window.move_and_resize, copy = window.set_clipboard, read_clipboard = window.read_clipboard,
 		clipboard = function() return inside and inside.window:get_data_offer("clipboard") end, list_element_paths_at = function(x, y) return inside and inside.list_element_paths_at(x, y) or {} end, box = function(is_it) return inside and inside.find_element_box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)
-			if beside then beside:hide() end
-			if menu then menu:open(x, y, is_held, items, chosen) end
+			local adjacent_controls = popups_of_this_window.adjacent_controls
+			if adjacent_controls then adjacent_controls:hide() end
+			local marking_menu = popups_of_this_window.marking_menu
+			if marking_menu then marking_menu:open(x, y, is_held, items, chosen) end
 		end, open_chooser = function(id)
 			local new = open_id ~= id and id or nil
 			open_chooser(new)
@@ -1216,7 +1290,7 @@ local function open_window(o, options, over, is_added)
 			if not inside or is_on and inside.window.lacks_key_release_events then return false end
 			return inside.input:set_panning(is_on)
 		end, hide_controls = function()
-			local now = beside
+			local now = popups_of_this_window.adjacent_controls
 			if not now or not now.are_controls_visible then return false end
 			now:hide()
 			return true
@@ -1230,7 +1304,7 @@ local function open_window(o, options, over, is_added)
 			end
 			return win ~= nil
 		end, maximize = function() if inside then inside.window:toggle_maximized() end end, drag = function(offered, on)
-			local near = on and beside and beside:find_attached_popup(on)
+			local near = on == "window_path_popup" and popups_of_this_window.window_path_popup and popups_of_this_window.window_path_popup.find_open_window_path_popup() or on and popups_of_this_window.adjacent_controls and popups_of_this_window.adjacent_controls:find_attached_popup(on)
 			return inside ~= nil and inside.start_drag(offered, near and near.popup or nil)
 		end, presentation_actions = tools }, nil
 end

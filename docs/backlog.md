@@ -338,9 +338,9 @@ Still being discussed ("we're not done"), nothing built.
 - **Waiting before what can't be taken back,** such as "undo send" (the user's idea, "maybe for e.g. destructive actions"): "Sending in 10 seconds", "with send now button in case laptop super
   out of battery". It doesn't replace the question before permanent deletion.
 - A window resized by hand, then "Next item": whether the size was meant for the item or the window is unsolved; not supported for now (settled.md).
-- **From a file to its folder** ("how show in folder", example "ctrl+clicking an arbitrary path segment in the filename", "we should support EVERY natural way"; the user agreed): Alt+Up,
-  right-click menu, search ("show in folder", "reveal", "open containing folder", "where is this"), clicking any path part anywhere, Ctrl+click or right-click on the window's name; the folder
-  opens with the file selected. The name at the window shows no path yet.
+- **Every path part clickable** (from "From a file to its folder": "we should support EVERY natural way"; the user agreed to "clicking any path part
+  anywhere"): the path at the window's name is clickable ([program.md](program.md), "Show in folder"). Paths shown elsewhere aren't: the "Copy path"
+  tooltip, the metadata view, the second line of search results, dialogs. pdog in a web browser has no path at the name.
 - **Where a command-opened window appears:** "why doesnt it open on the workspace the cursor is on/under the cursor". (See questions.md.)
 - **A group of windows** that can be hidden and shown (today all or none). **Window arrangements:** saved, loaded, several, with metadata; snapping with "a way to specify what to snap to";
   one folder in several synchronized windows ("a thought experiment for now").

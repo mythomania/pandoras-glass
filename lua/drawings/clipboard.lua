@@ -46,7 +46,8 @@ local M = {}
 --: }
 --: is_data_type(DrawingClipboardOptions)
 -- copy_selection() and cut_selection() return whether something was selected.
---: DrawingClipboard = { copy_selection = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}) }
+-- paste_offered_board_data(offer, on_read_finished): adds what is offered, such as by a drop, as paste() adds what is on the clipboard. on_read_finished(): the offer isn't needed any more
+--: DrawingClipboard = { copy_selection = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}), paste_offered_board_data = Function({ data_exchange.DataOffer, Function({}, {}) }, {}) }
 
 local NOTHING_TO_PASTE, NOT_SUPPORTED = "Nothing to paste.", "Can't paste: not supported here."
 -- In units of the board: the distance between items that are pasted together, the padding around a file name in its box, the size of a
@@ -178,7 +179,38 @@ function M.new(options)
 		return count == 1 and "1 item" or ("%d items"):format(count)
 	end
 
-	return { copy_selection = function()
+	local function paste_offered_board_data(data_offer, on_read_finished)
+		--: is(data_offer, Optional(data_exchange.DataOffer)); is(on_read_finished, Function({}, {}))
+		--: returns()
+		local board, read_pasted_items = options.get_board(), options.read_pasted_items
+		if not data_offer or not board then
+			on_read_finished()
+			return options.show_message(NOTHING_TO_PASTE)
+		end
+		if data_offer.media_types[board_copying.TYPE] then
+			return data_offer.read(board_copying.TYPE, function(text)
+				on_read_finished()
+				local source = text and board_copying.read(text)
+				if source then paste_board(source, 0, nil) else options.show_message(NOTHING_TO_PASTE) end
+			end)
+		end
+		if read_pasted_items then
+			return read_pasted_items(data_offer, boards.supports_feature(board, "picture"), function(pasted_items, error_message)
+				on_read_finished()
+				paste_items(pasted_items, error_message)
+			end)
+		end
+		if not data_exchange.find_text_type(data_offer.media_types) then
+			on_read_finished()
+			return options.show_message(NOT_SUPPORTED)
+		end
+		data_exchange.read_text(data_offer, function(text)
+			on_read_finished()
+			paste_items({ { text = text, link = nil, image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil)
+		end)
+	end
+
+	return { paste_offered_board_data = paste_offered_board_data, copy_selection = function()
 		local was_copied = copy_selection()
 		if was_copied then options.show_message("Copied: " .. describe_item_count(options.copy_selected_items())) end
 		return was_copied
@@ -189,19 +221,7 @@ function M.new(options)
 		options.show_message("Cut: " .. describe_item_count(source))
 		return true
 	end, paste = function()
-		options.read_clipboard(function(data_offer)
-			local board, read_pasted_items = options.get_board(), options.read_pasted_items
-			if not data_offer or not board then return options.show_message(NOTHING_TO_PASTE) end
-			if data_offer.media_types[board_copying.TYPE] then
-				return data_offer.read(board_copying.TYPE, function(text)
-					local source = text and board_copying.read(text)
-					if source then paste_board(source, 0, nil) else options.show_message(NOTHING_TO_PASTE) end
-				end)
-			end
-			if read_pasted_items then return read_pasted_items(data_offer, boards.supports_feature(board, "picture"), paste_items) end
-			if not data_exchange.find_text_type(data_offer.media_types) then return options.show_message(NOT_SUPPORTED) end
-			data_exchange.read_text(data_offer, function(text) paste_items({ { text = text, link = nil, image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil) end)
-		end)
+		options.read_clipboard(function(data_offer) paste_offered_board_data(data_offer, function() end) end)
 	end }
 end
 

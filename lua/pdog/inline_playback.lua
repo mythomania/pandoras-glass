@@ -113,6 +113,7 @@ function Host.chosen()
 	--: returns(List(String))
 end
 --: Playing = {
+--:   is_inline_media_playing = Function({}, { Boolean }),
 --:   control = Function({ String }, { Optional(list_view.RowControl) }),
 --:   progress = Function({ String }, { Optional(list_view.RowProgress) }),
 --:   toolbars = Function({}, { List(toolbars.Toolbar) }),
@@ -534,7 +535,10 @@ function M.new(around, voices, host, stage)
 		return out
 	end
 
-	local own = { control = function(key)
+	local own = { is_inline_media_playing = function()
+		local now = current
+		return now ~= nil and is_playing(now)
+	end, control = function(key)
 		if not M.is_sound(key) then return nil end
 		noted:record_read("now")
 		local now = current
