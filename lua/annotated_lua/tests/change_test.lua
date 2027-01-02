@@ -25,6 +25,8 @@ require("annotated_lua.form.old_names")
 require("annotated_lua.form.rewrite")
 require("annotated_lua.form.same")
 require("annotated_lua.form.saving")
+require("annotated_lua.form.move_declarations")
+require("annotated_lua.file_moves")
 require("annotated_lua.source_file")
 require("annotated_lua.syntax")
 require("pdog.conventions")
@@ -55,6 +57,8 @@ local function run(sources, change, how)
 		status = function(path) return disk_files[path] and { permission_bits = 420 } or nil end,
 		replace_file = replace, replace_file_without_sync = replace, set_permissions = function() return true end,
 		remove_file_or_link = function(path) disk_files[path] = nil end,
+		-- Folders are only there as far as files are in them.
+		create_directory = function() return true end, remove_empty_directory = function() return false end,
 	}
 	-- A made-up disk that isn't like the real one would hide that nothing can be saved.
 	local real = outside.programs().files
@@ -72,15 +76,28 @@ local function run(sources, change, how)
 	for path, text in pairs(disk_files) do
 		if text ~= (sources[path] or LISTS[path]) then after[path] = text end
 	end
-	return after, table.concat(printed, "\n"), is_good
+	return after, table.concat(printed, "\n"), is_good, disk_files
 end
 
 -- expected: { [path] = new source }: each file that is changed. says: parts of what is printed
 local function expect(name, sources, change, expected, says, how)
 	tests = tests + 1
-	local after, printed = run(sources, change, how)
+	local after, printed, _, after_files = run(sources, change, how)
+	if outside.arguments[1] and name:find(outside.arguments[1], 1, true) then
+		outside.print("== " .. name); outside.print(printed)
+		for path, text in pairs(after) do outside.print("-- " .. path); outside.print(text) end
+	end
 	local problems = {}
 	local all = {}
+	-- how.removed: the files that are to be gone
+	local is_gone = {}
+	for _, path in ipairs(how and how.removed or {}) do
+		is_gone[path] = true
+		if after_files[path] then problems[#problems + 1] = path .. " is still there" end
+	end
+	for path in pairs(sources) do
+		if not after_files[path] and not is_gone[path] and path ~= ".change-unfinished" then problems[#problems + 1] = path .. " is gone" end
+	end
 	for path in pairs(after) do all[path] = true end
 	for path in pairs(expected) do all[path] = true end
 	for path in pairs(all) do
@@ -517,5 +534,70 @@ end
 expect("what an interface promises stays as it is", { ["lua/clocks.lua"] = CLOCKS, ["lua/shapes.lua"] = "--: Shape = { age = Function({ Number }, { Number }) }\nreturn {}\n",
 	["lua/a.lua"] = 'local shapes = require("shapes")\nlocal young = {} --: is(young, shapes.Shape)\nfunction young.age(n) return os.time() + n end\nreturn young\n' }, handed(), {},
 	{ "'age' needs 'clock', but it is what lua/shapes.lua Shape.age promises, which others can have as well", "nothing written" })
+-- Renaming locals
+local counting = "local function run(a)\n\t--: is(a, Number)\n\t--: returns(Number)\n\t-- c is the count\n\tlocal c = a\n\tlocal d = 1\n\tlocal e = 2\n\treturn c + e + d\nend\nlocal function other()\n\t--: returns(String)\n\treturn \"c\" -- c stays here\nend\nreturn { run = run, other = other }\n"
+expect("a local is renamed with all its uses or not at all, whatever happens to others", { ["lua/a.lua"] = counting },
+	[==[return { steps = { { find = "$x", where = "role($x) == 'local' and text($x) == 'c'", write = "z" }, { find = "$x", where = "role($x) == 'local' and text($x) == 'e'", write = "d" } } }]==],
+	{ ["lua/a.lua"] = (counting:gsub("local c = a", "local z = a"):gsub("return c %+ e", "return z + e")) }, { "would be another variable there", "'c' in comments", "lua/a.lua:4" })
+local two = "local function one(a)\n\t--: is(a, Number)\n\tlocal c = a\n\treturn c\nend\nlocal function two(a)\n\t--: is(a, Number)\n\tlocal c = a\n\treturn c\nend\nreturn { one = one, two = two }\n"
+expect("one of two locals of a name", { ["lua/a.lua"] = two }, [==[return { steps = { { find = "$x", where = "role($x) == 'local' and text($x) == 'c' and local_declaration_line($x) == 8", write = "z" } } }]==],
+	{ ["lua/a.lua"] = (two:gsub("local c = a\n\treturn c\nend\nreturn", "local z = a\n\treturn z\nend\nreturn")) }, { "0 old names left" })
+-- Moving declarations and files
+local function module(...) return table.concat({ ... }, "\n\n") .. "\n" end
+local shared_require = "local shared = require(\"shared\")\n"
+local size_type = "--: Size = { width = Number }"
+local twice = "local function twice(n)\n\t--: is(n, Number)\n\t--: returns(Number)\n\treturn shared.double(n)\nend"
+local function area_body(name, call) return "-- The area\nfunction M." .. name .. "(size)\n\t--: is(size, " .. "Size)\n\t--: returns(Number)\n\treturn " .. call .. "(size.width)\nend" end
+local function other(call) return "function M.other()\n\t--: returns(Number)\n\treturn " .. call .. "(1)\nend" end
+local function runs(alias, path) return module("local " .. alias .. " = require(\"" .. path .. "\")", "local M = {}", "function M.run()\n\t--: returns(Number)\n\treturn " .. alias .. ".area({ width = 1 })\nend", "return M") end
+local shared = module("local M = {}", "function M.double(n)\n\t--: is(n, Number)\n\t--: returns(Number)\n\treturn n * 2\nend", "return M")
+local modules = {
+	["lua/shapes.lua"] = module(shared_require .. "\nlocal M = {}", size_type, twice, area_body("area", "twice"), other("twice"), "return M"),
+	["lua/shared.lua"] = shared,
+	["lua/user.lua"] = runs("shapes", "shapes"),
+}
+local function moving(names) return 'return { moved_declarations = { { source_module = "shapes", declaration_names = { ' .. names .. ' }, destination_module = "measures" } } }' end
+expect("declarations move to a new module", modules, moving('"Size", "area", "twice"'), {
+	["lua/measures.lua"] = module(shared_require .. "\nlocal M = {}", size_type, (twice:gsub("local function ", "function M.")), area_body("area", "M.twice"), "return M"),
+	["lua/shapes.lua"] = module("local measures = require(\"measures\")\n\nlocal M = {}", other("measures.twice"), "return M"),
+	["lua/user.lua"] = runs("measures", "measures"),
+})
+expect("declarations that need a local that stays aren't moved", modules, moving('"Size", "area"'), {}, { "'twice' stays a local" })
+expect("modules that would require each other aren't saved", modules, moving('"area", "twice"'), {}, { "these files require each other" })
+local inside = { ["lua/inside.lua"] = "local M = {}\n\nfunction M.run()\n\tlocal shapes = require(\"shapes\")\n\treturn shapes.area({ width = 1 }), require(\"shapes\")\nend\n\nreturn M\n" }
+for path, source in pairs(modules) do inside[path] = source end
+expect("a function that requires the module itself", inside, moving('"Size", "area", "twice"'), {
+	["lua/measures.lua"] = module(shared_require .. "\nlocal M = {}", size_type, (twice:gsub("local function ", "function M.")), area_body("area", "M.twice"), "return M"),
+	["lua/shapes.lua"] = module("local measures = require(\"measures\")\n\nlocal M = {}", other("measures.twice"), "return M"),
+	["lua/user.lua"] = runs("measures", "measures"),
+	["lua/inside.lua"] = "local measures = require(\"measures\")\nlocal M = {}\n\nfunction M.run()\n\treturn measures.area({ width = 1 }), require(\"shapes\")\nend\n\nreturn M\n",
+}, { "used as a whole" })
+local loads = { ["lua/loads.lua"] = "local outside = ...\nlocal shapes = outside.library(\"shapes\")\nreturn shapes.area({ width = 1 })\n" }
+for path, source in pairs(modules) do loads[path] = source end
+expect("a file that loads the module without require", loads, moving('"Size", "area", "twice"'), {}, { "without `require`" })
+expect("a name that isn't declared", modules, moving('"volume"'), {}, { "there is no top-level declaration of 'volume'" })
+local existing = { ["lua/measures.lua"] = module("local M = {}", "function M.none()\n\t--: returns(Number)\n\treturn 0\nend", "return M") }
+for path, source in pairs(modules) do existing[path] = source end
+expect("declarations move into a module that is there", existing, moving('"Size", "area", "twice"'), {
+	["lua/measures.lua"] = module(shared_require .. "local M = {}", "function M.none()\n\t--: returns(Number)\n\treturn 0\nend", size_type, (twice:gsub("local function ", "function M.")), area_body("area", "M.twice"), "return M"),
+	["lua/shapes.lua"] = module("local measures = require(\"measures\")\n\nlocal M = {}", other("measures.twice"), "return M"),
+	["lua/user.lua"] = runs("measures", "measures"),
+})
+expect("files and folders move", modules, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }', {
+	["lua/math/doubled.lua"] = shared,
+	["lua/shared.lua"] = nil,
+	["lua/shapes.lua"] = (modules["lua/shapes.lua"]:gsub("require%(\"shared\"%)", "require(\"math.doubled\")")),
+}, { "saved" }, { removed = { "lua/shared.lua" } })
+do
+	local move = 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }'
+	local stopped = select(4, run(modules, move, { stops_at = "lua/shapes.lua" }))
+	local after = select(4, run(stopped, move))
+	tests = tests + 1
+	if after["lua/shared.lua"] or after["lua/math/doubled.lua"] ~= shared or not after["lua/shapes.lua"]:find("math.doubled", 1, true) or after[".change-unfinished"] then
+		failures = failures + 1
+		outside.print("FAIL a move that was stopped while it was saved is finished")
+	end
+end
+expect("a move that can't be saved leaves all files", modules, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }', {}, { "no space" }, { fails_at = "lua/shapes.lua", removed = {} })
 outside.print(("change: %d tests, %d failures"):format(tests, failures))
 return failures == 0

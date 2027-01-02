@@ -4,6 +4,7 @@
 --   --list: prints all of one part, a line for each place, instead of a summary of everything
 --   --no-check: only shows the places, for trying out a pattern
 --   --in: only changes these files
+-- A change can instead move files, folders or declarations (docs/changing_code.md).
 -- The standard input lists the files of the repository, each followed by a zero byte: all Lua files, and all others in which an old name could be left. All paths are from its
 --   root, which is the current directory.
 -- It succeeds only if nothing is left to do: no new error, no old name, nothing to look at. With --write, the last line says whether it was saved.
@@ -30,6 +31,8 @@ require("annotated_lua.form.carry")
 require("annotated_lua.form.handing")
 require("annotated_lua.form.list_edits")
 require("annotated_lua.form.unneeded")
+local new_declaration_mover = require("annotated_lua.form.move_declarations")
+local new_file_moves = require("annotated_lua.file_moves")
 local new_changes = require("annotated_lua.form.changes")
 local new_meaning = require("annotated_lua.form.meaning")
 local old_names = require("annotated_lua.form.old_names")
@@ -361,7 +364,7 @@ local function look_at(path, carried)
 	local known = not carried and store.get(key)
 	if known then return known end
 	local source = world.read(path)
-	local result = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }
+	local result = { places = {}, open = {}, uses = {}, others = {}, renamed = {}, renamed_locals = {} }
 	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80), from = from, to = to }) end
 	local is_lua = true
 	local found, new_source, pieces, refused, written = unpack(look(path, function(file)
@@ -419,7 +422,18 @@ local function look_at(path, carried)
 		for _, edit in ipairs(place.edits) do
 			for _, part in ipairs(edit.parts) do shape[#shape + 1] = type(part) == "string" and part or "$" end
 		end
-		old_names.renamed(source, place.edits, place.module_locals, function(name) result.renamed[name] = true end)
+		local scope_from, scope_to = nil, nil
+		look(path, function(file)
+			local declaration = changes.local_renamed_by_place(file, place)
+			if declaration then scope_from, scope_to = changes.scope_of_local(file, declaration) end
+		end)
+		old_names.renamed(source, place.edits, place.module_locals, function(name)
+			if scope_from then
+				result.renamed_locals[#result.renamed_locals + 1] = { name = name, from = scope_from, to = scope_to }
+			else
+				result.renamed[name] = true
+			end
+		end)
 		result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), shape = table.concat(shape, "|"),
 			text = before_and_after(source:sub(place.from, place.to), (rewrite.apply(source, place.edits, place.from, place.to))) }
 		end
@@ -468,12 +482,15 @@ local function is_chosen(path)
 	for _, folder in ipairs(folders) do if path == folder or path:sub(1, #folder + 1) == folder .. "/" then return true end end
 	return not folders[1]
 end
-local concerned = {}
+local concerned, results, carried = {}, {}, nil
+-- What moving does besides changing texts. new_path_of[path]: where a file goes. created[path]: a new module
+local new_path_of, created, moved_declarations = {}, {}, {}
+if not (change.moved_files_and_folders or change.moved_declarations) then
 for _, path in ipairs(files) do
 	if is_chosen(path) and changes.may_concern(change, world.read(path)) then concerned[#concerned + 1] = path end
 end
 find_kept(concerned)
-local results, first_left = {}, nil
+local first_left = nil
 -- Whether the change can go on there. What fails is a mistake in it, such as in a condition.
 local function find_in(path)
 	local is_good, result = pcall(look_at, path)
@@ -525,7 +542,6 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- What is handed down to the places that need it
 
-local carried
 do
 	local seeds, planned = {}, {}
 	-- What the steps do in a file, as carry.lua asks for it
@@ -587,6 +603,108 @@ do
 	end
 end
 
+else
+
+---------------------------------------------------------------------------------------------------------------------
+-- Moving files, folders and declarations
+
+if folders[1] then
+	outside.print_error("--in only limits 'steps': what is moved is moved everywhere")
+	return false
+end
+-- Each move is shown as a step.
+local function add_move(find, write)
+	change.steps[#change.steps + 1] = { index = #change.steps + 1, find = { text = find }, write = { text = write } }
+end
+local function result_of(path)
+	if not results[path] then
+		results[path], concerned[#concerned + 1] = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }, path
+	end
+	return results[path]
+end
+if change.moved_files_and_folders then
+	local moves = new_file_moves(repository, outside.names, all_paths)
+	local lines = {}
+	for old, new in require("annotated_lua.in_order")(change.moved_files_and_folders) do
+		lines[#lines + 1] = tostring(old) .. " " .. tostring(new)
+		add_move(tostring(old), tostring(new))
+	end
+	local new_path_by_path, mistakes = moves.plan_moves(table.concat(lines, "\n"))
+	if mistakes[1] then
+		for _, message in ipairs(mistakes) do outside.print_error(message) end
+		return false
+	end
+	-- The step that a moved file is listed under: its own, or that of the innermost folder
+	local function step_of(path)
+		local best, length = 1, 0
+		for index, step in ipairs(change.steps) do
+			local old = step.find.text
+			if old == path then return index end
+			if old:sub(-1) == "/" and path:sub(1, #old) == old and #old > length then best, length = index, #old end
+		end
+		return best
+	end
+	for _, path in ipairs(all_paths) do
+		if not is_foreign(path) then
+			local before = read(path)
+			local new_path = new_path_by_path[path]
+			if new_path then
+				new_path_of[path] = new_path
+				table.insert(result_of(path).places, { step = step_of(path), line = "1", text = path .. " -> " .. new_path, shape = path })
+			end
+			-- Binary files name none of our files.
+			if not before:find("%z") then
+				local after, count, unclear, pieces = moves.update_source(path, before, new_path_by_path)
+				if count > 0 then
+					local result = result_of(path)
+					result.source, result.pieces = after, pieces
+					if not new_path then
+						table.insert(result.places, { step = 1, line = line_of(before, pieces[1] and pieces[1].old_to or 1), text = ("%d references to what moved"):format(count), shape = "reference" })
+					end
+				end
+				for _, one in ipairs(unclear) do
+					table.insert(result_of(path).open, { reason = one.reason, line = line_of(before, one.from), text = one.text })
+				end
+			end
+		end
+	end
+	-- What the conventions say about a file holds for it under its new name. The worker processes read them from the disk, so none are started then.
+	for old, new in pairs(new_path_of) do
+		for _, set in ipairs({ repository.untyped, repository.unrestricted_files, repository.named_by_others }) do
+			if set[old] then set[new], worker_count = set[old], 1 end
+		end
+	end
+else
+	local planner = new_declaration_mover({ files = files, read = world.read, find_names = find_names, resolve = world.resolve })
+	local planned, why = planner(change.moved_declarations)
+	if not planned then
+		outside.print_error(why)
+		return false
+	end
+	for _, move in ipairs(change.moved_declarations) do
+		add_move(move.source_module .. ": " .. table.concat(move.declaration_names, ", "), move.destination_module)
+	end
+	for path, one in require("annotated_lua.in_order")(planned.results) do
+		local result = result_of(path)
+		result.source, result.pieces = one.source, one.pieces
+		for _, place in ipairs(one.places) do result.places[#result.places + 1] = { step = place.move, line = place.line, text = one_line(place.text, 100), shape = path } end
+		for _, use in ipairs(one.uses) do result.uses[#result.uses + 1] = { title = use.reason, line = use.line, text = one_line(use.text, 80), from = 0, to = 0 } end
+	end
+	for _, one in ipairs(planned.problems) do
+		table.insert(result_of(one.path).open, { reason = one.reason, line = one.line, text = one_line(one.text, 80), from = 0, to = 0 })
+	end
+	created = planned.created
+	for path in pairs(created) do result_of(path) end
+	if not planned.problems[1] then
+		for _, one in ipairs(planned.renamed) do
+			change.old_names[one.source_module:match("[^.]*$") .. "." .. one.name] = "name"
+			moved_declarations[#moved_declarations + 1] = one
+		end
+	end
+end
+table.sort(concerned)
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- What to show
 
@@ -627,6 +745,28 @@ for _, path in ipairs(concerned) do
 		end
 	end
 end
+-- Where files are moved or new, from here on `changed` has each under the path that it has afterwards.
+local removed_paths = {}
+do
+	local function identity(at) return at end
+	local moved_texts = {}
+	for old, new in pairs(new_path_of) do
+		moved_texts[new] = { text = changed[old] or world.read(old), mover = moves[old] or identity }
+	end
+	for old in pairs(new_path_of) do changed[old], moves[old], removed_paths[old] = nil, nil, true end
+	for new, one in pairs(moved_texts) do changed[new], moves[new], removed_paths[new] = one.text, one.mover, nil end
+	for path, text in pairs(created) do changed[path], moves[path] = text, function() return nil end end
+end
+-- The Lua files afterwards
+local files_after = {}
+for _, path in ipairs(files) do
+	if not new_path_of[path] then files_after[#files_after + 1] = path end
+end
+for _, new in pairs(new_path_of) do
+	if new:find("%.lua$") then files_after[#files_after + 1] = new end
+end
+for path in pairs(created) do files_after[#files_after + 1] = path end
+table.sort(files_after)
 for _, one in ipairs(carried and carried.takers or {}) do
 	local record = one.is_field and one.info.record
 	add("handed", "'" .. one.thing.name .. "'", one.path, line_of(world.read(one.path), one.from), one.info.name .. (record and ", in " .. record.type_name or "") .. (one.name ~= one.thing.name and ", as " .. one.name or ""))
@@ -642,13 +782,13 @@ for _, one in ipairs(carried and carried.perhaps or {}) do add("uses", one.reaso
 -- The checker over the result
 
 -- The errors with these sources in place of the files, and what is declared there
-local function check_all(new_sources)
+local function check_all(new_sources, paths)
 	local errors, declared = {}, {}
 	local function read_new(path) return new_sources[path] or outside.read(path) end
 	local overlay_id
 	local function run(program, program_arguments)
 		program(setmetatable({
-			arguments = program_arguments, input = function() return table.concat(files, "\0") .. "\0" end, read = read_new, cache = function() return store end,
+			arguments = program_arguments, input = function() return table.concat(paths, "\0") .. "\0" end, read = read_new, cache = function() return store end,
 			print = function() end, print_error = function() end,
 			start_workers = function(count, worker_arguments)
 				if not overlay_id then
@@ -671,6 +811,40 @@ local function check_all(new_sources)
 	-- What check.lua finds for the conventions is only all there without errors.
 	if has_type_errors then declared["function"], declared.undeclared_interface, declared.loaded_implementation = nil, nil, nil end
 	return errors, declared
+end
+
+-- An exception for a declaration that moves to another module goes along.
+local function move_exceptions()
+	local lists = {}
+	local destination_of = {}
+	for _, one in ipairs(moved_declarations) do
+		destination_of[one.source_path] = destination_of[one.source_path] or {}
+		destination_of[one.source_path][one.name] = one.destination_path
+	end
+	for _, convention in ipairs(moved_declarations[1] and repository.conventions or {}) do
+		if convention.except then
+			local text = outside.read(convention.except)
+			local after_text = text:gsub("[^\n]+", function(line)
+				local place, names = line:match("^([^#:][^:]*):%s*(.*)$")
+				if not place then return nil end
+				local path, type_name = place:match("^(%S+) (%S+)$")
+				local own = destination_of[path or place]
+				if not own then return nil end
+				if type_name then return own[type_name] and own[type_name] .. " " .. type_name .. ": " .. names or nil end
+				local order, by_place = {}, {}
+				for name in names:gmatch("%S+") do
+					local plain = name:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16)) end)
+					local now = own[plain] or own[plain:match("([%w_]+)$") or ""] or place
+					if not by_place[now] then by_place[now], order[#order + 1] = {}, now end
+					table.insert(by_place[now], name)
+				end
+				for index, now in ipairs(order) do order[index] = now .. ": " .. table.concat(by_place[now], " ") end
+				return table.concat(order, "\n")
+			end)
+			if after_text ~= text then lists[convention.except] = after_text end
+		end
+	end
+	return lists
 end
 
 -- The lists of exceptions name files, types, members and functions. An exception goes on to hold for the same declaration under its new name.
@@ -721,29 +895,32 @@ local function carry_exceptions(before, after)
 end
 
 local new_error_count, old_error_count = 0, 0
-local exception_lists = {}
+local exception_lists = move_exceptions()
 if has_check and next(changed) then
-	local errors, declared = check_all(changed)
-	local broken = conventions.check(repository.conventions, declared, outside.read)
+	local errors, declared = check_all(changed, files_after)
+	local function read_after(path) return exception_lists[path] or changed[path] or outside.read(path) end
+	local broken = conventions.check(repository.conventions, declared, read_after)
 	if errors[1] or broken[1] then
-		local old_errors, old_declared = check_all({})
-		exception_lists = carry_exceptions(old_declared, declared)
-		local function read_list(path) return exception_lists[path] or outside.read(path) end
+		local old_errors, old_declared = check_all({}, files)
+		for path, text in pairs(carry_exceptions(old_declared, declared)) do exception_lists[path] = text end
 		-- What no longer needs its exception loses it.
-		local broken_now, shorter = conventions.check(repository.conventions, declared, read_list)
+		local broken_now, shorter = conventions.check(repository.conventions, declared, read_after)
 		for _, one in ipairs(broken_now) do exception_lists[one.file] = shorter[one.file] or exception_lists[one.file] end
-		for _, one in ipairs((conventions.check(repository.conventions, declared, read_list))) do errors[#errors + 1] = one end
+		for _, one in ipairs((conventions.check(repository.conventions, declared, read_after))) do errors[#errors + 1] = one end
 		for _, one in ipairs((conventions.check(repository.conventions, old_declared, outside.read))) do old_errors[#old_errors + 1] = one end
 		local had = {}
 		for _, one in ipairs(old_errors) do
 			local key = one.file .. "\0" .. one.message
 			had[key], old_error_count = (had[key] or 0) + 1, old_error_count + 1
 		end
+		-- An error that moved with its file isn't new.
+		local old_path_of = {}
+		for old, new in pairs(new_path_of) do old_path_of[new] = old end
 		for _, one in ipairs(errors) do
-			local key = one.file .. "\0" .. one.message
+			local key = (old_path_of[one.file] or one.file) .. "\0" .. one.message
 			if (had[key] or 0) > 0 then had[key] = had[key] - 1 else
 				new_error_count = new_error_count + 1
-				local source = changed[one.file] or read_list(one.file)
+				local source = read_after(one.file)
 				add("errors", one_line(one.message, 200), one.file, line_of(source, one.from), one_line(source:match("[^\n]*", (source:sub(1, one.from):match(".*\n()") or 1)), 80))
 			end
 		end
@@ -766,9 +943,6 @@ do
 	for _, step in ipairs(change.steps) do
 		for word in (step.write and step.write.text or ""):gmatch("[%w_]+") do new_words[word] = true end
 	end
-	local is_lua = {}
-	for _, path in ipairs(files) do is_lua[path] = true end
-
 	local function look_through(path)
 		local is_there, text = pcall(function() return changed[path] or exception_lists[path] or world.read(path) end)
 		if not is_there or not text then return add("text", "files that can't be read, so an old name can be in them", path, 1) end
@@ -784,8 +958,8 @@ do
 		local function read_it()
 			if is_read then return end
 			is_read = true
-			chunk = is_lua[path] and syntax.parse(text) or nil
-			old_of = changed[path] and old_names.old_of(result.pieces) or function(at) return at end
+			chunk = path:find("%.lua$") and syntax.parse(text) or nil
+			old_of = changed[path] and result and result.pieces and old_names.old_of(result.pieces) or function(at) return at end
 		end
 		for _, name in ipairs(order) do
 			local status, said = goes[name], "'" .. one_line(name, 40) .. "' "
@@ -798,7 +972,7 @@ do
 					end
 					local part, is_something_else = "text", (status == "value" or status == "language") and not (text:find("^[\"']", from - 1) and text:sub(from - 1, from - 1) == text:sub(to + 1, to + 1))
 					if is_binary then place = "in files that aren't text"
-					elseif not is_lua[path] then place = "in files that aren't Lua"
+					elseif not path:find("%.lua$") then place = "in files that aren't Lua"
 					elseif not chunk then place = "in files that can't be read as Lua"
 					else
 						local token = old_names.token_at(chunk.ends, from)
@@ -830,8 +1004,32 @@ do
 			end
 		end
 	end
+	-- A renamed local's old name can only be left in comments and strings where it was in scope. In code it is another variable.
+	for _, path in ipairs(concerned) do
+		local result = results[path]
+		local old_of, chunk, is_listed = nil, nil, {}
+		for _, one in ipairs(result.renamed_locals or {}) do
+			if not goes[one.name] then
+				local text = changed[path] or world.read(path)
+				chunk = chunk or syntax.parse(text)
+				old_of = old_of or changed[path] and old_names.old_of(result.pieces) or function(at) return at end
+				old_names.each(one.name, text, function(from)
+					local old = old_of(from)
+					if is_listed[from] or not old or old < one.from or old > one.to then return end
+					local kind = syntax.kind_names[chunk.kinds[old_names.token_at(chunk.ends, from)]]
+					if kind == "comment" or kind == "long_comment" or kind == "string" or kind == "long_string" then
+						is_listed[from] = true
+						add("text", "'" .. one.name .. "' " .. ((kind == "comment" or kind == "long_comment") and "in comments" or "within strings") .. " where the renamed local was in scope", path, line_of(text, from), line_around(text, from))
+					end
+				end)
+			end
+		end
+	end
 	if order[1] then
-		for _, path in ipairs(all_paths) do
+		local paths_after = {}
+		for _, path in ipairs(all_paths) do paths_after[#paths_after + 1] = new_path_of[path] or path end
+		for path in pairs(created) do paths_after[#paths_after + 1] = path end
+		for _, path in ipairs(paths_after) do
 			look_through(path)
 			for _, name in ipairs(order) do
 				if goes[name] == "name" or goes[name] == "symbol" then old_names.each(name, path, function() add("similar", "'" .. one_line(name, 40) .. "' in the name of a file", path, 1) end) end
@@ -910,16 +1108,31 @@ do
 end
 
 local function save()
-	local all = {}
+	local all, new_texts, paths, origin, exists = {}, {}, {}, {}, {}
 	for _, list in ipairs({ changed, exception_lists }) do
-		for path, text in pairs(list) do
-			local old = outside.read(path)
-			if sources[path] and old ~= sources[path] then
-				outside.print_error(path .. " was changed by somebody else meanwhile")
-				return false
-			end
-			all[#all + 1] = { saved_path = path, content_before = old, content_after = text }
+		for path, text in pairs(list) do new_texts[path], paths[path] = text, true end
+	end
+	for path in pairs(removed_paths) do paths[path] = true end
+	for old, new in pairs(new_path_of) do origin[new] = old end
+	for _, path in ipairs(all_paths) do exists[path] = true end
+	local disk = outside.programs().files
+	for path in pairs(paths) do
+		local old = exists[path] and outside.read(path) or nil
+		if not exists[path] and disk.status(path) then
+			outside.print_error(path .. " is there already, and wasn't among the files")
+			return false
 		end
+		if sources[path] and old ~= sources[path] then
+			outside.print_error(path .. " was changed by somebody else meanwhile")
+			return false
+		end
+		local from = origin[path] or new_path_of[path] and path
+		local status = from and disk.status(from)
+		if status and status.file_type == "link" then
+			outside.print_error(from .. " is a link, which can't be moved")
+			return false
+		end
+		all[#all + 1] = { saved_path = path, content_before = old, content_after = new_texts[path], new_permission_bits = origin[path] and status and status.permission_bits or nil }
 	end
 	table.sort(all, function(one, other) return one.saved_path < other.saved_path end)
 	local is_good, why = saving.save_all(all)
@@ -927,7 +1140,8 @@ local function save()
 	return is_good
 end
 local is_saved = false
-if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end
+-- A declaration that can't be moved leaves all as it is.
+if is_writing and next(changed) and has_check and new_error_count == 0 and not (change.moved_declarations and parts.open.count > 0) then is_saved = save() end
 local checked_text = not has_check and "not checked" or not next(changed) and "nothing to check" or ("%d new errors%s"):format(new_error_count, old_error_count > 0 and (", %d from before"):format(old_error_count) or "")
 local has_write = false
 for _, step in ipairs(change.steps) do has_write = has_write or step.write ~= nil end
