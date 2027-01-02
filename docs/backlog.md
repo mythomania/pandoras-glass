@@ -320,38 +320,17 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
 
 ## Notes
 
-No UI is built. "standard notes app for now just not monolithic": the usual layout, made of the pieces in [changeable_ui.md](changeable_ui.md), with the differences below.
+The design and the order of work are in [notes.md](notes.md); no UI is built. General things that came up with it:
 
-- **Our own format is the canonical one.** Obsidian, Logseq, Org, Joplin and Notion are for importing, exporting and working beside those apps. Today `lua/notes/store_notebook.lua` keeps the text of a note in our
-  store as Markdown, with tags and a fixed set of property types. It should keep the document as a typed value, with links to things and not to their names. That needs the design of values about things first
-  ("Things, files and metadata").
-- Notes are "structured data" (list, phone number, sketch, photo, "browser bookmarks... cli commands... software..."): text only while being written ("is as idiotic as saying programming
-  languages are text"; "if anything the text is garbage"). Writing is right for "milk, eggs, bread". Not a mode of their own. All notes in one place, including notes stuck to things.
-- Where a note belongs can be set before, during or after, or not at all ("or when youre jotting something down in a rush": then "unsorted notes").
-- **Links** are words connected to a thing, no syntax ("i hate dsls"); writing the link makes the thing; editing words keeps the target. Mentioned-only things aren't stored; a "Not written
-  yet" view lists them; suggest existing things while typing and show when a new one would be made; merge duplicates; an unnamed thing takes the name most links use.
-- **Typing Markdown, BBCode, wikitext** ("dwim?", undecided) as input only: marks become formatting, one Ctrl+Z restores the typed text, Markdown wins conflicts (configurable), a closing mark
-  or Ctrl+B steps out of formatting, no auto-closing, the cursor shows whether the next letter is bold.
-- **Properties, not tags:** "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A folder is a one-value property nobody has to use. Tags become values of a property named for
-  their purpose (`content_tags` or similar); others' tags stay under a plain name.
-- "Unsorted notes" and "Not written yet" are saved views. **Every way of looking at notes** ("we need to support everything"): link graph, folder tree, canvas, daily notes.
-- A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
+- **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
+  somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
+  follows. The store must give access to a group without linked titles outside it.
 - **Serving folders** ("static http server when btw"; the least it has to do: the user's ~/git/lua/cli/http_static.lua, and "copyparty as other floor", https://github.com/9001/copyparty). One feature: a
   folder from any storage, what each visitor may do with it, and the protocols it's served over. What a visitor may do is the object that the server is handed (read, only known addresses, only upload,
   change), not a check in the server. Built: everyone may read, over HTTP, from the command line (web.md, "Serving a folder").
   Later, from copyparty: accounts, links that expire, uploads that resume, folders as ZIP, WebDAV, SFTP and FTP, finding it in the local network, HTTPS of its own. Screens wait for the UI design.
-- **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
-  somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
-  follows. The store must give access to a group without linked titles outside it.
-- A page shows a table, checklist and picture; each is a thing of its own ("the page is a thing", "the table is a thing"). Hardcoded views prevent this today.
-- Tens of thousands of notes are normal: find by what was open while writing; show related notes while writing a new one.
-- General form: things (also parts, days, times), connections (sticky note, reminder, backlink, page, trip) and functions (search, table, map).
 - **Keeping something** ("save this webpage") means having the thing; each type implements what of it is kept (a recipe, a receipt); else a picture of the screen plus text.
-- "sticky notes + hotkey": a global shortcut makes a note without asking; "the notes you write with the hotkey shouldnt all be sticky". A sticky note sticks to a thing, not the screen ("page
-  and project are things"), reminds there; one in the way is "in the wrong place". A reminder is a note stuck to a time. Open: sticking to something not on screen.
 - What other apps have open comes from one interface (browser extension, accessibility, open files, media players, window titles); none tried.
-- Exists without UI: `lua/notes` reads and writes Obsidian, Logseq, Org, Joplin and Notion ([notes.md](notes.md)). Missing versus other apps: collaboration, sync and phone apps, database
-  fields and views, backlinks, daily pages, line links, web clipping, OCR.
 
 ## Screenshots and capture
 
