@@ -31,10 +31,19 @@ local zips = require("files.formats.zip")
 --: extends(parts.ScrollableDocument, shown.DocumentView)
 --: extends(links.Offer, from_document.ImageReplacementLink)
 --: Fit = { width = Number, height = Number }
---: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, { results.Operation }) }
+local Web = {} --: is_interface(Web)
+function Web.may(document_path, picture_address)
+	--: is(document_path, Optional(String)); is(picture_address, String)
+	--: returns(Boolean)
+end
+function Web.read(picture_address, document_path, is_requested_by_person, picture_fit, on_picture_read)
+	--: is(picture_address, String); is(document_path, Optional(String)); is(is_requested_by_person, Boolean); is(picture_fit, Fit); is(on_picture_read, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}))
+	--: returns(results.Operation)
+end
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
 --: PictureOf = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {})
 --: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.SyntaxHighlighter, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: is_data_type(Options)
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46

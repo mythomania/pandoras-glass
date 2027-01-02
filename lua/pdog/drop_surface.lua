@@ -21,6 +21,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { windows = ui_windows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(stands.DesktopWindowService) }), seen = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer, Optional(presentations.Spot) }, {}), problem = Function({ String }, {}), log = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: DropSurface = { open = Function({}, {}), close = Function({}, {}) }
 
 -- How often it's checked whether a screen was added (ms).

@@ -39,12 +39,20 @@ local M = {}
 --:   trouble = Optional(String),
 --:   is_left = Boolean,
 --: }
---: Source = {
---:   name = Function({}, { String }),
---:   at = Function({}, { String }),
---:   steps = Function({}, { List(Step) }),
---:   go = Function({ String, Boolean, Function({ Optional(String) }, {}) }, {}),
---: }
+local Source = {} --: is_interface(Source)
+function Source.name()
+	--: returns(String)
+end
+function Source.at()
+	--: returns(String)
+end
+function Source.steps()
+	--: returns(List(Step))
+end
+function Source.go(step_id, is_after_step, on_step_reached)
+	--: is(step_id, String); is(is_after_step, Boolean); is(on_step_reached, Function({ Optional(String) }, {}))
+	--: returns()
+end
 --: Handle = {
 --:   changed = Function({}, {}),
 --:   close = Function({}, {}),
@@ -62,6 +70,7 @@ local M = {}
 --:   tools = results.EventLoop,
 --:   now_unix_seconds = Function({}, { Number }),
 --: }
+--: is_data_type(Options)
 --: KnownEdit = {
 --:   id = Number,
 --:   time = Optional(Number),

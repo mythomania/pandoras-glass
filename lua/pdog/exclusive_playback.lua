@@ -29,25 +29,45 @@ local M = {}
 --:   speed = Number,
 --:   is_playing = Boolean,
 --: }
---: Holder = {
---:   at = String,
---:   state = Function({}, { Handed }),
---:   stop = Function({}, {}),
---:   look = Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })),
---: }
---: Remote = {
---:   at = String,
---:   name = String,
---:   state = Function({}, { Handed }),
---:   length = Function({}, { Number }),
---:   about = Function({}, { Map(String, String) }),
---:   play = Function({}, {}),
---:   pause = Function({}, {}),
---:   go = Function({ Number }, {}),
---:   set_volume = Function({ Number }, {}),
---:   stop = Function({}, {}),
---:   step = Optional(Function({ Number }, { Boolean })),
---: }
+local Holder = {} --: is_interface(Holder)
+Holder.at = {} --: is_interface_field(Holder.at, String)
+function Holder.state()
+	--: returns(Handed)
+end
+function Holder.stop()
+	--: returns()
+end
+Holder.look = {} --: is_interface_field(Holder.look, Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })))
+local Remote = {} --: is_interface(Remote)
+Remote.at = {} --: is_interface_field(Remote.at, String)
+Remote.name = {} --: is_interface_field(Remote.name, String)
+function Remote.state()
+	--: returns(Handed)
+end
+function Remote.length()
+	--: returns(Number)
+end
+function Remote.about()
+	--: returns(Map(String, String))
+end
+function Remote.play()
+	--: returns()
+end
+function Remote.pause()
+	--: returns()
+end
+function Remote.go(position_seconds)
+	--: is(position_seconds, Number)
+	--: returns()
+end
+function Remote.set_volume(volume_from_0_to_1)
+	--: is(volume_from_0_to_1, Number)
+	--: returns()
+end
+function Remote.stop()
+	--: returns()
+end
+Remote.step = {} --: is_interface_field(Remote.step, Optional(Function({ Number }, { Boolean })))
 --: Told = {
 --:   changed = Function({ Boolean }, {}),
 --:   leave = Function({}, {}),

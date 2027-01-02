@@ -23,8 +23,18 @@ local written = require("pdog.edited_texts")
 local M = {}
 
 --: local Json = json.Json
---: Open = { field = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}) }
+local Open = {} --: is_interface(Open)
+function Open.field()
+	--: returns(Optional(fields.Field))
+end
+function Open.is_unsaved()
+	--: returns(Boolean)
+end
+function Open.save()
+	--: returns()
+end
 --: Options = { folder = Function({ String }, { folders.Folder }), windows = Function({}, { Map(String, Open) }), written = written.Written_, at_of = Function({ String }, { String }), now_ms = Function({}, { Number }) }
+--: is_data_type(Options)
 -- Gives how to take it back, or why it couldn't be done.
 --: Told = Function({ Optional(Back), Optional(String) }, {})
 --: Back = Function({ Told }, {})

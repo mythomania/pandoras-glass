@@ -12,6 +12,7 @@ local shown = require("ui.window_renderer")
 local ui_windows = require("ui.window")
 
 --: Options = { windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, blurs = Function({ Boolean }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local WIDE, HIGH = 620, 440
 

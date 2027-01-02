@@ -24,6 +24,7 @@ local way = require("pdog.viewer")
 
 --: local Json = json.Json
 --: Options = { search = file_search.Search, coloring = open_text.Coloring }
+--: is_data_type(Options)
 -- What an entry replaces, as its replacement changes with what is typed.
 --: Matched = { match = pattern.Match, content = String }
 -- code: nil if it's no code.

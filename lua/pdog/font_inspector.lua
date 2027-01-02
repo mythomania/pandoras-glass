@@ -9,6 +9,7 @@ local shows = require("ui.window")
 local utf8 = require("unicode.utf8")
 
 --: Options = { confirm = Function({ confirms.Asked }, {}), say = Function({ String }, {}), name_of = Function({ fonts.Face }, { String }), shown = Function({ String }, { String }) }
+--: is_data_type(Options)
 
 -- By the rule that decided.
 local RULES = {

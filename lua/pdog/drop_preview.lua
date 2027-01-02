@@ -15,6 +15,7 @@ local M = {}
 
 --: Told = Function({ String, way.Thumbnail }, {})
 --: Options = { small_at = Function({ String, Function({ way.Thumbnail }, {}) }, { Function({}, {}) }), small = Function({ String, String, String, Function({ Optional(way.Thumbnail) }, {}) }, {}), most_bytes = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: Held = { over = Function({ selections.DataOffer, Told }, {}), leave = Function({}, {}), of = Function({ selections.DataOffer }, { selections.DataOffer }) }
 -- read: what has come completely, by type.
 --: Now = { given = selections.DataOffer, read = Map(String, String), stop = Optional(Function({}, {})), is_gone = Boolean }

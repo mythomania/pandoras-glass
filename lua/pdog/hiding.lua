@@ -14,9 +14,12 @@ local M = {}
 --:   stage = one_playing.Stage,
 --:   sound = Function({}, { String }),
 --: }
---: Hiding = {
---:   set = Function({ Boolean, Done }, {}),
---: }
+--: is_data_type(Options)
+local Hiding = {} --: is_interface(Hiding)
+function Hiding.set(are_windows_hidden, on_hiding_finished)
+	--: is(are_windows_hidden, Boolean); is(on_hiding_finished, Done)
+	--: returns()
+end
 
 function M.new(o)
 	--: is(o, Options)

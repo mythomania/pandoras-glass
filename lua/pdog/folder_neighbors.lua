@@ -27,6 +27,7 @@ local M = {}
 --:   follow = following.Follow,
 --:   read = Optional(Function({ String, listed.Listed }, { Optional(arranging.Read) })),
 --: }
+--: is_data_type(Options)
 --: PlaceOptions = {
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {}),
 --:   clock = Function({}, { arranging.Clock }),
@@ -35,6 +36,7 @@ local M = {}
 --:   at_of = Function({ String }, { String }),
 --:   seen = Function({ String, String }, { seens.Theme }),
 --: }
+--: is_data_type(PlaceOptions)
 --: extends(PlaceOptions, Options)
 --: Places = {
 --:   in_folder = Function({ String, Map(String, String), Map(String, String) }, { stepping.Stepping }),

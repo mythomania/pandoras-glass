@@ -34,6 +34,7 @@ local M = {}
 --:   changed = Function({}, {}),
 --:   written = Optional(arranging.PropertyFormatter),
 --: }
+--: is_data_type(Options)
 -- root: the key of the folder it measures. uses: by key from the window's folder. state: "running", "done", "stopped", or "failed" with why.
 --: Pass = {
 --:   root = String,

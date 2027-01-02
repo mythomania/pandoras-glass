@@ -16,6 +16,7 @@ M.CONVERTED = "pdog.converted"
 local EARLIER_CONVERTED = "everything.converted"
 
 --: Options = { list_extended_attributes = Function({ String }, { Optional(List(files_on_disk.ExtendedAttribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: is_data_type(Options)
 
 M.PROPERTY = "xdg.origin.url"
 -- Only these: a link that somebody else made could start a program with others.

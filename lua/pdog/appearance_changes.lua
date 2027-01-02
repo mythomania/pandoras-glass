@@ -27,6 +27,7 @@ local M = {}
 --: local Fields = declared.Fields
 --: local Layer = declared_settings.Layer
 --: Options = { appearance_layers = look_layers.AppearanceLayers, refresh_settings = Function({}, {}), fields = Function({}, { Fields }), write = Function({ List(Change) }, { Optional(String) }) }
+--: is_data_type(Options)
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 --: Part = { names = List(String), before = Optional(Json), after = Optional(Json) }
 --: AppearanceEditor = {
