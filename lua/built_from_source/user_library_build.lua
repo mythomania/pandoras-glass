@@ -2,7 +2,7 @@
 -- Linux of its own, as lua/built_from_source/native.lua wants it, so the same bytes come out on every computer.
 --
 --   at_home(programs, sources)(opts); sources: lua/built_from_source/pinned_downloads.lua. opts: { name, known, library, file, packages, thing, done }
---     name: of what runs this. known: the file below the repository's folder with what is needed, in a line like x86_64 = { sha256 = "...", size = ... }
+--     name: of what runs this. known: the file below the repository's folder with what is needed: LIBRARY = { x86_64 = { sha256 = "...", ... } }
 --     library: as lua/built_from_source/native.lua calls it. file: what that makes. packages: of Alpine, a list. thing, done: what is said while it's built and in the end
 return function(programs, sources)
 	local files, must, fail = programs.files, programs.run_or_fail, programs.fail
@@ -12,7 +12,7 @@ return function(programs, sources)
 		for _, name in ipairs({ "curl", "tar", "gzip", "bwrap" }) do
 			if not programs.find_program(name) then fail(name .. " isn't installed. (bwrap is in the package bubblewrap.)") end
 		end
-		local sum = (files.read_file(programs.root .. "/" .. opts.known) or ""):match('x86_64 = { sha256 = "(%x*)"')
+		local sum = (files.read_file(programs.root .. "/" .. opts.known) or ""):match(opts.library .. ' = {%s*x86_64 = { sha256 = "(%x*)"')
 		if not sum or #sum ~= 64 then fail(opts.known .. " doesn't say which one is needed") end
 
 		local folder = programs.find_environment_variable("XDG_DATA_HOME") or (programs.find_environment_variable("HOME") or fail("there is no HOME")) .. "/.local/share"

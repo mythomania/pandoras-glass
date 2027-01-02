@@ -172,7 +172,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   `dofile` (`index_start`, `disk_worker_start`, `save_worker_start`, `index_process_start`, `daemon_start`, `store_worker_start`, `grammar_unpacking_process_start`); `sandbox.lua`;
   `script_host.lua`. Then the tools and tests (`outside` in `conventions.lua`).
 - `lua/writing/language_server_start.lua` goes once the user has reinstalled the VS Code extension.
-- **The other C** becomes Lua: `tls.c`, `colors.c`, `write.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
+- **The other C** becomes Lua: `tls.c`, `colors.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
 - **Split the files that are one huge function,** once annotations are written by the tool.
 - **Generating code:** "in general we should codegen whenever possible?" Generators concatenate text today and most output isn't compared with them. A generator only knows a syntax
   interface ("doesnt DIP make tree vs streaming a non-choice": tree, direct text or comparison behind it). Variables only come from declarations, not names (leaving it to the checker is a
@@ -315,7 +315,7 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   - Files: also JPEG XL, APNG, MNG, HEIC, camera raw, ICO and cursors, Lottie, Aseprite, sprite sheets, tracing to SVG, PDF pages, subtitles, stickers, QR codes, repairing GIFs, removing metadata.
 - **Comparing pictures:** "various ways to compare before/after, slider, toggle, pixel deltas etc". Proposed: each way is a view of two or more pictures and doesn't know where they come from, so it also works for
   unsaved changes, two files and earlier versions. Today "Compare" doesn't take images.
-- **Every major image format in a fresh download:** WebP, AVIF, GIF writing needs a library each person builds.
+- **Every major image format in a fresh download:** WebP and AVIF writing need libraries that each person builds.
 - **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands",
   "intuitive for llms". Today `pdog/startup/single_instance.lua` matches options by hand. Generate commands, help and errors from the descriptions in `web/resource_server.lua`; say what
   happened and which command does the other likely thing (`--new-window`). Missing: what an action applies to is decided in window code, and actions have no results.

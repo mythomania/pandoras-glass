@@ -91,7 +91,7 @@ lua/collections/folder_collection.lua: lua/folders/folder.lua lua/folders/folder
 lua/collections/s3_collection.lua: lua/files/s3_objects.lua
 lua/collections/store_collection.lua: lua/object_store/query_results.lua
 lua/collections/tmsu.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
-lua/computer/platform_interface.lua: lua/clipboard/system_clipboard.lua lua/files/file_system.lua lua/files/libarchive.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/image/image_encoder.lua lua/model_3d/card_drawer.lua lua/model_3d/model_reader.lua lua/net/network.lua lua/search/index_process.lua lua/search/indexed_source.lua lua/tables/sqlite.lua lua/video/video_player.lua lua/web/server.lua
+lua/computer/platform_interface.lua: lua/clipboard/system_clipboard.lua lua/files/file_system.lua lua/files/libarchive.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/model_3d/card_drawer.lua lua/model_3d/model_reader.lua lua/net/network.lua lua/search/index_process.lua lua/search/indexed_source.lua lua/tables/sqlite.lua lua/video/video_player.lua lua/web/server.lua
 lua/data/completion.lua: lua/data/languages.lua
 lua/data/data_outline.lua: lua/ui/list.lua lua/ui/text_field.lua
 lua/data/ini.lua: lua/data/incremental_tree.lua lua/data/syntax_tree.lua
@@ -204,14 +204,13 @@ lua/icalendar_vcard/in_file.lua: lua/folders/folder.lua lua/icalendar_vcard/card
 lua/icalendar_vcard/in_folder.lua: lua/folders/folder.lua lua/icalendar_vcard/card.lua
 lua/image/batch_conversion.lua: lua/files/file_system.lua
 lua/image/conversion_process_start.lua: lua/image/conversion_worker.lua
-lua/image/conversion_worker.lua: lua/image/conversion_process.lua lua/image/image_encoder.lua lua/image/in_process_converter.lua
+lua/image/conversion_worker.lua: lua/image/conversion_process.lua lua/image/in_process_converter.lua
 lua/image/convertible_files.lua: lua/files/file_system.lua lua/image/metadata/containers.lua
 lua/image/cropped_reader.lua: lua/image/large_image.lua
 lua/image/flattened_reading.lua: lua/documents/archive.lua lua/files/file_system.lua lua/files/formats/zip.lua
-lua/image/image_cropper.lua: lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
-lua/image/image_encoder.lua: lua/files/file_system.lua
+lua/image/image_cropper.lua: lua/image/metadata/image_metadata.lua
 lua/image/image_reader.lua: lua/files/file_system.lua
-lua/image/in_process_converter.lua: lua/files/file_system.lua lua/image/convertible_files.lua lua/image/flattened_reading.lua lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
+lua/image/in_process_converter.lua: lua/files/file_system.lua lua/image/convertible_files.lua lua/image/flattened_reading.lua lua/image/metadata/image_metadata.lua
 lua/image/libraries.lua: lua/files/file_system.lua
 lua/image/metadata/cropping.lua: lua/image/metadata/image_metadata.lua
 lua/image/metadata/image_metadata.lua: lua/files/file_search.lua lua/image/flattened_reading.lua lua/image/metadata/containers.lua
@@ -239,7 +238,7 @@ lua/linux/daemon_start.lua: lua/linux/process_daemon.lua lua/linux/terminal_daem
 lua/linux/databases.lua: lua/linux/files.lua lua/tables/sqlite.lua lua/tables/sqlite_apart.lua
 lua/linux/desktops.lua: lua/files/file_system.lua lua/wayland/desktop_script_positions.lua lua/wayland/hyprland_ipc.lua lua/wayland/sway.lua lua/wayland/window_positions.lua
 lua/linux/detached_process.lua: lua/linux/files.lua
-lua/linux/ffmpeg_media.lua: lua/image/conversion_worker.lua lua/image/flattened_reading.lua lua/image/image_encoder.lua lua/svg/svg_image_renderer.lua
+lua/linux/ffmpeg_media.lua: lua/image/conversion_worker.lua lua/image/flattened_reading.lua lua/svg/svg_image_renderer.lua
 lua/linux/file_descriptors.lua: lua/files/file_system.lua
 lua/linux/file_system_info.lua: lua/files/file_system.lua lua/search/indexed_source.lua
 lua/linux/files.lua: lua/files/file_system.lua
