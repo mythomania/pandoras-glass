@@ -1,12 +1,11 @@
-// Starts the program in a browser: passes `window` and the parts that are written in JavaScript to lua/browser_client/program.lua.
-import start from "../browser_client/program.js";
+// Starts the page: passes `window` and the parts that are written in JavaScript to its composition root, lua/browser_client/startup/main.lua.
+import start from "../browser_client/startup/main.js";
 import { native } from "../native.js";
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import font_specimen from "./font_specimen.js";
 import { create_formatted_text_converter } from "./startup/formatted_text_nodes.js";
-import pdf_frame from "../browser_client/pdf_frame.js";
 /** @import { Parts } from "../browser_client/program.js" */
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), width: w, height: h });
@@ -30,9 +29,6 @@ const bridge = {
 	},
 };
 
-/** A MakeElementDocumentView of lua/browser_client/javascript_modules.lua. */
-const make_element_document_view = (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} });
-
 /**
  * The Parts of lua/browser_client/javascript_modules.lua. Images have a URL instead of pixels, and a text field has its text as a
  * string, so the types differ from those in Lua.
@@ -45,7 +41,7 @@ const parts = {
 	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open_session: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
 	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.set_help(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
-	put_there: make_element_document_view,
+	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ url: address, width: w, height: h }),
 	image_of(/** @type {string} */ address, /** @type {(image: { url: string, width: number, height: number } | undefined) => void} */ told) {
 		// The Content-Security-Policy of the page (lua/web/server.lua) allows blob: but not data: URLs for images.
@@ -68,6 +64,5 @@ const parts = {
 	let_go: (/** @type {{ url: string }} */ { url }) => URL.revokeObjectURL(url),
 	drawing_documents,
 	font_specimen,
-	new_pdf_frame: pdf_frame(/** @type {any} */ (window), make_element_document_view),
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));
