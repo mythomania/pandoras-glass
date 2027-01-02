@@ -41,6 +41,7 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 --:   settings = Function({}, { own_settings.Settings }),
 --:   again = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

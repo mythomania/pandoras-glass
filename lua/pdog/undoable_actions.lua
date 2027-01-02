@@ -62,14 +62,107 @@ local M = {}
 --:   folder_at = String,
 --:   name = String,
 --: }
---: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Operation) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Operation) }), pack = Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Operation) })) }
+local Files = {} --: is_interface(Files)
+function Files.trashed(item_address)
+	--: is(item_address, String)
+	--: returns(Optional(Noted))
+end
+function Files.inside_at(file_address)
+	--: is(file_address, String)
+	--: returns(Optional(String))
+end
+function Files.carry(thing_resource, target_folder_address, target_name, move_failure_reason, on_moved)
+	--: is(thing_resource, Thing); is(target_folder_address, String); is(target_name, String); is(move_failure_reason, String); is(on_moved, Copied)
+	--: returns(Optional(results.Operation))
+end
+function Files.key(thing_address)
+	--: is(thing_address, String)
+	--: returns(String)
+end
+function Files.is_in_trash(thing_address)
+	--: is(thing_address, String)
+	--: returns(Boolean)
+end
+function Files.put_in_trash(thing_resource, on_put_in_trash, restored_trash_info)
+	--: is(thing_resource, Thing); is(on_put_in_trash, Put); is(restored_trash_info, Optional(Noted))
+	--: returns()
+end
+function Files.put_back(thing_resource, target_folder_address, target_name, on_put_back)
+	--: is(thing_resource, Thing); is(target_folder_address, String); is(target_name, String); is(on_put_back, Told)
+	--: returns()
+end
+function Files.keep_in_trash(file_address, expected_content, on_kept_in_trash)
+	--: is(file_address, String); is(expected_content, String); is(on_kept_in_trash, Told)
+	--: returns()
+end
+function Files.copy(thing_resource, target_folder_address, target_name, on_copied)
+	--: is(thing_resource, Thing); is(target_folder_address, String); is(target_name, String); is(on_copied, Copied)
+	--: returns(Optional(results.Operation))
+end
+Files.pack = {} --: is_interface_field(Files.pack, Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Operation) })))
+
 --: Done = Function({ Optional(Change), String }, {})
 --: NewItem = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
+--: is_data_type(NewItem)
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: is_data_type(Options)
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: UndoableActions = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Operation }), pack = Function({ List(Thing), String, String, String, Done }, { results.Operation }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Operation }), copy = Function({ List(Thing), String, Done }, { results.Operation }), remove = Function({ List(Thing), Done }, {}), create_file = Function({ String, Content, String, Added, Optional(List(property.TextProperty)) }, {}), note_files_written = Function({ String, List(way.Brought), Done }, {}), add_all = Function({ List(NewItem), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
+local UndoableActions = {} --: is_interface(UndoableActions)
+function UndoableActions.link(thing_resources, target_folder_address, on_action_done)
+	--: is(thing_resources, List(Thing)); is(target_folder_address, String); is(on_action_done, Done)
+	--: returns()
+end
+function UndoableActions.unpack(archive_resource, on_action_done)
+	--: is(archive_resource, Thing); is(on_action_done, Done)
+	--: returns(results.Operation)
+end
+function UndoableActions.pack(thing_resources, target_folder_address, archive_name, archive_format, on_action_done)
+	--: is(thing_resources, List(Thing)); is(target_folder_address, String); is(archive_name, String); is(archive_format, String); is(on_action_done, Done)
+	--: returns(results.Operation)
+end
+function UndoableActions.actions_of(thing_resources, on_action_done, move_resources)
+	--: is(thing_resources, List(Thing)); is(on_action_done, Done); is(move_resources, Optional(Mover))
+	--: returns(List(invoking.Action))
+end
+function UndoableActions.move(thing_resources, target_folder_address, move_verb, on_action_done)
+	--: is(thing_resources, List(Thing)); is(target_folder_address, String); is(move_verb, String); is(on_action_done, Done)
+	--: returns(results.Operation)
+end
+function UndoableActions.copy(thing_resources, target_folder_address, on_action_done)
+	--: is(thing_resources, List(Thing)); is(target_folder_address, String); is(on_action_done, Done)
+	--: returns(results.Operation)
+end
+function UndoableActions.remove(thing_resources, on_action_done)
+	--: is(thing_resources, List(Thing)); is(on_action_done, Done)
+	--: returns()
+end
+function UndoableActions.create_file(file_name, file_content, folder_address, on_file_added, text_properties)
+	--: is(file_name, String); is(file_content, Content); is(folder_address, String); is(on_file_added, Added); is(text_properties, Optional(List(property.TextProperty)))
+	--: returns()
+end
+function UndoableActions.note_files_written(change_description, written_files, on_change_recorded)
+	--: is(change_description, String); is(written_files, List(way.Brought)); is(on_change_recorded, Done)
+	--: returns()
+end
+function UndoableActions.add_all(new_items, folder_address, on_items_added)
+	--: is(new_items, List(NewItem)); is(folder_address, String); is(on_items_added, Added)
+	--: returns()
+end
+function UndoableActions.put_in_trash(file_address, expected_content, on_put_in_trash)
+	--: is(file_address, String); is(expected_content, String); is(on_put_in_trash, Told)
+	--: returns()
+end
+function UndoableActions.put_back(items_to_put_back, on_action_done)
+	--: is(items_to_put_back, List(BackPlace)); is(on_action_done, Done)
+	--: returns()
+end
+function UndoableActions.again(saved_change_json)
+	--: is(saved_change_json, Json)
+	--: returns(Optional(Change))
+end
+
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. entity_tag: its version after the last move; nil: unknown.
 -- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.

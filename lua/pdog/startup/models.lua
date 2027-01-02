@@ -11,6 +11,7 @@ local own_settings = require("pdog.settings")
 
 --: Models = { opening = Optional(openings.Opening), files = Optional(model_files_of.ModelFiles), way = Optional(way.Viewer), limits = Function({}, { declared_settings.ModelLimits }) }
 --: Options = { sys = abilities.Computer, look = looks.Looks, settings = own_settings.Settings, path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

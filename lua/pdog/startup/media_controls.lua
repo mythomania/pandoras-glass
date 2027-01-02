@@ -16,6 +16,7 @@ local services = require("dbus.service")
 --:   now_ms = Function({}, { Number }),
 --:   now_unix_seconds = Function({}, { Number }),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

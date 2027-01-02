@@ -31,6 +31,7 @@ local STAYS_MS = 10000
 --:   written = writtens.EncodedImageCache,
 --:   tools = results.EventLoop,
 --: }
+--: is_data_type(Options)
 --: Open = {
 --:   of = sound_spectrograms.Spectrogram,
 --:   used_ms = Number,

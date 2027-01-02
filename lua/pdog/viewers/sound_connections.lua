@@ -87,12 +87,14 @@ local way = require("pdog.viewer")
 --:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 --: Of = {
 --:   id = String,
 --:   shows = String,
 --:   at = String,
 --:   thing_key = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Of)
 --: Rules = {
 --:   of = seens.Document,
 --:   sheet = looks.StyleSheet,

@@ -31,16 +31,30 @@ local timers = require("ui.timer")
 local kinds = require("files.file_categories")
 local way = require("pdog.viewer")
 
---: Playing = {
---:   view = way.View,
---:   changes = changes.ChangeLog,
---:   open = Function({ films.VideoOpenedCallback }, {}),
---:   track = Function({}, { Optional(Number) }),
---:   length = Function({}, { Number }),
---:   position = Function({}, { Number }),
---:   is_playing = Function({}, { Boolean }),
---:   go = Function({ Number }, {}),
---: }
+local Playing = {} --: is_interface(Playing)
+Playing.view = {} --: is_interface_field(Playing.view, way.View)
+Playing.changes = {} --: is_interface_field(Playing.changes, changes.ChangeLog)
+function Playing.open(on_video_opened)
+	--: is(on_video_opened, films.VideoOpenedCallback)
+	--: returns()
+end
+function Playing.track()
+	--: returns(Optional(Number))
+end
+function Playing.length()
+	--: returns(Number)
+end
+function Playing.position()
+	--: returns(Number)
+end
+function Playing.is_playing()
+	--: returns(Boolean)
+end
+function Playing.go(position_seconds)
+	--: is(position_seconds, Number)
+	--: returns()
+end
+
 --: Options = {
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
@@ -48,6 +62,7 @@ local way = require("pdog.viewer")
 --:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   view_of = Function({}, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 --: Spectrograms = {
 --:   other = also.AlternativeView,
 --:   plays = Function({ way.ViewerContext, Playing }, {}),

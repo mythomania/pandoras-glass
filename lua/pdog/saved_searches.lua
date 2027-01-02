@@ -51,6 +51,7 @@ local thing = require("pdog.resource")
 --:   roots = Function({}, { List(String) }),
 --:   begin = Function({ String, search_rows.Listing }, {}),
 --: }
+--: is_data_type(Options)
 --: SavedSearches = {
 --:   all = Function({}, { List(String) }),
 --:   at_of = Function({ String }, { String }),

@@ -23,6 +23,7 @@ local M = {}
 --:   is_in_trash = Function({ String }, { Boolean }),
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 
 M.NAME = "kept.json"
 

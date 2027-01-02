@@ -43,10 +43,37 @@ local M = {}
 --: local Item = boards.Item
 --: local Edit = boards.Edit
 --: extends(drawings.DrawingTool, way.Tool)
---: Pictures = { picture = Function({ String }, { Optional(pixel_images.PixelImage), String }), close = Function({}, {}) }
---: Opener = { read = Function({ way.ViewerContext, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
---:     change = Function({ way.ViewerContext, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.NamedColor), create_thumbnail = Optional(Function({ String, String, Number, Function({ Optional(way.Thumbnail) }, {}) }, {})), read_pasted_items = Optional(clipboards.ReadPastedItems) }
+local Pictures = {} --: is_interface(Pictures)
+function Pictures.picture(picture_file_name)
+	--: is(picture_file_name, String)
+	--: returns(Optional(pixel_images.PixelImage), String)
+end
+function Pictures.close()
+	--: returns()
+end
+
+local Opener = {} --: is_interface(Opener)
+function Opener.read(viewer_context, board_format, board_text, on_board_read)
+	--: is(viewer_context, way.ViewerContext); is(board_format, String); is(board_text, Optional(String)); is(on_board_read, Function({ Optional(boards.Board), Optional(String) }, {}))
+	--: returns(Function({}, {}))
+end
+function Opener.pictures(on_picture_loaded)
+	--: is(on_picture_loaded, Function({}, {}))
+	--: returns(Pictures)
+end
+function Opener.change(viewer_context, board_format, board_edits, on_board_changed)
+	--: is(viewer_context, way.ViewerContext); is(board_format, String); is(board_edits, List(Edit)); is(on_board_changed, Function({ Optional(String), List(Edit), Optional(String) }, {}))
+	--: returns()
+end
+function Opener.new_id()
+	--: returns(String)
+end
+Opener.palette = {} --: is_interface_field(Opener.palette, List(color_choosers.NamedColor))
+Opener.create_thumbnail = {} --: is_interface_field(Opener.create_thumbnail, Optional(Function({ String, String, Number, Function({ Optional(way.Thumbnail) }, {}) }, {})))
+Opener.read_pasted_items = {} --: is_interface_field(Opener.read_pasted_items, Optional(clipboards.ReadPastedItems))
+
 --: Options = { text = way.Viewer, opener = Opener, find_default_view = Function({ String }, { Optional(String) }), find_parent_folder_address = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
 --: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.PlaneArea }
 

@@ -63,6 +63,7 @@ local written_of = require("image.encoded_image_cache")
 --:   notebook_folders = Function({}, { List(note_files.Folder) }),
 --:   index_of = Function({ String }, { Optional(file_search.Place) }),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

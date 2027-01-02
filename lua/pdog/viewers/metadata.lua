@@ -19,6 +19,7 @@ local way = require("pdog.viewer")
 
 --: local Entry = entries.MetadataEntry
 --: Options = { reading = readings.MetadataReader, read_font = Optional(font_metadata.ReadFontMetadata), data = way.Viewer, set = Optional(Function({ thing.Resource }, { settable.EditableProperties })) }
+--: is_data_type(Options)
 
 -- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))

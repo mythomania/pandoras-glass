@@ -66,6 +66,7 @@ local trashes = require("files.trash")
 --:   notify = Function({ String, Function({}, {}) }, {}),
 --:   notifies_drives = Function({}, { Boolean }),
 --: }
+--: is_data_type(Options)
 
 local PROGRAMS = "programs"
 local SERVICES = "services"
