@@ -1,5 +1,5 @@
 -- The program in a browser: the windows of things (pdog.resource_window), shown by browser_client.presentation. What things are, and what can be seen of them, comes from the computer; everything else is done here.
--- page/pdog/start.js starts it, and hands it what is still written in JavaScript.
+-- lua/browser_client/startup/main.lua starts it.
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.resource_server has it. So each has a link of its own, and the browser goes back and forth between them.
 -- A folder that is opened from a folder is shown in the same window (pdog.navigation). Each such step is one of the browser's history, so its Back and Forward do what the window's do
@@ -632,7 +632,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
+	local program = { find_window_control_rows = nil --[[ pages can't change the settings that a row is arranged in, so they have the most used actions ]], trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).

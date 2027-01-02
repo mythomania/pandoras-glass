@@ -629,7 +629,7 @@ The conventions about names, functions and interfaces don't hold for files that 
 - An interface is declared as code ("Interfaces"). `--: is_data_type(MenuItem)` says that a type is data, such as options, or what a constructor gets.
 - Functions count that are in the fields of the type, also in lists and in records without a name. Those in a type with a name of its own count for that type.
 
-**Only the composition root loads implementations,** which is `lua/pdog/startup/`, and for a test the test itself (`lua/pdog_tests/`). An implementation is a file that creates an object of an interface that another file declares:
+**Only the composition root loads implementations,** which is `lua/pdog/startup/`, in the web page `lua/browser_client/startup/`, and for a test the test itself (`lua/pdog_tests/`). An implementation is a file that creates an object of an interface that another file declares:
 
     lua/a.lua:1:15: error: 'lua/system_clock.lua' implements Clock, so only the composition root can load it: take the object as an argument
 

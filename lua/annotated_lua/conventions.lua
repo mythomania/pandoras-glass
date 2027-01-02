@@ -17,7 +17,7 @@ local function place_of(one)
 end
 M.place_of = place_of
 function M.escape(name)
-	return (name:gsub("[^%w_.]", function(byte) return ("%%%02X"):format(byte:byte()) end))
+	return (name:gsub("[^%w_./]", function(byte) return ("%%%02X"):format(byte:byte()) end))
 end
 
 -- entries[place][name] = { from, to }, bytes of the text; the lines, each { text } or { place, names }; and what can't be read.

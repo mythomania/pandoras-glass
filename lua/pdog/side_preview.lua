@@ -1,6 +1,6 @@
 -- The preview beside what a folder's window shows: what is chosen there, shown by its own Way (pdog.embedded_viewer). Hidden, it does nothing.
 --
---   It's an pdog.presentation's preview_beside.
+--   side_preview(formatted_text_view_constructor, options) -> what preview_beside of pdog.presentation returns for the options
 --   One chosen thing fills it. Up to MOST of them are each shown like that, side by side or below each other, whichever keeps them nearer to square; of more, the view's tiles are shown
 --   instead (way.Several). Below either: how many they are, what the view says of them together, and the actions that the menu has for them, as buttons.
 local changes = require("object_store.change_tracking")
@@ -8,6 +8,7 @@ local elements = require("ui.elements")
 local json = require("web.json")
 local keeping = require("ui.persistent_state")
 local many = require("pdog.large_selection")
+local formatted_text_view = require("ui.formatted_text_view")
 local nested = require("pdog.embedded_viewer")
 local arranging = require("pdog.list_sorting")
 local things = require("ui.page_description")
@@ -83,8 +84,8 @@ local function split(is_tight, too_high)
 end
 local EMPTY = { discriminator = "group", layout_manager = FULL, children = {} } --: is(EMPTY, elements.Element)
 
-return function(o)
-	--: is(o, presentations.SidePreviewContext)
+return function(formatted_text_view_constructor, o)
+	--: is(formatted_text_view_constructor, formatted_text_view.CreateFormattedTextView); is(o, presentations.SidePreviewContext)
 	local options, side, noted = o.main_window_options, o.preview_panel, changes.create_change_log()
 	local all_timers = options.ui_state:get_timer_queue()
 	local dragged = nil --: is(dragged, Optional(Number))
@@ -114,7 +115,7 @@ return function(o)
 			if there then
 				before[one.address], all[#all + 1] = nil, there
 			else
-				local own = { at = one.address, one = nested.new({ person = o.person, is_quiet = true, window = o.window, close = o.close }), why = nil } --: is(own, Current)
+				local own = { at = one.address, one = nested.new({ formatted_text_view_constructor = formatted_text_view_constructor, person = o.person, is_quiet = true, window = o.window, close = o.close }), why = nil } --: is(own, Current)
 				new[#new + 1], all[#all + 1] = { thing = one, own = own }, own
 			end
 		end

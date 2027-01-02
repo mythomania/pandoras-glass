@@ -3,10 +3,10 @@
 local box_tree = require("pages.box_tree")
 local change_tracking = require("object_store.change_tracking")
 local syntax_highlighter = require("writing.syntax_highlighter")
+local document_page_converters = require("pages.document_page_converter")
 local documents = require("documents.document")
 local page_fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
-local from_document = require("pages.from_document")
 local hash = require("web.hash")
 local html = require("pages.html")
 local inline_formatting = require("pages.inline_formatting")
@@ -33,8 +33,14 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: local Element = dom_tree.Element
 --: local BoxFragment = box_fragments.BoxFragment
 --: PageSource = { discriminator = "page", html = results.Content(String) }
---: DocumentSource = { discriminator = "document", document = documents.Document }
---: Source = OneOf(PageSource, DocumentSource)
+--: DocumentSource = {
+--:   discriminator = "document", document = documents.Document, document_page_converter = document_page_converters.DocumentPageConverter,
+--:   document_page_options = document_page_converters.DocumentPageOptions, get_document_style = Function({}, { document_page_converters.DocumentStyle }),
+--: }
+-- Elements that the program has created. create_dom_page: returns a new tree for each call.
+--: DomPageSource = { discriminator = "tree", create_dom_page = Function({}, { dom_tree.Page }), dom_page_css = String }
+--: is_data_type(DocumentSource); is_data_type(DomPageSource); extends(DocumentSource, document_page_converters.DocumentPageConverterDependency)
+--: Source = OneOf(PageSource, DocumentSource, DomPageSource)
 --: LoadResource = Function({ unsupported_features.RequestedResource, results.ResultCallback(results.Content(String)) }, { results.Operation })
 --: LoadImage = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 -- request_highlighting: called when a code block is drawn for the first time. Calls its callback once or never.
@@ -52,11 +58,11 @@ end
 -- load_resource: loads what a page asks for. Without it, nothing is loaded. It's never asked for scripts, frames, audio or video.
 -- decode_image: decodes the bytes of an image. Without it, no image is drawn.
 -- load_image: loads the image at a URL instead of load_resource and decode_image. Those still load what is in the document itself.
--- get_syntax_tree, get_image_replacement: see pages.from_document.
+-- get_loaded_image: returns the image at a URL, or nil if there is none. It replaces the functions that load images.
 -- get_text_halo: returns the halo around all text.
 -- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
 -- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
---: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
+--: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), get_loaded_image = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), open_link = Function({ String }, {}) }
 --: is_data_type(Options)
 -- text_block_index: index in BoxTree.text_blocks.
 --: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
@@ -155,7 +161,8 @@ end
 local function get_image(self, element)
 	--: is(self, ViewedDocument); is(element, Element)
 	--: returns(Optional(pixel_images.PixelImage))
-	local url, decode_image = element.attributes.src or "", self.options.decode_image
+	local url, decode_image, get_loaded_image = element.attributes.src or "", self.options.decode_image, self.options.get_loaded_image
+	if get_loaded_image then return get_loaded_image(url) end
 	local known_image = self.loaded_images[url]
 	if known_image then return known_image.image end
 	-- The image of the previous version stays until the new one is loaded, so that the layout doesn't jump.
@@ -390,9 +397,10 @@ function ViewedDocument:set_source(source, is_new_version)
 	self.is_expanded_by_details = {}
 	local blocks_by_element = {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock))
 	if source.discriminator == "page" then self.page, self.document_style_sheet = html.parse_page(source.html), ""
+	elseif source.discriminator == "tree" then self.page, self.document_style_sheet = source.create_dom_page(), source.dom_page_css
 	else
-		self.page, blocks_by_element = from_document.create_page(source.document, { get_syntax_tree = self.options.get_syntax_tree, get_image_replacement = self.options.get_image_replacement })
-		self.document_style_sheet = from_document.create_style_sheet(self.options.get_document_style())
+		self.page, blocks_by_element = source.document_page_converter.convert_document_to_page(source.document, source.document_page_options)
+		self.document_style_sheet = source.document_page_converter.create_document_css(source.get_document_style())
 	end
 	self.blocks_by_element, self.text_colors_by_code = blocks_by_element, {}
 	for i, details in ipairs(list_details_elements(self)) do
@@ -582,7 +590,7 @@ function ViewedDocument:get_leaf_layout(key)
 				is_expanded = self.is_expanded_by_details[details]
 				if is_expanded == nil then is_expanded = details.attributes.open ~= nil end
 			end
-			activatable = { element = activatable_element, url = is_link and activatable_element.attributes.href or nil, accessible_name = inline_formatting.remove_control_characters(dom_tree.get_text_content(activatable_element)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rectangles = {}, is_expanded = is_expanded }
+			activatable = { element = activatable_element, url = is_link and activatable_element.attributes.href or nil, accessible_name = activatable_element.attributes["aria-label"] or inline_formatting.remove_control_characters(dom_tree.get_text_content(activatable_element)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rectangles = {}, is_expanded = is_expanded }
 			--: is(activatable, Activatable)
 		end
 		activatable.rectangles[#activatable.rectangles + 1] = rectangle
@@ -1108,7 +1116,11 @@ function ViewedDocument:activate(activatable)
 	end
 	url = url:match("^%s*(.-)%s*$") or ""
 	if url:sub(1, 1) == "#" then
-		return self:find_leaf_key_of_element_id((url:sub(2):gsub("%%(%x%x)", function(hex_digits) return string.char(tonumber(hex_digits, 16) or 0) end)))
+		-- The HTML standard looks for the fragment as it's written, and then for the decoded one ("find a potential indicated element").
+		local leaf_key = self:find_leaf_key_of_element_id(url:sub(2)) or self:find_leaf_key_of_element_id((url:sub(2):gsub("%%(%x%x)", function(hex_digits) return string.char(tonumber(hex_digits, 16) or 0) end)))
+		-- The elements can be part of a larger page, which contains the target.
+		if not leaf_key and self.source and self.source.discriminator == "tree" then self.options.open_link(url) end
+		return leaf_key
 	end
 	-- Browsers ignore tabs and line breaks in a scheme, so a URL that contains one isn't what it seems to be.
 	local scheme = url:gsub("%c", ""):match("^([%a][%w+.-]*):")
@@ -1168,7 +1180,7 @@ function ViewedDocument:create_page()
 	local page, source = { root = dom_tree.create_element("html", {}, -1), quirks_mode = "no" }, self.source
 	--: is(page, dom_tree.Page)
 	if source then
-		if source.discriminator == "page" then page = html.parse_page(source.html) else page = from_document.create_page(source.document, { get_syntax_tree = self.options.get_syntax_tree, get_image_replacement = self.options.get_image_replacement }) end
+		if source.discriminator == "page" then page = html.parse_page(source.html) elseif source.discriminator == "tree" then page = source.create_dom_page() else page = source.document_page_converter.convert_document_to_page(source.document, source.document_page_options) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))

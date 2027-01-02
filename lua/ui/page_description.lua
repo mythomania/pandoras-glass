@@ -2,6 +2,7 @@
 -- with it, but not its position or appearance. style_rule names a rule of the style sheet for that. Every element kind has an equivalent in
 -- HTML.
 local controls = require("ui.control")
+local documents = require("documents.document")
 local elements = require("ui.elements")
 local text_fields = require("ui.text_field")
 local list_boxes = require("ui.list")
@@ -16,7 +17,12 @@ local M = {}
 -- A group with the key "" doesn't count: its children are identified as siblings of the elements around it. It can't have a menu.
 -- style_rule: takes precedence over the rule of the kind. state_names: names defined by the program, for conditions in style rules.
 -- picture_name: the program provides the picture for this name to ui.window_renderer and ui.page.
---: HeadingElement = { discriminator = "heading", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), text = String }
+--: StyledPageElement = { key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)) }
+-- page_heading_level: from 1, the default, to 6.
+--: HeadingElement = {
+--:   discriminator = "heading", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), text = String,
+--:   page_heading_level = Optional(Number),
+--: }
 -- live_region_politeness: screen readers announce changes, for "status" when convenient, and for "alert" immediately, which is for errors.
 -- For "status", the element must already exist with the text "" before there is a message.
 -- progress: from 0 to 1. The text is then a progress bar with accessible_name as its name and `text` as its value. font_family: as in
@@ -156,7 +162,32 @@ local M = {}
 --:   discriminator = "document", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), document_name = String,
 --:   accessible_name = String,
 --: }
---: PageElement = OneOf(HeadingElement, TextElement, PictureElement, LinkElement, ButtonElement, FieldElement, CheckboxElement, SingleChoiceElement, SliderElement, MeterElement, DisclosureElement, GroupElement, TableElement, PlaneElement, DocumentElement)
+-- A text with paragraphs, headings, lists and so on, in the style of the page and as high as its content.
+-- style_rule applies to the element as a whole. Its parts have the rules of the kinds heading, text (for paragraphs), link and picture, and
+-- of ui.formatted_text_styles.PART_KINDS.
+-- The destination of an image is a name, as in PictureElement. A link leads to an address that LinkElement supports, or to "#" and the name
+-- of a heading in the same text. Content that isn't supported, such as formulas, is shown as its source.
+--: FormattedTextElement = {
+--:   discriminator = "formatted_text", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)),
+--:   content_blocks = List(documents.DocumentBlock),
+--: }
+--: extends(HeadingElement, StyledPageElement)
+--: extends(TextElement, StyledPageElement)
+--: extends(PictureElement, StyledPageElement)
+--: extends(LinkElement, StyledPageElement)
+--: extends(ButtonElement, StyledPageElement)
+--: extends(FieldElement, StyledPageElement)
+--: extends(CheckboxElement, StyledPageElement)
+--: extends(SingleChoiceElement, StyledPageElement)
+--: extends(SliderElement, StyledPageElement)
+--: extends(MeterElement, StyledPageElement)
+--: extends(DisclosureElement, StyledPageElement)
+--: extends(GroupElement, StyledPageElement)
+--: extends(TableElement, StyledPageElement)
+--: extends(PlaneElement, StyledPageElement)
+--: extends(DocumentElement, StyledPageElement)
+--: extends(FormattedTextElement, StyledPageElement)
+--: PageElement = OneOf(HeadingElement, TextElement, PictureElement, LinkElement, ButtonElement, FieldElement, CheckboxElement, SingleChoiceElement, SliderElement, MeterElement, DisclosureElement, GroupElement, TableElement, PlaneElement, DocumentElement, FormattedTextElement)
 
 -- A modal dialog. close(): called for Escape.
 --: DialogElement = {
@@ -164,6 +195,7 @@ local M = {}
 --:   is_open = Boolean, close = Function({}, {}), children = List(PageElement),
 --: }
 --: is_data_type(DialogElement)
+--: extends(DialogElement, StyledPageElement)
 
 -- header_elements: always visible. main_element: scrolls if it's higher than the page. A multiline field, a plane or a document fills the
 -- page.

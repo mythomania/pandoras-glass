@@ -40,6 +40,7 @@
 local bindings = require("ui.input_bindings")
 local pixel_images = require("draw.pixel_image")
 local rows = require("ui.buttons")
+--: local window_control_rows = require("pdog.window_control_rows")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -89,7 +90,11 @@ end
 -- A folder of the path at the name. show_linked_folder(open_destination): goes there (pdog.navigation's show_in_parent_folder). drag_linked_folder(control_id): drags it; control_id: of the pressed control
 --: ParentFolderLink = { linked_folder_name = String, show_linked_folder = Function({ Optional(String) }, {}), drag_linked_folder = Function({ String }, {}) }
 --: is_data_type(ParentFolderLink)
---: Control = { list_parent_folder_links = Optional(Function({}, { List(ParentFolderLink) })), sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.ButtonDescription) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), on_editing_finished = Optional(Function({ Optional(String) }, {})) }
+-- describe_action_buttons(): called for each drawing. Returns a function that describes the button of an action, or returns nil if there is no such action.
+-- has_window_button_outside_control_rows(action_id): whether the window has a button for the action that isn't in these rows.
+--: ControlRowsOfWindow = { window_control_rows = window_control_rows.WindowControlRows, describe_action_buttons = Function({}, { Function({ String }, { Optional(rows.ButtonDescription) }) }), show_control_row_error = Function({ String }, {}), has_window_button_outside_control_rows = Function({ String }, { Boolean }) }
+--: is_data_type(ControlRowsOfWindow)
+--: Control = { control_rows_of_window = Optional(ControlRowsOfWindow), list_parent_folder_links = Optional(Function({}, { List(ParentFolderLink) })), sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.ButtonDescription) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), on_editing_finished = Optional(Function({ Optional(String) }, {})) }
 --: is_data_type(Control)
 -- at: where it was asked for; nil: where the pointer is
 --: Tool = { id = String, run = Function({ Optional(Point) }, {}) }

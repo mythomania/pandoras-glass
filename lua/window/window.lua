@@ -73,6 +73,8 @@ local text_input = require("window.text_input")
 --: TouchCancelEvent = { discriminator = "touch_cancel", id = Number, popup = Optional(Popup) }
 -- Everything has to be drawn again.
 --: WindowResizeEvent = { discriminator = "resize", device_width = Number, device_height = Number, popup = Optional(Popup) }
+-- The window asked the desktop to move its top left corner by this much (logical pixels), with move_and_resize(). Popups move with it.
+--: WindowOriginMovedEvent = { discriminator = "window_origin_moved", window_origin_offset_x_px = Number, window_origin_offset_y_px = Number }
 -- A "resize" event follows.
 --: ScaleChangeEvent = { discriminator = "scale", scale = Number, popup = Optional(Popup) }
 -- can_draw_frame() may return true again.
@@ -131,7 +133,7 @@ local text_input = require("window.text_input")
 --: WindowEvent = OneOf(
 --:   WindowResizeEvent, ScaleChangeEvent, FrameEvent, WindowCloseEvent, DecorationChangeEvent, FocusChangeEvent, PopupClosedEvent,
 --:   DataDragEvent, PointerMoveEvent, PointerLeaveEvent, WindowMoveResponseEvent, PointerButtonEvent, PointerScrollEvent, TouchDownEvent,
---:   TouchUpEvent, TouchMoveEvent, TouchCancelEvent, KeyPressEvent, ModifierOrDeadKeyPressEvent, KeyReleaseEvent,
+--:   TouchUpEvent, TouchMoveEvent, TouchCancelEvent, KeyPressEvent, ModifierOrDeadKeyPressEvent, KeyReleaseEvent, WindowOriginMovedEvent,
 --:   text_input.InputMethodEvent
 --: )
 

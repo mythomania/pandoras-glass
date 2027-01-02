@@ -13,6 +13,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local presentations = require("pdog.presentation")
 local selections = require("window.data_exchange")
+local formatted_text_view = require("ui.formatted_text_view")
 local shown = require("ui.window_renderer")
 local texts = require("unicode.text_operations")
 local way = require("pdog.viewer")
@@ -21,8 +22,8 @@ local bindings = require("ui.input_bindings")
 local M = {}
 
 --: local Control = presentations.Control
---: Options = { person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
---: is_data_type(Options)
+--: Options = { formatted_text_view_constructor = formatted_text_view.CreateFormattedTextView, person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
+--: is_data_type(Options); extends(Options, formatted_text_view.FormattedTextViewDependency)
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
 --: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(controls.Box) }), controls = Function({}, { List(Control) }) }
 
@@ -61,7 +62,7 @@ function M.new(o)
 		--: returns(Optional(presentations.Window), Optional(String))
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
-		local new = elements.create_part(key, shown.new({ user_preferences = options.person or o.person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents }))
+		local new = elements.create_part(key, shown.new({ user_preferences = options.person or o.person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents, create_formatted_text_view = o.formatted_text_view_constructor }))
 		local own = options.ui_state:create_nested_ui_context(o.is_quiet)
 		new.nested_ui_context = own
 		given, guest, element = options, own, new

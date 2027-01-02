@@ -121,7 +121,9 @@ return {
 		{
 			id = "only the composition root loads implementations", each = "loaded_implementation", except = "data/conventions/loaded_implementations.txt",
 			-- A test puts its own objects together.
-			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/pdog_tests/") end,
+			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/browser_client/startup/") and not load.file:find("^lua/pdog_tests/") end,
+			-- The same places as a condition of change.lua, which hands constructors down from there.
+			composition_root_condition = "path():find('^lua/pdog/startup/') ~= nil or path():find('^lua/browser_client/startup/') ~= nil or path():find('^lua/pdog_tests/') ~= nil",
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.

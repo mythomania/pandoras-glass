@@ -44,7 +44,7 @@ return { steps = { { find = "$x", where = [[role($x) == "local" and text($x) == 
 return { moved_files_and_folders = { ["lua/text/source_edits.lua"] = "lua/source_texts/edits.lua", ["lua/old_folder/"] = "lua/new_folder/" } }
 ```
 
-`require` calls, paths and module names are rewritten in all text files, as [file_moves.lua](../lua/annotated_lua/file_moves.lua) says. What it can't decide, such as a module name in a comment that could be a field of a local, is listed, and the rest is saved. The exceptions in `data/conventions` go on under the new paths.
+`require` calls, paths and module names are rewritten in all text files, as [file_moves.lua](../lua/annotated_lua/file_moves.lua) says. What it can't decide, such as a module name in a comment that could be a field of a local, is listed, and the rest is saved. The exceptions in `data/conventions` go on under the new paths. A move from or into `bin/lua` is refused: it has files of others, which stay as they came.
 
 ## Moving declarations
 
@@ -60,11 +60,42 @@ return { moved_declarations = {
 - References in all files are rewritten, and the `require`s that they need are added. One that only annotations use is a `--:` line. A `require` that nothing uses any more goes.
 - A local that is referred to from outside of what moves with it becomes a field of the destination's table.
 - Moved code takes along the `require`s that it uses and other names for globals, such as `local max = math.max`. If it uses another local of its module, nothing is moved: name that one too, or first change the code so that it is handed what it needs.
-- Both modules have to end in `return` and the name of their table, or for the source a table written there. A declaration inside a function, such as in a module that is a constructor, can't be moved.
+- Both modules have to end in `return` and the name of their table, or for the source a table written there. A declaration inside a function moves as below.
 - A file that loads the module with another function than `require`, and reads a moved name from it, stops the move.
 - Where a module is used other than by reading one of its fields, such as handed on as a value, it is listed: it may reach what moved.
 - Modules that would require each other are a new error, also if only their annotations need each other.
+- Types take along the annotation aliases that they use, such as `--: local Json = json.Json`, and the `is_data_type` and `extends` annotations about them. An interface stays a local of its new module, which exports it. A type with functions whose objects the source creates needs `--: is_data_type` or to be an interface: add that before the move.
 - The exceptions in `data/conventions` go along. A new module has no comment at its top: write one.
+
+### Out of a function
+
+With `source_function`, declarations of a function's own locals move out of it, which splits a file that is one large function:
+
+```lua
+return { moved_declarations = { {
+	source_module = "app.window", source_function = "M.open", declaration_names = { "say", "show_copied" },
+	destination_module = "app.window_messages", interface_module = "app.window_message_display", interface_name = "WindowMessageDisplay",
+	member_names_by_declaration = { say = "show_window_message", show_copied = "show_copied_address" },
+} } }
+```
+
+Two modules are created. `interface_module` declares the interface, with a member for each moved declaration that the code that stays uses, and the type of its constructor. `destination_module` implements it: `create_window_message_display(...)` gets what the moved code used from around it as arguments, and returns an object with the interface. The source calls it where the declarations were, and reads the members from the object:
+
+```lua
+local window_message_display = create_window_message_display(kept)
+window_message_display.show_window_message("Saved")
+```
+
+The source doesn't load the implementation. The constructor is handed down to it from the composition root (`lua/pdog/startup/`), as in "Handing something down": every function on the way gets it from those that call it, and where that chain can't go on, nothing is saved.
+
+- `source_function` is a function at the top level of its module. A declaration is a `local` of the function itself, with `function name`, `name = function` and `function name.field` for one that is declared without a value or is a table. Other assignments stay where they are.
+- `member_names_by_declaration` names the members, as many local names are too vague to be read outside their function. A declaration without a name, and two with the same one, are listed.
+- A function that becomes a member needs annotations for all its parameters and results. Its contract is the comment above it, which moves to the interface.
+- Two modules that share a variable which changes are still one piece. So a variable that is assigned after the constructor is called moves together with everything that uses it, or nothing moves, and what else would have to move is listed.
+- The new modules require the helper modules that their code uses. A module that the source loads though it implements an interface (`data/conventions/loaded_implementations.txt`) is passed on instead: as the interface that its table is declared as, or, if there is none, each function that the moved code uses of it.
+- The types of the parameters and members are those that annotations state, or what the checker infers. A type that only the source module declares has to move to a module of its own first, as the new modules can't require the source.
+- The program has to do the same as before, so nothing is moved if the constructor would have to be called after the first use of what moved, or if a declaration that runs code would run before or after other code than it did. It also isn't moved where a type can't be written, or where the moved code uses `...` or `self` of the function. All of this is listed.
+- One change has one move out of a function, and no other moved declarations.
 
 A change has either `steps`, moved files or moved declarations, as all of it refers to the code as it is before. `--in` only limits `steps`.
 

@@ -1,14 +1,15 @@
 -- Things shown by their own Ways in parts of a window's view, such as the files on a board (pdog.embedded_viewer). The view places them (way.Around's nest); here they are opened and get the window's input.
 --
---   It's an pdog.presentation's nest_in.
+--   embedded_viewers(formatted_text_view_constructor, options) -> what nest_in of pdog.presentation returns for the options
 --   Only the one with the focus counts for pdog.embedded_viewer's route: what it says, its toolbar and its buttons for editing and saving take the place of the window's own while the focus is in it, and of no other.
+local formatted_text_view = require("ui.formatted_text_view")
 local nested = require("pdog.embedded_viewer")
 local presentations = require("pdog.presentation")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 
-return function(o)
-	--: is(o, presentations.NestIn)
+return function(formatted_text_view_constructor, o)
+	--: is(formatted_text_view_constructor, formatted_text_view.CreateFormattedTextView); is(o, presentations.NestIn)
 	local all, state = {}, o.options.ui_state:get_interaction_state() --: is(all, List(nested.Nested))
 	-- Read while something is described, that is described again when the focus enters or leaves it.
 	local function holds(one)
@@ -59,7 +60,7 @@ return function(o)
 	end
 	local function nest(one, told)
 		--: is(one, thing.Resource); is(told, Function({ Boolean, String }, {}))
-		local new = nested.new({ person = o.person, is_quiet = true, window = window, close = o.close })
+		local new = nested.new({ formatted_text_view_constructor = formatted_text_view_constructor, person = o.person, is_quiet = true, window = window, close = o.close })
 		local focus = nil --: is(focus, Optional(Function({}, {})))
 		all[#all + 1] = new
 		o.open(one, new.presentation, function(is_open, why, enter)

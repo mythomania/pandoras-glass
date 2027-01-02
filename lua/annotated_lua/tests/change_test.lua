@@ -26,6 +26,7 @@ require("annotated_lua.form.rewrite")
 require("annotated_lua.form.same")
 require("annotated_lua.form.saving")
 require("annotated_lua.form.move_declarations")
+require("annotated_lua.form.move_declarations_out_of_function")
 require("annotated_lua.file_moves")
 require("annotated_lua.source_file")
 require("annotated_lua.syntax")
@@ -598,6 +599,128 @@ do
 		outside.print("FAIL a move that was stopped while it was saved is finished")
 	end
 end
+do
+	local with_foreign = { ["bin/lua/jit/other.lua"] = "return 1\n" }
+	for path, source in pairs(modules) do with_foreign[path] = source end
+	expect("a file of others isn't moved", with_foreign, 'return { moved_files_and_folders = { ["bin/lua/jit/other.lua"] = "lua/other.lua" } }', {}, { "has files of others" }, { removed = {} })
+	expect("nothing moves among the files of others", with_foreign, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "bin/lua/shared.lua" } }', {}, { "has files of others" }, { removed = {} })
+end
 expect("a move that can't be saved leaves all files", modules, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }', {}, { "no space" }, { fails_at = "lua/shapes.lua", removed = {} })
+do
+	local sources = {
+		["lua/sizes.lua"] = "--: Size = { width = Number }\nlocal M = {}\nreturn M\n",
+		["lua/shapes.lua"] = "--: local sizes = require(\"sizes\")\nlocal M = {}\n--: local Size = sizes.Size\n--: Shape = { size = Size, name = Function({}, { String }) }\n--: is_data_type(Shape)\nlocal Naming = {} --: is_interface(Naming)\nfunction Naming.name_of(shape)\n\t--: is(shape, Shape)\n\t--: returns(String)\nend\nfunction M.width(shape)\n\t--: is(shape, Shape)\n\t--: returns(Number)\n\treturn shape.size.width\nend\nM.Naming, M.unit = Naming, \"m\"\nreturn M\n",
+	}
+	local after, printed, good = run(sources, 'return { moved_declarations = { { source_module = "shapes", declaration_names = { "Shape", "Naming" }, destination_module = "shape_types" } } }')
+	local moved, kept = after["lua/shape_types.lua"] or "", after["lua/shapes.lua"] or ""
+	tests = tests + 1
+	if not good or not moved:find("--: local Size = sizes.Size", 1, true) or not moved:find("is_data_type(Shape)", 1, true) or not moved:find("M.Naming = Naming\n", 1, true)
+		or not kept:find("\nM.unit = \"m\"\n", 1, true) then
+		failures = failures + 1
+		outside.print("FAIL types move with their aliases, and an interface stays a local that its module exports\n" .. printed .. moved .. kept)
+	end
+end
+-- Moving declarations out of a function
+local STARTUP_PATH = "lua/pdog/startup/start_app.lua"
+local startup = "local app = require(\"app\")\n\nlocal M = {}\nfunction M.main()\n\t--: returns(Number)\n\treturn app.open(\"ab\", 3)\nend\nreturn M\n"
+-- Runs `M.main` of the composition root, with what the other files of `sources` return as modules.
+local function run_app(sources)
+	local loaded = {}
+	local function load_module(name)
+		local path = name == "start" and STARTUP_PATH or "lua/" .. name:gsub("%.", "/") .. ".lua"
+		loaded[path] = loaded[path] or assert(outside.load_text(assert(sources[path], path), path, { require = load_module, ipairs = ipairs }))()
+		return loaded[path]
+	end
+	return load_module("start").main()
+end
+local function moves(names, members)
+	return 'return { moved_declarations = { { source_module = "app", source_function = "M.open", declaration_names = { ' .. names .. ' }, destination_module = "counting", interface_module = "counter_interface", interface_name = "Counter", member_names_by_declaration = { ' .. members .. ' } } } }'
+end
+local function app(body) return "local M = {}\n\nfunction M.open(name, count)\n\t--: is(name, String); is(count, Number)\n\t--: returns(Number)\n" .. body .. "end\n\nreturn M\n" end
+local function app_sources(body) return { ["lua/app.lua"] = app(body), [STARTUP_PATH] = startup } end
+-- The move is saved without errors, and the program then gives what it gave before.
+local function behaves(test_name, sources, names, members, expected_texts)
+	tests = tests + 1
+	local after, printed, good = run(sources, moves(names, members))
+	local why = not good and printed or not after["lua/counting.lua"] and "nothing moved\n" .. printed
+	local function all_after()
+		local all = {}
+		for path, source in pairs(sources) do all[path] = after[path] or source end
+		for path, source in pairs(after) do all[path] = source end
+		return all
+	end
+	if not why then
+		local had_run, before_value = pcall(run_app, sources)
+		local now_run, after_value = pcall(run_app, all_after())
+		if not had_run or not now_run or before_value ~= after_value then why = tostring(before_value) .. " before, " .. tostring(after_value) .. " after" end
+	end
+	for path, texts in pairs(not why and expected_texts or {}) do
+		for _, text in ipairs(texts) do
+			if not (all_after()[path] or ""):find(text, 1, true) then why = (why or "") .. "\nnot in " .. path .. ": " .. text end
+		end
+	end
+	if why then
+		failures = failures + 1
+		local texts = {}
+		for path, source in pairs(after) do texts[#texts + 1] = "-- " .. path .. "\n" .. source end
+		outside.print("FAIL " .. test_name .. ": " .. why .. "\n" .. printed .. "\n" .. table.concat(texts))
+	end
+end
+behaves("a variable that moves with everything that uses it", app_sources("\tlocal total = 0 --: is(total, Number)\n\t-- Counts up\n\tlocal function add(more)\n\t\t--: is(more, Number)\n\t\t--: returns()\n\t\ttotal = total + more + #name + count\n\tend\n\tlocal function get_sum()\n\t\t--: returns(Number)\n\t\tlocal result = total --: is(result, Number)\n\t\treturn result\n\tend\n\tadd(1)\n\tadd(2)\n\treturn get_sum()\n"),
+	'"total", "add", "get_sum"', 'add = "add_to_sum", get_sum = "compute_sum"', {
+		["lua/counting.lua"] = { "function counting.create_counter(name, count)", "--: returns(counter_interface.Counter)", "return { add_to_sum = add, compute_sum = get_sum }" },
+		["lua/counter_interface.lua"] = { "local Counter = {} --: is_interface(Counter)", "-- Counts up\nfunction Counter.add_to_sum(more)\n\t--: is(more, Number)\n\t--: returns()\nend\n", "--: CounterConstructorDependency = { create_counter = Function({ String, Number }, { Counter }) }" },
+		["lua/app.lua"] = { "function M.open(create_counter, name, count)", "--: local counter_interface = require(\"counter_interface\")", "--: is(create_counter, Function({ String, Number }, { counter_interface.Counter }))", "local counter = create_counter(name, count)", "counter.add_to_sum(1)", "return counter.compute_sum()" },
+		[STARTUP_PATH] = { "local counting = require(\"counting\")", "app.open(counting.create_counter, \"ab\", 3)" },
+	})
+behaves("a value that stays the same is a member", app_sources("\tlocal size = #name + count --: is(size, Number)\n\treturn size\n"), '"size"', 'size = "combined_size"', {
+	["lua/counter_interface.lua"] = { "Counter.combined_size = {} --: is_interface_field(Counter.combined_size, Number)" },
+	["lua/app.lua"] = { "return counter.combined_size" },
+})
+behaves("a function that is declared before it is written", app_sources("\tlocal sum\n\tfunction sum(n)\n\t\t--: is(n, Number)\n\t\t--: returns(Number)\n\t\tif n == 0 then return count end\n\t\treturn n + sum(n - 1)\n\tend\n\treturn sum(4)\n"), '"sum"', 'sum = "sum_down_from"')
+do
+	-- Through the functions that call the source, up to the composition root
+	local sources = app_sources("\tlocal function twice()\n\t\t--: returns(Number)\n\t\treturn count * 2\n\tend\n\treturn twice()\n")
+	sources["lua/middle.lua"] = "local app = require(\"app\")\nlocal M = {}\nfunction M.start()\n\t--: returns(Number)\n\treturn app.open(\"ab\", 3)\nend\nreturn M\n"
+	sources[STARTUP_PATH] = "local middle = require(\"middle\")\n\nlocal M = {}\nfunction M.main()\n\t--: returns(Number)\n\treturn middle.start()\nend\nreturn M\n"
+	behaves("the constructor is handed down through the callers", sources, '"twice"', 'twice = "double_count"', {
+		["lua/middle.lua"] = { "function M.start(create_counter)", "app.open(create_counter, \"ab\", 3)" },
+		[STARTUP_PATH] = { "middle.start(counting.create_counter)" },
+	})
+end
+local function refused(test_name, body, names, members, says)
+	leaves(test_name, app_sources(body), moves(names, members), "open", says)
+end
+local shared = "\tlocal total = 0 --: is(total, Number)\n\tlocal function add()\n\t\t--: returns()\n\t\ttotal = total + count\n\tend\n\tlocal function reset()\n\t\t--: returns()\n\t\ttotal = 0\n\tend\n\tadd()\n\treset()\n\tadd()\n\treturn total\n"
+refused("a changing variable that the code that stays reads", shared, '"add"', 'add = "add_count"', { "these would have to move too: total, reset. these lines use what would move and aren't declarations, so they can't move: 18" })
+refused("a changing variable that doesn't move", shared, '"add", "reset"', 'add = "add_count", reset = "reset_total"', { "these would have to move too: total. these lines" })
+refused("a parameter that changes", "\tlocal function add()\n\t\t--: returns()\n\t\tcount = count + 1\n\tend\n\tadd()\n\treturn count\n", '"add"', 'add = "add_one"', { "it is a parameter of the function" })
+refused("a member without a name", "\tlocal size = count --: is(size, Number)\n\treturn size\n", '"size"', '', { "give its member a name" })
+refused("two members with one name", "\tlocal width = count --: is(width, Number)\n\tlocal height = count --: is(height, Number)\n\treturn width + height\n", '"width", "height"', 'width = "size", height = "size"', { "would both be the member 'size'" })
+refused("a function without types for its parameters", "\tlocal function twice(n)\n\t\t--: returns(Number)\n\t\treturn count * 2\n\tend\n\treturn twice(1)\n", '"twice"', 'twice = "double"', { "needs types for all its parameters and results" })
+refused("a variable that is declared after what moves is used", "\tlocal function first()\n\t\t--: returns(Number)\n\t\treturn 1\n\tend\n\tlocal early = first()\n\tlocal base = early + count\n\tlocal function second()\n\t\t--: returns(Number)\n\t\treturn base\n\tend\n\treturn second() + early\n", '"first", "second"', 'first = "compute_first", second = "compute_second"', { "'first' is used here, before 'base' is declared" })
+refused("a declaration that would run before other code", "\tlocal total = 0 --: is(total, Number)\n\ttotal = total + count\n\tlocal half = total / 2\n\ttotal = total * 3\n\tlocal other = total / 2\n\treturn half + other\n", '"half", "other"', 'half = "first_half", other = "second_half"', { "this runs code where it is declared" })
+refused("a variable without a type that can be written", "\tlocal box = { size = count }\n\tlocal function size()\n\t\t--: returns(Number)\n\t\treturn box.size\n\tend\n\treturn size()\n", '"size"', 'size = "box_size"', { "no type can be written for 'box'" })
+refused("a type that only the source module declares", "\t--: Box = { size = Number }\n\tlocal box = { size = count } --: is(box, Box)\n\tlocal function size()\n\t\t--: returns(Number)\n\t\treturn box.size\n\tend\n\treturn size()\n", '"size"', 'size = "box_size"', { "the type 'Box' is declared in lua/app.lua" })
+refused("a statement about something that stays as well", "\tlocal a, b = count, count\n\treturn a + b\n", '"a"', 'a = "first_count"', { "about several things" })
+refused("a name that would mean the moved function in code that stays", "\tlocal function first()\n\t\t--: returns(Number)\n\t\treturn count\n\tend\n\tlocal got = first() + tonumber(name)\n\tlocal function tonumber(text)\n\t\t--: is(text, String)\n\t\t--: returns(Number)\n\t\treturn #text\n\tend\n\treturn got + tonumber(name)\n", '"first", "tonumber"', 'first = "compute_first", tonumber = "text_length"', { "'tonumber' means something else here" })
+refused("a name that isn't declared in the function", "\treturn count\n", '"nothing"', '', { "there is no local 'nothing'" })
+do
+	-- A module that implements an interface can only be loaded where it is already, so what is used of it is passed on.
+	local function with_clock(clock_module)
+		local sources = app_sources("\tlocal function now()\n\t\t--: returns(Number)\n\t\treturn clock.now() + count\n\tend\n\treturn now()\n")
+		sources["lua/app.lua"] = sources["lua/app.lua"]:gsub("local M = {}", "local clock = require(\"system_clock\")\nlocal M = {}")
+		sources["lua/clocks.lua"] = "local M = {}\n--: Clock = is_interface({ now = Function({}, { Number }) })\nreturn M\n"
+		sources["lua/system_clock.lua"] = clock_module
+		sources["data/conventions/loaded_implementations.txt"] = "lua/app.lua: lua/system_clock.lua\n"
+		return sources
+	end
+	behaves("what is used of an implementation is passed on", with_clock("local M = {}\nfunction M.now()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n"), '"now"', 'now = "read_time"', {
+		["lua/app.lua"] = { "create_counter(count, clock.now)" }, ["lua/counting.lua"] = { "return clock_now() + count" },
+	})
+	behaves("an implementation is passed on as its interface", with_clock("local clocks = require(\"clocks\")\nlocal M = {} --: is(M, clocks.Clock)\nfunction M.now()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n"), '"now"', 'now = "read_time"', {
+		["lua/app.lua"] = { "create_counter(clock, count)" }, ["lua/counting.lua"] = { "--: is(clock, clocks.Clock)" },
+	})
+end
 outside.print(("change: %d tests, %d failures"):format(tests, failures))
 return failures == 0
