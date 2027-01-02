@@ -18,16 +18,37 @@ local M = {}
 --: Position = { latitude = Number, longitude = Number }
 --: Place = { name = String, address = String, position = Position, tags = List(String) }
 --: PlaceSearch = { words = String, near = Optional(Position) }
---: Places = { find = results.ReadOnly(Function({ PlaceSearch, results.ResultCallback(results.ListPage(Place)) }, { Running })), find_at = results.ReadOnly(Function({ Position, results.ResultCallback(Place) }, { Running })) }
+local Places = {} --: is_interface(Places)
+function Places.find(place_search, on_places_find_result)
+	--: is(place_search, PlaceSearch)
+	--: is(on_places_find_result, results.ResultCallback(results.ListPage(Place)))
+	--: returns(Running)
+end
+function Places.find_at(geographic_position, on_places_find_at_result)
+	--: is(geographic_position, Position)
+	--: is(on_places_find_at_result, results.ResultCallback(Place))
+	--: returns(Running)
+end
 --: Trip = { from = Position, to = Position }
 --: Step = { road = String, meters = Number, seconds = Number, from = Position }
 --: Way = { meters = Number, seconds = Number, line = List(Position), steps = List(Step) }
 --: By = OneOf("foot", "bicycle", "car")
---: Ways = { by = By, find_ways = results.ReadOnly(Function({ Trip, results.ResultCallback(List(Way)) }, { Running })) }
+local Ways = {} --: is_interface(Ways)
+Ways.by = {} --: is_interface_field(Ways.by, By)
+function Ways.find_ways(planned_trip, on_ways_find_ways_result)
+	--: is(planned_trip, Trip)
+	--: is(on_ways_find_ways_result, results.ResultCallback(List(Way)))
+	--: returns(Running)
+end
 --: Sky = OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown")
 --: Hour = { at_unix_seconds = Number, celsius = Number, rain_millimeters = Optional(Number), wind_meters_per_second = Optional(Number), sky = Sky }
 --: Forecast = { made_by = String, hours = List(Hour) }
---: Weather = { read_forecast = results.ReadOnly(Function({ Position, results.ResultCallback(Forecast) }, { Running })) }
+local Weather = {} --: is_interface(Weather)
+function Weather.read_forecast(geographic_position, on_weather_read_forecast_result)
+	--: is(geographic_position, Position)
+	--: is(on_weather_read_forecast_result, results.ResultCallback(Forecast))
+	--: returns(Running)
+end
 
 -- On a sphere, which is at most half a percent off.
 function M.meters(from, to)
@@ -38,5 +59,14 @@ function M.meters(from, to)
 	local a = math.sin((to.latitude - from.latitude) * rad / 2) ^ 2 + math.cos(from.latitude * rad) * math.cos(to.latitude * rad) * math.sin((to.longitude - from.longitude) * rad / 2) ^ 2
 	return 2 * 6371008.8 * math.asin(math.min(1, math.sqrt(a)))
 end
+
+M.Places, M.Ways, M.Weather = Places, Ways, Weather
+M.geographic_location_interface_function_effects = {
+	[Places.find] = { changes_nothing_observable = true },
+	[Places.find_at] = { changes_nothing_observable = true },
+	[Ways.find_ways] = { changes_nothing_observable = true },
+	[Weather.read_forecast] = { changes_nothing_observable = true },
+}
+--: is(M.geographic_location_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

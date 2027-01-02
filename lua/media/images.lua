@@ -19,7 +19,15 @@ local M = {}
 --: ImageBlendMode = OneOf("normal", "multiply", "screen", "add")
 -- duration_seconds: nil if the image doesn't change or if unknown.
 -- read_image(position_seconds, callback): the bounds of the image begin at 0, 0 and have the size of the source.
---: MediaImageSource = { width_px = Number, height_px = Number, duration_seconds = Optional(Number), read_image = results.ReadOnly(Function({ Number, results.ResultCallback(pixel_buffer.RgbaImage) }, { results.Operation })) }
+local MediaImageSource = {} --: is_interface(MediaImageSource)
+MediaImageSource.width_px = {} --: is_interface_field(MediaImageSource.width_px, Number)
+MediaImageSource.height_px = {} --: is_interface_field(MediaImageSource.height_px, Number)
+MediaImageSource.duration_seconds = {} --: is_interface_field(MediaImageSource.duration_seconds, Optional(Number))
+function MediaImageSource.read_image(media_image_number, on_media_image_source_read_image_result)
+	--: is(media_image_number, Number)
+	--: is(on_media_image_source_read_image_result, results.ResultCallback(pixel_buffer.RgbaImage))
+	--: returns(results.Operation)
+end
 -- content: a TrueType or OpenType file.
 --: FontContent = { content = results.Content(String) }
 -- offset: from 0 to 1, in ascending order.
@@ -327,5 +335,11 @@ function M.find_image_error(image)
 	end
 	return nil
 end
+
+M.MediaImageSource = MediaImageSource
+M.images_interface_function_effects = {
+	[MediaImageSource.read_image] = { changes_nothing_observable = true },
+}
+--: is(M.images_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

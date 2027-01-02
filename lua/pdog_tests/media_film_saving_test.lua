@@ -11,8 +11,6 @@ local function mixer(world) return require("media.lua_mixer")(world.tools, memor
 local SAVERS, SAVES, CUTTERS, CUTS = {}, {}, {}, {}
 function SAVERS.of_our_own(world) return wav.create_saver({ event_loop = world.tools, memory = memory, mixer = mixer(world) }) end
 function CUTTERS.of_our_own(world) return wav.create_cutter(world.tools) end
-local saving_observer = require("media.saving_observer")
-SAVERS, CUTTERS = neighbors.watched(SAVERS, saving_observer.VideoSaver), neighbors.watched(CUTTERS, saving_observer.VideoCutter)
 
 local function open(world, file)
 	return world.value(function(told) return world.library_opener(world.directory().path).video_opener.open_video(file, told) end).value.video

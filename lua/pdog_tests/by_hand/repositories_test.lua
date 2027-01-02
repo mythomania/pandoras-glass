@@ -32,16 +32,6 @@ function IMPLS.with_git(world)
 		return there.path
 	end }
 end
-local watched
-function watched(world, own)
-	local plain, other = own.again, own.other
-	own.again = function() return require("repositories.repository_observer").Repository(plain(), world.watcher) end
-	own.repository = own.again()
-	own.other = other and function() return watched(world, other()) end
-	return own
-end
-function IMPLS.with_git_watched(world) return watched(world, IMPLS.with_git(world)) end
-
 -- What somebody does with the files, with what each comes to be; false: it goes.
 local function change(own, files)
 	for path, content in pairs(files) do
@@ -504,10 +494,9 @@ function CHECKS.a_login(world, own, eq)
 	eq(world.value(function(told) return got.go_on({ user_name = "ann", password = "made up" }, told) end).discriminator, "done")
 	eq(branch(world, own, "origin/" .. home(world, own).name).name:match("^origin/") , "origin/")
 	eq(logins[1], "none")
-	-- Nothing of it stays, neither in the repository nor in what is noted of the watched one.
+	-- Nothing of it stays, in the repository or in the home folder.
 	local ok, found = support.run(10, "grep", "-rlE", "made up|YW5uOm1hZGUgdXA=", own.path, world.home)
 	eq(ok and found or "", "")
-	eq(world.texts_in_log():find("made up", 1, true), nil)
 	close()
 end
 

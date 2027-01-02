@@ -1,11 +1,13 @@
--- Generates the codecs of an interface (lua/web/codec.lua) from its annotations. The type checker checks the generated module like other
--- code.
+-- Generates the codecs (lua/web/codec.lua) of the types of a module, which analyze_declared_types.lua reads. The type checker checks the
+-- generated module like other code.
 --
 -- A type is written as an object with an address if it has functions or if a method of its interface finds it by key: a
 -- method whose parameter is marked results.Key and whose result is Optional. The path "…/LIST_METHOD/KEY" then leads to it. Every other type is plain data and is copied.
 --
 -- A page can't get a result from the computer immediately. So a function that returns its result instead of passing it to a callback can't
 -- be generated, except for a comparison, which works on addresses (see results.Key).
+local analyze_declared_types = require("web.codecs_from_annotations.analyze_declared_types")
+
 local M = {}
 
 -- Increase this when the JSON of the codecs changes, because pages cache responses.
@@ -17,11 +19,10 @@ local GENERIC_CODEC_FORMATS = { List = "codec.list(%s, endpoint)", Optional = "c
 
 -- Returns the source of the codec module. It has a function for each type of the interface, such as File(endpoint), which returns a
 -- JsonCodec. Raises an error if the interface contains something that can't be encoded.
--- wrapper_generator: lua/watching_from_annotations/generate_wrapper.lua, which analyzes the interface. The next three parameters are passed
---   to its analyze function.
--- hash(text): Returns 8 characters. The hash of the annotations of the interface and of those it uses becomes the types_hash of the codecs.
-function M.write(wrapper_generator, parse, module_name, read_module, hash)
-	local interface = wrapper_generator.analyze(parse, module_name, read_module)
+-- parse, module_name, read_module: as the parameters of analyze_declared_types.analyze_module_types.
+-- hash(text): Returns 8 characters. The hash of the types of the module and of those it uses becomes the types_hash of the codecs.
+function M.write(parse, module_name, read_module, hash)
+	local interface = analyze_declared_types.analyze_module_types(parse, module_name, read_module)
 	local types, module_alias, report_unsupported = interface.types, interface.declared.short, interface.fail
 	local module_lines, module_names_by_alias = {}, {}
 	local function add_line(line_format, ...) module_lines[#module_lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
@@ -248,19 +249,8 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 	table.sort(module_aliases)
 	for _, other_alias in ipairs(module_aliases) do add_line("local %s_codec = require(\"%s_codec\")", other_alias, module_names_by_alias[other_alias]) end
 	add_line("")
-	local annotations, visited_names = {}, {}
-	local function add_annotations(module_declarations)
-		if visited_names[module_declarations.name] then return end
-		visited_names[module_declarations.name] = true
-		for line in module_declarations.source:gmatch("[^\n]+") do if line:find("^%-%-: ") then annotations[#annotations + 1] = line end end
-		local used_modules = {}
-		for _, used_module in pairs(module_declarations.others) do used_modules[#used_modules + 1] = used_module end
-		table.sort(used_modules, function(left, right) return left.name < right.name end)
-		for _, used_module in ipairs(used_modules) do add_annotations(used_module) end
-	end
-	add_annotations(interface.declared)
 	add_line("-- Changes when the types change, so that cached responses of other types aren't decoded.")
-	add_line("local TYPES_HASH = %q", hash(FORMAT_VERSION .. table.concat(annotations, "\n")))
+	add_line("local TYPES_HASH = %q", hash(FORMAT_VERSION .. analyze_declared_types.serialize_analyzed_types(interface)))
 	add_line("local M = {}")
 	add_line("-- On the computer, the object of each registered object. In the page, the address of each object.")
 	for _, type_name in ipairs(interface.declared.order) do

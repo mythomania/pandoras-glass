@@ -15,7 +15,28 @@ local results = require("results")
 --: Named = { names = List(String) }
 --: Letters = { text = String, path = String, left = Number, top = Number, width = Number, height = Number }
 -- A device that may only read can do all of this.
---: FontViews = { describe = results.ImmutableResult(Function({ ToDescribe, results.ResultCallback(FontDescription) }, { Running })), names = results.ReadOnly(Function({ Codes, results.ResultCallback(Named) }, { Running })),
---:     letters = results.ImmutableResult(Function({ files.File, results.ResultCallback(Letters) }, { Running })) }
+local FontViews = {} --: is_interface(FontViews)
+function FontViews.describe(font_description_request, on_font_views_describe_result)
+	--: is(font_description_request, ToDescribe)
+	--: is(on_font_views_describe_result, results.ResultCallback(FontDescription))
+	--: returns(Running)
+end
+function FontViews.names(font_character_codes, on_font_views_names_result)
+	--: is(font_character_codes, Codes)
+	--: is(on_font_views_names_result, results.ResultCallback(Named))
+	--: returns(Running)
+end
+function FontViews.letters(font_file, on_font_views_letters_result)
+	--: is(font_file, files.File)
+	--: is(on_font_views_letters_result, results.ResultCallback(Letters))
+	--: returns(Running)
+end
 
-return { MOST = 512 }
+local font_views_interface_function_effects = {
+	[FontViews.describe] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[FontViews.names] = { changes_nothing_observable = true },
+	[FontViews.letters] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(font_views_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { MOST = 512, FontViews = FontViews, font_views_interface_function_effects = font_views_interface_function_effects }

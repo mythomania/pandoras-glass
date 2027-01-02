@@ -41,7 +41,18 @@ local M = {}
 -- max_error: the largest deviation from the definition, from 0 to 1, as images' measure_difference() returns it. Doesn't apply to noise and
 -- to the edges of glyphs.
 -- find_unsupported_reason(step): returns why the renderer can't carry out the step, or nil if it can.
---: StepRenderer = { name = String, max_error = Number, find_unsupported_reason = Function({ RenderingStep }, { Optional(String) }), render_step = results.ReadOnly(Function({ RenderingStep, results.ResultCallback(RgbaImage) }, { results.Operation })) }
+local StepRenderer = {} --: is_interface(StepRenderer)
+StepRenderer.name = {} --: is_interface_field(StepRenderer.name, String)
+StepRenderer.max_error = {} --: is_interface_field(StepRenderer.max_error, Number)
+function StepRenderer.find_unsupported_reason(image_rendering_step)
+	--: is(image_rendering_step, RenderingStep)
+	--: returns(Optional(String))
+end
+function StepRenderer.render_step(image_rendering_step, on_step_renderer_render_step_result)
+	--: is(image_rendering_step, RenderingStep)
+	--: is(on_step_renderer_render_step_result, results.ResultCallback(RgbaImage))
+	--: returns(results.Operation)
+end
 -- scale: rendered pixels per pixel of the composition.
 -- bounds: the part to render, in rendered pixels. nil: everything, which fails if the image is unbounded.
 --: local RenderingRequest = { image = ImageComposition, scale = Number, position_seconds = Number, bounds = Optional(ImageBounds) }
@@ -395,5 +406,11 @@ function M.create_combined_renderer(event_loop, renderers)
 		return results.deliver_later(event_loop, callback, results.failed(find_unsupported_reason(step) or "nobody can do it"))
 	end }
 end
+
+M.StepRenderer = StepRenderer
+M.rendering_interface_function_effects = {
+	[StepRenderer.render_step] = { changes_nothing_observable = true },
+}
+--: is(M.rendering_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

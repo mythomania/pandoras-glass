@@ -22,8 +22,48 @@ local M = {}
 -- set_volume(volume): a gain from 0 to 1.
 -- select_sound_track(track_number), select_subtitle_track(track_number): from 1, nil for none.
 -- close(): stops everything.
---: CompositionPlayer = { duration_seconds = Number, sound_tracks = List(TrackDescription), subtitle_tracks = List(TrackDescription), chapters = List(videos.VideoChapter), get_snapshot = Function({}, { PlaybackSnapshot }), play = Function({}, {}), pause = Function({}, {}), seek_to = Function({ Number }, {}), scrub_to = Function({ Number }, {}), step_frames = Optional(Function({ Number }, {})), set_speed = Function({ Number }, {}),
---:   set_volume = Function({ Number }, {}), select_sound_track = Function({ Optional(Number) }, {}), select_subtitle_track = Function({ Optional(Number) }, {}), close = Function({}, {}) }
+local CompositionPlayer = {} --: is_interface(CompositionPlayer)
+CompositionPlayer.duration_seconds = {} --: is_interface_field(CompositionPlayer.duration_seconds, Number)
+CompositionPlayer.sound_tracks = {} --: is_interface_field(CompositionPlayer.sound_tracks, List(TrackDescription))
+CompositionPlayer.subtitle_tracks = {} --: is_interface_field(CompositionPlayer.subtitle_tracks, List(TrackDescription))
+CompositionPlayer.chapters = {} --: is_interface_field(CompositionPlayer.chapters, List(videos.VideoChapter))
+function CompositionPlayer.get_snapshot()
+	--: returns(PlaybackSnapshot)
+end
+function CompositionPlayer.play()
+	--: returns()
+end
+function CompositionPlayer.pause()
+	--: returns()
+end
+function CompositionPlayer.seek_to(playback_position_seconds)
+	--: is(playback_position_seconds, Number)
+	--: returns()
+end
+function CompositionPlayer.scrub_to(playback_position_seconds)
+	--: is(playback_position_seconds, Number)
+	--: returns()
+end
+CompositionPlayer.step_frames = {} --: is_interface_field(CompositionPlayer.step_frames, Optional(Function({ Number }, {})))
+function CompositionPlayer.set_speed(playback_speed)
+	--: is(playback_speed, Number)
+	--: returns()
+end
+function CompositionPlayer.set_volume(playback_volume)
+	--: is(playback_volume, Number)
+	--: returns()
+end
+function CompositionPlayer.select_sound_track(sound_track_index)
+	--: is(sound_track_index, Optional(Number))
+	--: returns()
+end
+function CompositionPlayer.select_subtitle_track(subtitle_track_index)
+	--: is(subtitle_track_index, Optional(Number))
+	--: returns()
+end
+function CompositionPlayer.close()
+	--: returns()
+end
 
 M.MIN_SPEED, M.MAX_SPEED = 0.25, 4
 
@@ -38,5 +78,7 @@ function M.describe_tracks(film)
 	for i, subtitle_track in ipairs(film.subtitle_tracks) do subtitles[i] = { language = subtitle_track.language, title = subtitle_track.title } end
 	return tracks, subtitles
 end
+
+M.CompositionPlayer = CompositionPlayer
 
 return M

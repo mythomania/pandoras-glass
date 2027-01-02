@@ -35,10 +35,4 @@ function IMPLS.processes_that_ignore_it(world)
 	world.run(function() return own.said():find("ready") end)
 	return own
 end
-function IMPLS.processes_watched(world)
-	local own = busy(world, "")
-	own.programs = require("processes.running_program_observer").RunningPrograms(own.programs, world.watcher)
-	return own
-end
-
 return neighbors.each(support, IMPLS, CHECKS)

@@ -17,12 +17,61 @@ local results = require("results")
 --: local Nothing = results.NoValue
 --: KeptSecret = { password = results.Confidential(String) }
 --: Note = { name = String, content = results.Content(String) }
---: Secret = { name = String, find_notes = results.ReadOnly(Function({ results.ResultCallback(List(Note)) }, { Running })), read_secret = results.ReadOnly(Function({ results.ResultCallback(KeptSecret) }, { Running })), replace_secret = results.Idempotent(results.Destructive(Function({ KeptSecret, results.ResultCallback(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+local Secret = {} --: is_interface(Secret)
+Secret.name = {} --: is_interface_field(Secret.name, String)
+function Secret.find_notes(on_secret_find_notes_result)
+	--: is(on_secret_find_notes_result, results.ResultCallback(List(Note)))
+	--: returns(Running)
+end
+function Secret.read_secret(on_secret_read_secret_result)
+	--: is(on_secret_read_secret_result, results.ResultCallback(KeptSecret))
+	--: returns(Running)
+end
+function Secret.replace_secret(replacement_secret, on_secret_replace_secret_result)
+	--: is(replacement_secret, KeptSecret)
+	--: is(on_secret_replace_secret_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Secret.remove(on_secret_remove_result)
+	--: is(on_secret_remove_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: NewSecret = { name = String, notes = List(Note), password = results.Confidential(String) }
---: OpenSecrets = { list = results.ReadOnly(Function({ results.ResultCallback(List(Secret)) }, { Running })), add = Function({ NewSecret, results.ResultCallback(Secret) }, { Running }), lock = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+local OpenSecrets = {} --: is_interface(OpenSecrets)
+function OpenSecrets.list(on_open_secrets_list_result)
+	--: is(on_open_secrets_list_result, results.ResultCallback(List(Secret)))
+	--: returns(Running)
+end
+function OpenSecrets.add(new_secret, on_open_secrets_add_result)
+	--: is(new_secret, NewSecret)
+	--: is(on_open_secrets_add_result, results.ResultCallback(Secret))
+	--: returns(Running)
+end
+OpenSecrets.lock = {} --: is_interface_field(OpenSecrets.lock, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: AreOpen = { discriminator = "open", secrets = OpenSecrets }
---: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ KeptSecret, results.ResultCallback(Opening) }, { Running }) }
+local NeedsPassword = {} --: is_interface(NeedsPassword)
+NeedsPassword.discriminator = {} --: is_interface_field(NeedsPassword.discriminator, "needs password")
+NeedsPassword.is_first = {} --: is_interface_field(NeedsPassword.is_first, Boolean)
+function NeedsPassword.go_on(keyring_password, on_needs_password_go_on_result)
+	--: is(keyring_password, KeptSecret)
+	--: is(on_needs_password_go_on_result, results.ResultCallback(Opening))
+	--: returns(Running)
+end
 --: Opening = OneOf(AreOpen, NeedsPassword)
---: Secrets = { open = Function({ results.ResultCallback(Opening) }, { Running }) }
+local Secrets = {} --: is_interface(Secrets)
+function Secrets.open(on_secrets_open_result)
+	--: is(on_secrets_open_result, results.ResultCallback(Opening))
+	--: returns(Running)
+end
 
-return {}
+local secrets_interface_function_effects = {
+	[Secret.find_notes] = { changes_nothing_observable = true },
+	[Secret.read_secret] = { changes_nothing_observable = true },
+	[Secret.replace_secret] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Secret.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[OpenSecrets.list] = { changes_nothing_observable = true },
+	[OpenSecrets.lock] = { is_safe_to_repeat = true },
+}
+--: is(secrets_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Secret = Secret, OpenSecrets = OpenSecrets, NeedsPassword = NeedsPassword, Secrets = Secrets, secrets_interface_function_effects = secrets_interface_function_effects }

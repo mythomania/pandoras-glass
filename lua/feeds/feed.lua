@@ -22,9 +22,48 @@ local M = {}
 --: local Running = results.Operation
 --: About = { title = String, text = results.Content(String), page_address = String }
 --: MediumType = OneOf("sound", "film", "other")
---: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.FileEntry) }, { Running }) }
---: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.ResultCallback(List(Medium)) }, { Running })) }
---: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.EventListener(Entry) }, { Running })) }
+local Medium = {} --: is_interface(Medium)
+Medium.discriminator = {} --: is_interface_field(Medium.discriminator, MediumType)
+Medium.label = {} --: is_interface_field(Medium.label, String)
+Medium.content_type = {} --: is_interface_field(Medium.content_type, String)
+Medium.size_bytes = {} --: is_interface_field(Medium.size_bytes, Optional(Number))
+Medium.seconds = {} --: is_interface_field(Medium.seconds, Optional(Number))
+Medium.height_pixels = {} --: is_interface_field(Medium.height_pixels, Optional(Number))
+function Medium.save(medium_destination, on_medium_save_result)
+	--: is(medium_destination, folders.EntryDestination)
+	--: is(on_medium_save_result, results.ResultCallback(folders.FileEntry))
+	--: returns(Running)
+end
+local Entry = {} --: is_interface(Entry)
+Entry.key = {} --: is_interface_field(Entry.key, results.Key(String))
+Entry.title = {} --: is_interface_field(Entry.title, String)
+Entry.text = {} --: is_interface_field(Entry.text, results.Content(String))
+Entry.page_address = {} --: is_interface_field(Entry.page_address, String)
+Entry.authors = {} --: is_interface_field(Entry.authors, List(String))
+Entry.tags = {} --: is_interface_field(Entry.tags, List(String))
+Entry.published_at_unix_seconds = {} --: is_interface_field(Entry.published_at_unix_seconds, Optional(Number))
+function Entry.list_media(on_entry_list_media_result)
+	--: is(on_entry_list_media_result, results.ResultCallback(List(Medium)))
+	--: returns(Running)
+end
+local Feed = {} --: is_interface(Feed)
+function Feed.read_about(on_feed_read_about_result)
+	--: is(on_feed_read_about_result, results.ResultCallback(About))
+	--: returns(Running)
+end
+function Feed.list_entries(on_feed_list_entries_result)
+	--: is(on_feed_list_entries_result, results.ResultCallback(results.ListPage(Entry)))
+	--: returns(Running)
+end
+function Feed.find_one(feed_entry_key, on_feed_find_one_result)
+	--: is(feed_entry_key, results.Key(String))
+	--: is(on_feed_find_one_result, results.ResultCallback(Optional(Entry)))
+	--: returns(Running)
+end
+function Feed.follow_new_entries(feed_follow_new_entries_event_listener)
+	--: is(feed_follow_new_entries_event_listener, results.EventListener(Entry))
+	--: returns(Running)
+end
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
@@ -107,5 +146,15 @@ function M.following(tools, list, every_ms, follower)
 	tools.schedule(look, tools.now_ms())
 	return steps.operation
 end
+
+M.Medium, M.Entry, M.Feed = Medium, Entry, Feed
+M.feed_interface_function_effects = {
+	[Entry.list_media] = { changes_nothing_observable = true },
+	[Feed.read_about] = { changes_nothing_observable = true },
+	[Feed.list_entries] = { changes_nothing_observable = true },
+	[Feed.find_one] = { changes_nothing_observable = true },
+	[Feed.follow_new_entries] = { changes_nothing_observable = true },
+}
+--: is(M.feed_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

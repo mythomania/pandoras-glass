@@ -33,15 +33,48 @@ local M
 --: PostalAddress = { street = String, city = String, region = String, postal_code = String, country = String, label = String }
 --: Birthday = { year = Optional(Number), month = Number, day = Number }
 --: Picture = { content_type = String, content = results.Content(String) }
---: Person = { key = results.Key(String), name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), read_picture = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Running }))), change = Optional(results.Idempotent(Function({ PersonChanges, results.ResultCallback(Person) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+local Person = {} --: is_interface(Person)
+Person.key = {} --: is_interface_field(Person.key, results.Key(String))
+Person.name = {} --: is_interface_field(Person.name, String)
+Person.nicknames = {} --: is_interface_field(Person.nicknames, List(String))
+Person.organization = {} --: is_interface_field(Person.organization, String)
+Person.position = {} --: is_interface_field(Person.position, String)
+Person.mail_addresses = {} --: is_interface_field(Person.mail_addresses, List(MailAddress))
+Person.phone_numbers = {} --: is_interface_field(Person.phone_numbers, List(PhoneNumber))
+Person.postal_addresses = {} --: is_interface_field(Person.postal_addresses, List(PostalAddress))
+Person.links = {} --: is_interface_field(Person.links, List(String))
+Person.birthday = {} --: is_interface_field(Person.birthday, Optional(Birthday))
+Person.notes = {} --: is_interface_field(Person.notes, results.Content(String))
+Person.labels = {} --: is_interface_field(Person.labels, List(String))
+Person.read_picture = {} --: is_interface_field(Person.read_picture, Optional(Function({ results.ResultCallback(Picture) }, { Running })))
+Person.change = {} --: is_interface_field(Person.change, Optional(Function({ PersonChanges, results.ResultCallback(Person) }, { Running })))
+Person.remove = {} --: is_interface_field(Person.remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(MailAddress)), phone_numbers = Optional(List(PhoneNumber)), postal_addresses = Optional(List(PostalAddress)), links = Optional(List(String)), birthday = Optional(Birthday), is_without_birthday = Optional(Boolean), notes = Optional(results.Content(String)), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), picture = Optional(Picture) }
 --: PersonAdded = { discriminator = "added", person = Person }
 --: PersonChanged = { discriminator = "changed", person = Person }
 --: PersonRemoved = { discriminator = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
---: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.ResultCallback(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })) }
+local AddressBook = {} --: is_interface(AddressBook)
+AddressBook.name = {} --: is_interface_field(AddressBook.name, String)
+function AddressBook.list_people(on_address_book_list_people_result)
+	--: is(on_address_book_list_people_result, results.ResultCallback(results.ListPage(Person)))
+	--: returns(Running)
+end
+function AddressBook.find_one(address_book_person_key, on_address_book_find_one_result)
+	--: is(address_book_person_key, results.Key(String))
+	--: is(on_address_book_find_one_result, results.ResultCallback(Optional(Person)))
+	--: returns(Running)
+end
+AddressBook.add_person = {} --: is_interface_field(AddressBook.add_person, Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })))
+AddressBook.subscribe_to_changes = {} --: is_interface_field(AddressBook.subscribe_to_changes, Optional(Function({ results.EventListener(PersonHappening) }, { Running })))
+AddressBook.remove_with_all_people = {} --: is_interface_field(AddressBook.remove_with_all_people, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local AddressBookAccount = {} --: is_interface(AddressBookAccount)
+function AddressBookAccount.list_address_books(on_address_book_account_list_address_books_result)
+	--: is(on_address_book_account_list_address_books_result, results.ResultCallback(List(AddressBook)))
+	--: returns(Running)
+end
+AddressBookAccount.add_address_book = {} --: is_interface_field(AddressBookAccount.add_address_book, Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })))
 
 -- Who only has a name.
 function M.new(name)
@@ -95,5 +128,18 @@ function M.source(tools, book)
 	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = book.list_people, get_key = function(person) return person.key end, find_item_by_key = book.find_one, properties_from_item = M.properties_of,
 		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
+
+M.Person, M.AddressBook, M.AddressBookAccount = Person, AddressBook, AddressBookAccount
+M.people_interface_function_effects = {
+	[Person.read_picture] = { changes_nothing_observable = true },
+	[Person.change] = { is_safe_to_repeat = true },
+	[Person.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[AddressBook.list_people] = { changes_nothing_observable = true },
+	[AddressBook.find_one] = { changes_nothing_observable = true },
+	[AddressBook.subscribe_to_changes] = { changes_nothing_observable = true },
+	[AddressBook.remove_with_all_people] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[AddressBookAccount.list_address_books] = { changes_nothing_observable = true },
+}
+--: is(M.people_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

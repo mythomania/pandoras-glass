@@ -55,11 +55,6 @@ local function monitors(world)
 end
 
 local IMPLS, CHECKS = { monitors = monitors }, {}
-function IMPLS.monitors_watched(world)
-	local own = monitors(world)
-	own.lights = require("screens.brightness_control_observer").BrightnessControls(own.lights, world.watcher)
-	return own
-end
 for name, check in pairs(require("pdog_tests.screen_light_checks")) do CHECKS[name] = check end
 
 function CHECKS.listing_speaks_to_none(world, own, eq)

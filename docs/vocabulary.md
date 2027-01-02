@@ -571,7 +571,6 @@ In all parts:
 | `process_pending_work`, `schedule_processing` | do what is due and return when there is more; request that from the event loop |
 | `pending_<noun>` | waits to be sent or answered |
 | `create_step_function` | makes a function that runs a body up to its next pause at each call |
-| `Unobserved(T)`, `<value>_wrapper` | not reported to observers; a `ValueWrapper` of `call_observer` |
 | `data_losses` | a list of `DataLoss` |
 
 ## Modules and files

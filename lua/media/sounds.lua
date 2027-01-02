@@ -19,7 +19,15 @@ local M = {}
 --: SampleRange = { first_sample = Number, sample_count = Number }
 -- duration_seconds: nil if unknown.
 -- read_samples(sample_range, callback): the samples are silent beyond the end of the sound.
---: SoundSource = { channels = Number, samples_per_second = Number, duration_seconds = Optional(Number), read_samples = results.ReadOnly(Function({ SampleRange, results.ResultCallback(SoundSamples) }, { results.Operation })) }
+local SoundSource = {} --: is_interface(SoundSource)
+SoundSource.channels = {} --: is_interface_field(SoundSource.channels, Number)
+SoundSource.samples_per_second = {} --: is_interface_field(SoundSource.samples_per_second, Number)
+SoundSource.duration_seconds = {} --: is_interface_field(SoundSource.duration_seconds, Optional(Number))
+function SoundSource.read_samples(sound_sample_range, on_sound_source_read_samples_result)
+	--: is(sound_sample_range, SampleRange)
+	--: is(on_sound_source_read_samples_result, results.ResultCallback(SoundSamples))
+	--: returns(results.Operation)
+end
 --: SourcedSound = { discriminator = "source", source = SoundSource }
 --: Silence = { discriminator = "silence" }
 -- A sine wave that starts at 0.
@@ -188,5 +196,11 @@ function M.find_sound_error(sound)
 	end
 	return nil
 end
+
+M.SoundSource = SoundSource
+M.sounds_interface_function_effects = {
+	[SoundSource.read_samples] = { changes_nothing_observable = true },
+}
+--: is(M.sounds_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

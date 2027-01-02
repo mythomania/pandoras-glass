@@ -226,7 +226,6 @@ function CHECKS.searching_and_free_times(world, own)
 	eq(table.concat(all, " "), "1-3 5-8")
 end
 
-neighbors.add_watched(IMPLS, "in_a_folder", require("calendars.calendar_observer").Calendar, "calendar")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Whoever looks for something has to know what couldn't be looked at.
@@ -344,7 +343,6 @@ local function inviting_by_mail(watch)
 	world.close()
 end
 function tests.inviting_by_mail() inviting_by_mail(function(invitations) return invitations end) end
-function tests.inviting_by_mail_while_watched() inviting_by_mail(function(invitations, world) return require("calendars.invitations_observer").Invitations(invitations, world.watcher) end) end
 
 -- What python-dateutil 2.9 makes of random rules: START|RULE|FROM|BEFORE|all times
 function tests.repeats_as_others_understand_them()

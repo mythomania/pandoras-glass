@@ -16,9 +16,22 @@ local results = require("results")
 --: }
 -- Both functions use the first audio track of the file.
 -- read_image(file, callback): returns a JPEG of the whole track.
---: SpectrogramImages = {
---:   read_info = results.ImmutableResult(Function({ files.File, results.ResultCallback(SpectrogramInfo) }, { results.Operation })),
---:   read_image = results.ImmutableResult(Function({ files.File, results.ResultCallback(results.Content(String)) }, { results.Operation })),
---: }
+local SpectrogramImages = {} --: is_interface(SpectrogramImages)
+function SpectrogramImages.read_info(spectrogram_audio_file, on_spectrogram_images_read_info_result)
+	--: is(spectrogram_audio_file, files.File)
+	--: is(on_spectrogram_images_read_info_result, results.ResultCallback(SpectrogramInfo))
+	--: returns(results.Operation)
+end
+function SpectrogramImages.read_image(spectrogram_audio_file, on_spectrogram_images_read_image_result)
+	--: is(spectrogram_audio_file, files.File)
+	--: is(on_spectrogram_images_read_image_result, results.ResultCallback(results.Content(String)))
+	--: returns(results.Operation)
+end
 
-return {}
+local spectrogram_images_interface_function_effects = {
+	[SpectrogramImages.read_info] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[SpectrogramImages.read_image] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(spectrogram_images_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { SpectrogramImages = SpectrogramImages, spectrogram_images_interface_function_effects = spectrogram_images_interface_function_effects }

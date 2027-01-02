@@ -169,4 +169,4 @@ if is_told then return neighbors.each(support, { here = IMPLS.of_our_own }, { un
 	end)
 end }) end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.recording_observer").Recorder), CHECKS)
+return neighbors.each(support, IMPLS, CHECKS)

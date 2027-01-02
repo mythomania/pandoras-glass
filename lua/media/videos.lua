@@ -14,7 +14,13 @@ local M = {}
 --: SubtitleLineList = { discriminator = "lines", lines = List(SubtitleLine) }
 --: SubtitleTimeRange = { start_seconds = Number, end_seconds = Number }
 -- read_lines(time_range, callback): returns the lines that are visible at any time in the range, in their order.
---: SubtitleSource = { discriminator = "source", read_lines = results.ReadOnly(Function({ SubtitleTimeRange, results.ResultCallback(List(SubtitleLine)) }, { results.Operation })) }
+local SubtitleSource = {} --: is_interface(SubtitleSource)
+SubtitleSource.discriminator = {} --: is_interface_field(SubtitleSource.discriminator, "source")
+function SubtitleSource.read_lines(subtitle_time_range, on_subtitle_source_read_lines_result)
+	--: is(subtitle_time_range, SubtitleTimeRange)
+	--: is(on_subtitle_source_read_lines_result, results.ResultCallback(List(SubtitleLine)))
+	--: returns(results.Operation)
+end
 -- Starts at start_seconds of the input.
 --: RetimedSubtitles = { discriminator = "retimed", input = SubtitleComposition, start_seconds = Number }
 --: SubtitleSequencePart = { input = SubtitleComposition, duration_seconds = Number }
@@ -224,5 +230,11 @@ function M.find_video_error(video)
 	end
 	return nil
 end
+
+M.SubtitleSource = SubtitleSource
+M.videos_interface_function_effects = {
+	[SubtitleSource.read_lines] = { changes_nothing_observable = true },
+}
+--: is(M.videos_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

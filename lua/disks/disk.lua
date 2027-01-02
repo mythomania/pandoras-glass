@@ -14,7 +14,14 @@ local M = {}
 --: MountedVolume = { discriminator = "mounted", folder = folders.Folder, mounted_at_path = Optional(String) }
 -- is_first_attempt: false if a passphrase was given and is wrong.
 -- unlock_and_mount(credentials, callback): Tries the passphrase in credentials.password.
---: NeedsPassphrase = { discriminator = "needs passphrase", is_first_attempt = Boolean, unlock_and_mount = Function({ results.Credentials, results.ResultCallback(MountOutcome) }, { Operation }) }
+local NeedsPassphrase = {} --: is_interface(NeedsPassphrase)
+NeedsPassphrase.discriminator = {} --: is_interface_field(NeedsPassphrase.discriminator, "needs passphrase")
+NeedsPassphrase.is_first_attempt = {} --: is_interface_field(NeedsPassphrase.is_first_attempt, Boolean)
+function NeedsPassphrase.unlock_and_mount(unlock_credentials, on_needs_passphrase_unlock_and_mount_result)
+	--: is(unlock_credentials, results.Credentials)
+	--: is(on_needs_passphrase_unlock_and_mount_result, results.ResultCallback(MountOutcome))
+	--: returns(Operation)
+end
 --: MountOutcome = OneOf(MountedVolume, NeedsPassphrase)
 -- The state of a volume when its disk was listed. A volume is a partition that can contain files, or a whole disk without a partition
 -- table.
@@ -26,19 +33,18 @@ local M = {}
 -- mount(callback): nil if the volume is mounted or can't be mounted.
 -- unmount_and_lock(callback): Succeeds when everything is written and the volume can be removed. Returns "not now" if it's in use, with the
 --   programs that use it if they are known. nil if the volume is neither mounted nor unlocked, or if it can't be unmounted.
---: Volume = {
---:   id = String,
---:   label = Optional(String),
---:   volume_format = Optional(String),
---:   is_encrypted = Boolean,
---:   is_locked = Boolean,
---:   size_bytes = Number,
---:   mount_point = Optional(String),
---:   folder = Optional(folders.Folder),
---:   read_space = Optional(results.ReadOnly(Function({ results.ResultCallback(VolumeSpace) }, { Operation }))),
---:   mount = Optional(results.Idempotent(Function({ results.ResultCallback(MountOutcome) }, { Operation }))),
---:   unmount_and_lock = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))),
---: }
+local Volume = {} --: is_interface(Volume)
+Volume.id = {} --: is_interface_field(Volume.id, String)
+Volume.label = {} --: is_interface_field(Volume.label, Optional(String))
+Volume.volume_format = {} --: is_interface_field(Volume.volume_format, Optional(String))
+Volume.is_encrypted = {} --: is_interface_field(Volume.is_encrypted, Boolean)
+Volume.is_locked = {} --: is_interface_field(Volume.is_locked, Boolean)
+Volume.size_bytes = {} --: is_interface_field(Volume.size_bytes, Number)
+Volume.mount_point = {} --: is_interface_field(Volume.mount_point, Optional(String))
+Volume.folder = {} --: is_interface_field(Volume.folder, Optional(folders.Folder))
+Volume.read_space = {} --: is_interface_field(Volume.read_space, Optional(Function({ results.ResultCallback(VolumeSpace) }, { Operation })))
+Volume.mount = {} --: is_interface_field(Volume.mount, Optional(Function({ results.ResultCallback(MountOutcome) }, { Operation })))
+Volume.unmount_and_lock = {} --: is_interface_field(Volume.unmount_and_lock, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 -- size_bytes: nil for all remaining space, which only one volume can request.
 -- volume_format: nil for a volume without a file system.
 -- kept_volume: An existing volume that stays where it is, with its files. The other fields are ignored then.
@@ -53,24 +59,25 @@ local M = {}
 -- plan_partitioning(requested_volumes, callback): Plans new partitions in the given order. Volumes that aren't kept are deleted, and the
 --   plan lists them as losses. Fails if the disk is in use. nil if it can't be partitioned.
 -- eject(callback): Unmounts all volumes. Succeeds when the disk can be removed. nil if it isn't removable.
---: Disk = {
---:   id = String,
---:   name = String,
---:   disk_category = DiskCategory,
---:   size_bytes = Number,
---:   is_removable = Boolean,
---:   volumes = List(Volume),
---:   plan_partitioning = Optional(Function({ List(RequestedVolume), results.ResultCallback(change_plans.ChangePlan) }, { Operation })),
---:   eject = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))),
---: }
+local Disk = {} --: is_interface(Disk)
+Disk.id = {} --: is_interface_field(Disk.id, String)
+Disk.name = {} --: is_interface_field(Disk.name, String)
+Disk.disk_category = {} --: is_interface_field(Disk.disk_category, DiskCategory)
+Disk.size_bytes = {} --: is_interface_field(Disk.size_bytes, Number)
+Disk.is_removable = {} --: is_interface_field(Disk.is_removable, Boolean)
+Disk.volumes = {} --: is_interface_field(Disk.volumes, List(Volume))
+Disk.plan_partitioning = {} --: is_interface_field(Disk.plan_partitioning, Optional(Function({ List(RequestedVolume), results.ResultCallback(change_plans.ChangePlan) }, { Operation })))
+Disk.eject = {} --: is_interface_field(Disk.eject, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 -- subscribe_to_disks(listener): Reports all disks whenever one was added, removed or changed. nil if they can only be listed again.
 -- attach_image_read_only(path, callback): Attaches a disk image (.iso, .img) as another disk and returns its Disk.id. Ejecting that disk
 --   detaches the image and keeps the file. nil if that isn't supported.
---: Disks = {
---:   list_disks = results.ReadOnly(Function({ results.ResultCallback(List(Disk)) }, { Operation })),
---:   subscribe_to_disks = Optional(results.ReadOnly(Function({ results.EventListener(List(Disk)) }, { Operation }))),
---:   attach_image_read_only = Optional(Function({ String, results.ResultCallback(String) }, { Operation })),
---: }
+local Disks = {} --: is_interface(Disks)
+function Disks.list_disks(on_disks_list_disks_result)
+	--: is(on_disks_list_disks_result, results.ResultCallback(List(Disk)))
+	--: returns(Operation)
+end
+Disks.subscribe_to_disks = {} --: is_interface_field(Disks.subscribe_to_disks, Optional(Function({ results.EventListener(List(Disk)) }, { Operation })))
+Disks.attach_image_read_only = {} --: is_interface_field(Disks.attach_image_read_only, Optional(Function({ String, results.ResultCallback(String) }, { Operation })))
 
 -- fingerprint_from_disks(listed_disks): Returns a text that only changes if something changes that a user can see.
 function M.fingerprint_from_disks(listed_disks)
@@ -85,5 +92,16 @@ function M.fingerprint_from_disks(listed_disks)
 	end
 	return table.concat(parts, "\n")
 end
+
+M.NeedsPassphrase, M.Volume, M.Disk, M.Disks = NeedsPassphrase, Volume, Disk, Disks
+M.disk_interface_function_effects = {
+	[Volume.read_space] = { changes_nothing_observable = true },
+	[Volume.mount] = { is_safe_to_repeat = true },
+	[Volume.unmount_and_lock] = { is_safe_to_repeat = true },
+	[Disk.eject] = { is_safe_to_repeat = true },
+	[Disks.list_disks] = { changes_nothing_observable = true },
+	[Disks.subscribe_to_disks] = { changes_nothing_observable = true },
+}
+--: is(M.disk_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

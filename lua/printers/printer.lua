@@ -27,8 +27,29 @@ local M = {}
 --: PageRange = { first = Number, last = Number }
 --: Choices = { most_copies = Number, sides = List(Side), papers = List(Paper), trays = List(Tray), can_choose_pages = Boolean }
 --: Pdf = { title = String, content = results.Content(String), copies = Optional(Number), sides = Optional(Side), paper = Optional(Paper), tray = Optional(Tray), pages = Optional(List(PageRange)) }
---: Job = { title = String, owner_name = Optional(String), state = State, cancel = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
---: Printer = { find_choices = results.ReadOnly(Function({ results.ResultCallback(Choices) }, { results.Operation })), print_pdf = Function({ Pdf, results.ResultCallback(results.NoValue) }, { results.Operation }), list_problems = results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { results.Operation })), list_jobs = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Job)) }, { results.Operation }))) }
+local Job = {} --: is_interface(Job)
+Job.title = {} --: is_interface_field(Job.title, String)
+Job.owner_name = {} --: is_interface_field(Job.owner_name, Optional(String))
+Job.state = {} --: is_interface_field(Job.state, State)
+function Job.cancel(on_job_cancel_result)
+	--: is(on_job_cancel_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+local Printer = {} --: is_interface(Printer)
+function Printer.find_choices(on_printer_find_choices_result)
+	--: is(on_printer_find_choices_result, results.ResultCallback(Choices))
+	--: returns(results.Operation)
+end
+function Printer.print_pdf(printed_pdf, on_printer_print_pdf_result)
+	--: is(printed_pdf, Pdf)
+	--: is(on_printer_print_pdf_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+function Printer.list_problems(on_printer_list_problems_result)
+	--: is(on_printer_list_problems_result, results.ResultCallback(List(String)))
+	--: returns(results.Operation)
+end
+Printer.list_jobs = {} --: is_interface_field(Printer.list_jobs, Optional(Function({ results.ResultCallback(List(Job)) }, { results.Operation })))
 
 function M.problem_of_pdf(pdf, choices)
 	--: is(pdf, Pdf)
@@ -75,5 +96,14 @@ function M.shortened(title, most)
 	while last > 0 and (title:byte(last + 1) or 0) >= 128 and (title:byte(last + 1) or 0) < 192 do last = last - 1 end
 	return title:sub(1, last)
 end
+
+M.Job, M.Printer = Job, Printer
+M.printer_interface_function_effects = {
+	[Job.cancel] = { is_safe_to_repeat = true },
+	[Printer.find_choices] = { changes_nothing_observable = true },
+	[Printer.list_problems] = { changes_nothing_observable = true },
+	[Printer.list_jobs] = { changes_nothing_observable = true },
+}
+--: is(M.printer_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -101,4 +101,4 @@ function CHECKS.is_kept(world, of)
 	near(both.value.duration_seconds, 0.5, 1e-6)
 	eq(#both.data_losses <= 1, true)
 end
-return neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_media_observer").LiveMedia(of(seconds), watcher) end end), CHECKS)
+return neighbors.each(support, IMPLS, CHECKS)

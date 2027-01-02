@@ -14,25 +14,41 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Row = {
---:   key = results.Key(String),
---:   name = String,
---:   properties = List(property.Property),
---:   start_service = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   stop_service = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   restart_service = Optional(Function({ results.ResultCallback(Nothing) }, { Running })),
---:   enable_service = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   disable_service = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---: }
+local Row = {} --: is_interface(Row)
+Row.key = {} --: is_interface_field(Row.key, results.Key(String))
+Row.name = {} --: is_interface_field(Row.name, String)
+Row.properties = {} --: is_interface_field(Row.properties, List(property.Property))
+Row.start_service = {} --: is_interface_field(Row.start_service, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.stop_service = {} --: is_interface_field(Row.stop_service, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.restart_service = {} --: is_interface_field(Row.restart_service, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.enable_service = {} --: is_interface_field(Row.enable_service, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.disable_service = {} --: is_interface_field(Row.disable_service, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: extends(Row, listing.Row)
 --: Changes = {
 --:   changed_rows = List(Row),
 --:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_service_listing_list_result)
+	--: is(on_service_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Running)
+end
+function Listing.find_row_by_key(service_row_key, on_service_listing_find_row_by_key_result)
+	--: is(service_row_key, results.Key(String))
+	--: is(on_service_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Running)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(Changes) }, { Running })))
 
-return {}
+local service_rows_interface_function_effects = {
+	[Row.start_service] = { is_safe_to_repeat = true },
+	[Row.stop_service] = { is_safe_to_repeat = true },
+	[Row.enable_service] = { is_safe_to_repeat = true },
+	[Row.disable_service] = { is_safe_to_repeat = true },
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(service_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Row = Row, Listing = Listing, service_rows_interface_function_effects = service_rows_interface_function_effects }

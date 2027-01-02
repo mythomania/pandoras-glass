@@ -29,12 +29,6 @@ function IMPLS.sysctl(world)
 			own.write("etc/99-more.conf", "net.core.somaxconn = 2000\n")
 		end }
 end
-function IMPLS.sysctl_watched(world)
-	local own = IMPLS.sysctl(world)
-	own.settings = require("settings.setting_observer").Settings(own.settings, world.watcher)
-	return own
-end
-
 local function find(world, own, name) return world.value(function(told) return settings.get_setting(own.settings, name or own.name, told) end) end
 
 local tests = neighbors.each(support, IMPLS, require("pdog_tests.setting_checks"))

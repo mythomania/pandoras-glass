@@ -10,7 +10,12 @@ local M = {}
 --: TextProperty = { discriminator = "text", name = String, text = results.Content(String) }
 -- A text that hasn't been loaded, because it's large or remote.
 -- read(callback): Calls back with the text, or nil if it turns out that the item has none.
---: UnreadText = { name = String, read = results.ReadOnly(Function({ results.ResultCallback(Optional(results.Content(String))) }, { results.Operation })) }
+local UnreadText = {} --: is_interface(UnreadText)
+UnreadText.name = {} --: is_interface_field(UnreadText.name, String)
+function UnreadText.read(on_unread_text_read_result)
+	--: is(on_unread_text_read_result, results.ResultCallback(Optional(results.Content(String))))
+	--: returns(results.Operation)
+end
 --: NumberProperty = { discriminator = "number", name = String, number = Number }
 --: TimeProperty = { discriminator = "time", name = String, unix_seconds = Number }
 --: BooleanProperty = { discriminator = "yes or no", name = String, is_true = Boolean }
@@ -198,5 +203,11 @@ function M.list_texts(properties, name)
 	for _, property in ipairs(properties) do if property.discriminator == "text" then if property.name == name then texts[#texts + 1] = property.text end else continue end end
 	return texts
 end
+
+M.UnreadText = UnreadText
+M.property_interface_function_effects = {
+	[UnreadText.read] = { changes_nothing_observable = true },
+}
+--: is(M.property_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

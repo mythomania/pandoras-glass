@@ -24,10 +24,23 @@ local results = require("results")
 --:   changed_rows = List(Row),
 --:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_search_listing_list_result)
+	--: is(on_search_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Running)
+end
+function Listing.find_row_by_key(search_row_key, on_search_listing_find_row_by_key_result)
+	--: is(search_row_key, results.Key(String))
+	--: is(on_search_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Running)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(Changes) }, { Running })))
 
-return { PATH = "path", AT = "address" }
+local search_rows_interface_function_effects = {
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(search_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { PATH = "path", AT = "address", Listing = Listing, search_rows_interface_function_effects = search_rows_interface_function_effects }

@@ -123,7 +123,6 @@ function CHECKS.removing_all(world, own)
 	world.value(remove)
 end
 
-neighbors.add_watched(IMPLS, "in_a_todo_txt", require("tasks.task_observer").TaskList, "tasks")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Whoever looks for something has to know what couldn't be looked at.

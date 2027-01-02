@@ -19,12 +19,6 @@ function IMPLS.git(world)
 		end }
 end
 
-function IMPLS.git_watched(world)
-	local own = IMPLS.git(world)
-	own.settings = require("settings.setting_observer").Settings(own.settings, world.watcher)
-	return own
-end
-
 local tests = neighbors.each(support, IMPLS, require("pdog_tests.setting_checks"))
 
 local function find(world, own, name) return world.value(function(told) return settings.get_setting(own.settings, name, told) end) end

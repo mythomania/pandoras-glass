@@ -40,10 +40,45 @@ M.MOST_DUE = 1000
 --: Run = { began_at_unix_seconds = Number, ended_at_unix_seconds = Optional(Number), became = Outcome, why = Optional(String) }
 --: History = { runs = List(Run), known_since_unix_seconds = Optional(Number) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
---: Holding = { is_held = Boolean, hold = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), let_go = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.ResultCallback(plans.ChangePlan) }, { Running }) }
---: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.ResultCallback(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.ResultCallback(History) }, { Running }))), run_now = Function({ results.ResultCallback(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
---: Tasks = { list = results.ReadOnly(Function({ results.ResultCallback(List(Task)) }, { Running })) }
+local Holding = {} --: is_interface(Holding)
+Holding.is_held = {} --: is_interface_field(Holding.is_held, Boolean)
+function Holding.hold(on_holding_hold_result)
+	--: is(on_holding_hold_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Holding.let_go(on_holding_let_go_result)
+	--: is(on_holding_let_go_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local NotingEnds = {} --: is_interface(NotingEnds)
+NotingEnds.is_noted = {} --: is_interface_field(NotingEnds.is_noted, Boolean)
+function NotingEnds.plan_change(should_note_run_ends, on_noting_ends_plan_change_result)
+	--: is(should_note_run_ends, Boolean)
+	--: is(on_noting_ends_plan_change_result, results.ResultCallback(plans.ChangePlan))
+	--: returns(Running)
+end
+local Task = {} --: is_interface(Task)
+Task.name = {} --: is_interface_field(Task.name, String)
+Task.about = {} --: is_interface_field(Task.about, Optional(String))
+Task.times = {} --: is_interface_field(Task.times, String)
+Task.makes_up_for_missed = {} --: is_interface_field(Task.makes_up_for_missed, Boolean)
+function Task.list_due(due_time_span, on_task_list_due_result)
+	--: is(due_time_span, Span)
+	--: is(on_task_list_due_result, results.ResultCallback(List(Number)))
+	--: returns(Running)
+end
+Task.list_runs = {} --: is_interface_field(Task.list_runs, Optional(Function({ results.ResultCallback(History) }, { Running })))
+function Task.run_now(on_task_run_now_result)
+	--: is(on_task_run_now_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Task.holding = {} --: is_interface_field(Task.holding, Optional(Holding))
+Task.noting_ends = {} --: is_interface_field(Task.noting_ends, Optional(NotingEnds))
+local Tasks = {} --: is_interface(Tasks)
+function Tasks.list(on_tasks_list_result)
+	--: is(on_tasks_list_result, results.ResultCallback(List(Task)))
+	--: returns(Running)
+end
 --: WentWell = { discriminator = "went well", last = Run }
 --: Failed = { discriminator = "failed", failures = List(Run), unknown = List(Run) }
 --: Unknown = { discriminator = "unknown", runs = List(Run) }
@@ -145,5 +180,15 @@ function M.find_failures(tools, task, told)
 		told(results.success(verdict))
 	end)
 end
+
+M.Holding, M.NotingEnds, M.Task, M.Tasks = Holding, NotingEnds, Task, Tasks
+M.task_interface_function_effects = {
+	[Holding.hold] = { is_safe_to_repeat = true },
+	[Holding.let_go] = { is_safe_to_repeat = true },
+	[Task.list_due] = { changes_nothing_observable = true },
+	[Task.list_runs] = { changes_nothing_observable = true },
+	[Tasks.list] = { changes_nothing_observable = true },
+}
+--: is(M.task_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

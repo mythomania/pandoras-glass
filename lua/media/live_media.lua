@@ -22,10 +22,23 @@ local M = {}
 -- duration_seconds: how much is missing because the program was too slow or the source delivered nothing.
 --: LostSamples = { media_kind = LiveMediaKind, duration_seconds = Number }
 -- on_image(live_image), on_sound(live_sound): nil if not needed. The samples have no gaps except those that on_samples_lost() reports.
---: LiveMediaListener = { on_image = Optional(Function({ LiveImage }, {})), on_sound = Optional(Function({ LiveSound }, {})), on_samples_lost = Function({ LostSamples }, {}) }
+local LiveMediaListener = {} --: is_interface(LiveMediaListener)
+LiveMediaListener.on_image = {} --: is_interface_field(LiveMediaListener.on_image, Optional(Function({ LiveImage }, {})))
+LiveMediaListener.on_sound = {} --: is_interface_field(LiveMediaListener.on_sound, Optional(Function({ LiveSound }, {})))
+function LiveMediaListener.on_samples_lost(lost_media_samples)
+	--: is(lost_media_samples, LostSamples)
+	--: returns()
+end
 -- image_format, sound_format: nil if the source has no images or no sound.
 -- receive(listener, callback): receives everything from now on. Succeeds when the source ends by itself, and stops when it is canceled.
---: LiveMedia = { image_format = Optional(LiveImageFormat), sound_format = Optional(LiveSoundFormat), receive = Function({ LiveMediaListener, results.ResultCallback(results.NoValue) }, { results.Operation }) }
+local LiveMedia = {} --: is_interface(LiveMedia)
+LiveMedia.image_format = {} --: is_interface_field(LiveMedia.image_format, Optional(LiveImageFormat))
+LiveMedia.sound_format = {} --: is_interface_field(LiveMedia.sound_format, Optional(LiveSoundFormat))
+function LiveMedia.receive(live_media_listener, on_live_media_receive_result)
+	--: is(live_media_listener, LiveMediaListener)
+	--: is(on_live_media_receive_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
 -- image_source: its image is always the latest one, regardless of the position. Reading waits until there is one. Use it in a SourcedImage
 -- to blur or overlay live images.
 -- operation: receives the images until it is canceled.
@@ -187,5 +200,7 @@ function M.record_to_memory(options, live_media, limits, callback)
 	end))
 	return { cancel = operation_sequence.operation.cancel, subscribe_to_progress = operation_sequence.operation.subscribe_to_progress, finish = function() event_loop.schedule(finish, event_loop.now_ms()) end }
 end
+
+M.LiveMediaListener, M.LiveMedia = LiveMediaListener, LiveMedia
 
 return M

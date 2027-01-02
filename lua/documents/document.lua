@@ -103,14 +103,36 @@ local M = {}
 -- read_embedded_image(image, callback): Reads the bytes of an image that is in the document. nil if the reader can't do this.
 -- find_source_range(passage, callback): Finds the passage in `content`. nil if `content` isn't text.
 -- link_targets: nil if the reader can't determine them.
---: Document = { format = DocumentFormat, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(DocumentBlock), create_changed_document = Optional(results.ReadOnly(Function({ List(DocumentChange), results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), suggest_changes = Optional(results.ReadOnly(Function({ SuggestedReplacements, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), read_embedded_image = Optional(results.ReadOnly(Function({ ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation }))), find_source_range = Optional(results.ReadOnly(Function({ Passage, results.ResultCallback(SourceRange) }, { results.Operation }))), link_targets = Optional(List(LinkTarget)) }
+local Document = {} --: is_interface(Document)
+Document.format = {} --: is_interface_field(Document.format, DocumentFormat)
+Document.content = {} --: is_interface_field(Document.content, results.Content(String))
+Document.title = {} --: is_interface_field(Document.title, Optional(results.Content(String)))
+Document.author_names = {} --: is_interface_field(Document.author_names, List(results.Content(String)))
+Document.blocks = {} --: is_interface_field(Document.blocks, List(DocumentBlock))
+Document.create_changed_document = {} --: is_interface_field(Document.create_changed_document, Optional(Function({ List(DocumentChange), results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })))
+Document.suggest_changes = {} --: is_interface_field(Document.suggest_changes, Optional(Function({ SuggestedReplacements, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })))
+Document.read_embedded_image = {} --: is_interface_field(Document.read_embedded_image, Optional(Function({ ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+Document.find_source_range = {} --: is_interface_field(Document.find_source_range, Optional(Function({ Passage, results.ResultCallback(SourceRange) }, { results.Operation })))
+Document.link_targets = {} --: is_interface_field(Document.link_targets, Optional(List(LinkTarget)))
 --: SerializedDocument = { content = results.Content(String), format = DocumentFormat }
 -- read_document(serialized_document, callback): Reads a document. The data losses are what the Document doesn't have of the original. Fails
 -- if the content doesn't have this format.
---: DocumentReader = { supported_formats = List(DocumentFormat), read_document = results.ReadOnly(Function({ SerializedDocument, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })) }
+local DocumentReader = {} --: is_interface(DocumentReader)
+DocumentReader.supported_formats = {} --: is_interface_field(DocumentReader.supported_formats, List(DocumentFormat))
+function DocumentReader.read_document(serialized_document, on_document_reader_read_document_result)
+	--: is(serialized_document, SerializedDocument)
+	--: is(on_document_reader_read_document_result, results.ResultCallback(results.WithDataLosses(Document)))
+	--: returns(results.Operation)
+end
 --: NewDocument = { format = DocumentFormat, title = Optional(results.Content(String)), blocks = List(DocumentBlock) }
 -- write_document(new_document, callback): Creates the content of a new file. The data losses are what the format can't express.
---: DocumentWriter = { supported_formats = List(DocumentFormat), write_document = results.ReadOnly(Function({ NewDocument, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
+local DocumentWriter = {} --: is_interface(DocumentWriter)
+DocumentWriter.supported_formats = {} --: is_interface_field(DocumentWriter.supported_formats, List(DocumentFormat))
+function DocumentWriter.write_document(new_document, on_document_writer_write_document_result)
+	--: is(new_document, NewDocument)
+	--: is(on_document_writer_write_document_result, results.ResultCallback(results.WithDataLosses(results.Content(String))))
+	--: returns(results.Operation)
+end
 
 -- Returns the block if it has a text of its own, otherwise nil.
 function M.text_block_from_block(block)
@@ -283,5 +305,16 @@ function M.find_format_by_name(formats, name)
 	for _, format in ipairs(formats) do if format.name == name then return format end end
 	return nil
 end
+
+M.Document, M.DocumentReader, M.DocumentWriter = Document, DocumentReader, DocumentWriter
+M.document_interface_function_effects = {
+	[Document.create_changed_document] = { changes_nothing_observable = true },
+	[Document.suggest_changes] = { changes_nothing_observable = true },
+	[Document.read_embedded_image] = { changes_nothing_observable = true },
+	[Document.find_source_range] = { changes_nothing_observable = true },
+	[DocumentReader.read_document] = { changes_nothing_observable = true },
+	[DocumentWriter.write_document] = { changes_nothing_observable = true },
+}
+--: is(M.document_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

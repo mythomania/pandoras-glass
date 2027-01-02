@@ -60,18 +60,43 @@ local results = require("results")
 --:   endpoint_keys = List(String),
 --: }
 -- Levels are only measured while there is a subscriber, because each measured endpoint costs the server a recording.
---: LevelMeter = {
---:   subscribe_to_levels = results.ReadOnly(Function({ results.EventListener(LevelsMeasured) }, { results.Operation })),
---: }
+local LevelMeter = {} --: is_interface(LevelMeter)
+function LevelMeter.subscribe_to_levels(level_meter_subscribe_to_levels_event_listener)
+	--: is(level_meter_subscribe_to_levels_event_listener, results.EventListener(LevelsMeasured))
+	--: returns(results.Operation)
+end
 -- connect(): connects channels with the same position. A single channel is connected to all channels of the other endpoint. Other connections stay. Succeeds if the endpoints are already connected.
 -- disconnect(): succeeds if the endpoints aren't connected.
 -- create_level_meter(): for sources. nil if levels can't be measured.
---: SoundGraph = {
---:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { results.Operation })),
---:   subscribe_to_changes = results.ReadOnly(Function({ results.EventListener(GraphChanged) }, { results.Operation })),
---:   connect = results.Idempotent(Function({ ConnectionKeys, results.ResultCallback(results.NoValue) }, { results.Operation })),
---:   disconnect = results.Idempotent(Function({ ConnectionKeys, results.ResultCallback(results.NoValue) }, { results.Operation })),
---:   create_level_meter = Optional(results.ImmutableResult(Function({ EndpointKeys, results.ResultCallback(LevelMeter) }, { results.Operation }))),
---: }
+local SoundGraph = {} --: is_interface(SoundGraph)
+function SoundGraph.read_graph(on_sound_graph_read_graph_result)
+	--: is(on_sound_graph_read_graph_result, results.ResultCallback(Graph))
+	--: returns(results.Operation)
+end
+function SoundGraph.subscribe_to_changes(sound_graph_subscribe_to_changes_event_listener)
+	--: is(sound_graph_subscribe_to_changes_event_listener, results.EventListener(GraphChanged))
+	--: returns(results.Operation)
+end
+function SoundGraph.connect(sound_connection_keys, on_sound_graph_connect_result)
+	--: is(sound_connection_keys, ConnectionKeys)
+	--: is(on_sound_graph_connect_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+function SoundGraph.disconnect(sound_connection_keys, on_sound_graph_disconnect_result)
+	--: is(sound_connection_keys, ConnectionKeys)
+	--: is(on_sound_graph_disconnect_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+SoundGraph.create_level_meter = {} --: is_interface_field(SoundGraph.create_level_meter, Optional(Function({ EndpointKeys, results.ResultCallback(LevelMeter) }, { results.Operation })))
 
-return {}
+local sound_graph_interface_function_effects = {
+	[LevelMeter.subscribe_to_levels] = { changes_nothing_observable = true },
+	[SoundGraph.read_graph] = { changes_nothing_observable = true },
+	[SoundGraph.subscribe_to_changes] = { changes_nothing_observable = true },
+	[SoundGraph.connect] = { is_safe_to_repeat = true },
+	[SoundGraph.disconnect] = { is_safe_to_repeat = true },
+	[SoundGraph.create_level_meter] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(sound_graph_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { LevelMeter = LevelMeter, SoundGraph = SoundGraph, sound_graph_interface_function_effects = sound_graph_interface_function_effects }

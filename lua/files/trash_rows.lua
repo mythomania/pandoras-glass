@@ -18,14 +18,28 @@ local results = require("results")
 --:   changed_rows = List(TrashRow),
 --:   removed_keys = List(String),
 --: }
---: TrashListing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(TrashRow)) }, { Operation })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(TrashRow)) }, { Operation })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(TrashRowChanges) }, { Operation }))),
---: }
+local TrashListing = {} --: is_interface(TrashListing)
+function TrashListing.list(on_trash_listing_list_result)
+	--: is(on_trash_listing_list_result, results.ResultCallback(results.ListPage(TrashRow)))
+	--: returns(Operation)
+end
+function TrashListing.find_row_by_key(trash_row_key, on_trash_listing_find_row_by_key_result)
+	--: is(trash_row_key, results.Key(String))
+	--: is(on_trash_listing_find_row_by_key_result, results.ResultCallback(Optional(TrashRow)))
+	--: returns(Operation)
+end
+TrashListing.subscribe_to_changes = {} --: is_interface_field(TrashListing.subscribe_to_changes, Optional(Function({ results.EventListener(TrashRowChanges) }, { Operation })))
 
 -- The names of the properties of a row. Unknown ones are omitted.
 -- PATH: Where the item is in the trash.
 -- ORIGIN: The path that the item had.
 -- TRASHED: The time at which it was moved to the trash.
-return { PATH = "path", ORIGIN = "original_path", TRASHED = "trashed_at_unix_seconds" }
+
+local trash_rows_interface_function_effects = {
+	[TrashListing.list] = { changes_nothing_observable = true },
+	[TrashListing.find_row_by_key] = { changes_nothing_observable = true },
+	[TrashListing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(trash_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { PATH = "path", ORIGIN = "original_path", TRASHED = "trashed_at_unix_seconds", TrashListing = TrashListing, trash_rows_interface_function_effects = trash_rows_interface_function_effects }
