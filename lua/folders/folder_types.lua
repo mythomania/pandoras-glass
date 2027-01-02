@@ -148,6 +148,14 @@ local own_types = {
 			{ name = "move_to", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.EntryDestination" }, result_type = { discriminator = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 		},
 		key_field_name = nil, extended_type_names = {  } },
+	["folders.folder.FolderCopyOptions"] = { discriminator = "record",
+		fields = {
+			{ name = "max_total_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
+			{ name = "max_concurrent_file_copies", data_type = { discriminator = "number" } },
+			{ name = "should_skip_unreadable_files", data_type = { discriminator = "yes or no" } },
+		},
+		functions = {},
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

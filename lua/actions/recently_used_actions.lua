@@ -7,6 +7,11 @@ local M = {}
 -- recently_used_action_ids: the last used one first, each once.
 --: RecentlyUsedActionsSnapshot = { recently_used_actions_state_id = String, recently_used_action_ids = List(String) }
 
+-- For constructors that are given the reader, and for those that are given the saved IDs, the last used one first, with a function that saves them.
+--: RecentlyUsedActionsReaderDependency = { recently_used_actions_reader = RecentlyUsedActionsReader }
+--: SavedRecentlyUsedActions = { saved_recently_used_action_ids = List(String), save_recently_used_action_ids = Function({ List(String) }, {}) }
+--: is_data_type(RecentlyUsedActionsReaderDependency); is_data_type(SavedRecentlyUsedActions)
+
 local RecentlyUsedActionsReader = {} --: is_interface(RecentlyUsedActionsReader)
 function RecentlyUsedActionsReader.read_recently_used_actions()
 	--: returns(RecentlyUsedActionsSnapshot, Nil)

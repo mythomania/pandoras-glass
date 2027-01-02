@@ -9,21 +9,19 @@
 --   markdown.parts(blocks, spans, own, has_front) -> Parts of documents.markdown, with these before all others
 --   markdown.around: how these marks are written
 --
---   markdown.open(html_serializer, tools, content, parts) -> a Document and its Reading, or nil, nil and why
 --   markdown.links(document, reading) -> RawLinks. markdown.tags(document) -> names
 --   markdown.line(content, at) -> where the line begins and ends that has this byte, without its end. 0 is the first byte
 --   markdown.parse(written) -> a Form of a link as it's written: is_embedded, is_wiki, target, part, text (with what is before it), tail. nil if it's another
 --   markdown.decoded(address), markdown.encoded(address): "%20" and the like
---   markdown.blocks_typed(text), markdown.typed(text, own) -> it as paragraphs, and as a text in Markdown. markdown.appended(content, text)
+--   markdown.blocks_typed(text), markdown.markdown_from_plain_text(markdown_serializer, text) -> it as paragraphs, and as a text in Markdown. markdown.appended(content, text)
 --   markdown.tasks(document, reading, content) -> each item with a box: { block, is_done, from_source, to_source, text: of its line, without the box }
 local documents = require("documents.document")
 local hash = require("web.hash")
 local keepings = require("notes.notebook_backend")
 local markdown = require("documents.markdown")
 local property = require("search.property")
-local results = require("results")
 local source = require("documents.source_mapped_document")
-local html_serializers = require("documents.html_serializer")
+local markdown_interfaces = require("documents.markdown_interfaces")
 
 local M = {}
 
@@ -149,16 +147,6 @@ function M.create_syntax_rules(blocks, spans, own_signs, has_front)
 	return own
 end
 
-function M.open(html_serializer, tools, content, parts)
-	--: is(html_serializer, html_serializers.HtmlSerializer)
-	--: is(tools, results.EventLoop); is(content, String); is(parts, markdown.MarkdownSyntax)
-	--: returns(Optional(documents.Document), Optional(source.ParsedDocument), Optional(String))
-	local language = markdown.create_syntax(html_serializer, parts)
-	local reading, why = language.parse({ content })
-	if not reading then return nil, nil, why end
-	return source.create_document(tools, markdown.FORMAT, language, { content = content, part_texts = { content }, parsed_document = reading, pack_parts = source.pack_text(tools), add_format_functions = function() end, is_text = true }), reading, nil
-end
-
 function M.links(document, reading)
 	--: is(document, documents.Document); is(reading, source.ParsedDocument)
 	--: returns(List(keepings.RawLink))
@@ -257,10 +245,10 @@ function M.percent_encode_external_url(address)
 	end))
 end
 -- What a line of Markdown says.
-function M.plain_text_from_line(line, parts)
-	--: is(line, String); is(parts, markdown.MarkdownSyntax)
+function M.plain_text_from_line(markdown_parser, line)
+	--: is(markdown_parser, markdown_interfaces.MarkdownParser); is(line, String)
 	--: returns(String)
-	local reading = markdown.create_markdown_parser(parts)({ line })
+	local _, reading = markdown_parser.parse_markdown(line)
 	local first = reading and documents.list_text_blocks(reading.blocks)[1]
 	return first and first.text or line
 end
@@ -321,11 +309,10 @@ function M.blocks_typed(text)
 	end
 	return blocks
 end
-function M.markdown_from_plain_text(html_serializer, text, own)
-	--: is(html_serializer, html_serializers.HtmlSerializer)
-	--: is(text, String); is(own, markdown.MarkdownSerializerExtension)
+function M.markdown_from_plain_text(markdown_serializer, text)
+	--: is(markdown_serializer, markdown_interfaces.MarkdownSerializer); is(text, String)
 	--: returns(String)
-	return markdown.serialize(html_serializer, M.blocks_typed(text), function() end, 1, own)
+	return markdown_serializer.serialize_blocks_as_markdown(M.blocks_typed(text), function() end, 1)
 end
 
 -- Behind all that is there, as a paragraph of its own.

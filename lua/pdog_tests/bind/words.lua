@@ -96,6 +96,8 @@ end
 local words = outside.read(outside.root .. "/lua/bind/call_plan_builder.lua"):match("for word, question, shape in %(%[%[(.-)%]%]%)")
 for word, shape in words:gmatch("([%w_]+):%w*:([%l*]*)") do
 	fill(word, shape:gsub("%*", ""):sub(1, 3), 1, {})
+	-- Its factor is optional, and can't be 0.
+	if word == "is_at_most" then fill(word, "sp", 1, {}) end
 end
 
 local EXPECTED = [[
@@ -242,6 +244,10 @@ local EXPECTED = [[
 + is_false(n)
 + is_false(r.a)
 + is_false(k)
++ is_never_after(o, fr)
++ is_never_after(o, mk)
++ is_never_after(q, fr)
++ is_never_after(q, mk)
 + is_at_most(n, n)
 + is_at_most(r.a, n)
 + is_at_most(k, n)

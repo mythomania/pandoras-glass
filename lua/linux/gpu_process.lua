@@ -3,6 +3,8 @@
 local drivers = require("gpu.drivers")
 local gpu_list = require("gpu.gpu_list")
 local gpu_painter = require("draw.gpu_painter")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local libc = require("c.libc")
 local libraries = require("library_process.libraries")
 local linux_files = require("linux.files")
@@ -45,7 +47,9 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --:   on_unusable = Function({ String, Boolean }, {}),
 --:   create_command_writer = Optional(Function({ triangle_pipeline.Costs }, { CommandWriter })),
 --:   first_start_delay_ms = Optional(Number),
+--:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
+--: extends(GpuProcessOptions, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 --: is_data_type(GpuProcessOptions)
 --: extends(GpuProcessOptions, luajit_processes.LuajitProcessDependencies)
 
@@ -268,7 +272,7 @@ function GpuProcess:receive()
 	for _, message in ipairs(self.decode(received.data) or {}) do
 		local fields = read_message_fields(message)
 		if message.word == "ready" then
-			self.painter, self.shared_nodes, self.ready_at_ms = gpu_painter.new(self.options.memory), read_shared_nodes(fields), self.options.now_ms()
+			self.painter, self.shared_nodes, self.ready_at_ms = gpu_painter.new(self.options.memory, self.options.blend_premultiplied_pixels_source_over), read_shared_nodes(fields), self.options.now_ms()
 			local create_command_writer = self.options.create_command_writer
 			self.command_writer = create_command_writer and create_command_writer(read_costs(fields))
 		elseif message.word == "exported" then

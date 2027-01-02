@@ -120,10 +120,14 @@ return {
 		},
 		{
 			id = "only the composition root loads implementations", each = "loaded_implementation", except = "data/conventions/loaded_implementations.txt",
-			-- A test puts its own objects together.
-			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/browser_client/startup/") and not load.file:find("^lua/pdog_tests/") end,
+			-- A test puts its own objects together. lua/linux.lua and lua/windows.lua choose what needs functions that are as powerful as
+			-- the FFI (docs/c.md, "Security"), which no code that they get from elsewhere may have.
+			refuse = function(load)
+				return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/browser_client/startup/") and not load.file:find("^lua/pdog_tests/")
+					and load.file ~= "lua/linux.lua" and load.file ~= "lua/windows.lua"
+			end,
 			-- The same places as a condition of change.lua, which hands constructors down from there.
-			composition_root_condition = "path():find('^lua/pdog/startup/') ~= nil or path():find('^lua/browser_client/startup/') ~= nil or path():find('^lua/pdog_tests/') ~= nil",
+			composition_root_condition = "path():find('^lua/pdog/startup/') ~= nil or path():find('^lua/browser_client/startup/') ~= nil or path():find('^lua/pdog_tests/') ~= nil or path() == 'lua/linux.lua' or path() == 'lua/windows.lua'",
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.
@@ -230,6 +234,7 @@ return {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
+		["lua/bind/raw_executable_memory.lua"] = "calls C, whose values have no types",
 		["lua/platform.lua"] = "takes the garbage collector and dofile from LuaJIT",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/vulkan_loader.lua"] = "takes the FFI and a file from LuaJIT",

@@ -27,6 +27,23 @@ These are problems other tools are often reported to have, which the design avoi
 dates and metadata), silent overwriting or a prompt per file, partial files that look finished, encoder-specific quality numbers, and several
 entry points (Save, Save As, Export).
 
+## Converting many files into a folder
+
+Agreed with the user: converting 200 photos to WebP and turning a folder of documents into a website use the same code, with different functions
+passed in. The result is an ordinary `folders.Folder` whose files are converted when they're read, so writing it is copying a folder.
+
+- `files.converted_file` makes a file from a function that converts its content. `folders.folder_from_files` makes a folder from a list of paths
+  with files. All paths are known before anything is converted, because names and navigation can depend on the whole list.
+- `folders.copy_folder_concurrently` copies several files at once. Its caller decides whether a file that can't be read or converted stops
+  everything (a website) or is skipped and reported (photos). If something can't be written, the copying always stops.
+- What a conversion loses is a data loss of the copy, through `File.list_conversion_data_losses`.
+- `image.image_file_conversion` converts images in the same processes as below. `fifo_worker_pool` distributes the work to them.
+- `documents.website_files` makes the list of files for a website: pages that link to each other, and the files they show. It reads all documents
+  first, and is given the function that writes a page, such as with `documents.website_page_html`. A link or image whose file the website doesn't
+  have is a data loss.
+
+Videos are left out for now: a converted file has to fit in memory. Nothing in the app calls any of this yet.
+
 ## Converting many images at once
 
 How a person starts it is open. A window made by hand for it was removed: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It took one
@@ -60,13 +77,19 @@ for dimensions nor applies them.
 
 ## Image, audio and video encoders
 
-Our FFmpeg builds only decode, on purpose ([media.md](media.md)). WebP, AVIF and GIF are written by a separate library that
-`lua/built_from_source/image_encoder_build.lua` builds on the person's computer (x86_64 Linux only; libwebp, libavif with libaom, our GIF encoder;
-all BSD-style) and that only a sandboxed process loads. At the effort used, AVIF takes seconds for 12 megapixels; higher efforts took minutes and
-gave larger files.
+Our FFmpeg builds only decode, on purpose ([media.md](media.md)). The app writes WebP, AVIF and GIF itself, each format with an
+implementation of its own behind `image.image_encoder`, which `lua/pdog/startup/image_encoders.lua` chooses. Each runs in a sandboxed
+process.
 
-`lua/bind/from_headers/write_bindings.lua` stops at this library because it expects every library in `native/`; the bindings were generated with
-a driver that calls its `make`.
+| Format | Written by | Needs |
+|---|---|---|
+| GIF | `lua/image/gif_writer.lua` | nothing |
+| WebP | libwebp, called from `lua/image/sandboxed_webp_encoder.lua` | `libwebp.so` |
+| AVIF | libavif with libaom, called from `lua/image/sandboxed_avif_encoder.lua` | `libavif.so` |
+
+The libraries aren't in the repository. `lua/built_from_source/image_encoder_build.lua` builds them on the person's computer (x86_64 Linux
+only; all BSD-style). A missing library only affects its own format. At the effort used, AVIF takes seconds for 12 megapixels; higher efforts
+took minutes and gave larger files.
 
 Installed programs stay possible implementations. The user: "proprietary formats we should eventually support if theres external software that
 users could run for it right". That covers formats we won't write ourselves (PSD, HEIC).

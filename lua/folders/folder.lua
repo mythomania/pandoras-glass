@@ -180,7 +180,8 @@ function M.get_entry_by_name(folder, name, callback)
 	end)
 end
 
--- Copies the properties, the executable permission and the modification time. Calls continuation with what couldn't be copied.
+-- Copies the properties, the executable permission and the modification time. Calls continuation with what couldn't be copied, and with what the
+-- content lacks if it was converted.
 local function copy_metadata(operation_sequence, source, destination, continuation)
 	--: is(operation_sequence, results.OperationSequenceWithProgress)
 	--: is(source, files.File)
@@ -193,14 +194,24 @@ local function copy_metadata(operation_sequence, source, destination, continuati
 		--: returns()
 		data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason }
 	end
-	-- Has to be last, because the other changes update the modification time.
+	local function add_conversion_data_losses()
+		local list_conversion_data_losses = source.list_conversion_data_losses
+		if not list_conversion_data_losses then return continuation(data_losses) end
+		operation_sequence.set_current_operation(list_conversion_data_losses(function(result)
+			if result.discriminator ~= "done" then add_data_loss("what the conversion lost", results.error_message_from_result(result)) else
+				for _, data_loss in ipairs(result.value) do data_losses[#data_losses + 1] = data_loss end
+			end
+			continuation(data_losses)
+		end))
+	end
+	-- After the other changes to the copy, because they update the modification time.
 	local function copy_modification_time()
 		local changed_at_unix_seconds, set_changed_at = source.changed_at_unix_seconds, destination.set_changed_at
-		if not changed_at_unix_seconds or not set_changed_at then return continuation(data_losses) end
+		if not changed_at_unix_seconds or not set_changed_at then return add_conversion_data_losses() end
 		operation_sequence.set_current_operation(set_changed_at(changed_at_unix_seconds, function(result)
-			if result.discriminator == "done" then return continuation(data_losses) end
+			if result.discriminator == "done" then return add_conversion_data_losses() end
 			add_data_loss("the modification time", results.error_message_from_result(result))
-			continuation(data_losses)
+			add_conversion_data_losses()
 		end))
 	end
 	local function copy_executable_permission()
@@ -250,7 +261,7 @@ local function copy_metadata(operation_sequence, source, destination, continuati
 end
 
 -- copy_file(file, destination, callback): Creates a new file with the same content, across storages too. Reports progress. The data losses
---   list metadata that couldn't be copied.
+--   list metadata that couldn't be copied, and what the content lacks if it was converted (File.list_conversion_data_losses).
 function M.copy_file(file, destination, callback)
 	--: is(file, files.File)
 	--: is(destination, EntryDestination)
@@ -311,14 +322,227 @@ function M.move_file_by_copying(file_entry, destination, callback)
 	return operation_sequence.operation
 end
 
--- copy_folder(source_folder, destination, max_bytes, callback): Copies recursively and reports progress. The data losses list links that
---   the destination doesn't support or that lead out of the folder, special files, hard links, entries that couldn't be listed, and what
---   copy_file loses. A caller that removes the original afterwards has to keep it if there are any.
---   If it fails, the files that were already copied remain.
--- max_bytes: Fails if the files contain more than this in total. nil: no limit.
+-- max_total_bytes: Fails if the files contain more than this in total. nil: no limit.
+-- max_concurrent_file_copies: How many files are copied at the same time, at least 1. More than 1 is faster if reading the files takes long and
+--   can be done for several at a time, such as conversions in processes of their own. Each can take as much memory as its content.
+-- should_skip_unreadable_files: If a file can't be read or converted, copy the others, and report the file as a data loss with the
+--   recognized_cause "uncopied file". Otherwise, the first one ends the copying.
+--: FolderCopyOptions = { max_total_bytes = Optional(Number), max_concurrent_file_copies = Number, should_skip_unreadable_files = Boolean }
+
+-- copy_folder_concurrently(source_folder, destination, folder_copy_options, callback): Copies recursively and reports progress. The data
+--   losses list links that the destination doesn't support or that lead out of the folder, special files, hard links, entries that couldn't
+--   be listed, files that were skipped, and what copy_file loses. A caller that removes the original afterwards has to keep it if there are any.
+--   If it fails, which always happens if something can't be written, the files that were already copied remain.
 -- on_copy_found_in_source(): Called if the destination is inside of the source folder. The copy itself isn't copied then. Requires a
 --   destination name that nothing in the source folder has, because storages can't always tell whether two folders are the same. nil: The
 --   destination is never inside of the source folder.
+function M.copy_folder_concurrently(source_folder, destination, folder_copy_options, callback, on_copy_found_in_source)
+	--: is(source_folder, Folder)
+	--: is(destination, EntryDestination)
+	--: is(folder_copy_options, FolderCopyOptions)
+	--: is(callback, results.ResultCallback(results.WithDataLosses(Subfolder)))
+	--: is(on_copy_found_in_source, Optional(Function({}, {})))
+	--: returns(Operation)
+	--: UncopiedEntry = { uncopied_entry = Entry, target_folder = Folder, parent_path = String }
+	local max_total_bytes, max_concurrent_operations = folder_copy_options.max_total_bytes, math.max(1, folder_copy_options.max_concurrent_file_copies)
+	local data_losses, copied_file_count, read_byte_count = {}, 0, 0
+	--: is(data_losses, List(results.DataLoss))
+	-- The last one is next. Its folders are listed when it's their turn, so that the list stays short.
+	local uncopied_entries, running_operations, running_count, progress_callbacks = {}, {}, 0, {}
+	--: is(uncopied_entries, List(UncopiedEntry)); is(running_operations, Map(Number, Operation)); is(progress_callbacks, List(Function({ results.Progress }, {})))
+	local copied_folder, error_result, is_canceled, is_finished, is_starting, last_operation_id = nil, nil, false, false, false, 0
+	--: is(copied_folder, Optional(Subfolder)); is(error_result, Optional(results.ErrorResult))
+	local function add_data_loss(lost_item_description, reason)
+		--: is(lost_item_description, String); is(reason, String)
+		--: returns()
+		data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason }
+	end
+	local function cancel_running_operations()
+		--: returns()
+		local operations = {} --: is(operations, List(Operation))
+		for _, operation in pairs(running_operations) do operations[#operations + 1] = operation end
+		for _, operation in ipairs(operations) do operation.cancel() end
+	end
+	-- Only the first error is reported. The result is delivered once nothing is running any more.
+	local function stop_with_error(result)
+		--: is(result, results.ErrorResult)
+		--: returns()
+		if error_result then return end
+		error_result = result
+		cancel_running_operations()
+	end
+	local copy_next_entries = nil --: is(copy_next_entries, Optional(Function({}, {})))
+	-- start(finish): Starts an operation, which calls finish() at its end.
+	local function run_operation(start)
+		--: is(start, Function({ Function({}, {}) }, { Operation }))
+		--: returns()
+		last_operation_id = last_operation_id + 1
+		local operation_id, is_over = last_operation_id, false
+		running_count = running_count + 1
+		local operation = start(function()
+			if is_over then return end
+			is_over = true
+			running_operations[operation_id], running_count = nil, running_count - 1
+			if copy_next_entries then copy_next_entries() end
+		end)
+		if is_over then return end
+		running_operations[operation_id] = operation
+		if error_result or is_canceled then operation.cancel() end
+	end
+	-- Notes whether reading fails, and counts the bytes that are read, because sizes in archives can be wrong.
+	local function watch_reading(file, on_read_failure)
+		--: is(file, files.File); is(on_read_failure, Function({}, {}))
+		--: returns(files.File)
+		local file_byte_count = 0
+		local function check_content(result, end_byte)
+			--: is(result, results.Result(String)); is(end_byte, Number)
+			--: returns(results.Result(String))
+			if result.discriminator ~= "done" then
+				on_read_failure()
+				return result
+			end
+			if end_byte > file_byte_count then read_byte_count, file_byte_count = read_byte_count + end_byte - file_byte_count, end_byte end
+			if max_total_bytes and read_byte_count > max_total_bytes then return results.failed(("it contains more than %.0f bytes"):format(max_total_bytes)) end
+			return result
+		end
+		local watched_file = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, data_losses_on_change = {}, list_properties = file.list_properties, list_conversion_data_losses = file.list_conversion_data_losses,
+			read_part = function(range, part_callback)
+				return file.read_part(range, function(result) part_callback(check_content(result, range.from_byte + (result.discriminator == "done" and #result.value or 0))) end)
+			end, read = function(content_callback)
+				return file.read(function(result) content_callback(check_content(result, result.discriminator == "done" and #result.value or 0)) end)
+			end } --: is(watched_file, files.File)
+		if max_total_bytes then
+			-- So that the file is copied in chunks, and not read whole if it's larger than it says.
+			watched_file.size_bytes = nil
+			watched_file.read = function(content_callback) return files.read_whole_file(watched_file, content_callback) end
+		end
+		return watched_file
+	end
+	local function copy_file_entry(entry, target_folder, path)
+		--: is(entry, FileEntry); is(target_folder, Folder); is(path, String)
+		--: returns()
+		run_operation(function(finish)
+			local has_read_failure = false
+			return M.copy_file(watch_reading(entry.file, function() has_read_failure = true end), { folder = target_folder, name = entry.name }, function(result)
+				if result.discriminator ~= "done" then
+					-- Names the file, since there can be thousands.
+					if result.discriminator == "stopped" then stop_with_error(result)
+					elseif has_read_failure and folder_copy_options.should_skip_unreadable_files then
+						data_losses[#data_losses + 1] = { recognized_cause = "uncopied file", lost_item_description = path, identifying_content = path, reason = result.error_message }
+					elseif result.discriminator == "failed" then stop_with_error(results.failed(path .. ": " .. result.error_message))
+					else stop_with_error(result) end
+					return finish()
+				end
+				copied_file_count = copied_file_count + 1
+				if (entry.known_hard_link_count or 1) > 1 then add_data_loss(path .. ": its hard links", "each was copied as a separate file") end
+				for _, data_loss in ipairs(result.value.data_losses) do
+					data_losses[#data_losses + 1] = { recognized_cause = data_loss.recognized_cause, lost_item_description = path .. ": " .. data_loss.lost_item_description, identifying_content = data_loss.identifying_content, reason = data_loss.reason, changes_missing_since_unix_seconds = data_loss.changes_missing_since_unix_seconds }
+				end
+				for _, on_progress in ipairs(progress_callbacks) do on_progress({ completed_count = copied_file_count, total_count = nil, unit = "files" }) end
+				finish()
+			end)
+		end)
+	end
+	local function list_folder(folder, target_folder, path)
+		--: is(folder, Folder); is(target_folder, Folder); is(path, String)
+		--: returns()
+		run_operation(function(finish)
+			return results.list_all_with_data_losses(folder.list, function(result)
+				--: is(result, results.Result(results.WithDataLosses(List(Entry))))
+				if result.discriminator ~= "done" then
+					stop_with_error(result)
+					return finish()
+				end
+				for _, data_loss in ipairs(result.value.data_losses) do add_data_loss(path .. data_loss.lost_item_description, data_loss.reason) end
+				for _, entry in ipairs(result.value.value) do uncopied_entries[#uncopied_entries + 1] = { uncopied_entry = entry, target_folder = target_folder, parent_path = path } end
+				finish()
+			end)
+		end)
+	end
+	local function copy_subfolder(subfolder, target_folder, path)
+		--: is(subfolder, Subfolder); is(target_folder, Folder); is(path, String)
+		--: returns()
+		local add_folder = target_folder.add_folder
+		if not add_folder then return stop_with_error(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end
+		run_operation(function(finish)
+			return add_folder(subfolder.name, function(result)
+				if result.discriminator ~= "done" then stop_with_error(result) else list_folder(subfolder, result.value, path .. "/") end
+				finish()
+			end)
+		end)
+	end
+	local function copy_link(link, target_folder, parent_path)
+		--: is(link, Link); is(target_folder, Folder); is(parent_path, String)
+		--: returns()
+		local add_link = target_folder.add_link
+		if not add_link then return add_data_loss(parent_path .. link.name, "links aren't supported there") end
+		if M.is_link_target_outside(parent_path, link.link_target) then return add_data_loss(parent_path .. link.name, "it points outside of the copied folder") end
+		run_operation(function(finish)
+			return add_link({ name = link.name, link_target = link.link_target }, function(result)
+				if result.discriminator == "done" then return finish() end
+				stop_with_error(result)
+				finish()
+			end)
+		end)
+	end
+	copy_next_entries = function()
+		--: returns()
+		-- An operation that ends immediately would call this recursively.
+		if is_starting or is_finished then return end
+		is_starting = true
+		while not error_result and not is_canceled and running_count < max_concurrent_operations do
+			local next_entry = table.remove(uncopied_entries)
+			if not next_entry then break end
+			local entry, target_folder, path = next_entry.uncopied_entry, next_entry.target_folder, next_entry.parent_path .. next_entry.uncopied_entry.name
+			if entry.discriminator == "folder" and on_copy_found_in_source and entry.name == destination.name then on_copy_found_in_source()
+			elseif entry.discriminator == "folder" then copy_subfolder(entry, target_folder, path)
+			elseif entry.discriminator == "file" then copy_file_entry(entry, target_folder, path)
+			elseif entry.discriminator == "link" then copy_link(entry, target_folder, next_entry.parent_path)
+			else add_data_loss(path, "it's neither a file, a folder nor a link") end
+		end
+		is_starting = false
+		if running_count > 0 then return end
+		is_finished = true
+		if error_result then return callback(error_result) end
+		if is_canceled or not copied_folder then return callback({ discriminator = "stopped" }) end
+		callback(results.success_with_data_losses(copied_folder, data_losses))
+	end
+	local add_destination_folder = destination.folder.add_folder
+	-- Lists first, so that no folder is created if the original can't be read.
+	run_operation(function(finish)
+		return source_folder.list(function(first_page_result)
+			--: is(first_page_result, results.Result(results.ListPage(Entry)))
+			if first_page_result.discriminator ~= "done" then
+				stop_with_error(first_page_result)
+				return finish()
+			end
+			if not add_destination_folder then stop_with_error(results.failed(ADDING_UNSUPPORTED_MESSAGE))
+			elseif not is_canceled then
+				run_operation(function(finish_adding)
+					return add_destination_folder(destination.name, function(subfolder_result)
+						if subfolder_result.discriminator ~= "done" then stop_with_error(subfolder_result)
+						else
+							copied_folder = subfolder_result.value
+							list_folder(source_folder, subfolder_result.value, "")
+						end
+						finish_adding()
+					end)
+				end)
+			end
+			finish()
+		end)
+	end)
+	return { cancel = function()
+		if is_finished or is_canceled then return end
+		is_canceled = true
+		cancel_running_operations()
+	end, subscribe_to_progress = function(on_progress) progress_callbacks[#progress_callbacks + 1] = on_progress end }
+end
+
+-- copy_folder(source_folder, destination, max_bytes, callback): Like copy_folder_concurrently, but copies one file at a time, and fails if a
+--   file can't be read.
+-- max_bytes: Fails if the files contain more than this in total. nil: no limit.
+-- on_copy_found_in_source: As in copy_folder_concurrently.
 function M.copy_folder(source_folder, destination, max_bytes, callback, on_copy_found_in_source)
 	--: is(source_folder, Folder)
 	--: is(destination, EntryDestination)
@@ -326,101 +550,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback, on_copy_
 	--: is(callback, results.ResultCallback(results.WithDataLosses(Subfolder)))
 	--: is(on_copy_found_in_source, Optional(Function({}, {})))
 	--: returns(Operation)
-	local operation_sequence, data_losses, copied_file_count, copied_bytes = results.create_operation_sequence_with_progress(), {}, 0, 0
-	--: is(data_losses, List(results.DataLoss))
-	local function add_data_loss(lost_item_description, reason)
-		--: is(lost_item_description, String); is(reason, String)
-		--: returns()
-		data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason }
-	end
-	-- Counts the bytes that are read, because sizes in archives can be wrong.
-	local function limit_file_size(file)
-		--: is(file, files.File)
-		--: returns(files.File)
-		if not max_bytes then return file end
-		local max_total_bytes = max_bytes
-		local function read_part(range, part_callback)
-			--: is(range, files.Range)
-			--: is(part_callback, results.ResultCallback(String))
-			--: returns(Operation)
-			return file.read_part(range, function(part_result)
-				if part_result.discriminator == "done" and copied_bytes + range.from_byte + #part_result.value > max_total_bytes then return part_callback(results.failed(("it contains more than %.0f bytes"):format(max_total_bytes))) end
-				part_callback(part_result)
-			end)
-		end
-		-- size_bytes is nil, so that the file is copied in chunks.
-		local limited_file = { is_same_as = file.is_same_as, size_bytes = nil, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, data_losses_on_change = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(limited_file, files.File)
-		limited_file.read = function(content_callback) return files.read_whole_file(limited_file, content_callback) end
-		return limited_file
-	end
-	local function copy_entries(source, target_folder, relative_path, continuation)
-		--: is(source, Folder)
-		--: is(target_folder, Folder)
-		--: is(relative_path, String)
-		--: is(continuation, Function({}, {}))
-		--: returns()
-		operation_sequence.set_current_operation(results.list_all_with_data_losses(source.list, function(result)
-			--: is(result, results.Result(results.WithDataLosses(List(Entry))))
-			if result.discriminator ~= "done" then return callback(result) end
-			for _, data_loss in ipairs(result.value.data_losses) do add_data_loss(relative_path .. data_loss.lost_item_description, data_loss.reason) end
-			local remaining_entries = result.value.value
-			local function copy_next_entry()
-				--: returns()
-				if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
-				local entry = table.remove(remaining_entries)
-				if not entry then return continuation() end
-				local name = entry.name
-				if entry.discriminator == "folder" and on_copy_found_in_source and name == destination.name then
-					on_copy_found_in_source()
-					copy_next_entry()
-				elseif entry.discriminator == "folder" then
-					local add_folder = target_folder.add_folder
-					if not add_folder then return callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end
-					operation_sequence.set_current_operation(add_folder(name, function(subfolder_result)
-						if subfolder_result.discriminator ~= "done" then return callback(subfolder_result) end
-						copy_entries(entry, subfolder_result.value, relative_path .. name .. "/", copy_next_entry)
-					end))
-				elseif entry.discriminator == "file" then
-					operation_sequence.set_current_operation(M.copy_file(limit_file_size(entry.file), { folder = target_folder, name = name }, function(copy_result)
-						-- Names the file, since there can be thousands.
-						if copy_result.discriminator == "failed" then return callback(results.failed(relative_path .. name .. ": " .. copy_result.error_message)) end
-						if copy_result.discriminator ~= "done" then return callback(copy_result) end
-						copied_file_count = copied_file_count + 1
-						copied_bytes = copied_bytes + (copy_result.value.value.file.size_bytes or 0)
-						if (entry.known_hard_link_count or 1) > 1 then add_data_loss(relative_path .. name .. ": its hard links", "each was copied as a separate file") end
-						for _, data_loss in ipairs(copy_result.value.data_losses) do add_data_loss(relative_path .. name .. ": " .. data_loss.lost_item_description, data_loss.reason) end
-						operation_sequence.report_progress({ completed_count = copied_file_count, total_count = nil, unit = "files" })
-						copy_next_entry()
-					end))
-				elseif entry.discriminator == "link" then
-					local add_link = target_folder.add_link
-					if not add_link or M.is_link_target_outside(relative_path, entry.link_target) then
-						add_data_loss(relative_path .. name, add_link and "it points outside of the copied folder" or "links aren't supported there")
-						return copy_next_entry()
-					end
-					operation_sequence.set_current_operation(add_link({ name = name, link_target = entry.link_target }, function(link_result)
-						if link_result.discriminator ~= "done" then return callback(link_result) end
-						copy_next_entry()
-					end))
-				else
-					add_data_loss(relative_path .. name, "it's neither a file, a folder nor a link")
-					copy_next_entry()
-				end
-			end
-			copy_next_entry()
-		end))
-	end
-	local add_destination_folder = destination.folder.add_folder
-	operation_sequence.set_current_operation(source_folder.list(function(first_page_result)
-		--: is(first_page_result, results.Result(results.ListPage(Entry)))
-		if first_page_result.discriminator ~= "done" then return callback(first_page_result) end
-		if not add_destination_folder then return callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end
-		operation_sequence.set_current_operation(add_destination_folder(destination.name, function(subfolder_result)
-			if subfolder_result.discriminator ~= "done" then return callback(subfolder_result) end
-			copy_entries(source_folder, subfolder_result.value, "", function() callback(results.success_with_data_losses(subfolder_result.value, data_losses)) end)
-		end))
-	end))
-	return operation_sequence.operation
+	return M.copy_folder_concurrently(source_folder, destination, { max_total_bytes = max_bytes, max_concurrent_file_copies = 1, should_skip_unreadable_files = false }, callback, on_copy_found_in_source)
 end
 
 -- remove_with_contents(subfolder, callback): Removes recursively. Stops at the first failure; what was already removed stays removed.

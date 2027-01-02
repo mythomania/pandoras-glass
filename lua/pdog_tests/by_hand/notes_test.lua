@@ -5,6 +5,7 @@ local neighbors = require("pdog_tests.neighbors")
 local notebooks = require("notes.notebook")
 local property = require("search.property")
 local results = require("results")
+local html_serializer, markup_parsers_and_serializers = require("pdog.startup.html_serializer").create_html_serializer(), require("pdog.startup.markup_parsers_and_serializers")
 local support = ...
 
 -- make(world) -> { notebook, again() -> another Notebook of the same, by a program that knows nothing of this one
@@ -81,11 +82,12 @@ local function put(own, name, content)
 	own.write(name, content)
 end
 local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return NOW end }) end
-local function in_files(world, open, files)
+-- open_notebook(shared_options, told): adds the parser and the serializer for the notes to the options.
+local function in_files(world, open_notebook, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
 	local function start()
-		return world.value(function(told) return open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return open_notebook({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	return { notebook = start(), again = start, path = own.path, beside = beside.path, raw = files_of(own.path), put = function(name, content) put(own, name, content) end, own = own }
 end
@@ -98,8 +100,20 @@ local function typing(own, written)
 	end
 end
 
+local function open_with_markdown(open, markdown_syntax)
+	return function(options, told)
+		options.markdown_parser = markup_parsers_and_serializers.create_markdown_parser(html_serializer, options.tools, markdown_syntax)
+		options.markdown_serializer = markup_parsers_and_serializers.create_markdown_serializer(html_serializer, markdown_syntax)
+		return open(options, told)
+	end
+end
+local function open_org_notebook(options, told)
+	return require("notes.org").open({ org_parser = markup_parsers_and_serializers.create_org_parser(options.tools), org_serializer = markup_parsers_and_serializers.create_org_serializer(), tools = options.tools, clock = options.clock, name = options.name, folder = options.folder, unfinished = options.unfinished }, told)
+end
+
 function IMPLS.obsidian(world)
-	local own = in_files(world, require("notes.obsidian").open, { [".obsidian/app.json"] = "{}" })
+	local obsidian = require("notes.obsidian")
+	local own = in_files(world, open_with_markdown(obsidian.open, obsidian.OBSIDIAN_MARKDOWN_SYNTAX), { [".obsidian/app.json"] = "{}" })
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.one_folder = true, true, true, true
 	own.type = typing(own, function(text) return "\n" .. text .. "\n" end)
 	own.box = function(text) return "- [ ] " .. text end
@@ -107,7 +121,8 @@ function IMPLS.obsidian(world)
 end
 
 function IMPLS.logseq(world)
-	local own = in_files(world, require("notes.logseq").open, { ["logseq/config.edn"] = "{:meta/version 1\n ;; :journal/page-title-format \"no\"\n :journal/page-title-format \"MMM do, yyyy\"\n :file/name-format :triple-lowbar}\n" })
+	local logseq = require("notes.logseq")
+	local own = in_files(world, open_with_markdown(logseq.open, logseq.LOGSEQ_MARKDOWN_SYNTAX), { ["logseq/config.edn"] = "{:meta/version 1\n ;; :journal/page-title-format \"no\"\n :journal/page-title-format \"MMM do, yyyy\"\n :file/name-format :triple-lowbar}\n" })
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.parts_stay, own.tags_are_links = true, true, true, true, true, true
 	own.type = typing(own, function(text) return "\n- " .. text .. "\n" end)
 	own.box = function(text) return "TODO " .. text end
@@ -116,7 +131,7 @@ function IMPLS.logseq(world)
 end
 
 function IMPLS.org(world)
-	local own = in_files(world, require("notes.org").open)
+	local own = in_files(world, open_org_notebook)
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.one_folder = true, true, true, true, true
 	own.type = typing(own, function(text) return "\n" .. text .. "\n" end)
 	own.box = function(text) return "* TODO " .. text end
@@ -125,6 +140,7 @@ function IMPLS.org(world)
 end
 
 function IMPLS.our_store(world)
+	local store_notebook = require("notes.store_notebook")
 	local path = world.directory().path .. "/things"
 	-- Its helping processes only end a moment after it's closed, and would make files where the folder is just being removed.
 	world.finally(function()
@@ -142,7 +158,7 @@ function IMPLS.our_store(world)
 			keeper.detect_external_changes()
 			f()
 		end, at) end }
-		return require("notes.store_notebook").open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
+		return store_notebook.open({ markdown_parser = markup_parsers_and_serializers.create_markdown_parser(html_serializer, tools, store_notebook.STORED_NOTES_MARKDOWN_SYNTAX), markdown_serializer = markup_parsers_and_serializers.create_markdown_serializer(html_serializer, store_notebook.STORED_NOTES_MARKDOWN_SYNTAX), tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
 	end
 	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
 	local keeper
@@ -181,7 +197,7 @@ function IMPLS.notion(world)
 	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
 	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base_path = "", headers = module.HEADERS, sign_request = module.sign("made-up") })
 	local function start()
-		return world.value(function(told) return module.open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return module.open({ markdown_parser = markup_parsers_and_serializers.create_markdown_parser(html_serializer, world.tools, module.NOTION_MARKDOWN_SYNTAX), markdown_serializer = markup_parsers_and_serializers.create_markdown_serializer(html_serializer, module.NOTION_MARKDOWN_SYNTAX), tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	local own = { again = start, moving_loses = ": a link Not yet\n: the part that a link points to the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
 	own.notebook = start()

@@ -3,8 +3,9 @@
 -- plan.param(how, label), plan.result(how, from), plan.field(name, how) -> a new one with default values
 --
 --: Size = { of = Number, scale = Number }
---: Place = { of = Number, path = String, kind = String }
+--: Place = { of = Number, path = String, kind = String, is_64_bit_integer = Optional(Boolean) }
 --   A value that C receives: the parameter `of`, or with a path, that field of the struct that it points to. kind: of an id, or ""
+--     is_64_bit_integer: a wrapper reads it as a cdata object, whose arithmetic overflows
 --: Ask = { how = String, call = String, through = String, type = String, place = Place, other = Place, value = Number, high = Number,
 --:     fields = List(String), values = List(Number), message = String, is_not = Optional(Boolean) }
 --   A condition to check before a call. `call`: a function of the library, or an access of fields.lua. fields: the numbers of a struct, or its memories. message: for the user
@@ -14,8 +15,9 @@
 --       none; with is_not, anything else. "holds": the same for a field that determines the content of a union; also true if there is a NULL on
 --       the way. "below": the place is less than what it returns for `other`. "index": the same for a list in an object; also true if there is a
 --       NULL on the way. "belongs": it returns the id `other`
---     "after": `call` was never called for the id. "finished": see is_unfinished_until in call_plan_builder.lua
---     "another": the ids differ. "most": the number isn't larger than `other`. "between": it's from `value` to
+--     "after": `call` was never called for the id or object. "finished": see is_unfinished_until in call_plan_builder.lua
+--     "created_and_owned_by_lua": for an object whose calls are remembered: Lua has the only reference, so it isn't forgotten while C has it
+--     "another": the ids differ. "most": the number, times `value`, isn't larger than `other`; with `call`, the number is what it returns for the place. "between": it's from `value` to
 --       `high`. "truth": it's true if `value` is 1, else false
 --     "unit": the vector of `fields` has the length 1, with the tolerance `value`. "apart": the distance between two vectors
 --       is larger than `value`. "turn": the same for consecutive elements of a memory
@@ -26,11 +28,19 @@
 --: Slot = { of = Number, name = String, index = Number }
 --   A place in which an object keeps something until something else is put there. of: the parameter with the object. index: the
 --     parameter with the number of the place, or 0 if there is only one
+--: AddressWrittenByC = { written_field_name = String, release_function_symbol = String, is_copied_for_lua = Boolean }
+--   A field of a struct into which C writes the address of memory that the caller then owns and has to release. is_copied_for_lua: Lua gets
+--     a copy, unless the call failed
+--: RememberedCall = { remembering_param_index = Number, remembered_function_name = String }
+--   The id or object in this parameter records that the function was called for it. The name is that in the claim that asks for it
+--: OutputWriterTarget = { filled_param_index = Number, writer_function_field_name = String, writer_data_field_name = String, declared_writer_function_name = String }
+--   The fields of the struct in parameter filled_param_index that get the library's writer function and the address of this parameter's
+--   struct during the call. Such a parameter is one of the Lua function only, not of the one in C
 --: Param = { how = String, label = String, index = Number, type = String, lo = Number, hi = Number, masks = List(Number),
 --:     part = String, part_of = Number, is_at = Boolean, required = Number, values = List(Number), sizes = List(Size), memory = String, least = Number, writes = Boolean,
 --:     nullable = Boolean, kind = String, keep = String, keeper = Number, refers = Boolean, leads = Boolean,
 --:     is_read = Boolean, callback = Optional(Callback), reads = List(String), wide = Boolean, is_new = Boolean,
---:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean, slot = Slot }
+--:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean, slot = Slot, addresses_written_by_c = List(AddressWrittenByC), output_writer_targets = List(OutputWriterTarget) }
 --   how: what the wrapper passes to C:
 --     "number": an integer from lo to hi. "float": from lo to hi, or any. "flags": a combination of complete `masks`, which must include
 --       all of `required`; if there are `values`, the remaining bits must equal one of these. "choice": one of
@@ -86,10 +96,10 @@
 --     stays: only for one in a struct: the object that the call returns keeps it
 --     unused: the number of unused registers before parameters on the stack
 --: Call = { name = String, symbol = String, c_name = String, params = List(Param), results = List(Result),
---:     failure = Failure, sets_errno = Boolean, arguments = Number, asks = List(Ask), remembers = Number, empties = List(Slot),
+--:     failure = Failure, sets_errno = Boolean, arguments = Number, asks = List(Ask), calls_remembered_before = List(RememberedCall), calls_remembered_after_success = List(RememberedCall), empties = List(Slot),
 --:     unfinished = Number, until_ = String, finisher = Number, access = String, is_set = Boolean }
 --   access: of fields.lua, for a getter or, with is_set, a setter of an object's field, or "". symbol is then its name
---   remembers: the parameter whose id records that this function was called for it, or 0.
+--   calls_remembered_before: for is_never_after, whatever becomes of the call. calls_remembered_after_success: for is_unfinished_until
 --   empties: places in which something else than kept bytes is now
 --   unfinished: the object that isn't finished until `until_` is called for the id `finisher`, or 0
 --: Field = { name = String, path = String, how = String, offset = Number, lo = Number, hi = Number, wide = Boolean,
@@ -137,7 +147,7 @@ function plan.param(how, label)
 	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {}, part = "", part_of = 0, is_at = false,
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false, pieces = {}, threads = -1, origin = "", is_sealed = false,
-		is_on_stack = false, slot = { of = 0, name = "", index = 0 } }
+		is_on_stack = false, slot = { of = 0, name = "", index = 0 }, addresses_written_by_c = {}, output_writer_targets = {} }
 end
 
 function plan.create_result(how, from)

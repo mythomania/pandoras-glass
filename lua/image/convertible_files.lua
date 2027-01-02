@@ -4,10 +4,10 @@
 -- A copy is complete in memory before it's written, and written without a break, so there is never a partial file while other code runs.
 local byte_functions = require("image.metadata.bytes")
 local containers = require("image.metadata.containers")
-local batch_conversion = require("image.batch_conversion")
+--: local batch_conversion = require("image.batch_conversion")
 local image_cropping = require("image.image_cropper")
 local files = require("files.file")
-local metadata_blocks = require("image.metadata.metadata_blocks")
+local image_dimensions = require("image.image_dimensions")
 local file_categories = require("files.file_categories")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
@@ -17,13 +17,12 @@ local image_formats = require("pdog.image_formats")
 local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
 local video_source = require("video.media_source")
-local tiff_structure = require("image.metadata.tiff")
+local results = require("results")
 
 local M = {}
 
 -- MAX_SLICE_MS: How long the search runs before other code can run.
--- READ_START_BYTES: How much of each image is read. Enough for the size, which most formats have at the beginning.
-local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
+local MAX_SLICE_MS = 10
 -- The same as for other new files (files.disk_worker_tasks): readable by everyone, writable by the user.
 local NEW_FILE_PERMISSIONS = 420
 
@@ -39,7 +38,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 	--: is(dependencies, FileConverterDependencies); is(image_cropper, image_cropping.ImageCropper); is(create_png_chunk, Function({ String, String }, { String }))
 	--: returns(batch_conversion.ImageConverter)
 	local disk = dependencies.image_files
-	local all_containers = containers.create_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk)
+	local find_displayed_dimensions = image_dimensions.create_displayed_dimensions_finder(containers.create_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk))
 
 	-- Returns the error of the system without the path in front, which is shown separately. Then files with the same error can be grouped.
 	local function describe_failure(summary, error_message)
@@ -58,35 +57,9 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		if status.file_type ~= "file" then return nil, "Not a file.", 0 end
 		local file, error_message = disk.open_file_for_reading(path_to_read)
 		if not file then return nil, describe_failure("Can't be read", error_message), 0 end
-		local first_bytes, read_error = file:read(READ_START_BYTES)
+		local first_bytes, read_error = file:read(image_dimensions.DIMENSION_READ_BYTES)
 		file:close()
 		return first_bytes, not first_bytes and describe_failure("Can't be read", read_error) or nil, status.size
-	end
-	-- Returns the displayed width and height, if the first bytes contain them.
-	local function find_displayed_dimensions(first_bytes)
-		--: is(first_bytes, String)
-		--: returns(Optional(Number), Optional(Number))
-		local found_metadata = metadata_blocks.create_found_metadata("")
-		for _, container in ipairs(all_containers) do
-			if container.has_signature(first_bytes:sub(1, 64)) then
-				pcall(function() container.read_metadata(first_bytes, found_metadata) end)
-				break
-			end
-		end
-		local width, height = found_metadata.width, found_metadata.height
-		if not (width and height and width > 0 and height > 0) then return nil, nil end
-		for _, block in ipairs(found_metadata.blocks) do
-			if block.block_type == "exif" then
-				local worked, orientation = pcall(function()
-					local tiff = tiff_structure.parse_tiff(block.bytes, false)
-					local tag = tiff_structure.find_tag(tiff, "Image", tiff_structure.ORIENTATION_TAG)
-					return tag and tiff_structure.read_numbers(tiff, tag)[1] or 1
-				end)
-				if worked and orientation > 4 and orientation <= 8 then return height, width end
-				break
-			end
-		end
-		return width, height
 	end
 
 	local function find_images(selection, callbacks)
@@ -240,24 +213,47 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		return name, nil, false
 	end
 
-	local function convert_image(image, format_options, partial_file_name, callback)
-		--: is(image, batch_conversion.ImageToConvert); is(format_options, image_formats.ImageFormatOptions); is(partial_file_name, String); is(callback, Function({ batch_conversion.ConvertedCopy }, {}))
+	-- Calls callback(bytes, data_loss_messages) or callback(nil, nil, error_message), or doesn't call it if it's canceled.
+	local function convert_bytes(bytes, format_options, callback)
+		--: is(bytes, String); is(format_options, image_formats.ImageFormatOptions); is(callback, Function({ Optional(String), Optional(List(String)), Optional(String) }, {}))
 		--: returns()
 		local conversion = { is_canceled = false, opening_request = nil, opened_picture = nil } --: is(conversion, CurrentConversion)
 		current_conversion = conversion
-		local function finish(converted_copy)
-			--: is(converted_copy, batch_conversion.ConvertedCopy)
+		local function finish(new_bytes, data_loss_messages, error_message)
+			--: is(new_bytes, Optional(String)); is(data_loss_messages, Optional(List(String))); is(error_message, Optional(String))
 			--: returns()
 			if conversion.is_canceled then return end
 			conversion.is_canceled, current_conversion = true, nil
 			local picture = conversion.opened_picture
 			if picture then picture:close() end
-			callback(converted_copy)
+			callback(new_bytes, data_loss_messages, error_message)
 		end
+		conversion.opening_request = dependencies.open_image({ bytes = bytes }, function(picture, open_error)
+			if conversion.is_canceled then
+				if picture then picture:close() end
+				return
+			end
+			if not picture then return finish(nil, nil, describe_failure("Can't be read", open_error)) end
+			conversion.opened_picture = picture
+			local crop_request = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format_options.format,
+				quality = { quality_preset = format_options.quality_preset, max_file_bytes = format_options.most_bytes, format_quality = format_options.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = format_options.wanted_dimensions } --: is(crop_request, image_cropping.CropRequest)
+			image_cropper.crop_image(crop_request, function(new_file, crop_error)
+				if conversion.is_canceled then return end
+				if not new_file then return finish(nil, nil, describe_failure("Can't be converted", crop_error)) end
+				local data_loss_messages, display_warning = {}, picture.display_warning --: is(data_loss_messages, List(String))
+				if display_warning then data_loss_messages[1] = display_warning:sub(1, 1):upper() .. display_warning:sub(2) .. "." end
+				for message in (new_file.data_loss_message or ""):gmatch("[^\n]+") do data_loss_messages[#data_loss_messages + 1] = message end
+				finish(new_file.bytes, data_loss_messages, nil)
+			end)
+		end)
+	end
+	local function convert_image(image, format_options, partial_file_name, callback)
+		--: is(image, batch_conversion.ImageToConvert); is(format_options, image_formats.ImageFormatOptions); is(partial_file_name, String); is(callback, Function({ batch_conversion.ConvertedCopy }, {}))
+		--: returns()
 		local function fail(error_message, is_folder_closed)
 			--: is(error_message, Optional(String)); is(is_folder_closed, Boolean)
 			--: returns()
-			finish({ final_name = nil, copy_byte_count = nil, data_loss_message = nil, error_message = error_message or "Unknown error.", is_folder_unwritable = is_folder_closed })
+			callback({ final_name = nil, copy_byte_count = nil, data_loss_message = nil, error_message = error_message or "Unknown error.", is_folder_unwritable = is_folder_closed })
 		end
 		local first_bytes, error_message, byte_count = read_first_bytes(image.original_path)
 		if not first_bytes then return fail(error_message, false) end
@@ -265,24 +261,21 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		if size_problem then return fail("Can't be converted: " .. size_problem .. ".", false) end
 		local bytes, read_error = disk.read_file(image.original_path)
 		if not bytes then return fail(describe_failure("Can't be read", read_error), false) end
-		conversion.opening_request = dependencies.open_image({ bytes = bytes }, function(picture, open_error)
-			if conversion.is_canceled then
-				if picture then picture:close() end
-				return
-			end
-			if not picture then return fail(describe_failure("Can't be read", open_error), false) end
-			conversion.opened_picture = picture
-			local crop_request = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format_options.format,
-				quality = { quality_preset = format_options.quality_preset, max_file_bytes = format_options.most_bytes, format_quality = format_options.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = format_options.wanted_dimensions } --: is(crop_request, image_cropping.CropRequest)
-			image_cropper.crop_image(crop_request, function(new_file, crop_error)
-				if conversion.is_canceled then return end
-				if not new_file then return fail(describe_failure("Can't be converted", crop_error), false) end
-				local name, write_error, is_folder_closed = write_copy(image, partial_file_name, new_file.bytes)
-				if not name then return fail(write_error, is_folder_closed) end
-				local data_loss_message, display_warning = new_file.data_loss_message, picture.display_warning
-				if display_warning then data_loss_message = display_warning:sub(1, 1):upper() .. display_warning:sub(2) .. "." .. (data_loss_message and "\n" .. data_loss_message or "") end
-				finish({ final_name = name, copy_byte_count = #new_file.bytes, data_loss_message = data_loss_message, error_message = nil, is_folder_unwritable = false })
-			end)
+		convert_bytes(bytes, format_options, function(new_bytes, data_loss_messages, conversion_error)
+			if not new_bytes then return fail(conversion_error, false) end
+			local name, write_error, is_folder_closed = write_copy(image, partial_file_name, new_bytes)
+			if not name then return fail(write_error, is_folder_closed) end
+			callback({ final_name = name, copy_byte_count = #new_bytes, data_loss_message = data_loss_messages and data_loss_messages[1] and table.concat(data_loss_messages, "\n") or nil, error_message = nil, is_folder_unwritable = false })
+		end)
+	end
+	local function convert_image_content(bytes, format_options, callback)
+		--: is(bytes, String); is(format_options, image_formats.ImageFormatOptions); is(callback, results.ResultCallback(results.WithDataLosses(String)))
+		--: returns()
+		convert_bytes(bytes, format_options, function(new_bytes, data_loss_messages, error_message)
+			if not new_bytes then return callback(results.failed(error_message or "Unknown error.")) end
+			local data_losses = {} --: is(data_losses, List(results.DataLoss))
+			for _, message in ipairs(data_loss_messages or {}) do data_losses[#data_losses + 1] = { lost_item_description = "image data", reason = message } end
+			callback(results.success_with_data_losses(new_bytes, data_losses))
 		end)
 	end
 	local function cancel_conversion(callback)
@@ -296,7 +289,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		end
 		callback()
 	end
-	local converter = { find_images = find_images, convert_image = convert_image, cancel_conversion = cancel_conversion, close = function() cancel_conversion(function() end) end, on_converter_exit = nil } --: is(converter, batch_conversion.ImageConverter)
+	local converter = { find_images = find_images, convert_image = convert_image, convert_image_content = convert_image_content, cancel_conversion = cancel_conversion, close = function() cancel_conversion(function() end) end, on_converter_exit = nil } --: is(converter, batch_conversion.ImageConverter)
 	return converter
 end
 
