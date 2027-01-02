@@ -184,7 +184,8 @@ end
 --: is_data_type(General)
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in pdog.viewer. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.startup.lists)
--- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
+-- capture_screen(told, is_png_needed): takes a picture of all screens (pdog.startup.capture): told(the content of its draft file, nil, what the person should know about it or nil,
+--   what to call with the path of that file or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
 -- create_external_question_source(question_access): Also returns a function to call when the questions, or what is known about them, may have changed.
@@ -202,7 +203,7 @@ end
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
---:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
+--:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}), Boolean }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
 --:   move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})),
@@ -1632,7 +1633,7 @@ function M.new(o)
 			done()
 		end
 		local function go()
-			take(function(content, why, said)
+			take(function(content, why, said, store_screenshot_draft_at)
 				if not content then
 					if why then return failed(why) end
 					is_capturing = false
@@ -1640,9 +1641,13 @@ function M.new(o)
 					return done()
 				end
 				local path, trouble = o.drafts()
-				if not path then return failed(trouble or "there is no folder for it") end
-				local name = "Screenshot " .. o.date_text():gsub("T", " "):gsub(":", ".") .. ".png"
+				if not path then
+					if store_screenshot_draft_at then store_screenshot_draft_at(nil) end
+					return failed(trouble or "there is no folder for it")
+				end
+				local name = "Screenshot " .. o.date_text():gsub("T", " "):gsub(":", ".") .. (store_screenshot_draft_at and ".qoi" or ".png")
 				work.create_file(name, content, disk.folder_address_from_path(reach, path), function(change, no, at)
+					if store_screenshot_draft_at then store_screenshot_draft_at(change and disk.path_from_address(at) or nil) end
 					if not change then return failed(no) end
 					local _, own_name = thing.split_entry_address(at)
 					is_capturing = false
@@ -1652,7 +1657,7 @@ function M.new(o)
 					else open_new(at, own_name or name, said) end
 					done()
 				end)
-			end)
+			end, hear ~= nil)
 		end
 		-- The search window that this was chosen in must not be in the picture.
 		local before = finder

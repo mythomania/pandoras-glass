@@ -33,6 +33,7 @@ local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
 local pixel_images = require("draw.pixel_image")
 local pictures = require("image.image_reader")
+--: local screenshot_draft_storages = require("image.screenshot_draft_storage")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
 local results = require("results")
@@ -68,6 +69,7 @@ local web_loading = require("pdog.web_loading")
 --:   where_is = Function({ String }, { String }),
 --:   properties = Optional(set_properties.SetProperties),
 --:   character_names = Function({}, { names.CharacterNames }),
+--:   screenshot_draft_storage = Optional(screenshot_draft_storages.ScreenshotDraftStorage),
 --:   saving = savings.SaveQueue,
 --:   settings = own_settings.Settings,
 --:   person = elements.UserPreferences,
@@ -132,11 +134,14 @@ return function(o)
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local function open_picture(from, told)
+	local function open_picture_from_source(from, told)
 		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
 		return sys.open_image_source(from, told, nil)
 	end
+	-- A screenshot that was just taken is shown before its file is encoded.
+	local screenshot_draft_storage = o.screenshot_draft_storage
+	local open_picture = screenshot_draft_storage and screenshot_draft_storage.wrap_image_opener_for_screenshot_placeholders(open_picture_from_source) or open_picture_from_source
 	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = sys.memory, open = open_picture, create_png_chunk = require("draw.png_chunk").create_encoder(sys.memory).encode_chunk,
 		flattened_image_reader = require("image.flattened_reading").create_flattened_image_reader({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
 	local executables = executable_facts.new({ file_exists = function(path) return sys.files.status(path) ~= nil end })

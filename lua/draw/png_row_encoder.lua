@@ -9,9 +9,12 @@ local band, rshift = bit.band, bit.rshift
 
 -- output_bits_per_channel: 8 or 16. is_gray: only the red values are written.
 -- chunks: written before the pixels. The colors are sRGB, unless one of these says something else.
+-- is_fast_compression: for screenshots, where time matters more than the size of the file. Rows are stored as differences to the
+-- row above, only runs of equal pixels are matched, and all rows are kept in memory until the file is finished. Without effect for
+-- gray images and with 16 bits per channel.
 --: PngRowEncoderOptions = {
 --:   width = Number, height = Number, output_bits_per_channel = Number, is_gray = Boolean,
---:   has_alpha = Boolean, chunks = List(png_chunks.PngChunk),
+--:   has_alpha = Boolean, chunks = List(png_chunks.PngChunk), is_fast_compression = Optional(Boolean),
 --: }
 -- Gets the index of a row within this call of encode_rows, and writes red, green, blue and alpha of each of its pixels
 -- into the memory: from 0 to 255 or 65535, not premultiplied.
@@ -22,16 +25,21 @@ local band, rshift = bit.band, bit.rshift
 --: PngRowEncoders = { create_row_encoder = Function({ PngRowEncoderOptions }, { PngRowEncoder }) }
 
 local COMPRESSED_PART_BYTES = 16384
-local FILTER_TYPE_SUB = 1
+-- PNG, third edition, 9.2.
+local FILTER_TYPE_SUB, FILTER_TYPE_UP = 1, 2
 
 return function(memory)
 	--: is(memory, memories.Memory)
 	--: returns(PngRowEncoders)
-	local deflate_chunk, chunk_encoder = create_deflate(memory).deflate_chunk, png_chunks.create_encoder(memory)
+	local deflate, chunk_encoder = create_deflate(memory), png_chunks.create_encoder(memory)
+	local deflate_chunk, deflate_with_matches_at_one_distance = deflate.deflate_chunk, deflate.deflate_with_matches_at_one_distance
 	return { create_row_encoder = function(options)
 		local width, is_gray, has_alpha, has_16_bits = options.width, options.is_gray, options.has_alpha, options.output_bits_per_channel == 16
 		-- 11.2.1: the color type is 0 for gray and 2 for colors, plus 4 with alpha.
 		local color_type = (is_gray and 0 or 2) + (has_alpha and 4 or 0)
+		local is_fast = options.is_fast_compression == true and not is_gray and not has_16_bits
+		local bytes_per_pixel = ((is_gray and 1 or 3) + (has_alpha and 1 or 0)) * (has_16_bits and 2 or 1)
+		local uncompressed_buffer_byte_count = is_fast and (1 + width * bytes_per_pixel) * options.height or COMPRESSED_PART_BYTES
 		local header = png_chunks.encode_u32(width) .. png_chunks.encode_u32(options.height)
 			.. string.char(options.output_bits_per_channel, color_type) .. "\0\0\0"
 		local parts = {
@@ -39,7 +47,7 @@ return function(memory)
 			png_chunks.encode_leading_chunks(chunk_encoder, options.chunks),
 		}
 		--: is(parts, List(String))
-		local pending_bytes, pending_count, byte_sum, sum_of_sums = memory.Bytes(COMPRESSED_PART_BYTES), 0, 1, 0
+		local pending_bytes, pending_count, byte_sum, sum_of_sums = memory.Bytes(uncompressed_buffer_byte_count), 0, 1, 0
 		-- The header of the zlib stream is only in the first IDAT chunk.
 		local stream_header = "\120\1"
 		local function flush(is_last)
@@ -47,18 +55,37 @@ return function(memory)
 			--: returns()
 			byte_sum, sum_of_sums = png_chunks.update_adler32(byte_sum, sum_of_sums, pending_bytes, pending_count)
 			local checksum = is_last and png_chunks.encode_adler32(byte_sum, sum_of_sums) or ""
-			local compressed = deflate_chunk(pending_bytes:text(0, pending_count), is_last)
+			local compressed = is_fast and deflate_with_matches_at_one_distance(pending_bytes, pending_count, bytes_per_pixel) or deflate_chunk(pending_bytes:text(0, pending_count), is_last)
 			parts[#parts + 1] = chunk_encoder.encode_chunk("IDAT", stream_header .. compressed .. checksum)
 			stream_header, pending_count = "", 0
 		end
 		local function append_byte(value)
 			--: is(value, Number)
 			--: returns()
-			if pending_count == COMPRESSED_PART_BYTES then flush(false) end
+			if pending_count == uncompressed_buffer_byte_count then flush(false) end
 			pending_bytes:set(pending_count, value)
 			pending_count = pending_count + 1
 		end
 		local row, filtered_row, previous_pixel = memory.Int32s(width * 4), memory.Bytes(width * 8), memory.Int32s(4)
+		-- All zeros above the first row.
+		local previous_row = memory.Int32s(width * 4)
+		-- As filter_row, but with the row above instead of the pixel before, and written directly into the buffer, which has room
+		-- for all rows.
+		local function append_differences_to_previous_row()
+			--: returns()
+			pending_bytes:set(pending_count, FILTER_TYPE_UP)
+			local offset = pending_count + 1
+			for x = 0, width - 1 do
+				local red_index = x * 4
+				pending_bytes:set(offset, band(row:get(red_index) - previous_row:get(red_index), 255))
+				pending_bytes:set(offset + 1, band(row:get(red_index + 1) - previous_row:get(red_index + 1), 255))
+				pending_bytes:set(offset + 2, band(row:get(red_index + 2) - previous_row:get(red_index + 2), 255))
+				if has_alpha then pending_bytes:set(offset + 3, band(row:get(red_index + 3) - previous_row:get(red_index + 3), 255)) end
+				offset = offset + bytes_per_pixel
+			end
+			previous_row:copy(0, row, 0, width * 4)
+			pending_count = offset
+		end
 		-- Writes each byte of the row as its difference to the previous pixel (9.2), which compresses photographs and flat graphics
 		-- better. Returns their count.
 		local function filter_row()
@@ -84,8 +111,12 @@ return function(memory)
 		return { encode_rows = function(read_row, count, pause)
 			for y = 0, count - 1 do
 				read_row(y, row)
-				append_byte(FILTER_TYPE_SUB)
-				for index = 0, filter_row() - 1 do append_byte(filtered_row:get(index)) end
+				if is_fast then
+					append_differences_to_previous_row()
+				else
+					append_byte(FILTER_TYPE_SUB)
+					for index = 0, filter_row() - 1 do append_byte(filtered_row:get(index)) end
+				end
 				pause()
 			end
 		end, finish_file = function()

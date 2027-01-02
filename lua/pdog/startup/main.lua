@@ -544,7 +544,8 @@ return function(outside, start)
 	local kind_of = set_properties and set_properties.kind_of or nil
 	local extensions = require("pdog.startup.extensions").start({ on_computer = sys, open_archive = opener.open_inside, folder_on_disk = disk.get_folder, new_archives = require("pdog.startup.archive_writers")(sys), person_home = home,
 		shows_at = function(at, title) app().open(at, title) end, address_on_disk = function(path) return on_disk.entry_address_from_path(reach, path) end, asks_person = function(asked) app().confirm(asked) end, tells_person = function(text) app().say(text) end })
-	local ways = require("pdog.startup.viewers")({ things = things, where_is = where_is, sys = sys, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_from_address, folder = function(path) return disk.get_folder(path) end,
+	local screenshot_draft_storage = require("pdog.startup.screenshot_draft_storage")(sys, function(why) app().say("Can't save the screenshot draft: " .. why) end)
+	local ways = require("pdog.startup.viewers")({ screenshot_draft_storage = screenshot_draft_storage, things = things, where_is = where_is, sys = sys, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_from_address, folder = function(path) return disk.get_folder(path) end,
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return on_disk.entry_address_from_path(reach, path) end,
 		index_of = function(path) return indexes_early and indexes_early.folders.place(path) end, wave_color = function() return look.get_theme(nil, nil).colors.secondary_text_color end, log = log,
 		run_way = require("pdog.startup.script_runner")({ sys = sys, path_of = on_disk.path_from_address }),
@@ -748,7 +749,7 @@ return function(outside, start)
 		end)(),
 		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
-		capture_screen = require("pdog.startup.capture")(sys), blank_picture = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).blank_picture,
+		capture_screen = require("pdog.startup.capture")(sys, screenshot_draft_storage), blank_picture = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).blank_picture,
 		write_file = function(path, bytes)
 			local ok, why = sys.files.replace_file(path, bytes)
 			return not ok and (why or "it can't be written") or nil
@@ -867,12 +868,12 @@ return function(outside, start)
 			-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 			repeat
 				windows:run()
-				if made_program.is_opening() then sys.wait_for_events(100)
+				if made_program.is_opening() or screenshot_draft_storage.is_storing_screenshot() then sys.wait_for_events(100)
 				-- Others can go on looking at what is shared.
 				-- Nor does it end without a window if the person wants it to stay, to be called up again.
 				-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
 				elseif (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())) and not made_program.is_ending() and not windows:has_open_windows() then sys.wait_for_events(-1) end
-			until not windows:has_open_windows() and not made_program.is_opening() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())))
+			until not windows:has_open_windows() and not made_program.is_opening() and not screenshot_draft_storage.is_storing_screenshot() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())))
 		end)
 		local is_over = not trouble or trouble:sub(1, #INTERRUPTED) == INTERRUPTED
 		if trouble and not is_over then

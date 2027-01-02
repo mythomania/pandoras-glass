@@ -248,6 +248,8 @@ function M.create_image_cropper(options)
 			--: returns()
 			local row_encoder = png_row_encoder.create_row_encoder({
 				width = rectangle.width, height = rectangle.height, output_bits_per_channel = has_16_bit_channels and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks,
+				-- The app's screenshot drafts are QOI files (image.screenshot_draft_storage). Their PNG is waited for when they're copied.
+				is_fast_compression = job.crop_request.source_bytes:sub(1, 4) == "qoif",
 			})
 			local next_row, blend_pixel = 0, create_pixel_blender(color_conversion)
 			read_bands(job, rectangle, has_16_bit_channels, function(image, pause)

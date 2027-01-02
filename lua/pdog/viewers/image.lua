@@ -697,6 +697,8 @@ return function(o)
 						local add_to, save_as = around.add_to, around.save_as
 						local place = places.create_parameter(function(given)
 							local how, name = picture_formats.read(given.format), around.resource.name
+							-- A screenshot's draft is a QOI file, and is saved as a PNG unless another format is chosen.
+							if around.is_draft then name = name:gsub("%.qoi$", ".png") end
 							local ending = how and picture_formats.find_file_extension(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
 						end)

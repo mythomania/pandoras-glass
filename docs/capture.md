@@ -26,7 +26,9 @@ Still missing in the app:
 - a font choice for the text tool (the app's font chooser, [fonts.md](fonts.md));
 - closing the window after Copy or Save, for a screenshot started by the global shortcut.
 
-Taking a screenshot is slow, as the PNG is encoded before the window opens; [backlog.md](backlog.md), "Screenshots and capture", has the plan.
+The window shows a new screenshot before it's encoded. The draft file first holds a placeholder, and the window draws the captured pixels while another process encodes them as
+QOI, which then replaces the placeholder (`lua/image/screenshot_draft_storage.lua`). The program doesn't end before that. What is saved, copied or dragged from the window is a PNG,
+with a faster and somewhat different compression than other PNG files get: each row as differences from the row above, and repetitions of the previous pixel only.
 
 ## Unsaved screenshots and other drafts
 
