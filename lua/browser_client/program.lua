@@ -494,7 +494,7 @@ return function(json_codecs, browser, parts)
 		--: returns()
 		for _, one in ipairs(windows) do if one.own.resource.address == at then one.own.check_for_changes() end end
 	end
-	local work = doing.new({ resource_client = reach, types = types, folder_change_json_codecs = json_codecs.folder_change_json_codecs, files = files_there(json_codecs.folder_change_json_codecs, json_codecs.remote_files_json_codecs, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
+	local work = doing.new({ find_item_containing_folder = parts.find_item_containing_folder, resource_client = reach, types = types, folder_change_json_codecs = json_codecs.folder_change_json_codecs, files = files_there(json_codecs.folder_change_json_codecs, json_codecs.remote_files_json_codecs, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
 		local one = people[name]
 		return one ~= nil and one.of_interface == true
 	end, on_folder_content_changed = looked, on_resource_moved = function(from, to, name)
@@ -542,9 +542,10 @@ return function(json_codecs, browser, parts)
 		if folder_at then looked(folder_at) end
 	end })
 	local pasted = pasting.new({ resource_client = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, adjust_active_operation_count = function() end, log = log, schedule = wake, now_ms = now_ms,
-		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
+		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end,
+		prepare_copy_with_unsaved_changes = function(things, _, on_prepared) on_prepared(things, work) end })
 	local uploads = uploading.new({ folder_change_json_codecs = json_codecs.folder_change_json_codecs, browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
-	local drops = dropping.new({ keys = shipped.drop_action_by_modifiers, can_link = false })
+	local drops = dropping.new({ dragged_items = parts.dragged_items, keys = shipped.drop_action_by_modifiers, can_link = false })
 	local function stamp()
 		--: returns(String)
 		local now = browser.Date.new()
@@ -675,7 +676,7 @@ return function(json_codecs, browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { find_window_control_rows = nil --[[ pages can't change the settings that a row is arranged in, so they have the most used actions ]], trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
+	local program = { window_replacements = parts.window_replacements, find_window_control_rows = nil --[[ pages can't change the settings that a row is arranged in, so they have the most used actions ]], trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, create_files_with_shown_content = function(_, _, on_created) on_created({}) end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, continue_window_with_saved_file = continue_window_with_saved_file, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
@@ -756,7 +757,7 @@ return function(json_codecs, browser, parts)
 			return many
 		end, pending_folder_pick = nil, download = function(things) contents.download(browser, types, things) end, handle_drop_or_paste = take, drop_actions = drops, offer = function(things, verb)
 			if verb == "carry" then drops.set_dragged_items(things, "move", true) end
-			return offering.offer(things, verb, contents.dragged(browser, types, things))
+			return offering.offer(things, verb, contents.dragged(browser, types, things)), nil
 		end, find_accepted_media_type = function(given)
 			if not first.can_arrange then return nil end
 			return given.media_types[handed.OWN] and handed.OWN or given.media_types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.media_types)
@@ -864,7 +865,7 @@ return function(json_codecs, browser, parts)
 
 	-- From place to place in one window ----------------------------------------------------------------------------------
 
-	local moves = going.new({ browser = browser, reach = reach, types = types, open = function(at, told, how) if open_at then open_at(at, nil, told, 0, how) else told(nil, "") end end, go = go, kept = function(at) return kept[at] end,
+	local moves = going.new({ window_replacements = parts.window_replacements, browser = browser, reach = reach, types = types, open = function(at, told, how) if open_at then open_at(at, nil, told, 0, how) else told(nil, "") end end, go = go, kept = function(at) return kept[at] end,
 		quietly = function(own, is_quiet) closed.is_passing[own] = is_quiet or nil end, is_removed = is_removed, name_of = name_of, link_to = link_to, wanted = wanted, shows = function(at) return window_at(at, nil) ~= nil end,
 		is_open = function(own) return id_of(own) ~= nil end, own_of = function(id)
 			for _, one in ipairs(windows) do if one.own.id == id then return one.own end end

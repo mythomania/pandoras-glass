@@ -54,7 +54,7 @@ end
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.SyntaxHighlighter), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.SyntaxHighlighter, language = Optional(String) }
 --: is_data_type(Coloring)
 -- is_shared: other windows of the file show the same text, with the same changes.
---: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.StyleSheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.StyleSheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.StyleSheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.StyleSheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), tell_unsaved_text_content = Function({}, { Optional(way.Given) }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- show: what differs from the file is another now. mark: the text of the last commit reads otherwise. closed: nothing is written any more.
 --: View_ = { around = way.ViewerContext, field = fields.Field, show = Function({}, {}), mark = Function({}, {}), is_changed = Function({}, { Boolean }), recoded = Function({}, {}), look_again = Function({ Optional(String), Boolean, Optional(Boolean) }, {}) }
@@ -510,6 +510,12 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			for i, one in ipairs(open_files) do if one == file then table.remove(open_files, i) break end end
 		end
 		settled()
+	end, tell_unsaved_text_content = function()
+		if not is_changed() then return nil end
+		-- As it's shown at this moment, in the file's encoding.
+		local bytes = s.encoding.bytes(text_files.write(on:get_text(), s.form))
+		local shown = { name = around.resource.name, type = "text/plain", write = function(give) give(bytes) end, unsaved_content_identifier = "text " .. text_files.digest_of(on:get_content()) } --: is(shown, way.Given)
+		return shown
 	end, unsaved = function()
 		noted:record_read("unsaved")
 		noted:record_read("trouble")

@@ -91,6 +91,10 @@ function M.create_worker_context(c, memory, parent_process_id, architecture, roo
 			disk_folders.close()
 			file_watcher.close()
 		end }
+	end, continue_after_parent_ends = function()
+		assert((c.prctl_PR_SET_PDEATHSIG(0)), "cannot go on without the program")
+		-- A new session, so that a signal to the program's process group, as from a terminal, doesn't arrive here.
+		c.setsid()
 	end, lower_priority = function()
 		-- The lowest priority. The I/O priority follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)

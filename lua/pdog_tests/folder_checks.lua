@@ -354,6 +354,42 @@ function CHECKS.renaming_and_moving(world, own, eq)
 	eq(names(world, inner), "")
 end
 
+function CHECKS.a_folder_is_not_moved_into_itself(world, own, eq)
+	local folder = own.folder
+	local box = world.value(function(told) return folder.add_folder("box", told) end)
+	local inner = world.value(function(told) return box.add_folder("inner", told) end)
+	-- Its name only begins like the one of the folder.
+	local neighbor = world.value(function(told) return folder.add_folder("box 2", told) end)
+	add(world, box, "a", "1")
+	if not box.move_to then return end
+	for _, destination_folder in ipairs({ box, inner }) do
+		local result = world.ask(function(told) return box.move_to({ folder = destination_folder, name = "box" }, told) end)
+		eq(result.discriminator, "failed")
+		eq(result.error_message, "a folder can't be moved into itself or into a folder inside it")
+	end
+	eq(names(world, folder), "folder box, folder box 2")
+	eq(names(world, box), "file a, folder inner")
+	eq(names(world, inner), "")
+	local moved = world.value(function(told) return box.move_to({ folder = neighbor, name = "box" }, told) end)
+	eq(names(world, moved), "file a, folder inner")
+end
+
+-- Also where the storage can't tell that both are the same folder.
+function CHECKS.a_folder_is_copied_into_itself_once(world, own, eq)
+	local folder = own.folder
+	local box = world.value(function(told) return folder.add_folder("box", told) end)
+	local inner = world.value(function(told) return box.add_folder("inner", told) end)
+	add(world, inner, "a", "1")
+	local found_count = 0
+	local copy = world.value(function(told)
+		return folders.copy_folder(box, { folder = inner, name = "copy" }, nil, told, function() found_count = found_count + 1 end)
+	end).value
+	eq(found_count, 1)
+	eq(names(world, copy), "folder inner")
+	eq(names(world, list(world, copy).inner), "file a")
+	eq(names(world, inner), "file a, folder copy")
+end
+
 function CHECKS.links(world, own, eq)
 	local folder = own.folder
 	local add_link = folder.add_link

@@ -52,14 +52,15 @@ WindowSystem.collect_garbage_for_ms = {} --: is_interface_field(WindowSystem.col
 -- create_clipboard_data_source: returns what Ctrl+C copies when no text is selected, or nil.
 -- find_accepted_media_type: returns the type in which it accepts the data, or nil. The second argument is true for data that is being
 -- dragged. In that case, it's called again after each movement.
--- on_drag_over_changed: receives whether acceptable data is being dragged over the window.
+-- on_drag_over_changed(is_acceptable_data_over_window, is_any_data_over_window): called after each movement, and when the pointer leaves or
+-- the data is dropped. Text that a text field of the window would take counts as nothing.
 -- on_drop_or_paste: receives the data, and the position for a drop. Must call done() of the data offer after reading it.
 --: DataTransferCallbacks = {
 --:   on_drag_moved = Optional(Function({ List(String), Number, Number }, {})),
 --:   find_draggable_content = Function({ List(String) }, { Optional(data_exchange.DataSource), Optional(String) }),
 --:   create_clipboard_data_source = Function({}, { Optional(data_exchange.DataSource) }),
 --:   find_accepted_media_type = Function({ data_exchange.DataOffer, Boolean }, { Optional(String) }),
---:   on_drag_over_changed = Function({ Boolean }, {}),
+--:   on_drag_over_changed = Function({ Boolean, Boolean }, {}),
 --:   on_drop_or_paste = Function({ data_exchange.DataOffer, Optional(Number), Optional(Number) }, {}),
 --: }
 --: is_data_type(DataTransferCallbacks)
@@ -511,7 +512,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		if not data_transfer_callbacks or drag_event.popup then return drag_event.drag_phase == "drop" and drag_event.data_offer.finish_reading() end
 		if drag_event.drag_phase == "leave" then
 			input:end_drag_over()
-			return data_transfer_callbacks.on_drag_over_changed(false)
+			return data_transfer_callbacks.on_drag_over_changed(false, false)
 		end
 		local x, y, on_drag_moved = drag_event.x / window.scale, drag_event.y / window.scale, data_transfer_callbacks.on_drag_moved
 		if on_drag_moved then on_drag_moved(list_element_paths_at(x, y), x, y) end
@@ -519,18 +520,18 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		-- Text fields accept text but not files, even if the files are also offered as text.
 		local text = (not accepted_media_type or accepted_media_type == data_exchange.find_text_type(drag_event.data_offer.media_types)) and input:drag_over(x, y, drag_event.data_offer) or nil
 		if text then
-			data_transfer_callbacks.on_drag_over_changed(false)
+			data_transfer_callbacks.on_drag_over_changed(false, false)
 			if drag_event.drag_phase == "drop" then return input:drop_data_offer(x, y, drag_event.data_offer) end
 			return drag_event.data_offer.set_accepted_type(text)
 		end
 		input:end_drag_over()
 		if drag_event.drag_phase == "drop" then
-			data_transfer_callbacks.on_drag_over_changed(false)
+			data_transfer_callbacks.on_drag_over_changed(false, false)
 			if accepted_media_type then return data_transfer_callbacks.on_drop_or_paste(drag_event.data_offer, x, y) end
 			return drag_event.data_offer.finish_reading()
 		end
 		drag_event.data_offer.set_accepted_type(accepted_media_type)
-		data_transfer_callbacks.on_drag_over_changed(accepted_media_type ~= nil)
+		data_transfer_callbacks.on_drag_over_changed(accepted_media_type ~= nil, true)
 	end
 	-- has_pointer: the pointer is in this window and not in one of its popups (ui.attached_popup), which set the shape themselves.
 	local cursor_shape, has_pointer = nil, false --: is(cursor_shape, Optional(windows.MouseCursorShape))

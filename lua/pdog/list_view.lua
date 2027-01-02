@@ -1159,7 +1159,10 @@ function M.new(o, around, feed)
 		if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 		local main = { discriminator = "table", key = "all", style_rule = rule("table"), row_style_rule = rule("row"), state_names = over == "" and OVER or nil, accessible_name = around.resource.name, columns = columns, content_key = wides and "list" or "tiles",
 			item_source = source, create_row_cells = wides and list_row or row, get_row_state_names = states_of, list_box = made, is_row_draggable = true } --: is(main, things.PageElement)
-		if order.count() == 0 then main = { discriminator = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or order.total() > 0 and "No items match the filter" or around.empty_text or "Empty folder", live_region_politeness = "status" } end
+		if order.count() == 0 then
+			made:restore_list_focus_when_list_reappears()
+			main = { discriminator = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or order.total() > 0 and "No items match the filter" or around.empty_text or "Empty folder", live_region_politeness = "status" }
+		end
 		return { title = around.resource.name, style_sheet = sheet(), header_elements = wides and order.count() > 0 and { head() } or {}, main_element = main }
 	end, set_automatic_movement_paused = function(now)
 		if now == is_still then return end

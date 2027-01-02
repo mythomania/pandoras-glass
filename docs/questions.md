@@ -22,7 +22,6 @@ in [settled.md](settled.md). What is wanted but not built is in [backlog.md](bac
 
 ## Files, folders and windows
 
-- Dragging a cropped, unsaved image onto a folder moves the uncropped original.
 - A saved edited JPEG loses a little quality each time, unannounced; quality follows the file unless `edited_jpeg_quality` is set.
 - Modifier keys while dragging onto empty desktop or a non-folder do nothing. Should Ctrl put a copy into the folder for pasted things?
 - A link to something in the same folder is numbered like a copy ("a 2.txt"), not "Link to a.txt".
@@ -489,6 +488,17 @@ See [software.md](software.md).
 - `PDOG_SYSTEM_ROOT` is for trials. Should another system's root be a place to open?
 - May the app run each source's tool to find updates, and fetch?
 - May we ask Repology's maintainer for the data's terms (code GPL, data unlicensed)?
+
+## Declared state
+
+See [declared_state.md](declared_state.md). The engine is built, but no screen uses it yet.
+
+- When you stop declaring an entry, each computer gets back what it had before the entry was first declared there, unless it was changed there since. Should it keep the declared value instead? For a
+  package, giving back means uninstalling it if it wasn't there before, which is shown in the preview and not done without asking.
+- Entries of a file that aren't declared stay as they are and are only listed. Should they be offered for declaring, or should everything in a file be declared once one entry of it is?
+- Where does a new declaration go if you have several computers: for all of them, or only for the one you are at? The engine has no default, so a screen would have to ask each time.
+- The declarations are in a git repository without a folder of files to edit: you clone it and push to edit by hand. Should there be a folder whose files you can edit directly?
+- Which server or computer should the repositories be exchanged through, and when: by itself, or only when you say so? Nothing is exchanged now.
 
 ## Thumbnails on the disk
 

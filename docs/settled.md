@@ -210,6 +210,9 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - X11 has to work as well: having none is "very worrying". So does Arcan, natively: running there through its Wayland bridge is "such a copout".
 - A web browser is a system like the others, made of web APIs ("it's DIP", "web apis").
 - "it makes no sense for Computer to be monolithic" (`lua/computer/platform_interface.lua`).
+- **Graceful degradation** (agreed): if something is missing, such as a library, a program, a graphics card or a system feature, only what needs it stops working, and the app says what is missing
+  and why. If something only gets slower, it just keeps working. Safety and people's data never degrade: without a sandbox, a file from a stranger isn't read unprotected, and nothing is saved with
+  parts missing without saying so.
 
 ## Code
 

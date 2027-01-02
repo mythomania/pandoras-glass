@@ -491,7 +491,7 @@ function M.new(browser, bridge, shared)
 			--: is(given, selections.DataOffer)
 			--: returns()
 			passing.on_drop_or_paste(given)
-			passing.on_drag_over_changed(false)
+			passing.on_drag_over_changed(false, false)
 		end
 		-- The browser tells what has the selected text, which can be outside of the window that has the focus.
 		document.listen.paste(function(e)
@@ -508,6 +508,7 @@ function M.new(browser, bridge, shared)
 			local x, y = inside(e.clientX, e.clientY)
 			if passing.on_drag_moved then passing.on_drag_moved(at(x, y), x, y) end
 		end
+		local dragged_data_source = nil --: is(dragged_data_source, Optional(selections.DataSource))
 		root.listen.dragstart(function(e)
 			local data, selected = e.dataTransfer, browser.getSelection()
 			-- Not a text that is selected.
@@ -515,6 +516,7 @@ function M.new(browser, bridge, shared)
 			local x, y = inside(e.clientX, e.clientY)
 			local offered = passing.find_draggable_content(at(x, y))
 			if not offered then return end
+			dragged_data_source = offered
 			data.effectAllowed = "all"
 			-- The browser gives other programs the address only of a link that is dragged itself.
 			local row = browser.Element.of(e.target)
@@ -524,26 +526,32 @@ function M.new(browser, bridge, shared)
 				if mime:find("/x-", 1, true) or mime == offering.DOWNLOAD then offered.provide_data(mime, function(text) if text then data.setData(mime, text) end end) end
 			end
 		end, { signal = signal })
+		root.listen.dragend(function()
+			local on_offer_ended = dragged_data_source and dragged_data_source.on_offer_ended
+			dragged_data_source = nil
+			if on_offer_ended then on_offer_ended("canceled") end
+		end, { signal = signal })
 		root.listen.dragover(function(e)
 			local data = e.dataTransfer
 			if not data then return end
 			local given = transfer.given_of(browser, data, e)
 			-- Over what isn't a folder; otherwise takes() says it.
 			data.dropEffect = given.media_types[transfer.FILES] and "copy" or "move"
-			if not passing.find_accepted_media_type(given, true) then return end
-			e.preventDefault()
-			passing.on_drag_over_changed(true)
+			-- What is accepted depends on what is under the pointer.
 			under(e)
+			if not passing.find_accepted_media_type(given, true) then return passing.on_drag_over_changed(false, true) end
+			e.preventDefault()
+			passing.on_drag_over_changed(true, true)
 		end, { signal = signal })
-		root.listen.dragleave(function(e) if not root.contains(browser.Element.of(e.relatedTarget)) then passing.on_drag_over_changed(false) end end, { signal = signal })
+		root.listen.dragleave(function(e) if not root.contains(browser.Element.of(e.relatedTarget)) then passing.on_drag_over_changed(false, false) end end, { signal = signal })
 		root.listen.drop(function(e)
 			local data = e.dataTransfer
 			if not data then return end
 			local given = transfer.given_of(browser, data, e)
-			if not passing.find_accepted_media_type(given, true) then return end
+			under(e)
+			if not passing.find_accepted_media_type(given, true) then return passing.on_drag_over_changed(false, false) end
 			e.preventDefault()
 			desk.activate(id)
-			under(e)
 			take(given)
 		end, { signal = signal })
 
