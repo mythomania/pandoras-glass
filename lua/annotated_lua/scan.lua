@@ -14,7 +14,8 @@
 --     statement begins; in the order of the source
 --   made: the declarations of locals that get a value that is or may be a table written there, once for each time
 --   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it, and
---     the FunctionDecl of `function Signal(T) return ... end`; and the type of each interface, by the Id of its local
+--     the FunctionDecl of `function Signal(T) return ... end`; and the type of each interface, by the Id of its local: a
+--     Table, or a FunctionDecl if it has type parameters
 --   interfaces: of declared_interfaces.lua
 --   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
 local children = require("annotated_lua.syntax").children
@@ -204,7 +205,7 @@ return function(chunk, declarations)
 	end)
 	walk(chunk)
 	local interfaces = read_interfaces(chunk, declarations)
-	for interface_local, type_node in pairs(interfaces.tables) do declared_types[interface_local] = type_node end
+	for interface_local, type_node in pairs(interfaces.tables) do declared_types[interface_local] = interfaces.generic_interface_declarations[interface_local] or type_node end
 
 	for _, info in pairs(locals) do
 		info.is_late = info.is_late and info.count == 1
