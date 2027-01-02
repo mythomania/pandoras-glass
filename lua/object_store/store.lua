@@ -1403,7 +1403,7 @@ local function create_object_query(scope, query)
 		local single_value = database:get_effective_value(object_number, field_number, 0, as_of_change)
 		if single_value and record_encoding.decode_link(single_value) == linked_number then return true end
 		if single_value and record_encoding.is_structured_data(single_value) then
-			for _, referenced_number in ipairs(record_encoding.list_structured_data_references(single_value).object_numbers) do if referenced_number == linked_number then return true end end
+			for _, referenced_number in ipairs(record_encoding.list_structured_data_references(single_value).referenced_object_numbers) do if referenced_number == linked_number then return true end end
 		end
 		local item_value = database:get_effective_value(object_number, field_number, linked_number, as_of_change)
 		return item_value ~= nil and item_value ~= record_encoding.ENCODED_NULL

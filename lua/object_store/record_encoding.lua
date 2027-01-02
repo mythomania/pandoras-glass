@@ -358,16 +358,16 @@ local function parse_reference_text(reference)
 	return nil, digest, tonumber(size) or 0
 end
 
---: DigestAndSize = { digest = String, size = Number }
---: ReferencesInStructuredData = { object_numbers = List(Number), content_references = List(DigestAndSize) }
+--: ReferencedContentDigestAndSize = { content_digest = String, content_size_bytes = Number }
+--: ReferencesInStructuredData = { referenced_object_numbers = List(Number), referenced_contents = List(ReferencedContentDigestAndSize) }
 
 -- Returns the referenced objects and contents, each once. Searches only for references, so long data without them costs little.
 function M.list_structured_data_references(bytes)
 	--: is(bytes, String)
 	--: returns(ReferencesInStructuredData)
-	local object_numbers, content_references, is_reference_listed = {}, {}, {}
-	--: is(object_numbers, List(Number))
-	--: is(content_references, List(DigestAndSize))
+	local referenced_object_numbers, referenced_contents, is_reference_listed = {}, {}, {}
+	--: is(referenced_object_numbers, List(Number))
+	--: is(referenced_contents, List(ReferencedContentDigestAndSize))
 	--: is(is_reference_listed, Map(String, Boolean))
 	local position = string.find(bytes, "\254", 1, true)
 	while position do
@@ -376,11 +376,11 @@ function M.list_structured_data_references(bytes)
 		if not is_reference_listed[reference] then
 			is_reference_listed[reference] = true
 			local object_number, digest, size = parse_reference_text(reference)
-			if object_number then object_numbers[#object_numbers + 1] = object_number else content_references[#content_references + 1] = { digest = digest, size = size } end
+			if object_number then referenced_object_numbers[#referenced_object_numbers + 1] = object_number else referenced_contents[#referenced_contents + 1] = { content_digest = digest, content_size_bytes = size } end
 		end
 		position = string.find(bytes, "\254", end_position, true)
 	end
-	return { object_numbers = object_numbers, content_references = content_references }
+	return { referenced_object_numbers = referenced_object_numbers, referenced_contents = referenced_contents }
 end
 
 -- read_object(object_number), read_content(digest, size): Return the reference.

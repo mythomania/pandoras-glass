@@ -79,9 +79,10 @@ local VERSION = 6
 -- that knows structured data, so another number there means that another version wrote the object.
 -- structured_data_references: The objects that each object refers to in the effective value of a field. Like links, for structured data.
 local STRUCTURED_DATA_TABLES_SQL = [[
-create table if not exists objects_with_structured_data (thing integer primary key, changed integer);
-create table if not exists structured_data_references (thing, field, target, primary key (thing, field, target)) without rowid;
-create index if not exists structured_data_reference_targets on structured_data_references (field, target, thing);
+create table if not exists objects_with_structured_data (object_number integer primary key, change_number_of_last_known_write integer);
+create table if not exists structured_data_references (referring_object_number, field_name_number, referenced_object_number,
+	primary key (referring_object_number, field_name_number, referenced_object_number)) without rowid;
+create index if not exists structured_data_reference_targets on structured_data_references (field_name_number, referenced_object_number, referring_object_number);
 ]]
 -- sorted: The objects of each type by title, and by each other field that a list was requested by (see orders). Without deleted objects.
 -- orders.is_made: 0 while the objects are still being sorted by that field. They are processed in the order of their titles, and `value`
@@ -163,17 +164,17 @@ local SQL = {
 	drop_sorted = "delete from sorted where kind = ? and field = ? and value = ? and thing = ?",
 	add_links = "insert or ignore into links values (?, ?, ?)",
 	drop_links = "delete from links where field = ? and target = ? and thing = ?",
-	linking = "select thing from links where field = ?1 and target = ?2 and thing > ?3 union select thing from structured_data_references where field = ?1 and target = ?2 and thing > ?3 order by thing limit ?4",
+	linking = "select thing from links where field = ?1 and target = ?2 and thing > ?3 union select referring_object_number from structured_data_references where field_name_number = ?1 and referenced_object_number = ?2 and referring_object_number > ?3 order by 1 limit ?4",
 	add_object_with_structured_data = "insert or ignore into objects_with_structured_data values (?, ?)",
-	has_structured_data = "select 1 from objects_with_structured_data where thing = ?",
-	keep_structured_data_change = "update objects_with_structured_data set changed = (select changed from things where n = ?1) where thing = ?1",
-	drop_object_with_structured_data = "delete from objects_with_structured_data where thing = ?",
-	references_of_field = "select target from structured_data_references where thing = ? and field = ?",
+	has_structured_data = "select 1 from objects_with_structured_data where object_number = ?",
+	keep_structured_data_change = "update objects_with_structured_data set change_number_of_last_known_write = (select changed from things where n = ?1) where object_number = ?1",
+	drop_object_with_structured_data = "delete from objects_with_structured_data where object_number = ?",
+	references_of_field = "select referenced_object_number from structured_data_references where referring_object_number = ? and field_name_number = ?",
 	add_reference = "insert or ignore into structured_data_references values (?, ?, ?)",
-	drop_reference = "delete from structured_data_references where thing = ? and field = ? and target = ?",
-	drop_references = "delete from structured_data_references where thing = ?",
-	is_written_by_other_version = "select 1 from objects_with_structured_data s join things t on t.n = s.thing where s.thing = ? and t.changed is not s.changed",
-	next_written_by_other_version = "select s.thing from objects_with_structured_data s join things t on t.n = s.thing where s.thing > ? and t.changed is not s.changed order by s.thing limit ?",
+	drop_reference = "delete from structured_data_references where referring_object_number = ? and field_name_number = ? and referenced_object_number = ?",
+	drop_references = "delete from structured_data_references where referring_object_number = ?",
+	is_written_by_other_version = "select 1 from objects_with_structured_data s join things t on t.n = s.object_number where s.object_number = ? and t.changed is not s.change_number_of_last_known_write",
+	next_written_by_other_version = "select s.object_number from objects_with_structured_data s join things t on t.n = s.object_number where s.object_number > ? and t.changed is not s.change_number_of_last_known_write order by s.object_number limit ?",
 	first_sorted = "select thing, value from sorted where kind = ? and field = ? order by value, thing limit ?",
 	next_sorted = "select thing, value from sorted where kind = ? and field = ? and (value, thing) > (?, ?) order by value, thing limit ?",
 	orders = "select kind, field, is_made from orders",
@@ -915,7 +916,7 @@ local function update_structured_data_references(self, object_number, field)
 		previous_referenced_objects[query:get_number(1) or 0] = true
 		return false
 	end)
-	for _, target in ipairs(value and record_encoding.is_structured_data(value) and record_encoding.list_structured_data_references(value).object_numbers or {}) do
+	for _, target in ipairs(value and record_encoding.is_structured_data(value) and record_encoding.list_structured_data_references(value).referenced_object_numbers or {}) do
 		if previous_referenced_objects[target] then previous_referenced_objects[target] = nil else self:get_prepared_statement("add_reference"):execute({ object_number, field, target }) end
 	end
 	for target in pairs(previous_referenced_objects) do self:get_prepared_statement("drop_reference"):execute({ object_number, field, target }) end
@@ -1589,9 +1590,9 @@ function StoreDatabase:write_statement(object_number, field, source, item, value
 			self:get_prepared_statement("add_use"):execute({ sqlite_database.blob_from_bytes(content_hash), object_number })
 		end
 		if record_encoding.is_structured_data(value) then
-			for _, reference in ipairs(record_encoding.list_structured_data_references(value).content_references) do
-				self:get_prepared_statement("add_content"):execute({ sqlite_database.blob_from_bytes(reference.digest), reference.size })
-				self:get_prepared_statement("add_use"):execute({ sqlite_database.blob_from_bytes(reference.digest), object_number })
+			for _, reference in ipairs(record_encoding.list_structured_data_references(value).referenced_contents) do
+				self:get_prepared_statement("add_content"):execute({ sqlite_database.blob_from_bytes(reference.content_digest), reference.content_size_bytes })
+				self:get_prepared_statement("add_use"):execute({ sqlite_database.blob_from_bytes(reference.content_digest), object_number })
 			end
 			self:get_prepared_statement("add_object_with_structured_data"):execute({ object_number, change_number })
 		end
