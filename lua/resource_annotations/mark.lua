@@ -1,4 +1,4 @@
--- What somebody says about things that can't hold it themselves: bookmarks, tags, notes. docs/finding.md has why.
+-- What somebody says about things that can't hold it themselves: bookmarks, tags, notes.
 --
 --   Shelf(T): the things and what is said about them. It can be used as a finding.Findable
 --     put_on(new, told): new: the thing, and what is said about it. Fails if the thing is there already

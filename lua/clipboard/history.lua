@@ -1,4 +1,4 @@
--- The clipboard history: reads what is copied, decides with the user's rules whether it's remembered, and finds it again. docs/clipboard.md describes all of it.
+-- The clipboard history: reads what is copied, decides with the user's rules whether it's remembered, and finds it again. docs/clipboard.md has the reasons.
 --
 --   history.new(options) -> History; options:
 --     disk: a Shelf that stays, or nil if there is none; then nothing is remembered on disk. memory: a Shelf for copies that are only remembered until the program ends

@@ -1,5 +1,5 @@
 -- Creates a file from a part of an image. A JPEG stays a JPEG, of which only the blocks that need it are encoded again. Any other image
--- becomes a PNG with the bit depth and the color profile of the original, unless another format is requested. docs/metadata.md, "Pixels",
+-- becomes a PNG with the bit depth and the color profile of the original, unless another format is requested. docs/metadata.md, "Format and pixels of an edited image",
 -- explains the design.
 local colors = require("image.colors")
 local cropping = require("image.metadata.cropping")
