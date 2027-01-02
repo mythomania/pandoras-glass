@@ -6,9 +6,6 @@ local results = require("results")
 local M = {}
 
 local UserInterfaceControl = {} --: is_interface(UserInterfaceControl)
--- Stays the same after restarts and updates, so that it can be stored.
-UserInterfaceControl.user_interface_control_id = {} --: is_interface_field(UserInterfaceControl.user_interface_control_id, String)
-UserInterfaceControl.user_interface_control_label = {} --: is_interface_field(UserInterfaceControl.user_interface_control_label, String)
 -- A control that can't be used at the moment is grayed out, and keeps its place.
 function UserInterfaceControl.create_user_interface_control_element()
 	--: returns(elements.Element, Nil)

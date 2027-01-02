@@ -776,7 +776,7 @@ local function claim_gesture(self, gesture, x, y)
 	if pressed and item and item.element.discriminator == "view" and view_control and view_frame and view_frame.can_start_in_items and not touch and not element_tree.has_content_at_x(pressed, gesture.x) then path, control = item.path, view_control end
 	local frame, can_drag, dragged_content = control and control.selection_frame, control and control.can_drag, { text = nil, element_paths = gesture.paths }
 	--: is(dragged_content, DraggedContent)
-	if control and control.on_drag and not control.is_disabled and not (can_drag and not can_drag()) then
+	if control and control.on_drag and (not control.is_disabled or control.is_draggable_while_disabled) and not (can_drag and not can_drag()) then
 		gesture.dragging_path = path
 		send_drag_event(find_node(self, path), gesture.x, gesture.y, true, gesture.modifiers)
 	elseif start_stroke(self, gesture, path) then
