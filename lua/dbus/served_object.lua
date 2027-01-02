@@ -14,6 +14,7 @@ local HEAD = '<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspect
 
 --: ServedProperty = { served_name = String, served_value = values.Variant }
 --: ServedInterface = { interface_name = String, served_properties = Function({}, { List(ServedProperty) }), described_members = String, served_methods = Map(String, connections.Serve) }
+--: is_data_type(ServedInterface)
 
 local function write_properties(to, all)
 	--: is(to, wire.Writer); is(all, List(ServedProperty))

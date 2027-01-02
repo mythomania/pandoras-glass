@@ -16,6 +16,7 @@ local M = {}
 --:   desktop_notification_service = services.Service, notification_service_timeout_ms = Number,
 --:   create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
+--: is_data_type(DesktopNotificationDisplayDependencies)
 --: extends(DesktopNotificationDisplayDependencies, condition_variables.ConditionVariableDependency)
 -- desktop_notification_id: nil until the service has answered. One of desktop_response and desktop_response_error says what became of it.
 -- unassigned_desktop_responses: by ID, as the service can send signals about the notification before its answer with the ID.

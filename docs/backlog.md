@@ -10,8 +10,10 @@ What is decided is in settled.md, "Safety and privacy". The notifications are th
 
 1. **More interfaces in files of their own.** `dbus/polled_connection.lua` and `linux/sockets.lua` still declare theirs next to the implementations. `dbus/service.lua`,
    `dbus/connection.lua` and the generated modules in `dbus/made` no longer load one; `pdog/startup/dbus.lua` chooses the implementations.
-2. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. The checker reports
-   an implementation among the ordinary modules: a file that creates an object of an interface from another file. Not counted yet: how many files that affects, and whether `elements.Element` is an interface.
+2. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. That function isn't
+   built. The checker already reports each `require` of an implementation outside of the composition root (types.md, "Our conventions"), but only finds those of interfaces that are
+   declared as code: the ones of the notifications and of D-Bus. 1,120 other types with functions are in `data/conventions/undeclared_interfaces.txt`. Each becomes an interface or data when
+   its part is rebuilt. The tests that load an implementation are in `loaded_implementations.txt`. Not decided: whether a test is a composition root.
 3. **Files can't exchange anything through a module that they both load.** That takes `Mutable` being checked (docs/types.md, "Readonly"), and a rule that
    a helper module has no state that changes after loading. At most 155 files break the second, by a text search.
 4. **The checker reports a function behind a revocable proxy whose declared results don't allow `nil` and the failure for revoked access.**
@@ -225,8 +227,9 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
   can't define their own". `shows_danger` is what it would replace first.
-- **Interfaces as code,** with a value for each field, so that metadata has something to be on (settled.md, "Interfaces"). Not
-  built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
+- **Interfaces as code,** with a value for each field, so that metadata has something to be on (settled.md, "Interfaces"). Built
+  (types.md, "Interfaces") and used for the notifications and D-Bus. Missing: interfaces with type parameters, and reading them in `lua/watching_from_annotations` and
+  `lua/web/codecs_from_annotations`, which the interfaces with generated watchers and codecs need first.
 - **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker (types.md, "Our
   conventions"). Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
   compare the words of names, without case and underscores, also with names from outside such as the browser's.

@@ -19,6 +19,7 @@ local M = {}
 --:   notification_display = notification_displays.NotificationDisplay,
 --:   create_shown_notification_on_display = Function({ ShownNotificationOnDisplayDependencies }, { notifiers.ShownNotification }),
 --: }
+--: is_data_type(DisplayNotifierDependencies)
 --: extends(DisplayNotifierDependencies, notification_displays.NotificationDisplayDependency); extends(DisplayNotifierDependencies, condition_variables.ConditionVariableDependency)
 --: WithdrawableNotification = { withdrawable_shown_notification = notifiers.ShownNotification, withdrawable_notification_state = DisplayedNotificationState }
 

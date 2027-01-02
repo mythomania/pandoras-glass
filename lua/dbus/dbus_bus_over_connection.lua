@@ -25,6 +25,7 @@ local PROPERTIES = BUS .. ".Properties"
 -- Each of what `only` was given, one after the other. All of them have to allow it.
 --: PermittedRuleLists = List(List(Rule))
 --: DbusConnectionAccessDependencies = { dbus_connection = connections.DbusConnection, create_dbus_object_proxy = Function({ DbusObjectProxyDependencies }, { ObjectProxy }) }
+--: is_data_type(DbusConnectionAccessDependencies)
 -- program_error_kinds: what the errors of the program mean, as dbus.notes has it.
 --: DbusProgramAccessDependencies = {
 --:   dbus_connection = connections.DbusConnection, program_bus_name = String, program_error_kinds = Map(String, String), permitted_rule_lists = PermittedRuleLists,
@@ -43,9 +44,11 @@ local PROPERTIES = BUS .. ".Properties"
 --:   dbus_connection = connections.DbusConnection, get_program_notes = Function({ String }, { known.Notes }),
 --:   create_dbus_object_proxy = Function({ DbusObjectProxyDependencies }, { ObjectProxy }), create_dbus_service = Function({ DbusServiceDependencies }, { Service }),
 --: }
+--: is_data_type(DbusBusDependencies)
 --: extends(DbusProgramAccessDependencies, DbusConnectionAccessDependencies)
 --: extends(DbusObjectProxyDependencies, DbusProgramAccessDependencies); extends(DbusServiceDependencies, DbusProgramAccessDependencies)
 --: DbusServiceCreatorDependencies = { create_dbus_service = Function({ DbusServiceDependencies }, { Service }) }
+--: is_data_type(DbusServiceCreatorDependencies)
 --: extends(DbusServiceDependencies, DbusServiceCreatorDependencies); extends(DbusBusDependencies, DbusServiceCreatorDependencies); extends(DbusBusDependencies, DbusConnectionAccessDependencies)
 
 local function is_below(path, top)

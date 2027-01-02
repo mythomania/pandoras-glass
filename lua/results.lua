@@ -45,6 +45,10 @@ local M = {}
 --: function Idempotent(F) return F end
 -- Destroys something that the interface can't restore.
 --: function Destructive(F) return F end
+-- The same for the functions of interfaces that are declared as code (docs/types.md, "Interfaces"), by the member. Fields that are left out say that it isn't known.
+--: InterfaceFunctionEffects = {
+--:   changes_nothing_observable = Optional(True), always_returns_same_result = Optional(True), is_safe_to_repeat = Optional(True), destroys_irrecoverably = Optional(True),
+--: }
 -- Identifies an item among its siblings; stable and unique there.
 --: function Key(T) return T end
 -- Not reported to watchers, because it's too frequent or too private.

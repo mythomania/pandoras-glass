@@ -241,7 +241,7 @@ local function renamed_functions()
 		end)
 		for path in pairs(source_by_path) do check(path) end
 		local by_path = {}
-		for _, declaration in ipairs(check.undeclared_functions()) do
+		for _, declaration in ipairs(check.convention_declarations()["function"]) do
 			by_path[declaration.file] = by_path[declaration.file] or {}
 			table.insert(by_path[declaration.file], declaration.name)
 		end
@@ -286,7 +286,7 @@ local function rename_exceptions()
 			local path, type_name = place:match("^(%S+) (%S+)$")
 			local list = {}
 			for name in names:gmatch("%S+") do
-				local new_name = convention.each == "function" and names_of_functions[place .. "\0" .. name] or type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or convention.each == "type" and renamed_types[place .. "\0" .. name]
+				local new_name = convention.each == "function" and names_of_functions[place .. "\0" .. name] or type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or (convention.each == "type" or convention.each == "undeclared_interface") and renamed_types[place .. "\0" .. name]
 				list[#list + 1] = new_name or name
 			end
 			local new_type = type_name and renamed_types[path .. "\0" .. type_name]

@@ -16,10 +16,10 @@
 --
 -- The entries of a file:
 --   what it requires and uses, by its path and its source: { modules, uses }
---   its result, by the same and the units that it depends on: { identity, known_files as a list, undeclared_functions }. Its types
+--   its result, by the same and the units that it depends on: { identity, known_files as a list, convention_findings }. Its types
 --     { list, places, files, unit_keys, firsts, root } and its units, each with the hash of its stream and its edges,
 --     are beside it. They are only read when a file that requires it is walked, or when one that it requires has changed
---   a way to its result, by the same and the identities of all that it requires: { identity, known_files, undeclared_functions, where }.
+--   a way to its result, by the same and the identities of all that it requires: { identity, known_files, convention_findings, where }.
 --     When nothing has changed, this is all that is read
 -- The identity of a file stands for all that others can depend on: its units and all units that those lead to.
 return function(cache, resolve, results, renew)
@@ -206,7 +206,7 @@ return function(cache, resolve, results, renew)
 		for _, other in ipairs(found[2]) do
 			known_files[other] = true
 		end
-		return { is_checked = true, identity = found[1], known_files = known_files, undeclared_functions = found[3], types_at = types_at, units_at = units_at, at = at }
+		return { is_checked = true, identity = found[1], known_files = known_files, requires = requires, convention_findings = found[3], types_at = types_at, units_at = units_at, at = at }
 	end
 
 	function kept.types(result)
@@ -244,9 +244,8 @@ return function(cache, resolve, results, renew)
 			cache.put(cache.beside(at, "types"), { cache.encode(packed.list), cache.encode(packed.places), packed.files,
 				packed.unit_keys, packed.firsts, packed.root })
 			cache.put(cache.beside(at, "units"), cache.encode(list))
-			local undeclared_functions = result.undeclared_functions or {}
-			cache.put(at, { result.identity, known, undeclared_functions })
-			cache.put(way_of(keep.key, keep.requires), { result.identity, known, undeclared_functions, at })
+			cache.put(at, { result.identity, known, result.convention_findings })
+			cache.put(way_of(keep.key, keep.requires), { result.identity, known, result.convention_findings, at })
 			cache.put(keep.key, { keep.modules, keep.uses })
 			result.at = at
 		end

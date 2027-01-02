@@ -17,31 +17,64 @@ local wire = require("dbus.marshaling")
 -- A bus lets a connection wait for only so many answers at a time (128 for dbus-daemon, unless it is told otherwise); one more is the
 -- problem "not_now".
 --: Request = { to = String, path = String, interface = String, member = String, signature = String, write = Function({ Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
+--: is_data_type(Request)
 --: Done = Function({ Optional(Got), Optional(Problem) }, {})
 -- from: a name. below: a path, for it and all under it. first: the first argument, a text.
 --: Rule = { from = Optional(String), path = Optional(String), below = Optional(String), interface = Optional(String), member = Optional(String), first = Optional(String) }
--- reply(signature, write) or refuse(name, text), once, now or later. Neither does anything if the caller wants no answer.
---: Call = { message = Message, body = wire.Reader, reply = Function({ String, Function({ Writer }, {}) }, {}), refuse = Function({ String, String }, {}) }
+-- What another program calls. reply() or refuse(), once, now or later. Neither does anything if the caller wants no answer.
+local Call = {} --: is_interface(Call)
+Call.message = {} --: is_interface_field(Call.message, Message)
+Call.body = {} --: is_interface_field(Call.body, wire.Reader)
+function Call.reply(signature, write_reply)
+	--: is(signature, String); is(write_reply, Function({ Writer }, {}))
+	--: returns()
+end
+function Call.refuse(dbus_error_name, error_text)
+	--: is(dbus_error_name, String); is(error_text, String)
+	--: returns()
+end
 --: Serve = Function({ Call }, {})
--- send_dbus_method_call(request, done): Returns a function that stops it. done(got, problem) runs once: got.message and got.body, or nil
---   and a Problem. After it was stopped it never runs. D-Bus has no way to call a call back: the program goes on with it.
--- subscribe_to_dbus_signals(rule, heard): Returns a function that stops it. heard(got) for each signal that fits; heard(nil, problem) if
---   the bus refuses or is lost, and then never again.
--- subscribe_to_bus_name_owner(bus_name, tell): Returns a function that stops it. tell(owner) once it's known who has that name, and
---   whenever that changes: a unique name, or nil if nobody has it; tell(nil, problem) once the connection is lost.
--- subscribe_to_dbus_connection_state(tell): Returns a function that stops it. tell("open") and tell("lost", why), each at most once.
--- emit_dbus_signal(path, interface, member, signature, write): Tells everybody who listens for it. Returns nil, or why it can't be sent.
--- set_dbus_call_handler(serve): serve(call) runs for everything that others call from now on; nil for none.
--- run_from_event_loop(callback): Runs callback() like all of these.
---: DbusConnection = {
---:   send_dbus_method_call = Function({ Request, Done }, { Function({}, {}) }),
---:   subscribe_to_dbus_signals = Function({ Rule, Done }, { Function({}, {}) }),
---:   subscribe_to_bus_name_owner = Function({ String, Function({ Optional(String), Optional(Problem) }, {}) }, { Function({}, {}) }),
---:   subscribe_to_dbus_connection_state = Function({ Function({ String, Optional(String) }, {}) }, { Function({}, {}) }),
---:   emit_dbus_signal = Function({ String, String, String, String, Function({ Writer }, {}) }, { Optional(String) }),
---:   set_dbus_call_handler = Function({ Optional(Serve) }, {}),
---:   run_from_event_loop = Function({ Function({}, {}) }, {}),
---:   close_dbus_connection = Function({}, {}),
---: }
 
-return {}
+local DbusConnection = {} --: is_interface(DbusConnection)
+-- Returns a function that stops it. on_reply(got, problem) runs once: got.message and got.body, or nil and a Problem. After it was stopped it never
+-- runs. D-Bus has no way to call a call back: the program goes on with it.
+function DbusConnection.send_dbus_method_call(request, on_reply)
+	--: is(request, Request); is(on_reply, Done)
+	--: returns(Function({}, {}))
+end
+-- Returns a function that stops it. on_signal(got) for each signal that fits; on_signal(nil, problem) if the bus refuses or is lost, and then never again.
+function DbusConnection.subscribe_to_dbus_signals(signal_rule, on_signal)
+	--: is(signal_rule, Rule); is(on_signal, Done)
+	--: returns(Function({}, {}))
+end
+-- Returns a function that stops it. on_owner_change(owner) once it's known who has that name, and whenever that changes: a unique name, or nil if
+-- nobody has it; on_owner_change(nil, problem) once the connection is lost.
+function DbusConnection.subscribe_to_bus_name_owner(bus_name, on_owner_change)
+	--: is(bus_name, String); is(on_owner_change, Function({ Optional(String), Optional(Problem) }, {}))
+	--: returns(Function({}, {}))
+end
+-- Returns a function that stops it. on_state_change("open") and on_state_change("lost", why), each at most once.
+function DbusConnection.subscribe_to_dbus_connection_state(on_state_change)
+	--: is(on_state_change, Function({ String, Optional(String) }, {}))
+	--: returns(Function({}, {}))
+end
+-- Tells everybody who listens for it. Returns nil, or why it can't be sent.
+function DbusConnection.emit_dbus_signal(object_path, interface_name, signal_name, signature, write_arguments)
+	--: is(object_path, String); is(interface_name, String); is(signal_name, String); is(signature, String); is(write_arguments, Function({ Writer }, {}))
+	--: returns(Optional(String))
+end
+-- serve_call(call) runs for everything that others call from now on; nil for none.
+function DbusConnection.set_dbus_call_handler(serve_call)
+	--: is(serve_call, Optional(Serve))
+	--: returns()
+end
+-- Runs callback() like all of these.
+function DbusConnection.run_from_event_loop(callback)
+	--: is(callback, Function({}, {}))
+	--: returns()
+end
+function DbusConnection.close_dbus_connection()
+	--: returns()
+end
+
+return { Call = Call, DbusConnection = DbusConnection }

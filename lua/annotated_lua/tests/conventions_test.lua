@@ -82,7 +82,7 @@ expect("a listed member beside one of the same type that isn't", { POINT, { "lua
 
 -- What check.lua holds to the convention about functions. name, sources, the text of the list, and what is reported
 local new_checker = require("annotated_lua.checker")
-local FUNCTION_LIST = "data/conventions/undeclared_functions.txt"
+local FUNCTION_LIST, INTERFACE_LIST, LOAD_LIST = "data/conventions/undeclared_functions.txt", "data/conventions/undeclared_interfaces.txt", "data/conventions/loaded_implementations.txt"
 local function expect_functions(name, sources, list, wanted, wanted_list)
 	tests = tests + 1
 	local paths = {}
@@ -91,7 +91,7 @@ local function expect_functions(name, sources, list, wanted, wanted_list)
 	local function read(path) return path == FUNCTION_LIST and list or sources[path] end
 	local check = new_checker(data, outside.names, paths, read)
 	for _, path in ipairs(paths) do check(path) end
-	local errors, lists = conventions.check(repository.conventions, { ["function"] = check.undeclared_functions() }, read)
+	local errors, lists = conventions.check(repository.conventions, { ["function"] = check.convention_declarations()["function"] }, read)
 	local found = {}
 	for index, one in ipairs(errors) do found[index] = one.file .. ":" .. read(one.file):sub(one.from, one.to) .. (one.file == FUNCTION_LIST and "" or " " .. (one.message:match("add %-%-: .*") or "?")) end
 	local got, expected = table.concat(found, "\n"), table.concat(wanted, "\n")
@@ -106,6 +106,34 @@ expect_functions("a listed function", TAKE, "# why\nlua/a.lua: P.take\n", {}, "#
 expect_functions("a listed function in another file", TAKE, "lua/b.lua: P.take\n", { "lua/a.lua:P.take add --: returns(...)", FUNCTION_LIST .. ":P.take" })
 expect_functions("a listed function that is declared by now", TAKE, "lua/a.lua: P.take P.drop\n", { FUNCTION_LIST .. ":P.drop" }, "lua/a.lua: P.take\n")
 expect_functions("a listed function without a name", { ["lua/a.lua"] = "return function() return 1 end" }, "lua/a.lua: return\n", {})
+
+-- What check.lua holds to the conventions about interfaces and about loaded implementations. name, sources, the text of the lists of undeclared interfaces and of loaded implementations, and what is reported
+local function expect_interfaces(name, sources, interface_list, load_list, wanted)
+	tests = tests + 1
+	local paths = {}
+	for path in pairs(sources) do paths[#paths + 1] = path end
+	table.sort(paths)
+	local function read(path) return path == INTERFACE_LIST and interface_list or path == LOAD_LIST and load_list or sources[path] end
+	local check = new_checker(data, outside.names, paths, read)
+	for _, path in ipairs(paths) do check(path) end
+	assert(not check.errors()[1], check.errors()[1] and check.errors()[1].message)
+	local declarations, found = check.convention_declarations(), {}
+	for index, one in ipairs((conventions.check(repository.conventions, { undeclared_interface = declarations.undeclared_interface, loaded_implementation = declarations.loaded_implementation }, read))) do found[index] = one.file .. ":" .. read(one.file):sub(one.from, one.to) end
+	local got, expected = table.concat(found, "\n"), table.concat(wanted, "\n")
+	if got ~= expected then
+		failures = failures + 1
+		outside.print("FAIL " .. name .. "\n  expected: " .. expected .. "\n  got: " .. got)
+	end
+end
+local IMPLEMENTATION = "local clocks = require(\"clock\")\nlocal clock = { get_time = function() end } --: is(clock, clocks.Clock)\nreturn clock"
+local UNDECLARED = { ["lua/clock.lua"] = "--: Clock = { get_time = Function({}, {}) }\nreturn {}", ["lua/system_clock.lua"] = IMPLEMENTATION }
+expect_interfaces("a new type with functions", UNDECLARED, "", "", { "lua/clock.lua:{ get_time = Function({}, {}) }" })
+expect_interfaces("a listed type with functions", UNDECLARED, "lua/clock.lua: Clock\n", "", {})
+local DECLARED = { ["lua/clock.lua"] = "local Clock = {} --: is_interface(Clock)\nfunction Clock.get_time()\n\t--: returns()\nend\nreturn { Clock = Clock }", ["lua/system_clock.lua"] = IMPLEMENTATION,
+	["lua/page.lua"] = 'return require("system_clock")', ["lua/pdog/startup/main.lua"] = 'return require("system_clock")' }
+expect_interfaces("only the composition root loads an implementation", DECLARED, "", "", { 'lua/page.lua:require("system_clock")' })
+expect_interfaces("a listed type that is declared as an interface by now", DECLARED, "lua/clock.lua: Clock\n", "lua/page.lua: lua/system_clock.lua\n", { INTERFACE_LIST .. ":Clock" })
+expect_interfaces("a listed implementation that isn't loaded by now", DECLARED, "", "lua/page.lua: lua/system_clock.lua lua/clock.lua\n", { LOAD_LIST .. ":lua/clock.lua" })
 
 -- One of another sort, which only looks at the name.
 expect("names that say too little", { { "lua/a.lua", "--: Size = { x = Number, w = Number }\nreturn {}" } }, {}, { "lua/a.lua:w" },

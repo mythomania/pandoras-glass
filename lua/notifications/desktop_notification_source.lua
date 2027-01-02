@@ -13,6 +13,7 @@ local M = {}
 --:   desktop_notification_server = desktop_notification_servers.DesktopNotificationServer,
 --:   create_received_desktop_notification = Function({ ReceivedDesktopNotificationDependencies }, { notification_sources.ReceivedNotification }),
 --: }
+--: is_data_type(DesktopNotificationSourceDependencies)
 --: extends(ReceivedDesktopNotificationDependencies, desktop_notification_servers.DesktopNotificationServerDependency)
 --: extends(DesktopNotificationSourceDependencies, desktop_notification_servers.DesktopNotificationServerDependency)
 

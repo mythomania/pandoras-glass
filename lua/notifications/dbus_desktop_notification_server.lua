@@ -17,6 +17,7 @@ local M = {}
 --:   connect_to_desktop_bus = Function({}, { services.Bus }), notification_server_name = String,
 --:   create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
+--: is_data_type(DbusDesktopNotificationServerDependencies)
 --: extends(DbusDesktopNotificationServerDependencies, condition_variables.ConditionVariableDependency)
 -- notification_action_keys: in the order of the labels
 --: ReceivedDesktopNotificationState = { received_notification_id = Number, is_received_notification_gone = Boolean, notification_action_keys = List(String), has_default_notification_action = Boolean }

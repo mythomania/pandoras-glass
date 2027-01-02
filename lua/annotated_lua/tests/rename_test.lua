@@ -120,6 +120,14 @@ expect("a function in the list of those without declared types", { ["lua/a.lua"]
 expect("a parameter with the name of such a function", { ["lua/a.lua"] = GATE, [FUNCTION_LIST] = "lua/a.lua: Gate.new Gate.close\n" }, "lua/a.lua:5 close count", nil,
 	{ ["lua/a.lua"] = GATE:gsub("f%(close%)", "f(count)"):gsub("is%(close", "is(count"):gsub("return close", "return count") })
 
+local CLOCK = "local Clock = {} --: is_interface(Clock)\nfunction Clock.get_time(zone)\n\t--: is(zone, Number)\n\t--: returns(Number)\nend\nlocal Alarm = {} --: is_interface(Alarm)\nAlarm.get_time = Clock.get_time\nreturn { Clock = Clock, Alarm = Alarm, effects = { [Clock.get_time] = true } }\n"
+local CLOCK_USER = "local clocks = require(\"clock\")\nlocal function f(clock)\n\t--: is(clock, clocks.Clock)\n\t--: returns(Number)\n\treturn clock.get_time(1)\nend\nreturn f\n"
+expect("a member of an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"] = CLOCK_USER }, "lua/clock.lua:2 get_time read_time", nil,
+	{ ["lua/clock.lua"] = CLOCK:gsub("get_time", "read_time"), ["lua/user.lua"] = CLOCK_USER:gsub("get_time", "read_time") })
+
+expect("an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"] = CLOCK_USER }, "lua/clock.lua:1 Clock Timer\nlua/clock.lua:8 Clock Timer", nil,
+	{ ["lua/clock.lua"] = CLOCK:gsub("Clock", "Timer"), ["lua/user.lua"] = CLOCK_USER:gsub("Clock", "Timer") })
+
 expect("rules", { ["lua/a.lua"] = "local function f(told, items)\n\t--: is(told, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, one in ipairs(items) do told(one) end\nend\nreturn f\n" }, "", { "lua" },
 	{ ["lua/a.lua"] = "local function f(callback, items)\n\t--: is(callback, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, item in ipairs(items) do callback(item) end\nend\nreturn f\n" })
 expect("a line of the list overrides a rule", { ["lua/a.lua"] = "local function f(told)\n\t--: is(told, Function({}, {}))\n\t--: returns()\n\ttold()\nend\nreturn f\n" }, "lua/a.lua:1 told on_close", { "lua" },

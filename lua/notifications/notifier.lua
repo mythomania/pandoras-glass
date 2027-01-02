@@ -33,32 +33,57 @@ M.dismissed = { discriminator = "dismissed" } --: is(M.dismissed, NotificationDi
 M.expired = { discriminator = "expired" } --: is(M.expired, NotificationExpired)
 M.withdrawn = { discriminator = "withdrawn" } --: is(M.withdrawn, NotificationWithdrawn)
 
--- await_notification_response(): Returns once the person has responded, or the notification is gone. nil if that is never known, as with a phone.
--- withdraw_notification(): Removes the notification from where it's shown. Returns true, also if it's gone already.
--- keep_notification(): Leaves it where it can still be seen, such as on a phone: neither withdraw_notification() nor close_notifier()
--- removes it after that.
---: ShownNotification = {
---:   await_notification_response = Optional(results.ReadOnly(Function({}, { NotificationResponse, Nil }, { Nil, NotificationError }))),
---:   withdraw_notification = results.Idempotent(Function({}, { True, Nil }, { Nil, NotificationError })),
---:   keep_notification = results.Idempotent(Function({}, { True, Nil }, { Nil, NotificationError })),
---: }
+local ShownNotification = {} --: is_interface(ShownNotification)
+-- Returns once the person has responded, or the notification is gone. nil if that is never known, as with a phone.
+ShownNotification.await_notification_response = {} --: is_interface_field(ShownNotification.await_notification_response, Optional(Function({}, { NotificationResponse, Nil }, { Nil, NotificationError })))
+-- Removes the notification from where it's shown. Returns true, also if it's gone already.
+function ShownNotification.withdraw_notification()
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationError)
+end
+-- Leaves it where it can still be seen, such as on a phone: neither withdraw_notification() nor close_notifier() removes it after that.
+function ShownNotification.keep_notification()
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationError)
+end
+
 -- shows_notification_actions: Whether the person can choose one of the actions. Otherwise they are left out without an error.
 --: NotifierCapabilities = { shows_notification_actions = Boolean }
--- show_notification(notification): Returns once the notification was handed over. Whether the person has seen it isn't known then.
---: Notifier = {
---:   find_notifier_capabilities = results.ReadOnly(Function({}, { NotifierCapabilities, Nil }, { Nil, NotificationError })),
---:   show_notification = Function({ Notification }, { ShownNotification, Nil }, { Nil, NotificationError }),
---: }
+
+local Notifier = {} --: is_interface(Notifier)
+function Notifier.find_notifier_capabilities()
+	--: returns(NotifierCapabilities, Nil)
+	--: returns(Nil, NotificationError)
+end
+-- Returns once the notification was handed over. Whether the person has seen it isn't known then.
+function Notifier.show_notification(notification)
+	--: is(notification, Notification)
+	--: returns(ShownNotification, Nil)
+	--: returns(Nil, NotificationError)
+end
+
 -- For whoever creates a notifier and ends it.
--- close_notifier(): Withdraws all notifications that it still shows, and returns once that is done or has failed. It shows no more after that:
+local ClosableNotifier = {} --: is_interface(ClosableNotifier); extends(ClosableNotifier, Notifier)
+ClosableNotifier.find_notifier_capabilities = Notifier.find_notifier_capabilities
+ClosableNotifier.show_notification = Notifier.show_notification
+-- Withdraws all notifications that it still shows, and returns once that is done or has failed. It shows no more after that:
 -- show_notification() returns ServiceUnavailable. Revoking access withdraws nothing, so call this before.
---: ClosableNotifier = {
---:   find_notifier_capabilities = results.ReadOnly(Function({}, { NotifierCapabilities, Nil }, { Nil, NotificationError })),
---:   show_notification = Function({ Notification }, { ShownNotification, Nil }, { Nil, NotificationError }),
---:   close_notifier = results.Idempotent(Function({}, { True, Nil }, { Nil, NotificationError })),
---: }
---: extends(ClosableNotifier, Notifier)
+function ClosableNotifier.close_notifier()
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationError)
+end
+
 -- What a constructor needs to be given to show notifications.
 --: NotifierDependency = { notifier = Notifier }
+
+M.ShownNotification, M.Notifier, M.ClosableNotifier = ShownNotification, Notifier, ClosableNotifier
+M.notifier_function_effects = {
+	[ShownNotification.await_notification_response] = { changes_nothing_observable = true },
+	[ShownNotification.withdraw_notification] = { is_safe_to_repeat = true },
+	[ShownNotification.keep_notification] = { is_safe_to_repeat = true },
+	[Notifier.find_notifier_capabilities] = { changes_nothing_observable = true },
+	[ClosableNotifier.close_notifier] = { is_safe_to_repeat = true },
+}
+--: is(M.notifier_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

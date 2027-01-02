@@ -25,8 +25,10 @@ end
 return programs.with_temporary_folder(function(work)
 	local tree, failures, label, alone = work .. "/tree", 0, nil, nil
 	programs.make_dirs(tree .. "/data/conventions")
-	-- check.lua reads it. All functions without declared types are errors here, so what is kept of them shows in what is printed.
+	-- check.lua reads them. All functions without declared types , all undeclared interfaces and all loaded implementations are errors here, so what is kept of them shows in what is printed.
 	programs.replace_file(tree .. "/data/conventions/undeclared_functions.txt", "")
+	programs.replace_file(tree .. "/data/conventions/undeclared_interfaces.txt", "")
+	programs.replace_file(tree .. "/data/conventions/loaded_implementations.txt", "")
 	-- What check.lua prints of the tree, without the time it took. cache: a folder's name, or nil for none
 	local function check(cache, ...)
 		local words = { "check.lua", ... }

@@ -668,8 +668,8 @@ local function check_all(new_sources)
 	run(check_program, { "--workers", tostring(worker_count), "--all" })
 	local has_type_errors = errors[1] ~= nil
 	run(names_program, {})
-	-- Which functions lack types is only known without errors.
-	if has_type_errors then declared["function"] = nil end
+	-- What check.lua finds for the conventions is only all there without errors.
+	if has_type_errors then declared["function"], declared.undeclared_interface, declared.loaded_implementation = nil, nil, nil end
 	return errors, declared
 end
 

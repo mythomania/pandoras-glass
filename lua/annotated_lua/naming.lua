@@ -19,7 +19,9 @@
 --       key. whole_from, whole_to: of all that an annotation says about it
 --     returned: { [name] = part }: the fields of the table that the file returns. types: { [name] = part }: those that others can name
 --     records: { [first byte of a Table in an annotation] = { node, parts = { [name] = part } } }. classes: { [name] = { [field] = part[] } }
+--     same_members: { [first byte] = part }: for a member of an interface that is declared as that of another one, `A.f = B.f`, the part of that one
 local children = require("annotated_lua.syntax").children
+local read_interfaces = require("annotated_lua.declared_interfaces")
 
 -- The bytes of a name in a source, without quotes.
 local function range_of(node)
@@ -37,7 +39,7 @@ end
 
 local function read_parts(chunk, names)
 	local declarations = names.declarations
-	local parts = { by_from = {}, returned = {}, types = {}, records = {}, classes = {} }
+	local parts = { by_from = {}, returned = {}, types = {}, records = {}, classes = {}, same_members = {} }
 	local count = {}
 	local function add(node, key)
 		local from, to = range_of(node)
@@ -73,7 +75,7 @@ local function read_parts(chunk, names)
 		local record = { node = node, parts = {} }
 		parts.records[node.from] = record
 		for _, item in ipairs(node.items) do
-			local key = key_node(item)
+			local key = not item.same_as and key_node(item)
 			if key then
 				local own = add(key, name .. "." .. key.value)
 				own.whole_from, own.whole_to = item.from, item.to
@@ -201,6 +203,21 @@ local function read_parts(chunk, names)
 			parts.returned[name] = parts.returned[name] or add(by_place(list)[1].node, "." .. name)
 		end
 	end
+	local interfaces = read_interfaces(chunk, declarations).tables
+	for id, type_node in pairs(interfaces) do
+		parts.types[id.name] = add(id, ":" .. id.name)
+		read_type(type_node, id.name)
+	end
+	for _, type_node in pairs(interfaces) do
+		for _, item in ipairs(type_node.items) do
+			local first_item = item
+			while first_item.same_as do first_item = first_item.same_as end
+			if first_item ~= item then
+				local part = parts.by_from[range_of(first_item.key)]
+				parts.records[type_node.from].parts[item.key.value], parts.same_members[range_of(item.key)] = part, part
+			end
+		end
+	end
 	for name, id in pairs(own_types) do
 		if id then
 			local own = add(id, ":" .. name)
@@ -232,7 +249,7 @@ local function read_parts(chunk, names)
 	for _, part in pairs(parts.by_from) do
 		part.is_only = count[part.key] == 1
 	end
-	return parts
+	return parts, interfaces
 end
 
 -- What a source says by itself, in one walk: list: the occurrences. modules[Id] = path: the locals that stand for a file.
@@ -320,7 +337,8 @@ end
 
 return function(path, chunk, names, about)
 	local declarations, facts, still = names.declarations, about.facts, about.still
-	local naming = { parts = read_parts(chunk, names) }
+	local naming, interface_tables = {}, nil
+	naming.parts, interface_tables = read_parts(chunk, names)
 	local tree, by_node
 	local function read()
 		if not tree then
@@ -571,6 +589,8 @@ return function(path, chunk, names, about)
 		read()
 		local found, seen = {}, {}
 		local function add(file, part)
+			local file_parts = parts_of(file)
+			part = file_parts and file_parts.same_members[part.from] or part
 			local key = file .. " " .. part.from
 			if not seen[key] then
 				seen[key] = true
@@ -623,6 +643,10 @@ return function(path, chunk, names, about)
 				end
 			end
 			local global = above.object.type == "Name" and declarations[above.object]
+			-- A member of an interface of this file, also where it is declared, as no expression there has a type.
+			local interface_table = type(global) == "table" and interface_tables[global]
+			local member = interface_table and not (still and not is_same(above.object)) and naming.parts.records[interface_table.from].parts[occurrence.name]
+			if member then add(path, member) end
 			if type(global) == "string" then
 				add_of_library(global .. "." .. occurrence.name)
 			end
