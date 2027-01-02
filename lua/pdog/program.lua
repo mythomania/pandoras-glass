@@ -127,6 +127,9 @@ local thing_windows = require("pdog.resource_window")
 --: local draft_files_module = require("pdog.draft_files")
 --: local draft_access_module = require("pdog.draft_access_for_actions")
 --: local draft_keeping = require("pdog.drafts_set_aside")
+--: local execute_permission = require("files.execute_permission")
+--: local remote_file_transfers = require("pdog.remote_file_transfer")
+--: local screenshot_draft_storages = require("image.screenshot_draft_storage")
 --: local shown_file_replacing = require("pdog.replacing_shown_files")
 local stepping = require("pdog.neighbor_navigation")
 local travels = require("pdog.navigation")
@@ -238,7 +241,7 @@ end
 --:   create_draft_files = Function({ draft_files_module.DraftFilesDependencies }, { draft_files_module.DraftFiles }),
 --:   screenshot_draft_file_extension = String,
 --:   create_draft_access = Function({ draft_access_module.DraftAccessDependencies }, { draft_actions.DraftAccess }),
---:   create_shown_file_replacer = Function({ shown_file_replacing.ShownFileReplacerDependencies }, { shown_file_replacing.ShownFileReplacer }),
+--:   create_shown_file_replacer = Function({ shown_file_replacing.ShownFileReplacerDependencies }, { draft_actions.ShownFileReplacer }),
 --:   drafts_set_aside = draft_keeping.DraftsSetAside,
 --:   window_replacements = thing_windows.WindowReplacements,
 --:   wait_until_screenshot_draft_is_stored = Function({ String, Function({ Optional(String) }, {}) }, {}),
@@ -261,7 +264,7 @@ end
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   is_gone = Optional(Function({ String }, { Boolean })),
 --:   find_item_containing_folder = containing_folders.FindItemContainingFolder,
---:   random_bytes = Function({ Number }, { String }),
+--:   create_random_name = Function({}, { String }),
 --:   dragged_items = dragged_items.DraggedItems,
 --:   keeping = Optional(keepings.Keeping),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Operation })),
@@ -328,6 +331,9 @@ end
 --:   log = Function({ String }, {}),
 --: }
 --: is_data_type(Options)
+--: extends(Options, thing_windows.WindowReplacementsDependency); extends(Options, containing_folders.FindItemContainingFolderDependency); extends(Options, dragged_items.DraggedItemsDependency)
+--: extends(Options, draft_keeping.DraftsSetAsideDependency); extends(Options, screenshot_draft_storages.StoredScreenshotDraftAccess); extends(Options, execute_permission.CopyExecutePermissionDependency)
+--: extends(Options, remote_file_transfers.RandomNameDependency)
 --: extends(thing_windows.ResourceWindow, deleting.From)
 --: extends(thing_windows.ResourceWindow, trash_places.From)
 --: Program = {
@@ -542,8 +548,8 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk_addresses.entry_address_from_path(reach, path) end, disk_addresses.path_from_address)
-	local draft_files = o.create_draft_files({ drafts_folder_path = o.drafts_path, disk_path_of_address = disk_addresses.path_from_address, does_file_exist = function(path) return o.kind(path) ~= nil end, get_persistent_key = kept.key, find_persistent_key = kept.key_at,
-		saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.screenshot_draft_titles or nil })
+	local draft_files = o.create_draft_files({ drafts_folder_path = o.drafts_path, path_from_address = disk_addresses.path_from_address, does_file_exist = function(path) return o.kind(path) ~= nil end, get_persistent_key = kept.key, find_persistent_key = kept.key_at,
+		saved_screenshot_titles = type(saved) == "table" and saved.discriminator == "object" and saved.fields.screenshot_draft_titles or nil })
 	-- Its entries have a key as their address.
 	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, now_unix_seconds = o.now_unix_seconds })
 	-- Windows, by id, that end without the person having closed them for good or bad: what they showed is answered, or they open anew.
@@ -614,7 +620,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 			recently_used_actions[view_id] = { discriminator = "list", items = saved_action_ids }
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ screenshot_draft_titles = draft_files.serialize_state(), recently_used_actions = object(recently_used_actions), contextual_action_use = object(saved_contextual_action_use_by_view_id), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ screenshot_draft_titles = draft_files.serialize_screenshot_titles(), recently_used_actions = object(recently_used_actions), contextual_action_use = object(saved_contextual_action_use_by_view_id), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -712,7 +718,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	local open_place = o.open_place
-	local here = files_here(disk_addresses, { find_item_containing_folder = o.find_item_containing_folder, between = open_place and require("pdog.remote_file_transfer")(disk_addresses, { random_bytes = o.random_bytes, reach = reach, folder = o.folder, place = open_place }) or nil, entry_transfers = o.entry_transfers, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
+	local here = files_here(disk_addresses, { between = open_place and require("pdog.remote_file_transfer")(disk_addresses, { create_random_name = o.create_random_name, reach = reach, folder = o.folder, place = open_place }) or nil, entry_transfers = o.entry_transfers, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
@@ -787,7 +793,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 	local function create_undoable_actions(files)
 		--: is(files, doing.Files)
 		--: returns(doing.UndoableActions)
-		return doing.new({ folder_change_json_codecs = folder_change_json_codecs, many = many, move_all = move_all and function(from_at, to_at, items, told)
+		return doing.new({ find_item_containing_folder = o.find_item_containing_folder, folder_change_json_codecs = folder_change_json_codecs, many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk_addresses.path_from_address(from_at), disk_addresses.path_from_address(to_at)
 		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)
@@ -1284,7 +1290,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		set_copied_drafts_aside = function(undoable_actions, captured_files) return actions_for_drafts and actions_for_drafts.set_copied_drafts_aside(undoable_actions, captured_files) or undoable_actions end,
 		create_unsaved_file_contents_reader = function(list_open_file_windows)
 			return o.unsaved_file_contents_constructor({
-				list_open_file_windows = list_open_file_windows, list_paths_with_kept_unsaved_changes = done_in.unsaved, count_kept_view_states = done_in.count_kept_view_states,
+				list_open_file_windows = list_open_file_windows, list_paths_with_kept_unsaved_changes = done_in.unsaved, count_kept_view_states_of_path = done_in.count_kept_view_states,
 				open_view_without_window = function(key, on_opened)
 					local at = key:sub(1, 1) == "/" and disk_addresses.entry_address_from_path(reach, key) or key
 					find_thing(at, name_of(key), function(found, why)
@@ -1299,7 +1305,8 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		end,
 		create_offers_with_unsaved_changes = o.unsaved_changes_offers_constructor, create_files_writing_unsaved_changes = o.unsaved_changes_writing_constructor,
 		disk_file_access_for_copies = {
-			underlying_file_operations = here, disk_path_of_address = disk_addresses.path_from_address, resource_client_for_writing_copies = reach,
+			folder_change_json_codecs = folder_change_json_codecs,
+			underlying_file_operations = here, path_from_address = disk_addresses.path_from_address, resource_client_for_writing_copies = reach,
 			key_of_file_address = function(at)
 				local real = o.shelf.real_at(at)
 				return disk_addresses.path_from_address(real) or thing.strip_version(real)
@@ -1313,7 +1320,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 			end,
 			copy_execute_permission = o.copy_execute_permission, remove_file_at_disk_path = o.remove_file_or_link_of_computer,
 			create_folder_for_copies = function()
-				local path = o.given_place(hash.hex_from_bytes(o.random_bytes(12)))
+				local path = o.given_place(o.create_random_name())
 				return path, path and "" or "A folder for the copies can't be created."
 			end,
 		},
@@ -1353,7 +1360,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		})
 		actions_for_drafts = o.create_undoable_actions_for_drafts(o.create_draft_access({
 			draft_files = draft_files, drafts_set_aside = o.drafts_set_aside, shown_file_replacer = shown_file_replacer, unsaved_changes_in_copies = unsaved_changes_in_copies, underlying_undoable_actions = work,
-			kept_file_states = done_in, large_selections = many, key_of_file_address = function(address) return key_of(disk_addresses, address) end, address_of_path = function(path) return disk_addresses.entry_address_from_path(reach, path) end,
+			kept_file_states = done_in, large_selection_access = many, key_of_file_address = function(address) return key_of(disk_addresses, address) end, draft_address_of_path = function(path) return disk_addresses.entry_address_from_path(reach, path) end,
 			folder_address_of_path = function(path) return disk_addresses.folder_address_from_path(reach, path) end, create_address_in_folder = function(folder_address, name) return thing.in_folder(reach, folder_address, name) end,
 			list_windows_of_file = list_windows_of_file, is_external_question_open = function(at)
 				local find_external_question = program and program.find_external_question
@@ -1365,7 +1372,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 				if not write then return "files can't be written here" end
 				return write(path, bytes)
 			end,
-			delete_draft_file = o.drop_draft, does_file_exist = function(path) return o.kind(path) ~= nil end, tell_file_moved = kept.moved,
+			delete_draft_file = o.drop_draft, does_draft_path_exist = function(path) return o.kind(path) ~= nil end, tell_file_moved = kept.moved,
 			remove_from_recent_lists = function(at)
 				local key = kept.key(at)
 				closed.forget(function(one) return one == key end)
@@ -1374,7 +1381,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 					if one and one.key == key then table.remove(recent, i) end
 				end
 			end,
-			adjust_active_operation_count = function(by) opening = opening + by end, on_state_changed = save,
+			adjust_png_encoding_count = function(by) opening = opening + by end, on_kept_draft_data_changed = save,
 		}))
 		work = actions_for_drafts.handle_drafts(work)
 	end

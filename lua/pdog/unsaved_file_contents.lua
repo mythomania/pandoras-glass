@@ -38,6 +38,8 @@ local M = {}
 --:   capture_file_contents = Function({ List(String), Optional(ResourceWindowShownContent) }, { CapturedFileContents }),
 --:   check_contains_all_changes = Function({ String, Optional(ShownFileContent), Function({ Boolean }, {}) }, {}),
 --: }
+--: UnsavedChangesCheck = { check_contains_all_changes = Function({ String, Optional(ShownFileContent), Function({ Boolean }, {}) }, {}) }
+--: is_data_type(UnsavedChangesCheck); extends(UnsavedFileContents, UnsavedChangesCheck)
 -- list_open_file_windows: the window that a file list would bring forward for a path comes first among those of the path.
 -- list_paths_with_kept_unsaved_changes: of the files whose changes are kept for when they're opened again (pdog.edited_texts),
 -- which includes files that a window shows. open_view_without_window(path, on_opened): restores the view of the file there, as a
@@ -47,7 +49,7 @@ local M = {}
 --:   list_open_file_windows = Function({}, { List(OpenFileWindow) }),
 --:   list_paths_with_kept_unsaved_changes = Function({}, { List(String) }),
 --:   open_view_without_window = Function({ String, Function({ Optional(way.View), String }, {}) }, {}),
---:   count_kept_view_states = Function({ String }, { Number }),
+--:   count_kept_view_states_of_path = Function({ String }, { Number }),
 --:   is_draft_path = Function({ String }, { Boolean }),
 --: }
 --: is_data_type(UnsavedFileContentsDependencies)
@@ -201,7 +203,7 @@ function M.create_unsaved_file_contents(dependencies)
 		for _, open_window in ipairs(dependencies.list_open_file_windows()) do
 			if open_window.window_file_path == path and not is_content(open_window.tell_window_content(), open_window.window_has_unsaved_changes()) then return on_checked(false) end
 		end
-		if dependencies.count_kept_view_states(path) > 1 then return on_checked(false) end
+		if dependencies.count_kept_view_states_of_path(path) > 1 then return on_checked(false) end
 		local is_kept = false
 		for _, kept_path in ipairs(dependencies.list_paths_with_kept_unsaved_changes()) do is_kept = is_kept or kept_path == path end
 		if not is_kept then return on_checked(true) end

@@ -27,10 +27,17 @@ local M = {}
 --:   key_of_file_address = Function({ String }, { String }),
 --:   report_replacement_problem = Function({ String }, {}),
 --: }
---: is_data_type(ShownFileReplacerDependencies)
---: ShownFileReplacer = {
---:   show_other_file_in_windows = Function({ String, String, undoable_actions_for_drafts.ReplacementState, Function({}, {}) }, {}),
+--: is_data_type(ShownFileReplacerDependencies); extends(ShownFileReplacerDependencies, resource_windows.WindowReplacementsDependency); extends(ShownFileReplacerDependencies, ShownFileAccess)
+-- What is kept of files, and the windows that show them.
+--: ShownFileAccess = {
+--:   list_windows_of_file = Function({ String }, { List(ResourceWindow) }),
+--:   kept_file_states = edited_texts.Written_,
+--:   key_of_file_address = Function({ String }, { String }),
 --: }
+--: is_data_type(ShownFileAccess); extends(ShownFileAccess, FileKeyDependency)
+--: FileKeyDependency = { key_of_file_address = Function({ String }, { String }) }
+--: is_data_type(FileKeyDependency)
+--: local ShownFileReplacer = undoable_actions_for_drafts.ShownFileReplacer
 
 -- Of a window's state, what belongs to the window and not to the file that it shows.
 local WINDOW_FIELDS = { "session", "place", "w", "h", "preview_grew", "visits", "steps" } --: is(WINDOW_FIELDS, List(String))

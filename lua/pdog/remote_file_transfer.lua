@@ -1,7 +1,7 @@
 -- Copies and moves between folders of different kinds, where at least one is on another machine (folders.remote_folders): from this computer's disk there, from there here, and from one
 -- server to another. Everything goes through this computer, piece by piece (folders.folder's copy_file and copy_folder), so it tells its progress and can be stopped.
 --
---   files_between({ reach, folder, place, random_bytes }) -> transfer
+--   files_between({ reach, folder, place, create_random_name }) -> transfer
 --     folder(path): the folder on this computer's disk. place(address, told): pdog.resource_opener's open_place, with the address alone
 --   transfer(one, folder_at, name, takes, told) -> Running, or nil if neither is on another machine
 --     as pdog.local_file_operations's: `one` gets to the folder at folder_at with this name. takes: the original is removed after all of it is there
@@ -10,13 +10,15 @@ local addresses = require("folders.remote_address")
 local doing = require("pdog.undoable_actions")
 local folder_error_messages = require("folders.error_messages")
 local folders = require("folders.folder")
-local hash = require("web.hash")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
 --: local disk = require("pdog.disk")
 
---: Options = { random_bytes = Function({ Number }, { String }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }) }
+-- create_random_name(): a file name that nothing has.
+--: RandomNameDependency = { create_random_name = Function({}, { String }) }
+--: is_data_type(RandomNameDependency); extends(Options, RandomNameDependency)
+--: Options = { create_random_name = Function({}, { String }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }) }
 --: is_data_type(Options)
 --: Transfer = Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })
 -- A folder and the names from it to what is meant.
@@ -106,7 +108,7 @@ return function(disk_addresses, o)
 							--: is(copied, results.ResultCallback(results.WithDataLosses(folders.FileEntry)))
 							return follow(takes and folders.move_file_by_copying(entry, place, copied) or folders.copy_file(entry.file, place, copied))
 						end
-						local part, is_copied_into_itself = name .. "." .. hash.hex_from_bytes(o.random_bytes(8)) .. ".part", false
+						local part, is_copied_into_itself = name .. "." .. o.create_random_name() .. ".part", false
 						follow(folders.copy_folder(entry, { folder = target, name = part }, nil, function(copied)
 							if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), {}, part) end
 							-- Usually refused before. But both addresses can lead to the same folder, for example through different names of a server, and then removing the original would also remove the copy.

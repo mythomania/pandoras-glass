@@ -987,7 +987,7 @@ lua/pdog/file_search.lua Found: path name content matches
 lua/pdog/file_search.lua Options: tools folder most_bytes index
 lua/pdog/file_search.lua Place: index below
 lua/pdog/remote_file_transfer.lua Options: reach folder place
-lua/pdog/remote_file_transfer.lua Side: open names written
+lua/pdog/remote_file_transfer.lua Side: open names
 lua/pdog/local_file_operations.lua Options: between packing open_inside room wake now_ms entry_transfers reach folder trash
 lua/pdog/command_palette.lua Known: at name is_folder note
 lua/pdog/command_palette.lua SearchableList: title help nothing ask
@@ -1365,7 +1365,7 @@ lua/pdog/treemap.lua -: x y unit
 lua/pdog/startup/action_results.lua Options: serve path wake now_ms log read_input
 lua/pdog/startup/action_results.lua Answers: stop
 lua/pdog/startup/action_results.lua One: result heard is_gone who known
-lua/pdog/startup/bookmarks.lua Options: files random_bytes open_database cache home config tools properties kept store path_of
+lua/pdog/startup/bookmarks.lua Options: files open_database home config tools properties kept store path_of
 lua/pdog/startup/run_action.lua Options: c memory source log exit environment execute read_input write
 lua/pdog/startup/text_checkers.lua Options: settings languages path_of
 lua/pdog/startup/checking_names.lua Options: log look settings home say

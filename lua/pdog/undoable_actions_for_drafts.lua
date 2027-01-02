@@ -13,6 +13,7 @@
 --
 -- A screenshot in the trash is a PNG file with the whole picture, and keeps its unsaved changes there, as any file does.
 --: local doing = require("pdog.undoable_actions")
+--: local draft_files = require("pdog.draft_files")
 local invoking = require("actions.action")
 local json = require("web.json")
 local results = require("results")
@@ -59,8 +60,8 @@ local M = {}
 --:   create_address_in_folder = Function({ String, String }, { String }),
 --:   list_all_things = Function({ List(Thing), Function({ List(Thing) }, {}) }, {}),
 --:   folder_of_large_selection = Function({ List(Thing) }, { Optional(String) }),
---:   prepare_copy_of_things = Function({ List(Thing), Function({ List(Thing), doing.UndoableActions }, {}), Function({ String }, {}) }, {}),
---:   check_contains_all_changes = Function({ String, Optional(unsaved_file_contents.ShownFileContent), Function({ Boolean }, {}) }, {}),
+--:   prepare_copy_of_drafts = Function({ List(Thing), Function({ List(Thing), doing.UndoableActions }, {}), Function({ String }, {}) }, {}),
+--:   check_copy_contains_all_changes = Function({ String, Optional(unsaved_file_contents.ShownFileContent), Function({ Boolean }, {}) }, {}),
 --:   is_external_question_open = Function({ String }, { Boolean }),
 --:   wait_until_draft_is_stored = Function({ String, OnDone }, {}),
 --:   show_other_file_in_windows = Function({ String, String, ReplacementState, Function({}, {}) }, {}),
@@ -69,9 +70,15 @@ local M = {}
 --:   create_png_draft = Function({ String, Optional(String), Function({ Optional(String), String }, {}) }, {}),
 --:   delete_png_draft = Function({ String }, { Optional(String) }),
 --:   find_screenshot_title = Function({ String }, { String }),
---:   set_screenshot_title = Function({ String, String }, {}),
+--:   change_screenshot_title = Function({ String, String }, {}),
 --: }
---: is_data_type(DraftAccess)
+--: is_data_type(DraftAccess); extends(DraftAccess, FolderAndQuestionAccess); extends(DraftAccess, ShownFileReplacer); extends(DraftAccess, draft_files.DraftsFolderAccess)
+--: FolderAndQuestionAccess = { create_address_in_folder = Function({ String, String }, { String }), is_external_question_open = Function({ String }, { Boolean }) }
+--: is_data_type(FolderAndQuestionAccess)
+--: ShownFileReplacer = { show_other_file_in_windows = Function({ String, String, ReplacementState, Function({}, {}) }, {}) }
+--: is_data_type(ShownFileReplacer)
+--: SetCopiedDraftsAsideDependency = { set_copied_drafts_aside = Function({ doing.UndoableActions, CapturedFiles }, { doing.UndoableActions }) }
+--: is_data_type(SetCopiedDraftsAsideDependency); extends(UndoableActionsForDrafts, SetCopiedDraftsAsideDependency)
 
 -- set_aside_address: nil: it's a draft now. replacing_file_address: what the windows show meanwhile. has_unsaved_changes_of_draft: the
 -- replacing file took over the unsaved changes; otherwise they're part of its content, which is called content_identifier.
@@ -172,7 +179,7 @@ function M.create_undoable_actions_for_drafts(draft_access)
 			if draft.has_unsaved_changes_of_draft then return on_checked(true) end
 			local identifier = draft.content_identifier
 			local content = identifier and { shown_file_name = "", shown_media_type = "", shown_file_bytes = "", shown_content_identifier = identifier } or nil --: is(content, Optional(unsaved_file_contents.ShownFileContent))
-			draft_access.check_contains_all_changes(draft_address, content, on_checked)
+			draft_access.check_copy_contains_all_changes(draft_address, content, on_checked)
 		end
 		local function keep_as_draft()
 			--: returns()
@@ -244,7 +251,7 @@ function M.create_undoable_actions_for_drafts(draft_access)
 			--: is(title, String); is(on_done, OnDone)
 			--: returns()
 			if not draft_access.is_screenshot_draft_file(screenshot_draft_address) then return on_done("This screenshot isn't a draft any more.") end
-			draft_access.set_screenshot_title(screenshot_draft_address, title)
+			draft_access.change_screenshot_title(screenshot_draft_address, title)
 			on_done(nil)
 		end
 		return { text = "rename “" .. old_title .. "”", kept = function() return json_object({ is = TITLE, draft = screenshot_draft_address, old = old_title, new = new_title }) end,
@@ -306,7 +313,7 @@ function M.create_undoable_actions_for_drafts(draft_access)
 		local function put_drafts_into_folder(drafts, target_folder_address, steps, on_action_done)
 			--: is(drafts, List(Thing)); is(target_folder_address, String); is(steps, results.OperationSequenceWithProgress); is(on_action_done, doing.Done)
 			--: returns()
-			draft_access.prepare_copy_of_things(drafts, function(things_to_copy, copying_actions)
+			draft_access.prepare_copy_of_drafts(drafts, function(things_to_copy, copying_actions)
 				if steps.is_canceled() then return on_action_done(nil, "Copying was stopped.") end
 				local running = copying_actions.copy(things_to_copy, target_folder_address, on_action_done)
 				local follow = running.subscribe_to_progress
@@ -436,7 +443,7 @@ function M.create_undoable_actions_for_drafts(draft_access)
 			--: returns(results.Operation)
 			if #(split_by_is_draft(things)) == 0 then return underlying_actions.pack(things, target_folder_address, archive_name, archive_format, on_action_done) end
 			local steps = results.create_operation_sequence_with_progress()
-			draft_access.prepare_copy_of_things(things, function(things_to_pack, packing_actions)
+			draft_access.prepare_copy_of_drafts(things, function(things_to_pack, packing_actions)
 				steps.set_current_operation(packing_actions.pack(things_to_pack, target_folder_address, archive_name, archive_format, on_action_done))
 			end, function(why) on_action_done(nil, why) end)
 			return steps.operation
@@ -459,7 +466,7 @@ function M.create_undoable_actions_for_drafts(draft_access)
 						local old_title = draft_access.find_screenshot_title(draft_address)
 						if type(new_title) ~= "string" or not new_title:find("%S") or new_title:find("/", 1, true) then on_action_done(nil, "A name can't be empty or contain “/”.")
 						elseif new_title ~= old_title then
-							draft_access.set_screenshot_title(draft_address, new_title)
+							draft_access.change_screenshot_title(draft_address, new_title)
 							on_action_done(create_title_change(draft_address, old_title, new_title), "")
 						end
 						context.finish()

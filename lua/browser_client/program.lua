@@ -494,7 +494,7 @@ return function(json_codecs, browser, parts)
 		--: returns()
 		for _, one in ipairs(windows) do if one.own.resource.address == at then one.own.check_for_changes() end end
 	end
-	local work = doing.new({ resource_client = reach, types = types, folder_change_json_codecs = json_codecs.folder_change_json_codecs, files = files_there(json_codecs.folder_change_json_codecs, json_codecs.remote_files_json_codecs, reach, REMOTE_FILES, REMOVED, parts.find_item_containing_folder), is_user_facing_function = function(name)
+	local work = doing.new({ find_item_containing_folder = parts.find_item_containing_folder, resource_client = reach, types = types, folder_change_json_codecs = json_codecs.folder_change_json_codecs, files = files_there(json_codecs.folder_change_json_codecs, json_codecs.remote_files_json_codecs, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
 		local one = people[name]
 		return one ~= nil and one.of_interface == true
 	end, on_folder_content_changed = looked, on_resource_moved = function(from, to, name)

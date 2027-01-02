@@ -11,6 +11,7 @@
 --     set_screenshot_title(address, title)
 --     forget_screenshot_titles(is_file_deleted): is_file_deleted(the persistent key of the file)
 --     serialize_state() -> what saved_state takes at the next start
+--: local disk = require("pdog.disk")
 local json = require("web.json")
 local resources = require("pdog.resource")
 local values = require("web.json_validation")
@@ -21,13 +22,13 @@ local M = {}
 -- get_persistent_key(address): keeps the file from now on. find_persistent_key(address): nil if it isn't kept.
 --: DraftFilesDependencies = {
 --:   drafts_folder_path = String,
---:   disk_path_of_address = Function({ String }, { Optional(String) }),
+--:   path_from_address = Function({ String }, { Optional(String) }),
 --:   does_file_exist = Function({ String }, { Boolean }),
 --:   get_persistent_key = Function({ String }, { String }),
 --:   find_persistent_key = Function({ String }, { Optional(String) }),
---:   saved_state = Optional(Json),
+--:   saved_screenshot_titles = Optional(Json),
 --: }
---: is_data_type(DraftFilesDependencies)
+--: is_data_type(DraftFilesDependencies); extends(DraftFilesDependencies, disk.DiskPathFromAddressNeed)
 --: DraftFiles = {
 --:   is_draft_address = Function({ String }, { Boolean }),
 --:   is_screenshot_draft_address = Function({ String }, { Boolean }),
@@ -37,8 +38,11 @@ local M = {}
 --:   create_png_file_name_of_screenshot = Function({ String }, { String }),
 --:   set_screenshot_title = Function({ String, String }, {}),
 --:   forget_screenshot_titles = Function({ Function({ String }, { Boolean }) }, {}),
---:   serialize_state = Function({}, { Json }),
+--:   serialize_screenshot_titles = Function({}, { Json }),
 --: }
+
+--: DraftsFolderAccess = { is_drafts_folder = Function({ String }, { Boolean }) }
+--: is_data_type(DraftsFolderAccess); extends(DraftFiles, DraftsFolderAccess)
 
 M.SCREENSHOT_DRAFT_FILE_EXTENSION = ".qoi"
 local TITLE_OF_UNKNOWN_SCREENSHOT = "Screenshot"
@@ -49,13 +53,13 @@ function M.create_draft_files(dependencies)
 	local drafts_folder_path = dependencies.drafts_folder_path
 	local titles_by_key = {} --: is(titles_by_key, Map(String, String))
 	pcall(function()
-		for key, title in pairs(values.expect_fields(dependencies.saved_state)) do titles_by_key[key] = values.expect_text(title) end
+		for key, title in pairs(values.expect_fields(dependencies.saved_screenshot_titles)) do titles_by_key[key] = values.expect_text(title) end
 	end)
 
 	local function find_draft_path(address)
 		--: is(address, String)
 		--: returns(Optional(String))
-		local path = dependencies.disk_path_of_address(address)
+		local path = dependencies.path_from_address(address)
 		return path and path:sub(1, #drafts_folder_path + 1) == drafts_folder_path .. "/" and path or nil
 	end
 	local function is_screenshot_draft_address(address)
@@ -80,7 +84,7 @@ function M.create_draft_files(dependencies)
 			local path = find_draft_path(address)
 			return path ~= nil and dependencies.does_file_exist(path)
 		end,
-		is_drafts_folder = function(address) return dependencies.disk_path_of_address(address) == drafts_folder_path end,
+		is_drafts_folder = function(address) return dependencies.path_from_address(address) == drafts_folder_path end,
 		find_shown_name = find_shown_name,
 		create_png_file_name_of_screenshot = function(address)
 			local title = find_shown_name(address, ""):gsub("/", " ")
@@ -90,7 +94,7 @@ function M.create_draft_files(dependencies)
 		forget_screenshot_titles = function(is_file_deleted)
 			for key in pairs(titles_by_key) do if is_file_deleted(key) then titles_by_key[key] = nil end end
 		end,
-		serialize_state = function()
+		serialize_screenshot_titles = function()
 			local fields = {} --: is(fields, Map(String, Json))
 			for key, title in pairs(titles_by_key) do fields[key] = title end
 			return { discriminator = "object", fields = fields }

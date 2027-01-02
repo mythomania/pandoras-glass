@@ -9,6 +9,10 @@
 
 local M = {}
 
+-- copy_execute_permission(original_path, new_path): As above, on this computer's disk.
+--: CopyExecutePermissionDependency = { copy_execute_permission = Function({ String, String }, { Optional(String) }) }
+--: is_data_type(CopyExecutePermissionDependency)
+
 local USER_GROUP_OTHERS_FACTORS = { 64, 8, 1 } --: is(USER_GROUP_OTHERS_FACTORS, List(Number))
 
 function M.permissions_with_execute_bits(permission_bits, is_program)

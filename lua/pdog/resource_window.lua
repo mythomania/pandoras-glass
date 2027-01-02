@@ -231,7 +231,9 @@ function Look.is_dark()
 end
 Look.changes = {} --: is_interface_field(Look.changes, look_changes.AppearanceEditor)
 --: extends(pdog_look.Looks, Look)
---: extends(Program, Place)
+--: extends(Program, Place); extends(Program, WindowReplacementsDependency)
+--: WindowReplacementsDependency = { window_replacements = WindowReplacements }
+--: is_data_type(WindowReplacementsDependency)
 -- Where a thing is shown, and who is told what becomes of that. is_read_only: nothing can be edited there: the program itself has one for windows of their own.
 --: Place = {
 --:   is_read_only = Optional(Boolean),
@@ -2856,7 +2858,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 				-- It's taken, so that it isn't a drop on the desktop, and then nothing is done with it.
 				if is_dragged_out_of_folder_path and is_dragging_folder_out_of_own_path then return handed.OWN end
 				local as, to = program.find_accepted_media_type(given), target()
-				would_drop_put_folder_into_itself = program.drop_actions.would_put_folder_into_itself(given, to)
+				would_drop_put_folder_into_itself = program.drop_actions.is_drop_of_folder_into_itself(given, to)
 				if would_drop_put_folder_into_itself then return nil end
 				-- A list of files doesn't show it as held there until a key says what would happen.
 				if is_dragged_out_of_folder_path and not program.drop_actions.verb(given, to) then show_held(nil) else show_held(given) end
@@ -2885,7 +2887,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 					end
 				end
 				local target_folder = target()
-				program.drop_actions.check_whether_drop_puts_folder_into_itself(given, target_folder, function(would_put_folder_into_itself)
+				program.drop_actions.check_is_drop_of_folder_into_itself(given, target_folder, function(would_put_folder_into_itself)
 					if would_put_folder_into_itself then return given.finish_reading() end
 					program.handle_drop_or_paste(given, target_folder, now_own, nil, at)
 				end)
@@ -3051,7 +3053,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			local function read_version(versioned_file_address, remaining_retry_count)
 				--: is(versioned_file_address, String); is(remaining_retry_count, Number)
 				--: returns()
-				reach.call(versioned_file_address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
+				reach.call(versioned_file_address, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, ""), function(got)
 					if got.discriminator ~= "done" then
 						if remaining_retry_count == 0 then return hear(got) end
 						return find_now(function(current_file_address)

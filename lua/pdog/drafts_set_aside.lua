@@ -15,6 +15,9 @@ local M = {}
 --:   delete_file_set_aside = Function({ String }, {}),
 --: }
 
+--: DraftsSetAsideDependency = { drafts_set_aside = DraftsSetAside }
+--: is_data_type(DraftsSetAsideDependency)
+
 function M.create_drafts_set_aside(file_system, folder_path, generate_random_bytes)
 	--: is(file_system, file_systems.FileSystem); is(folder_path, String); is(generate_random_bytes, Function({ Number }, { String }))
 	--: returns(DraftsSetAside)

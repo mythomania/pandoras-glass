@@ -123,7 +123,7 @@ local zip_format = require("files.formats.zip")
 --:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
 --: is_data_type(Options)
---: extends(Options, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(Options, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder); extends(Options, table_ways.DatabaseCopyWithEditsDependency)
 
 return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
 	--: is(disk_addresses, disk_module.DiskAddresses)

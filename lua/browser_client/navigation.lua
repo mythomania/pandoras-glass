@@ -60,7 +60,7 @@ local M = {}
 --:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --:   changed = Function({}, {}),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, thing_windows.WindowReplacementsDependency)
 --: Going = {
 --:   travel = thing_windows.Travel,
 --:   tabs = thing_windows.Tabbing,

@@ -44,6 +44,8 @@ local json_codec_types = require("web.json_codec_types")
 -- create_database_copy_with_edits(database_path, table_edits, on_copy_read): the bytes of a database file with what the database
 -- holds now and these changes. The file itself isn't changed.
 --: CreateDatabaseCopyWithEdits = Function({ String, List(tables.TableChanges), results.ResultCallback(String) }, {})
+--: DatabaseCopyWithEditsDependency = { create_database_copy_with_edits = Optional(CreateDatabaseCopyWithEdits) }
+--: is_data_type(DatabaseCopyWithEditsDependency); extends(Options, DatabaseCopyWithEditsDependency)
 --: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }

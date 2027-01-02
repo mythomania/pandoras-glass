@@ -58,7 +58,7 @@ end
 function T.what_another_program_drags_is_read_once()
 	local read_count, finish_reading = 0, nil
 	local data_offer = { media_types = { paths = true }, read_with_limit = function(_, _, callback) read_count, finish_reading = read_count + 1, callback end }
-	local items = dragged_items.create_dragged_items({ find_item_containing_folder = create_finder(nil), item_list_formats = { { media_type = "paths", read_item_addresses = function(text) return { get_address(text) } end } } })
+	local items = dragged_items.create_dragged_items({ find_item_containing_folder = create_finder(nil), item_list_formats = { { item_list_media_type = "paths", read_item_addresses = function(text) return { get_address(text) } end } } })
 	local is_refused = nil
 	eq(items.would_put_folder_into_itself(data_offer, get_address("/home/box")), false, "not known yet")
 	items.check_whether_drop_puts_folder_into_itself(data_offer, get_address("/home/box"), function(is_refused_now) is_refused = is_refused_now end)

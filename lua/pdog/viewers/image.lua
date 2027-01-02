@@ -29,6 +29,7 @@ local fillings = require("image.background_pixels")
 local filling = require("ui.object_fit")
 local json = require("web.json")
 local layouts = require("text.layout")
+local texts = require("unicode.text_operations")
 local nine_patch = require("image.nine_patch")
 local paints = require("draw.paint")
 local pictures = require("image.image_reader")
@@ -600,7 +601,7 @@ return function(o)
 						-- Few programs can paste anything but PNG.
 						local unsaved_content = { discriminator = "list", items = { part_json(part), drawings.serialize_items(shapes) } } --: is(unsaved_content, Json)
 						return { name = new_name("png"), type = "image/png", unsaved_content_identifier = "picture " .. json.serialize_surrogateescape(unsaved_content), write = function(give)
-							picture.crop(part, { format = "png", prefers_fast_png_compression = around.is_draft and picture.content:sub(1, 4) == "qoif" }, shapes, enlargement(), function(new)
+							picture.crop(part, { format = "png", prefers_fast_png_compression = around.is_draft and texts.starts_with(picture.content, "qoif") }, shapes, enlargement(), function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
 								give(type(content) == "string" and content or nil)
@@ -728,7 +729,7 @@ return function(o)
 								if not how then return on_created(nil, "the format isn't supported.") end
 								-- Encoding a large picture takes a few seconds.
 								around.show_message("Saving…")
-								local encoding_options = { format = how.format, quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number, wanted_dimensions = how.wanted_dimensions, prefers_fast_png_compression = around.is_draft and picture.content:sub(1, 4) == "qoif" }
+								local encoding_options = { format = how.format, quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number, wanted_dimensions = how.wanted_dimensions, prefers_fast_png_compression = around.is_draft and texts.starts_with(picture.content, "qoif") }
 								--: is(encoding_options, picture_formats.ImageFormatOptions)
 								picture.crop(part, encoding_options, shapes, enlargement(), function(new, why)
 									if not new then return on_created(nil, (why or "the image can't be read") .. ".") end

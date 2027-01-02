@@ -71,6 +71,12 @@ end
 --:   create_png_of_screenshot_draft = Function({ String, Function({ Optional(String), String }, {}) }, {}),
 --: }
 
+--: StoredScreenshotDraftAccess = {
+--:   wait_until_screenshot_draft_is_stored = Function({ String, Function({ Optional(String) }, {}) }, {}),
+--:   create_png_of_screenshot_draft = Function({ String, Function({ Optional(String), String }, {}) }, {}),
+--: }
+--: is_data_type(StoredScreenshotDraftAccess); extends(ScreenshotDraftStorage, StoredScreenshotDraftAccess)
+
 function M.create_screenshot_draft_storage(dependencies)
 	--: is(dependencies, ScreenshotDraftStorageDependencies)
 	--: returns(ScreenshotDraftStorage)

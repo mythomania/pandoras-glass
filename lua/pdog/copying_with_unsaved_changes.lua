@@ -2,26 +2,29 @@
 --
 --   create_files_writing_unsaved_changes(dependencies) -> doing.Files that behaves like disk_file_access.underlying_file_operations, except that copy()
 --     and pack() write what is shown of the files that have unsaved changes
+--: local disk = require("pdog.disk")
 --: local doing = require("pdog.undoable_actions")
+--: local execute_permission = require("files.execute_permission")
+--: local file_replacing = require("pdog.replacing_shown_files")
+--: local json_codec_types = require("web.json_codec_types")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
 local unsaved_file_contents = require("pdog.unsaved_file_contents")
-local json = require("web.json")
 
 local M = {}
 
 --: local Thing = thing.Resource
---: local Json = json.Json
 
--- captured_files: by the key of the file (key_of_file_address). disk_path_of_address: nil where it isn't a file on this computer.
+-- captured_files: by the key of the file (key_of_file_address). path_from_address: nil where it isn't a file on this computer.
 -- copy_execute_permission(original_path, new_path): the copy of a program is a program too: nil, or why not.
 -- write_bytes_to_disk_path(path, bytes), remove_file_at_disk_path(path): nil, or why not. create_folder_for_copies(): a new empty folder, or nil and why not.
 -- resource_client: writes the copy into the target folder.
 --: DiskFileAccessForCopies = {
+--:   folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs,
 --:   underlying_file_operations = doing.Files,
 --:   key_of_file_address = Function({ String }, { String }),
---:   disk_path_of_address = Function({ String }, { Optional(String) }),
+--:   path_from_address = Function({ String }, { Optional(String) }),
 --:   folder_address_of_disk_path = Function({ String }, { String }),
 --:   file_address_of_disk_path = Function({ String }, { String }),
 --:   resource_client_for_writing_copies = reaching.ResourceClient,
@@ -30,7 +33,8 @@ local M = {}
 --:   remove_file_at_disk_path = Function({ String }, { Optional(String) }),
 --:   create_folder_for_copies = Function({}, { Optional(String), String }),
 --: }
---: is_data_type(DiskFileAccessForCopies)
+--: is_data_type(DiskFileAccessForCopies); extends(DiskFileAccessForCopies, disk.DiskPathFromAddressNeed); extends(DiskFileAccessForCopies, execute_permission.CopyExecutePermissionDependency)
+--: extends(DiskFileAccessForCopies, file_replacing.FileKeyDependency); extends(DiskFileAccessForCopies, json_codec_types.FolderChangeJsonCodecsNeed)
 
 -- The name of a copy of a file within a folder that is copied: the file's own, with the ending of what it's written as.
 local function name_inside_folder(file_name, shown_file_name)
@@ -76,16 +80,16 @@ function M.create_files_writing_unsaved_changes(disk_file_access, captured_files
 		local folder_address = thing.strip_version(target_folder_address)
 		local shown_content = captured.shown_content
 		if shown_content then
-			local new_file = { discriminator = "object", fields = { name = target_name, content = shown_content.shown_file_bytes } } --: is(new_file, Json)
+			local new_file = disk_file_access.folder_change_json_codecs.new_file_json_codec.write({ name = target_name, content = shown_content.shown_file_bytes }, "")
 			disk_file_access.resource_client_for_writing_copies.call(folder_address, "add_file", new_file, function(result)
 				if result.discriminator ~= "done" then return on_copied(results.error_message_from_result(result), {}, nil) end
-				local original_path, new_folder_path = disk_file_access.disk_path_of_address(one.address), disk_file_access.disk_path_of_address(folder_address)
+				local original_path, new_folder_path = disk_file_access.path_from_address(one.address), disk_file_access.path_from_address(folder_address)
 				local why = original_path and new_folder_path and disk_file_access.copy_execute_permission(original_path, new_folder_path .. "/" .. target_name)
 				on_copied(why and "“" .. target_name .. "” can't be made executable: " .. why or nil, {}, why and target_name or nil)
 			end)
 			return { cancel = function() end }
 		end
-		local folder_path = disk_file_access.disk_path_of_address(folder_address)
+		local folder_path = disk_file_access.path_from_address(folder_address)
 		if not folder_path then
 			on_copied("A folder with unsaved changes in it can only be copied on this computer.", {}, nil)
 			return { cancel = function() end }
@@ -140,7 +144,7 @@ function M.create_files_writing_unsaved_changes(disk_file_access, captured_files
 		return steps.operation
 	end
 
-	local writing = { trashed = files.trashed, inside_at = files.inside_at, carry = files.carry, key = files.key, is_in_trash = files.is_in_trash, put_in_trash = files.put_in_trash, put_back = files.put_back, keep_in_trash = files.keep_in_trash, find_item_containing_folder = files.find_item_containing_folder, copy = copy, pack = pack_files and pack or nil } --: is(writing, doing.Files)
+	local writing = { trashed = files.trashed, inside_at = files.inside_at, carry = files.carry, key = files.key, is_in_trash = files.is_in_trash, put_in_trash = files.put_in_trash, put_back = files.put_back, keep_in_trash = files.keep_in_trash, copy = copy, pack = pack_files and pack or nil } --: is(writing, doing.Files)
 	return writing
 end
 

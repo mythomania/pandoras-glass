@@ -4,6 +4,7 @@
 -- The key of a file is its path where it's a file on this computer, and its address without a version otherwise, as in what keeps
 -- the unsaved changes (pdog.address_references).
 --: local doing = require("pdog.undoable_actions")
+--: local draft_actions = require("pdog.undoable_actions_for_drafts")
 --: local pasting = require("pdog.clipboard_actions")
 --: local offers_module = require("pdog.offers_with_unsaved_changes")
 --: local copying_module = require("pdog.copying_with_unsaved_changes")
@@ -47,7 +48,8 @@ local M = {}
 --:   create_undoable_actions_over_files = Function({ doing.Files }, { doing.UndoableActions }),
 --:   set_copied_drafts_aside = Function({ doing.UndoableActions, Map(String, unsaved_file_contents.CapturedFile) }, { doing.UndoableActions }),
 --: }
---: is_data_type(UnsavedChangesInCopiesDependencies)
+--: is_data_type(UnsavedChangesInCopiesDependencies); extends(UnsavedChangesInCopiesDependencies, draft_actions.SetCopiedDraftsAsideDependency)
+--: extends(UnsavedChangesInCopies, unsaved_file_contents.UnsavedChangesCheck)
 
 local function name_things_by_shown_content(things, captured_files, key_of_file_address)
 	--: is(things, List(Thing)); is(captured_files, Map(String, unsaved_file_contents.CapturedFile)); is(key_of_file_address, Function({ String }, { String }))

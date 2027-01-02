@@ -6,7 +6,6 @@
 --     packing: files.archive_writer's, for new archives; nil: none are made here
 local addresses = require("folders.remote_address")
 local doing = require("pdog.undoable_actions")
-local containing_folders = require("pdog.find_item_containing_folder")
 local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
 local reaching = require("pdog.resource_client")
@@ -19,7 +18,7 @@ local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 --: local disk = require("pdog.disk")
 
---: Options = { find_item_containing_folder = containing_folders.FindItemContainingFolder, between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 --: is_data_type(Options)
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
@@ -283,6 +282,6 @@ return function(disk_addresses, o)
 		local path = disk_addresses.path_from_address(at)
 		if not path then return told(NOT_HERE) end
 		trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
-	end, copy = copy, carry = carry, find_item_containing_folder = o.find_item_containing_folder, pack = o.packing and pack or nil } --: is(files, doing.Files)
+	end, copy = copy, carry = carry, pack = o.packing and pack or nil } --: is(files, doing.Files)
 	return files
 end

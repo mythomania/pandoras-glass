@@ -25,8 +25,8 @@ local M = {}
 --: local Thing = thing.Resource
 -- is_copy_only_offer(media_types): what is offered can only be copied, as files of another program (pdog.offers_with_unsaved_changes).
 --: Options = { dragged_items = dragged_items.DraggedItems, keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })), is_copy_only_offer = Optional(Function({ Map(String, Boolean) }, { Boolean })) }
---: is_data_type(Options)
---: Drops = { would_put_folder_into_itself = Function({ selections.DataOffer, Optional(Thing) }, { Boolean }), check_whether_drop_puts_folder_into_itself = Function({ selections.DataOffer, Optional(Thing), Function({ Boolean }, {}) }, {}), on_drag_from_this_program_ended = Function({}, {}), set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
+--: is_data_type(Options); extends(Options, dragged_items.DraggedItemsDependency)
+--: Drops = { is_drop_of_folder_into_itself = Function({ selections.DataOffer, Optional(Thing) }, { Boolean }), check_is_drop_of_folder_into_itself = Function({ selections.DataOffer, Optional(Thing), Function({ Boolean }, {}) }, {}), on_drag_from_this_program_ended = Function({}, {}), set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
 
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
 --: is(SAID, Map(String, String))
@@ -82,9 +82,9 @@ function M.new(o)
 		return o.holds ~= nil and o.holds(folder.address) or o.trashes ~= nil and o.trashes(folder.address)
 	end
 
-	return { would_put_folder_into_itself = function(data_offer, folder)
+	return { is_drop_of_folder_into_itself = function(data_offer, folder)
 		return folder ~= nil and not is_shelf_or_trash(folder) and o.dragged_items.would_put_folder_into_itself(data_offer, folder.address)
-	end, check_whether_drop_puts_folder_into_itself = function(data_offer, folder, on_checked)
+	end, check_is_drop_of_folder_into_itself = function(data_offer, folder, on_checked)
 		if not folder or is_shelf_or_trash(folder) then return on_checked(false) end
 		o.dragged_items.check_whether_drop_puts_folder_into_itself(data_offer, folder.address, on_checked)
 	end, on_drag_from_this_program_ended = function() o.dragged_items.set_items_dragged_from_this_program(nil) end, set_dragged_items = function(things, does, can_move)

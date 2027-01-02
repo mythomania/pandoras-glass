@@ -1,9 +1,8 @@
 -- pdog.undoable_actions's Files, for what is on another computer, which does it there (pdog.remote_files).
 --
---   files_there(folder_change_json_codecs, remote_files_json_codecs, reach, files_at, removed_at, find_item_containing_folder) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
+--   files_there(folder_change_json_codecs, remote_files_json_codecs, reach, files_at, removed_at) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
 local texts = require("unicode.text_operations")
 local doing = require("pdog.undoable_actions")
-local containing_folders = require("pdog.find_item_containing_folder")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
@@ -17,8 +16,8 @@ local json_list_filtering = require("web.json_list_filtering")
 
 local INVALID_RESPONSE = "Invalid response."
 
-return function(folder_change_json_codecs, remote_files_json_codecs, reach, files_at, removed_at, find_item_containing_folder)
-	--: is(folder_change_json_codecs, json_codec_types.FolderChangeJsonCodecs); is(remote_files_json_codecs, json_codec_types.RemoteFilesJsonCodecs); is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String); is(find_item_containing_folder, containing_folders.FindItemContainingFolder)
+return function(folder_change_json_codecs, remote_files_json_codecs, reach, files_at, removed_at)
+	--: is(folder_change_json_codecs, json_codec_types.FolderChangeJsonCodecs); is(remote_files_json_codecs, json_codec_types.RemoteFilesJsonCodecs); is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String)
 	-- A folder as a parameter, which needs the address with the version.
 	local function given_folder(at, told)
 		--: is(at, String); is(told, Function({ Optional(folders.Folder), String }, {}))
@@ -82,6 +81,6 @@ return function(folder_change_json_codecs, remote_files_json_codecs, reach, file
 	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts_with(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder, _, name, told)
 		local request = folder_change_json_codecs.folder_entry_destination_json_codec.write({ folder = folder, name = name }, "")
 		reach.call(one.versioned_address, "move_to", request, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
-	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end, find_item_containing_folder = find_item_containing_folder } --: is(files, doing.Files)
+	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
 	return files
 end

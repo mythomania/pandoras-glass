@@ -8,36 +8,41 @@
 --     run_in_current_window(window, act): act(the window that is there now, has_same_undo_history), at once or after the replacement;
 --       has_same_undo_history is true if it's this window itself
 --: local resource_windows = require("pdog.resource_window")
+local weak_maps = require("web.weak_map")
 
 local M = {}
 
 --: local ResourceWindow = resource_windows.ResourceWindow
 --: local ActionInCurrentWindow = resource_windows.ActionInCurrentWindow
 --: FinishedReplacement = { new_window = ResourceWindow, has_same_undo_history = Boolean }
+-- actions_waiting_for_new_window: nil unless the window is being replaced.
+--: WindowReplacement = { actions_waiting_for_new_window = Optional(List(ActionInCurrentWindow)), finished_replacement = Optional(FinishedReplacement) }
 
 function M.create_window_replacements()
 	--: returns(resource_windows.WindowReplacements)
-	local finished_replacements = weak_map() --: is(finished_replacements, Map(ResourceWindow, FinishedReplacement))
-	local waiting_actions = weak_map() --: is(waiting_actions, Map(ResourceWindow, List(ActionInCurrentWindow)))
+	local replacement_by_window = weak_maps.create() --: is(replacement_by_window, weak_maps.WeakTable(ResourceWindow, WindowReplacement))
 
 	local function run_in_current_window(window, act)
 		--: is(window, ResourceWindow); is(act, ActionInCurrentWindow)
 		--: returns()
-		local waiting = waiting_actions[window]
-		if waiting then
-			waiting[#waiting + 1] = act
+		local replacement = replacement_by_window.get(window)
+		local waiting_actions, finished_replacement = replacement and replacement.actions_waiting_for_new_window, replacement and replacement.finished_replacement
+		if waiting_actions then
+			waiting_actions[#waiting_actions + 1] = act
 			return
 		end
-		local replacement = finished_replacements[window]
-		if not replacement then return act(window, true) end
-		run_in_current_window(replacement.new_window, function(current_window, has_same_undo_history) act(current_window, has_same_undo_history and replacement.has_same_undo_history) end)
+		if not finished_replacement then return act(window, true) end
+		run_in_current_window(finished_replacement.new_window, function(current_window, has_same_undo_history) act(current_window, has_same_undo_history and finished_replacement.has_same_undo_history) end)
 	end
 
-	return { begin_replacement = function(window) waiting_actions[window] = waiting_actions[window] or {} end, finish_replacement = function(window, new_window, has_same_undo_history)
-		local waiting = waiting_actions[window] or {}
-		waiting_actions[window] = nil
-		if new_window then finished_replacements[window] = { new_window = new_window, has_same_undo_history = has_same_undo_history } end
-		for _, act in ipairs(waiting) do run_in_current_window(window, act) end
+	return { begin_replacement = function(window)
+		local replacement = replacement_by_window.get(window)
+		if not replacement or not replacement.actions_waiting_for_new_window then replacement_by_window.set(window, { actions_waiting_for_new_window = {}, finished_replacement = nil }) end
+	end, finish_replacement = function(window, new_window, has_same_undo_history)
+		local replacement = replacement_by_window.get(window)
+		local waiting_actions = replacement and replacement.actions_waiting_for_new_window or {}
+		replacement_by_window.set(window, { actions_waiting_for_new_window = nil, finished_replacement = new_window and { new_window = new_window, has_same_undo_history = has_same_undo_history } or nil })
+		for _, act in ipairs(waiting_actions) do run_in_current_window(window, act) end
 	end, run_in_current_window = run_in_current_window }
 end
 

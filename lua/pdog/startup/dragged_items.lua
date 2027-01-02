@@ -14,11 +14,11 @@ return function(disk_addresses, client, find_containing_item, get_address_outsid
 	return dragged_items.create_dragged_items({
 		find_item_containing_folder = function(items, folder_address) return find_containing_item(items, get_address_outside_of_shelf(folder_address)) end,
 		item_list_formats = {
-			{ media_type = item_transfer.OWN, read_item_addresses = function(text)
+			{ item_list_media_type = item_transfer.OWN, read_item_addresses = function(text)
 				local _, addresses = item_transfer.read(text)
 				return addresses
 			end },
-			{ media_type = "text/uri-list", read_item_addresses = function(text)
+			{ item_list_media_type = "text/uri-list", read_item_addresses = function(text)
 				local addresses = {} --: is(addresses, List(String))
 				for _, path in ipairs((received_data.addresses(text))) do addresses[#addresses + 1] = disk_addresses.entry_address_from_path(client, path) end
 				return addresses

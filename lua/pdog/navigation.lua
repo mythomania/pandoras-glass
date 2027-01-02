@@ -55,7 +55,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   window_replacements = thing_window.WindowReplacements,
 --:   add_as_tab_beside_window = Function({ Own, Own }, {}),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, thing_window.WindowReplacementsDependency)
 
 local function fields_of(state)
 	--: is(state, Optional(Json))
