@@ -3,7 +3,7 @@
 What the user said, and all of it: the app's "Edit" begins the way the screenshot editor of their own shell does ("see qti's screenshot tool for reference"); "ooh maybe if we get
 parity enough we can replace the existing qti screenshot editor"; told that the app would then have to take the screenshot itself: "on every os !! umm also ctrl+c and ctrl+s
 which requires save dialogs."; and "possibly we wanna provide xdp also". Everything else here was concluded by an LLM and may be wrong. The choices taken so far are in
-[questions.md](questions.md), "Screenshots, the dialog for a place, and the portal".
+[questions.md](questions.md), "Screenshots".
 
 Built: a screenshot of all screens on compositors with wlr-screencopy, drafts, "Save as…", a copy that survives its window, `pdog do`, and global shortcuts through the portal.
 Not built: every other way of capturing, an "Open" dialog and the portal backend.
@@ -26,7 +26,7 @@ Still missing in the app:
 - a font choice for the text tool (the app's font chooser, [fonts.md](fonts.md));
 - closing the window after Copy or Save, for a screenshot started by the global shortcut.
 
-Taking a screenshot is slow, as the PNG is encoded before the window opens; [backlog.md](backlog.md), "Screenshots open immediately", has the plan.
+Taking a screenshot is slow, as the PNG is encoded before the window opens; [backlog.md](backlog.md), "Screenshots and capture", has the plan.
 
 ## Unsaved screenshots and other drafts
 

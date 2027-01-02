@@ -16,7 +16,7 @@ after asking for "a clipboard 'area' i can drag files into instead of ctrl+x ctr
 - Other programs are only offered a copy, unless Shift is held when the drag starts, so that nothing is deleted by dragging it out. On Windows drags only copy so far.
 - Nothing appears by itself when a drag starts.
 
-What the user hasn't decided is in [questions.md](questions.md), "The shelf".
+What the user hasn't decided is in [questions.md](questions.md), "Shelf and clipboard".
 
 ## Limits
 

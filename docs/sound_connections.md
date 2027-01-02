@@ -25,5 +25,5 @@ decided by an LLM; open questions are in [questions.md](questions.md). What the 
 
 - The desktop's icon theme isn't used, only the icons that programs install (`hicolor` and `pixmaps`).
 - Moving a line's end or selecting several things with the keys, and telling a screen reader what happens while connecting.
-- The view isn't in the web page, because sharing hands over only a folder ([questions.md](questions.md), "Sound connections: not in the page").
+- The view isn't in the web page, because sharing hands over only a folder ([questions.md](questions.md), "Sound connections").
 - Stopping the level meters of a browser tab in the background was written but not tried.

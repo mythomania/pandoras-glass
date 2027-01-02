@@ -203,7 +203,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
-- `take_back` for actions and a log ([program.md](program.md), "Planned"). An ending program or a mounted drive has no Undo.
+- Undo goes to an earlier value everywhere, as settled.md says. Some code still has each change know its own way back (`take_back`). The log is planned in [program.md](program.md), "Planned: the log". An ending program or a mounted drive has no Undo.
 
 ## The UI is Lua that can be changed on the screen
 
@@ -311,6 +311,8 @@ Still being discussed ("we're not done"), nothing built.
 
 ## Screenshots and capture
 
+- **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
+- **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
 - **Open immediately** ("the take a screenshot action is way too slow"; today a PNG is encoded in Lua first, blocking). Show captured pixels from shared memory (also combine screens there);
   another process stores the unsaved screenshot as QOI (raw 33 MB at 4K is "too big"). PNG only when saved, pasted or dragged out ("shouldnt we encode only at the end", "png is too slow"),
   with a faster encoder (row differences, previous-pixel matches, one Huffman table). Standard QOI ("idk if it's worth violating spec"). Measured, one core, 4K: app window PNG 0.91 s, fast
@@ -463,6 +465,12 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 ## Smaller items and known gaps
 
+- **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
+- Defects found on January 2, 2027, by reading the code:
+  - Shift+drag is bound to "pan view", but on an empty part of a board it selects an area. Boards should keep the selecting and lose that binding.
+  - A click beside the search window probably doesn't close it: `on_focus_lost` in `lua/pdog/desktop_palette.lua` does nothing. Not tried.
+  - The filter of the installed software is labeled "Always open this folder with this filter".
+  - Reported by an agent: 17 of 30 `pages_viewing` tests fail, as `lua/pdog_tests/neighbors.lua` lacks `world.run`, and the full check doesn't show it.
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
 - Trials are driven by screenshots; the UI work may give them text to read.
 - `bin/luajit` and `bin/pdog` as shell generated from Lua: obstacles open.

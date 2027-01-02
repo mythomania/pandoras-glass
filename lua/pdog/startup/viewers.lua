@@ -290,7 +290,7 @@ return function(o)
 		return is_one
 	end })
 	-- In a list, the avatar's own thumbnail stands for it, and the model is only drawn for one that has none: reading and drawing an avatar takes
-	-- far longer than decoding one image (docs/models.md, "Avatars").
+	-- far longer than decoding one image (docs/models.md, "Avatars (VRM)").
 	local carried_small = avatar_ways.shown.create_thumbnail
 	if model_way and carried_small then
 		local drawn_small = model_way.create_thumbnail

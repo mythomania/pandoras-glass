@@ -215,7 +215,7 @@ Mesa's CPU driver, lavapipe, which also needs LLVM (189 MB) [T].
 - Cards are listed from `/sys/class/drm`, because drivers open every card they know when asked to list them.
 - The process starts late (`first_start_delay_ms`) so that startup doesn't wait for it: a driver takes tens of ms.
 - A picture is handed to the compositor only once the card has finished it, because not every compositor waits for the card by itself
-  ([backlog.md](backlog.md), "Not planned yet").
+  ([backlog.md](backlog.md), "Windows and desktop").
 - Films go to the card in the decoder's format (4:2:0), which saves up to 1 s of processor time per second. At 3840x2160 and 60 fps each frame has to stay under the
   16.7 ms between refreshes on integrated graphics, hence converting the next one ahead.
 - The card needs Vulkan 1.1 with a few extensions for sharing pictures (no compute shaders, no 1.3); current Mesa drivers have them.

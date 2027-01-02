@@ -4,7 +4,7 @@ The user: "by the original 'bookmarks' whatever i probably meant to say browser 
 import, you know how people react to ms edge import", "or explicit sync i guess". A bookmark is "just... a flag".
 
 The outline is the coordinating agent's: one interface with Firefox and Chromium as implementations, nothing read before the person asks, nothing ever written to
-the browser, sync not built. The other choices were made by the agent that built it; the user's to decide are in [questions.md](questions.md), "Importing bookmarks".
+the browser, sync not built. The other choices were made by the agent that built it; the user's to decide are in [questions.md](questions.md), "Properties, saved searches and bookmarks".
 
 - Code: `lua/bookmarks/` (the interface is `bookmark_source.lua`), `lua/pdog/bookmark_import.lua` (the actions), `lua/pdog/startup/bookmarks.lua` (profile folders
   and reading).
