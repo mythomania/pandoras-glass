@@ -306,6 +306,13 @@ changes the Lua (a file format of its own would also be code: "what's the differ
     %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc". (A counter depends on group order; a date must say which date; programs can also start by time or file arrival.)
   - Order: after cleanup and on-screen Lua (first picture controls), separate image, sound and format types and `ConvertFrom`, then drag onto a conversion and split by size with preview before
     Ctrl+S; the user tries it before loops, batch names and schedules ("not sure/doubt it'll be 100% correct but feels somewhat correct").
+- **Many ways to make a function,** with renaming many files as the first example: every way of input gives the same kind of value, a function from the selected files to their names, and they can be
+  mixed. From the user: "find and replace can be a function, select and toolbar, etc etc etc", "replace with", "optionally dragging fields from a palette, among other input options". Also editing one
+  name directly, typing a field's name, and Lua. Nothing is specific to names: find and replace takes a text and returns one, so it also works on a title or a document.
+  - Direct edits and selections are ambiguous: "minimal friction, sensible defaults, dwim". Proposed: the likeliest meaning is applied to all names at once without asking; correcting another name
+    picks a meaning that fits both edits; the other meanings, with "only this file", are in a small menu. The default depends on all selected files: it fits as many as possible, never gives two the
+    same name, and removes nothing from other names that wasn't removed in the edited one. To test on many sets of names before a screen is built.
+  - Each input adds a step that works on the previous result; steps stay visible and can be changed. All new names are shown while editing, and files are renamed on Ctrl+S.
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
 - **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
   and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
