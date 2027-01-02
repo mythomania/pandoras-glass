@@ -482,13 +482,12 @@ See [sound_connections.md](sound_connections.md).
 
 See [software.md](software.md).
 
-- ("install kde plasma. how? pray", "we wouldnt specialcase nix") Everything installed is listed (about 2,800 rows, 250 requested). Open with "Requested" only?
+- ("install kde plasma. how? pray", "we wouldnt specialcase nix") The list opens with what was requested.
 - On NixOS "requested" is read from `/etc/nixos` (you agreed: "sure"); the rest is a guess marked "Guessed"/"Requested (a guess)". Right words, and should the column be shown?
-- Configurations elsewhere (a flake, standalone home-manager) aren't found. Add a setting? May the app run `nix` to evaluate, or edit the configuration?
+- Configurations elsewhere (a flake, standalone home-manager) aren't found. Add a setting?
 - Rows are named by desktop entry; the same program from two sources is two rows; Nix outputs one row; a wrapper's process is guessed.
 - Settings folders found by name are shown as "(found by name)". Should guesses appear?
 - Source and reason words ("NixOS-user", "Flatpak-system", "dependency"…) versus the filter's labels: which?
-- Application, software and running program are three search results. One?
 - `PDOG_SYSTEM_ROOT` is for trials. Should another system's root be a place to open?
 - May the app run each source's tool to find updates, and fetch?
 - May we ask Repology's maintainer for the data's terms (code GPL, data unlicensed)?

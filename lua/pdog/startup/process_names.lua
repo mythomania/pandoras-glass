@@ -15,6 +15,7 @@ local APP = "pdog"
 local HELPERS = {
 	["pdog/index_start"] = "idx",
 	["annotated_lua/page_companion"] = "page",
+	["pdog/startup/installed_software_worker"] = "apps",
 	["files/disk_worker_start"] = "disk",
 	["files/save_worker_start"] = "save",
 	["search/index_process_start"] = "find",

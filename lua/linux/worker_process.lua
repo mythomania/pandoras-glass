@@ -1,5 +1,7 @@
 -- Implements worker_process on Linux. The stream is a socket, which is descriptor 3 in the worker process.
 local connections = require("linux.connections")
+--: local libraries = require("library_process.libraries")
+--: local sqlite = require("tables.sqlite")
 local disk_folder = require("folders.disk_folder")
 local libc = require("c.libc")
 local linux_files = require("linux.files")
@@ -68,7 +70,8 @@ end
 
 -- For use in a worker process. Returns its context and event loop, or nil if the process that started it has already ended. From then on,
 -- the worker process is killed when that process ends, so its work can stop at any point.
-function M.create_worker_context(c, memory, parent_process_id, architecture, root, create_socket_event_loop)
+function M.create_worker_context(c, memory, parent_process_id, architecture, root, create_socket_event_loop, create_database_opener)
+	--: is(create_database_opener, Optional(Function({ libraries.LibraryStarterOptions }, { Function({ String }, { sqlite.DatabaseClient }) })))
 	--: is(architecture, String); is(root, String); is(create_socket_event_loop, Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }))
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
@@ -91,7 +94,8 @@ function M.create_worker_context(c, memory, parent_process_id, architecture, roo
 	end, lower_priority = function()
 		-- The lowest priority. The I/O priority follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, wait = socket_event_loop.wait_for_events, schedule = socket_event_loop.schedule, parent_stream = connections.create_connection_factory(c, memory, socket_event_loop)(fd) }
+	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, wait = socket_event_loop.wait_for_events, schedule = socket_event_loop.schedule, parent_stream = connections.create_connection_factory(c, memory, socket_event_loop)(fd),
+		open_worker_database = create_database_opener and create_database_opener({ c = c, memory = memory, architecture = architecture, root = root, socket = socket_event_loop, now_ms = process_functions.now_ms, log = function(error_message) error(error_message, 0) end }) or nil }
 	--: is(worker_context, worker_process.WorkerContext)
 	return worker_context, socket_event_loop
 end
