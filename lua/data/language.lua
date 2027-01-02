@@ -60,7 +60,8 @@ ContainerContent.listed = {} --: is_interface_field(ContainerContent.listed, Opt
 --: Listed = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
 -- key: of the entry that it was about, as it is then, or nil if there is none. after: where that is. lost: how many comments go with it.
 --: Edit = { parts = List(edits.TextReplacement), key = Optional(String), after = Number, lost = Number }
---: New = { name = Optional(String), source = String }
+-- allows_repeated_name: whether it gets the name also if another entry there has it, in a format in which names can occur several times. Otherwise, it gets another name then.
+--: New = { name = Optional(String), source = String, allows_repeated_name = Optional(True) }
 --: Value = { entry = Entry, source = String }
 --: Place = { at = Number, key = String, after = Number, new = List(New) }
 --: Mistake = { byte_offset = Number, error_message = String }
