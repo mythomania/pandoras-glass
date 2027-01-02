@@ -86,6 +86,10 @@ local way = require("pdog.viewer")
 --: local codec = require("web.codec")
 --: SoundConnectionJsonCodecs = {
 --:   sound_graph_json_codec = codec.JsonCodec(sound_graphs.Graph),
+--:   sound_endpoint_json_codec = codec.JsonCodec(sound_graphs.SoundEndpoint),
+--:   sound_connection_json_codec = codec.JsonCodec(sound_graphs.Connection),
+--:   peak_level_json_codec = codec.JsonCodec(sound_graphs.PeakLevel),
+--:   matched_connection_json_codec = codec.JsonCodec(connection_store.MatchedConnection),
 --:   measured_peak_levels_json_codec = codec.JsonCodec(sound_graphs.LevelsMeasured),
 --:   endpoint_keys_json_codec = codec.JsonCodec(sound_graphs.EndpointKeys),
 --:   connection_keys_json_codec = codec.JsonCodec(sound_graphs.ConnectionKeys),
@@ -184,12 +188,50 @@ local function part(points, from, to)
 	return out
 end
 
+-- The value without the items of its lists that none of the checks accepts. A codec rejects a whole list for one such item.
+local function without_unreadable_list_items(value, item_checks)
+	--: is(value, Optional(Json)); is(item_checks, List(Function({ Json }, { Boolean })))
+	--: returns(Optional(Json))
+	if type(value) ~= "table" or value.discriminator ~= "object" then return value end
+	local fields = {} --: is(fields, Map(String, Json))
+	for name, field in pairs(value.fields) do
+		if type(field) == "table" and field.discriminator == "list" then
+			local items = {} --: is(items, List(Json))
+			for _, item in ipairs(field.items) do
+				for _, is_readable in ipairs(item_checks) do
+					if is_readable(item) then
+						items[#items + 1] = item
+						break
+					end
+				end
+			end
+			fields[name] = { discriminator = "list", items = items }
+		else fields[name] = field end
+	end
+	return { discriminator = "object", fields = fields }
+end
+
 -- value: what the graph's look gave. kept: what the keeper's look gave.
 local function read_graph(json_codecs, value, kept)
 	--: is(json_codecs, SoundConnectionJsonCodecs); is(value, Json); is(kept, Optional(Json))
 	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
-	local is_graph_read, sound_graph = pcall(function() return json_codecs.sound_graph_json_codec.read(value) end)
+	local function is_sound_endpoint(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.sound_endpoint_json_codec.read(item) end))
+	end
+	local function is_sound_connection(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.sound_connection_json_codec.read(item) end))
+	end
+	local function is_matched_connection(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.matched_connection_json_codec.read(item) end))
+	end
+	local is_graph_read, sound_graph = pcall(function() return json_codecs.sound_graph_json_codec.read(without_unreadable_list_items(value, { is_sound_endpoint, is_sound_connection })) end)
 	if not is_graph_read then sound_graph = nil end
 	if not sound_graph then return graph end
 	for _, one in ipairs(sound_graph.endpoints) do
@@ -197,7 +239,7 @@ local function read_graph(json_codecs, value, kept)
 			process_number = one.process_id, application_id = one.app_id, program_file = one.executable_name, other_side = one.opposite_endpoint_key, is_busy = one.is_active }
 	end
 	for _, one in ipairs(sound_graph.connections) do graph.lines[#graph.lines + 1] = { from = one.source_key, to = one.destination_key, is_busy = one.is_active, made_by = one.created_by } end
-	local is_store_read, stored = pcall(function() return json_codecs.stored_connections_json_codec.read(kept) end)
+	local is_store_read, stored = pcall(function() return json_codecs.stored_connections_json_codec.read(without_unreadable_list_items(kept, { is_matched_connection })) end)
 	if not is_store_read then stored = nil end
 	for _, one in ipairs(stored and stored.connections or {}) do graph.remembered[#graph.remembered + 1] = { source = one.source, destination = one.destination, source_keys = one.source_keys, destination_keys = one.destination_keys } end
 	return graph
@@ -282,7 +324,12 @@ return function(o, of)
 			local given = json.parse_surrogateescape(o.sound_connection_json_codecs.endpoint_keys_json_codec.write({ endpoint_keys = keys }, ""))
 			following_levels = reach.follow(reach.create_read_result_address(graph_at, "create_level_meter", given), "subscribe_to_levels", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
-				local is_read, measured = pcall(function() return o.sound_connection_json_codecs.measured_peak_levels_json_codec.read(json.parse_surrogateescape(event.value)) end)
+				local function is_peak_level(item)
+					--: is(item, Json)
+					--: returns(Boolean)
+					return (pcall(function() return o.sound_connection_json_codecs.peak_level_json_codec.read(item) end))
+				end
+				local is_read, measured = pcall(function() return o.sound_connection_json_codecs.measured_peak_levels_json_codec.read(without_unreadable_list_items(json.parse_surrogateescape(event.value), { is_peak_level })) end)
 				if not is_read then measured = nil end
 				for _, one in ipairs(measured and measured.levels or {}) do peaks[one.endpoint_key] = max(0, min(1, one.peak)) end
 				changed()
