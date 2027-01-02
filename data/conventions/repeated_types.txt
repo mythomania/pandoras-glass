@@ -270,35 +270,25 @@ lua/pdog/sound_voices.lua: Options
 lua/pdog/palette_sources.lua: Entry SearchFunction Asked Source Use State Chosen
 lua/pdog/treemap.lua: Area Options Laid Rect
 lua/pdog/startup/action_results.lua: Options One
-lua/pdog/startup/global_shortcuts.lua: Options
 lua/pdog/startup/archive_readers.lua: Tools
-lua/pdog/startup/question_dependencies.lua: Options
 lua/pdog/startup/bookmarks.lua: Options
 lua/pdog/startup/run_action.lua: Options
 lua/pdog/startup/text_checkers.lua: Options
 lua/pdog/startup/checking_names.lua: Options
 lua/pdog/startup/clipboard.lua: Options
-lua/pdog/startup/fonts.lua: Options
-lua/pdog/startup/exported_files.lua: Options
 lua/pdog/startup/indexes.lua: Indexes Options
 lua/pdog/startup/persistent_references.lua: Kept Options
-lua/pdog/startup/lenses.lua: Options
 lua/pdog/startup/lists.lua: Options
 lua/pdog/startup/main.lua: Outside
 lua/pdog/startup/media_controls.lua: Options
 lua/pdog/startup/models.lua: Models Options
-lua/pdog/startup/notebooks.lua: Notebooks Options
+lua/pdog/startup/notebooks.lua: Notebooks
 lua/pdog/startup/single_instance.lua: Outside Start
-lua/pdog/startup/popups.lua: Options
 lua/pdog/startup/remote.lua: Remote Options
 lua/pdog/startup/repositories.lua: Options
-lua/pdog/startup/script_runner.lua: Options
 lua/pdog/startup/schemas.lua: Schemas Options
-lua/pdog/startup/search_sources.lua: Options
 lua/pdog/startup/sharing.lua: Options
-lua/pdog/startup/installed_software.lua: Options
 lua/pdog/startup/sound_connections.lua: Options
-lua/pdog/startup/thumbnails.lua: Options
 lua/pdog/startup/viewers.lua: Spectrograms Ways Options
 lua/pdog/neighbor_navigation.lua: Known
 lua/pdog/tabs.lua: Group Slot Opening Options
