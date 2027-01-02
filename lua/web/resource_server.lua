@@ -38,9 +38,10 @@ local HASH_DIGITS = 12
 --: ContentReader = { size_bytes = Optional(Number), content_tag = Optional(String), read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
 -- create_change_key: Returns a new key each time, also after a restart of the program. If nil, the device can only read, and objects only
 --   list the methods that read.
---: ResourceServerOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
+--: ResourceServerOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, file_json_codec = json_codec_types.FileJsonCodec, root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
 --: is_data_type(ResourceServerOptions)
 --: extends(ResourceServerOptions, json_codec_types.FileByteRangeCodecNeed)
+--: extends(ResourceServerOptions, json_codec_types.FileJsonCodecNeed)
 -- includes_change_time: values_hash depends on the time of the last change.
 --: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
 --: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }
@@ -78,6 +79,7 @@ local function forget_object(self, path)
 	return true
 end
 --: extends(ResourceServer, json_codec_types.FileByteRangeCodecNeed)
+--: extends(ResourceServer, json_codec_types.FileJsonCodecNeed)
 
 function M.new(options)
 	--: is(options, ResourceServerOptions)
@@ -87,7 +89,7 @@ function M.new(options)
 		--: returns(GenerationCache)
 		return { current_generation = {}, previous_generation = {}, insert_count = 0, max_insert_count = max_insert_count }
 	end
-	local server = setmetatable({ file_byte_range_codec = options.file_byte_range_codec, root_writers = options.root_writers, log = options.log, list_cache = create_cache(MAX_LIST_CACHE_INSERTS), result_cache = create_cache(MAX_RESULT_CACHE_INSERTS), unkeyed_object_count = 0, endpoint = nil, content_writers = {}, create_change_key = options.create_change_key }, ResourceServer)
+	local server = setmetatable({ file_byte_range_codec = options.file_byte_range_codec, file_json_codec = options.file_json_codec, root_writers = options.root_writers, log = options.log, list_cache = create_cache(MAX_LIST_CACHE_INSERTS), result_cache = create_cache(MAX_RESULT_CACHE_INSERTS), unkeyed_object_count = 0, endpoint = nil, content_writers = {}, create_change_key = options.create_change_key }, ResourceServer)
 	--: is(server.endpoint, Optional(codec.Endpoint))
 	server.content_writers = {}
 	--: is(server.content_writers, Map(String, CachedObject))
@@ -369,9 +371,11 @@ function ResourceServer:open_content(address, callback)
 		local read_part_method = registered_object.remote_methods.read_part
 		if not read_part_method or read_part_method.side_effects ~= "reads" then return callback(results.failed("This isn't supported.")) end
 		local object_value, cached_object = json.parse_surrogateescape(registered_object.object_json), find_cached_object(self, address:match("^[^#]*") or "")
-		local size_bytes = type(object_value) == "table" and object_value.discriminator == "object" and object_value.fields.size_bytes or nil
+		local file_json_codec = self.file_json_codec
+		local is_read, size_bytes = pcall(function() return file_json_codec.read(object_value).size_bytes end)
+		if not is_read then size_bytes = nil end
 		local file_byte_range_codec = self.file_byte_range_codec
-		local content_reader = { size_bytes = type(size_bytes) == "number" and size_bytes or nil, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
+		local content_reader = { size_bytes = size_bytes, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
 			-- The result path can be empty because bytes contain no objects.
 			return read_part_method.call(json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = start_offset, byte_count = byte_count }, "")), "", function(part_result)
 				if part_result.discriminator == "bytes" then return on_bytes(results.success(part_result.bytes)) end

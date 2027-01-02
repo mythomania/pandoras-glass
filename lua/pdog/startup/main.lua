@@ -332,7 +332,7 @@ return function(outside, start)
 	-- What it's shown with ---------------------------------------------------------------------------------
 
 	local count, session = 0, tostring(sys.now_unix_seconds())
-	local reached = require("web.resource_server").new({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), root_writers = begins, log = log, create_change_key = function()
+	local reached = require("web.resource_server").new({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), root_writers = begins, log = log, create_change_key = function()
 		count = count + 1
 		return session .. "-" .. count
 	end })

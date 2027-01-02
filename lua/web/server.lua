@@ -97,9 +97,10 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 -- create_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
 -- saved_devices, save_devices: initial_devices and on_devices_changed of web.device_registry.
 --: local json_codec_types = require("web.json_codec_types")
---: SiteOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
+--: SiteOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, file_json_codec = json_codec_types.FileJsonCodec, site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
 --: is_data_type(SiteOptions)
 --: extends(SiteOptions, json_codec_types.FileByteRangeCodecNeed)
+--: extends(SiteOptions, json_codec_types.FileJsonCodecNeed)
 
 local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -545,7 +546,7 @@ local function get_call_registry(self, device_id)
 		local root_writers = get_root_writers and get_root_writers(device_id)
 		if not root_writers then return nil end
 		device_calls = call_registry.new({ now_ms = self.now_ms, random_bytes = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
-			resource_server = resource_server.new({ file_byte_range_codec = self.file_byte_range_codec, root_writers = root_writers, log = self.log, create_change_key = not (is_device_read_only and is_device_read_only(device_id)) and function() return hash.hex_from_bytes(self.random(16)) end or nil }) })
+			resource_server = resource_server.new({ file_byte_range_codec = self.file_byte_range_codec, file_json_codec = self.file_json_codec, root_writers = root_writers, log = self.log, create_change_key = not (is_device_read_only and is_device_read_only(device_id)) and function() return hash.hex_from_bytes(self.random(16)) end or nil }) })
 		self.registries_by_device[device_id] = device_calls
 	end
 	device_calls:mark_used()
@@ -940,7 +941,7 @@ function WebServer:host_site(site)
 	local find_call_registry = function() return nil end
 	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
 	local site_event_stream = event_stream.new({ find_call_registry = function(device_id) return find_call_registry(device_id) end, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end })
-	local hosted_site = setmetatable({ file_byte_range_codec = site.file_byte_range_codec, event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random_bytes, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
+	local hosted_site = setmetatable({ file_byte_range_codec = site.file_byte_range_codec, file_json_codec = site.file_json_codec, event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random_bytes, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
 		cookie_name = "key-" .. site.site_name, port = port, is_stopped = false, is_processing_scheduled = false, on_timer = on_timer, schedule = options.schedule, memory = options.memory, now_ms = options.now_ms,
 		log = options.log }, HostedSite)
 	process_work, schedule_processing = function() process_pending_work(hosted_site) end, function() hosted_site:schedule_processing() end
@@ -1006,6 +1007,7 @@ function HostedSite:stop()
 end
 
 --: extends(HostedSite, json_codec_types.FileByteRangeCodecNeed)
+--: extends(HostedSite, json_codec_types.FileJsonCodecNeed)
 M.HostedSite = HostedSite
 M.WebServer = WebServer
 
