@@ -54,14 +54,14 @@ end
 
 -- With the lines above it that are only a comment
 local function text_of(source, node)
-	local from = node.from
-	while true do
-		local above = source:sub(1, from - 1):match("()%-%- [^\n]*\n$")
-		if not above or above > 1 and source:sub(above - 1, above - 1) ~= "\n" then
-			return source:sub(from, node.to)
-		end
-		from = above
+	local NEWLINE, from = 10, node.from
+	while source:byte(from - 1) == NEWLINE do
+		local line_start = from - 1
+		while line_start > 1 and source:byte(line_start - 1) ~= NEWLINE do line_start = line_start - 1 end
+		if source:sub(line_start, line_start + 2) ~= "-- " then break end
+		from = line_start
 	end
+	return source:sub(from, node.to)
 end
 
 return function(source)

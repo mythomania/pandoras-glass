@@ -102,7 +102,7 @@ return function(o)
 		end
 		local carried
 		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(c).now_unix_seconds, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
-		local socket = require("linux.sockets").create_socket_event_loop(c, memory, log)
+		local socket = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop(c, memory, log)
 		local await, answer, is_started, left = request_socket.create_request_sender(socket), nil, false, STARTS_WITHIN_MS
 		local error_code = nil --: is(error_code, Optional(request_socket.RequestErrorCode))
 		local function quoted(text)

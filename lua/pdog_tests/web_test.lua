@@ -16,7 +16,7 @@ local listeners = require("linux.listeners")
 local memories = require("bind.memory")
 local noted = require("pdog_tests.noted")
 local servers = require("web.server")
-local sockets_of = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local values = require("web.json_validation")
 
 --: extends(connections.SocketConnection, servers.Connection)
@@ -602,12 +602,12 @@ local function pump()
 end
 
 local OWN = "https://machine.example"
---: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
+--: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { socket_event_loops.Socket }), log = List(String) }
 
 local listen = listeners.create_listen_function(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
 local function connect(port)
 	--: is(port, Number)
-	--: returns(sockets_of.Socket)
+	--: returns(socket_event_loops.Socket)
 	local c = support.libc
 	local fd = c.socket(c.AF_INET, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	if not fd or not c.connect(fd, support.memory.view(string.char(c.AF_INET, 0, math.floor(port / 256), port % 256, 127, 0, 0, 1) .. ("\0"):rep(8))) then error("nothing listens at " .. port) end
@@ -644,7 +644,7 @@ local QUIET = 60
 
 -- All that comes, until nothing has come for a while (ms) or it is closed.
 local function hear(socket, quiet)
-	--: is(socket, sockets_of.Socket)
+	--: is(socket, socket_event_loops.Socket)
 	--: is(quiet, Optional(Number))
 	--: returns(String, Boolean)
 	local parts, is_closed = {}, false
@@ -737,7 +737,7 @@ end
 local function open(house, cookie)
 	--: is(house, House)
 	--: is(cookie, String)
-	--: returns(sockets_of.Socket, String)
+	--: returns(socket_event_loops.Socket, String)
 	local socket = house.come()
 	socket:send(request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie))
 	local answer = hear(socket)
@@ -939,7 +939,7 @@ function T.requests_of_others()
 	house.clock.now = house.clock.now + 10000 house.handing:schedule_processing()
 	local _, is_closed = hear(slow) eq(is_closed, true)
 	local all = {}
-	--: is(all, List(sockets_of.Socket))
+	--: is(all, List(socket_event_loops.Socket))
 	for i = 1, 129 do all[i] = house.come() end
 	local first, last = all[1], all[129]
 	assert(first and last)

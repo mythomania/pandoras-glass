@@ -7,7 +7,7 @@ local net_http = require("net.http")
 local net_network = require("net.network")
 local results = require("results")
 local routes = require("net.routes")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local stdio_stream = require("linux.stdio_stream")
 local tcp_client = require("linux.tcp_client")
 local tls = require("net.tls")
@@ -16,7 +16,7 @@ local tls = require("net.tls")
 local CERTIFICATE_PATHS = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem" }
 
 -- tls_library: nil if the program was started without it. Then no TLS connector can be created.
---: NetworkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), create_content_decoder = Function({}, { net_http.ContentDecoder }), tls_library = Optional(c_tls.Library) }
+--: NetworkDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), create_content_decoder = Function({}, { net_http.ContentDecoder }), tls_library = Optional(c_tls.Library) }
 
 --: local NetworkClientDependencies = net_network.NetworkClientDependencies
 --: extends(NetworkClientDependencies, routes.HttpServiceDependencies)

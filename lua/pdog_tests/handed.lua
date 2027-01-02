@@ -14,7 +14,7 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local linux_files = require("linux.files")
 local png = require("draw.png_decoder")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local descriptors = require("linux.descriptors")
 local windows = require("window.window")
 
@@ -33,8 +33,8 @@ local windows = require("window.window")
 --:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.GlyphImages }),
 --:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
 --:     weighing = Function({ Number }, { layouts.LayoutFonts }), through_text = Function({ keeping.SavedUiState }, { keeping.SavedUiState }),
---:     connections = Function({ Function({ String }, {}) }, { sockets.SocketEventLoop, descriptors.DescriptorFunctions, Function({}, { sockets.Socket, sockets.Socket }) }),
---:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
+--:     connections = Function({ Function({ String }, {}) }, { socket_event_loops.SocketEventLoop, descriptors.DescriptorFunctions, Function({}, { socket_event_loops.Socket, socket_event_loops.Socket }) }),
+--:     socket_pair = Function({}, { socket_event_loops.Socket, socket_event_loops.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
 --:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.HarfBuzz,
 --:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }) }

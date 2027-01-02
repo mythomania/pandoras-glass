@@ -8,14 +8,14 @@ local processes = require("processes.processes")
 local program_rows = require("processes.program_rows")
 local results = require("results")
 local signals = require("processes.signals")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local watcher = require("linux.watcher")
 
 -- root: The folder of the program's files, which contains data/kernel/facts.tsv.
 --: ProcessListingDependencies = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
---:   socket_event_loop = sockets.SocketEventLoop,
+--:   socket_event_loop = socket_event_loops.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   root = String,
 --: }

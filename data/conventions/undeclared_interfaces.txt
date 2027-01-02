@@ -89,7 +89,7 @@ lua/data/schemas.lua: Options
 lua/data/syntax_tree.lua: Spec
 lua/data_transfer/offered_data.lua: Other File
 lua/data_transfer/received_data.lua: Tools
-lua/dbus/polled_connection.lua: PolledConnectionOptions
+lua/dbus/polled_connection.lua: PolledConnectionOptions PolledConnection
 lua/declarative_configuration/declared.lua: Declared
 lua/disks/disk.lua: NeedsPassphrase Volume Disk Disks
 lua/disks/drive_list.lua: DriveListDependencies
@@ -202,6 +202,7 @@ lua/linux/process_listing.lua: ProcessListingDependencies
 lua/linux/program_names.lua: ProgramNameDependencies
 lua/linux/resource_availability.lua: ResourceAvailabilityDependencies
 lua/linux/sandboxed_process.lua: LinuxSandboxedProcessDependencies
+lua/linux/socket_event_loop.lua: Socket
 lua/linux/stdio_stream.lua: ProgramConnectorDependencies
 lua/linux/tcp_client.lua: TcpClientDependencies
 lua/linux/terminal_programs.lua: TerminalProcessDependencies

@@ -2124,7 +2124,7 @@ lua/dbus/polled_connection.lua IncomingReply: body error_name
 lua/dbus/polled_connection.lua SignalMatchRule: sender_name object_path interface_name
 lua/dbus/polled_connection.lua IncomingCall: object_path interface_name method_name arguments sender_name
 lua/dbus/polled_connection.lua OutgoingReply: signature body error_name
-lua/dbus/polled_connection.lua ParsedMessage: message_type body object_path interface_name error_name sender_name
+lua/dbus/unix_socket_polled_dbus_connection.lua ParsedMessage: message_type body object_path interface_name error_name sender_name
 lua/input/input_method.lua PreeditSegment: start_byte end_byte style
 lua/input/input_method.lua InputMethodPreedit: text segments
 lua/dbus/served_object.lua ServedInterface: interface_name
@@ -2222,7 +2222,7 @@ lua/linux/proc_and_sys.lua Sensor: path value unit
 lua/linux/proc_and_sys.lua Mount: is_read_only mount_point
 lua/linux/proc_and_sys.lua Process: command arguments fields state
 lua/linux/socket_files.lua SocketFileDependencies: c memory now_ms socket_event_loop
-lua/linux/sockets.lua ReceivedData: data
+lua/linux/socket_event_loop.lua ReceivedData: data
 lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory now_ms socket_event_loop
 lua/linux/trash.lua TrashOptions: get_folder files user_id now_unix_seconds schedule
 lua/sandboxed_process/child.lua InputFile: read
@@ -4693,8 +4693,8 @@ lua/linux/connections.lua SocketConnection: fd
 lua/linux/descriptors.lua SharedMemory: fd size write free
 lua/linux/descriptors.lua DescriptorFunctions: close create_shared_memory write
 lua/linux/processes.lua ProcessFunctions: now_ms now_unix_seconds is_process_alive
-lua/linux/sockets.lua Socket: fd send receive close
-lua/linux/sockets.lua SocketEventLoop: watch_descriptor schedule wait_for_events
+lua/linux/socket_event_loop.lua Socket: fd send receive close
+lua/linux/socket_event_loop.lua SocketEventLoop: watch_descriptor schedule wait_for_events
 lua/linux/commands.lua CommandRunnerDependencies: c memory socket_event_loop now_ms environment watch_process
 lua/linux/commands.lua FileVersion: size mtime mtime_nsec
 lua/linux/commands.lua FileSnapshot: is_complete

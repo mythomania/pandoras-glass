@@ -2,7 +2,7 @@
 -- gone. Every process that can access the folder of the file can connect, so it has to be a private folder.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 -- send_response(text): Sends it and closes the connection. end_unanswered(): Closes the connection.
 -- set_disconnect_callback(callback): Called once if the other side closes the connection before one of these was called.
@@ -29,7 +29,7 @@ local MAX_SOCKET_PATH_BYTES = 107
 local M = {}
 
 function M.create_request_server(c, memory, socket_event_loop, log)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, sockets.SocketEventLoop); is(log, Function({ String }, {}))
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, socket_event_loops.SocketEventLoop); is(log, Function({ String }, {}))
 	--: returns(ServeRequests)
 
 	-- Returns nil if it's unknown, which includes processes in another PID namespace.
@@ -110,10 +110,10 @@ function M.create_request_server(c, memory, socket_event_loop, log)
 end
 
 function M.create_request_sender(socket_event_loop)
-	--: is(socket_event_loop, sockets.SocketEventLoop)
+	--: is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: returns(SendRequestAndWait)
 	return function(socket_path, request_line, connect_timeout_ms)
-		local socket = nil --: is(socket, Optional(sockets.Socket))
+		local socket = nil --: is(socket, Optional(socket_event_loops.Socket))
 		local remaining_ms = connect_timeout_ms
 		while not socket do
 			socket = socket_event_loop.connect_to_path(socket_path)

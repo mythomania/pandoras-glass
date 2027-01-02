@@ -7,7 +7,7 @@ local memories = require("bind.memory")
 local path = require("path")
 local path_capabilities = require("commands.path_capabilities")
 local process_runner = require("commands.process_runner")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local termination_signals = require("linux.termination_signals")
 
 --: local PathCapability = path_capabilities.PathCapability
@@ -20,7 +20,7 @@ local termination_signals = require("linux.termination_signals")
 --: BubblewrapSandbox = { bubblewrap_path = String, always_readable_paths = List(String) }
 -- environment: The variables that every program gets, each as "NAME=value". sandbox: nil: programs can do everything that the user can.
 -- watch_process: That of linux.watcher. nil: running programs are polled.
---: CommandRunnerDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), environment = List(String), sandbox = Optional(BubblewrapSandbox), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
+--: CommandRunnerDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), environment = List(String), sandbox = Optional(BubblewrapSandbox), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
 --: FileVersion = { size = Number, mtime = Number, mtime_nsec = Number }
 --: FileSnapshot = { file_versions = Map(String, FileVersion), is_complete = Boolean }
 

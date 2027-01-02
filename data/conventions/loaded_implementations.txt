@@ -1,3 +1,1 @@
 # The files outside the composition root that loaded an implementation with `require` when the convention "only the composition root loads implementations" of lua/pdog/conventions.lua began, each with the files that it loads. Only remove from this list: take the object as an argument (docs/types.md, "Interfaces").
-lua/pdog_tests/desktop_notifications_test.lua: lua/notifications/desktop_notification_display.lua lua/notifications/dbus_desktop_notification_server.lua lua/notifications/display_notifier.lua
-lua/pdog_tests/notification_window_display_test.lua: lua/pdog/notification_window_display.lua

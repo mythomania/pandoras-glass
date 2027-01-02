@@ -289,7 +289,7 @@ Linux, with the terms of its manual pages:
 |---|---|
 | `descriptor` | a file descriptor, as a `libc.Descriptor`; `fd` for the field and for short scopes |
 | `errno` | the number of an error of a system call; an `error_message` is made from it |
-| `socket_event_loop` | waits for descriptors and times, and calls their handlers (`linux.sockets`) |
+| `socket_event_loop` | waits for descriptors and times, and calls their handlers (`linux.socket_event_loop`) |
 | `process_id` | the number of a process |
 | `exit_status` | how a process ended: its exit code or the signal that ended it |
 | `daemon` | a process that keeps running without the app, one for each folder (`linux.daemon`) |

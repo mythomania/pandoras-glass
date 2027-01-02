@@ -2,7 +2,7 @@
 --   other programs.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
 --: local Descriptor = libc.Descriptor
@@ -33,7 +33,7 @@ local M = {}
 function M.create_connection_factory(c, memory, socket_event_loop)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(socket_event_loop, sockets.SocketEventLoop)
+	--: is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: returns(Function({ Descriptor }, { SocketConnection }))
 
 	-- Shared by all connections, because a buffer for each read would create as much garbage as the data.

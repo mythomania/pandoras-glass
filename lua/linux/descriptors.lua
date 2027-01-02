@@ -46,7 +46,7 @@ local READ_CHUNK_BYTES = 65536
 
 local M = {}
 
--- create_descriptor_functions(c, memory, watch, map_shared_memory): watch is SocketEventLoop.watch_descriptor of linux.sockets, so reading
+-- create_descriptor_functions(c, memory, watch, map_shared_memory): watch is SocketEventLoop.watch_descriptor of linux.socket_event_loop, so reading
 --   and writing continues while that event loop waits. map_shared_memory is necessary only for SharedMemory.map_pixels.
 function M.create_descriptor_functions(c, memory, watch, map_shared_memory)
 	--: is(map_shared_memory, Optional(MapSharedMemory))

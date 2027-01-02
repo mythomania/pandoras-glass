@@ -9,9 +9,9 @@ local power_supplies = require("linux.power_supplies")
 local power_supply = require("power.power_supply")
 local proc_and_sys = require("linux.proc_and_sys")
 local results = require("results")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
---: ResourceAvailabilityDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: ResourceAvailabilityDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
 --: ResourceAvailability = {
 --:   find_power_supply = Function({}, { power_supply.PowerSupply }),
 --:   find_free_disk_bytes = Function({ String }, { Optional(Number) }),

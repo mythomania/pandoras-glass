@@ -6,5 +6,5 @@ local root, parent = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/platform.lua")({ root = root, companion_of = parent, process_name = require("pdog.startup.process_names").name("writing/grammar_unpacking_process_start") })
+local sys = dofile(root .. "/lua/platform.lua")({ root = root, companion_of = parent, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop, process_name = require("pdog.startup.process_names").name("writing/grammar_unpacking_process_start") })
 if sys then require("writing.grammar_unpacking_worker").run(sys) end

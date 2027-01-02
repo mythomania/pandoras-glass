@@ -28,7 +28,7 @@ local linux_files = require("linux.files")
 local loaders = require("library_process.loaders")
 local memories = require("bind.memory")
 local programs = require("linux.luajit_processes")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local values = require("library_process.protocol")
 
 --: local Value = values.Value
@@ -46,7 +46,7 @@ local values = require("library_process.protocol")
 --: Heard = Function({ List(Value) }, { Optional(Value) })
 --: HeardLater = Function({ List(Value), Function({ Value }, {}) }, {})
 --: Changed = Function({ String, Optional(String) }, {})
---: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local M = {}
 
@@ -433,7 +433,7 @@ function M.libraries(opts)
 		-- out: messages that wait for room, and how much of the first is sent. counts: how often each thing came
 		local self = setmetatable({ opts = opts, programs = program, what = what, loader = loader ~= "ours" and loader or nil, now = "starting", why = nil, pid = 0, fd = nil, connection = nil, read = values.reader(),
 			refusal = nil, sent = 0, messages = 0, on_ready = function() end, changed = {}, calls = {}, out = {}, known = weak_map(), counts = {}, hearers = {}, later_hearers = {}, last = 0, last_hearer = 0 }, Library)
-		--: is(self.loader, Optional(String)); is(self.why, Optional(String)); is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.refusal, Optional(String))
+		--: is(self.loader, Optional(String)); is(self.why, Optional(String)); is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(socket_event_loops.Socket)); is(self.refusal, Optional(String))
 		--: is(self.changed, List(Changed)); is(self.calls, Map(Number, Done)); is(self.out, List(String)); is(self.known, Map(values.Thing, Number)); is(self.counts, Map(Number, Number)); is(self.hearers, Map(Number, Heard)); is(self.later_hearers, Map(Number, HeardLater))
 		local trouble_ = start(self)
 		if trouble_ then return nil, trouble_ end

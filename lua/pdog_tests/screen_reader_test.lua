@@ -4,6 +4,7 @@ local arrange = require("ui.layout_functions")
 local atspi = require("ui.atspi")
 local choices = require("ui.choice")
 local dbus = require("dbus.polled_connection")
+local unix_socket_polled_dbus_connection = require("dbus.unix_socket_polled_dbus_connection")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
@@ -17,7 +18,7 @@ local layouts = require("text.layout")
 local lists = require("ui.list")
 local meanings = require("ui.accessibility_tree")
 local memory = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local things_changes = require("object_store.change_tracking")
 local trials = require("ui.test_window")
 local typing = require("ui.text_field_renderer")
@@ -40,13 +41,71 @@ end
 local WELCOME = "OK 1\r\n"
 local NAMED = "l\2\0\1\9\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\4\0\0\0:1.7\0"
 
---: Loop = { conn = dbus.PolledConnection, far = sockets.Socket }
+-- Forwards everything to recorded_dbus_connection, and keeps the handler that it is given.
+local MethodCallHandlerRecordingDbusConnection = {}
+MethodCallHandlerRecordingDbusConnection.__index = MethodCallHandlerRecordingDbusConnection
+local function create_method_call_handler_recording_dbus_connection(recorded_dbus_connection)
+	--: is(recorded_dbus_connection, dbus.PolledConnection)
+	--: returns(MethodCallHandlerRecordingDbusConnection)
+	local recorded_method_call_handler = nil --: is(recorded_method_call_handler, Optional(dbus.MethodCallHandler))
+	return setmetatable({ recorded_dbus_connection = recorded_dbus_connection, recorded_method_call_handler = recorded_method_call_handler, unique_dbus_connection_name = recorded_dbus_connection.unique_dbus_connection_name,
+		dbus_disconnect_reason = recorded_dbus_connection.dbus_disconnect_reason }, MethodCallHandlerRecordingDbusConnection)
+end
+function MethodCallHandlerRecordingDbusConnection:set_method_call_handler(handle_method_call)
+	--: is(handle_method_call, dbus.MethodCallHandler)
+	--: returns()
+	self.recorded_method_call_handler = handle_method_call
+	self.recorded_dbus_connection:set_method_call_handler(handle_method_call)
+end
+function MethodCallHandlerRecordingDbusConnection:call_method(destination, object_path, interface_name, method_name, signature, arguments, on_reply)
+	--: is(destination, String); is(object_path, String); is(interface_name, String); is(method_name, String); is(signature, String)
+	--: is(arguments, List(v.Value)); is(on_reply, Optional(Function({ dbus.IncomingReply }, {})))
+	--: returns()
+	self.recorded_dbus_connection:call_method(destination, object_path, interface_name, method_name, signature, arguments, on_reply)
+end
+function MethodCallHandlerRecordingDbusConnection:emit_signal(object_path, interface_name, signal_name, signature, arguments)
+	--: is(object_path, String); is(interface_name, String); is(signal_name, String); is(signature, String); is(arguments, List(v.Value))
+	--: returns()
+	self.recorded_dbus_connection:emit_signal(object_path, interface_name, signal_name, signature, arguments)
+end
+function MethodCallHandlerRecordingDbusConnection:subscribe_to_signal(match_rule, on_signal)
+	--: is(match_rule, dbus.SignalMatchRule); is(on_signal, dbus.SignalListener)
+	--: returns(Function({}, {}))
+	return self.recorded_dbus_connection:subscribe_to_signal(match_rule, on_signal)
+end
+function MethodCallHandlerRecordingDbusConnection:read_and_dispatch(timeout_ms)
+	--: is(timeout_ms, Number)
+	--: returns(Boolean)
+	local has_read_data = self.recorded_dbus_connection:read_and_dispatch(timeout_ms)
+	self.dbus_disconnect_reason = self.recorded_dbus_connection.dbus_disconnect_reason
+	return has_read_data
+end
+function MethodCallHandlerRecordingDbusConnection:dispatch_until(is_done, timeout_ms)
+	--: is(is_done, Function({}, { Boolean })); is(timeout_ms, Number)
+	--: returns()
+	self.recorded_dbus_connection:dispatch_until(is_done, timeout_ms)
+	self.dbus_disconnect_reason = self.recorded_dbus_connection.dbus_disconnect_reason
+end
+function MethodCallHandlerRecordingDbusConnection:set_readable_callback(on_readable)
+	--: is(on_readable, Optional(Function({}, {})))
+	--: returns()
+	self.recorded_dbus_connection:set_readable_callback(on_readable)
+end
+function MethodCallHandlerRecordingDbusConnection:close_polled_dbus_connection()
+	--: returns()
+	self.recorded_dbus_connection:close_polled_dbus_connection()
+	self.dbus_disconnect_reason = self.recorded_dbus_connection.dbus_disconnect_reason
+end
+--: extends(MethodCallHandlerRecordingDbusConnection, dbus.PolledConnection)
+
+-- get_dbus_method_call_handler(): What was set as the handler of conn.
+--: Loop = { conn = dbus.PolledConnection, far = socket_event_loops.Socket, get_dbus_method_call_handler = Function({}, { dbus.MethodCallHandler }) }
 local function loop()
 	--: returns(Loop)
 	local near, far = support.socket_pair()
 	far:send(WELCOME)
 	local named = false
-	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, connect_socket = function() return near, nil end,
+	local bus = unix_socket_polled_dbus_connection.create_unix_socket_polled_dbus_connector({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, connect_socket = function() return near, nil end,
 		now_ms = function()
 			-- It first asks for the time when it waits for its name.
 			if not named then far:send(NAMED) end
@@ -56,7 +115,8 @@ local function loop()
 	local conn, why = bus.open_connection("unix:path=/loop", 1000)
 	if not conn then error(why or "") end
 	far:receive(65536, 0)
-	return { conn = conn, far = far }
+	local method_call_handler_recording_dbus_connection = create_method_call_handler_recording_dbus_connection(conn)
+	return { conn = method_call_handler_recording_dbus_connection, far = far, get_dbus_method_call_handler = function() return method_call_handler_recording_dbus_connection.recorded_method_call_handler or error("nothing answers") end }
 end
 
 -- What was sent arrives.
@@ -199,8 +259,7 @@ local function ask(shown, path, interface, member, args)
 	--: is(member, String)
 	--: is(args, List(v.Value))
 	--: returns(String)
-	local server = shown.loop.conn.handle_method_call or error("nothing answers")
-	local answer = server({ object_path = BASE .. path, interface_name = interface, method_name = member, arguments = args, sender_name = nil })
+	local answer = shown.loop.get_dbus_method_call_handler()({ object_path = BASE .. path, interface_name = interface, method_name = member, arguments = args, sender_name = nil })
 	if answer.error_name then return "error " .. (answer.error_name:match("[^.]*$") or "") end
 	local parts = {}
 	--: is(parts, List(String))
@@ -482,13 +541,12 @@ function T.cells_that_are_only_drawn()
 	local l = loop()
 	local reader = atspi.new(l.conn, "Test")
 	reader:add_window(trial.ui, "Fruit")
-	local server = l.conn.handle_method_call or error("nothing answers")
 	local path = BASE .. "1/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
 	local function get(interface, name)
 		--: is(interface, String)
 		--: is(name, String)
 		--: returns(String)
-		local answer = server({ object_path = path, interface_name = "org.freedesktop.DBus.Properties", method_name = "Get", arguments = { v.text(SPI .. interface), v.text(name) }, sender_name = nil })
+		local answer = l.get_dbus_method_call_handler()({ object_path = path, interface_name = "org.freedesktop.DBus.Properties", method_name = "Get", arguments = { v.text(SPI .. interface), v.text(name) }, sender_name = nil })
 		return plain(answer.body[1])
 	end
 	eq(get("TableCell", "Position") .. get("Accessible", "Name"), "[299 1]300", "what a client hears")

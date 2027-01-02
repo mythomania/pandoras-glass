@@ -5,12 +5,12 @@ local libc = require("c.libc")
 local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
 local sandboxed_process = require("sandboxed_process.process")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 -- The unit of times in /proc/PID/stat: USER_HZ is 100 on all architectures (include/asm-generic/param.h).
 local CLOCK_TICK_MS = 10
 
---: LinuxSandboxedProcessDependencies = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = sockets.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
+--: LinuxSandboxedProcessDependencies = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = socket_event_loops.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
 --: extends(LinuxSandboxedProcessDependencies, luajit_processes.LuajitProcessDependencies)
 
 local M = {}

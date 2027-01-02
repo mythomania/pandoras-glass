@@ -69,7 +69,13 @@ end
 --     tune(pause, step, option...): of the collector, and for jit.opt.start. counted(most, body) -> as pcall(body) says, and how many thousand instructions it took: there may be no more than `most`
 --     has() -> { globals, modules }: the names that this LuaJIT has
 local function extended()
-	outside.computer, outside.guarded = computer, guarded
+	-- Programs that are started by name can open a worker process, which needs this constructor. The app passes it in pdog.startup.main.
+	outside.computer = function(computer_options)
+		local computer_options_with_event_loop_constructor = { create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop }
+		for option_name, option_value in pairs(computer_options) do computer_options_with_event_loop_constructor[option_name] = option_value end
+		return computer(computer_options_with_event_loop_constructor)
+	end
+	outside.guarded = guarded
 	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.list_provided_names, arg[-1]
 	outside.clock, outside.unix_time, outside.collectgarbage = os.clock, os.time, collectgarbage
 	outside.random = function(seed)

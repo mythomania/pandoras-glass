@@ -779,7 +779,7 @@ all functions of that name in the file. After declaring types, this removes what
 
 `data/conventions/undeclared_interfaces.txt` lists the types that broke this when it began.
 
-**Only the composition root loads implementations,** which is `lua/pdog/startup/`. An implementation is a file that creates an object of an interface that another file declares:
+**Only the composition root loads implementations,** which is `lua/pdog/startup/`, and for a test the test itself (`lua/pdog_tests/`). An implementation is a file that creates an object of an interface that another file declares:
 
     lua/a.lua:1:15: error: 'lua/system_clock.lua' implements Clock, so only the composition root can load it: take the object as an argument
 

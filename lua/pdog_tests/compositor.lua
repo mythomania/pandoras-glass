@@ -1,6 +1,6 @@
 -- A Wayland compositor for the tests of window.window, which lua/pdog_tests/run.lua
 -- hands them as support.compositor: it answers a socket object of
--- linux.sockets' shape within the process, on a clock of its own, and is as
+-- linux.socket_event_loop' shape within the process, on a clock of its own, and is as
 -- strict about object ids as libwayland's server, and about popups as the text
 -- of xdg-shell.
 --

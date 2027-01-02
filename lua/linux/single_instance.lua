@@ -5,7 +5,7 @@
 local instance_name = require("linux.instance_name")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 local MAX_PENDING_CONNECTIONS = 8
 
@@ -17,7 +17,7 @@ local M = {}
 function M.create_single_instance_function(c, memory, socket_event_loop, log)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(socket_event_loop, sockets.SocketEventLoop)
+	--: is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: is(log, Function({ String }, {}))
 	--: returns(Function({ String, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }))
 	return function(program_name, on_started_again)
