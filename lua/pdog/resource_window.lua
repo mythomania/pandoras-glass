@@ -2574,7 +2574,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 				--: returns()
 				run(id, what, { input_surface = "palette", position_px = nil }, { open_destination = open_destination })
 			end or nil
-			out[#out + 1] = { run_in_location = run_in_location, key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", shortcut_text = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
+			out[#out + 1] = { run_in_location = run_in_location, key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), alternative_palette_item_names = people[id] and people[id].alternative_action_names, search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", shortcut_text = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
 		end
 		local places = view and view.places
 		for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, search_terms = one.words, secondary_text = one.note, run = one.go } end

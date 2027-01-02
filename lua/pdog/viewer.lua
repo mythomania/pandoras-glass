@@ -536,13 +536,11 @@ function SidePreview.set_wide(side_preview_width_px)
 end
 SidePreview.several = {} --: is_interface_field(SidePreview.several, Optional(Function({}, { Optional(Several) })))
 
--- count: how many are chosen. tiles(): a table of their previews, all of them, in the order of the view; look: the sheet that it's written for; pictures, documents: what its
+-- count: how many are chosen. tiles(): a table of their previews, all of them, in the order of the view; nil: such things have no previews. look: the sheet that it's written for; pictures, documents: what its
 -- names stand for, as ui.window_renderer's. summed(): what they have together (arranging.summed). read(keys): reads what is inside the things with these keys, for what that has as unread
 local Several = {} --: is_interface(Several)
 Several.count = {} --: is_interface_field(Several.count, Number)
-function Several.tiles()
-	--: returns(things.PageElement)
-end
+Several.tiles = {} --: is_interface_field(Several.tiles, Optional(Function({}, { things.PageElement })))
 Several.look = {} --: is_interface_field(Several.look, looks.StyleSheet)
 function Several.pictures(picture_name)
 	--: is(picture_name, String)

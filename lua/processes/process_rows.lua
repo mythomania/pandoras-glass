@@ -7,7 +7,8 @@
 -- are read when the process has used the processor since the time before, as one that didn't run has neither read nor written nor taken memory, the second time, and for one in EVERY passes
 -- anyway, so that nothing stays wrong for long. `cmdline` is read once, and again when the name in `stat` is another. Measured in docs/lists.md.
 --
--- It looks only while somebody follows it, or once for a `list`. The first time has no shares and rates, which need a time before.
+-- It looks only while somebody follows it, or once for a `list`. Shares and rates are of the time since it looked before. For a process that began since then they are of the same time, and for
+-- what ran already the first time it looked they are of the time since the process began, so it looks again soon.
 -- What is counted: read_bytes and write_bytes of /proc/PID/io are what the process made the storage read and write, not what came from the cache; writes count when
 -- the page is made dirty, not when it reaches the disk. They are readable for one's own processes only. Memory is RssAnon + RssShmem.
 local listing = require("search.item_list")
@@ -56,6 +57,10 @@ local TICKS = 100
 -- How many are read before others have their turn.
 local AT_ONCE = 64
 local EVERY = 8
+-- Between the first two looks.
+local SECOND_PROCESS_LISTING_DELAY_MS = 500
+-- A process that is younger when it's first looked at has used too little for a share of its time to say something.
+local MIN_PROCESS_AGE_SECONDS_FOR_AVERAGES = 1
 -- How many rows are told or listed at once.
 local PART = 32
 local STATES = { R = "running", S = "waiting", D = "waiting", I = "waiting", T = "paused", t = "paused" } --: is(STATES, Map(String, String))
@@ -111,6 +116,8 @@ return function(options)
 	local followers = {} --: is(followers, List(results.EventListener(rows.Changes)))
 	local waiting = {} --: is(waiting, List(Function({}, {})))
 	local is_looking, passes, last_ms = false, 0, nil --: is(passes, Number); is(last_ms, Optional(Number))
+	-- Since the computer started, suspended time included, as the kernel counts when a process began; nil: unknown.
+	local uptime_seconds = nil --: is(uptime_seconds, Optional(Number))
 	local users = {} --: is(users, Map(Number, String))
 
 	local function user_of(id)
@@ -216,28 +223,36 @@ return function(options)
 		own.pass = passes
 		local seconds = (now_ms - own.at_ms) / 1000
 		local used = ticks - own.ticks
-		local share = not is_new and seconds > 0 and used / TICKS / seconds or own.share
+		if is_new then
+			local last_look_ms, age_seconds = last_ms, uptime_seconds and uptime_seconds - start / TICKS
+			local seconds_since_last_look = last_look_ms and (now_ms - last_look_ms) / 1000
+			used = ticks
+			seconds = seconds_since_last_look and age_seconds and age_seconds <= seconds_since_last_look and seconds_since_last_look or age_seconds and math.max(MIN_PROCESS_AGE_SECONDS_FOR_AVERAGES, age_seconds) or 0
+		end
+		local share = seconds > 0 and used / TICKS / seconds or own.share
 		local is_other = is_new or is_renamed or says ~= own.state or share ~= own.share or (tonumber(parent) or 0) ~= own.parent
 		own.state, own.parent = says, tonumber(parent) or 0
 		if is_new or used > 0 or not own.is_measured or (pid + passes) % EVERY == 0 then
 			own.is_measured = not is_new
 			local status = read_file(("/proc/%d/status"):format(pid)) or ""
 			local anonymous, shared, user = tonumber(status:match("\nRssAnon:%s*(%d+)") or ""), tonumber(status:match("\nRssShmem:%s*(%d+)") or ""), tonumber(status:match("\nUid:%s*(%d+)") or "")
-			local memory = anonymous and (anonymous + (shared or 0)) * 1024 or nil
+			-- A thread of the kernel has no memory of its own, and no line about any.
+			local memory = anonymous and (anonymous + (shared or 0)) * 1024 or status ~= "" and not status:find("\nVmRSS:", 1, true) and 0 or nil
 			local whose = user and user_of(user) or nil
 			local io = read_file(("/proc/%d/io"):format(pid)) or ""
 			local read, written = tonumber(io:match("\nread_bytes: (%d+)") or ""), tonumber(io:match("\nwrite_bytes: (%d+)") or "")
 			local read_rate, written_rate = own.read_rate, own.written_rate
-			if not is_new and seconds > 0 then
-				read_rate = read and own.read and math.max(0, read - own.read) / seconds or nil
-				written_rate = written and own.written and math.max(0, written - own.written) / seconds or nil
+			if seconds > 0 then
+				local read_before, written_before = is_new and 0 or own.read, is_new and 0 or own.written
+				read_rate = read and read_before and math.max(0, read - read_before) / seconds or nil
+				written_rate = written and written_before and math.max(0, written - written_before) / seconds or nil
 			end
 			is_other = is_other or memory ~= own.memory or whose ~= own.user or read ~= own.read or written ~= own.written or read_rate ~= own.read_rate or written_rate ~= own.written_rate
 			own.memory, own.user, own.read, own.written, own.read_rate, own.written_rate = memory, whose, read, written, read_rate, written_rate
 		elseif not is_new and seconds > 0 and (own.read_rate or 0) + (own.written_rate or 0) > 0 then
 			own.read_rate, own.written_rate, is_other = own.read_rate and 0, own.written_rate and 0, true
 		end
-		if not is_new and seconds > 0 then own.share, own.ticks, own.at_ms = share, ticks, now_ms end
+		if seconds > 0 then own.share, own.ticks, own.at_ms = share, ticks, now_ms end
 		if is_new then known[pid], by_key[own.key] = own, own end
 		return true, is_other
 	end
@@ -273,6 +288,7 @@ return function(options)
 		is_looking = true
 		passes = passes + 1
 		if not began_at then began_at = tonumber((read_file("/proc/stat") or ""):match("\nbtime (%d+)") or "") end
+		uptime_seconds = tonumber((read_file("/proc/uptime") or ""):match("^[%d.]+") or "")
 		local numbers, at = options.numbers(), 1
 		local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, rows.Changes)
 		local others = {} --: is(others, List(Known))
@@ -333,7 +349,7 @@ return function(options)
 	end
 	again = function()
 		tools.schedule(pass, nil)
-		if #followers > 0 then tools.schedule(pass, tools.now_ms() + math.max(100, options.interval_ms())) end
+		if #followers > 0 then tools.schedule(pass, tools.now_ms() + math.max(100, passes == 1 and math.min(SECOND_PROCESS_LISTING_DELAY_MS, options.interval_ms()) or options.interval_ms())) end
 	end
 
 	-- done() once what is known is no older than a time of looking.
