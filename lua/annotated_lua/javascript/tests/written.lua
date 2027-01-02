@@ -280,6 +280,54 @@ return M
 	{ "self_set", in_class("function C:other(one) --: is(one, C)\nself = one return self.n end"), "self", fixed = in_class("function C:other(one) --: is(one, C)\nlocal it = one return it.n end") },
 	{ "constructor_value", in_class("function M.maker() return M.new end"), "M.new", fixed = in_class("function M.maker() return function(n) --: is(n, Number)\nreturn M.new(n) end end") },
 	{ "module_value", in_class("function M.all() return M end"), "M", fixed = in_class("function M.all() return M.new(1) end") },
+	{ "interface_used_as_value", [=[
+local M = {}
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time()
+	--: returns(Number)
+end
+function M.f()
+	return Clock
+end
+M.Clock = Clock
+return M
+]=], "Clock", fixed = [=[
+local M = {}
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time()
+	--: returns(Number)
+end
+function M.f()
+	return Clock.get_time
+end
+M.Clock = Clock
+return M
+]=] },
+	{ "type_of_interface_member", [=[
+local M = {}
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time()
+	--: returns(Number)
+end
+function M.f(member)
+	--: is(member, InterfaceMember)
+	return type(member) == "function"
+end
+M.Clock = Clock
+return M
+]=], "type(member)", fixed = [=[
+local M = {}
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time()
+	--: returns(Number)
+end
+function M.f(member)
+	--: is(member, InterfaceMember)
+	return member == Clock.get_time
+end
+M.Clock = Clock
+return M
+]=] },
 	{ "module_field", in_class("M.count = 0\nfunction M.set() M.count = 1 end"), "M.count", fixed = in_class("local count = 0\nfunction M.set() count = 1 return count end") },
 	{ "module_result", "local M = 1\nreturn M + 1\n", "M + 1", fixed = [=[local M = {}
 M.one = 1

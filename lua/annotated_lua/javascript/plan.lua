@@ -12,6 +12,12 @@
 --   private: { [Id] = class }: functions that take `self` and are only ever called: `local function go(self, index)`
 --   done: { [statement] = true }: those that are part of something else
 --   uses: { [Id] = Name[] }: where each local is read
+--   interface_member_symbol_keys: { [Id] = { [member name] = text } }: for each local that holds an interface declared as code (docs/types.md, "Interfaces"), the key of
+--     the symbol that stands for each member in JavaScript. A member that is declared as that of another interface, `B.f = A.f`, has the key of that one
+--   interface_member_statements: { [statement] = true }: those that declare the members; they are in `done`, too
+--   exported_interfaces: { [name] = Id }: the fields of what the file returns that are interfaces. JavaScript has no export for them
+local paths = require("annotated_lua.javascript.paths")
+local read_interfaces = require("annotated_lua.declared_interfaces")
 local shapes = require("annotated_lua.javascript.shapes")
 local tree = require("annotated_lua.javascript.tree")
 local strip, each = tree.strip, tree.each
@@ -38,7 +44,23 @@ end
 return function(facts, refuse)
 	local declarations, body = facts.declarations, facts.chunk.body
 	split(body)
-	local plan = { exports = {}, classes = {}, makers = {}, maker_of = {}, private = {}, done = {}, uses = {} }
+	local plan = { exports = {}, classes = {}, makers = {}, maker_of = {}, private = {}, done = {}, uses = {},
+		interface_member_symbol_keys = {}, interface_member_statements = {}, exported_interfaces = {} }
+
+	local interfaces = read_interfaces(facts.chunk, declarations)
+	for id in pairs(interfaces.tables) do plan.interface_member_symbol_keys[id] = {} end
+	local lua_module_name = paths.output(facts.path):gsub("%.js$", ""):gsub("/", ".")
+	for _, node in ipairs(body) do
+		if interfaces.member_statements[node] then
+			local target = node.type == "FunctionDecl" and node.target or node.targets[1]
+			local name = target.key.value
+			local value = node.values and strip(node.values[1])
+			local original_interface_member_keys = value and value.type == "Index" and plan.interface_member_symbol_keys[declarations[value.object]]
+			plan.interface_member_symbol_keys[declarations[target.object]][name] = original_interface_member_keys and original_interface_member_keys[strip(value.key).value]
+				or lua_module_name .. "." .. target.object.name .. "." .. name
+			plan.interface_member_statements[node], plan.done[node] = true, true
+		end
+	end
 
 	local called = {}
 	each(body, function(node)
@@ -57,7 +79,9 @@ return function(facts, refuse)
 	end
 	if last and last.type == "Return" and #last.values == 1 then
 		local value = strip(last.values[1])
-		if value.type == "Name" and type(declarations[value]) == "table" and not facts.modules[declarations[value]] then
+		if value.type == "Name" and plan.interface_member_symbol_keys[declarations[value]] then
+			refuse(value, "interface_used_as_value")
+		elseif value.type == "Name" and type(declarations[value]) == "table" and not facts.modules[declarations[value]] then
 			plan.module = declarations[value]
 			for _, node in ipairs(body) do
 				if node.type == "LocalFunction" and node.name == plan.module then
@@ -66,6 +90,13 @@ return function(facts, refuse)
 			end
 		elseif value.type == "Table" or value.type == "Function" or value.type == "Call" then
 			plan.value = value
+			for _, item in ipairs(value.type == "Table" and value.items or {}) do
+				local given = strip(item.value)
+				local id = given.type == "Name" and declarations[given]
+				if item.key and strip(item.key).type == "String" and plan.interface_member_symbol_keys[id] then
+					plan.exported_interfaces[strip(item.key).value] = id
+				end
+			end
 		else
 			refuse(value, "module_result")
 		end
@@ -117,10 +148,13 @@ return function(facts, refuse)
 			elseif object == plan.module then
 				local value = node.type == "Assign" and strip(node.values[1])
 				local id = value and value.type == "Name" and declarations[value]
-				if plan.exports[name] then
+				if plan.exports[name] or plan.exported_interfaces[name] then
 					refuse(target, "module_field")
 				end
-				if type(id) == "table" then
+				if plan.interface_member_symbol_keys[id] then
+					plan.exported_interfaces[name] = id
+					plan.done[node] = true
+				elseif type(id) == "table" then
 					plan.exports[name] = { kind = "same", node = node, id = id }
 					plan.done[node] = true
 				else

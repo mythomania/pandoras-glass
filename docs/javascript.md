@@ -18,6 +18,8 @@ One Lua file becomes one ES module with a source map, readable, with comments ke
 |---|---|
 | module table, `require` | `export`, `import * as` |
 | `C.__index = C`, `setmetatable({…}, C)` | `class`; the function that creates the object is the constructor; a local function that takes `self` is a `#private` method |
+| interface declared as code, `local Clock = {} --: is_interface(Clock)` | `@typedef`; the table and its members aren't there |
+| member of such an interface as a value, `clocks.Clock.get_time` | `Symbol.for("clock.Clock.get_time")`, type `symbol` |
 | record | object with the same field names |
 | `List(T)` | array, indexes shifted to start at 0. Indexes passed to functions still start at 1 |
 | `Map(K, V)`, `Set(K)` | `Map`, `Set` |
@@ -27,6 +29,10 @@ One Lua file becomes one ES module with a source map, readable, with comments ke
 | conditions on numbers and texts | `!== undefined`, because 0 and `""` are false in JavaScript |
 | `%`, number to text | `mod`, `text` from `page/lua.js` where the native operators could differ |
 | patterns | regular expressions; the pattern must be a literal |
+
+A member of an interface only has to be a value of its own, for tables with metadata by member (types.md, "Interfaces"). `Symbol.for` gives the same symbol for the same key in every module, so no module has to export it: a page gets nothing of a declaration that it doesn't use, and one that uses a member gets that key. A member that is declared as that of another interface, `B.f = A.f`, has the key of that one. The interface itself can't be used as a value, and `type()` of a member is refused.
+
+A table with metadata is an ordinary table: a module that the page has code for has it, whether or not anything there reads it.
 
 Objects of the browser have the names that they have in JavaScript, and null becomes nil (`lua/annotated_lua/javascript/browser.lua`):
 

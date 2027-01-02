@@ -204,7 +204,7 @@ return function(options)
 			-- Only what the page gets is compiled: what a file needs of others is known from what is made of it, and from nothing else.
 			result, key = kept("module", path, {}, function()
 				local lowered = lower(check.facts, path)
-				local made = { problems = lowered.problems, needs = lowered.needs, asked = asked(check.facts(path)) }
+				local made = { problems = lowered.problems, needs = lowered.needs, asked = asked(check.facts(path), lowered.is_exported_interface) }
 				if #lowered.problems == 0 then
 					local text, marks = print_js(lowered.statements)
 					local name = paths.output(path)
