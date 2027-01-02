@@ -491,7 +491,7 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
-- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Only GameMaker's was tried with real games: their files are
+- **Files of game engines** (`lua/game_engine_files/`, built): view and edit saves, translate texts (none of this is in the app; `.rpa` archives open as folders). Only GameMaker's was tried with real games: their files are
   read and written again, but no game was run with a changed file, and none of them had Flash or vector sprites. Least certain is RPG Maker MZ, whose format was written from memory. Not built:
   Ren'Py archives from before 2009 (RPA 1.0).
 
@@ -511,7 +511,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **On a phone alone** with the computer off: Termux ("no and termux").
 - **Missing in the page** compared with windows: setting shortcuts, Compare, "Run…", script checks and language help (needs a decision on running this computer's checkers on a device's text),
   back navigation (folders open new windows), "Open as…", conditions as pills, sound views and process and service lists (sharing only covers one folder), history view, trash view, repository
-  signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
+  signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, extracting and packing archives, several window states.
 - Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
 - **Text behind a dialog shows through it,** so the dialog's own text is hard to read where nothing blurs what is behind: seen with the confirmations of installing and updating extensions, on headless Sway.
@@ -589,6 +589,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - The disk-division warning names empty volumes whose format isn't recognized.
 - **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
 - Archives: PDFs and database tables inside show only their name (readers take a path).
+- Archives: “Find and replace in files…” doesn’t search inside them. At an archive’s top folder it shows “No matches · skipped: 1 not readable” (seen with `.tar` and
+  `.rpa`); in a folder inside one nothing happens (seen with `.tar`).
 - `.vroid` files aren't shown (undocumented format; a real file would settle the proposed preview entry in `image/flattened.lua`).
 - VRM avatars don't move in web pages (nor in previews and tiles). For web pages: the page compiler rejects `model_3d.avatar_motion`,
   `model_3d.mesh_deformation` and `model_3d.scene` (table writes it can't prove are inside a list, `math.deg`, `math.rad`, `math.ldexp`,
