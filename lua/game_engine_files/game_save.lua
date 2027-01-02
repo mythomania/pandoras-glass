@@ -4,13 +4,12 @@
 -- Saves come from strangers. Reading one never runs code from it, and fails if it would take too much memory.
 local files = require("files.file")
 local json = require("web.json")
-local memories = require("bind.memory")
 local results = require("results")
 
 local M = {}
 
 -- What the formats for files of games use. run_computation_in_slices: So that reading a large file doesn't block the app.
---: GameFileFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, game_file_memory = memories.Memory }
+--: GameFileFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices }
 --: is_data_type(GameFileFormatDependencies)
 --: extends(GameFileFormatDependencies, results.SlicedComputationDependency)
 

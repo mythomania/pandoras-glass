@@ -1,13 +1,12 @@
 -- The files in which games made with Ren'Py keep progress: saves (*.save), and the persistent data ("persistent"), which all saves of a game share. Both
 -- contain a pickle of Python, of which only the structure is read (game_engine_files.python_pickle), so that no code in it runs.
+local compression_codecs = require("game_engine_files.compression_codecs")
 local container_formats = require("files.container_formats")
 local files = require("files.file")
 local game_save = require("game_engine_files.game_save")
 local pickled_game_states = require("game_engine_files.pickled_game_state")
 local python_pickle = require("game_engine_files.python_pickle")
 local renpy_signatures = require("game_engine_files.renpy_signatures")
-local create_zlib_data_codec = require("game_engine_files.zlib_data")
-local memories = require("bind.memory")
 local results = require("results")
 
 local M = {}
@@ -15,12 +14,13 @@ local M = {}
 --: local Operation = results.Operation
 --: local folders = require("folders.folder")
 
+-- parse_pickle, encode_pickle_value: game_engine_files.python_pickle.
 -- zip_format: Of the files that Ren'Py calls saves.
 -- create_replaceable_memory_file(content, on_content_replaced): files.memory_file.
 -- security_keys_text: The content of the player's file security_keys.txt, in the folder "tokens" beside the folders with the games' saves, or nil. Its keys make
 --   the game accept a changed file as its own. Whoever creates the format has to ask the user for it, as the keys are secret.
 -- get_persistent_data_change_time(): The current time, in Unix seconds. For persistent data, which the game keeps in several places and combines by the time of the last change.
---: RenpySaveDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, game_file_memory = memories.Memory, zip_format = container_formats.ContainerFormat, create_replaceable_memory_file = Function({ String, Function({ String }, {}) }, { files.File }), security_keys_text = Optional(String), get_persistent_data_change_time = Function({}, { Number }) }
+--: RenpySaveDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_pickle = python_pickle.ParsePickle, encode_pickle_value = Function({ python_pickle.NewPickleValue }, { String }), zlib_data_codec = compression_codecs.ZlibDataCodec, zip_format = container_formats.ContainerFormat, create_replaceable_memory_file = Function({ String, Function({ String }, {}) }, { files.File }), security_keys_text = Optional(String), get_persistent_data_change_time = Function({}, { Number }) }
 --: is_data_type(RenpySaveDependencies)
 --: extends(RenpySaveDependencies, game_save.GameFileFormatDependencies)
 
@@ -273,14 +273,14 @@ end
 local function parse_save_pickle(dependencies, pickle_bytes, pause)
 	--: is(dependencies, RenpySaveDependencies); is(pickle_bytes, String); is(pause, Function({}, {}))
 	--: returns(ParsedRenpySave)
-	local pickle, error_message = python_pickle.create_python_pickle_reader(dependencies.game_file_memory)(pickle_bytes, pause)
+	local pickle, error_message = dependencies.parse_pickle(pickle_bytes, pause)
 	if not pickle then error("the save can't be read: " .. (error_message or ""), 0) end
 	-- renpy/loadsave.py: dump((roots, log)).
 	local roots_use_number = pickle.find_first_use(pickle.root_use.pickle_value)
 	local log_use_number = roots_use_number and pickle.find_next_use(roots_use_number)
 	local variables, rollback_log = roots_use_number and pickle.get_use(roots_use_number).pickle_value, log_use_number and pickle.get_use(log_use_number).pickle_value
 	if pickle.get_category(pickle.root_use.pickle_value) ~= "tuple" or not variables or not rollback_log or pickle.get_category(variables) ~= "dictionary" or not (pickle.find_class_name(rollback_log) or ""):find("RollbackLog$") then error("it isn't a save of Ren'Py", 0) end
-	return { save_pickle = pickle, save_state = pickled_game_states.create_pickled_game_state(pickle, variables, rollback_log, python_pickle.create_pickle_value_encoder(dependencies.game_file_memory), pause) }
+	return { save_pickle = pickle, save_state = pickled_game_states.create_pickled_game_state(pickle, variables, rollback_log, dependencies.encode_pickle_value, pause) }
 end
 
 function M.create_renpy_save_format(dependencies)
@@ -406,7 +406,7 @@ local function create_persistent_data_save(dependencies, content, pickle, state,
 		local value = container_id:find("^%d+$") and #container_id < 16 and tonumber(container_id) or 0
 		return value >= 1 and value <= pickle.pickle_value_count, value
 	end
-	local codec, root_container_id = create_zlib_data_codec(dependencies.game_file_memory), ("%d"):format(root)
+	local codec, root_container_id = dependencies.zlib_data_codec, ("%d"):format(root)
 	return { root_container_id = root_container_id, reading_data_losses = {}, list_save_entries = create_entry_list_function(dependencies, state, get_container), create_changed_content = function(changes, callback)
 		local data_losses, security_keys_text = {}, dependencies.security_keys_text --: is(data_losses, List(results.DataLoss))
 		if #changes == 0 then return results.deliver_later(dependencies.game_file_event_loop, callback, results.success_with_data_losses(content, data_losses)) end
@@ -450,7 +450,7 @@ function M.create_renpy_persistent_data_format(dependencies)
 			if result.discriminator ~= "done" then return callback(result) end
 			-- The name of the class is at the beginning.
 			local beginning = ""
-			local is_decoded = pcall(function() beginning = create_zlib_data_codec(dependencies.game_file_memory).decompress_beginning(result.value, 256) end)
+			local is_decoded = pcall(function() beginning = dependencies.zlib_data_codec.decompress_zlib_data_beginning(result.value, 256) end)
 			callback(results.success(is_decoded and beginning:sub(1, 1) == "\128" and beginning:find("renpy.persistent", 1, true) ~= nil and beginning:find("Persistent", 1, true) ~= nil))
 		end)
 	end, read_save = function(file, callback)
@@ -460,12 +460,12 @@ function M.create_renpy_persistent_data_format(dependencies)
 			local content = content_result.value
 			operation_sequence.set_current_operation(calculate_in_slices(dependencies, function(pause)
 				local compressed_pickle, signatures = renpy_signatures.split_off_signatures(content)
-				local pickle_bytes = create_zlib_data_codec(dependencies.game_file_memory).decompress_zlib_data(compressed_pickle, files.MAX_BYTES_AT_ONCE, pause)
-				local pickle, error_message = python_pickle.create_python_pickle_reader(dependencies.game_file_memory)(pickle_bytes, pause)
+				local pickle_bytes = dependencies.zlib_data_codec.decompress_zlib_data(compressed_pickle, files.MAX_BYTES_AT_ONCE, pause)
+				local pickle, error_message = dependencies.parse_pickle(pickle_bytes, pause)
 				if not pickle then error("the persistent data can't be read: " .. (error_message or ""), 0) end
 				local root = pickle.root_use.pickle_value
 				if not (pickle.find_class_name(root) or ""):find("Persistent$") then error("it isn't persistent data of Ren'Py", 0) end
-				return create_persistent_data_save(dependencies, content, pickle, pickled_game_states.create_pickled_game_state(pickle, root, nil, python_pickle.create_pickle_value_encoder(dependencies.game_file_memory), pause), signatures)
+				return create_persistent_data_save(dependencies, content, pickle, pickled_game_states.create_pickled_game_state(pickle, root, nil, dependencies.encode_pickle_value, pause), signatures)
 			end, callback))
 		end))
 		return operation_sequence.operation

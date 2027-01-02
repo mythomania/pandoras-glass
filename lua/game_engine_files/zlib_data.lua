@@ -1,20 +1,17 @@
 -- Zlib streams (RFC 1950) in files from strangers, which can be small and decompress to a lot.
 local create_deflate = require("deflate")
 local create_inflate = require("inflate")
+local compression_codecs = require("game_engine_files.compression_codecs")
 local memories = require("bind.memory")
 local png_chunks = require("draw.png_chunk")
 
 local PART_BYTES = 65536
 
--- Both raise an error if it doesn't work, and call pause() at least every few milliseconds.
--- decompress_beginning(data, byte_count): Returns at least byte_count bytes, unless the data ends before. data: can be incomplete.
--- decompress_zlib_data(data, max_byte_count, pause), compress_zlib_data(data, pause)
---: ZlibDataCodec = { decompress_beginning = Function({ String, Number }, { String }), decompress_zlib_data = Function({ String, Number, Function({}, {}) }, { String }), compress_zlib_data = Function({ String, Function({}, {}) }, { String }) }
 return function(memory)
 	--: is(memory, memories.Memory)
-	--: returns(ZlibDataCodec)
+	--: returns(compression_codecs.ZlibDataCodec)
 	local inflate, deflate = create_inflate(memory), create_deflate(memory)
-	return { decompress_beginning = function(data, byte_count)
+	return { decompress_zlib_data_beginning = function(data, byte_count)
 		local decoder, parts, decoded_byte_count = inflate.create_decoder(), {}, 0
 		--: is(parts, List(String))
 		for first_index = 1, #data, 256 do
