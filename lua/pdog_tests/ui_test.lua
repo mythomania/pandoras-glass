@@ -6,6 +6,7 @@ local behaviors = require("ui.behaviors")
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local elements = require("ui.elements")
+local single_element_views = require("ui.single_element_view")
 local fields = require("ui.text_field")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
@@ -761,7 +762,7 @@ function T.beside_a_view_as_high_as_its_items()
 	end
 	local column = arrange.create_column_layout(0)
 	local t = start(function()
-		return elements.create_single_element_view({ discriminator = "group", layout_manager = column, children = { elements.create_part("grower", grower, ""),
+		return single_element_views.create_single_element_view({ discriminator = "group", layout_manager = column, children = { elements.create_part("grower", grower, ""),
 			{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, scroll_bar_state = inner_bar, should_fit_content = true } } }, arrange.scrolling_list_layout, bar, false)
 	end)
 	local below = t.ui.tree_state.nodes_by_path["/all/all/v"] or error("no view", 0)
@@ -857,7 +858,7 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 	end
 	local inner = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, scroll_bar_state = inner_bar, should_fit_content = true }
 	--: is(inner, elements.Element)
-	local t = start(function() return elements.create_single_element_view(column({ column({ inner }) }), arrange.scrolling_list_layout, bar, true) end)
+	local t = start(function() return single_element_views.create_single_element_view(column({ column({ inner }) }), arrange.scrolling_list_layout, bar, true) end)
 	local function high()
 		--: returns(Number)
 		local view = t.ui.root.children[1] or error("no view", 0)

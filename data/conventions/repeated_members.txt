@@ -4738,3 +4738,4 @@ lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminat
 lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
 lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
 lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator
+lua/controls/control_arrangement_store.lua ControlArrangementUnusable: discriminator
