@@ -16,7 +16,7 @@ Code: `lua/software/` (`software_source.lua` is the interface, `installed_softwa
 - Only against made-up data: system Flatpak, dpkg, pacman, apk. The same author wrote that data and the readers, from memory of the formats, so their agreement shows nothing about real systems.
 - Never run: NixOS user packages (the made-up system has none), `nix-env` profiles (`manifest.nix`), the configuration copy in `/run/current-system`, real NixOS configurations, reading a Nix database while it's being written.
 - Flatpak's `deploy` file is decoded as the GVariant type `(ssasta{sv})`. The output was plausible but not compared with `flatpak list`.
-- In a window, only the made-up system was tried. Not tried there: the settings link, the tiles view, sorting by another column, "Always open … with this filter" (labeled "Always open this folder with this filter", which is wrong for this list), opening a row whose software is gone, thousands of rows.
+- In a window, only the made-up system was tried. Not tried there: the settings link, the tiles view, sorting by another column, "Always open … with this filter", opening a row whose software is gone, thousands of rows.
 
 ## Joining rows
 
@@ -49,6 +49,23 @@ A standalone home-manager configuration (`~/.config/home-manager`) isn't read. W
 - Searching by package name or description (only row names match, as in every list).
 - One search result for an application, its installed software and its running process.
 - Sources for rpm, Snap, Homebrew, winget, MSI, game stores, pipx, cargo, npm; anything outside Linux. For rpm: since 4.16 the database is SQLite (`/var/lib/rpm/rpmdb.sqlite` or `/usr/lib/sysimage/rpm/`) with one binary header per package in the table `Packages`, and older ones are Berkeley DB or ndb; there was no real one to try against. Snap's state (`/var/lib/snapd/state.json`) is readable by root only. Both from memory. Installed Steam games are already read by `lua/games/steam.lua`.
+
+## Design
+
+The user left the design to us ("up to u"). `lua/software/` and `lua/programs/` are replaced by `lua/packages/`, with separate interfaces for reading what is installed, finding what can be installed, planning and applying a change, and finding earlier states. Whoever only shows the list can't change anything.
+
+- The list opens with what was requested. Dependencies are shown with the software that needs them.
+- Install is offered in the search window, and Uninstall wherever a program is shown. They ask only if other software would be removed or something can't be undone. Settings stay unless the person chooses to delete them.
+- One action updates everything. A package manager that fails doesn't stop the others.
+- The same program from two sources is two results, unless both have the same AppStream ID.
+
+On NixOS there are two actions. Nix profiles aren't used there: "what kind of nixos user uses profile".
+
+- **Try without installing** runs the program as `nix run` does.
+- **Install** adds the package to a list in the configuration, such as `environment.systemPackages` or `home.packages`. If there are several, the person chooses one, and it's remembered. The edit is made in a copy and built first. The configuration is written and the system switched only if the build has the package and the person confirms the changed line and what the new system adds, removes and updates. Without a plain list, the configuration is opened instead.
+- Uninstall removes the entry the same way, or shows the line that brings the program in, such as `programs.firefox.enable`.
+- Undo restores the configuration and the earlier system together, as the next rebuild would otherwise bring the change back.
+- Several changes go into one rebuild. Updates are for the whole system only.
 
 ## Installing, removing and updating
 
