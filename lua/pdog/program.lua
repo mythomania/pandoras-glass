@@ -116,6 +116,7 @@ local travels = require("pdog.navigation")
 local versions_of = require("pdog.versions")
 local visits = require("pdog.navigation_history")
 local ui_windows = require("ui.window")
+--: local window_control_rows = require("pdog.window_control_rows")
 local trashes = require("files.trash")
 local usages = require("actions.usage_tracker")
 local values = require("web.json_validation")
@@ -201,6 +202,7 @@ end
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
+--:   create_window_control_rows = Optional(window_control_rows.CreateWindowControlRows),
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
@@ -368,6 +370,7 @@ function M.new(o)
 	local finding = nil --: is(finding, Optional(String))
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state = {}, {}
+	local recently_used_action_ids_by_view_id = {} --: is(recently_used_action_ids_by_view_id, Map(String, List(String)))
 	-- As in the table `desktop` of the settings: whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
 	-- drops: whether what is dropped where no window is opens here (pdog.drop_surface). Off as well, as it takes clicks.
 	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
@@ -435,6 +438,13 @@ function M.new(o)
 					uses[id] = { weight = values.expect_number(u.weight), last_use_clock = values.expect_number(u.at) }
 				end
 				use_state[contexts_by_former_name[name] or name] = { clock = values.expect_number(c.clock), usage_by_action_id = uses }
+			end
+		end
+		if f.recently_used_actions ~= nil then
+			for view_id, saved_action_ids in pairs(values.expect_fields(f.recently_used_actions)) do
+				local action_ids = {} --: is(action_ids, List(String))
+				for i, action_id in ipairs(values.expect_items(saved_action_ids)) do action_ids[i] = values.expect_text(action_id) end
+				recently_used_action_ids_by_view_id[view_id] = action_ids
 			end
 		end
 		if f.chosen ~= nil then
@@ -541,8 +551,14 @@ function M.new(o)
 			local own = chosen_state.typed[text]
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
+		local recently_used_actions = {} --: is(recently_used_actions, Map(String, Json))
+		for view_id, action_ids in pairs(recently_used_action_ids_by_view_id) do
+			local saved_action_ids = {} --: is(saved_action_ids, List(Json))
+			for i, action_id in ipairs(action_ids) do saved_action_ids[i] = action_id end
+			recently_used_actions[view_id] = { discriminator = "list", items = saved_action_ids }
+		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ recently_used_actions = object(recently_used_actions), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -582,6 +598,18 @@ function M.new(o)
 		typing.set_key_bindings(own_keys)
 		return {}
 	end)
+	local window_control_rows_by_view_id = {} --: is(window_control_rows_by_view_id, Map(String, window_control_rows.WindowControlRows))
+	local function find_window_control_rows(view_id)
+		--: is(view_id, String)
+		--: returns(Optional(window_control_rows.WindowControlRows))
+		local create_window_control_rows = o.create_window_control_rows
+		local rows_of_view = window_control_rows_by_view_id[view_id] or create_window_control_rows and create_window_control_rows(view_id, recently_used_action_ids_by_view_id[view_id] or {}, function(action_ids)
+			recently_used_action_ids_by_view_id[view_id] = action_ids
+			save()
+		end) or nil
+		window_control_rows_by_view_id[view_id] = rows_of_view
+		return rows_of_view
+	end
 	local windows = o.present(bound)
 	local key_setter = nil --: is(key_setter, Optional(key_setting.Setter))
 
@@ -2481,7 +2509,7 @@ function M.new(o)
 		end, trash = trash_place and { at = trash_place.at, title = "Trash", is_in = trash_place.is_in, holds = trash_place.holds, put_back = trash_place.put_back, empty = trash_place.empty } or nil, clock = o.clock, format_property = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.show_message(why) end
-		end or nil, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
+		end or nil, find_window_control_rows = find_window_control_rows, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk.entry_address_from_path(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.show_message(trouble) end end)
 		end or nil, open_look = function(own)

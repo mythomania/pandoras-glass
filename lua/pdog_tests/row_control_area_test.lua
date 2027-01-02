@@ -32,7 +32,7 @@ local function open_row(disabled_action_id, row_width_px)
 		active_background_color = 0xff303030, selected_text_background_color = 0xff0000ff, corner_radius_px = 4 }, on_button_pressed = function(action_id) pressed_action_ids[#pressed_action_ids + 1] = action_id end, on_hint_changed = function() end }
 	local row = row_control_areas.create_row_control_area({
 		row_control_source = arranged_control_sources.create_arranged_control_source(arrangement), row_arrangement_editor = control_arrangement_editors.create_stored_control_arrangement_editor(arrangement),
-		row_accessibility_label = "Actions", redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
+		row_accessibility_label = "Actions", redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error, is_row_order_held = function() return false end,
 		find_user_interface_control = function(control_id)
 			return LABELS[control_id] and action_button_controls.create_action_button_control({ create_button = buttons.create_button, get_action_button_options = function() return button_options end,
 				describe_action_button = function() return { id = control_id, label = LABELS[control_id], is_button_disabled = control_id == disabled_action_id } end }) or nil

@@ -14,11 +14,12 @@ local CONTROL_GAP_PX, REMOVAL_DISTANCE_PX = 3, 40
 
 -- find_user_interface_control(id): nil if there is no such control (any more).
 -- row_arrangement_editor: nil if the order isn't the person's, such as that of recently used controls.
+-- is_row_order_held(): whether the row keeps the controls that it shows, so that none moves under the pointer because it was pressed. redraw_row_control_area() has to cause a drawing when that ends.
 -- redraw_row_control_area(): called when the row looks different. show_row_arrangement_error(message): called when a change couldn't be stored.
 --: RowControlAreaDependencies = {
 --:   row_control_source = user_interface_control_sources.UserInterfaceControlSource, find_user_interface_control = Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }),
 --:   row_arrangement_editor = Optional(control_arrangement_editors.ControlArrangementEditor), row_accessibility_label = String,
---:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}),
+--:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}), is_row_order_held = Function({}, { Boolean }),
 --: }
 --: is_data_type(RowControlAreaDependencies)
 -- following_control_id: the control that it's before, nil at the end. grabbed_at_x_px: where on the control the pointer took it.
@@ -147,10 +148,12 @@ function M.create_row_control_area(dependencies)
 	end
 	-- The same one for as long as the width and the control that is dragged outside are the same, so that the row isn't laid out again while nothing has changed.
 	local row_layout_manager, row_layout_state = nil, nil --: is(row_layout_manager, Optional(elements.LayoutManager)); is(row_layout_state, Optional(String))
+	local held_control_ids = nil --: is(held_control_ids, Optional(List(String)))
 	return { create_control_area_element = function(available_area_width_px)
 		local snapshot, read_error = dependencies.row_control_source.read_control_source_snapshot()
 		if not snapshot then return nil, read_error end
-		local ordered_control_ids, current_drag = snapshot.supplied_control_ids, control_drag
+		local ordered_control_ids, current_drag = dependencies.is_row_order_held() and held_control_ids or snapshot.supplied_control_ids, control_drag
+		held_control_ids = ordered_control_ids
 		if current_drag then
 			local is_waiting, dragged_order = true, {} --: is(dragged_order, List(String))
 			for _, control_id in ipairs(ordered_control_ids) do

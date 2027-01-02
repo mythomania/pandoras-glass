@@ -11,6 +11,10 @@ local bars = require("ui.bar")
 local besides = require("ui.adjacent_controls")
 --: local window_path_popups = require("pdog.window_path_popup")
 local buttons = require("ui.buttons")
+--: local action_button_controls = require("controls.action_button_control")
+--: local row_control_areas = require("controls.row_control_area")
+--: local user_interface_control_areas = require("controls.user_interface_control_area")
+--: local user_interface_controls = require("controls.user_interface_control")
 local control_height = require("ui.control_height")
 local bindings = require("ui.input_bindings")
 local changes = require("object_store.change_tracking")
@@ -53,7 +57,10 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.ScreenPosition)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: is_data_type(Tool)
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup }
+--: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
+--:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea }),
+--:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
+--: }
 --: is_data_type(Options)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
@@ -118,6 +125,7 @@ end } --: is(WRAPPED, elements.LayoutManager)
 
 -- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
 local LEAST_ROW, AFTER_ROW = 480, 40
+local CONTROL_ROWS = arranges.create_column_layout(3)
 -- A panel of choices is at most this wide, and half as high as a window can be on its screen (PANEL_HIGH of it, or of ROOM_HIGH if the desktop doesn't say). Logical pixels.
 local PANEL_WIDE, PANEL_HIGH, ROOM_HIGH = 720, 0.5, 960
 
@@ -467,6 +475,57 @@ local function open_window(o, options, over, is_added)
 		chooser_nears[id] = make
 		return make
 	end
+	-- Of the drawing that is being made: the buttons of one drawing share what they ask the window.
+	local find_shown_action_button = function() return nil end --: is(find_shown_action_button, Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
+	local control_row_areas, is_pointer_over_control_rows = nil, false --: is(control_row_areas, Optional(ControlRowAreas))
+	-- The main row next to the window, and above it the actions that were used recently and aren't in the main row.
+	local function control_rows_near()
+		--: returns(elements.Element)
+		local now = control("actions")
+		local shown_rows, run, window = now and now.control_rows_of_window, now and now.run, inside
+		if not now or not shown_rows or not run or not window then return nothing() end
+		noted:record_read("control rows")
+		noted:record_read("fits")
+		local describe_action_button = nil --: is(describe_action_button, Optional(Function({ String }, { Optional(buttons.ButtonDescription) })))
+		local function find_action_button(action_id)
+			--: is(action_id, String)
+			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			local current = control("actions")
+			local current_rows, run_action = current and current.control_rows_of_window, current and current.run
+			if not current_rows or not run_action then return nil end
+			local describe = describe_action_button or current_rows.describe_action_buttons()
+			describe_action_button = describe
+			local button_description = describe(action_id)
+			return button_description and o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
+				return { user_preferences = person, colors = colors_now(), on_button_pressed = run_action, on_hint_changed = hint_for("actions"), button_content = options.get_theme().button_content }
+			end }) or nil
+		end
+		local areas = control_row_areas
+		if not areas or areas.shown_rows.window_control_rows ~= shown_rows.window_control_rows then
+			local function redraw_control_rows()
+				--: returns()
+				noted:record_change("control rows")
+			end
+			local window_rows = shown_rows.window_control_rows
+			local new_areas = { shown_rows = shown_rows, main_row_area = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions",
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end }),
+				recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used",
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return is_pointer_over_control_rows end }) } --: is(new_areas, ControlRowAreas)
+			areas, control_row_areas = new_areas, new_areas
+		end
+		find_shown_action_button = find_action_button
+		local available_width_px = math.max(LEAST_ROW, window.window.device_width / window.window.scale) - (begins.actions or 0) - AFTER_ROW
+		local row_elements = {} --: is(row_elements, List(elements.Element))
+		for _, row_area in ipairs({ areas.recently_used_row_area, areas.main_row_area }) do
+			local row_element = row_area.create_control_area_element(available_width_px)
+			if row_element then
+				if row_element.discriminator == "group" and #row_element.children == 0 then continue else row_elements[#row_elements + 1] = row_element end
+			end
+		end
+		if #row_elements == 0 then return nothing() end
+		return { discriminator = "group", layout_manager = CONTROL_ROWS, children = row_elements }
+	end
 	-- What the control under the pointer does, and the path of the thing for those that are about it. It has a popup of its own, and only the pointer's rest brings it up: nothing that can be pressed moves because of it.
 	local function say_hint(key, is_said)
 		--: is(key, String); is(is_said, Boolean)
@@ -595,7 +654,7 @@ local function open_window(o, options, over, is_added)
 		for _, one in ipairs(controls_now()) do
 			if waits and not one.at and sides[one.id] == "top_left" then continue end
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
-			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, placement = side, anchor_box = one.at, create_content = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), receives_raw_pointer_input = how ~= nil and how.raw, is_always_visible = one.is_kept or one.id == open_id } end
+			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, placement = side, anchor_box = one.at, create_content = how and how.make or one.control_rows_of_window and control_rows_near or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), receives_raw_pointer_input = how ~= nil and how.raw, is_always_visible = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)
@@ -691,6 +750,10 @@ local function open_window(o, options, over, is_added)
 		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y, window_event)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
+				if key == "actions" then
+					is_pointer_over_control_rows = what == "enter"
+					noted:record_change("control rows")
+				end
 				local shows_path = popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.notify_control_hover_changed(key, what == "enter")
 				if HINTED[key] then say_hint(key, what == "enter" and not shows_path) end
 				return

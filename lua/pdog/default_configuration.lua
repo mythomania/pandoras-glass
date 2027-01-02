@@ -828,6 +828,10 @@ M.slots = {
 M.side_controls = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "loses", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.side_controls, List(Beside))
 
+-- What the main row of controls beside a window has while nobody has changed it, by the view that shows the file. Views without a line still have "actions" as described below.
+M.main_row_control_ids_by_view_id = { picture = { "previous_item", "next_item", "smaller", "larger", "edit", "share", "remove", "find", "close" } }
+--: is(M.main_row_control_ids_by_view_id, Map(String, List(String)))
+
 -- The buttons beside a window (pdog.available_actions). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
 M.changes = { "save", "save_as", "discard", "undo", "redo" }
