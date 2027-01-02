@@ -57,7 +57,8 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 
 ### Adding an interface or an implementation
 
-1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
+1. Write the interface as code, with the contract of each function above it (types.md, "Interfaces"; `lua/notifications/notifier.lua` is an example). What each function does, as in the table above, goes into a table of `results.InterfaceFunctionEffects`, by the member.
+   Interfaces that steps 2 and 3 apply to are still types in annotations: both programs only read those, with the marks above.
 2. `bin/luajit lua/watching_from_annotations/write_wrappers.lua folders.folder` generates the watcher (`folder_observer.lua`). Without arguments it regenerates all. A test fails if one is outdated.
 3. If pages need it, `bin/luajit lua/web/codecs_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
 4. State an implementation's limits at the top of its file.

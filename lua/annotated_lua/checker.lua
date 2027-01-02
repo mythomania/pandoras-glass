@@ -20,8 +20,10 @@
 -- check.types: of types.lua, for the types in facts, with string_library: what a String has as fields
 -- check.file(path) -> { type_names(), type_named(name) } of a file that was checked: what it declares, for those that require it
 -- check(path); check.errors() -> all errors so far, in the form of lua/annotated_lua/source_file.lua, sorted
--- check.undeclared_functions() -> what undeclared_functions.lua finds in all checked files with types that aren't generated, sorted. They aren't in errors(): the conventions of the
---   repository decide about them
+-- check.convention_declarations() -> { ["function"], undeclared_interface, loaded_implementation }: what the conventions of the repository decide about (conventions.lua), in all checked files, sorted. They aren't in errors()
+--   function: what undeclared_functions.lua finds in files with types. undeclared_interface: the types of object_creations.lua that aren't declared as interfaces, each once. Neither is
+--     of files that a program of ours makes, and the types aren't of files in named_by_others either
+--   loaded_implementation: each `require` of a file that creates an object of an interface that another file declares. name: the loaded file
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("annotated_lua.assigned")
 local new_names = require("annotated_lua.names")
@@ -36,6 +38,7 @@ local messages = require("annotated_lua.messages")
 local new_annotations = require("annotated_lua.annotations")
 local new_walker = require("annotated_lua.walk")
 local new_undeclared_functions = require("annotated_lua.undeclared_functions")
+local new_object_creations = require("annotated_lua.object_creations")
 local library_facts = require("annotated_lua.library")
 local typed = require("annotated_lua.typed")
 local read_declared = require("annotated_lua.declared_library")
@@ -128,6 +131,8 @@ local function read_library(state, types, annotations, declared)
 			table.insert(forms_of[path], declaration)
 		end
 	end
+	-- What the members of an interface are in code, where they are only declared: see declared_interfaces.lua. Nothing else is one, and nothing can be done with it.
+	types.provided.InterfaceMember = { kind = "prim", name = "InterfaceMember", declared = true, file = "" }
 	local globals = {}
 	for _, path in ipairs(paths) do
 		local facts, forms = facts_of(path, forms_of[path][1]), {}
@@ -156,7 +161,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	local state = { level = 0, assigned = new_assigned(), pause = staying and staying.pause }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
-	local close, find_undeclared_functions = new_closing(types), new_undeclared_functions(types)
+	local close, find_undeclared_functions, find_object_creations = new_closing(types), new_undeclared_functions(types), new_object_creations(types)
 	state.iteration = { kind = "prim", name = "Iteration" }
 	state.written = { kind = "prim", name = "literal that is written there" }
 	local annotations = new_annotations(types)
@@ -256,7 +261,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	local kept = cache and new_kept(cache, resolve, results, function(path)
 		walk_file(path, parse(path, (read(path))))
 	end)
-	state.known_files, state.compared, state.passed, state.lent, state.extended = {}, {}, {}, {}, {}
+	state.known_files, state.compared, state.passed, state.lent, state.extended, state.created_types = {}, {}, {}, {}, {}, {}
 	local function know(files)
 		for path in pairs(files or {}) do
 			state.known_files[path] = true
@@ -451,7 +456,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			return true
 		elseif failed and not wants_facts then
 			local again = failed.result
-			results[path], checked[#checked + 1], asked[path] = { is_checked = true, known_files = again.known_files, packed = again.packed,
+			results[path], checked[#checked + 1], asked[path] = { is_checked = true, known_files = again.known_files, packed = again.packed, requires = again.requires, convention_findings = again.convention_findings,
 				identity = again.identity, units = again.units }, path, nil
 			for _, problem in ipairs(failed.problems) do
 				state.report(problem)
@@ -535,10 +540,10 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			return
 		end
 		local level, site, before, open_counts, outer_names = state.level, state.site, state.known_files, state.open_counts, state.names
-		local outer, compared, passed, lent, extended = state.path, state.compared, state.passed, state.lent, state.extended
+		local outer, compared, passed, lent, extended, created_types = state.path, state.compared, state.passed, state.lent, state.extended, state.created_types
 		lend(false)
 		state.open_counts, state.path = {}, path
-		state.compared, state.passed, state.lent, state.extended = {}, {}, {}, {}
+		state.compared, state.passed, state.lent, state.extended, state.created_types = {}, {}, {}, {}, {}
 		state.known_files = { [path] = true }
 		result.known_files = state.known_files
 		state.level = 0
@@ -561,7 +566,18 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		types.check_counts()
 		local is_generated = false
 		for _, pattern in ipairs(repository.generated_file_patterns or {}) do is_generated = is_generated or own.file.source:find(pattern) ~= nil end
-		if not state.names and has_types[path] and not is_generated then result.undeclared_functions = find_undeclared_functions(type, path, found.functions) end
+		-- Annotations only name types, and load nothing when the program runs.
+		-- Of each `require` that loads something, which one of result.requires it is, and the bytes of the call
+		local loads = {}
+		for index, one in ipairs(names.requires) do
+			if one.level == 0 then loads[#loads + 1], loads[#loads + 2], loads[#loads + 3] = index, one.call.from, one.call.to end
+		end
+		result.requires = own.requires
+		result.convention_findings = {
+			is_generated = is_generated, loads = loads,
+			undeclared_functions = not state.names and has_types[path] and not is_generated and find_undeclared_functions(type, path, found.functions) or {},
+			object_creations = not state.names and has_types[path] and find_object_creations(state.created_types, state.extended, path, state.known_files) or {},
+		}
 		close(type, named_types, path, chunk)
 		readonly.freeze(first_place)
 		report_names(result.file, own.errors, found.annotations)
@@ -588,7 +604,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		lend(false)
 		state.level, state.site, state.known_files, state.open_counts, state.path = level, site, before, open_counts, outer
 		state.names = outer_names
-		state.compared, state.passed, state.lent, state.extended = compared, passed, lent, extended
+		state.compared, state.passed, state.lent, state.extended, state.created_types = compared, passed, lent, extended, created_types
 		lend(true)
 		checked[#checked + 1] = path
 		if kept and result.packed then
@@ -601,7 +617,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			for index = first_problem, #problems do
 				own[#own + 1] = problems[index]
 			end
-			staying.keep_failed(path, { problems = own, result = { known_files = result.known_files, packed = result.packed,
+			staying.keep_failed(path, { problems = own, result = { known_files = result.known_files, packed = result.packed, requires = result.requires, convention_findings = result.convention_findings,
 				identity = result.identity, units = result.units } })
 		end
 		if staying and facts then
@@ -640,17 +656,48 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked
-	end, undeclared_functions = function()
-		local list = {}
+	end, convention_declarations = function()
+		local functions, interfaces, loads = {}, {}, {}
+		-- interfaces_of[path]: the names of the interfaces that a file implements. first_creation: of each undeclared one, the one in the first file
+		local interfaces_of, first_creation = {}, {}
 		-- `checked` has a file twice if it had to be walked again.
 		for _, result in pairs(results) do
-			for _, one in ipairs(result.undeclared_functions or {}) do list[#list + 1] = one end
+			local findings = result.convention_findings
+			for _, one in ipairs(findings and findings.undeclared_functions or {}) do functions[#functions + 1] = one end
+			for _, creation in ipairs(findings and findings.object_creations or {}) do
+				if creation.is_interface then
+					interfaces_of[creation.creating_file] = interfaces_of[creation.creating_file] or {}
+					interfaces_of[creation.creating_file][creation.type_name] = true
+				else
+					local declaring = results[creation.declaring_file]
+					local is_ours = not (declaring and declaring.convention_findings and declaring.convention_findings.is_generated) and not (repository.named_by_others or {})[creation.declaring_file]
+					local key = creation.declaring_file .. "\0" .. creation.type_name
+					if is_ours and not (first_creation[key] and first_creation[key].creating_file <= creation.creating_file) then first_creation[key] = creation end
+				end
+			end
 		end
-		table.sort(list, function(a, b)
-			if a.file ~= b.file then return a.file < b.file end
-			return a.from < b.from
-		end)
-		return list
+		for _, creation in pairs(first_creation) do
+			interfaces[#interfaces + 1] = { kind = "undeclared_interface", file = creation.declaring_file, name = creation.type_name, from = creation.from, to = creation.to,
+				message = messages.undeclared_interface(creation.type_name, creation.creating_file) }
+		end
+		for path, result in pairs(results) do
+			local own_loads = result.convention_findings and result.convention_findings.loads or {}
+			for at = 1, #own_loads, 3 do
+				local loaded_file = result.requires[own_loads[at]]
+				if interfaces_of[loaded_file] then
+					local interface_names = {}
+					for name in in_order(interfaces_of[loaded_file]) do interface_names[#interface_names + 1] = name end
+					loads[#loads + 1] = { kind = "loaded_implementation", file = path, name = loaded_file, from = own_loads[at + 1], to = own_loads[at + 2], message = messages.loaded_implementation(loaded_file, interface_names) }
+				end
+			end
+		end
+		for _, list in ipairs({ functions, interfaces, loads }) do
+			table.sort(list, function(a, b)
+				if a.file ~= b.file then return a.file < b.file end
+				return a.from < b.from
+			end)
+		end
+		return { ["function"] = functions, undeclared_interface = interfaces, loaded_implementation = loads }
 	end, errors = function()
 		table.sort(problems, function(a, b)
 			if a.file ~= b.file then

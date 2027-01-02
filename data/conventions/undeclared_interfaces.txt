@@ -1,0 +1,637 @@
+# The types with functions, objects of which were created in another file than the one that declares them, when the convention "a type with functions is declared as an interface or as data" of lua/pdog/conventions.lua began. Only remove from this list: declare an interface as code, or add is_data_type (docs/types.md, "Interfaces").
+lua/actions/action.lua: ActionParameter ActionContext Action ActionInvokerDependencies
+lua/actions/menu_slot_assignment.lua: SlotAssignmentOptions
+lua/agent_sessions/acp_updates.lua: UpdateUses
+lua/agent_sessions/persistent_sessions.lua: BeginsFrom
+lua/agent_sessions/running_session.lua: Options WaySaid AskedPermission
+lua/agent_sessions/session.lua: Text Thought Action Notice Unknown WaitForAnswer Talk Session WayToAllow Request Permissions SavedSessions Agent
+lua/app_stores/store.lua: Offer Store
+lua/applications/application.lua: Application Applications
+lua/applications/desktop_entries.lua: Options
+lua/applications/icon_files.lua: Options
+lua/applications/on_linux.lua: Options
+lua/audio_analysis/spectrogram_images.lua: SpectrogramImages
+lua/audio_analysis/waveforms.lua: Waveforms
+lua/audio_io/alsa_pcm_streams.lua: PlaybackDeviceOptions CaptureDeviceOptions
+lua/audio_io/app_recordings.lua: AppRecording
+lua/audio_io/connection_store.lua: ConnectionStore
+lua/audio_io/mixed_sound_output.lua: Options
+lua/audio_io/pcm_stream.lua: PcmStream PlaybackStream CaptureStream PlaybackDevice CaptureDevice
+lua/audio_io/pipewire_protocol.lua: PipewireConnectionOptions
+lua/audio_io/pipewire_sound_graph.lua: Options
+lua/audio_io/port_connections.lua: Port PortConnections
+lua/audio_io/port_connections_from_snapshots.lua: PortConnectionsOptions
+lua/audio_io/pulse_peak_meters.lua: Options
+lua/audio_io/pulse_protocol.lua: PulseConnectionOptions
+lua/audio_io/pulse_sound_output.lua: Options
+lua/audio_io/reconnecting_connection_store.lua: Options
+lua/audio_io/sound_devices.lua: VolumeControl DevicePort SoundDevice ProgramPlaybackStream ProgramCaptureStream SoundDevices
+lua/audio_io/sound_graph.lua: LevelMeter SoundGraph
+lua/audio_io/sound_output.lua: Sound Playback SoundOutput
+lua/audio_io/sound_server_commands.lua: ChangeMonitorOptions
+lua/backdrop/effect_interface.lua: Kind
+lua/bind/binding_generator.lua: Outside
+lua/bind/expressions.lua: Types
+lua/bind/lifetimes.lua: Ending Outside
+lua/bind/preprocess.lua: Options
+lua/boards/item_renderer.lua: Pen Sources
+lua/boards/reader.lua: BoardReaderDependencies BoardCodec
+lua/boards/selection_tool.lua: Options
+lua/browser_client/audio_element_player.lua: Sound Files
+lua/browser_client/bar.lua: Options
+lua/browser_client/browser_appearance.lua: Options
+lua/browser_client/canvas_document.lua: Options
+lua/browser_client/data_transfer.lua: Came
+lua/browser_client/derived_views.lua: Options Derived
+lua/browser_client/dom_renderer.lua: Options
+lua/browser_client/javascript_modules.lua: Docked Named Shared Shown DocumentOptions Helping
+lua/browser_client/menus.lua: Options
+lua/browser_client/navigation.lua: Options
+lua/browser_client/opening_boards.lua: Options
+lua/browser_client/opening_fonts.lua: Options
+lua/browser_client/opening_images.lua: Options
+lua/browser_client/opening_models.lua: Options
+lua/browser_client/planes.lua: Options
+lua/browser_client/playing.lua: From
+lua/browser_client/remote_images.lua: Opened
+lua/browser_client/search.lua: Options
+lua/browser_client/side_preview.lua: Options
+lua/browser_client/table_rows.lua: Options
+lua/browser_client/unsaved_changes.lua: Options
+lua/browser_client/upload.lua: Options
+lua/browser_client/viewers.lua: Options
+lua/browser_client/window_layout.lua: Entry
+lua/calendars/calendar.lua: Series Event Calendar CalendarAccount
+lua/calendars/icalendar_calendar.lua: Options
+lua/calendars/invitations.lua: Invited EventCancellation Answered Invitations
+lua/call_observer.lua: ValueWrapper
+lua/change_plans/change_plan.lua: ChangePlan RestorableState
+lua/chats/chat.lua: SentFile Reaction Message Chat
+lua/clipboard/clipboard_history_store.lua: Format Shelf
+lua/clipboard/history.lua: Source Options
+lua/clipboard/persistent_history_store.lua: Options
+lua/clipboard/system_clipboard.lua: Change SystemClipboard Clipboards
+lua/collections/add_to_folder.lua: Options
+lua/commands/installed_programs.lua: InstalledPrograms
+lua/commands/process_runner.lua: ProcessListener RunningProcess Program ProgramOpener
+lua/computer/platform_interface.lua: GpuSelector PreviewStoreOptions FileAssociation Computer
+lua/condition_variable.lua: ConditionVariable ConditionVariableDependency
+lua/data/completion.lua: Options
+lua/data/data_outline.lua: Options
+lua/data/declared.lua: ValueType More
+lua/data/description.lua: Description
+lua/data/incremental_tree.lua: Options
+lua/data/json.lua: Options
+lua/data/language.lua: ContainerContent Doc Language
+lua/data/records.lua: Structure Options
+lua/data/schema_fetching.lua: Options
+lua/data/schemas.lua: Options
+lua/data/syntax_tree.lua: Spec
+lua/data_transfer/offered_data.lua: Other File
+lua/data_transfer/received_data.lua: Tools
+lua/dbus/polled_connection.lua: PolledConnectionOptions PolledConnection
+lua/declarative_configuration/declared.lua: Declared
+lua/disks/disk.lua: NeedsPassphrase Volume Disk Disks
+lua/disks/drive_list.lua: DriveListDependencies
+lua/disks/drive_rows.lua: Row Listing
+lua/disks/udisks.lua: UdisksDependencies
+lua/documents/document.lua: Document DocumentReader DocumentWriter
+lua/documents/document_converter.lua: DocumentConverter
+lua/documents/markdown.lua: BlockRule InlineRule MarkdownSerializerExtension
+lua/documents/source_mapped_document.lua: DocumentSyntax SourceMappedContent
+lua/documents/syntax.lua: SyntaxReader
+lua/downloads/download.lua: Download Downloads
+lua/draw/display_list.lua: RecordableTextLayout
+lua/draw/paint.lua: PaintRows
+lua/draw/painter.lua: Painter
+lua/draw/png_encoder.lua: PngEncodingOptions
+lua/draw/resampled_image.lua: ImagePyramid DeferredRenderTask
+lua/drawings/clipboard.lua: DrawingClipboardOptions
+lua/drawings/drawing.lua: DrawingTool ImageDrawing
+lua/drawings/drawing_tools.lua: ReadOnlyModeCallbacks DrawingToolsOptions
+lua/drawings/image_drawing.lua: ImageDrawingOptions
+lua/event_loop.lua: WaitableEventLoop
+lua/executable_files/executable_metadata.lua: Options
+lua/extensions/extensible.lua: ExtensibleProgram
+lua/extensions/vscode_relatives.lua: RelativeParts
+lua/feeds/feed.lua: Medium Entry Feed
+lua/files/app_folders.lua: AppFolders
+lua/files/archive.lua: ArchiveItemContent ArchiveChangeWriter ArchiveCodec
+lua/files/archive_writer.lua: ArchiveWriterDependencies
+lua/files/collection.lua: Collection
+lua/files/container_formats.lua: ContainerFormat
+lua/files/decompressed_random_access.lua: InflateDependencies ChunkStream
+lua/files/disks.lua: DiskClientOptions
+lua/files/embedded_parts.lua: EmbeddedPartsFormatOptions
+lua/files/file.lua: File
+lua/files/file_property_cache.lua: SchedulingEventLoop PropertyCacheStorage PropertyCacheOptions
+lua/files/file_search.lua: PropertyReader
+lua/files/file_system.lua: DirectoryIterator ItemHandle OpenFile FileSystem
+lua/files/formats/gzip.lua: GzipFormatDependencies
+lua/files/formats/gzip_packer.lua: GzipCompressorDependencies
+lua/files/formats/tar.lua: EventLoopWithUnixTime
+lua/files/formats/zip.lua: ZipFormatDependencies
+lua/files/link_resolution.lua: LinkReader WatchPathInspector
+lua/files/move_items.lua: Options
+lua/files/previous_versions.lua: PreviousVersionSource
+lua/files/save_queue.lua: SaveQueueOptions
+lua/files/single_file_compression.lua: Compressor CompressedFileInfo CompressionFormatOptions
+lua/files/temporary_files.lua: TemporaryFilesOptions
+lua/files/trash.lua: Trash
+lua/files/trash_list.lua: Options
+lua/files/trash_rows.lua: TrashListing
+lua/flashcards/deck.lua: Card Deck
+lua/folders/disk_folder.lua: DiskFoldersOptions EntryTransfers DiskFolders
+lua/folders/folder.lua: FileEntry Folder Subfolder Link OtherEntry SubfolderOnlyFields
+lua/folders/folder_index.lua: FolderIndexOptions IndexMaintainerDependencies SearchableFolderOptions
+lua/folders/folder_search.lua: FolderSearchEventLoop FolderSourceOptions
+lua/folders/ignore_rules.lua: FilteredFolderOptions
+lua/folders/remote_folders.lua: RemoteFoldersDependencies RemoteFoldersOptions
+lua/font/font_metadata.lua: FontMetadataOptions
+lua/font/font_reader.lua: FontReaderOptions
+lua/font/view.lua: FontViewOptions
+lua/games/game.lua: GameSession Game GameMetadata Mod Language LaunchOption LibraryEntry Library
+lua/games/steam.lua: RunningSteamGames
+lua/geography/geographic_location.lua: Places Ways Weather
+lua/gpu/drivers.lua: Machine
+lua/gpu/gpu_list.lua: Files
+lua/graphs/drawing.lua: Options
+lua/icalendar_vcard/card.lua: Card Cards ToFind
+lua/image/background_pixels.lua: BackgroundImageSource BackgroundImageOptions BackgroundImage
+lua/image/batch_conversion.lua: ImageSearchCallbacks ImageConverter BatchConverterOptions
+lua/image/conversion_worker.lua: ConversionWorkerImages
+lua/image/convertible_files.lua: FileConverterDependencies
+lua/image/encoded_image_cache.lua: EncodedImageCacheOptions
+lua/image/image_cropper.lua: ImageCropperOptions CropRequest
+lua/image/image_encoder.lua: ImageEncoderOptions
+lua/image/image_reader.lua: ImageReaderOptions EmbeddedImageExtractor VectorImageRenderer
+lua/image/in_process_converter.lua: InProcessConverterDependencies
+lua/image/large_image.lua: CancelableRequest ImageSource
+lua/image/metadata/image_metadata.lua: ImageMetadataReaderOptions MetadataReader
+lua/image/metadata/in_webp.lua: WebpContainer
+lua/image/metadata/remove_metadata.lua: RemoveMetadataOptions
+lua/image/preview_cache.lua: CachedPreview PreviewCache
+lua/image/resized_image.lua: ResizingDependencies
+lua/image/thumbnails.lua: ThumbnailCacheOptions
+lua/image/tile_reader.lua: ImageTileReaderOptions
+lua/image/tiled_image.lua: TileSource TiledImageViewOptions
+lua/image/tiles.lua: ImageTileReader
+lua/input/compose.lua: LocaleDataSource ComposeParseOptions
+lua/input/compose_files.lua: ComposeFileOptions
+lua/input/dbus_input_method.lua: InputMethodDependencies InputMethodCallbacks
+lua/key_sounds/decoded_sounds.lua: SoundDecoder DecodingTools
+lua/keys/global_shortcuts.lua: GlobalShortcuts
+lua/language_models/model.lua: Model Models
+lua/lens/desktop_lens.lua: Options
+lua/lens/lens.lua: LensType
+lua/lens/window_lens.lua: Tool
+lua/library_process/libraries.lua: LibraryStarterOptions
+lua/linux/clipboards.lua: ClipboardDependencies
+lua/linux/commands.lua: CommandRunnerDependencies
+lua/linux/daemon.lua: DaemonService
+lua/linux/desktops.lua: DesktopDependencies
+lua/linux/fonts.lua: SystemFontDependencies
+lua/linux/gpu_process.lua: CommandWriter GpuProcessOptions
+lua/linux/kwin_desktop.lua: KwinScriptDependencies
+lua/linux/local_disks.lua: DisksDependencies
+lua/linux/luajit_processes.lua: LuajitProcessDependencies
+lua/linux/model_support.lua: ModelSupportOptions
+lua/linux/netlink.lua: NetlinkDependencies
+lua/linux/network.lua: NetworkDependencies
+lua/linux/process_listing.lua: ProcessListingDependencies
+lua/linux/program_names.lua: ProgramNameDependencies
+lua/linux/resource_availability.lua: ResourceAvailabilityDependencies
+lua/linux/sandboxed_process.lua: LinuxSandboxedProcessDependencies
+lua/linux/socket_event_loop.lua: Socket
+lua/linux/stdio_stream.lua: ProgramConnectorDependencies
+lua/linux/tcp_client.lua: TcpClientDependencies
+lua/linux/terminal_programs.lua: TerminalProcessDependencies
+lua/linux/trash.lua: TrashOptions
+lua/logs/log.lua: Log
+lua/mail/mail.lua: Attachment Mail Draft Mailbox MailAccount MailSender
+lua/media/audio_mixing.lua: StepMixer
+lua/media/composition_player.lua: CompositionPlayer
+lua/media/formula_text.lua: FormulaSyntax
+lua/media/images.lua: MediaImageSource
+lua/media/live_media.lua: LiveMediaListener LiveMedia
+lua/media/media_analysis.lua: SoundAnalyzer ImageAnalyzer SceneAnalyzer
+lua/media/open_media.lua: OpenedImageComposition ImageOpener OpenedVideoComposition VideoOpener
+lua/media/recording.lua: Recorder
+lua/media/rendering.lua: StepRenderer
+lua/media/saving.lua: ImageSaver NewFileDestination VideoSaver VideoCutter
+lua/media/sounds.lua: SoundSource
+lua/media/videos.lua: SubtitleSource
+lua/model_3d/card_drawer.lua: Card Options
+lua/model_3d/checking.lua: Tools
+lua/model_3d/drawing.lua: Source Shown Drawer
+lua/model_3d/gltf.lua: Source
+lua/model_3d/model_reader.lua: ModelReaderOptions Request
+lua/model_3d/open_model.lua: File Options
+lua/model_3d/scene_serialization.lua: Putting Taking
+lua/model_3d/sent.lua: Options
+lua/money/accounts.lua: Account Accounts
+lua/nearby_devices/nearby_device.lua: Compare TypeThere TypeHere NearbyDevice Radio NearbyDevices
+lua/net/abnf.lua: RuleCodec
+lua/net/downloader.lua: DownloaderOptions
+lua/net/http.lua: ResponseHandlers ContentDecoder HttpClientDependencies
+lua/net/http_client.lua: HttpClient
+lua/net/json_rpc_connection.lua: JsonRpcConnectionOptions
+lua/net/json_schema.lua: JsonSchemaDocuments
+lua/net/network.lua: NetworkClientDependencies Network
+lua/net/network_http_client.lua: NetworkHttpClientDependencies
+lua/net/reconnecting_message_stream.lua: MessageStreamHandlers
+lua/net/routes.lua: RequestBody HttpServiceOptions HttpServiceDependencies
+lua/net/service.lua: ProgressHandlers CallHandlers Connection
+lua/net/ssh_packets.lua: PacketFieldCodec
+lua/net/streams.lua: Stream Connector LinkHandlers
+lua/net/url_fetcher.lua: UrlFetcherDependencies UrlFetcherOptions UrlRequestHandlers
+lua/networks/network.lua: NeedsPassword Network Radio Networks
+lua/notes/id_linked_notes.lua: Scheme Options
+lua/notes/note_folder.lua: Options
+lua/notes/notebook.lua: AttachedFile Note ToNote Changed Notebook
+lua/notes/notebook_backend.lua: Listed Keeping Notation
+lua/notes/notebook_implementation.lua: Unfinished
+lua/object_store/content_files.lua: ContentFilesOptions
+lua/object_store/open_store.lua: OpenStoreOptions
+lua/object_store/query_results.lua: ObjectQuery
+lua/object_store/store.lua: StoreOptions StoreWorker
+lua/object_store/store_database.lua: StoreDatabaseOptions
+lua/object_store/store_worker_tasks.lua: StoreWorkerTaskOptions
+lua/pages/box_tree.lua: Options
+lua/pages/document_element.lua: Options
+lua/pages/document_view.lua: SyntaxHighlighting Options
+lua/pages/engine_control.lua: EngineRequest EngineCommands
+lua/pages/formulas/formula_layout.lua: Options
+lua/pages/from_document.lua: Options
+lua/pages/inline_formatting.lua: AtomicInline Options
+lua/pages/json_pipe.lua: PipeCallbacks
+lua/pages/media.lua: MediaEnvironment
+lua/pages/page.lua: Link Form PageLoader
+lua/pages/page_layout.lua: Options
+lua/pages/page_painter.lua: Options
+lua/pages/styles.lua: Options
+lua/pages/tables.lua: CellLayout
+lua/pages/web_engine.lua: EngineSource EngineCallbacks EngineView WebEngine
+lua/pdf/libraries.lua: PdfiumDownloadDependencies
+lua/pdf/open_pdf.lua: Options
+lua/pdf/pdf.lua: Options
+lua/pdf/view.lua: Options
+lua/pdog/address_resolution.lua: Options
+lua/pdog/app_external_question_source.lua: AppExternalQuestionSourceDependencies
+lua/pdog/appearance.lua: Options
+lua/pdog/appearance_changes.lua: Options
+lua/pdog/application_source.lua: Options
+lua/pdog/audio_level_animation.lua: Options
+lua/pdog/board_views.lua: BoardViews
+lua/pdog/bookmark_import.lua: Browser Options
+lua/pdog/changing_extensions.lua: ChangingParts
+lua/pdog/character_names.lua: Options
+lua/pdog/checking_backgrounds.lua: Options
+lua/pdog/clipboard_actions.lua: Options
+lua/pdog/clipboard_history.lua: Switch Others Options
+lua/pdog/command_palette.lua: SearchableList Keys Conditions Options
+lua/pdog/condition_input.lua: Options
+lua/pdog/confirmation_dialog.lua: Options Other Asked
+lua/pdog/desktop_palette.lua: Options
+lua/pdog/desktop_presentation.lua: Tool Options
+lua/pdog/device_helpers.lua: Options
+lua/pdog/disk_references.lua: Options
+lua/pdog/display_text.lua: Options
+lua/pdog/download_origin.lua: Options
+lua/pdog/draft_file.lua: Options
+lua/pdog/drawing_models.lua: Options
+lua/pdog/drawn_document.lua: Web Options
+lua/pdog/drop_actions.lua: Options
+lua/pdog/drop_preview.lua: Options
+lua/pdog/drop_surface.lua: Options
+lua/pdog/edited_texts.lua: Options Written_
+lua/pdog/embedded_viewer.lua: Options
+lua/pdog/encoded_file.lua: Options
+lua/pdog/exclusive_playback.lua: Holder Remote
+lua/pdog/external_question_source.lua: ExternalQuestionSource ExternalQuestionAccess
+lua/pdog/external_questions.lua: Asker Options
+lua/pdog/eyedropper.lua: Options
+lua/pdog/file_name_cache.lua: Titled Tools Options
+lua/pdog/file_search.lua: Options
+lua/pdog/file_texts.lua: Open Options
+lua/pdog/finding_in_files.lua: Options
+lua/pdog/folder_neighbors.lua: Options PlaceOptions
+lua/pdog/folder_size_measurement.lua: Options
+lua/pdog/folder_watcher.lua: Options
+lua/pdog/font_inspector.lua: Options
+lua/pdog/font_views.lua: FontViews
+lua/pdog/graph_view.lua: Options
+lua/pdog/hiding.lua: Options Hiding
+lua/pdog/history.lua: Source Options
+lua/pdog/history_rows.lua: Row Listing
+lua/pdog/image_editing.lua: Originals Options
+lua/pdog/indexed_folders.lua: Options
+lua/pdog/indexed_window.lua: Options
+lua/pdog/inline_playback.lua: Voice Voices Host
+lua/pdog/installing_fonts.lua: Options
+lua/pdog/joined_sessions.lua: JoiningTools
+lua/pdog/journal.lua: Disk
+lua/pdog/key_setting.lua: Options
+lua/pdog/large_selection.lua: Tools
+lua/pdog/list_neighbors.lua: Options
+lua/pdog/list_sorting.lua: Read Supply Opened More
+lua/pdog/list_view.lua: Options Feed RowControl RowProgress Has
+lua/pdog/listing_source.lua: Options
+lua/pdog/local_file_operations.lua: Options
+lua/pdog/local_folder_snapshot.lua: Disk Options
+lua/pdog/local_opener.lua: Options
+lua/pdog/model_files.lua: Options
+lua/pdog/model_views.lua: ModelViews
+lua/pdog/mpris_service.lua: Options
+lua/pdog/navigation.lua: Options
+lua/pdog/navigation_history.lua: Visits
+lua/pdog/neighbor_navigation.lua: Stepping
+lua/pdog/notes_source.lua: Options
+lua/pdog/notice_window.lua: Options
+lua/pdog/notification_window.lua: NotificationWindowDescription NotificationWindow
+lua/pdog/notification_window_display.lua: NotificationWindowDisplayDependencies
+lua/pdog/open_folder_search.lua: Options
+lua/pdog/open_requests.lua: Options Tools
+lua/pdog/open_text.lua: Since Coloring
+lua/pdog/open_windows.lua: Window
+lua/pdog/opening_boards.lua: Tools Options
+lua/pdog/opening_fonts.lua: Options
+lua/pdog/opening_images.lua: Options
+lua/pdog/opening_models.lua: Options
+lua/pdog/opening_pdf.lua: Options
+lua/pdog/palette_sources.lua: Asked SearchSourceDependencies Source
+lua/pdog/path_watcher.lua: Options
+lua/pdog/permanent_deletion.lua: From Options
+lua/pdog/presentation.lua: Tab DropBeside Control Tool Passing Around WindowOptions Window PaletteOptions PaletteWindow SidePreviewContext NestIn PaletteOpener Presentation
+lua/pdog/program.lua: Shipped Indexes Notebooks Anywhere General Options
+lua/pdog/property_columns.lua: MoreOptions
+lua/pdog/rate_limiter.lua: Tools
+lua/pdog/recently_closed.lua: ReopenClosedAction Options
+lua/pdog/remote_file_transfer.lua: Options
+lua/pdog/remote_files.lua: RemoteFiles
+lua/pdog/remote_image_edits.lua: PictureEdits
+lua/pdog/remote_images.lua: Wanted Options
+lua/pdog/remote_locations.lua: Options
+lua/pdog/remote_source.lua: Options
+lua/pdog/rendered_texts.lua: RenderedTexts
+lua/pdog/rendering_texts.lua: Web Options
+lua/pdog/repository_signs.lua: Signs Following
+lua/pdog/resource_client.lua: ResourceClient
+lua/pdog/resource_file.lua: Options
+lua/pdog/resource_opener.lua: Opener
+lua/pdog/resource_window.lua: Asking Places PlaceAction OpenWith Cutting Look Place TabAction Tabbing Trashing Travel Apart ViewRequest Program
+lua/pdog/saved_searches.lua: Options
+lua/pdog/search.lua: Search
+lua/pdog/search_rows.lua: Listing
+lua/pdog/serving_fonts.lua: Options
+lua/pdog/serving_spectrograms.lua: Options
+lua/pdog/serving_waveforms.lua: Options
+lua/pdog/set_properties.lua: Options SetProperties
+lua/pdog/settings.lua: Options
+lua/pdog/shared_folder.lua: Change
+lua/pdog/sharing.lua: Options
+lua/pdog/sharing_window.lua: Options
+lua/pdog/shelf.lua: Options
+lua/pdog/shelf_folder.lua: Options
+lua/pdog/sorted_filtered_list.lua: Contents Filing
+lua/pdog/sound_peaks.lua: Options
+lua/pdog/sound_rows.lua: Row Listing
+lua/pdog/sound_spectrograms.lua: Options
+lua/pdog/sound_stream_list.lua: Options
+lua/pdog/sound_voices.lua: Options
+lua/pdog/startup/action_results.lua: Options
+lua/pdog/startup/bookmarks.lua: Options
+lua/pdog/startup/checking_names.lua: Options
+lua/pdog/startup/clipboard.lua: Options
+lua/pdog/startup/extensions.lua: StartingExtensions
+lua/pdog/startup/global_shortcuts.lua: Options
+lua/pdog/startup/indexes.lua: Options
+lua/pdog/startup/lenses.lua: Options
+lua/pdog/startup/lists.lua: Options
+lua/pdog/startup/media_controls.lua: Options
+lua/pdog/startup/models.lua: Options
+lua/pdog/startup/notebooks.lua: Options
+lua/pdog/startup/notification_window.lua: PinnedNotificationWindowDependencies
+lua/pdog/startup/persistent_references.lua: Options
+lua/pdog/startup/question_dependencies.lua: Options
+lua/pdog/startup/remote.lua: Options
+lua/pdog/startup/repositories.lua: Options
+lua/pdog/startup/run_action.lua: Options
+lua/pdog/startup/schemas.lua: Options
+lua/pdog/startup/script_runner.lua: Options
+lua/pdog/startup/search_sources.lua: NoteOptions
+lua/pdog/startup/sharing.lua: Options
+lua/pdog/startup/sound_connections.lua: Options
+lua/pdog/startup/text_checkers.lua: Options
+lua/pdog/startup/thumbnails.lua: Options
+lua/pdog/startup/viewers.lua: Options
+lua/pdog/tabs.lua: Options
+lua/pdog/task_source.lua: Options
+lua/pdog/text_colors.lua: TextColors
+lua/pdog/text_helping.lua: TextHelping
+lua/pdog/thumbnails.lua: Kept Options
+lua/pdog/toggles.lua: ActionSwitch
+lua/pdog/trash_actions.lua: From Options
+lua/pdog/treemap.lua: Areas Options
+lua/pdog/undoable_actions.lua: Files NewItem Options UndoableActions
+lua/pdog/versions.lua: Files Options
+lua/pdog/viewer.lua: Change Drawing Thumbnail Given Shown Applying Applied ChangeFiles Nest Against ViewSetting Default ViewerContext Indexing Files Searching Tool Many Manys Things SidePreview Several History Takes Place View AskedFor Viewer
+lua/pdog/viewers/alternative_views.lua: AlternativeView
+lua/pdog/viewers/board.lua: Pictures Opener Options
+lua/pdog/viewers/character_card.lua: Options
+lua/pdog/viewers/chat.lua: Options
+lua/pdog/viewers/data.lua: Schemas
+lua/pdog/viewers/document.lua: Drawn Web Drawing Options
+lua/pdog/viewers/extension.lua: ExtensionsHere
+lua/pdog/viewers/file_header.lua: Reading Options
+lua/pdog/viewers/font.lua: FontPreview Opened Opener
+lua/pdog/viewers/image.lua: Solid Showing New OpenedImage Opener Draw Options
+lua/pdog/viewers/metadata.lua: Options
+lua/pdog/viewers/model.lua: ModelRenderer OpenedModel Opener Options
+lua/pdog/viewers/pdf.lua: Shown Opener
+lua/pdog/viewers/script.lua: Options
+lua/pdog/viewers/software.lua: Of
+lua/pdog/viewers/sound_connections.lua: Options Of
+lua/pdog/viewers/sound_pack.lua: SoundPackDependencies
+lua/pdog/viewers/spectrogram.lua: Playing Options
+lua/pdog/viewers/table.lua: Options
+lua/pdog/viewers/trash.lua: Of Elsewhere
+lua/pdog/viewers/video.lua: Options Volumes
+lua/pdog/web_access.lua: Options
+lua/pdog/web_loading.lua: Options
+lua/pdog/web_page.lua: Beginning Options
+lua/pdog/window_history.lua: Options
+lua/pdog/window_states.lua: Member Options
+lua/pdog_tests/handed.lua: Size
+lua/pdog_tests/page/plane.lua: Model
+lua/people/people.lua: Person AddressBook AddressBookAccount
+lua/persistent_processes/json_rpc_client.lua: RpcUses
+lua/persistent_processes/message_client.lua: TalkBasics TalkUses
+lua/persistent_processes/persistent_process.lua: KeptProgram KeptPrograms
+lua/players/player.lua: MediaPlayer MediaPlayers
+lua/power/power_control.lua: Hold Computer
+lua/power/power_supply.lua: PowerSupply
+lua/printers/printer.lua: Job Printer
+lua/processes/process_rows.lua: Options
+lua/processes/processes.lua: Machine Options
+lua/processes/program_rows.lua: Row Listing
+lua/processes/running_program.lua: Pausing RunningProgram RunningPrograms
+lua/programs/package_source.lua: Installed Available ProgramSource
+lua/query_answers/query_answer.lua: AnswerProvider
+lua/repositories/command_queue.lua: Options
+lua/repositories/folder_state.lua: Heard FolderStates
+lua/repositories/git_commit.lua: Options
+lua/repositories/git_folder_state.lua: GitRunConfiguration Options
+lua/repositories/git_objects.lua: Source
+lua/repositories/repository.lua: FileThen Version NamedVersion Conflict Conflicted Branch Branches NeedsLogin Source Sources Repository
+lua/repositories/repository_implementation.lua: Names Branches Merges Sources Program
+lua/resource_annotations/file_shelf.lua: Form
+lua/resource_annotations/mark.lua: Mark Shelf Kind
+lua/results.lua: Operation ListPage ContentWriter EventListener EventLoop EventLoopWithRandom OperationSequence OperationSequenceWithProgress
+lua/sandboxed_process/child.lua: InputFile ReadableFile SharedMemoryWriter ChildProcessPlatform
+lua/sandboxed_process/process.lua: ProcessHandle ProcessStarterDependencies
+lua/schedules/runit_services.lua: EventLoopWithUnixTime
+lua/schedules/service.lua: AtStart Service Services
+lua/schedules/service_rows.lua: Row Listing
+lua/schedules/service_sources.lua: Source
+lua/schedules/task.lua: Holding NotingEnds Task Tasks
+lua/screens/brightness_control.lua: ContrastControl BrightnessControl BrightnessControls
+lua/screens/screen_capture.lua: ScreenCapturer
+lua/screens/screens.lua: ScreenManager TemporaryArrangement
+lua/search/change_detection.lua: PreviousState
+lua/search/editable_properties.lua: EditableProperties
+lua/search/index_file.lua: IndexFileOptions
+lua/search/index_maintenance.lua: IndexMaintainer IndexMaintenanceServerOptions IndexMaintenanceClientOptions
+lua/search/index_process.lua: IndexMaintenanceServer IndexProcessOptions
+lua/search/index_source.lua: IndexSource ListSourceOptions
+lua/search/indexed_source.lua: EventLoopWithUnixTime RemoteIndexer IndexedSourceOptions
+lua/search/indexes.lua: IndexesOptions
+lua/search/item_list.lua: Listing
+lua/search/property.lua: UnreadText
+lua/search/property_index.lua: PropertyIndexOptions SearchScope CandidateCursor
+lua/search/searchable.lua: SearchableSource
+lua/search/stored_editable_properties.lua: EditablePropertyStore
+lua/secrets/secrets.lua: Secret OpenSecrets NeedsPassword Secrets
+lua/settings/setting.lua: Place Setting Settings
+lua/software/installed_software.lua: Options
+lua/software/nix.lua: Options
+lua/software/software_rows.lua: Listing
+lua/software/software_source.lua: Source Disk
+lua/software/unmanaged_apps.lua: Options
+lua/svg/svg_image_renderer.lua: SvgImageRendererOptions
+lua/svg/text_layout.lua: TextLayoutContext
+lua/svg/text_outlines.lua: FontProvider
+lua/tables/sequential_table.lua: Blocks
+lua/tables/sqlite.lua: Answer DatabaseClient
+lua/tables/sqlite_apart.lua: Files Options
+lua/tables/table.lua: Table TableEditor Tables
+lua/tables/table_edits.lua: Options
+lua/tables/xlsx.lua: Options
+lua/tasks/task.lua: Task TaskList TaskAccount
+lua/tasks/vtodo_task_list.lua: TaskListDependencies Options
+lua/terminals/kitty_graphics.lua: Options
+lua/terminals/local_terminals.lua: Options
+lua/terminals/parser.lua: Heard
+lua/terminals/screen.lua: Options
+lua/terminals/starting.lua: TerminalProcessListener TerminalProcess
+lua/terminals/terminal.lua: History Terminal Terminals
+lua/terminals/terminal_element.lua: Options
+lua/terminals/terminal_session.lua: Program Options
+lua/text/edit.lua: TextSource TextView Options
+lua/text/edit_set.lua: EditSet
+lua/text/editor.lua: SearchMatchProvider ProblemProvider TokenProvider DisplayedText
+lua/text/font_file.lua: FontFile
+lua/text/font_names.lua: NamedFace
+lua/text/fontconfig.lua: FileAccess Options
+lua/text/fonts.lua: SystemFace SystemFonts FileAccess
+lua/text/layout.lua: LayoutFonts
+lua/text/system_fonts.lua: FileAccess CacheStorage
+lua/timers/delay_timer.lua: DelayTimer
+lua/tray/tray.lua: IconToShow ShownIcon DesktopTray
+lua/ui/adjacent_controls.lua: AdjacentControl AdjacentControlsOptions
+lua/ui/attached_popup.lua: AttachedPopupOptions
+lua/ui/behaviors.lua: ButtonOptions LinkOptions DisclosureOptions CheckboxOptions DialogOptions ScrollBarOptions
+lua/ui/buttons.lua: ButtonRowOptions
+lua/ui/chooser.lua: Chooser ChooserOptions
+lua/ui/color_chooser.lua: ColorChooserOptions
+lua/ui/control.lua: Key ItemSelection TableCells SelectionFrame ControlProperties ItemSource
+lua/ui/edit_review.lua: EditReviewOptions
+lua/ui/element_tree.lua: ElementTreeOptions
+lua/ui/elements.lua: UserPreferences LayoutChild LayoutChildren LayoutManager ScrollingLayout OverlayPlacement DrawingElement GroupBackdrop ViewElement NestedUiContext
+lua/ui/field_help.lua: FieldHelpOptions
+lua/ui/grid.lua: GridOptions
+lua/ui/grid_view.lua: GridViewOptions
+lua/ui/help_popup.lua: HelpPopupOptions
+lua/ui/input.lua: ClipboardAccess
+lua/ui/input_bindings.lua: Command
+lua/ui/item_queries.lua: ItemQueryFunctions
+lua/ui/layouts/layout_interface.lua: LayoutChildren Layout
+lua/ui/list.lua: ListBoxOptions
+lua/ui/marking_menu.lua: MarkingMenuOptions
+lua/ui/markup.lua: MarkupOptions
+lua/ui/menu.lua: MenuItem MenuOptions
+lua/ui/menu_popup.lua: MenuPopupOptions
+lua/ui/page.lua: HtmlPageOptions
+lua/ui/page_description.lua: MenuItem ButtonElement FieldElement CheckboxElement SingleChoiceElement SliderElement DisclosureElement GroupElement TableElement PlaneElement DialogElement Page
+lua/ui/palette.lua: PaletteItem PaletteOptions
+lua/ui/radios.lua: RadioGroupOptions
+lua/ui/search.lua: EditableContent SearchableContent
+lua/ui/select.lua: SelectOptions
+lua/ui/tab_strip.lua: TabStripOptions
+lua/ui/test_window.lua: TestWindowOptions
+lua/ui/text_commands.lua: Command
+lua/ui/text_field.lua: TextFieldOptions
+lua/ui/text_field_renderer.lua: TextFieldControlOptions
+lua/ui/toolbar.lua: ToolbarSlider SoundLevelsDisplay Toolbar ToolbarOptions
+lua/ui/window.lua: WindowSystem DataTransferCallbacks WindowOverlay WindowExtension UiWindowOptions
+lua/ui/window_renderer.lua: LargeImage DocumentView WindowRendererOptions
+lua/ui/window_styles.lua: WindowStylerOptions HorizontalScrolling PictureBoxOptions
+lua/ui/zoomable_plane.lua: PlaneContent PlaneTool PlaneOverlay ResizableWindow
+lua/video/subtitle_renderer.lua: SubtitleRenderOptions
+lua/video/video_player.lua: VideoPlayerOptions PlayerOptions
+lua/video/video_reader.lua: VideoReaderOptions
+lua/wayland/background_blur.lua: BackgroundBlurOptions
+lua/wayland/buffer_pool.lua: BufferPoolOptions
+lua/wayland/cursor.lua: PointerCursorOptions
+lua/wayland/desktop_script_positions.lua: DesktopScriptOptions
+lua/wayland/frame_renderer.lua: FrameRenderer
+lua/wayland/hyprland_ipc.lua: HyprlandOptions
+lua/wayland/layer.lua: LayerSurfaceOptions
+lua/wayland/reconnecting_window.lua: ReconnectingWindowSystem
+lua/wayland/screen_pictures.lua: ScreencopyOptions
+lua/wayland/surface.lua: SurfaceContext
+lua/wayland/sway.lua: SwayOptions
+lua/wayland/text_input.lua: TextInputOptions
+lua/wayland/touch.lua: TouchHandlerOptions
+lua/wayland/window.lua: WaylandWindowSystem
+lua/wayland/window_positions.lua: DesktopAdapter
+lua/web/call_registry.lua: CompletionListener CallRegistryOptions
+lua/web/codec.lua: RemoteMethod Endpoint JsonCodec
+lua/web/device_connection_view.lua: DeviceConnectionViewOptions
+lua/web/device_registry.lua: DeviceRegistryOptions
+lua/web/event_stream.lua: WebSocketConnection ConnectionListener EventStreamOptions
+lua/web/resource_server.lua: ResourceServerOptions
+lua/web/server.lua: Connection Listener WebServerOptions SiteOptions
+lua/web/shared_object_server.lua: ReadMethod QueryMethod ChangeMethod PageStateStore SharedObjectServerOptions
+lua/window/data_exchange.lua: DataSource DataOffer
+lua/window/desktop_window_positions.lua: DesktopWindowService
+lua/window/popup.lua: Popup
+lua/window/window.lua: WindowSession WindowOptions Window
+lua/windows/native_window.lua: NativeWindowSystem
+lua/windows/network.lua: Options
+lua/windows/popup.lua: PopupListener
+lua/windows/sandboxed_process.lua: SandboxedProcessDependencies
+lua/windows/sound_lines.lua: PlaybackDeviceDependencies
+lua/windows/trash.lua: TrashDependencies
+lua/windows/worker_process.lua: WorkerProcessDependencies
+lua/worker_process.lua: DiskFolders WorkerContext
+lua/writing/assisted_text.lua: AssistedTextOptions
+lua/writing/external_checker.lua: ExternalChecker ExternalCheckerOptions
+lua/writing/grammar_unpacker.lua: GrammarUnpackerOptions
+lua/writing/language_assistant.lua: TextProblem OpenText LanguageAssistant
+lua/writing/language_client.lua: LanguageClientOptions
+lua/writing/language_servers/server_entry.lua: ServerStartContext ServerEntry
+lua/writing/shebang.lua: ShebangAssistantOptions
+lua/writing/syntax_highlighter.lua: HighlightingSession SyntaxHighlighter
+lua/writing/tree_sitter_highlighter.lua: TreeSitterHighlighterOptions
+lua/x11/clipboard.lua: Stream Options

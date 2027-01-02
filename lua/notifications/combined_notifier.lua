@@ -21,6 +21,7 @@ local M = {}
 --:   create_combined_shown_notification = Function({ CombinedShownNotificationDependencies }, { notifiers.ShownNotification }),
 --:   create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
+--: is_data_type(CombinedNotifierDependencies)
 --: extends(CombinedNotifierDependencies, condition_variables.ConditionVariableDependency)
 
 function M.create_combined_shown_notification(dependencies)

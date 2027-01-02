@@ -21,26 +21,52 @@ local memories = require("bind.memory")
 --:   receive = Method({ Number, Number }, { Optional(ReceivedData), Optional(String) }),
 --:   close = Method({}, {}),
 --: }
--- watch_descriptor(fd, handler, mode): Calls the handler whenever fd is ready, was hung up or failed, while receive or wait_for_events
---   waits. Replaces the previous handler. nil stops watching, which is necessary before closing fd. mode: "read" (the default), "write" or
---   "both". While a handler runs, receive doesn't call others.
--- schedule(handler, time_ms): Calls the handler once when now_ms of linux.processes reaches time_ms, while receive or wait_for_events
---   waits. Replaces an earlier time of the same handler. nil cancels the call.
--- wait_for_events(timeout_ms): Waits until at least one handler was called, at most timeout_ms, or without a limit if it's -1. Returns
---   whether any was called. Raises an error in a handler, because others can't run until that returns.
+
 -- connect_to_…: Return a connected socket, or nil and an error message. Without "without_waiting", connecting waits while the server's
---   queue of connections is full, and the socket blocks. An abstract name has no file (unix.7, "abstract").
---: SocketEventLoop = {
---:   watch_descriptor = Function({ Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
---:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
---:   wait_for_events = Function({ Number }, { Boolean }),
---:   socket_from_descriptor = Function({ Descriptor }, { Socket }),
---:   connect_to_path = Function({ String }, { Optional(Socket), Optional(String) }),
---:   connect_to_path_without_waiting = Function({ String }, { Optional(Socket), Optional(String) }),
---:   connect_to_abstract_name = Function({ String }, { Optional(Socket), Optional(String) }),
---:   connect_to_abstract_name_without_waiting = Function({ String }, { Optional(Socket), Optional(String) }),
---: }
+-- queue of connections is full, and the socket blocks. An abstract name has no file (unix.7, "abstract").
+local SocketEventLoop = {} --: is_interface(SocketEventLoop)
+-- Calls the handler whenever fd is ready, was hung up or failed, while receive or wait_for_events waits. Replaces the previous handler.
+-- nil stops watching, which is necessary before closing fd. mode: "read" (the default), "write" or "both". While a handler runs, receive
+-- doesn't call others.
+function SocketEventLoop.watch_descriptor(fd, handler, mode)
+	--: is(fd, Descriptor); is(handler, Optional(Function({}, {}))); is(mode, Optional(String))
+	--: returns()
+end
+-- Calls the handler once when now_ms of linux.processes reaches time_ms, while receive or wait_for_events waits. Replaces an earlier time
+-- of the same handler. nil cancels the call.
+function SocketEventLoop.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
+-- Waits until at least one handler was called, at most timeout_ms, or without a limit if it's -1. Returns whether any was called. Raises an
+-- error in a handler, because others can't run until that returns.
+function SocketEventLoop.wait_for_events(timeout_ms)
+	--: is(timeout_ms, Number)
+	--: returns(Boolean)
+end
+function SocketEventLoop.socket_from_descriptor(fd)
+	--: is(fd, Descriptor)
+	--: returns(Socket)
+end
+function SocketEventLoop.connect_to_path(socket_path)
+	--: is(socket_path, String)
+	--: returns(Optional(Socket), Optional(String))
+end
+function SocketEventLoop.connect_to_path_without_waiting(socket_path)
+	--: is(socket_path, String)
+	--: returns(Optional(Socket), Optional(String))
+end
+function SocketEventLoop.connect_to_abstract_name(abstract_name)
+	--: is(abstract_name, String)
+	--: returns(Optional(Socket), Optional(String))
+end
+function SocketEventLoop.connect_to_abstract_name_without_waiting(abstract_name)
+	--: is(abstract_name, String)
+	--: returns(Optional(Socket), Optional(String))
+end
+
 -- create_socket_event_loop(c, memory, log): log is called with the error message of a handler that fails. That handler isn't called again.
 --: SocketEventLoopConstructorDependency = { create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { SocketEventLoop }) }
+--: is_data_type(SocketEventLoopConstructorDependency)
 
-return {}
+return { SocketEventLoop = SocketEventLoop }

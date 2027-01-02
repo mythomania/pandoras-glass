@@ -1119,6 +1119,7 @@ return function(state, types, annotations, library)
 			if not instances.closed then
 				instances.literals[#instances.literals + 1] = made
 			end
+			state.created_types[instances] = true
 			for key, entry in in_order(instances.fields) do
 				if not made.fields[key] then
 					at_site(site("value", literal), types.is_absent, made, entry, instances)
@@ -1777,7 +1778,8 @@ return function(state, types, annotations, library)
 				end
 				if type.kind == "table" and type.open and not type.label and not type.closed then
 					type.label, type.later = id.name, found.later[id] or type.later
-					own_types[id.name] = type
+					-- The type with the name of an interface is the one of its implementations.
+					if not found.interfaces.tables[id] then own_types[id.name] = type end
 					keep("tables", id, type)
 				end
 			end
@@ -1914,8 +1916,22 @@ return function(state, types, annotations, library)
 			define_local(id, node.func, wanted, generic)
 		end
 
+		-- Whether a statement assigns to a member of an interface. What that gets can be a key, but not be called: it has no body.
+		local function declares_interface_member(node, target)
+			local interface_local = target.type == "Index" and target.object.type == "Name" and declarations[target.object]
+			if not interface_local or not found.interfaces.tables[interface_local] then return false end
+			local object, key = made_here(target), constant_key(target)
+			if not found.interfaces.member_statements[node] or not object then
+				report(node, messages.interface_member(text(target)))
+			elseif not object.fields[key] then
+				define(object, key, types.provided.InterfaceMember, target)
+			end
+			return true
+		end
+
 		function statement_of.FunctionDecl(node)
 			local target = node.target
+			if declares_interface_member(node, target) then return end
 			local object, key = made_here(target), target.type == "Index" and constant_key(target)
 			local entry = object and object.fields[key]
 			local is_late = (locals[declarations[target]] or {}).is_late
@@ -1958,6 +1974,9 @@ return function(state, types, annotations, library)
 
 		local function assign_all(node)
 			local targets, values = node.targets, node.values
+			for _, target in ipairs(targets) do
+				if declares_interface_member(node, target) then return end
+			end
 			if #targets == 1 and #values == 1 then
 				local target, value = targets[1], values[1]
 				local object = made_here(target)
@@ -2255,6 +2274,7 @@ return function(state, types, annotations, library)
 			elseif not declared[name_node] then
 				declared[name_node] = declare_type(name_node.name, value, function(begun)
 					declared[name_node], begun.file = begun, file.path
+					begun.is_interface = found.interfaces.tables[name_node] and true or nil
 				end)
 			end
 			letters, purpose = outer, outer_purpose
@@ -2668,6 +2688,17 @@ return function(state, types, annotations, library)
 					end
 					state_type(of, type, call_node)
 					if name == "is_whole" then state_whole(of, type) end
+				elseif found.interfaces.annotation_calls[call_node or NONE] then
+					-- Read by declared_interfaces.lua.
+				elseif name == "is_interface" or name == "is_interface_field" then
+					report(statement, messages[name == "is_interface" and "interface_target" or "interface_field_target"]())
+				elseif name == "is_data_type" then
+					local data_type = #call_node.args == 1 and call_node.args[1].type == "Name" and declarations[call_node.args[1]]
+					if not found.declared_types[data_type] or found.interfaces.tables[data_type] then
+						report(statement, messages.data_type_target())
+					else
+						type_named(data_type).is_data = true
+					end
 				elseif name == "extends" and #call_node.args == 2 then
 					state_extends(call_node)
 				elseif name == "returns" then
@@ -2775,8 +2806,11 @@ return function(state, types, annotations, library)
 			return list
 		end
 
+		for _, mistake in ipairs(found.interfaces.mistakes) do report(mistake.node, mistake.message, mistake.help) end
 		chunk_function = { params = {}, vararg = true, body = chunk.body, from = chunk.from, to = chunk.to, type = "Function" }
 		local func = walk_function(chunk_function)
+		-- Also what is wrong in those that nothing names.
+		for interface_local in in_order(found.interfaces.tables) do type_named(interface_local) end
 		find_untyped(1)
 		for _, problem in ipairs(untyped) do
 			state.report(check_parameters.message(problem, types_around(problem.param)))

@@ -9,19 +9,33 @@ local M = {}
 M.other_receiver_exists = { discriminator = "other receiver exists" } --: is(M.other_receiver_exists, OtherNotificationReceiverExists)
 --: NotificationSourceError = OneOf(failures.AccessRevoked, failures.ServiceUnavailable, failures.OutcomeUnknown, failures.PermissionDenied, failures.RequestRejected, OtherNotificationReceiverExists)
 
--- await_sender_withdrawal(): Returns once it's gone: the sender has withdrawn or replaced it, or send_notification_response() was called.
--- send_notification_response(response): Tells the sender what became of it.
---: ReceivedNotification = {
---:   received_notification = notifiers.Notification,
---:   await_sender_withdrawal = Function({}, { True, Nil }, { Nil, NotificationSourceError }),
---:   send_notification_response = Function({ notifiers.NotificationResponse }, { True, Nil }, { Nil, NotificationSourceError }),
---: }
--- await_received_notification(): Waits for the next one. Begins to receive if it doesn't yet, and also after an error.
--- close_notification_source(): Ends receiving, for good. Notifications that were received are gone then. A call that waits for the next one
--- returns ServiceUnavailable, as later calls do.
---: NotificationSource = {
---:   await_received_notification = Function({}, { ReceivedNotification, Nil }, { Nil, NotificationSourceError }),
---:   close_notification_source = Function({}, { True, Nil }, { Nil, NotificationSourceError }),
---: }
+local ReceivedNotification = {} --: is_interface(ReceivedNotification)
+ReceivedNotification.received_notification = {} --: is_interface_field(ReceivedNotification.received_notification, notifiers.Notification)
+-- Returns once it's gone: the sender has withdrawn or replaced it, or send_notification_response() was called.
+function ReceivedNotification.await_sender_withdrawal()
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationSourceError)
+end
+-- Tells the sender what became of it.
+function ReceivedNotification.send_notification_response(notification_response)
+	--: is(notification_response, notifiers.NotificationResponse)
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationSourceError)
+end
+
+local NotificationSource = {} --: is_interface(NotificationSource)
+-- Waits for the next one. Begins to receive if it doesn't yet, and also after an error.
+function NotificationSource.await_received_notification()
+	--: returns(ReceivedNotification, Nil)
+	--: returns(Nil, NotificationSourceError)
+end
+-- Ends receiving, for good. Notifications that were received are gone then. A call that waits for the next one returns ServiceUnavailable, as
+-- later calls do.
+function NotificationSource.close_notification_source()
+	--: returns(True, Nil)
+	--: returns(Nil, NotificationSourceError)
+end
+
+M.ReceivedNotification, M.NotificationSource = ReceivedNotification, NotificationSource
 
 return M

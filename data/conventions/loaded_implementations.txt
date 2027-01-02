@@ -1,0 +1,1 @@
+# The files outside the composition root that loaded an implementation with `require` when the convention "only the composition root loads implementations" of lua/pdog/conventions.lua began, each with the files that it loads. Only remove from this list: take the object as an argument (docs/types.md, "Interfaces").

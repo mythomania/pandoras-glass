@@ -12,8 +12,10 @@ local socket_event_loops = require("linux.socket_event_loop")
 --:   dbus_server_address = String, dbus_socket_event_loop = socket_event_loops.SocketEventLoop, get_dbus_clock_ms = Function({}, { Number }), dbus_user_id = Number,
 --:   close_dbus_descriptor = Function({ libc.Descriptor }, {}), dbus_message_memory = memories.Memory, log_dbus_error = Function({ String }, {}),
 --: }
+--: is_data_type(DbusConnectionDependencies)
 -- What a constructor needs to be given to connect to buses. create_dbus_bus(dependencies) returns at once: whether the bus can be reached is
 -- only known later, from its state.
 --: DbusBusConstructorDependency = { create_dbus_bus = Function({ DbusConnectionDependencies }, { services.Bus }) }
+--: is_data_type(DbusBusConstructorDependency)
 
 return {}

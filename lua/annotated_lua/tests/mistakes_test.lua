@@ -9,12 +9,12 @@
 local outside = ...
 local mistakes = require("annotated_lua.tests.mistakes")
 
-local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "filled", "generics", "interface", "kept", "library", "lua_library", "names", "parameters", "paths",
+local FILES = { "annotations", "assigned", "check", "checker", "closing", "declared_interfaces", "definitions", "filled", "generics", "interface", "kept", "library", "lua_library", "names", "object_creations", "parameters", "paths",
 	"patterns", "reasons", "scan", "types", "uses", "walk", "workers" }
 
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "filled" }, { "undeclared_functions" }, { "readonly" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "known" }, { "attack" }, { "filled" }, { "undeclared_functions" }, { "interfaces" }, { "readonly" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
 	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "filled_random", 400 }, { "random", 2 }, { "growth" }, { "hostile" },
 	{ "readonly_kept", 6 }, { "readonly_random", 80 },
 }

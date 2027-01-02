@@ -7,6 +7,7 @@ return {
 		is = true, is_whole = true, returns = true, extends = true, is_function = true,
 		Function = true, Optional = true, String = true, Nil = true, List = true, Number = true, Boolean = true,
 		Map = true, Set = true, OneOf = true, Method = true, Rest = true, Mutable = true, True = true, False = true, LuaErrorMessage = true,
+		is_interface = true, is_interface_field = true, is_data_type = true, InterfaceMember = true,
 	},
 
 	-- Which files find their modules in which directories.
@@ -112,6 +113,15 @@ return {
 		{
 			id = "a function that other files get has declared types", each = "function", except = "data/conventions/undeclared_functions.txt",
 			refuse = function() return true end,
+		},
+		{
+			id = "a type with functions is declared as an interface or as data", each = "undeclared_interface", except = "data/conventions/undeclared_interfaces.txt",
+			refuse = function() return true end,
+		},
+		{
+			id = "only the composition root loads implementations", each = "loaded_implementation", except = "data/conventions/loaded_implementations.txt",
+			-- A test puts its own objects together.
+			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/pdog_tests/") end,
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.

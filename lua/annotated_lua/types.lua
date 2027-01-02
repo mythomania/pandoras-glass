@@ -52,7 +52,7 @@
 -- String. index = { key = entry, value = entry }:
 -- what can be read and written with any key. What is read by `index` may always be missing, so its `get` leaves out nil.
 --   declared: a type with a `name` from an annotation. parents: the types it extends, parents_from: the
---     files that say so
+--     files that say so. is_interface: it is declared as code, see declared_interfaces.lua. is_data: `is_data_type` says that it isn't one
 --   open: made by a table literal, or the instances of a class. It has an identity and gets fields as they are used.
 --     level: of the place where it is made. frame, branch: the function and the branch that make it, for walk.lua;
 --     frame.is_left: that is done
@@ -74,6 +74,7 @@
 --   compared: { [lhs] = { [rhs] = true, or the site of an error } }, see compare_once. passed: { [lhs] = { [rhs] = true } }, see is_passed
 --   lent: { [function] = type }: what `made_for` of functions of other files is in this one
 --   extended: { type, parent }[] and { param, goes }[]: what it has added to types of other files
+--   created_types: { [type] = true }: the declared types and classes that it creates objects of
 --   known_files: { [path] = true }: this file, and those that it requires, also through others, that add something to types of
 --     other files
 local deep = require("annotated_lua.deep")
@@ -1803,6 +1804,7 @@ return function(state)
 		end
 		-- What is written for a readonly place takes readonly parts. It has to say what it is before anybody else gets it, so nobody can have it as more than that.
 		local base, label = unview(declared)
+		state.created_types[base] = true
 		local before, was_inner = state.site, state.is_inner
 		state.site, state.is_inner = site, false
 		local has_extra = false

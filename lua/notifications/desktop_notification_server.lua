@@ -6,18 +6,36 @@ local notifiers = require("notifications.notifier")
 
 -- Each has its own record, by which the other functions know it.
 --: ReceivedDesktopNotification = { desktop_sender_notification = notifiers.Notification }
--- start_receiving_desktop_notifications(): Returns once this program is the service. It stays that until the connection is lost.
--- await_received_desktop_notification(): Returns ServiceUnavailable once this program isn't the service any more.
--- await_desktop_notification_end(received), respond_to_desktop_notification(received, response): as in notifications.notification_source
--- stop_receiving_desktop_notifications(): Tells the senders that their notifications are closed, and lets another program be the service.
---: DesktopNotificationServer = {
---:   start_receiving_desktop_notifications = Function({}, { True, Nil }, { Nil, notification_sources.NotificationSourceError }),
---:   await_received_desktop_notification = Function({}, { ReceivedDesktopNotification, Nil }, { Nil, notification_sources.NotificationSourceError }),
---:   await_desktop_notification_end = Function({ ReceivedDesktopNotification }, { True, Nil }, { Nil, failures.AccessRevoked }),
---:   respond_to_desktop_notification = Function({ ReceivedDesktopNotification, notifiers.NotificationResponse }, { True, Nil }, { Nil, failures.AccessRevoked }),
---:   stop_receiving_desktop_notifications = Function({}, { True, Nil }, { Nil, failures.AccessRevoked }),
---: }
+
+local DesktopNotificationServer = {} --: is_interface(DesktopNotificationServer)
+-- Returns once this program is the service. It stays that until the connection is lost.
+function DesktopNotificationServer.start_receiving_desktop_notifications()
+	--: returns(True, Nil)
+	--: returns(Nil, notification_sources.NotificationSourceError)
+end
+-- Returns ServiceUnavailable once this program isn't the service any more.
+function DesktopNotificationServer.await_received_desktop_notification()
+	--: returns(ReceivedDesktopNotification, Nil)
+	--: returns(Nil, notification_sources.NotificationSourceError)
+end
+-- This and respond_to_desktop_notification() do what the functions of notifications.notification_source's ReceivedNotification do.
+function DesktopNotificationServer.await_desktop_notification_end(received_desktop_notification)
+	--: is(received_desktop_notification, ReceivedDesktopNotification)
+	--: returns(True, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
+function DesktopNotificationServer.respond_to_desktop_notification(received_desktop_notification, notification_response)
+	--: is(received_desktop_notification, ReceivedDesktopNotification); is(notification_response, notifiers.NotificationResponse)
+	--: returns(True, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
+-- Tells the senders that their notifications are closed, and lets another program be the service.
+function DesktopNotificationServer.stop_receiving_desktop_notifications()
+	--: returns(True, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
+
 -- What a constructor needs to be given to receive what other programs send.
 --: DesktopNotificationServerDependency = { desktop_notification_server = DesktopNotificationServer }
 
-return {}
+return { DesktopNotificationServer = DesktopNotificationServer }

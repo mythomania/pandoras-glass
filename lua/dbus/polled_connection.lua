@@ -49,9 +49,15 @@ local value = require("dbus.variant_values")
 --:   set_readable_callback = Method({ Optional(Function({}, {})) }, {}),
 --:   close_polled_dbus_connection = Method({}, {}),
 --: }
+
+local PolledConnector = {} --: is_interface(PolledConnector)
 -- address_list: Bus addresses separated by ";", such as "unix:path=..." or "unix:abstract=...". The first one that works is used.
 -- Returns nil and an error message if none does.
---: PolledConnector = { open_connection = Function({ String, Number }, { Optional(PolledConnection), Optional(String) }) }
+function PolledConnector.open_connection(address_list, timeout_ms)
+	--: is(address_list, String); is(timeout_ms, Number)
+	--: returns(Optional(PolledConnection), Optional(String))
+end
 --: PolledDbusConnectorConstructorDependency = { create_polled_dbus_connector = Function({ PolledConnectionOptions }, { PolledConnector }) }
+--: is_data_type(PolledDbusConnectorConstructorDependency)
 
-return {}
+return { PolledConnector = PolledConnector }

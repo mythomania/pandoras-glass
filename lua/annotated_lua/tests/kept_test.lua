@@ -211,8 +211,8 @@ local function check_tree(tree, how)
 		end
 		given.arguments = arguments
 		function given.read(path)
-			-- All functions without declared types are errors here, so what is kept of them shows in what is printed.
-			return tree[path] or path == "data/conventions/undeclared_functions.txt" and "" or error("cannot read " .. path, 0)
+			-- All functions without declared types , all undeclared interfaces and all loaded implementations are errors here, so what is kept of them shows in what is printed.
+			return tree[path] or path:find("^data/conventions/") and "" or error("cannot read " .. path, 0)
 		end
 		function given.clock()
 			return 0

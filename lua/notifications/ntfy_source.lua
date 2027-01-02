@@ -21,6 +21,7 @@ local M = {}
 --:   create_received_ntfy_notification = Function({ ReceivedNtfyNotificationDependencies }, { notification_sources.ReceivedNotification }),
 --:   create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
+--: is_data_type(NtfySourceDependencies)
 --: extends(ReceivedNtfyNotificationDependencies, ntfy_topic_clients.NtfyTopicClientDependency)
 --: extends(NtfySourceDependencies, ntfy_topic_clients.NtfyTopicClientDependency); extends(NtfySourceDependencies, condition_variables.ConditionVariableDependency)
 

@@ -694,6 +694,32 @@ function messages.wrong_annotation(name)
 		or "an annotation can be " .. table.concat({ "Song = { name = String }", USES.is, USES.returns, USES.is_function }, ", ")
 		.. " or " .. USES.extends
 end
+function messages.interface_target()
+	return "'is_interface' needs a local of this file that isn't inside of anything and begins as an empty table, as in local Notifier = {} --: is_interface(Notifier)"
+end
+function messages.interface_field_target()
+	return "'is_interface_field' needs a member of an interface that is an empty table, as in Service.name = {} --: is_interface_field(Service.name, String)"
+end
+function messages.interface_member(name)
+	return "'" .. name .. "' can't be a member of an interface",
+		"declare it above, outside of any function and once: as a function with a signature and without code, as an empty table with is_interface_field, or as a member of another interface of this file"
+end
+function messages.interface_function_body(name)
+	return "'" .. name .. "' belongs to an interface, so it has a signature in one annotation and no code"
+end
+function messages.interface_method(name)
+	return "'" .. name .. "' belongs to an interface, whose functions are called without the object", "write a '.' instead of the ':'"
+end
+function messages.data_type_target()
+	return "'is_data_type' needs a type that this file declares in an annotation, as in is_data_type(MenuItem)"
+end
+function messages.undeclared_interface(type_name, creating_file)
+	return "'" .. type_name .. "' contains functions, and " .. creating_file .. " creates an object of it: declare it as an interface (docs/types.md, \"Interfaces\"), or if it is data, add --: is_data_type("
+		.. type_name .. ")"
+end
+function messages.loaded_implementation(loaded_file, interface_names)
+	return "'" .. loaded_file .. "' implements " .. table.concat(interface_names, ", ") .. ", so only the composition root can load it: take the object as an argument"
+end
 function messages.is_target()
 	return "'is' needs a local or a field, as in " .. USES.is
 end

@@ -68,7 +68,7 @@ for _, case in ipairs(CASES) do
 		local check = checker(config, outside.names, { "main.lua", "other.lua" }, function(path) return path == "main.lua" and source or OTHER end, keeps_all)
 		check("main.lua")
 		local found = {}
-		for _, one in ipairs(check.undeclared_functions()) do
+		for _, one in ipairs(check.convention_declarations()["function"]) do
 			if one.file == "main.lua" then
 				local lacks = {}
 				for parameter in one.message:gmatch("is%(([^,]+), %.%.%.%)") do lacks[#lacks + 1] = parameter end
@@ -86,7 +86,7 @@ end
 
 local check = checker(config, outside.names, { "main.lua" }, function() return "local M = {}\nfunction M.take(a, b)\n\t--: is(b, Number)\n\treturn b\nend\nreturn M" end)
 check("main.lua")
-local one = check.undeclared_functions()[1]
+local one = check.convention_declarations()["function"][1]
 local expected = "other files get 'M.take', but its parameter 'a' and results have no declared type: add --: is(a, ...); returns(...)"
 if one.message ~= expected or one.from ~= 23 or one.to ~= 28 then
 	failures = failures + 1

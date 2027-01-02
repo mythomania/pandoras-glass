@@ -304,6 +304,45 @@ however it is written, since operators would then do something else than their t
 computed keys. The class is also a type. A field that is missing or `nil` in the literal can be `nil` in every method. Instances only have named fields, so
 put a list in one of them. Write `extends` below the methods.
 
+### Interfaces
+
+An interface is a local table with its functions, each with a signature and no code. The checker takes the type of the same name from it:
+
+```lua
+-- clock.lua
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time(time_zone)
+	--: is(time_zone, String)
+	--: returns(Number, Nil)
+	--: returns(Nil, String)
+end
+Clock.clock_name = {} --: is_interface_field(Clock.clock_name, String)
+Clock.set_time = {} --: is_interface_field(Clock.set_time, Optional(Function({ Number }, {})))
+
+local AlarmClock = {} --: is_interface(AlarmClock); extends(AlarmClock, Clock)
+AlarmClock.get_time = Clock.get_time
+AlarmClock.clock_name = Clock.clock_name
+AlarmClock.set_time = Clock.set_time
+function AlarmClock.set_alarm(unix_seconds)
+	--: is(unix_seconds, Number)
+	--: returns()
+end
+
+local is_read_only = { [Clock.get_time] = true } --: is(is_read_only, Map(InterfaceMember, Boolean))
+return { Clock = Clock, AlarmClock = AlarmClock, is_read_only = is_read_only }
+```
+
+```lua
+local clocks = require("clock")
+local clock = { clock_name = "Stopped", get_time = function() return 0, nil end } --: is(clock, clocks.Clock)
+return clock
+```
+
+- `is_interface_field(Clock.clock_name, T)` declares a field that isn't a function, or a function that can be missing.
+- `AlarmClock.get_time = Clock.get_time` says that it is the same member. `extends` has the same meaning as for other types, and needs each member of the other interface.
+- A member has the type `InterfaceMember`. It can be a key, such as in a table with metadata, and can't be called.
+- Members are declared at the top level of the file, once. An interface has no type parameters.
+
 ### Files
 
 ```lua
@@ -514,8 +553,9 @@ SQLite database and its journal, and can be deleted at any time.
 - **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the parts of those files that it
   used. A hash of all that is the key under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
   simultaneous runs share the entries.
-- **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle. Functions without declared types aren't
-  such errors: they are kept with the result of their file, and compared with the list of exceptions in each run ("Our conventions").
+- **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle. What the conventions are about isn't
+  such an error: functions without declared types, the types of which the file creates objects and its `require`s are kept with its result, and
+  compared with the lists of exceptions in each run ("Our conventions").
 - **What is read:** a run always reads and hashes all sources, once. The types of a file are only read when a file that requires it is walked.
 - **What is removed** goes by frecency, how often and how recently a result was used, and recent is counted in new results, not in days. For each file, a use
   counts half as much after 16 newer results for that file, and a result whose uses count less than 1/2 together is deleted. So a result that was used n
@@ -695,11 +735,12 @@ places are new, which of them only a general rule of the style answers, and whic
 ## Our conventions
 
 `conventions` in `lua/pdog/conventions.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
-for no other code. Each convention is a record: what it is about (`type`, `member` or `function`), a condition that refuses a declaration,
+for no other code. Each convention is a record: what it is about (`type`, `member`, `function`, `undeclared_interface` or `loaded_implementation`), a condition that refuses a declaration,
 what to write instead, and the file with its exceptions. `lua/annotated_lua/conventions.lua` applies any such record. `check_names.lua` applies those about types and members to all files together, and
-`lua/annotated_lua/declared.lua` says what is known of a declaration. `check.lua` applies those about functions, as they need the inferred types.
+`lua/annotated_lua/declared.lua` says what is known of a declaration. `check.lua` applies the others, as they need the inferred types.
 
-Three are in force: a type name is declared once, a member name is declared once, and a function that other files get has declared types.
+Five are in force: a type name is declared once, a member name is declared once, a function that other files get has declared types, a type with functions is declared as an interface or as data, and
+only the composition root loads implementations.
 
 - A type is the same as another where the code names it: `--: local Rect = shapes.Rect`.
 - A member is the same as that of another type where `extends` says that its type is one of those, directly or over others. The type checker compares the two in files that it checks.
@@ -729,6 +770,25 @@ type, and one that is a `Method` in one type and a `Function` in the other. New 
 all functions of that name in the file. After declaring types, this removes what no longer applies:
 
     git ls-files -z '*.lua' ':!bin/lua' | bin/pdog start=annotated_lua.run check.lua --shorten data/conventions/undeclared_functions.txt --all > shorter.txt
+
+**A type with functions is declared as an interface or as data,** if another file creates an object of it. The types alone don't tell the two apart: a menu item with a callback is data.
+
+- An interface is declared as code ("Interfaces" above). `--: is_data_type(MenuItem)` says that a type is data, such as options, or what a constructor gets.
+- Functions count that are in the fields of the type, also in lists and in records without a name. Those in a type with a name of its own count for that type.
+- It holds for types of files that aren't made by a program of ours or listed in `named_by_others`.
+
+`data/conventions/undeclared_interfaces.txt` lists the types that broke this when it began.
+
+**Only the composition root loads implementations,** which is `lua/pdog/startup/`, and for a test the test itself (`lua/pdog_tests/`). An implementation is a file that creates an object of an interface that another file declares:
+
+    lua/a.lua:1:15: error: 'lua/system_clock.lua' implements Clock, so only the composition root can load it: take the object as an argument
+
+- A file creates an object where a new table or an instance of a class gets the type: from an annotation, a parameter, a result, or a type that `extends` the interface. Passing an object on isn't creating one.
+- `lua/annotated_lua/object_creations.lua` collects this while the types are checked. An implementation needs no mark.
+- `require` in an annotation only names types and doesn't count.
+- It doesn't find an implementation in the file that declares the interface, in a file without types, or of an interface that isn't declared as one yet.
+
+`data/conventions/loaded_implementations.txt` lists the files that broke this when it began, each with what it loads. `check.lua --shorten` shortens both lists, as above.
 
 ## Implementation and tests
 
@@ -772,7 +832,7 @@ fails if a file that it was to check has no result.
 
 `lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
 `bin/pdog start=annotated_lua.run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
-`lua/annotated_lua/all.lua` runs five of them each time: `conventions_test.lua`, `undeclared_functions_test.lua`, `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
+`lua/annotated_lua/all.lua` runs six of them each time: `conventions_test.lua`, `undeclared_functions_test.lua`, `interfaces_test.lua`, `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
 that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
 the types are checked. `bin/pdog start=annotated_lua.run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
 
