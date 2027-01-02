@@ -2267,6 +2267,7 @@ return function(state, types, annotations, library)
 			if not declared[name_node] and value.type == "FunctionDecl" then
 				declared[name_node] = declare_constructor(name_node.name, value, function(begun)
 					declared[name_node], begun.file = begun, file.path
+					begun.is_interface = found.interfaces.tables[name_node] and true or nil
 					for index, id in ipairs(value.func.params) do
 						type_params[id] = begun.params[index]
 					end

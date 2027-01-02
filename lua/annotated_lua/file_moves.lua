@@ -3,7 +3,7 @@
 -- file_moves(repository, inside, paths) -> { plan_moves(text), update_source(path, source) }. repository: of pdog/conventions.lua. inside: outside.names. paths: all files of the repository, not only Lua files
 --   plan_moves(text) -> new_path_by_path, error_messages. text: one move per line, `old_path new_path`; both end in "/" to move a folder with everything in it. "#" starts a comment.
 --     A line for a file takes precedence over one for its folder. A Lua file can't become another module that exists, under any of repository.module_roots
---   update_source(path, source, new_path_by_path) -> source, count, unclear. path: the old one. count: of references that were rewritten
+--   update_source(path, source, new_path_by_path) -> source, count, unclear, pieces. path: the old one. count: of references that were rewritten. pieces: of form/rewrite.lua
 --     Rewritten are: the argument of `require`; a path from the root, from `lua/` or from the folder of the file; a folder that was moved as a whole; and outside of
 --     Lua code, so in strings, comments and documents, a module name with a "."; in strings of Lua also "folder/file", a path in lua/ without its ending
 --     unclear: { from, text, reason }[]: what may name a file that was moved: a file name without its folder, and a module name in a comment whose first word is also a local of that file.
@@ -192,13 +192,19 @@ return function(repository, inside, paths)
 			end
 		end
 		table.sort(edits, function(a, b) return a.from < b.from end)
-		local parts, position = {}, 1
+		local parts, position, pieces, length = {}, 1, {}, 0
+		local function keep(to)
+			if to >= position then pieces[#pieces + 1] = { old_from = position, old_to = to, new_from = length + 1 } end
+			local text = source:sub(position, to)
+			parts[#parts + 1], length = text, length + #text
+		end
 		for _, edit in ipairs(edits) do
-			parts[#parts + 1], parts[#parts + 2] = source:sub(position, edit.from - 1), edit.text
+			keep(edit.from - 1)
+			parts[#parts + 1], length = edit.text, length + #edit.text
 			position = edit.to + 1
 		end
-		parts[#parts + 1] = source:sub(position)
-		return table.concat(parts), #edits, unclear
+		keep(#source)
+		return table.concat(parts), #edits, unclear, pieces
 	end
 
 	return { plan_moves = plan_moves, update_source = update_source }
