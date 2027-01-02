@@ -29,27 +29,29 @@ function M.create_row_control_area(dependencies)
 	--: is(dependencies, RowControlAreaDependencies)
 	--: returns(user_interface_control_areas.UserInterfaceControlArea)
 	local control_drag = nil --: is(control_drag, Optional(ControlDrag))
-	-- Of the last layout.
-	local shown_control_ids, left_px_by_control_id, width_px_by_control_id = {}, {}, {}
-	--: is(shown_control_ids, List(String)); is(left_px_by_control_id, Map(String, Number)); is(width_px_by_control_id, Map(String, Number))
+	-- All controls that there are, in order, including those that don't fit.
+	local existing_control_ids = {} --: is(existing_control_ids, List(String))
+	local row_width_limit_px = 0
+	-- When each was last laid out.
+	local left_px_by_control_id, width_px_by_control_id = {}, {} --: is(left_px_by_control_id, Map(String, Number)); is(width_px_by_control_id, Map(String, Number))
 	-- How many controls fit, for the row and the width that it was determined for.
 	local fitting_row_state, fitting_control_count = "", 0
 
 	local function find_following_control_id(control_id)
 		--: is(control_id, String)
 		--: returns(Optional(String))
-		for i, shown_control_id in ipairs(shown_control_ids) do if shown_control_id == control_id then return shown_control_ids[i + 1] end end
+		for i, existing_control_id in ipairs(existing_control_ids) do if existing_control_id == control_id then return existing_control_ids[i + 1] end end
 		return nil
 	end
-	-- Goes by the places that the other controls have without this one, so that it doesn't depend on where it was shown before.
+	-- Goes by the places that the other controls have without this one, so that it doesn't depend on where it was shown before. Never returns a place where the control wouldn't fit.
 	local function find_following_control_id_at(dragged_control_id, dragged_left_px)
 		--: is(dragged_control_id, String); is(dragged_left_px, Number)
 		--: returns(Optional(String))
-		local left_px = 0
-		for _, control_id in ipairs(shown_control_ids) do
+		local left_px, dragged_width_px = 0, width_px_by_control_id[dragged_control_id] or 0
+		for _, control_id in ipairs(existing_control_ids) do
 			if control_id == dragged_control_id then continue end
-			local width_px = width_px_by_control_id[control_id] or 0
-			if left_px + width_px / 2 > dragged_left_px then return control_id end
+			local width_px = width_px_by_control_id[control_id]
+			if not width_px or left_px + width_px / 2 > dragged_left_px or left_px + width_px + CONTROL_GAP_PX + dragged_width_px > row_width_limit_px then return control_id end
 			left_px = left_px + width_px + CONTROL_GAP_PX
 		end
 		return nil
@@ -94,14 +96,23 @@ function M.create_row_control_area(dependencies)
 			dependencies.redraw_row_control_area()
 		end
 	end
-	local function create_row_layout_manager(available_area_width_px, laid_out_control_ids, row_state)
-		--: is(available_area_width_px, Number); is(laid_out_control_ids, List(String)); is(row_state, String)
+	-- The controls of the element that was created last, and the state of its row.
+	local created_control_ids, created_row_state = {}, "" --: is(created_control_ids, List(String))
+	-- A control that is dragged out of the row keeps its element, as the end of the drag is only reported to that. It takes no space and is beyond the edge, where it can't be seen.
+	local function is_dragged_outside(control_id)
+		--: is(control_id, Optional(String))
+		--: returns(Boolean)
+		return control_drag ~= nil and control_drag.is_outside_row and control_drag.dragged_control_id == control_id
+	end
+	local function create_row_layout_manager(available_area_width_px)
+		--: is(available_area_width_px, Number)
 		--: returns(elements.LayoutManager)
 		local function measure_row_width(children)
 			--: is(children, elements.LayoutChildren)
 			--: returns(Number)
 			local row_width_px = 0
 			for i = 1, children.count do
+				if is_dragged_outside(created_control_ids[i]) then continue end
 				local _, control_width_px = children.get_child(i):measure_intrinsic_widths()
 				row_width_px = row_width_px + control_width_px + (i > 1 and CONTROL_GAP_PX or 0)
 			end
@@ -112,50 +123,64 @@ function M.create_row_control_area(dependencies)
 			return row_width_px, row_width_px
 		end, place_children = function(children)
 			local left_px, row_height_px, control_count = 0, 0, 0
-			shown_control_ids, left_px_by_control_id, width_px_by_control_id = laid_out_control_ids, {}, {}
 			for i = 1, children.count do
-				local child, control_id = children.get_child(i), laid_out_control_ids[i] or ""
+				local child, control_id = children.get_child(i), created_control_ids[i] or ""
 				local _, preferred_width_px = child:measure_intrinsic_widths()
 				local control_width_px, control_height_px = child:measure(preferred_width_px, nil)
+				if is_dragged_outside(control_id) then
+					local hidden_left_px = available_area_width_px + CONTROL_GAP_PX
+					child:set_position(hidden_left_px, 0)
+					left_px_by_control_id[control_id], control_count = hidden_left_px, i
+					continue
+				end
 				child:set_position(left_px, 0)
 				left_px_by_control_id[control_id], width_px_by_control_id[control_id] = left_px, control_width_px
 				if left_px + control_width_px <= available_area_width_px then control_count, row_height_px = i, math.max(row_height_px, control_height_px) end
 				left_px = left_px + control_width_px + CONTROL_GAP_PX
 			end
-			if control_count < children.count then
-				fitting_row_state, fitting_control_count = row_state, control_count
+			if control_count < children.count and (fitting_row_state ~= created_row_state or fitting_control_count ~= control_count) then
+				fitting_row_state, fitting_control_count = created_row_state, control_count
 				dependencies.redraw_row_control_area()
 			end
 			return measure_row_width(children), row_height_px
 		end }
 	end
+	-- The same one for as long as the width and the control that is dragged outside are the same, so that the row isn't laid out again while nothing has changed.
+	local row_layout_manager, row_layout_state = nil, nil --: is(row_layout_manager, Optional(elements.LayoutManager)); is(row_layout_state, Optional(String))
 	return { create_control_area_element = function(available_area_width_px)
 		local snapshot, read_error = dependencies.row_control_source.read_control_source_snapshot()
 		if not snapshot then return nil, read_error end
 		local ordered_control_ids, current_drag = snapshot.supplied_control_ids, control_drag
 		if current_drag then
-			local is_waiting, dragged_order = not current_drag.is_outside_row, {} --: is(dragged_order, List(String))
+			local is_waiting, dragged_order = true, {} --: is(dragged_order, List(String))
 			for _, control_id in ipairs(ordered_control_ids) do
-				if is_waiting and control_id == current_drag.following_control_id then dragged_order[#dragged_order + 1], is_waiting = current_drag.dragged_control_id, false end
+				if is_waiting and not current_drag.is_outside_row and control_id == current_drag.following_control_id then dragged_order[#dragged_order + 1], is_waiting = current_drag.dragged_control_id, false end
 				if control_id ~= current_drag.dragged_control_id then dragged_order[#dragged_order + 1] = control_id end
 			end
 			if is_waiting then dragged_order[#dragged_order + 1] = current_drag.dragged_control_id end
 			ordered_control_ids = dragged_order
 		end
-		local row_state = available_area_width_px .. " " .. table.concat(ordered_control_ids, " ")
-		local children, laid_out_control_ids = {}, {} --: is(children, List(elements.Element)); is(laid_out_control_ids, List(String))
+		local row_state = available_area_width_px .. (current_drag and current_drag.is_outside_row and " without " or " ") .. table.concat(ordered_control_ids, " ")
+		local children, new_control_ids = {}, {} --: is(children, List(elements.Element)); is(new_control_ids, List(String))
+		local new_existing_control_ids = {} --: is(new_existing_control_ids, List(String))
 		for _, control_id in ipairs(ordered_control_ids) do
-			if row_state == fitting_row_state and #children >= fitting_control_count then break end
 			local user_interface_control = dependencies.find_user_interface_control(control_id)
-			local control_element = user_interface_control and user_interface_control.create_user_interface_control_element()
+			if not user_interface_control then continue end
+			new_existing_control_ids[#new_existing_control_ids + 1] = control_id
+			local is_dragged = current_drag ~= nil and current_drag.dragged_control_id == control_id
+			if row_state == fitting_row_state and #children >= fitting_control_count and not is_dragged then continue end
+			local control_element = user_interface_control.create_user_interface_control_element()
 			if control_element then
 				local control = control_element.discriminator == "group" and control_element.control or nil
 				if control and dependencies.row_arrangement_editor then make_control_draggable(control_id, control) end
-				children[#children + 1], laid_out_control_ids[#laid_out_control_ids + 1] = control_element, control_id
+				children[#children + 1], new_control_ids[#new_control_ids + 1] = control_element, control_id
 			end
 		end
-		return { discriminator = "group", key = dependencies.row_accessibility_label, control = { role = "toolbar", name = dependencies.row_accessibility_label },
-			layout_manager = create_row_layout_manager(available_area_width_px, laid_out_control_ids, row_state), children = children }, nil
+		created_control_ids, created_row_state, existing_control_ids = new_control_ids, row_state, new_existing_control_ids
+		local layout_state = available_area_width_px .. " " .. (current_drag and current_drag.is_outside_row and current_drag.dragged_control_id or "")
+		local layout_manager = row_layout_state == layout_state and row_layout_manager or create_row_layout_manager(available_area_width_px)
+		row_layout_manager, row_layout_state, row_width_limit_px = layout_manager, layout_state, available_area_width_px
+		return { discriminator = "group", key = dependencies.row_accessibility_label, control = { role = "toolbar", name = dependencies.row_accessibility_label }, layout_manager = layout_manager, children = children }, nil
 	end }
 end
 
