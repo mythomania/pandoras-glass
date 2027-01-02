@@ -82,6 +82,8 @@ local indexed_folders = require("pdog.indexed_folders")
 local key_setting = require("pdog.key_setting")
 local looking = require("pdog.open_folder_search")
 local looks = require("pdog.appearance")
+--: local settings_editors = require("pdog.settings_editor")
+--: local settings_subjects = require("pdog.settings_subjects_of_windows")
 local markings = require("ui.marking_menu")
 local links = require("pdog.link_targets")
 local next_to = require("pdog.adjacent_window_position")
@@ -226,7 +228,8 @@ end
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
---:   create_window_control_rows = Optional(window_control_rows.CreateWindowControlRows),
+--:   settings_subjects_of_windows = settings_subjects.SettingsSubjectsOfWindows,
+--:   create_control_rows_of_file_type = Optional(window_control_rows.CreateWindowControlRows),
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
@@ -330,7 +333,7 @@ end
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   log = Function({ String }, {}),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, settings_subjects.SettingsSubjectsOfWindowsDependency)
 --: extends(Options, thing_windows.WindowReplacementsDependency); extends(Options, containing_folders.FindItemContainingFolderDependency); extends(Options, dragged_items.DraggedItemsDependency)
 --: extends(Options, draft_keeping.DraftsSetAsideDependency); extends(Options, screenshot_draft_storages.StoredScreenshotDraftAccess); extends(Options, execute_permission.CopyExecutePermissionDependency)
 --: extends(Options, remote_file_transfers.RandomNameDependency)
@@ -660,11 +663,11 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		typing.set_key_bindings(own_keys)
 		return {}
 	end)
-	local window_control_rows_by_view_id = {} --: is(window_control_rows_by_view_id, Map(String, window_control_rows.WindowControlRows))
-	local function find_window_control_rows(view_id)
-		--: is(view_id, String)
+	local window_control_rows_by_view_id = {} --: is(window_control_rows_by_view_id, Map(String, window_control_rows.WindowControlRowsOfFileType))
+	local function create_rows_of_window(view_id, read_settings_subject)
+		--: is(view_id, String); is(read_settings_subject, Function({}, { settings_editors.SettingsSubject }))
 		--: returns(Optional(window_control_rows.WindowControlRows))
-		local create_window_control_rows = o.create_window_control_rows
+		local create_window_control_rows = o.create_control_rows_of_file_type
 		local rows_of_view = window_control_rows_by_view_id[view_id] or create_window_control_rows and create_window_control_rows({
 			view_id_of_shown_type = view_id, saved_recently_used_action_ids = recently_used_action_ids_by_view_id[view_id] or {}, saved_contextual_action_use = saved_contextual_action_use_by_view_id[view_id],
 			save_recently_used_action_ids = function(action_ids)
@@ -677,7 +680,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 			end,
 		}) or nil
 		window_control_rows_by_view_id[view_id] = rows_of_view
-		return rows_of_view
+		return rows_of_view and rows_of_view.create_rows_of_window(read_settings_subject)
 	end
 	local function erase_action_suggestion_history()
 		--: returns()
@@ -777,7 +780,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 			if now then return now == to and to_at or disk_addresses.entry_address_from_path(reach, now), name_of(now) end
 			return nil, nil
 		end
-		local trouble = o.look.changes.update_moved_addresses(function(path) return after(path, from, to) end)
+		local trouble = o.look.appearance_editor.update_moved_addresses(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		-- Only once everything that is kept by the address has the new one, as the new view asks for it there.
 		local show_again = again_at
@@ -2008,8 +2011,8 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		end)
 		local licenses = o.licenses
 		if licenses then add("licenses", function() open_at(disk_addresses.entry_address_from_path(reach, licenses), name_of(licenses), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) end) end
-		if look.is_dark() then add("look_light", function() look.changes.by("light") end) else add("look_dark", function() look.changes.by("dark") end) end
-		if look.changes.said() then add("look_desktop", function() look.changes.by(nil) end) end
+		if look.is_dark() then add("look_light", function() look.appearance_editor.change_color_scheme({ subject_type_name = nil, address_key = nil, tab_settings_store = nil }, "light") end) else add("look_dark", function() look.appearance_editor.change_color_scheme({ subject_type_name = nil, address_key = nil, tab_settings_store = nil }, "dark") end) end
+		if look.appearance_editor.find_chosen_color_scheme() then add("look_desktop", function() look.appearance_editor.change_color_scheme({ subject_type_name = nil, address_key = nil, tab_settings_store = nil }, nil) end) end
 		if with then
 			local is_on = with.is_on()
 			add(is_on and "not_open_with" or "open_with", function()
@@ -2807,7 +2810,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		end, trash = trash_place and { at = trash_place.at, title = "Trash", is_in = trash_place.is_in, holds = trash_place.holds, put_back = trash_place.put_back, empty = trash_place.empty } or nil, clock = o.clock, format_property = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.show_message(why) end
-		end or nil, find_window_control_rows = find_window_control_rows, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
+		end or nil, create_window_control_rows = create_rows_of_window, settings_subjects_of_windows = o.settings_subjects_of_windows, on_tab_settings_changed = function() for _, rows_of_view in pairs(window_control_rows_by_view_id) do rows_of_view.report_tab_settings_change() end end, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk_addresses.entry_address_from_path(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.show_message(trouble) end end)
 		end or nil, open_look = function(own)

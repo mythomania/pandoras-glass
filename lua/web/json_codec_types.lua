@@ -6,6 +6,7 @@
 --: local folders = require("folders.folder")
 --: local property = require("search.property")
 --: local remote_files = require("pdog.remote_files")
+--: local settings_documents_for_device = require("pdog.settings_documents_for_device")
 
 --: FileByteRangeCodec = codec.JsonCodec(files.Range)
 --: FileByteRangeCodecNeed = { file_byte_range_codec = FileByteRangeCodec }
@@ -43,7 +44,7 @@
 --: is_data_type(RemoteFilesJsonCodecs)
 --: extends(RemoteFilesJsonCodecs, DataLossJsonCodecNeed)
 -- All that the program of a page is handed
---: PageProgramJsonCodecs = { folder_change_json_codecs = FolderChangeJsonCodecs, remote_files_json_codecs = RemoteFilesJsonCodecs, file_byte_range_codec = FileByteRangeCodec, expected_content_size_json_codec = ExpectedContentSizeJsonCodec }
+--: PageProgramJsonCodecs = { folder_change_json_codecs = FolderChangeJsonCodecs, remote_files_json_codecs = RemoteFilesJsonCodecs, file_byte_range_codec = FileByteRangeCodec, expected_content_size_json_codec = ExpectedContentSizeJsonCodec, device_settings_access_json_codec = codec.JsonCodec(settings_documents_for_device.DeviceSettingsAccess) }
 --: is_data_type(PageProgramJsonCodecs)
 --: extends(PageProgramJsonCodecs, FolderChangeJsonCodecsNeed)
 --: extends(PageProgramJsonCodecs, FileByteRangeCodecNeed)

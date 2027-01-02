@@ -523,8 +523,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - Text fields in the page are still JavaScript, about 2,000 lines.
 - **Text behind a dialog shows through it,** so the dialog's own text is hard to read where nothing blurs what is behind: seen with the confirmations of installing and updating extensions, on headless Sway.
 - **Searching for "extension updates" doesn't find the setting** `extensions.check_for_extension_updates_daily`. "Settings…" opens at the appearance section, and the setting has to be found in the file.
-- **A window over another one isn't more opaque in the web page,** so what is behind a board or a text shows through. In pdog's own windows `stacking.needs_readable_background` and `stacking.opacity_gain` do this;
-  the page doesn't know the state `over_window`. Part of the one settings cascade for both ([changeable_ui.md](changeable_ui.md)).
 
 ## Platforms
 

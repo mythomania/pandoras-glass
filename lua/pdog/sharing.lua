@@ -9,7 +9,7 @@
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: object_store.change_tracking, "sharing"
---   sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
+--   sharing.serialize_share_grant(path, can_change, can_change_settings) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
 --   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.device_registry. sharing.is_private(link): whether nobody on the way can read what is sent there
 local changes = require("object_store.change_tracking")
 local declared = require("data.declared")
@@ -42,10 +42,11 @@ local function read_settings(own)
 	return settings
 end
 
-function M.serialize_share_grant(path, can_change)
-	--: is(path, String); is(can_change, Boolean)
+-- can_change_settings: also those of this computer that the page uses. Each device can change its own.
+function M.serialize_share_grant(path, can_change, can_change_settings)
+	--: is(path, String); is(can_change, Boolean); is(can_change_settings, Boolean)
 	--: returns(String)
-	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
+	local fields = { path = path, can_change = can_change or nil, can_change_settings = can_change_settings or nil } --: is(fields, Map(String, Json))
 	return json.serialize_surrogateescape({ discriminator = "object", fields = fields })
 end
 function M.path_from_share_grant(gives)
@@ -68,6 +69,12 @@ function M.may_change(settings, gives, is_private)
 	--: is(settings, Settings); is(gives, String); is(is_private, Boolean)
 	--: returns(Boolean)
 	return wants_change(gives) and (is_private or settings.changes_without_encryption)
+end
+function M.may_change_settings(settings, gives, is_private)
+	--: is(settings, Settings); is(gives, String); is(is_private, Boolean)
+	--: returns(Boolean)
+	local is_valid, can_change_settings = pcall(function() return values.expect_fields(json.parse_surrogateescape(gives)).can_change_settings == true end)
+	return is_valid and can_change_settings and (is_private or settings.changes_without_encryption)
 end
 function M.is_private(link)
 	--: is(link, String)
