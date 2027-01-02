@@ -405,7 +405,10 @@ The design and the order of work are in [notes.md](notes.md); no UI is built. Ge
   `input.key_and_button_press_source`). Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
-- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
+- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures). Not reproduced. From the request to close until the window is gone, in headless sway and Hyprland,
+  it was mostly under 80 ms: pictures up to 16000×12000 and 250 MB, animations, a folder of 40,000 files, 80 closes in a row, while loading and as the only window. It was longer only when the close waited
+  behind other work: up to 335 ms right after stepping through pictures, zooming or copying, and up to 210 ms with six animations open. Not measured: pictures with unsaved edits, slow or network drives,
+  X11, Windows, the web page, and the time that a desktop’s closing animation adds. Whether freeing closed pictures fixed it isn’t known, because no older version was measured.
 
 ## Kinds of things and features
 
