@@ -366,10 +366,10 @@ Still being discussed ("we're not done"), nothing built.
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
-- **Open immediately** ("the take a screenshot action is way too slow"; today a PNG is encoded in Lua first, blocking). Show captured pixels from shared memory (also combine screens there);
-  another process stores the unsaved screenshot as QOI (raw 33 MB at 4K is "too big"). PNG only when saved, pasted or dragged out ("shouldnt we encode only at the end", "png is too slow"),
-  with a faster encoder (row differences, previous-pixel matches, one Huffman table). Standard QOI ("idk if it's worth violating spec"). Measured, one core, 4K: app window PNG 0.91 s, fast
-  PNG 0.35 s, QOI 0.06 s; photo 4.66, 1.42, 0.15 s.
+- **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
+  into creating the draft file, opening the window and starting the image decoder.
+- **Copies with unsaved changes** ([program.md](program.md)): left: a file picked again in the clipboard history's own window is copied without them, and so is a file that is copied
+  in a web page.
 - Capture and portal work still open is in [capture.md](capture.md).
 
 ## Windows and desktop

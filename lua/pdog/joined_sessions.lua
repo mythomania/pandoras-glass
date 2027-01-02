@@ -27,7 +27,7 @@ local M = {}
 --: JoinedSession = { joined_open = String, joined_table = Optional(String), added_files = Map(Number, String), for_person = List(String) }
 
 -- joined: both are in the result. first: that of the folder counts, and the other one's only where it has none. They say how the program was used, and nothing that anybody typed for later.
-M.FIELDS = { windows = "joined", closed = "joined", written = "joined", recent = "joined", settings = "joined", finding = "first", knows_copies = "first", use = "first", chosen = "first", slots = "first", recently_used_actions = "first", contextual_action_use = "first" } --: is(M.FIELDS, Map(String, String))
+M.FIELDS = { windows = "joined", closed = "joined", written = "joined", recent = "joined", settings = "joined", finding = "first", knows_copies = "first", use = "first", chosen = "first", slots = "first", recently_used_actions = "first", contextual_action_use = "first", screenshot_draft_titles = "joined" } --: is(M.FIELDS, Map(String, String))
 local MOST_WAS = 4
 
 local function object(fields)
@@ -339,6 +339,9 @@ function M.join(there, came, tools)
 	for _, one in ipairs(recent) do is_recent[text_of(fields_in(one).key) or ""] = true end
 	for _, one in ipairs(items_in(came_session.recent)) do if not is_recent[text_of(fields_in(one).key) or ""] then recent[#recent + 1] = one end end
 	session.recent = list(recent)
+	local titles = own_fields(session.screenshot_draft_titles)
+	for key, title in pairs(fields_in(came_session.screenshot_draft_titles)) do if titles[key] == nil then titles[key] = title end end
+	session.screenshot_draft_titles = object(titles)
 
 	-- Changed settings that couldn't be written to their file.
 	local mine, theirs = session.settings, came_session.settings

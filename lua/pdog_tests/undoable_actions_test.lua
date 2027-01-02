@@ -46,7 +46,7 @@ function M.moving_many_items_into_a_subfolder_looks_it_up_once()
 		return reach.find_resource(at, told)
 	end
 	local nothing = function() end
-	local actions = undoable_actions.new({ resource_client = counting_reach, types = types,
+	local actions = undoable_actions.new({ find_item_containing_folder = nothing, resource_client = counting_reach, types = types,
 		folder_change_json_codecs = { folder_json_codec = folder_codec.Folder(data), folder_entry_destination_json_codec = folder_codec.EntryDestination(data), new_file_json_codec = folder_codec.NewFile(data),
 			new_file_metadata_json_codec = folder_codec.NewFileMetadata(data), new_link_json_codec = folder_codec.NewLink(data), text_property_json_codec = require("search.property_codec").TextProperty(data) },
 		files = { trashed = nothing, key = function(at) return at end, is_in_trash = function() return false end, carry = nothing },

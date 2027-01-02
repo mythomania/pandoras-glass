@@ -37,9 +37,11 @@ local M = {}
 -- disconnect(server): Ends the login and blocks further ones.
 -- folder_from_address(address_text): Returns a folder without checking whether it exists, or nil if the address is invalid.
 -- find_opened_folder(address_text): Returns the folder that open_remote_folder returned for this address, or nil.
+-- find_address_without_links(address_text): Returns the address with the path that the server resolved when the folder was opened, or nil if
+--   it wasn't opened.
 -- list_servers(): Returns all servers that were used.
 -- find_server_by_token(token): Returns the server, or nil.
---: RemoteFolders = { open_remote_folder = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), find_opened_folder = Function({ String }, { Optional(folders.Folder) }), allow_login_to_address = Function({ String }, {}), get_server_state = Function({ String }, { ServerState }), allow_login_to_server = Function({ String }, {}), disconnect_and_block_login = Function({ String }, {}), list_servers = Function({}, { List(String) }), find_server_by_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
+--: RemoteFolders = { find_address_without_links = Function({ String }, { Optional(String) }), open_remote_folder = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), find_opened_folder = Function({ String }, { Optional(folders.Folder) }), allow_login_to_address = Function({ String }, {}), get_server_state = Function({ String }, { ServerState }), allow_login_to_server = Function({ String }, {}), disconnect_and_block_login = Function({ String }, {}), list_servers = Function({}, { List(String) }), find_server_by_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
 
 local NOT_REQUESTED = { discriminator = "none", error_message = "" } --: is(NOT_REQUESTED, ServerState)
 local NO_FIELDS = {} --: is(NO_FIELDS, Map(String, json.Json))
@@ -86,6 +88,7 @@ function M.create_remote_folders(options)
 	--: is(options, RemoteFoldersOptions)
 	--: returns(RemoteFolders)
 	local event_loop = options.dependencies
+	local addresses_without_links_by_address = {} --: is(addresses_without_links_by_address, Map(String, String))
 	local servers_by_name, connections_by_name, server_names_by_token, opened_folders_by_address, folder_factories_by_server = {}, {}, {}, {}, {}
 	--: is(servers_by_name, Map(String, ServerConnection)); is(connections_by_name, Map(String, services.Connection)); is(server_names_by_token, Map(String, String)); is(opened_folders_by_address, Map(String, folders.Folder))
 
@@ -237,6 +240,7 @@ function M.create_remote_folders(options)
 				local address_text = remote_address.text_from_address(address)
 				local folder = opened_folders_by_address[address_text] or get_folder(address, connection, path)
 				opened_folders_by_address[address_text] = folder
+				addresses_without_links_by_address[address_text] = remote_address.text_from_address({ scheme = address.scheme, user = address.user, host = address.host, port = address.port, path = path })
 				finish(results.success(folder))
 			end })
 		end })
@@ -250,6 +254,9 @@ function M.create_remote_folders(options)
 		if not address then return nil end
 		local _, connection = get_server(address)
 		return get_folder(address, connection, address.path == "" and "." or address.path)
+	end, find_address_without_links = function(text)
+		local address = remote_address.parse_address(text, true)
+		return address and addresses_without_links_by_address[remote_address.text_from_address(address)] or nil
 	end, find_opened_folder = function(text)
 		local address = remote_address.parse_address(text, true)
 		return address and opened_folders_by_address[remote_address.text_from_address(address)] or nil

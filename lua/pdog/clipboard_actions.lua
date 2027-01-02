@@ -22,16 +22,20 @@ local presentations = require("pdog.presentation")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 local thing_windows = require("pdog.resource_window")
+local unsaved_file_contents = require("pdog.unsaved_file_contents")
 
 local M = {}
 
 --: local Thing = thing.Resource
 --: local Own = thing_windows.ResourceWindow
+-- A copy of a file has its unsaved changes (pdog.unsaved_file_contents): those that were captured when it was copied or, without
+-- that, what is seen now. on_prepared(the things to copy, the actions that copy them) once they're read; on_failed(why not).
+--: PrepareCopyWithUnsavedChanges = Function({ List(thing.Resource), Optional(unsaved_file_contents.CapturedFileContents), Function({ List(thing.Resource), doing.UndoableActions }, {}), Function({ String }, {}) }, {})
 --: Opened = Function({ Optional(Own), String }, {})
 -- stays(thing): it's copied even when it's to be moved. nil: nothing is
---: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), resource_client = reaching.ResourceClient, types = described.TypeDescriptions, work = doing.UndoableActions, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), adjust_active_operation_count = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Operation })), log = Function({ String }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
+--: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), resource_client = reaching.ResourceClient, types = described.TypeDescriptions, work = doing.UndoableActions, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), adjust_active_operation_count = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Operation })), log = Function({ String }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}), prepare_copy_with_unsaved_changes = PrepareCopyWithUnsavedChanges }
 --: is_data_type(Options)
---: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut_state = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), create_file = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.TextProperty)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), insert_transferred_items = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
+--: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut_state = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), create_file = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.TextProperty)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done, Optional(unsaved_file_contents.CapturedFileContents) }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), insert_transferred_items = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String), Optional(unsaved_file_contents.CapturedFileContents) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.TextProperty) }
 --: Copying = { from = Optional(Own), running = results.Operation, told = doing.Done }
 -- numbers: by key, of the thing in it. thing(i): as it was when it was cut
@@ -117,9 +121,9 @@ function M.new(o)
 	local copying = {} --: is(copying, List(Copying))
 	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
 	-- how: "move", "copy", "unpack", which has no folder_at, or "pack", which has the name and the format of the archive.
-	local function transfer(how, things, folder_at, from, told, name_of_new, format)
+	local function transfer(how, things, folder_at, from, told, name_of_new, format, copying_actions)
 		--: is(how, String); is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
-		--: is(name_of_new, Optional(String)); is(format, Optional(String))
+		--: is(name_of_new, Optional(String)); is(format, Optional(String)); is(copying_actions, Optional(doing.UndoableActions))
 		--: returns()
 		o.adjust_active_operation_count(1)
 		local many = o.many and o.many.of(things)
@@ -136,8 +140,8 @@ function M.new(o)
 		--: is(ended, doing.Done)
 		local running = nil --: is(running, Optional(results.Operation))
 		local first = things[1]
-		if how == "move" then running = work.move(things, folder_at, "move", ended) elseif how == "copy" then running = work.copy(things, folder_at, ended)
-		elseif how == "pack" then running = work.pack(things, folder_at, name_of_new or "", format or "", ended) elseif first then running = work.unpack(first, ended) end
+		if how == "move" then running = work.move(things, folder_at, "move", ended) elseif how == "copy" then running = (copying_actions or work).copy(things, folder_at, ended)
+		elseif how == "pack" then running = (copying_actions or work).pack(things, folder_at, name_of_new or "", format or "", ended) elseif first then running = work.unpack(first, ended) end
 		if is_over or not running then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.subscribe_to_progress
@@ -158,12 +162,17 @@ function M.new(o)
 		--: is(things, List(Thing)); is(folder_at, String); is(name, String); is(format, String); is(from, Optional(Own))
 		--: is(told, doing.Done)
 		--: returns()
-		transfer("pack", things, folder_at, from, told, name, format)
+		o.prepare_copy_with_unsaved_changes(things, nil, function(things_to_copy, undoable_actions_for_copy)
+			transfer("pack", things_to_copy, folder_at, from, told, name, format, undoable_actions_for_copy)
+		end, function(why) told(nil, why) end)
 	end
-	local function copy(things, folder_at, from, told)
+	local function copy(things, folder_at, from, told, captured_file_contents)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		--: is(captured_file_contents, Optional(unsaved_file_contents.CapturedFileContents))
 		--: returns()
-		transfer("copy", things, folder_at, from, told)
+		o.prepare_copy_with_unsaved_changes(things, captured_file_contents, function(things_to_copy, undoable_actions_for_copy)
+			transfer("copy", things_to_copy, folder_at, from, told, nil, nil, undoable_actions_for_copy)
+		end, function(why) told(nil, why) end)
 	end
 	local function move(things, folder_at, from, told)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
@@ -248,7 +257,8 @@ function M.new(o)
 		many.whole(things, function(all) if verb == "link" then work.link(all, folder_at, told) else copy(all, folder_at, from, told) end end)
 	end
 	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move". "trash": into the trash (pdog.trash_actions), which moves them there.
-	local function put_things(text, folder_at, from, spot, does)
+	local function put_things(text, folder_at, from, spot, does, captured_file_contents)
+		--: is(captured_file_contents, Optional(unsaved_file_contents.CapturedFileContents))
 		--: is(does, Optional(String))
 		--: is(spot, Optional(presentations.Spot))
 		--: is(text, String)
@@ -293,12 +303,12 @@ function M.new(o)
 				if #found > 0 then work.remove(found, told) end
 			elseif folder_at then
 				if verb == "take" then cutting.stop() end
-				if verb == "copy" then copy(found, folder_at, from, told) elseif verb == "link" then work.link(found, folder_at, told) else
+				if verb == "copy" then copy(found, folder_at, from, told, captured_file_contents) elseif verb == "link" then work.link(found, folder_at, told) else
 					local staying, moving, stays = {}, {}, o.stays --: is(staying, List(Thing)); is(moving, List(Thing))
 					for _, one in ipairs(found) do
 						if stays and stays(one) then staying[#staying + 1] = one else moving[#moving + 1] = one end
 					end
-					if #staying > 0 then copy(staying, folder_at, from, told) end
+					if #staying > 0 then copy(staying, folder_at, from, told, captured_file_contents) end
 					if #moving > 0 or #staying == 0 then move(moving, folder_at, from, told) end
 				end
 			elseif verb == "copy" then
@@ -312,7 +322,7 @@ function M.new(o)
 							o.open(thing.in_folder(reach, new.folder_at, new.name), new.name, function(own, not_opened)
 								if own then own.on_action_finished(change, why) else told(change, not_opened) end
 							end)
-						end)
+						end, captured_file_contents)
 					end
 				end)
 			elseif verb == "carry" then
@@ -335,17 +345,29 @@ function M.new(o)
 					return ask(i + 1)
 				end
 				local _, name = thing.split_entry_address(place)
-				reach.find_resource(place, function(other)
-					-- A folder has another address with each file in it, but it's still the one that was cut.
-					local own, now = nil, other.discriminator == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
-					local number = verb == "take" and cut and cut.numbers[o.key(place)]
-					if cut and number then own = cut.thing(number) end
-					if other.discriminator == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
-						found[#found + 1] = { address = place, versioned_address = other.value.address, type_name = now.type_name, name = now.name, value = now.value, can = now.can }
-						return ask(i + 1)
-					end
-					local called = "“" .. (name or "It") .. "”"
-					lost[#lost + 1] = other.discriminator == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
+				local function find_changed()
+					--: returns()
+					reach.find_resource(place, function(other)
+						-- A folder has another address with each file in it, but it's still the one that was cut.
+						local own, now = nil, other.discriminator == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
+						local number = verb == "take" and cut and cut.numbers[o.key(place)]
+						if cut and number then own = cut.thing(number) end
+						if other.discriminator == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
+							found[#found + 1] = { address = place, versioned_address = other.value.address, type_name = now.type_name, name = now.name, value = now.value, can = now.can }
+							return ask(i + 1)
+						end
+						local called = "“" .. (name or "It") .. "”"
+						lost[#lost + 1] = other.discriminator == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
+						ask(i + 1)
+					end)
+				end
+				if verb ~= "copy" or not captured_file_contents then return find_changed() end
+				-- What was captured of a file can be pasted also after it went away, as a draft does once it was pasted into a folder.
+				captured_file_contents.read_captured_files(function(captured_files)
+					local captured = captured_files and captured_files[o.key(place)]
+					local shown_content = captured and captured.shown_content
+					if not shown_content then return find_changed() end
+					found[#found + 1] = { address = place, versioned_address = place, type_name = "files.file.File", name = shown_content.shown_file_name, value = {}, can = {} }
 					ask(i + 1)
 				end)
 			end)

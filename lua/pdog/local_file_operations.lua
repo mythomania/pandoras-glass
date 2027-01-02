@@ -181,7 +181,6 @@ return function(disk_addresses, o)
 			if found.discriminator ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
 			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
-			if entry.discriminator == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
 			local running = (takes and o.entry_transfers.move_entry_by_copying or o.entry_transfers.copy_entry)(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.data_losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end)
 			if not running then return told("Can't be copied.", {}, nil) end
 			local follow = running.subscribe_to_progress

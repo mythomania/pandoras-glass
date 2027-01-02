@@ -8,6 +8,7 @@
 --     adopt(key, name, saved): adds a text from elsewhere
 --     unsaved() -> the keys of the things whose texts aren't saved, as far as is known here: one in a window can have been saved since. is_unsaved(key): whether it's one of them
 --     before(key) -> the view's state from when the window was closed, as JSON, or nil
+--     count_kept_view_states(key) -> how many closed windows' view states are kept: several if they had different unsaved changes
 --     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
 --     left(key, how, is_unsaved, is_wanted): the same for a window whose changes no other window of the thing had. Unsaved ones that another such window has left stay, and before() gives them after these
 --     took(key): a window has what before() gave, and keeps it itself from now on
@@ -76,6 +77,10 @@ end
 function Written_.before(thing_location)
 	--: is(thing_location, String)
 	--: returns(Optional(Json))
+end
+function Written_.count_kept_view_states(thing_location)
+	--: is(thing_location, String)
+	--: returns(Number)
 end
 function Written_.closed(thing_location, view_state, has_unsaved_changes, is_view_state_wanted)
 	--: is(thing_location, String); is(view_state, Json); is(has_unsaved_changes, Boolean); is(is_view_state_wanted, Boolean)
@@ -352,6 +357,10 @@ function M.new(o)
 			end
 		end,
 		before = function(key) return all[key] and all[key].how end,
+		count_kept_view_states = function(key)
+			local entry = all[key]
+			return entry and (entry.how ~= nil and 1 or 0) + #entry.more or 0
+		end,
 		unsaved = function()
 			local out = {} --: is(out, List(String))
 			for key, one in pairs(all) do if one.is_unsaved then out[#out + 1] = key end end

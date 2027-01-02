@@ -5,6 +5,7 @@ local in_gif = require("image.metadata.in_gif")
 local in_heif = require("image.metadata.in_heif")
 local in_jpeg = require("image.metadata.in_jpeg")
 local in_png = require("image.metadata.in_png")
+local in_qoi = require("image.metadata.in_qoi")
 local in_tiff = require("image.metadata.in_tiff")
 local in_webp = require("image.metadata.in_webp")
 local format_detection = require("media.format_detection")
@@ -41,6 +42,7 @@ function M.create_containers(inflate, create_png_chunk)
 		{ format_label = "JPEG", has_signature = create_signature_check("JPEG"), read_metadata = in_jpeg.read_metadata, remove_metadata = in_jpeg.remove_metadata },
 		{ format_label = "WebP", has_signature = create_signature_check("WEBP"), read_metadata = webp.read_metadata, remove_metadata = webp.remove_metadata },
 		{ format_label = "GIF", has_signature = create_signature_check("GIF"), read_metadata = in_gif.read_metadata, remove_metadata = in_gif.remove_metadata },
+		{ format_label = "QOI", has_signature = create_signature_check("QOI"), read_metadata = in_qoi.read_metadata, remove_metadata = function(qoi_file_bytes) return qoi_file_bytes end },
 		{ format_label = "TIFF", has_signature = create_signature_check("TIFF"), read_metadata = in_tiff.read_metadata, remove_metadata = in_tiff.remove_metadata },
 		{ format_label = "HEIC", has_signature = create_signature_check("HEIC"), read_metadata = in_heif.read_metadata, remove_metadata = in_heif.remove_metadata },
 		{ format_label = "AVIF", has_signature = create_signature_check("AVIF"), read_metadata = in_heif.read_metadata, remove_metadata = in_heif.remove_metadata },
