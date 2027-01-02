@@ -60,10 +60,22 @@ end
 local function javascript_in(folder) return listed(files, folder, function(path) return path:find("%.js$") end) end
 local function count_of(list) return select(2, list:gsub("%z", "")) end
 -- Checks a folder like the page
-local function check_types(folder)
+-- ignored?: { [code] = true }: errors that don't count
+local function check_types(folder, ignored)
 	copy(TESTS .. "/tsconfig.json", folder .. "/tsconfig.json")
-	run({ "tsc", "-p", "." }, folder)
+	local code, text = programs.run({ "tsc", "-p", ".", "--pretty", "false" }, { working_directory = folder, output = "text" })
+	if code == 0 then return end
+	local kept, is_kept = {}, true
+	for line in text:gmatch("[^\n]+") do
+		-- Indented lines belong to the error above them.
+		if not line:find("^%s") then is_kept = not (ignored and ignored[line:match("error (TS%d+):")]) end
+		if is_kept then kept[#kept + 1] = line end
+	end
+	if #kept > 0 or not text:find("error TS") then programs.fail(#kept > 0 and table.concat(kept, "\n") or "tsc failed:\n" .. text) end
 end
+-- Errors about what a random program says, which is random, not about what the compiler makes of it: a comparison that can never be true, and unused
+-- variables.
+local ABOUT_RANDOM_PROGRAMS = { TS2367 = true, TS6133 = true, TS6198 = true }
 
 local parts = {}
 function parts.messages()
@@ -174,8 +186,8 @@ function parts.random(first, last)
 	end
 	outside.print(("%d random modules the same in LuaJIT and Node, %d take too long"):format(same, skipped))
 	if files.find_file_type(types) then
-		check_types(types)
-		outside.print(count_of(listed(files, types, function(path) return path:find("/random%.js$") end)) .. " random modules without an error in TypeScript")
+		check_types(types, ABOUT_RANDOM_PROGRAMS)
+		outside.print(count_of(listed(files, types, function(path) return path:find("/random%.js$") end)) .. " random modules checked by TypeScript, without an error that counts")
 	end
 end
 
