@@ -331,35 +331,85 @@ function M.create_thumbnail_cache(options)
 		callback({ bytes = bytes, image_info = image_info, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = store_preview })
 	end
 
-	local function forget_previews(path)
-		--: is(path, String)
+	-- Forgetting the previews of deleted files --------------------------------------------------------
+
+	-- Deleted files and folders whose thumbnails aren't deleted yet.
+	local deleted_paths_to_process = {} --: is(deleted_paths_to_process, List(String))
+	local run_next_deletion_step = nil --: is(run_next_deletion_step, Optional(Function({}, { Boolean })))
+
+	-- The time this takes grows with the number of paths plus the number of thumbnails, not with their product: thousands of each are
+	-- common.
+	local function delete_thumbnails_of_deleted_paths(pause)
+		--: is(pause, Function({}, {}))
 		--: returns()
-		local deleted_file_uri = file_uri_from_path(path)
-		local name = hash.hex_from_bytes(hash.md5(deleted_file_uri)) .. ".png"
-		local folders = { failed_folder } --: is(folders, List(String))
-		for _, thumbnail_size in ipairs(THUMBNAIL_SIZES) do folders[#folders + 1] = thumbnail_size.name end
-		for _, folder in ipairs(folders) do
-			local thumbnail_path = folder .. "/" .. name
-			if files.status(root .. "/" .. thumbnail_path) then files.remove_file_or_link(root .. "/" .. thumbnail_path) end
-			if get_own_thumbnails()[thumbnail_path] then record_thumbnail(thumbnail_path, nil) end
-		end
-		-- If it was a folder, the names of its files aren't known anymore, so they are looked for in the thumbnails that this program created.
-		local uri_prefix_of_files_below, thumbnail_paths_below = deleted_file_uri .. "/", {} --: is(thumbnail_paths_below, List(String))
-		for thumbnail_path, own_thumbnail in pairs(get_own_thumbnails()) do
-			local original_file_uri = own_thumbnail.original_file_uri
-			if not original_file_uri then
-				original_file_uri = read_thumbnail_file_texts(thumbnail_path)["Thumb::URI"] or ""
-				own_thumbnail.original_file_uri = original_file_uri
+		local thumbnail_folder_names = { failed_folder } --: is(thumbnail_folder_names, List(String))
+		for _, thumbnail_size in ipairs(THUMBNAIL_SIZES) do thumbnail_folder_names[#thumbnail_folder_names + 1] = thumbnail_size.name end
+		while #deleted_paths_to_process > 0 do
+			local deleted_paths, deleted_file_uris = deleted_paths_to_process, {} --: is(deleted_file_uris, Set(String))
+			deleted_paths_to_process = {}
+			for _, path in ipairs(deleted_paths) do
+				local deleted_file_uri = file_uri_from_path(path)
+				deleted_file_uris[deleted_file_uri] = true
+				local thumbnail_file_name = hash.hex_from_bytes(hash.md5(deleted_file_uri)) .. ".png"
+				for _, thumbnail_folder_name in ipairs(thumbnail_folder_names) do
+					local thumbnail_path = thumbnail_folder_name .. "/" .. thumbnail_file_name
+					if files.status(root .. "/" .. thumbnail_path) then files.remove_file_or_link(root .. "/" .. thumbnail_path) end
+					if get_own_thumbnails()[thumbnail_path] then record_thumbnail(thumbnail_path, nil) end
+				end
+				pause()
 			end
-			if original_file_uri:sub(1, #uri_prefix_of_files_below) == uri_prefix_of_files_below then thumbnail_paths_below[#thumbnail_paths_below + 1] = thumbnail_path end
-		end
-		for _, thumbnail_path in ipairs(thumbnail_paths_below) do
-			files.remove_file_or_link(root .. "/" .. thumbnail_path)
-			record_thumbnail(thumbnail_path, nil)
+			-- For a folder, the names of its files aren't known anymore, so they are looked for in the thumbnails that this program created.
+			-- Others can be recorded during a pause, so these are listed first.
+			local own_thumbnail_paths = {} --: is(own_thumbnail_paths, List(String))
+			for thumbnail_path in pairs(get_own_thumbnails()) do own_thumbnail_paths[#own_thumbnail_paths + 1] = thumbnail_path end
+			for _, thumbnail_path in ipairs(own_thumbnail_paths) do
+				local own_thumbnail = get_own_thumbnails()[thumbnail_path]
+				if own_thumbnail then
+					local original_file_uri = own_thumbnail.original_file_uri
+					if not original_file_uri then
+						original_file_uri = read_thumbnail_file_texts(thumbnail_path)["Thumb::URI"] or ""
+						own_thumbnail.original_file_uri = original_file_uri
+					end
+					for separator_position in original_file_uri:gmatch("()/") do
+						if deleted_file_uris[original_file_uri:sub(1, separator_position - 1)] then
+							files.remove_file_or_link(root .. "/" .. thumbnail_path)
+							record_thumbnail(thumbnail_path, nil)
+							break
+						end
+					end
+					pause()
+				end
+			end
 		end
 	end
+	local function run_deletion_slice()
+		--: returns()
+		local run_next_step = run_next_deletion_step
+		if not run_next_step then return end
+		local slice_end_ms = options.event_loop.now_ms() + MAX_SLICE_MS
+		while not run_next_step() do
+			if options.event_loop.now_ms() >= slice_end_ms then return options.event_loop.schedule(run_deletion_slice, 0) end
+		end
+		run_next_deletion_step = nil
+	end
+	local function forget_previews(deleted_paths)
+		--: is(deleted_paths, List(String))
+		--: returns()
+		for _, path in ipairs(deleted_paths) do deleted_paths_to_process[#deleted_paths_to_process + 1] = path end
+		if run_next_deletion_step then return end
+		run_next_deletion_step = create_step_function(delete_thumbnails_of_deleted_paths)
+		options.event_loop.schedule(run_deletion_slice, 0)
+	end
+	local function finish_forgetting_previews()
+		--: returns()
+		local run_next_step = run_next_deletion_step
+		if not run_next_step then return end
+		while not run_next_step() do end
+		run_next_deletion_step = nil
+		options.event_loop.schedule(run_deletion_slice, nil)
+	end
 	remove_thumbnails_of_impermanent_disks()
-	return { find_preview = find_preview, forget_previews = forget_previews }
+	return { find_preview = find_preview, forget_previews = forget_previews, finish_forgetting_previews = finish_forgetting_previews }
 end
 
 return M

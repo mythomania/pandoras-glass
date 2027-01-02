@@ -5,10 +5,11 @@ local eq, files = support.eq, support.files
 
 local T = {}
 
-function T.deleting_a_folder_forgets_the_thumbnails_of_its_files()
+function T.deleting_folders_forgets_the_thumbnails_of_their_files_later()
 	local temporary_directory = support.directory()
 	local folder_path = temporary_directory.path
-	local thumbnail_cache = require("image.thumbnails").create_thumbnail_cache({ files = files, memory = support.memory, event_loop = { now_ms = support.now_ms, schedule = function(run) run() end },
+	local scheduled_handler = nil
+	local thumbnail_cache = require("image.thumbnails").create_thumbnail_cache({ files = files, memory = support.memory, event_loop = { now_ms = support.now_ms, schedule = function(handler, time_ms) scheduled_handler = time_ms and handler or nil end },
 		now_unix_seconds = function() return 1 end, get_storage_properties = function() return { is_encrypted = false, is_removable = false, needs_password = false } end,
 		root = folder_path .. "/thumbnails", private_folder_path = folder_path .. "/own list", name = "test", get_max_byte_count = function() return 1000000 end, log = error })
 	local kept_paths = { folder_path .. "/deleted folder.png", folder_path .. "/kept.png" }
@@ -28,8 +29,22 @@ function T.deleting_a_folder_forgets_the_thumbnails_of_its_files()
 			eq(look_up_recorded_failure(path), true)
 		end
 	end
-	thumbnail_cache.forget_previews(folder_path .. "/deleted folder")
+	-- A folder and one inside it, as two items.
+	thumbnail_cache.forget_previews({ folder_path .. "/deleted folder", folder_path .. "/deleted folder/below" })
+	-- Nothing is done before the event loop runs it.
+	eq(look_up_recorded_failure(deleted_paths[1]), true)
+	while scheduled_handler do
+		local handler = scheduled_handler
+		scheduled_handler = nil
+		handler()
+	end
 	for _, path in ipairs(deleted_paths) do eq(look_up_recorded_failure(path), false) end
+	for _, path in ipairs(kept_paths) do eq(look_up_recorded_failure(path), true) end
+	-- What is left is done at once when the program ends.
+	thumbnail_cache.forget_previews({ kept_paths[1] })
+	thumbnail_cache.finish_forgetting_previews()
+	eq(scheduled_handler, nil)
+	eq(look_up_recorded_failure(table.remove(kept_paths, 1)), false)
 	for _, path in ipairs(kept_paths) do eq(look_up_recorded_failure(path), true) end
 	temporary_directory.remove()
 end

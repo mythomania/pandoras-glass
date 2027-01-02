@@ -737,6 +737,7 @@ return function(outside, start)
 		local remote_folders = remote_places.remote
 		return remote_folders and remote_folders.find_address_without_links(address_text)
 	end), require("pdog.large_selection").find_large_selection)
+	local thumbnail_disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list)
 	local made_program = require("pdog.program").new({ folder_json_codec = require("folders.folder_codec").Folder(codec.DATA_ONLY_ENDPOINT), folder_entry_destination_json_codec = require("folders.folder_codec").EntryDestination(codec.DATA_ONLY_ENDPOINT),
 		new_file_json_codec = require("folders.folder_codec").NewFile(codec.DATA_ONLY_ENDPOINT), new_file_metadata_json_codec = require("folders.folder_codec").NewFileMetadata(codec.DATA_ONLY_ENDPOINT), new_link_json_codec = require("folders.folder_codec").NewLink(codec.DATA_ONLY_ENDPOINT),
 		text_property_json_codec = require("search.property_codec").TextProperty(codec.DATA_ONLY_ENDPOINT) }, disk_addresses, file_codec.ExpectedContentSize(codec.DATA_ONLY_ENDPOINT), file_codec.Range(codec.DATA_ONLY_ENDPOINT), { loses_changes = loses, history = listings.history, versions = versions, stands = sys.get_desktop_window_service, hiding = { set = function(is_hidden, done)
@@ -759,7 +760,7 @@ return function(outside, start)
 			return require("pdog.sharing_window").open({ sharing = sharing, shown = sys.files.native_path_from_path, is_folder = function(which) return sys.files.find_file_type(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.get_theme(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 		end,
 		find_item_containing_folder = find_item_containing_folder, create_random_name = function() return require("web.hash").hex_from_bytes(sys.random_bytes(8)) end, dragged_items = require("pdog.startup.dragged_items")(disk_addresses, reach, find_item_containing_folder, shelf.real_at),
-		list = lists.list, measure = require("pdog.startup.disk_usage")(disk_addresses, disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = require("pdog.startup.preview_settings_keys").create_preview_settings_key_getter(look.get_theme, disk_addresses.path_from_address, models.way ~= nil) }),
+		list = lists.list, measure = require("pdog.startup.disk_usage")(disk_addresses, disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = thumbnail_disk_cache, glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = require("pdog.startup.preview_settings_keys").create_preview_settings_key_getter(look.get_theme, disk_addresses.path_from_address, models.way ~= nil) }),
 		notebooks = notebooks,
 		anywhere = require("pdog.startup.global_shortcuts")(sys.connect_global_shortcuts, sys.files, source, sys.getenv("HYPRLAND_INSTANCE_SIGNATURE") ~= nil, function() return entry ~= nil and not entry.is_turned_on() end),
 		sources = (function()
@@ -993,6 +994,11 @@ return function(outside, start)
 	end
 	local own_folders = sys.app_folders
 	if own_folders then own_folders.remove_fallback_cache_folder() end
+	-- Thumbnails of deleted files mustn't stay because the program ended soon after. No window is open by now.
+	if thumbnail_disk_cache then
+		local thumbnail_deletion_error = outside.guarded(thumbnail_disk_cache.finish_forgetting_thumbnails)
+		if thumbnail_deletion_error then log(thumbnail_deletion_error) end
+	end
 	free()
 	if versions then versions.finish() end
 	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end
