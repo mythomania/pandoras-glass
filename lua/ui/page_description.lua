@@ -100,9 +100,10 @@ local M = {}
 --: }
 --: is_data_type(SliderElement)
 -- Shows a value from 0 to 1 as a bar, such as how full a disk is (`meter` in ARIA). value_text: the value in words, such as "62%".
+-- is_track_hidden: only the part up to the value is drawn, for values that are compared with each other and not with a whole.
 --: MeterElement = {
 --:   discriminator = "meter", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), accessible_name = String,
---:   value = Number, value_text = String,
+--:   value = Number, value_text = String, is_track_hidden = Optional(Boolean),
 --: }
 -- A collapsible section. The content only exists while it's open.
 --: DisclosureElement = {

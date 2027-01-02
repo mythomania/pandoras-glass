@@ -91,6 +91,26 @@ end
 -- For get_playback_latency, which only returns this time unchanged.
 M.ENCODED_ZERO_TIME = "T" .. encode_uint32(0) .. encode_uint32(0)
 
+-- The arguments of create_playback_stream, for 32-bit float samples to the default sink. The buffer attributes are in bytes; INVALID_INDEX leaves one to the server. The server includes the sink's latency in target_buffer_bytes
+-- (adjust_latency). Streams of one connection with the same synchronization_id start together. media_name: what mixers show.
+--: PlaybackStreamRequest = { requested_samples_per_second = Number, channel_positions = List(Number), target_buffer_bytes = Number, prebuffer_bytes = Number, minimum_request_bytes = Number, synchronization_id = Number, media_name = String }
+function M.encode_playback_stream_request(request)
+	--: is(request, PlaybackStreamRequest)
+	--: returns(String)
+	local channels, encoded_false = #request.channel_positions, M.encode_boolean(false)
+	return table.concat({
+		M.encode_sample_spec(request.requested_samples_per_second, channels), M.encode_channel_map(request.channel_positions),
+		M.encode_number(M.INVALID_INDEX), M.encode_text(nil), -- sink index and name: the default sink
+		M.encode_number(M.INVALID_INDEX), encoded_false, -- maxlength: the server's maximum; corked
+		M.encode_number(request.target_buffer_bytes), -- tlength
+		M.encode_number(request.prebuffer_bytes), M.encode_number(request.minimum_request_bytes), -- prebuf, minreq
+		M.encode_number(request.synchronization_id), M.encode_full_volume(channels),
+		encoded_false:rep(7), encoded_false, M.encode_boolean(true), -- the last one is adjust_latency
+		M.encode_property_list({ { key = "media.name", text = request.media_name } }),
+		encoded_false:rep(7), "B\0",
+	})
+end
+
 -- Decoding --------------------------------------------------------------------
 
 -- Reads the arguments of a message in their order. Every method raises an error if the next value has another type.

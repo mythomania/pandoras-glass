@@ -24,6 +24,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 -- is_creation_offer: it isn't something that was found, but offers to create it. If the user presses Enter before it appears, it isn't run.
 -- rank: items with a lower rank come first, and before all without one. is_first: comes before all items without it, whenever it's added.
 -- is_last: comes after the others while the field is empty.
+-- alternative_palette_item_names: other names that people know it by, which aren't displayed; they are in search_terms too.
 -- search_terms: additional terms that aren't displayed. secondary_text: displayed in a muted color. shortcut_text: a hint at the end of the
 -- row.
 -- get_thumbnail: called while drawing. should_keep_palette_open: the palette stays open when the item runs, such as for searching elsewhere
@@ -32,7 +33,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --: PaletteItem = {
 --:   is_destructive = Optional(Boolean), should_replace_same_key = Optional(Boolean), is_creation_offer = Optional(Boolean),
 --:   should_keep_palette_open = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean),
---:   key = String, label = String, search_terms = Optional(String), secondary_text = Optional(String), shortcut_text = Optional(String),
+--:   key = String, label = String, alternative_palette_item_names = Optional(List(String)), search_terms = Optional(String), secondary_text = Optional(String), shortcut_text = Optional(String),
 --:   get_thumbnail = Optional(Function({}, { Optional(ItemThumbnail) })), run = Function({}, {}),
 --:   run_in_location = Optional(Function({ String }, {})),
 --: }

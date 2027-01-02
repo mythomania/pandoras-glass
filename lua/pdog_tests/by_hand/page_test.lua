@@ -246,7 +246,7 @@ local function window(case, page, kept, w, rtl, scale)
 	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now_ms = 0 }, case.so or ""
 	person.prefers_dark_colors, person.prefers_reduced_motion, person.has_no_hover = so == "dark", so == "still", so == "no_hover"
 	--: is(clock, trials.TestClock)
-	local t = trials.new({ user_preferences = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
+	local t = trials.new({ user_preferences = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, pixel_row_blender = support.pixel_row_blender, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
 		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
 				opened:record_read("dialog")
 				return page
@@ -1956,6 +1956,26 @@ local function weight_cases()
 	return cases
 end
 
+-- Meters with and without a track, in two sizes, below a text as in the cells of a list (pdog.list_view).
+local function meter_cases()
+	--: returns(List(Case))
+	local sheet = looks.create_style_sheet({ page = { background_color = color(0xffffff), text_color = looks.NONE }, number_with_meter = { layout = { discriminator = "down", gap_rem = 0.0625 }, padding_top_rem = 0.25 },
+		low_meter = { element_kind = "meter", font_size_rem = 0.5, text_color = color(0x2a6fdb) }, usual_meter = { element_kind = "meter", text_color = color(0x2a6fdb) } })
+	local cases = {} --: is(cases, List(Case))
+	for _, is_track_hidden in ipairs({ false, true }) do
+		cases[#cases + 1] = { name = is_track_hidden and "meters without a track" or "meters with a track", sizes = { 390 }, high = 400, painted = true, page = function()
+			local children = {} --: is(children, List(things.PageElement))
+			for i, value in ipairs({ 0, 0.25, 0.7, 1 }) do
+				children[i] = { discriminator = "group", key = "number " .. i, style_rule = sheet.number_with_meter, children = { { discriminator = "text", key = "number", text = tostring(value) },
+					{ discriminator = "meter", key = "low", style_rule = sheet.low_meter, accessible_name = "Low", value = value, value_text = tostring(value), is_track_hidden = is_track_hidden },
+					{ discriminator = "meter", key = "usual", style_rule = sheet.usual_meter, accessible_name = "Usual", value = value, value_text = tostring(value), is_track_hidden = is_track_hidden } } }
+			end
+			return { title = "Meters", style_sheet = sheet, header_elements = {}, main_element = { discriminator = "group", key = "all", children = children } }
+		end }
+	end
+	return cases
+end
+
 local PARTS = 4
 local count, first = support.setting("PAGES", 30), support.setting("SEED", 1)
 for _, kind in ipairs({ "chromium", "firefox" }) do
@@ -1969,6 +1989,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 			check(kind, some)
 		end
 	end
+	M["meters_in_" .. kind] = function() check(kind, meter_cases()) end
 	M["weights_in_" .. kind] = function() check(kind, weight_cases()) end
 	M["each_word_in_" .. kind] = function()
 		local moved = {}

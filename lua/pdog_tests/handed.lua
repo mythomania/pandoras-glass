@@ -1,7 +1,6 @@
 -- What lua/pdog_tests/run.lua hands each test: lua/pdog_tests/support.lua says what is in it.
 --
 --   local support = ... --: is(support, handed.Support)
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 --: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 --: local platform_interface = require("computer.platform_interface")
 local c_harfbuzz = require("c.harfbuzz")
@@ -20,6 +19,7 @@ local png = require("draw.png_decoder")
 local socket_event_loops = require("linux.socket_event_loop")
 local descriptors = require("linux.descriptors")
 local windows = require("window.window")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 
 --: Request = { payload = String }
 --: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Keyboard), Optional(String) })) }
@@ -42,9 +42,7 @@ local windows = require("window.window")
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
 --:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.HarfBuzz,
 --:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }),
---:     blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
---:     vector_operation_compiler = vector_operation_interface.VectorOperationCompiler }
---: extends(Support, platform_interface.VectorOperationCompilerHolder)
---: extends(Support, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--:     pixel_row_blender = pixel_row_blenders.PixelRowBlender }
+--: extends(Support, pixel_row_blenders.PixelRowBlenderHolder)
 
 return {}

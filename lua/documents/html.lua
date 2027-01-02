@@ -6,6 +6,7 @@
 -- them that style if they would lose spaces otherwise, as the HTML standard recommends for editors (6.8.3).
 local document_block_converters = require("documents.document_block_converters")
 local documents = require("documents.document")
+local document_parsing_session = require("documents.document_parsing_session")
 local nested_markup = require("documents.nested_markup")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
@@ -61,11 +62,11 @@ local function has_role(element, name)
 end
 
 -- Adds the content of a page to a ParsedDocument. Returns the reason if the page can't be parsed, otherwise nil.
--- is_xhtml: Whether the text is XHTML, as in source_mapped_xml.parse().
-function M.add_page(parsed_document, part_index, text, is_xhtml)
-	--: is(parsed_document, ParsedDocument); is(part_index, Number); is(text, String); is(is_xhtml, Boolean)
+-- is_xhtml, pause_if_slice_is_over: As in source_mapped_xml.parse().
+function M.add_page(parsed_document, part_index, text, is_xhtml, pause_if_slice_is_over)
+	--: is(parsed_document, ParsedDocument); is(part_index, Number); is(text, String); is(is_xhtml, Boolean); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(Optional(String))
-	local root, error_message = source_mapped_xml.parse(text, is_xhtml and "XHTML" or "HTML")
+	local root, error_message = source_mapped_xml.parse(text, is_xhtml and "XHTML" or "HTML", pause_if_slice_is_over)
 	if not root then return error_message end
 	local element_by_id, footnote_elements, read_footnote_elements = {}, {}, {}
 	--: is(element_by_id, Map(String, Element)); is(footnote_elements, Set(Element)); is(read_footnote_elements, Set(Element))
@@ -76,6 +77,7 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 		--: is(element, Element)
 		--: returns()
 		for _, child in ipairs(source_mapped_xml.list_child_elements(element, nil)) do
+			if pause_if_slice_is_over then pause_if_slice_is_over() end
 			local id = child.attributes.id or child.name == "a" and child.attributes.name or nil
 			if id and not element_by_id[id] then element_by_id[id] = child end
 			if has_role(child, "footnote") or has_role(child, "endnote") or has_role(child, "rearnote") then footnote_elements[child] = true end
@@ -372,6 +374,7 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 			add_block(blocks, block, block_place)
 		end
 		for _, node in ipairs(element.child_nodes) do
+			if pause_if_slice_is_over then pause_if_slice_is_over() end
 			if node.discriminator == "element" and (is_block(node.name) or not HIDDEN_ELEMENTS[node.name] and contains_blocks(node)) then
 				finish_paragraph()
 				read_block(node, blocks)
@@ -683,11 +686,11 @@ function M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps
 end
 
 -- Creates the DocumentSyntax for HTML. parse: Parses the parts of the document, because EPUB has several.
-local function parse(parts)
-	--: is(parts, List(String))
+local function parse(parts, pause_if_slice_is_over)
+	--: is(parts, List(String)); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(Optional(ParsedDocument), Optional(String))
 	local parsed_document, text = source_mapped_document.create_parsed_document(), parts[1] or ""
-	local error_message = M.add_page(parsed_document, 1, text, text:find("^%s*<%?xml") ~= nil)
+	local error_message = M.add_page(parsed_document, 1, text, text:find("^%s*<%?xml") ~= nil, pause_if_slice_is_over)
 	if error_message then return nil, error_message end
 	return parsed_document, nil
 end
@@ -753,17 +756,17 @@ function M.create_html_document_syntax(html_serializer)
 	}
 end
 
-function M.create_reader(html_document_syntax, event_loop)
-	--: is(html_document_syntax, source_mapped_document.DocumentSyntax); is(event_loop, results.EventLoop)
+function M.create_reader(html_document_syntax, event_loop, run_in_slices)
+	--: is(html_document_syntax, source_mapped_document.DocumentSyntax); is(event_loop, results.EventLoop); is(run_in_slices, results.RunInSlices)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local data_losses = {}
-		--: is(data_losses, List(results.DataLoss))
-		local parsed_document, error_message = html_document_syntax.parse({ serialized_document.content })
-		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
-		return results.deliver_later(event_loop, callback, results.success_with_data_losses(source_mapped_document.create_document(event_loop, M.FORMAT, html_document_syntax, { content = serialized_document.content, part_texts = { serialized_document.content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function(document, new_parsed_document) document.link_targets = source_mapped_document.find_link_targets(new_parsed_document, source_mapped_document.resolve_fragment) end, is_text = true }), data_losses))
+		return document_parsing_session.read_document_in_slices(run_in_slices, serialized_document.content, false, function(session, content)
+			local parsed_document, error_message = html_document_syntax.parse({ content }, session.pause_if_slice_is_over)
+			if not parsed_document then return nil, error_message or "" end
+			return source_mapped_document.create_document(event_loop, M.FORMAT, html_document_syntax, { content = content, part_texts = { content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function(document, new_parsed_document) document.link_targets = source_mapped_document.find_link_targets(new_parsed_document, source_mapped_document.resolve_fragment) end, is_text = true }), nil
+		end, callback)
 	end }
 end
 

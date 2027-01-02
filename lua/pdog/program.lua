@@ -2159,7 +2159,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 					local general = {} --: is(general, List(palettes.PaletteItem))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.shows_danger, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), search_terms = person.words, secondary_text = person.about or "", shortcut_text = bindings.find_command_key_label(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.shows_danger, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), alternative_palette_item_names = person.alternative_action_names, search_terms = person.words, secondary_text = person.about or "", shortcut_text = bindings.find_command_key_label(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -2242,7 +2242,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 					--: is(id, String); is(run, Function({}, {}))
 					--: returns()
 					local person = o.shipped.people[id]
-					if person and (typed ~= "" or not from) and finders.matches_word_prefixes(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.shows_danger, key = "do " .. id, label = person.label, search_terms = person.words, secondary_text = "", run = run }, fit = nil } end
+					if person and (typed ~= "" or not from) and finders.matches_word_prefixes(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.shows_danger, key = "do " .. id, label = person.label, alternative_palette_item_names = person.alternative_action_names, search_terms = person.words, secondary_text = "", run = run }, fit = nil } end
 				end
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
 				-- A key from anywhere for each action that proposes one. The ids of these two are the action's with "_key", and "no_" before it.

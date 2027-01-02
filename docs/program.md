@@ -179,7 +179,8 @@ PanelWindow { // one per screen, such as an existing background window
 
 Not built. The log is a thing with `list_entries` and `follow_entries`. The logging that the composition root wraps around constructors reports each
 call to it: the function, its object, its parameters and the result. Things in an entry can be opened, and finished calls that only read are removed.
-What it may contain is in settled.md, "Safety and privacy". Open for the user: how long it's kept. Proposed: until the program ends.
+What it may contain is in settled.md, "Safety and privacy". Open for the user: how long it's kept. Proposed: calls inside the program
+until it ends. An action that somebody ran is kept with its arguments as long as the history entry of what it changed, so that it can be repeated later (backlog.md, "Automation and putting programs together").
 
 ## Known limits of the interfaces
 

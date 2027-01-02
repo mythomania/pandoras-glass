@@ -26,6 +26,9 @@ another program is only another way to open it.
 - **A source doesn't order its results against other sources.** The search window does: first by how well the text fits the name, then by what was
   chosen before (for this text, then for any text), then by the order of the sources. Where sources report their own scores, the scores aren't
   comparable, and a slow source moves the top result.
+- **A scope word at the start doesn't exclude the other sources.** In "task manager", "Tasks in notes" is asked for "manager" and every other source for the whole text, as the
+  word can be the beginning of a name. Only `in:task` asks nothing else.
+- **What other systems call an action** is in its `alternative_action_names` and ranks like its label. A match of its other search words ranks below everything found by name.
 - **An answer,** such as the result of a calculation, comes first and the other results stay: "1 in 2" may also be a file name.
 - **A late result can still go above what is shown** and take the selection. Enter pressed before there were any results runs the first one that
   arrives, but never one that creates something.

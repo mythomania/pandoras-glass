@@ -26,6 +26,8 @@ for _, path in ipairs(outside.program_files()) do loaded_by_check[path] = true e
 local names_program = outside.load(outside.directory .. "check_names.lua")
 local declared = require("annotated_lua.declared")
 require("annotated_lua.signatures_below")
+require("annotated_lua.vocabulary_check")
+require("pdog.vocabulary")
 local find_names_of = require("annotated_lua.names")
 require("annotated_lua.form.carry")
 require("annotated_lua.form.handing")
@@ -965,7 +967,7 @@ local function move_exceptions()
 end
 
 -- The lists of exceptions name files, types, members and functions. An exception goes on to hold for the same declaration under its new name.
-local function carry_exceptions(before, after)
+local function carry_exceptions(before, after, updated_exception_list_texts)
 	local lists = {}
 	for _, convention in ipairs(repository.conventions) do
 		local old, new = before[convention.each], after[convention.each]
@@ -989,7 +991,8 @@ local function carry_exceptions(before, after)
 					if same then new_name[conventions.place_of(one) .. "\0" .. one.name] = { conventions.place_of(same), same.name } end
 				end
 			end
-			local text = outside.read(convention.except)
+			-- A move has already rewritten paths in the list, and that has to stay.
+			local text = updated_exception_list_texts[convention.except] or changed[convention.except] or outside.read(convention.except)
 			local after_text = text:gsub("[^\n]+", function(line)
 				local place, names = line:match("^([^#:][^:]*):%s*(.*)$")
 				if not place then return nil end
@@ -1019,7 +1022,7 @@ if has_check and next(changed) then
 	local broken = conventions.check(repository.conventions, declared, read_after)
 	if errors[1] or broken[1] then
 		local old_errors, old_declared = check_all({}, files)
-		for path, text in pairs(carry_exceptions(old_declared, declared)) do exception_lists[path] = text end
+		for path, text in pairs(carry_exceptions(old_declared, declared, exception_lists)) do exception_lists[path] = text end
 		-- What no longer needs its exception loses it.
 		local broken_now, shorter = conventions.check(repository.conventions, declared, read_after)
 		for _, one in ipairs(broken_now) do exception_lists[one.file] = shorter[one.file] or exception_lists[one.file] end

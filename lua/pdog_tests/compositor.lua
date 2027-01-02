@@ -315,7 +315,7 @@ function Compositor:open(opts)
 	self.logical = { opts.width or 100, opts.height or 80 }
 	return assert(window.open_window({
 		app_id = "org.example.Test", connection = connections(socket(self), function() end), memory = support.memory, now_ms = function() return self.now end,
-		log = function(message) error(message) end, glyph_images = support.glyphs(), blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over,
+		log = function(message) error(message) end, glyph_images = support.glyphs(), pixel_row_blender = support.pixel_row_blender,
 		descriptors = {
 			create_shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)
