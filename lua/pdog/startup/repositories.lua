@@ -1,12 +1,14 @@
 -- What the folders of this computer are told of their repositories (pdog.repository_signs), by the version control systems that are installed.
 --
---   repositories({ sys, path_of, log }) -> a Following; nil on a system that doesn't say which programs it has, or can't run them
+--   repositories({ path_of, log }, file_system, event_loop, get_environment_variable, installed_programs, create_command_runner) -> a Following; nil on a system that doesn't say which programs it has, or can't run them
 --     path_of(at): the path of a folder of the disk, or nil.
 --
 -- Each system is one line in `systems` below: a repositories.folder_state. Git is the only one so far.
 -- A repository can come from anybody, and its own settings can make git start programs. So git is always shut in here: it reads the repository, the person's own settings
 -- for git and the system's programs, writes nowhere and has no network. Where nothing can shut it in (no bwrap), it isn't run, and folders have no signs.
 -- A folder is read when its view asks, never before the view has its list; what was told last stays until the next reading is complete.
+local file_systems = require("files.file_system")
+local results = require("results")
 local abilities = require("computer.platform_interface")
 local repository_signs = require("pdog.repository_signs")
 local installs = require("commands.installed_programs")
@@ -21,19 +23,19 @@ local MAX_SECONDS = 120
 -- What is read is told to the view at most this often.
 local TOLD_MS = 100
 
---: Options = { sys = abilities.Computer, path_of = Function({ String }, { Optional(String) }), log = Function({ String }, {}) }
+--: Options = { path_of = Function({ String }, { Optional(String) }), log = Function({ String }, {}) }
 --: is_data_type(Options)
 
-return function(o)
+return function(o, file_system, event_loop, get_environment_variable, installed_programs, create_command_runner)
 	--: is(o, Options)
-	local sys = o.sys
-	local installed = sys.installed_programs
+	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_environment_variable, Function({ String }, { Optional(String) })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { running.ProgramOpener })))
+	local installed = installed_programs
 	if not installed then return nil end
-	local commands = sys.create_command_runner
+	local commands = create_command_runner
 	if not commands then return nil end
 	local environment = {}
 	for _, name in ipairs(HANDED) do
-		local value = o.sys.getenv(name)
+		local value = get_environment_variable(name)
 		if value then environment[#environment + 1] = name .. "=" .. value end
 	end
 	local confined, confiner = nil, nil --: is(confined, Optional(running.ProgramOpener)); is(confiner, Optional(String))
@@ -44,16 +46,16 @@ return function(o)
 		local kept = wall == confiner and confined or commands(wall)
 		confined, confiner = kept, wall
 		-- The path of a program that is shut in is looked up inside: a link from a folder that isn't there leads nowhere.
-		local program = kept.open(sys.files.realpath(path) or path)
+		local program = kept.open(file_system.realpath(path) or path)
 		if not program then return nil end
-		local reads, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME")
+		local reads, home, config = {}, get_environment_variable("HOME"), get_environment_variable("XDG_CONFIG_HOME")
 		if not config or config == "" then config = home and home .. "/.config" end
 		for _, one in ipairs({ home and home .. "/.gitconfig", config and config .. "/git" }) do
-			if one and one:sub(1, 1) == "/" and sys.files.find_file_type(one) then reads[#reads + 1] = kept.create_path_capability(one, "read") end
+			if one and one:sub(1, 1) == "/" and file_system.find_file_type(one) then reads[#reads + 1] = kept.create_path_capability(one, "read") end
 		end
 		return { program = program, create_read_capability = function(at) return kept.create_path_capability(at, "read") end, read_capabilities = reads, environment = environment }
 	end
-	local systems = folder_state.create_first_matching({ git_folder_state.new({ files = sys.files, start = start_git, max_seconds = MAX_SECONDS }) })
+	local systems = folder_state.create_first_matching({ git_folder_state.new({ files = file_system, start = start_git, max_seconds = MAX_SECONDS }) })
 	local complained = {}
 
 	local out = { follow = function(folder_at, changed)
@@ -92,7 +94,7 @@ return function(o)
 				-- While it's read again, what was known stays, so that no sign goes and comes back.
 				if not is_first or is_due then return end
 				is_due = true
-				sys.schedule(tell, TOLD_MS)
+				event_loop.schedule(tell, TOLD_MS)
 			end, on_ended = function(trouble)
 				is_over, reading = true, nil
 				if is_stopped then return end

@@ -17,13 +17,56 @@ return {
 git ls-files -z | bin/pdog start=annotated_lua.run change.lua move.lua
 ```
 
-Without `--write` this only shows what it would do. `--write` saves, unless the checker finds errors that weren't there before. All files are saved, or none: the next run finishes one that was stopped while saving.
+Without `--write` this only shows what it would do. `--write` saves, unless the checker finds errors that weren't there before. All files are saved, also new, moved and removed ones, or none: the next run finishes one that was stopped while saving.
 
 - Give it all files, of every kind, as it looks for the old names in each. It can't see a file that isn't given, such as a new one that git doesn't know yet.
 - It fails, and the last line says "not finished", as long as there is a new error, an old name, another use or a place to look at, even if the rest was saved. That includes an old name that is meant to stay.
 - `--in <folder or file>` only changes what is there. `--no-check` leaves out the checker, for trying out a pattern, and then nothing is saved.
 - All steps are matched against the code as it is before the change. A step without `write` only finds.
 - It can't see a name that is put together while the program runs, such as `"changed_" .. kind`, or one in a packed or encoded file. Once a change whose new names are computed (`with`, below) is saved, a second run no longer knows the old names, so look at what the first one lists.
+
+## Renaming a local
+
+A step whose `find` is a name and whose `write` is a name renames. A local or a parameter is renamed with all that refers to it, or not at all:
+
+```lua
+return { steps = { { find = "$x", where = [[role($x) == "local" and text($x) == "sys" and is($x, abilities.Computer)]], write = "computer" } },
+	modules = { abilities = "computer.platform_interface" } }
+```
+
+- A local is left as it is where the new name would be another variable, and listed with the other places that are left. The others are renamed.
+- `--in` and the conditions say which locals. `local_declaration_line($x) == 120` picks one of several with the same name in a file.
+- With `role($x) == "local"` in `where`, the old name is only looked for in comments and texts where the renamed local was in scope: in its function and the comments above that. Everywhere else it is another thing.
+
+## Moving files and folders
+
+```lua
+return { moved_files_and_folders = { ["lua/text/source_edits.lua"] = "lua/source_texts/edits.lua", ["lua/old_folder/"] = "lua/new_folder/" } }
+```
+
+`require` calls, paths and module names are rewritten in all text files, as [file_moves.lua](../lua/annotated_lua/file_moves.lua) says. What it can't decide, such as a module name in a comment that could be a field of a local, is listed, and the rest is saved. The exceptions in `data/conventions` go on under the new paths.
+
+## Moving declarations
+
+Functions, values, types and interfaces at the top level of a module move to another module, which is created if it doesn't exist:
+
+```lua
+return { moved_declarations = {
+	{ source_module = "text.source_edits", declaration_names = { "Edit", "apply" }, destination_module = "text.applying_edits" },
+} }
+```
+
+- A declaration of `name` is each top-level statement that declares it or a field of it, with the comment lines above it.
+- References in all files are rewritten, and the `require`s that they need are added. One that only annotations use is a `--:` line. A `require` that nothing uses any more goes.
+- A local that is referred to from outside of what moves with it becomes a field of the destination's table.
+- Moved code takes along the `require`s that it uses and other names for globals, such as `local max = math.max`. If it uses another local of its module, nothing is moved: name that one too, or first change the code so that it is handed what it needs.
+- Both modules have to end in `return` and the name of their table, or for the source a table written there. A declaration inside a function, such as in a module that is a constructor, can't be moved.
+- A file that loads the module with another function than `require`, and reads a moved name from it, stops the move.
+- Where a module is used other than by reading one of its fields, such as handed on as a value, it is listed: it may reach what moved.
+- Modules that would require each other are a new error, also if only their annotations need each other.
+- The exceptions in `data/conventions` go along. A new module has no comment at its top: write one.
+
+A change has either `steps`, moved files or moved declarations, as all of it refers to the code as it is before. `--in` only limits `steps`.
 
 ## Handing something down
 
@@ -78,6 +121,7 @@ Calls that only may be meant are listed as other uses. So is a text that has the
 | `wants($x, results.Side)` | whether `$x` is of that type and its place takes exactly that |
 | `declared($x).path`, `.type_name`, `.name`, `.text` | where its field or type is declared |
 | `type_text($x)`, `role($x)`, `in_annotation($x)`, `path()` | its type as text; `"local"`, `"field"`, `"type"`, `"global"` or `"file"`; whether it is in an annotation; the file's path |
+| `local_declaration_line($x)` | the line on which the local that it names is declared |
 | `kind($x) == Call`, `text($x)`, `value($x)`, `count($$x)`, `above($x)` | how it's written |
 
 ## What it prints
