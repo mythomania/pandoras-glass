@@ -1,7 +1,7 @@
 -- The lists that aren't folders (docs/lists.md): this and pdog.startup.viewers are the places that know which there are. Each has an address, a line in `begins` that hands out
 -- its listing (search.item_list), and an action that opens it. Its Way is in pdog.startup.viewers, what it shows in pdog.list_types, and its types are among those of pdog.startup.main.
 --
---   lists({ sys, sounds, software, folder, interval_ms, open, reach, written, say, notify, notifies_drives }) -> { begins, tools, sources, history, named, mount_image, watch_drives }. history: the record of the windows' steps (pdog.history).
+--   lists({ sounds, software, folder, interval_ms, open, reach, written, say, notify, notifies_drives, list_service_sources }, event_loop, get_current_unix_seconds, create_process_listing, open_disks) -> { begins, tools, sources, history, named, mount_image, watch_drives }. history: the record of the windows' steps (pdog.history).
 --     named(places) -> places, with what the window of each list is called, and what it shows when it's empty (shipped.list_empty), added by its address (pdog.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
 --     say(text): tells the person something. notify(text, clicked): the same in a notice of its own, which does clicked() when it's pressed. notifies_drives(): whether the settings want a notice for a connected drive
 --     mount_image(path, told): shows a disk image file as a drive and mounts it: told(the path of its folder), or told(nil, why). nil: not on this computer
@@ -11,16 +11,15 @@
 --     software: nil, or what pdog.startup.installed_software gives: the installed software of all sources as a list
 --     extension_list: extensions.listed_extensions': the extensions of other programs as a list. nil: no such program was found
 --     open(at, title): shows what is at an address. written(name, value): as pdog.display_text writes a value
+--     list_service_sources: nil, or what pdog.startup.init_system_service_sources gives
 --     begins: by address, as web.resource_server has them. tools: actions that need no window, by the ids that pdog.default_configuration has
 --     sources: of the search window (pdog.palette_sources), one for each list that shipped.sources names by the list's address: its rows, found by their names
 --
--- Services: the list is handed the init systems that this computer has, each with what its own rules let this user do. Nothing here can become another user.
---   systemd: org.freedesktop.systemd1 on the system's bus and on the session's, where the user's own systemd is. Calls that change a system service allow polkit to ask
---     for a password, which it does with the desktop's own dialog.
---   runit: the program `sv` and the folder of services, which `sv` and the files' permissions let this user change or not.
+-- Services: the list is handed the init systems that this computer has (pdog.startup.init_system_service_sources), each with what its own rules let this user do. Nothing here can become another user.
 --
 -- Drives: the list is handed UDisks on the system's bus (linux.local_disks), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
 --   with the desktop's password dialog what is built in. It can show a file as a disk, for reading only. Nothing here formats or partitions.
+local disk = require("disks.disk")
 local abilities = require("computer.platform_interface")
 local arranging = require("pdog.list_sorting")
 local carried = require("web.codec")
@@ -38,10 +37,8 @@ local program_rows = require("processes.program_rows")
 local programs = require("pdog.program")
 local reaching = require("pdog.resource_client")
 local results = require("results")
-local runit_services = require("schedules.runit_services")
 local saved_searches = require("pdog.saved_searches")
 local service_rows = require("schedules.service_rows")
-local service_sources_of = require("schedules.service_sources")
 local shipped = require("pdog.default_configuration")
 local software_rows = require("packages.installed_software_rows")
 local softwares = require("pdog.startup.installed_software")
@@ -51,7 +48,6 @@ local sources_of = require("pdog.palette_sources")
 local trashes = require("files.trash")
 
 --: Options = {
---:   sys = abilities.Computer,
 --:   sounds = Optional(sound_connections.Sounds),
 --:   software = Optional(softwares.Software),
 --:   extension_list = Optional(extensions_of.ExtensionsOfAll),
@@ -64,6 +60,7 @@ local trashes = require("files.trash")
 --:   say = Function({ String }, {}),
 --:   notify = Function({ String, Function({}, {}) }, {}),
 --:   notifies_drives = Function({}, { Boolean }),
+--:   list_service_sources = Optional(Function({}, { List(listed_services.ScopedServiceSource) })),
 --: }
 --: is_data_type(Options)
 
@@ -75,55 +72,9 @@ local DRIVES = "drives"
 local DRIVES_AGAIN_MS = 10000
 local HISTORY = histories.AT
 local SOFTWARE = "software"
--- org.freedesktop.systemd1(5): the methods of the manager that polkit decides about, of those that schedules.systemd_service calls.
-local ASKS = { StartUnit = true, StopUnit = true, RestartUnit = true, EnableUnitFiles = true, DisableUnitFiles = true, Reload = true } --: is(ASKS, Set(String))
--- sd_booted(3): systemd is the init system where this folder is.
-local SYSTEMD_RUNS = "/run/systemd/system"
--- Where runsvdir(8) is started with the system's services by those that start with runit: Void Linux, Artix, and Debian's package runit-run.
-local RUNIT_FOLDERS = { "/var/service", "/run/runit/service", "/etc/service" }
-
--- The init systems of this computer, as the sources of schedules.listed_services.
-local function service_sources(o)
+return function(o, event_loop, get_current_unix_seconds, create_process_listing, open_disks)
 	--: is(o, Options)
-	--: returns(List(listed_services.ScopedServiceSource))
-	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds } --: is(tools, runit_services.EventLoopWithUnixTime)
-	local sources = {} --: is(sources, List(listed_services.ScopedServiceSource))
-	local function add_source(scope, source)
-		--: is(scope, String); is(source, service_sources_of.Source)
-		--: returns()
-		sources[#sources + 1] = { scope = scope, source = source }
-	end
-	local bus = sys.connect_dbus
-	if bus and sys.files.status(SYSTEMD_RUNS) then
-		local systemd = require("schedules.systemd_service_source")
-		add_source("system", systemd(tools, require("dbus.interactive_authorization")(bus("system").service("org.freedesktop.systemd1"), ASKS)))
-		add_source("user", systemd(tools, bus("session").service("org.freedesktop.systemd1")))
-	end
-	local installed, commands_in = sys.installed_programs, sys.create_command_runner
-	local sv = installed and require("commands.installed_programs").find_program_path(installed, "sv")
-	if sv and commands_in then
-		local commands = commands_in(nil)
-		local program = commands.open(sv)
-		local taken = {} --: is(taken, Set(String))
-		local function add(scope, path)
-			--: is(scope, String); is(path, String)
-			--: returns(Boolean)
-			if not program or taken[path] or sys.files.find_file_type(path) ~= "dir" then return false end
-			taken[path] = true
-			add_source(scope, service_sources_of.of_services(runit_services({ event_loop = tools, program = program, service_folder_location = commands.create_path_capability(path, "write"), folder = o.folder(path) })))
-			return true
-		end
-		for _, path in ipairs(RUNIT_FOLDERS) do if add("system", path) then break end end
-		-- sv(8): SVDIR names the folder of the services that it means, which is how a person's own runsvdir is used.
-		local own = sys.getenv("SVDIR")
-		if own and own:sub(1, 1) == "/" then add("user", (own:gsub("(.)/+$", "%1"))) end
-	end
-	return sources
-end
-
-return function(o)
-	--: is(o, Options)
+	--: is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(create_process_listing, Optional(Function({ Function({}, { Number }) }, { program_rows.Listing }))); is(open_disks, Optional(Function({ Function({ String }, { folders.Folder }) }, { disk.Disks })))
 	local begins, tools, sources = {}, {}, {} --: is(begins, Map(String, Function({ carried.Endpoint }, { String }))); is(tools, List(programs.General)); is(sources, List(sources_of.Source))
 	-- What the window of each list is called, by its address: a window that a new start restores has nothing else to be called by.
 	local titles = {} --: is(titles, Map(String, String))
@@ -145,7 +96,7 @@ return function(o)
 		sources[#sources + 1] = listing_source.new({ id = at, label = named.label, scope = named.scope, said = said, kind = kind, shows = shows, written = o.written, list = list,
 			row_of = row_of, at_of = function(key) return rows_at .. key end, open = o.open })
 	end
-	local rows = o.sys.create_process_listing
+	local rows = create_process_listing
 	if rows then
 		-- Made when it's first asked for, as it opens files of its own.
 		local listing = nil --: is(listing, Optional(program_rows.Listing))
@@ -162,12 +113,12 @@ return function(o)
 		end
 		add_source(PROGRAMS, list_kinds.programs, "Running program", { "process_number" }, list_programs, function(row) return row end)
 	end
-	-- Only linux.system has buses, and the init systems that this knows are Linux's.
-	if o.sys.connect_dbus then
+	local list_service_sources = o.list_service_sources
+	if list_service_sources then
 		-- Made when it's first asked for, as it connects to the buses.
 		local listing = nil --: is(listing, Optional(service_rows.Listing))
 		begins[SERVICES] = function(side)
-			local made = listing or listed_services({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, sources = service_sources(o), none = "Can't list services: no systemd or runit found." })
+			local made = listing or listed_services({ event_loop = event_loop, sources = list_service_sources(), none = "Can't list services: no systemd or runit found." })
 			listing = made
 			return require("schedules.service_rows_codec").Listing(side).write(made, SERVICES)
 		end
@@ -202,14 +153,14 @@ return function(o)
 		add_tool("app_extensions", starting.AT, starting.TITLE)
 	end
 	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by pdog.viewers.trash.
-	local trashed = require("files.trash_list").create_trash_listing({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
+	local trashed = require("files.trash_list").create_trash_listing({ trash = o.trash, get_folder = o.folder, event_loop = event_loop })
 	if trashed then
 		local place = require("pdog.trash_actions")
 		begins[place.PLACE] = function(side) return require("files.trash_rows_codec").TrashListing(side).write(trashed, place.PLACE) end
 		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
 	end
 	-- The steps of all windows. The windows are handed the same record (pdog.program's `history`), which is why it's made here and given back.
-	local history = histories.new({ tools = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, now_unix_seconds = o.sys.now_unix_seconds })
+	local history = histories.new({ tools = event_loop, now_unix_seconds = get_current_unix_seconds })
 	begins[HISTORY] = function(side) return require("pdog.history_rows_codec").Listing(side).write(history.listing(), HISTORY) end
 	add_tool("history", HISTORY, histories.TITLE)
 	local function list_steps(told)
@@ -220,12 +171,12 @@ return function(o)
 	add_source(HISTORY, list_kinds.history, "Step", { "thing", "state" }, list_steps, function(row) return row end)
 	-- Only linux.system has drives.
 	local mount_image, watch_drives = nil, nil --: is(mount_image, Optional(Function({ String, Function({ Optional(String), String }, {}) }, {}))); is(watch_drives, Optional(Function({}, {})))
-	local disks_here = o.sys.open_disks
+	local disks_here = open_disks
 	if disks_here then
 		-- Made when it's first asked for, as it connects to the system's bus.
 		local known = nil --: is(known, Optional(drive_list.DriveListService))
 		local function drives()
-			local made = known or drive_list.create_drive_list_service({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), drive_check_interval_ms = DRIVES_AGAIN_MS, show_message = o.say })
+			local made = known or drive_list.create_drive_list_service({ event_loop = event_loop, disks = disks_here(o.folder), drive_check_interval_ms = DRIVES_AGAIN_MS, show_message = o.say })
 			known = made
 			return made
 		end

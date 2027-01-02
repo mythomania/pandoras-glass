@@ -3,11 +3,12 @@
 --   taking_over.begun(files, stand_in): to be called once a stand-in for the state has been begun: keeps the session that it begins with, by which join tells later what is new
 --   taking_over.list_moved_folders(taking, own) -> MovedFolders: from where anything in stand-ins for these OwnPlaces could be to where it is now
 --   taking_over.lead_on(files, taking, state, own): makes the session in this folder have the paths that things have now. To be called at each start, before the session is read.
---   taking_over.merge_fallback_folder(o, folder, stand_in, places) -> what the person has to know, a list, or nil and why it isn't all in the folder; then the program has to go on in the stand-in, in which nothing is missing
+--   taking_over.merge_fallback_folder(folder, stand_in, places, file_system, memory_allocator, replace_database_file, generate_random_bytes, get_current_unix_seconds) -> what the person has to know, a list, or nil and why it isn't all in the folder; then the program has to go on in the stand-in, in which nothing is missing
 --     o: a Computer. places: the program's folders that can have been elsewhere (pdog.joined_sessions). Nobody else may use either folder
 --   As long as nobody else changed the folder since the stand-in was filled from it, the stand-in is what comes after it, and takes its place, part by part. A part that both have changed:
 --     the session, typed texts and drafts are joined, and nothing of either is left out (pdog.joined_sessions)
 --     a store, and any other file, can't be joined: that of the folder stays, the other one is put beside it, whole, as NAME.apart, and the person is told
+local memories = require("bind.memory")
 local abilities = require("computer.platform_interface")
 local journals = require("pdog.journal")
 local json = require("web.json")
@@ -79,10 +80,11 @@ local function text_in(bytes)
 	return journals.new(disk, function() end):text(1)
 end
 
-function M.merge_fallback_folder(o, folder, stand_in, places)
-	--: is(o, abilities.Computer); is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
+function M.merge_fallback_folder(folder, stand_in, places, file_system, memory_allocator, replace_database_file, generate_random_bytes, get_current_unix_seconds)
+	--: is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
+	--: is(file_system, on_disk.FileSystem); is(memory_allocator, memories.Memory); is(replace_database_file, Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }))); is(generate_random_bytes, Function({ Number }, { String })); is(get_current_unix_seconds, Function({}, { Number }))
 	--: returns(Optional(List(String)), Optional(String))
-	local files, taking, tells = o.files, stand_ins.create_fallback_folders(o.files, o.memory.view), {} --: is(tells, List(String))
+	local files, taking, tells = file_system, stand_ins.create_fallback_folders(file_system, memory_allocator.view), {} --: is(tells, List(String))
 	-- The marks (files.fallback_folders) that they had, by path. planned: the session that names them, once nothing else is missing.
 	local added, planned = {}, "" --: is(added, Map(String, String)); is(planned, String)
 	local function note_added()
@@ -190,7 +192,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 			local own, contents = { store, store .. "-wal" }, {} --: is(contents, List(String))
 			for _, name in ipairs(parts.store or {}) do if name:sub(1, #store + 10) == store .. "-contents/" then contents[#contents + 1] = name end end
 			if not any(own, since.has_fallback_changed) then continue end
-			local move, why = o.replace_database_file, "SQLite is missing" --: is(why, Optional(String))
+			local move, why = replace_database_file, "SQLite is missing" --: is(why, Optional(String))
 			local function moved(to, coming)
 				--: is(to, String); is(coming, stand_ins.BeforeRenameCallback)
 				--: returns(Optional(Boolean))
@@ -291,8 +293,8 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 				local ok, why = taking.write_file_atomically(content, path, adding(path))
 				return ok and path or nil, why
 			end, random_hex = function(count)
-				return (o.random_bytes(count):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-			end, day_now = math.floor(o.now_unix_seconds() / 86400), text_in = text_in, session_before = before ~= "" and before or nil })
+				return (generate_random_bytes(count):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+			end, day_now = math.floor(get_current_unix_seconds() / 86400), text_in = text_in, session_before = before ~= "" and before or nil })
 		for number, bytes in pairs(joined.added_files) do
 			local path = there(("written.%d"):format(number))
 			must(taking.write_file_atomically(bytes, path, adding(path)))
