@@ -4536,8 +4536,7 @@ lua/tray/tray.lua TrayItem: item_id
 lua/computer/platform_interface.lua PreviewStoreOptions: permanent_drives
 lua/image/batch_conversion.lua ConvertedCopy: data_loss_message error_message
 lua/image/batch_conversion.lua ImageConverter: find_images close
-lua/image/batch_conversion.lua BatchConverterOptions: random_bytes log
-lua/image/batch_conversion.lua ConversionJob: image
+lua/image/batch_conversion.lua BatchConverterOptions: random_bytes
 lua/image/convertible_files.lua CopyFolder: write_error
 lua/image/convertible_files.lua FolderToSearch: folder_path
 lua/image/convertible_files.lua CurrentConversion: is_canceled

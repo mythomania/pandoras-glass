@@ -161,7 +161,7 @@ end, read = function(value)
 	local since_unix_seconds = nil --: is(since_unix_seconds, Optional(Number))
 	if not json_validation.is_null_or_missing(f.since_unix_seconds) then since_unix_seconds = json_validation.expect_number(f.since_unix_seconds) end
 	-- Newer versions can send causes that this one doesn't know.
-	local recognized_cause = f.cause == "unlisted folder" and "unlisted folder" or f.cause == "unsearched contents" and "unsearched contents" or nil
+	local recognized_cause = f.cause == "unlisted folder" and "unlisted folder" or f.cause == "unsearched contents" and "unsearched contents" or f.cause == "uncopied file" and "uncopied file" or nil
 	return { recognized_cause = recognized_cause, lost_item_description = json_validation.expect_text(f.what), identifying_content = content, reason = json_validation.expect_text(f.why), changes_missing_since_unix_seconds = since_unix_seconds }
 end, key_from_value = no_key, types_hash = "" } --: is(M.data_loss, JsonCodec(results.DataLoss))
 

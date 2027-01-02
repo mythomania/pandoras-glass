@@ -43,6 +43,8 @@ M.COPY_CHUNK_BYTES = 8 * 2 ^ 20
 -- After these, this File can still be used:
 -- delete_everywhere(callback): Deletes the file under all its names. nil if they aren't all known.
 -- list_properties(callback): Returns tags and other metadata.
+-- list_conversion_data_losses(callback): Returns what the content lacks of what it was converted from, such as transparency. Converts it if that
+--   hasn't happened yet. nil if the content wasn't converted, or if nobody knows.
 -- set_property(property, callback): Replaces all properties with this name.
 -- add_another_property(property, callback): Keeps the others. Succeeds if the file already has it, and fails if the storage has each name
 --   only once.
@@ -74,6 +76,7 @@ File.set_is_program = {} --: is_interface_field(File.set_is_program, Optional(Fu
 File.set_changed_at = {} --: is_interface_field(File.set_changed_at, Optional(Function({ Number, results.ResultCallback(File) }, { Operation })))
 File.delete_everywhere = {} --: is_interface_field(File.delete_everywhere, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 File.list_properties = {} --: is_interface_field(File.list_properties, Optional(Function({ results.ResultCallback(List(property.Property)) }, { Operation })))
+File.list_conversion_data_losses = {} --: is_interface_field(File.list_conversion_data_losses, Optional(Function({ results.ResultCallback(List(results.DataLoss)) }, { Operation })))
 File.set_property = {} --: is_interface_field(File.set_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
 File.add_another_property = {} --: is_interface_field(File.add_another_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
 File.remove_property = {} --: is_interface_field(File.remove_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
@@ -238,6 +241,7 @@ M.file_interface_function_effects = {
 	[File.set_changed_at] = { is_safe_to_repeat = true },
 	[File.delete_everywhere] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
 	[File.list_properties] = { changes_nothing_observable = true },
+	[File.list_conversion_data_losses] = { changes_nothing_observable = true },
 	[File.set_property] = { is_safe_to_repeat = true },
 	[File.add_another_property] = { is_safe_to_repeat = true },
 	[File.remove_property] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
