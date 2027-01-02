@@ -34,6 +34,8 @@ All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` an
 - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". `library_test.lua` compares `lua_library.lua` with LuaJIT on random arguments only.
   Add arguments chosen from the manual and LuaJIT's source; expected results come from running LuaJIT.
 
+- A method call on a value of one of two types, `(element or other).method()`, was accepted in the web page's code for `Element` and `HTMLElement`, but the compiler to JavaScript refused it.
+
 ## The type checker and the language
 
 - **Subtyping instead of `OneOf` in our code.** `OneOf`, enums, DUs and literal types "can be a thing, HOWEVER we want to avoid using them ourselves imo", "ideally sooner rather than later".
@@ -112,7 +114,8 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **Remove:** what still needs it, and what nothing needs afterwards.
 - One general, composable query for rare questions (what something reaches, who implements an interface, who reads or writes a field, duplicates). Answers say where they may be incomplete.
 - **Change every place at once,** "ideally eventually this would be THE control surface for semantic refactors". Built for Lua (`change.lua`, [changing_code.md](changing_code.md)), with
-  renaming locals and moving files and declarations. Missing: `Mutable` on the same base; moving declarations out of a function; several kinds of change in one request; keeping the request so
+  renaming locals and moving files and declarations, also out of a function. Missing: `Mutable` on the same base; moving constructors of a split file through code that has no caller in the composition root (the browser client);
+  several kinds of change in one request; keeping the request so
   it can be undone, varied and compared. Nothing about a single change is built in ("hard coding is forbidden").
 - **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
 - **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
@@ -249,6 +252,14 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   translations are all functions that can be replaced and combined. An element says by its type whether its text is interface text or content, so the checker reports each place that doesn't.
   Interface text keeps the values in it apart from its template, so that the name in "Move “notes.txt” to trash" stays as it is. Search still finds an action by its original label.
 - **Emoji shortcodes outside open text files** (built for those: documents.md): most other fields, such as search and rename, neither replace nor suggest them, and neither do fields in the web page.
+- **Suggestions for shortcodes show the emoji first,** `😄 :smile:` ("shouldn't emojis be before shortcodes"). Today the shown text has to start with what was typed, as it's filtered by that.
+- Proposed, not decided: symbols with short names (HTML's, in `data/net/html-entities.txt`) in the same suggestions, after the emoji, and a search for all Unicode characters by name.
+- **Input method for all apps** ("we'd need that as part of the 'everything' support eventually"): shortcodes, compose sequences and text replacement in every app. One interface, with an
+  implementation for each system: `zwp_input_method_v2` (Hyprland, Sway, niri), `zwp_input_method_v1` (KDE), IBus (GNOME), IBus or XIM (X11), and those of Windows and macOS. With v2 only one can run
+  at a time. So that people keep Fcitx or IBus with their languages and dictionaries, pdog passes keys on to those ("fcitx/ibus proxy /j") and shows what they answer. Fcitx's D-Bus interface has that:
+  `ProcessKeyEvent`, `CommitString`, and the list of candidates in `UpdateClientSideUI`. IBus: keys and text yes, the list not confirmed. To solve: Fcitx must leave the v2 place to pdog, and apps that
+  talk to Fcitx or IBus directly bypass pdog. An input method sees what is typed in other apps, so what it may do with that has to be limited.
+- Hints of buttons in the main row cover the editing tools above it in small windows. They should appear where there are no controls.
 - **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
   `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
 - **Controls from a signature,** "design automation", "should internally be just another projection of the api": "buttons to do arbitrary things", "drop areas to do arbitrary things",

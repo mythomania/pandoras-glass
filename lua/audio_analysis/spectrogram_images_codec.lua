@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "c0462f61"
+local TYPES_HASH = "50ab99fc"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local SpectrogramImages_by_registered_object = weak_maps.create() --: is(SpectrogramImages_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, spectrogram_images.SpectrogramImages))

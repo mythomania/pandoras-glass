@@ -8,6 +8,7 @@
 -- A change of the text replaces the text that was read, which Notion itself looks for: if somebody changed something in it meanwhile, nothing happens, and what they added before or after it stays. Of the properties only those are sent that change, but nothing keeps somebody else from changing the same one between looking and writing.
 -- Links lead to pages. Notion's Markdown doesn't say which heading is which, so a link to one is told as lost, and can't be made. Not built: files, comments, more than one data source.
 -- Nothing of this was tried with Notion itself, only with a stand-in made from its description.
+local html_serializers = require("documents.html_serializer")
 local by_id = require("notes.id_linked_notes")
 local dates = require("documents.timestamps")
 local day_names = require("notes.day_names")
@@ -34,7 +35,8 @@ local M = {}
 --: local Running = results.Operation
 --: local Json = json.Json
 --: local Write = keepings.Write
---: Options = { tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, data_source_id = String, poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, data_source_id = String, poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: extends(Options, html_serializers.HtmlSerializerDependency)
 -- By name: what kind of column it is.
 --: Columns = Map(String, String)
 
@@ -408,7 +410,7 @@ function M.open(options, told)
 			return { cancel = function() is_over = true end }
 		end } --: is(keeping, keepings.Keeping)
 		local scheme = { written = function(key) return "https://www.notion.so/" .. key end, read = key_in, nothing = nil, title_in = nil } --: is(scheme, by_id.Scheme)
-		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = nil, has_parts = false, can_have = function(one)
+		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = nil, has_parts = false, can_have = function(one)
 			local column = column_of[one.name]
 			local kind = column and KINDS[columns[column] or ""]
 			if not column or not kind then return "these pages don't have the column " .. one.name end

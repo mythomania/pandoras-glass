@@ -12,7 +12,6 @@ local formats = require("pdog.document_formats")
 local formatted = require("pdog.formatted_document_types")
 local pixel_images = require("draw.pixel_image")
 local text_files = require("pdog.text_files")
-local from_document = require("pages.from_document")
 local languages = require("writing.languages")
 local links = require("pdog.link_targets")
 local layouts = require("text.layout")
@@ -27,9 +26,10 @@ local viewings = require("pages.document_view")
 local way = require("pdog.viewer")
 local document_way = require("pdog.viewers.document")
 local zips = require("files.formats.zip")
+--: local document_page_converter = require("pages.document_page_converter")
 
 --: extends(parts.ScrollableDocument, shown.DocumentView)
---: extends(links.Offer, from_document.ImageReplacementLink)
+--: extends(links.Offer, document_page_converter.ImageReplacementLink)
 --: Fit = { width = Number, height = Number }
 local Web = {} --: is_interface(Web)
 function Web.may(document_path, picture_address)
@@ -42,8 +42,9 @@ function Web.read(picture_address, document_path, is_requested_by_person, pictur
 end
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
 --: PictureOf = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {})
---: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.SyntaxHighlighter, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: Options = { document_readers_by_format_id = Map(String, formats.DocumentReaderWithFormat), document_page_converter = document_page_converter.DocumentPageConverter, tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.SyntaxHighlighter, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
 --: is_data_type(Options)
+--: extends(Options, formats.DocumentDisplayDependencies)
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
@@ -73,7 +74,7 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local readers = formats.readers(o.tools)
+	local readers, converter = o.document_readers_by_format_id, o.document_page_converter
 	local function glance(content, format, told)
 		--: is(content, String); is(format, String); is(told, Function({ Optional(way.Thumbnail) }, {}))
 		local one = readers[format]
@@ -83,9 +84,9 @@ return function(o)
 			-- Other encodings show their text.
 			if not text_files.is_text(content) then return told(nil) end
 		end
-		one.reader.read_document({ content = content, format = one.format }, function(result)
+		one.reader_for_document_format.read_document({ content = content, format = one.document_format }, function(result)
 			if result.discriminator ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
-			told(previews.create_thumbnail(o.tools, result.value.value))
+			told(previews.create_thumbnail(converter, o.tools, result.value.value))
 		end)
 	end
 	--: is(glance, document_way.Glance)
@@ -110,7 +111,7 @@ return function(o)
 		local worn, scale = nil, 1 --: is(worn, Optional(seens.Document))
 		local is_closed, code_count, coloring = false, 0, {} --: is(coloring, List(colorers.HighlightingSession))
 		local function look()
-			--: returns(from_document.DocumentStyle)
+			--: returns(document_page_converter.DocumentStyle)
 			local now = worn
 			if not now then error("nobody has said how the document looks", 0) end
 			local colors = code_colors.get_diff_background_colors(now.ink)
@@ -168,22 +169,24 @@ return function(o)
 			return steps.operation
 		end
 		--: is(image, viewings.LoadImage)
-		local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS }, get_document_style = look,
+		local function replacement_of(address)
+			local remote, from_web = links.loaded(address), o.web
+			if not remote or not from_web then return nil end
+			local offer_of = nil --: is(offer_of, Optional(document_page_converter.ImageReplacementLink))
+			local why = failures[remote]
+			if why then offer_of = links.failure(remote, why)
+			elseif not is_once and not from_web.may(o.path_of(around.get_address()), remote) then offer_of = links.offer(remote) end
+			return offer_of
+		end
+		--: is(replacement_of, document_page_converter.GetImageReplacement)
+		local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS },
 			is_dark = function() return false end, load_image = image, syntax_highlighting = { request_highlighting = marks, get_color = function(name)
 				local now = worn
 				return now and color_of(code_colors.get_syntax_colors(now.ink), name)
 			end }, get_text_halo = function()
 				local halo = worn and worn.halo
 				return halo and { color = halo.color, width_em = halo.wide } or nil
-			end, has_transparent_canvas = true, get_syntax_tree = function() return nil end, get_image_replacement = function(address)
-				local remote, from_web = links.loaded(address), o.web
-				if not remote or not from_web then return nil end
-				local offer_of = nil --: is(offer_of, Optional(from_document.ImageReplacementLink))
-				local why = failures[remote]
-				if why then offer_of = links.failure(remote, why)
-				elseif not is_once and not from_web.may(o.path_of(around.get_address()), remote) then offer_of = links.offer(remote) end
-				return offer_of
-			end, open_link = function(address)
+			end, has_transparent_canvas = true, open_link = function(address)
 				local offered = links.image_address_from_load_link(address)
 				if offered then return offer(offered) end
 				local again = links.image_address_from_retry_link(address)
@@ -216,13 +219,13 @@ return function(o)
 			if before then before.cancel() end
 			local one = readers[format]
 			if not one then return ready("Unsupported format.") end
-			last = one.reader.read_document({ content = content, format = one.format }, function(result)
+			last = one.reader_for_document_format.read_document({ content = content, format = one.document_format }, function(result)
 				if is_closed then return end
 				if result.discriminator ~= "done" then return ready(results.error_message_from_result(result)) end
 				let_go()
 				local is_newer, new = document ~= nil, result.value.value
 				document, held = new, formats.pictures(new)
-				viewing:set_source({ discriminator = "document", document = new }, is_newer)
+				viewing:set_source({ discriminator = "document", document = new, document_page_converter = converter, document_page_options = { get_syntax_tree = function() return nil end, get_image_replacement = replacement_of }, get_document_style = look }, is_newer)
 				ready(nil)
 			end)
 		end, wear = function(document_look, now_scale)

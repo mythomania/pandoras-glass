@@ -57,7 +57,8 @@ local KINDS = {
 	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
 	document = function(world, text)
 		local own = samples.FORMATS.markdown(world)
-		return { discriminator = "document", document = world.value(function(told) return own.reader.read_document({ content = text or MARKDOWN, format = assert(documents.find_format_by_name(own.reader.supported_formats, own.format)) }, told) end).value }
+		return { discriminator = "document", document = world.value(function(told) return own.reader.read_document({ content = text or MARKDOWN, format = assert(documents.find_format_by_name(own.reader.supported_formats, own.format)) }, told) end).value,
+			document_page_converter = require("pdog.startup.document_page_converter").create_document_page_converter(), document_page_options = { get_syntax_tree = function() return nil end, get_image_replacement = nil }, get_document_style = function() return DOCUMENT_STYLE end }
 	end,
 }
 
@@ -67,7 +68,7 @@ local function shown(world, source, options)
 	local bundled = assert(all.load_face(support.BUNDLED))
 	local own = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = bundled })
 	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
-	local viewing = document_view.create({ fonts = own, math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return options.is_dark or false end, load_resource = options.load, decode_image = options.picture, get_syntax_tree = function() return nil end, open_link = function(address) followed[#followed + 1] = address end })
+	local viewing = document_view.create({ fonts = own, math_font_families = {}, is_dark = function() return options.is_dark or false end, load_resource = options.load, decode_image = options.picture, open_link = function(address) followed[#followed + 1] = address end })
 	viewing:set_source(source, false)
 	local get_screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end
 	local borrowed = options.engine and engine_element.create(viewing, { engine = options.engine, when = options.when, load_page_resource = nil, runs_scripts = false, get_accessible_name = function() return "Bulbs" end, is_dark = function() return false end, font_size_px = 16, open_link = function() end }) or nil

@@ -9,7 +9,7 @@ local file_codec = require("files.file_codec")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "5e06657b"
+local TYPES_HASH = "4a3554b0"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local PictureEdits_by_registered_object = weak_maps.create() --: is(PictureEdits_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, remote_image_edits.PictureEdits))

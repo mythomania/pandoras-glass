@@ -1,5 +1,6 @@
 -- Creates the CSS for the style sheet of a page (ui.style_sheets), in a form that is similar to handwritten CSS. ui.window_styles
 -- implements the same properties for windows. ui.page uses this module.
+local formatted_text_styles = require("ui.formatted_text_styles")
 local object_fit_css = require("ui.object_fit_css")
 local layout_styles = require("ui.layout_styles")
 local style_sheets = require("ui.style_sheets")
@@ -19,6 +20,15 @@ local format_rem, format_number, format_percentage = layout_interface.format_rem
 local DOWN_POLYGON, RIGHT_POLYGON, LEFT_POLYGON = control_symbols.format_css_polygon(control_symbols.get_symbol("down", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("beside", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("beside", true))
 local TICK_POLYGON, DASH_POLYGON = control_symbols.format_css_polygon(control_symbols.get_symbol("tick", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("dash", false))
 
+-- The same as for `pre` below, for the code in formatted texts.
+local MONOSPACE_DECLARATIONS = "--font-size: var(--code-size, 1); font: var(--code-weight, 400) calc(1em * var(--code-ratio, 1)) var(--code-font, ui-monospace, monospace); font-feature-settings: var(--code-features, normal); font-variation-settings: var(--code-axes, normal); tab-size: 4;"
+
+local function indent_css(css)
+	--: is(css, String)
+	--: returns(String)
+	return (css:gsub("([^\n]+)", "\t%1"))
+end
+
 -- The CSS that is the same for all pages. It only removes differences between browsers and windows, and contains no design. The sizes are
 -- those of ui.window_renderer.
 -- There is one exception: if a group is as wide as the preferred width of a field inside, the padding of the field is added to the 12em,
@@ -26,14 +36,14 @@ local TICK_POLYGON, DASH_POLYGON = control_symbols.format_css_polygon(control_sy
 M.BASE_CSS = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
-	body, h1, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
+	body, h1, h2, h3, h4, h5, h6, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
 	/* Browsers don't agree on what a fieldset does with more height than it needs. */
 	fieldset, dialog, menu { align-content: start; }
 	fieldset { min-inline-size: auto; }
 	html { text-align: left; font-family: system-ui, sans-serif; }
 	html:dir(rtl) { text-align: right; }
-	h1, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
-	h1, button, input, textarea, select { font: inherit; }
+	h1, h2, h3, h4, h5, h6, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
+	h1, h2, h3, h4, h5, h6, button, input, textarea, select { font: inherit; }
 	a { color: inherit; text-decoration: none; }
 	button, input, textarea, select {
 		margin: 0;
@@ -44,7 +54,7 @@ M.BASE_CSS = [[
 		background: none;
 		text-align: inherit;
 	}
-	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
+	h1, h2, h3, h4, h5, h6, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	/* The variables are the fonts of the settings, if the page has any. */
 	pre, textarea[data-letters="fixed"] {
 		--font-size: var(--code-size, 1);
@@ -239,19 +249,34 @@ M.BASE_CSS = [[
 	:is(main, section) > table { max-height: none; overflow: visible; contain: none; }
 	thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	tr { cursor: default; }
+
+]] .. indent_css(formatted_text_styles.create_default_part_css(".formatted_text", "color-mix(in srgb, currentcolor 35%, transparent)", MONOSPACE_DECLARATIONS)) .. indent_css(formatted_text_styles.create_default_syntax_css(".formatted_text")) .. [[
+	/* Highlighted code and links are parts of a line here, and not elements of their own as above. */
+	.formatted_text pre :is(a, span) { white-space: inherit; unicode-bidi: normal; }
+	/* These replace the rules above for the tables and checkboxes of a UI. A table that is too wide scrolls. */
+	.formatted_text table { display: block; width: fit-content; max-width: 100%; max-height: none; overflow: auto; contain: none; }
+	.formatted_text input { appearance: auto; width: 13px; height: 13px; opacity: 1; }
+	.formatted_text input::before { content: none; }
 }
 ]]
 
 -- The kinds that can have a rule with their name, in the order of the CSS.
-local ELEMENT_KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
-	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
+local ELEMENT_KINDS = { "page", "top", "heading", "heading_1", "heading_2", "heading_3", "heading_4", "heading_5", "heading_6", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
+	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator", "formatted_text" }
 --: is(ELEMENT_KINDS, List(String))
+for _, kind in ipairs(formatted_text_styles.PART_KINDS) do ELEMENT_KINDS[#ELEMENT_KINDS + 1] = kind end
 local SELECTORS_BY_KIND = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
 	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', meter = '[role="meter"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
-	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
+	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]', formatted_text = ".formatted_text" }
 --: is(SELECTORS_BY_KIND, Map(String, String))
+for i = 1, 6 do SELECTORS_BY_KIND[("heading_%d"):format(i)] = ("h%d"):format(i) end
+for _, kind in ipairs(formatted_text_styles.PART_KINDS) do SELECTORS_BY_KIND[kind] = ":is(" .. formatted_text_styles.get_part_selector(kind) .. "):where(.formatted_text *)" end
+-- Formatted texts contain the same HTML elements, which have other rules there.
+local KINDS_OUTSIDE_FORMATTED_TEXTS = { "group", "table", "row", "cell", "unfold", "summary" }
+--: is(KINDS_OUTSIDE_FORMATTED_TEXTS, List(String))
 -- The selectors of some kinds depend on whether the page contains other elements that use the same HTML element.
---: PageFeatures = { has_menus = Boolean, has_checkboxes = Boolean, has_multiline_fields = Boolean, has_planes = Boolean, has_sliders = Boolean }
+-- has_lower_heading_levels: the page contains headings below the first level.
+--: PageFeatures = { has_formatted_texts = Boolean, has_lower_heading_levels = Boolean, has_menus = Boolean, has_checkboxes = Boolean, has_multiline_fields = Boolean, has_planes = Boolean, has_sliders = Boolean }
 local function create_selectors_by_kind(page_features)
 	--: is(page_features, PageFeatures)
 	--: returns(Map(String, String))
@@ -259,7 +284,9 @@ local function create_selectors_by_kind(page_features)
 	--: is(selectors, Map(String, String))
 	for kind, element in pairs(SELECTORS_BY_KIND) do selectors[kind] = element end
 	if page_features.has_menus then selectors.button = "button:where(:not(menu *))" end
-	if page_features.has_checkboxes or page_features.has_sliders then selectors.field = 'input:where(:not([type="checkbox"], [type="radio"], [type="range"]))' end
+	if page_features.has_lower_heading_levels then selectors.heading = ":is(h1, h2, h3, h4, h5, h6)" end
+	if page_features.has_formatted_texts then for _, kind in ipairs(KINDS_OUTSIDE_FORMATTED_TEXTS) do selectors[kind] = (selectors[kind] or "") .. ":where(:not(.formatted_text, .formatted_text *))" end end
+	if page_features.has_checkboxes or page_features.has_sliders or page_features.has_formatted_texts then selectors.field = 'input:where(:not([type="checkbox"], [type="radio"], [type="range"]))' end
 	if page_features.has_planes then selectors.picture = "img:where(:not(figure *))" end
 	if page_features.has_multiline_fields then selectors.field = ":is(" .. (selectors.field or "") .. ", textarea)" end
 	return selectors
@@ -727,6 +754,8 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 	local declarations, blocks, layout = {}, {}, style_declarations.layout
 	--: is(declarations, List(String))
 	--: is(blocks, List(String))
+	local block_gap_rem = layout and layout.discriminator == "down" and formatted_text_styles.BLOCK_CONTAINER_KINDS[kind] and (layout.gap_rem or 0) or nil
+	if block_gap_rem then blocks[1] = "& > * + * {\n\tmargin-top: " .. format_rem(block_gap_rem) .. ";\n}" end
 	if layout and KINDS_WITH_LAYOUT[kind] then
 		local rule, area_names = state.style_sheet[style_name], list_area_names(layout)
 		local layout_declarations = create_layout_declarations(state, layout, style_name, not is_unconditional and rule and rule.layout or nil)
@@ -904,7 +933,7 @@ local MAX_EXAMINED_TABLE_ROWS = 100
 local function collect_style_uses(page)
 	--: is(page, page_description.Page)
 	--: returns(List(StyleUse), PageFeatures)
-	local page_features = { has_menus = false, has_checkboxes = false, has_multiline_fields = false, has_planes = false, has_sliders = false }
+	local page_features = { has_formatted_texts = false, has_lower_heading_levels = false, has_menus = false, has_checkboxes = false, has_multiline_fields = false, has_planes = false, has_sliders = false }
 	--: is(page_features, PageFeatures)
 	local uses, uses_by_name = {}, {}
 	--: is(uses, List(StyleUse))
@@ -953,6 +982,8 @@ local function collect_style_uses(page)
 			end
 			use_cells(page_element.sample_cells or {})
 		elseif page_element.discriminator == "unfold" then walk(page_element.content)
+		elseif page_element.discriminator == "formatted_text" then page_features.has_formatted_texts, page_features.has_lower_heading_levels = true, true
+		elseif page_element.discriminator == "heading" then page_features.has_lower_heading_levels = page_features.has_lower_heading_levels or (page_element.page_heading_level or 1) > 1
 		elseif page_element.discriminator == "button" then page_features.has_menus = page_features.has_menus or page_element.list_menu_items ~= nil
 		elseif page_element.discriminator == "plane" then
 			page_features.has_planes = true
@@ -1085,6 +1116,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 	--: is(container_selector, Optional(String))
 	--: returns(String)
 	local uses, page_features = collect_style_uses(page)
+	if page_features.has_formatted_texts then formatted_text_styles.validate_formatted_text_rules(page.style_sheet) end
 	local sheet, used = style_sheets.create_style_sheet(page.style_sheet), {}
 	--: is(used, Map(String, Boolean))
 	for _, use in ipairs(uses) do used[use.name] = true end

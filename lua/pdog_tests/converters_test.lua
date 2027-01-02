@@ -3,11 +3,12 @@ local comparing = require("documents.document_diff")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local neighbors = require("pdog_tests.neighbors")
+local chosen_html_serializer = require("pdog.startup.html_serializer")
 local support = ...
 local samples = require("pdog_tests.document_samples")(support)
 
 local function our_reader(world)
-	return documents.create_combined_reader(world.tools, { require("documents.markdown").create_reader(world.tools), require("documents.html").create_reader(world.tools) })
+	return documents.create_combined_reader(world.tools, { require("documents.markdown").create_reader(chosen_html_serializer.create_html_serializer(), world.tools), require("documents.html").create_reader(chosen_html_serializer.create_html_serializer(), world.tools) })
 end
 local function original(world, name) return { content = samples.FORMATS[name](world).content, format = formats[name] } end
 local function read(world, reader, what) return world.value(function(told) return reader.read_document(what, told) end) end
@@ -18,8 +19,8 @@ local function named(losses)
 end
 
 local WRITERS = {
-	markdown = function(world) return { writer = require("documents.markdown").create_writer(world.tools), format = formats.markdown } end,
-	html = function(world) return { writer = require("documents.html").create_writer(world.tools), format = formats.html, loses = "p. 3" } end,
+	markdown = function(world) return { writer = require("documents.markdown").create_writer(chosen_html_serializer.create_html_serializer(), world.tools), format = formats.markdown } end,
+	html = function(world) return { writer = require("documents.html").create_writer(chosen_html_serializer.create_html_serializer(), world.tools), format = formats.html, loses = "p. 3" } end,
 }
 return neighbors.each(support, WRITERS, { a_new_document_says_the_same = function(world, own, eq)
 	local before = read(world, our_reader(world), original(world, "markdown")).value

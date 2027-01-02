@@ -13,7 +13,11 @@ local floor = math.floor
 -- primary_face: the first available font. has_synthetic_italic, has_synthetic_bold: the style was asked for and primary_face doesn't have
 -- it.
 --: Font = { font_list = layouts.LayoutFonts, primary_face = Face, has_synthetic_italic = Boolean, has_synthetic_bold = Boolean, get_metrics = Function({ Number }, { Metrics }) }
---: Fonts = { find_font = Function({ List(String), Number, Boolean }, { Font }) }
+local Fonts = {} --: is_interface(Fonts)
+function Fonts.find_font(families, weight, is_italic)
+	--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
+	--: returns(Font)
+end
 --: extends(text_fonts.FontList, layouts.LayoutFonts)
 -- generic_families: for "serif", "sans-serif", "monospace", "cursive", "fantasy" and "system-ui", the families to use, best first.
 --: Options = { system_fonts = Optional(text_fonts.SystemFonts), generic_families = Map(String, List(String)), last_resort_face = Face }
@@ -162,5 +166,7 @@ function M.create(font_loader, options)
 	end
 	return { find_font = find_font }
 end
+
+M.Fonts = Fonts
 
 return M

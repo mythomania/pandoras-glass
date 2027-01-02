@@ -6,7 +6,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local field_help = require("ui.field_help")
 local text_fields = require("ui.text_field")
-local markdown_elements = require("ui.markdown_elements")
+--: local markdown_elements = require("ui.markdown_elements")
 local marking_menu = require("ui.marking_menu")
 local backdrop_renderer = require("backdrop.backdrop_renderer")
 local attached_popup = require("ui.attached_popup")
@@ -18,10 +18,11 @@ local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
 --: HelpPopupOptions = {
+--:   create_markdown_elements = markdown_elements.CreateMarkdownElements,
 --:   user_preferences = elements.UserPreferences, get_colors = Function({}, { marking_menu.ControlColors }), get_pixels_per_unit = Function({}, { Number }),
 --:   open_popup = Function({ Function({ String }, { elements.Element }), attached_popup.AttachedPopupPlacement, Optional(attached_popup.PointerEventCallback) }, { Optional(attached_popup.AttachedPopup) }),
 --: }
---: is_data_type(HelpPopupOptions)
+--: is_data_type(HelpPopupOptions); extends(HelpPopupOptions, markdown_elements.MarkdownElementsDependency)
 
 -- In logical pixels. MAX_LIST_HEIGHT_PX: the maximum height of the items. PADDING_PX: the space around the content.
 local TEXT_SIZE_PX, LIST_WIDTH_PX, MAX_TEXT_WIDTH_PX, MAX_LIST_HEIGHT_PX, PADDING_PX = 14, 340, 460, 260, 8
@@ -83,7 +84,7 @@ local function create_popup_element(options, help, popup, explanation_cache)
 		--: is(text, String); is(text_size_px, Number); is(text_color, Number)
 		--: returns(List(elements.Element))
 		if explanation_cache.text_color ~= colors.text_color then explanation_cache.text_color, explanation_cache.elements_by_markdown = colors.text_color, {} end
-		local explanation_elements = explanation_cache.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = user_preferences, text_size_px = text_size_px, text_color = text_color, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, max_bytes = field_help.MAX_EXPLANATION_BYTES })
+		local explanation_elements = explanation_cache.elements_by_markdown[text] or options.create_markdown_elements(text, { user_preferences = user_preferences, text_size_px = text_size_px, text_color = text_color, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, max_bytes = field_help.MAX_EXPLANATION_BYTES })
 		explanation_cache.elements_by_markdown[text] = explanation_elements
 		return explanation_elements
 	end

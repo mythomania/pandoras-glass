@@ -454,6 +454,38 @@ return function(meaning, world)
 	end
 	M.new_mover = new_mover
 
+	-- The pieces of two rewrites after each other
+	local function join_rewrite_pieces(first_pieces, second_pieces)
+		local joined = {}
+		for _, first in ipairs(first_pieces) do
+			for _, second in ipairs(second_pieces) do
+				local from = math.max(first.new_from, second.old_from)
+				local to = math.min(first.new_from + first.old_to - first.old_from, second.old_to)
+				if from <= to then
+					joined[#joined + 1] = { old_from = first.old_from + from - first.new_from, old_to = first.old_from + to - first.new_from, new_from = second.new_from + from - second.old_from }
+				end
+			end
+		end
+		return joined
+	end
+	M.join_rewrite_pieces = join_rewrite_pieces
+
+	-- What carry.lua is to hand down for a constructor of a move out of a function: as `handed` of a change, with the constructor's type, which isn't declared before the change.
+	--   constructor: of move_declarations_out_of_function.lua. composition_root_condition: where the implementation can be loaded
+	function M.constructor_to_hand_down(constructor, composition_root_condition)
+		local facts = {}
+		for name, value in pairs(meaning.facts) do facts[name] = value end
+		local problems = {}
+		local things = carry.read({ [constructor.constructor_name] = { type = "Function({}, {})",
+			available = { { write = constructor.implementation_local_name .. "." .. constructor.constructor_name, where = composition_root_condition } } } },
+			{ add = function(message) problems[#problems + 1] = message end, modules = { [constructor.implementation_local_name] = true }, facts = facts, where = "the move out of a function" })
+		if problems[1] then return nil, table.concat(problems, "; ") end
+		local thing = things[constructor.constructor_name]
+		thing.type_parts = constructor.constructor_type_parts
+		thing.field_of_parts = { { module = constructor.interface_local_name }, "." .. constructor.constructor_dependency_type_name }
+		return things
+	end
+
 	-- The Id that declares the local variable which the place renames, or nil
 	local function local_renamed_by_place(file, place)
 		local node = place.step and place.step.writes_single_name and place.node
@@ -481,7 +513,7 @@ return function(meaning, world)
 	local WAITS = {}
 
 	-- The edit that requires a module in this file: after the modules that it requires already
-	local function require_edit(file, name, module)
+	local function require_edit(file, name, module, is_for_annotations_only)
 		local first, last_require = nil, nil
 		for _, statement in ipairs(file.chunk.body) do
 			local is_require = false
@@ -493,7 +525,7 @@ return function(meaning, world)
 				if last_require then break end
 			end
 		end
-		local line = ("local %s = require(\"%s\")"):format(name, module)
+		local line = ("%slocal %s = require(\"%s\")"):format(is_for_annotations_only and "--: " or "", name, module)
 		if last_require then return { from = last_require.to + 1, to = last_require.to, parts = { "\n" .. line } } end
 		first = first or file.chunk.body[1]
 		return { from = first.from, to = first.from - 1, parts = { line .. "\n" } }
@@ -556,8 +588,11 @@ return function(meaning, world)
 			for name in pairs(place.modules) do modules_needed[name] = true end
 		end
 		for name in in_order(modules_needed) do
-			if not file.module_names[name] then
-				local edit = require_edit(file, name, change.modules[name])
+			local is_for_annotations_only = change.annotation_module_names and change.annotation_module_names[name]
+			-- A `--: local` of it isn't a statement of the file, so it isn't in module_names.
+			local is_annotated_already = is_for_annotations_only and file.source:find(("\n--: local %s = require(\"%s\")\n"):format(name, change.modules[name]), 1, true)
+			if not file.module_names[name] and not is_annotated_already then
+				local edit = require_edit(file, name, change.modules[name], is_for_annotations_only)
 				edit.place = name
 				edits[#edits + 1] = edit
 			end
@@ -607,11 +642,14 @@ return function(meaning, world)
 			end
 		end)
 		for name in in_order(modules_needed) do
+			-- A module that the change creates isn't found yet, and is required only by what is written here.
+			if change.created_module_names and change.created_module_names[name] then goto next_module end
 			local wanted, local_name = world.resolve(file.path, change.modules[name]), file.module_names[name] or name
 			if not wanted then return nil, "this file can't get the module '" .. change.modules[name] .. "'" end
 			for at, node in pairs(name_at) do
 				if node.name == local_name and not old_of(at) and local_modules[declarations[node]] ~= wanted then return nil, "'" .. local_name .. "' is something else there" end
 			end
+			::next_module::
 		end
 		for _, place in ipairs(places) do
 			if place.step and place.step.same_program and world.compare(file.source, source) ~= "identical" then return nil, "it would be another program" end
@@ -640,17 +678,7 @@ return function(meaning, world)
 		end
 		if not edits[1] then return result end
 		local source, pieces = rewrite.apply(result.source, edits)
-		local joined = {}
-		for _, first in ipairs(result.pieces) do
-			for _, second in ipairs(pieces) do
-				local from = math.max(first.new_from, second.old_from)
-				local to = math.min(first.new_from + first.old_to - first.old_from, second.old_to)
-				if from <= to then
-					joined[#joined + 1] = { old_from = first.old_from + from - first.new_from, old_to = first.old_from + to - first.new_from, new_from = second.new_from + from - second.old_from }
-				end
-			end
-		end
-		return { source = source, pieces = joined, lost = result.lost }
+		return { source = source, pieces = M.join_rewrite_pieces(result.pieces, pieces), lost = result.lost }
 	end
 
 	function M.write(change, file, places, carried)
