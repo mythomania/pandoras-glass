@@ -210,7 +210,6 @@ lua/image/convertible_files.lua: lua/files/file_system.lua lua/image/metadata/co
 lua/image/cropped_reader.lua: lua/image/large_image.lua
 lua/image/flattened_reading.lua: lua/documents/archive.lua lua/files/file_system.lua lua/files/formats/zip.lua
 lua/image/image_cropper.lua: lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
-lua/image/image_encoder.lua: lua/files/file_system.lua
 lua/image/image_reader.lua: lua/files/file_system.lua
 lua/image/in_process_converter.lua: lua/files/file_system.lua lua/image/convertible_files.lua lua/image/flattened_reading.lua lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
 lua/image/libraries.lua: lua/files/file_system.lua

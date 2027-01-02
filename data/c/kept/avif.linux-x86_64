@@ -1,0 +1,1921 @@
+Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept between starts"
+version avif 1.4.2
+entry avif avif 1.4.2 linux-x86_64 avif/avif.h ; data/c/avif/ data/c/LIBC/ ; data/c/claims/avif/looked-up.claims ; ;
+file 52320f53a0a8803b
+input d74df21e810a49be data/c/avif/avif/avif.h
+input - data/c/avif/bits/alltypes.h
+input - data/c/avif/bits/stdint.h
+input - data/c/avif/stddef.h
+input - data/c/avif/stdint.h
+input dc30bf44f8d753b2 data/c/claims/avif/looked-up.claims
+input f0dab6ae717396b4 data/c/libc/stddef.h
+input d620fd436ccfcd1b data/c/libc/stdint.h
+input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
+input e6c9a4dc25c83d63 data/c/libc/x86_64/bits/stdint.h
+input - data/c/libc/x86_64/stddef.h
+input - data/c/libc/x86_64/stdint.h
+input 742e23507aab4a72 lua/bind/argument_checks.lua
+input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
+input bb5bb781510af67a lua/bind/binding_generator.lua
+input 134bbc89a6c5d693 lua/bind/c_platform.lua
+input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
+input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 578ff54b07e38fb4 lua/bind/claims.lua
+input e0970bc1e1194cac lua/bind/comments.lua
+input b8c5f37d6574a599 lua/bind/core.lua
+input d2bfc19c3cb3a983 lua/bind/declarations.lua
+input 3296f246213b78af lua/bind/expressions.lua
+input 97d69926de7f55c0 lua/bind/fields.lua
+input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
+input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
+input 96a8392ffa848cfb lua/bind/library.lua
+input ab5d91df646c2344 lua/bind/lifetimes.lua
+input e8cbea8bc933239b lua/bind/preprocess.lua
+input 705c8d054d83d3f1 lua/bind/raw.lua
+input c90a6e62bbafdabf lua/bind/raw_linux.lua
+input ada7660794d933a6 lua/bind/raw_windows.lua
+input acb75d8b6ada93c6 lua/bind/records.lua
+input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
+input e87c20981c98756c lua/bind/tokens.lua
+input c27a7edab391df74 lua/bind/wrappers.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs avifEncoder.autoTiling	kind avifEncoder;
+needs avifEncoder.codecChoice	kind avifEncoder;
+needs avifEncoder.creationTime	kind avifEncoder;
+needs avifEncoder.diag.error	kind avifEncoder;
+needs avifEncoder.extraLayerCount	kind avifEncoder;
+needs avifEncoder.headerFormat	kind avifEncoder;
+needs avifEncoder.ioStats.alphaOBUSize	kind avifEncoder;
+needs avifEncoder.ioStats.colorOBUSize	kind avifEncoder;
+needs avifEncoder.keyframeInterval	kind avifEncoder;
+needs avifEncoder.maxQuantizer	kind avifEncoder;
+needs avifEncoder.maxQuantizerAlpha	kind avifEncoder;
+needs avifEncoder.maxThreads	kind avifEncoder;
+needs avifEncoder.minQuantizer	kind avifEncoder;
+needs avifEncoder.minQuantizerAlpha	kind avifEncoder;
+needs avifEncoder.modificationTime	kind avifEncoder;
+needs avifEncoder.quality	kind avifEncoder;
+needs avifEncoder.qualityAlpha	kind avifEncoder;
+needs avifEncoder.qualityGainMap	kind avifEncoder;
+needs avifEncoder.repetitionCount	kind avifEncoder;
+needs avifEncoder.sampleTransformRecipe	kind avifEncoder;
+needs avifEncoder.scalingMode.horizontal.d	kind avifEncoder;
+needs avifEncoder.scalingMode.horizontal.n	kind avifEncoder;
+needs avifEncoder.scalingMode.vertical.d	kind avifEncoder;
+needs avifEncoder.scalingMode.vertical.n	kind avifEncoder;
+needs avifEncoder.set_autoTiling	kind avifEncoder;
+needs avifEncoder.set_creationTime	kind avifEncoder;
+needs avifEncoder.set_maxThreads	kind avifEncoder;
+needs avifEncoder.set_modificationTime	kind avifEncoder;
+needs avifEncoder.set_quality	kind avifEncoder;
+needs avifEncoder.set_qualityAlpha	kind avifEncoder;
+needs avifEncoder.set_repetitionCount	kind avifEncoder;
+needs avifEncoder.set_speed	kind avifEncoder;
+needs avifEncoder.set_timescale	kind avifEncoder;
+needs avifEncoder.speed	kind avifEncoder;
+needs avifEncoder.tileColsLog2	kind avifEncoder;
+needs avifEncoder.tileRowsLog2	kind avifEncoder;
+needs avifEncoder.timescale	kind avifEncoder;
+needs avifEncoderAddImage	declare avifEncoderAddImage;kind avifEncoder;kind avifImage;
+needs avifEncoderCreate	declare release_avifEncoderDestroy;declare avifEncoderCreate;kind avifEncoder;release avifEncoderDestroy;
+needs avifEncoderDestroy	declare avifEncoderDestroy;kind avifEncoder;
+needs avifEncoderFinish	declare type_avifRWData;declare release_avifFree;declare avifEncoderFinish;layout avifRWData;kind avifEncoder;release avifFree;
+needs avifImage.alphaPremultiplied	kind avifImage;
+needs avifImage.alphaRowBytes	kind avifImage;
+needs avifImage.clap.heightD	kind avifImage;
+needs avifImage.clap.heightN	kind avifImage;
+needs avifImage.clap.horizOffD	kind avifImage;
+needs avifImage.clap.horizOffN	kind avifImage;
+needs avifImage.clap.vertOffD	kind avifImage;
+needs avifImage.clap.vertOffN	kind avifImage;
+needs avifImage.clap.widthD	kind avifImage;
+needs avifImage.clap.widthN	kind avifImage;
+needs avifImage.clli.maxCLL	kind avifImage;
+needs avifImage.clli.maxPALL	kind avifImage;
+needs avifImage.colorPrimaries	kind avifImage;
+needs avifImage.depth	kind avifImage;
+needs avifImage.exif.data	kind avifImage;
+needs avifImage.exif.size	kind avifImage;
+needs avifImage.height	kind avifImage;
+needs avifImage.icc.data	kind avifImage;
+needs avifImage.icc.size	kind avifImage;
+needs avifImage.imageOwnsAlphaPlane	kind avifImage;
+needs avifImage.imageOwnsYUVPlanes	kind avifImage;
+needs avifImage.imir.axis	kind avifImage;
+needs avifImage.irot.angle	kind avifImage;
+needs avifImage.matrixCoefficients	kind avifImage;
+needs avifImage.numProperties	kind avifImage;
+needs avifImage.pasp.hSpacing	kind avifImage;
+needs avifImage.pasp.vSpacing	kind avifImage;
+needs avifImage.set_colorPrimaries	kind avifImage;
+needs avifImage.set_matrixCoefficients	kind avifImage;
+needs avifImage.set_transferCharacteristics	kind avifImage;
+needs avifImage.set_yuvRange	kind avifImage;
+needs avifImage.transferCharacteristics	kind avifImage;
+needs avifImage.transformFlags	kind avifImage;
+needs avifImage.width	kind avifImage;
+needs avifImage.xmp.data	kind avifImage;
+needs avifImage.xmp.size	kind avifImage;
+needs avifImage.yuvChromaSamplePosition	kind avifImage;
+needs avifImage.yuvFormat	kind avifImage;
+needs avifImage.yuvRange	kind avifImage;
+needs avifImage.yuvRowBytes	kind avifImage;
+needs avifImageCreate	declare release_avifImageDestroy;declare avifImageCreate;kind avifImage;release avifImageDestroy;
+needs avifImageDestroy	declare avifImageDestroy;kind avifImage;
+needs avifImageRGBToYUV	declare type_avifRGBImage;declare avifImageRGBToYUV;layout avifRGBImage;kind avifImage;
+needs avifImageSetMetadataExif	declare avifImageSetMetadataExif;kind avifImage;
+needs avifImageSetMetadataXMP	declare avifImageSetMetadataXMP;kind avifImage;
+needs avifImageSetProfileICC	declare avifImageSetProfileICC;kind avifImage;
+needs avifRGBImage	declare type_avifRGBImage;layout avifRGBImage;
+needs avifRWData	declare type_avifRWData;layout avifRWData;
+call avifEncoder.autoTiling	0 429
+call avifEncoder.codecChoice	430 429
+call avifEncoder.creationTime	860 437
+call avifEncoder.diag.error	1298 505
+call avifEncoder.extraLayerCount	1804 440
+call avifEncoder.headerFormat	2245 434
+call avifEncoder.ioStats.alphaOBUSize	2680 452
+call avifEncoder.ioStats.colorOBUSize	3133 452
+call avifEncoder.keyframeInterval	3586 441
+call avifEncoder.maxQuantizer	4028 433
+call avifEncoder.maxQuantizerAlpha	4462 443
+call avifEncoder.maxThreads	4906 428
+call avifEncoder.minQuantizer	5335 433
+call avifEncoder.minQuantizerAlpha	5769 443
+call avifEncoder.modificationTime	6213 445
+call avifEncoder.quality	6659 423
+call avifEncoder.qualityAlpha	7083 433
+call avifEncoder.qualityGainMap	7517 438
+call avifEncoder.repetitionCount	7956 439
+call avifEncoder.sampleTransformRecipe	8396 453
+call avifEncoder.scalingMode.horizontal.d	8850 457
+call avifEncoder.scalingMode.horizontal.n	9308 457
+call avifEncoder.scalingMode.vertical.d	9766 453
+call avifEncoder.scalingMode.vertical.n	10220 453
+call avifEncoder.set_autoTiling	10674 465
+call avifEncoder.set_creationTime	11140 481
+call avifEncoder.set_maxThreads	11622 502
+call avifEncoder.set_modificationTime	12125 493
+call avifEncoder.set_quality	12619 468
+call avifEncoder.set_qualityAlpha	13088 483
+call avifEncoder.set_repetitionCount	13572 492
+call avifEncoder.set_speed	14065 461
+call avifEncoder.set_timescale	14527 471
+call avifEncoder.speed	14999 418
+call avifEncoder.tileColsLog2	15418 433
+call avifEncoder.tileRowsLog2	15852 433
+call avifEncoder.timescale	16286 430
+call avifEncoderAddImage	16717 1224
+call avifEncoderCreate	17942 457
+call avifEncoderDestroy	18400 492
+call avifEncoderFinish	18893 1128
+call avifImage.alphaPremultiplied	20022 439
+call avifImage.alphaRowBytes	20462 430
+call avifImage.clap.heightD	20893 429
+call avifImage.clap.heightN	21323 429
+call avifImage.clap.horizOffD	21753 433
+call avifImage.clap.horizOffN	22187 433
+call avifImage.clap.vertOffD	22621 431
+call avifImage.clap.vertOffN	23053 431
+call avifImage.clap.widthD	23485 427
+call avifImage.clap.widthN	23913 427
+call avifImage.clli.maxCLL	24341 427
+call avifImage.clli.maxPALL	24769 429
+call avifImage.colorPrimaries	25199 433
+call avifImage.depth	25633 413
+call avifImage.exif.data	26047 590
+call avifImage.exif.size	26638 425
+call avifImage.height	27064 415
+call avifImage.icc.data	27480 584
+call avifImage.icc.size	28065 422
+call avifImage.imageOwnsAlphaPlane	28488 441
+call avifImage.imageOwnsYUVPlanes	28930 439
+call avifImage.imir.axis	29370 422
+call avifImage.irot.angle	29793 424
+call avifImage.matrixCoefficients	30218 441
+call avifImage.numProperties	30660 433
+call avifImage.pasp.hSpacing	31094 431
+call avifImage.pasp.vSpacing	31526 431
+call avifImage.set_colorPrimaries	31958 521
+call avifImage.set_matrixCoefficients	32480 533
+call avifImage.set_transferCharacteristics	33014 549
+call avifImage.set_yuvRange	33564 490
+call avifImage.transferCharacteristics	34055 451
+call avifImage.transformFlags	34507 433
+call avifImage.width	34941 411
+call avifImage.xmp.data	35353 588
+call avifImage.xmp.size	35942 423
+call avifImage.yuvChromaSamplePosition	36366 450
+call avifImage.yuvFormat	36817 422
+call avifImage.yuvRange	37240 420
+call avifImage.yuvRowBytes	37661 499
+call avifImageCreate	38161 841
+call avifImageDestroy	39003 472
+call avifImageRGBToYUV	39476 1269
+call avifImageSetMetadataExif	40746 792
+call avifImageSetMetadataXMP	41539 773
+call avifImageSetProfileICC	42313 767
+declare avifEncoderAddImage	uint32_t @avifEncoderAddImage(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
+declare avifEncoderCreate	void * @avifEncoderCreate(void) __asm__("avifEncoderCreate");
+declare avifEncoderDestroy	void @avifEncoderDestroy(void *) __asm__("avifEncoderDestroy");
+declare avifEncoderFinish	uint32_t @avifEncoderFinish(void *, void *) __asm__("avifEncoderFinish");
+declare avifImageCreate	void * @avifImageCreate(uint32_t, uint32_t, uint32_t, uint32_t) __asm__("avifImageCreate");
+declare avifImageDestroy	void @avifImageDestroy(void *) __asm__("avifImageDestroy");
+declare avifImageRGBToYUV	uint32_t @avifImageRGBToYUV(void *, void *) __asm__("avifImageRGBToYUV");
+declare avifImageSetMetadataExif	uint32_t @avifImageSetMetadataExif(void *, void *, uint64_t) __asm__("avifImageSetMetadataExif");
+declare avifImageSetMetadataXMP	uint32_t @avifImageSetMetadataXMP(void *, void *, uint64_t) __asm__("avifImageSetMetadataXMP");
+declare avifImageSetProfileICC	uint32_t @avifImageSetProfileICC(void *, void *, uint64_t) __asm__("avifImageSetProfileICC");
+declare release_avifEncoderDestroy	void @release_avifEncoderDestroy(void *) __asm__("avifEncoderDestroy");
+declare release_avifFree	void @release_avifFree(void *) __asm__("avifFree");
+declare release_avifImageDestroy	void @release_avifImageDestroy(void *) __asm__("avifImageDestroy");
+declare type_avifRGBImage	typedef struct { uint32_t width; uint32_t height; uint32_t depth; uint32_t format; uint32_t chromaUpsampling; uint32_t chromaDownsampling; int32_t avoidLibYUV; int32_t ignoreAlpha; int32_t alphaPremultiplied; int32_t isFloat; int32_t maxThreads; void * pixels; uint32_t rowBytes; } @type_avifRGBImage;
+declare type_avifRWData	typedef struct { void * data; uint64_t size; } @type_avifRWData;
+kind avifEncoder	address
+kind avifImage	address
+layout avifRGBImage	43081 3517
+layout avifRWData	46599 981
+release avifEncoderDestroy	release_avifEncoderDestroy
+release avifFree	release_avifFree
+release avifImageDestroy	release_avifImageDestroy
+values 47581
+
+-- avifEncoder.autoTiling
+local core, library = ...
+local C = core.reader("int32_t +64")
+
+return function(object)
+	core.handle("avifEncoder.autoTiling, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.codecChoice
+local core, library = ...
+local C = core.reader("uint32_t ")
+
+return function(object)
+	core.handle("avifEncoder.codecChoice, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.creationTime
+local core, library = ...
+local C = core.reader("uint64_t +384")
+
+return function(object)
+	core.handle("avifEncoder.creationTime, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.diag.error
+local core, library = ...
+local C = core.reader("int8_t +104#1")
+
+return function(object, index)
+	core.handle("avifEncoder.diag.error, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.diag.error, index", index, 0, 255)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.extraLayerCount
+local core, library = ...
+local C = core.reader("uint32_t +28")
+
+return function(object)
+	core.handle("avifEncoder.extraLayerCount, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.headerFormat
+local core, library = ...
+local C = core.reader("int32_t +376")
+
+return function(object)
+	core.handle("avifEncoder.headerFormat, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.ioStats.alphaOBUSize
+local core, library = ...
+local C = core.reader("uint64_t +96")
+
+return function(object)
+	core.handle("avifEncoder.ioStats.alphaOBUSize, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.ioStats.colorOBUSize
+local core, library = ...
+local C = core.reader("uint64_t +88")
+
+return function(object)
+	core.handle("avifEncoder.ioStats.colorOBUSize, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.keyframeInterval
+local core, library = ...
+local C = core.reader("int32_t +12")
+
+return function(object)
+	core.handle("avifEncoder.keyframeInterval, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.maxQuantizer
+local core, library = ...
+local C = core.reader("int32_t +44")
+
+return function(object)
+	core.handle("avifEncoder.maxQuantizer, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.maxQuantizerAlpha
+local core, library = ...
+local C = core.reader("int32_t +52")
+
+return function(object)
+	core.handle("avifEncoder.maxQuantizerAlpha, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.maxThreads
+local core, library = ...
+local C = core.reader("int32_t +4")
+
+return function(object)
+	core.handle("avifEncoder.maxThreads, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.minQuantizer
+local core, library = ...
+local C = core.reader("int32_t +40")
+
+return function(object)
+	core.handle("avifEncoder.minQuantizer, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.minQuantizerAlpha
+local core, library = ...
+local C = core.reader("int32_t +48")
+
+return function(object)
+	core.handle("avifEncoder.minQuantizerAlpha, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.modificationTime
+local core, library = ...
+local C = core.reader("uint64_t +392")
+
+return function(object)
+	core.handle("avifEncoder.modificationTime, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.quality
+local core, library = ...
+local C = core.reader("int32_t +32")
+
+return function(object)
+	core.handle("avifEncoder.quality, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.qualityAlpha
+local core, library = ...
+local C = core.reader("int32_t +36")
+
+return function(object)
+	core.handle("avifEncoder.qualityAlpha, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.qualityGainMap
+local core, library = ...
+local C = core.reader("int32_t +380")
+
+return function(object)
+	core.handle("avifEncoder.qualityGainMap, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.repetitionCount
+local core, library = ...
+local C = core.reader("int32_t +24")
+
+return function(object)
+	core.handle("avifEncoder.repetitionCount, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.sampleTransformRecipe
+local core, library = ...
+local C = core.reader("uint32_t +400")
+
+return function(object)
+	core.handle("avifEncoder.sampleTransformRecipe, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.scalingMode.horizontal.d
+local core, library = ...
+local C = core.reader("int32_t +72")
+
+return function(object)
+	core.handle("avifEncoder.scalingMode.horizontal.d, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.scalingMode.horizontal.n
+local core, library = ...
+local C = core.reader("int32_t +68")
+
+return function(object)
+	core.handle("avifEncoder.scalingMode.horizontal.n, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.scalingMode.vertical.d
+local core, library = ...
+local C = core.reader("int32_t +80")
+
+return function(object)
+	core.handle("avifEncoder.scalingMode.vertical.d, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.scalingMode.vertical.n
+local core, library = ...
+local C = core.reader("int32_t +76")
+
+return function(object)
+	core.handle("avifEncoder.scalingMode.vertical.n, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.set_autoTiling
+local core, library = ...
+local C = core.writer("int32_t +64")
+
+return function(object, value)
+	core.handle("avifEncoder.set_autoTiling, object", library.kinds.avifEncoder, object)
+	core.boolean("avifEncoder.set_autoTiling, value", value)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value and 1 or 0)
+	core.raise()
+end
+
+-- avifEncoder.set_creationTime
+local core, library = ...
+local C = core.writer("uint64_t +384")
+
+return function(object, value)
+	core.handle("avifEncoder.set_creationTime, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_creationTime, value", value, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_maxThreads
+local core, library = ...
+local C = core.writer("int32_t +4")
+local value_values = { [1] = true }
+
+return function(object, value)
+	core.handle("avifEncoder.set_maxThreads, object", library.kinds.avifEncoder, object)
+	core.choice("avifEncoder.set_maxThreads, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_modificationTime
+local core, library = ...
+local C = core.writer("uint64_t +392")
+
+return function(object, value)
+	core.handle("avifEncoder.set_modificationTime, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_modificationTime, value", value, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_quality
+local core, library = ...
+local C = core.writer("int32_t +32")
+
+return function(object, value)
+	core.handle("avifEncoder.set_quality, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_quality, value", value, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_qualityAlpha
+local core, library = ...
+local C = core.writer("int32_t +36")
+
+return function(object, value)
+	core.handle("avifEncoder.set_qualityAlpha, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_qualityAlpha, value", value, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_repetitionCount
+local core, library = ...
+local C = core.writer("int32_t +24")
+
+return function(object, value)
+	core.handle("avifEncoder.set_repetitionCount, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_repetitionCount, value", value, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_speed
+local core, library = ...
+local C = core.writer("int32_t +8")
+
+return function(object, value)
+	core.handle("avifEncoder.set_speed, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_speed, value", value, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.set_timescale
+local core, library = ...
+local C = core.writer("uint64_t +16")
+
+return function(object, value)
+	core.handle("avifEncoder.set_timescale, object", library.kinds.avifEncoder, object)
+	core.whole("avifEncoder.set_timescale, value", value, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifEncoder.speed
+local core, library = ...
+local C = core.reader("int32_t +8")
+
+return function(object)
+	core.handle("avifEncoder.speed, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.tileColsLog2
+local core, library = ...
+local C = core.reader("int32_t +60")
+
+return function(object)
+	core.handle("avifEncoder.tileColsLog2, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.tileRowsLog2
+local core, library = ...
+local C = core.reader("int32_t +56")
+
+return function(object)
+	core.handle("avifEncoder.tileRowsLog2, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoder.timescale
+local core, library = ...
+local C = core.reader("uint64_t +16")
+
+return function(object)
+	core.handle("avifEncoder.timescale, object", library.kinds.avifEncoder, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoderAddImage
+local core, library = ...
+local C = library.find("avifEncoderAddImage")
+local addImageFlags_masks = { 2 }
+local addImageFlags_values = { [0] = true }
+
+return function(encoder, image, durationInTimescales, addImageFlags)
+	core.handle("avifEncoderAddImage, encoder", library.kinds.avifEncoder, encoder)
+	core.handle("avifEncoderAddImage, image", library.kinds.avifImage, image)
+	core.whole("avifEncoderAddImage, durationInTimescales", durationInTimescales, 0, 9007199254740991)
+	core.flags("avifEncoderAddImage, addImageFlags", addImageFlags, addImageFlags_masks, 0, addImageFlags_values)
+	core.apart("avifEncoderAddImage, encoder and image", encoder.cell, image.cell, true, false)
+	core.right(not core.was_called_for_object(encoder.cell, "avifEncoderFinish"), "avifEncoderAddImage, encoder", "it can't be used for this one any more, since avifEncoderFinish was called for it")
+	local call = C
+	if library.callback_count > 0 or encoder.cell.leads_back or image.cell.leads_back then call = core.calling(library, C, core.list(encoder, image)) end
+	local result = call(encoder.cell.pointer, image.cell.pointer, durationInTimescales, addImageFlags)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoderCreate
+local core, library = ...
+local C = library.find("avifEncoderCreate")
+
+return function()
+	core.sweep()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.avifEncoder, result, library.endings.avifEncoderDestroy, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- avifEncoderDestroy
+local core, library = ...
+local C = library.find("avifEncoderDestroy")
+
+return function(encoder)
+	core.handle("avifEncoderDestroy, encoder", library.kinds.avifEncoder, encoder)
+	local cell = core.ending("avifEncoderDestroy", encoder, "avifEncoderDestroy", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- avifEncoderFinish
+local core, library = ...
+local C = library.find("avifEncoderFinish")
+local output_reads = {  }
+
+return function(encoder, output)
+	core.sweep()
+	core.handle("avifEncoderFinish, encoder", library.kinds.avifEncoder, encoder)
+	core.memory("avifEncoderFinish, output", library.layouts.avifRWData, output, 1)
+	core.writable(output)
+	core.apart("avifEncoderFinish, encoder and output", encoder.cell, output.store, true, true)
+	core.clear_address_written_by_c(output, "data")
+	core.connect("avifEncoderFinish, output", output, false, output_reads, library)
+	core.separate("avifEncoderFinish", { output or false, true, output_reads })
+	core.remember_for_object(encoder.cell, "avifEncoderFinish")
+	local call = C
+	if library.callback_count > 0 or encoder.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(encoder, output)) end
+	local result = call(encoder.cell.pointer, output.p)
+	core.copy_and_release_address_written_by_c(output, "data", library, library.endings.avifFree)
+	core.settle(output, output_reads, true)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.alphaPremultiplied
+local core, library = ...
+local C = core.reader("int32_t +80")
+
+return function(object)
+	core.handle("avifImage.alphaPremultiplied, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.alphaRowBytes
+local core, library = ...
+local C = core.reader("uint32_t +72")
+
+return function(object)
+	core.handle("avifImage.alphaRowBytes, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.heightD
+local core, library = ...
+local C = core.reader("uint32_t +140")
+
+return function(object)
+	core.handle("avifImage.clap.heightD, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.heightN
+local core, library = ...
+local C = core.reader("uint32_t +136")
+
+return function(object)
+	core.handle("avifImage.clap.heightN, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.horizOffD
+local core, library = ...
+local C = core.reader("uint32_t +148")
+
+return function(object)
+	core.handle("avifImage.clap.horizOffD, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.horizOffN
+local core, library = ...
+local C = core.reader("uint32_t +144")
+
+return function(object)
+	core.handle("avifImage.clap.horizOffN, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.vertOffD
+local core, library = ...
+local C = core.reader("uint32_t +156")
+
+return function(object)
+	core.handle("avifImage.clap.vertOffD, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.vertOffN
+local core, library = ...
+local C = core.reader("uint32_t +152")
+
+return function(object)
+	core.handle("avifImage.clap.vertOffN, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.widthD
+local core, library = ...
+local C = core.reader("uint32_t +132")
+
+return function(object)
+	core.handle("avifImage.clap.widthD, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clap.widthN
+local core, library = ...
+local C = core.reader("uint32_t +128")
+
+return function(object)
+	core.handle("avifImage.clap.widthN, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clli.maxCLL
+local core, library = ...
+local C = core.reader("uint16_t +110")
+
+return function(object)
+	core.handle("avifImage.clli.maxCLL, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.clli.maxPALL
+local core, library = ...
+local C = core.reader("uint16_t +112")
+
+return function(object)
+	core.handle("avifImage.clli.maxPALL, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.colorPrimaries
+local core, library = ...
+local C = core.reader("uint16_t +104")
+
+return function(object)
+	core.handle("avifImage.colorPrimaries, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.depth
+local core, library = ...
+local C = core.reader("uint32_t +8")
+
+return function(object)
+	core.handle("avifImage.depth, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.exif.data
+local core, library = ...
+local C = core.reader("void * +168")
+local read_uint64_t__176 = core.reader("uint64_t +176")
+
+return function(object)
+	core.handle("avifImage.exif.data, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = nil
+	if result ~= nil then o1 = core.copied(library.layouts.Bytes, result, tonumber(read_uint64_t__176(object.cell.pointer))) end
+	core.raise()
+	return o1
+end
+
+-- avifImage.exif.size
+local core, library = ...
+local C = core.reader("uint64_t +176")
+
+return function(object)
+	core.handle("avifImage.exif.size, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.height
+local core, library = ...
+local C = core.reader("uint32_t +4")
+
+return function(object)
+	core.handle("avifImage.height, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.icc.data
+local core, library = ...
+local C = core.reader("void * +88")
+local read_uint64_t__96 = core.reader("uint64_t +96")
+
+return function(object)
+	core.handle("avifImage.icc.data, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = nil
+	if result ~= nil then o1 = core.copied(library.layouts.Bytes, result, tonumber(read_uint64_t__96(object.cell.pointer))) end
+	core.raise()
+	return o1
+end
+
+-- avifImage.icc.size
+local core, library = ...
+local C = core.reader("uint64_t +96")
+
+return function(object)
+	core.handle("avifImage.icc.size, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.imageOwnsAlphaPlane
+local core, library = ...
+local C = core.reader("int32_t +76")
+
+return function(object)
+	core.handle("avifImage.imageOwnsAlphaPlane, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.imageOwnsYUVPlanes
+local core, library = ...
+local C = core.reader("int32_t +60")
+
+return function(object)
+	core.handle("avifImage.imageOwnsYUVPlanes, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.imir.axis
+local core, library = ...
+local C = core.reader("uint8_t +161")
+
+return function(object)
+	core.handle("avifImage.imir.axis, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.irot.angle
+local core, library = ...
+local C = core.reader("uint8_t +160")
+
+return function(object)
+	core.handle("avifImage.irot.angle, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.matrixCoefficients
+local core, library = ...
+local C = core.reader("uint16_t +108")
+
+return function(object)
+	core.handle("avifImage.matrixCoefficients, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.numProperties
+local core, library = ...
+local C = core.reader("uint64_t +208")
+
+return function(object)
+	core.handle("avifImage.numProperties, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.pasp.hSpacing
+local core, library = ...
+local C = core.reader("uint32_t +120")
+
+return function(object)
+	core.handle("avifImage.pasp.hSpacing, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.pasp.vSpacing
+local core, library = ...
+local C = core.reader("uint32_t +124")
+
+return function(object)
+	core.handle("avifImage.pasp.vSpacing, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.set_colorPrimaries
+local core, library = ...
+local C = core.writer("uint16_t +104")
+local value_values = { [2] = true, [1] = true }
+
+return function(object, value)
+	core.handle("avifImage.set_colorPrimaries, object", library.kinds.avifImage, object)
+	core.choice("avifImage.set_colorPrimaries, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifImage.set_matrixCoefficients
+local core, library = ...
+local C = core.writer("uint16_t +108")
+local value_values = { [0] = true, [6] = true }
+
+return function(object, value)
+	core.handle("avifImage.set_matrixCoefficients, object", library.kinds.avifImage, object)
+	core.choice("avifImage.set_matrixCoefficients, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifImage.set_transferCharacteristics
+local core, library = ...
+local C = core.writer("uint16_t +106")
+local value_values = { [2] = true, [13] = true }
+
+return function(object, value)
+	core.handle("avifImage.set_transferCharacteristics, object", library.kinds.avifImage, object)
+	core.choice("avifImage.set_transferCharacteristics, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifImage.set_yuvRange
+local core, library = ...
+local C = core.writer("uint32_t +16")
+local value_values = { [1] = true }
+
+return function(object, value)
+	core.handle("avifImage.set_yuvRange, object", library.kinds.avifImage, object)
+	core.choice("avifImage.set_yuvRange, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- avifImage.transferCharacteristics
+local core, library = ...
+local C = core.reader("uint16_t +106")
+
+return function(object)
+	core.handle("avifImage.transferCharacteristics, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.transformFlags
+local core, library = ...
+local C = core.reader("uint32_t +116")
+
+return function(object)
+	core.handle("avifImage.transformFlags, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.width
+local core, library = ...
+local C = core.reader("uint32_t ")
+
+return function(object)
+	core.handle("avifImage.width, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.xmp.data
+local core, library = ...
+local C = core.reader("void * +184")
+local read_uint64_t__192 = core.reader("uint64_t +192")
+
+return function(object)
+	core.handle("avifImage.xmp.data, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = nil
+	if result ~= nil then o1 = core.copied(library.layouts.Bytes, result, tonumber(read_uint64_t__192(object.cell.pointer))) end
+	core.raise()
+	return o1
+end
+
+-- avifImage.xmp.size
+local core, library = ...
+local C = core.reader("uint64_t +192")
+
+return function(object)
+	core.handle("avifImage.xmp.size, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.yuvChromaSamplePosition
+local core, library = ...
+local C = core.reader("uint32_t +20")
+
+return function(object)
+	core.handle("avifImage.yuvChromaSamplePosition, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.yuvFormat
+local core, library = ...
+local C = core.reader("uint32_t +12")
+
+return function(object)
+	core.handle("avifImage.yuvFormat, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.yuvRange
+local core, library = ...
+local C = core.reader("uint32_t +16")
+
+return function(object)
+	core.handle("avifImage.yuvRange, object", library.kinds.avifImage, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImage.yuvRowBytes
+local core, library = ...
+local C = core.reader("uint32_t +48#4")
+
+return function(object, index)
+	core.handle("avifImage.yuvRowBytes, object", library.kinds.avifImage, object)
+	core.whole("avifImage.yuvRowBytes, index", index, 0, 2)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImageCreate
+local core, library = ...
+local C = library.find("avifImageCreate")
+local depth_values = { [8] = true }
+local yuvFormat_values = { [1] = true }
+
+return function(width, height, depth, yuvFormat)
+	core.sweep()
+	core.whole("avifImageCreate, width", width, 0, 4294967295)
+	core.whole("avifImageCreate, height", height, 0, 4294967295)
+	core.choice("avifImageCreate, depth", depth, depth_values)
+	core.choice("avifImageCreate, yuvFormat", yuvFormat, yuvFormat_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call(width, height, depth, yuvFormat)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.avifImage, result, library.endings.avifImageDestroy, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- avifImageDestroy
+local core, library = ...
+local C = library.find("avifImageDestroy")
+
+return function(image)
+	core.handle("avifImageDestroy, image", library.kinds.avifImage, image)
+	local cell = core.ending("avifImageDestroy", image, "avifImageDestroy", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- avifImageRGBToYUV
+local core, library = ...
+local C = library.find("avifImageRGBToYUV")
+local rgb_reads = {  }
+local read_uint32_t_ = core.reader("uint32_t ")
+local read_uint32_t__4 = core.reader("uint32_t +4")
+
+return function(image, rgb)
+	core.sweep()
+	core.handle("avifImageRGBToYUV, image", library.kinds.avifImage, image)
+	core.memory("avifImageRGBToYUV, rgb", library.layouts.avifRGBImage, rgb, 1)
+	core.writable(rgb)
+	core.apart("avifImageRGBToYUV, image and rgb", image.cell, rgb.store, true, false)
+	core.connect("avifImageRGBToYUV, rgb", rgb, true, rgb_reads, library)
+	core.separate("avifImageRGBToYUV", { rgb or false, false, rgb_reads })
+	core.right(tonumber(read_uint32_t_(image.cell.pointer)) * 4 <= rgb.p[0].rowBytes, "avifImageRGBToYUV, image", "it can't be larger than rgb.rowBytes divided by 4")
+	core.right(tonumber(read_uint32_t__4(image.cell.pointer)) <= rgb.p[0].height, "avifImageRGBToYUV, image", "it can't be larger than rgb.height")
+	local call = C
+	if library.callback_count > 0 or image.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(image, rgb)) end
+	local result = call(image.cell.pointer, rgb.p)
+	core.settle(rgb, rgb_reads, true)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImageSetMetadataExif
+local core, library = ...
+local C = library.find("avifImageSetMetadataExif")
+
+return function(image, exif)
+	core.handle("avifImageSetMetadataExif, image", library.kinds.avifImage, image)
+	core.memory("avifImageSetMetadataExif, exif", library.layouts.Bytes, exif, 0)
+	core.apart("avifImageSetMetadataExif, image and exif", image.cell, exif.store, true, false)
+	local exifSize_size = exif.length
+	core.whole("avifImageSetMetadataExif, exifSize", exifSize_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or image.cell.leads_back or exif.store.leads_back then call = core.calling(library, C, core.list(image, exif)) end
+	local result = call(image.cell.pointer, exif.p, exifSize_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImageSetMetadataXMP
+local core, library = ...
+local C = library.find("avifImageSetMetadataXMP")
+
+return function(image, xmp)
+	core.handle("avifImageSetMetadataXMP, image", library.kinds.avifImage, image)
+	core.memory("avifImageSetMetadataXMP, xmp", library.layouts.Bytes, xmp, 0)
+	core.apart("avifImageSetMetadataXMP, image and xmp", image.cell, xmp.store, true, false)
+	local xmpSize_size = xmp.length
+	core.whole("avifImageSetMetadataXMP, xmpSize", xmpSize_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or image.cell.leads_back or xmp.store.leads_back then call = core.calling(library, C, core.list(image, xmp)) end
+	local result = call(image.cell.pointer, xmp.p, xmpSize_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifImageSetProfileICC
+local core, library = ...
+local C = library.find("avifImageSetProfileICC")
+
+return function(image, icc)
+	core.handle("avifImageSetProfileICC, image", library.kinds.avifImage, image)
+	core.memory("avifImageSetProfileICC, icc", library.layouts.Bytes, icc, 0)
+	core.apart("avifImageSetProfileICC, image and icc", image.cell, icc.store, true, false)
+	local iccSize_size = icc.length
+	core.whole("avifImageSetProfileICC, iccSize", iccSize_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or image.cell.leads_back or icc.store.leads_back then call = core.calling(library, C, core.list(image, icc)) end
+	local result = call(image.cell.pointer, icc.p, iccSize_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifRGBImage, 64 bytes
+local core, library = ...
+local class = {}
+local read_depth_values = { [8] = true }
+local read_format_values = { [1] = true }
+local link_pixels = {
+	name = "pixels", how = "memory", nullable = false, memory = "Bytes", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = math.huge, reads = false,
+	read = function(p, i) return p[i].pixels end,
+	write = function(p, i, value, size)
+		p[i].pixels = value
+	end,
+	needed = function(p, i) return (tonumber(p[i].rowBytes) - 0) * (tonumber(p[i].height) - 0) end,
+}
+local links = { pixels = link_pixels }
+
+local depth_values = { [8] = true }
+local format_values = { [1] = true }
+function class:get_width(i)
+	core.index(self, i)
+	return tonumber(self.p[i].width)
+end
+function class:get_height(i)
+	core.index(self, i)
+	return tonumber(self.p[i].height)
+end
+function class:set_height(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_height", value, 0, 4294967295)
+	self.p[i].height = value
+end
+
+function class:get_depth(i)
+	core.index(self, i)
+	return tonumber(self.p[i].depth)
+end
+function class:set_depth(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.choice("set_depth", value, depth_values)
+	self.p[i].depth = value
+end
+
+function class:get_format(i)
+	core.index(self, i)
+	return tonumber(self.p[i].format)
+end
+function class:set_format(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.choice("set_format", value, format_values)
+	self.p[i].format = value
+end
+
+function class:get_chromaUpsampling(i)
+	core.index(self, i)
+	return tonumber(self.p[i].chromaUpsampling)
+end
+function class:get_chromaDownsampling(i)
+	core.index(self, i)
+	return tonumber(self.p[i].chromaDownsampling)
+end
+function class:get_avoidLibYUV(i)
+	core.index(self, i)
+	return tonumber(self.p[i].avoidLibYUV)
+end
+function class:get_ignoreAlpha(i)
+	core.index(self, i)
+	return tonumber(self.p[i].ignoreAlpha)
+end
+function class:get_alphaPremultiplied(i)
+	core.index(self, i)
+	return tonumber(self.p[i].alphaPremultiplied)
+end
+function class:get_isFloat(i)
+	core.index(self, i)
+	return tonumber(self.p[i].isFloat)
+end
+function class:get_maxThreads(i)
+	core.index(self, i)
+	return tonumber(self.p[i].maxThreads)
+end
+function class:get_pixels(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.pixels)
+end
+function class:set_pixels(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_pixels", self, i, links.pixels, value, library)
+end
+
+function class:get_rowBytes(i)
+	core.index(self, i)
+	return tonumber(self.p[i].rowBytes)
+end
+function class:set_rowBytes(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_rowBytes", value, 0, 2147483647)
+	self.p[i].rowBytes = value
+end
+
+return {
+	name = "avifRGBImage", type = library.type("@type_avifRGBImage"), size = 64, smallest = 57, class = class,
+	offsets = { width = 0, height = 4, depth = 8, format = 12, chromaUpsampling = 16, chromaDownsampling = 20, avoidLibYUV = 24, ignoreAlpha = 28, alphaPremultiplied = 32, isFloat = 36, maxThreads = 40, pixels = 48, rowBytes = 56 },
+	links = { links.pixels },
+	start = function(p, count)
+		for i = 0, count - 1 do
+			p[i].depth = 8
+			p[i].format = 1
+		end
+	end,
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.choice(label .. ".depth", tonumber(p[i].depth), read_depth_values)
+			core.choice(label .. ".format", tonumber(p[i].format), read_format_values)
+			core.whole(label .. ".rowBytes", tonumber(p[i].rowBytes), 0, 2147483647)
+		end
+	end,
+}
+
+-- avifRWData, 16 bytes
+local core, library = ...
+local class = {}
+local link_data = {
+	name = "data", how = "memory", nullable = true, memory = "Bytes", kind = "",
+	per = 1, length_of = "size",
+	scale = 1, least = 0, most = 9007199254740991, reads = false,
+	read = function(p, i) return p[i].data end,
+	write = function(p, i, value, size)
+		p[i].data = value
+		p[i].size = size
+	end,
+	length = function(p, i) return tonumber(p[i].size) end,
+}
+local links = { data = link_data }
+
+function class:get_data(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.data)
+end
+function class:set_data(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_data", self, i, links.data, value, library)
+end
+
+function class:get_size(i)
+	core.index(self, i)
+	return core.exact(self.p[i].size)
+end
+return {
+	name = "avifRWData", type = library.type("@type_avifRWData"), size = 16, smallest = 9, class = class,
+	offsets = { data = 0, size = 8 },
+	links = { links.data },
+}
+
+
+constant AVIF_ADD_IMAGE_FLAG_FORCE_KEYFRAME	1
+constant AVIF_ADD_IMAGE_FLAG_NONE	0
+constant AVIF_ADD_IMAGE_FLAG_SINGLE	2
+constant AVIF_CHAN_A	3
+constant AVIF_CHAN_U	1
+constant AVIF_CHAN_V	2
+constant AVIF_CHAN_Y	0
+constant AVIF_CHROMA_DOWNSAMPLING_AUTOMATIC	0
+constant AVIF_CHROMA_DOWNSAMPLING_AVERAGE	3
+constant AVIF_CHROMA_DOWNSAMPLING_BEST_QUALITY	2
+constant AVIF_CHROMA_DOWNSAMPLING_FASTEST	1
+constant AVIF_CHROMA_DOWNSAMPLING_SHARP_YUV	4
+constant AVIF_CHROMA_SAMPLE_POSITION_COLOCATED	2
+constant AVIF_CHROMA_SAMPLE_POSITION_RESERVED	3
+constant AVIF_CHROMA_SAMPLE_POSITION_UNKNOWN	0
+constant AVIF_CHROMA_SAMPLE_POSITION_VERTICAL	1
+constant AVIF_CHROMA_UPSAMPLING_AUTOMATIC	0
+constant AVIF_CHROMA_UPSAMPLING_BEST_QUALITY	2
+constant AVIF_CHROMA_UPSAMPLING_BILINEAR	4
+constant AVIF_CHROMA_UPSAMPLING_FASTEST	1
+constant AVIF_CHROMA_UPSAMPLING_NEAREST	3
+constant AVIF_CODEC_CHOICE_AOM	1
+constant AVIF_CODEC_CHOICE_AUTO	0
+constant AVIF_CODEC_CHOICE_AVM	6
+constant AVIF_CODEC_CHOICE_DAV1D	2
+constant AVIF_CODEC_CHOICE_LIBGAV1	3
+constant AVIF_CODEC_CHOICE_RAV1E	4
+constant AVIF_CODEC_CHOICE_SVT	5
+constant AVIF_CODEC_FLAG_CAN_DECODE	1
+constant AVIF_CODEC_FLAG_CAN_ENCODE	2
+constant AVIF_COLOR_PRIMARIES_BT2020	9
+constant AVIF_COLOR_PRIMARIES_BT2100	9
+constant AVIF_COLOR_PRIMARIES_BT470BG	5
+constant AVIF_COLOR_PRIMARIES_BT470M	4
+constant AVIF_COLOR_PRIMARIES_BT601	6
+constant AVIF_COLOR_PRIMARIES_BT709	1
+constant AVIF_COLOR_PRIMARIES_DCI_P3	12
+constant AVIF_COLOR_PRIMARIES_EBU3213	22
+constant AVIF_COLOR_PRIMARIES_GENERIC_FILM	8
+constant AVIF_COLOR_PRIMARIES_IEC61966_2_4	1
+constant AVIF_COLOR_PRIMARIES_SMPTE240	7
+constant AVIF_COLOR_PRIMARIES_SMPTE431	11
+constant AVIF_COLOR_PRIMARIES_SMPTE432	12
+constant AVIF_COLOR_PRIMARIES_SRGB	1
+constant AVIF_COLOR_PRIMARIES_UNKNOWN	0
+constant AVIF_COLOR_PRIMARIES_UNSPECIFIED	2
+constant AVIF_COLOR_PRIMARIES_XYZ	10
+constant AVIF_DECODER_SOURCE_AUTO	0
+constant AVIF_DECODER_SOURCE_PRIMARY_ITEM	1
+constant AVIF_DECODER_SOURCE_TRACKS	2
+constant AVIF_DEFAULT_IMAGE_COUNT_LIMIT	2592000
+constant AVIF_DEFAULT_IMAGE_DIMENSION_LIMIT	32768
+constant AVIF_DEFAULT_IMAGE_SIZE_LIMIT	268435456
+constant AVIF_DIAGNOSTICS_ERROR_BUFFER_SIZE	256
+constant AVIF_FALSE	0
+constant AVIF_HEADER_DEFAULT	0
+constant AVIF_HEADER_FULL	0
+constant AVIF_IMAGE_CONTENT_ALL	7
+constant AVIF_IMAGE_CONTENT_COLOR_AND_ALPHA	3
+constant AVIF_IMAGE_CONTENT_DECODE_DEFAULT	3
+constant AVIF_IMAGE_CONTENT_GAIN_MAP	4
+constant AVIF_IMAGE_CONTENT_NONE	0
+constant AVIF_IMAGE_CONTENT_SAMPLE_TRANSFORMS	8
+constant AVIF_MATRIX_COEFFICIENTS_BT2020_CL	10
+constant AVIF_MATRIX_COEFFICIENTS_BT2020_NCL	9
+constant AVIF_MATRIX_COEFFICIENTS_BT470BG	5
+constant AVIF_MATRIX_COEFFICIENTS_BT601	6
+constant AVIF_MATRIX_COEFFICIENTS_BT709	1
+constant AVIF_MATRIX_COEFFICIENTS_CHROMA_DERIVED_CL	13
+constant AVIF_MATRIX_COEFFICIENTS_CHROMA_DERIVED_NCL	12
+constant AVIF_MATRIX_COEFFICIENTS_FCC	4
+constant AVIF_MATRIX_COEFFICIENTS_ICTCP	14
+constant AVIF_MATRIX_COEFFICIENTS_IDENTITY	0
+constant AVIF_MATRIX_COEFFICIENTS_LAST	18
+constant AVIF_MATRIX_COEFFICIENTS_SMPTE2085	11
+constant AVIF_MATRIX_COEFFICIENTS_SMPTE240	7
+constant AVIF_MATRIX_COEFFICIENTS_UNSPECIFIED	2
+constant AVIF_MATRIX_COEFFICIENTS_YCGCO	8
+constant AVIF_MATRIX_COEFFICIENTS_YCGCO_RE	16
+constant AVIF_MATRIX_COEFFICIENTS_YCGCO_RO	17
+constant AVIF_MAX_AV1_LAYER_COUNT	4
+constant AVIF_PIXEL_FORMAT_COUNT	5
+constant AVIF_PIXEL_FORMAT_NONE	0
+constant AVIF_PIXEL_FORMAT_YUV400	4
+constant AVIF_PIXEL_FORMAT_YUV420	3
+constant AVIF_PIXEL_FORMAT_YUV422	2
+constant AVIF_PIXEL_FORMAT_YUV444	1
+constant AVIF_PLANES_A	2
+constant AVIF_PLANES_ALL	255
+constant AVIF_PLANES_YUV	1
+constant AVIF_PLANE_COUNT_YUV	3
+constant AVIF_PROGRESSIVE_STATE_ACTIVE	2
+constant AVIF_PROGRESSIVE_STATE_AVAILABLE	1
+constant AVIF_PROGRESSIVE_STATE_UNAVAILABLE	0
+constant AVIF_QUALITY_BEST	100
+constant AVIF_QUALITY_DEFAULT	-1
+constant AVIF_QUALITY_LOSSLESS	100
+constant AVIF_QUALITY_WORST	0
+constant AVIF_QUANTIZER_BEST_QUALITY	0
+constant AVIF_QUANTIZER_LOSSLESS	0
+constant AVIF_QUANTIZER_WORST_QUALITY	63
+constant AVIF_RANGE_FULL	1
+constant AVIF_RANGE_LIMITED	0
+constant AVIF_REPETITION_COUNT_INFINITE	-1
+constant AVIF_REPETITION_COUNT_UNKNOWN	-2
+constant AVIF_RESULT_BMFF_PARSE_FAILED	9
+constant AVIF_RESULT_CANNOT_CHANGE_SETTING	27
+constant AVIF_RESULT_COLOR_ALPHA_SIZE_MISMATCH	13
+constant AVIF_RESULT_DECODE_ALPHA_FAILED	12
+constant AVIF_RESULT_DECODE_COLOR_FAILED	11
+constant AVIF_RESULT_DECODE_GAIN_MAP_FAILED	31
+constant AVIF_RESULT_DECODE_SAMPLE_TRANSFORM_FAILED	34
+constant AVIF_RESULT_ENCODE_ALPHA_FAILED	8
+constant AVIF_RESULT_ENCODE_COLOR_FAILED	7
+constant AVIF_RESULT_ENCODE_GAIN_MAP_FAILED	30
+constant AVIF_RESULT_ENCODE_SAMPLE_TRANSFORM_FAILED	33
+constant AVIF_RESULT_INCOMPATIBLE_IMAGE	28
+constant AVIF_RESULT_INTERNAL_ERROR	29
+constant AVIF_RESULT_INVALID_ARGUMENT	24
+constant AVIF_RESULT_INVALID_CODEC_SPECIFIC_OPTION	19
+constant AVIF_RESULT_INVALID_EXIF_PAYLOAD	17
+constant AVIF_RESULT_INVALID_FTYP	2
+constant AVIF_RESULT_INVALID_IMAGE_GRID	18
+constant AVIF_RESULT_INVALID_TONE_MAPPED_IMAGE	32
+constant AVIF_RESULT_IO_ERROR	22
+constant AVIF_RESULT_IO_NOT_SET	21
+constant AVIF_RESULT_ISPE_SIZE_MISMATCH	14
+constant AVIF_RESULT_MISSING_IMAGE_ITEM	10
+constant AVIF_RESULT_NOT_IMPLEMENTED	25
+constant AVIF_RESULT_NO_AV1_ITEMS_FOUND	10
+constant AVIF_RESULT_NO_CODEC_AVAILABLE	15
+constant AVIF_RESULT_NO_CONTENT	3
+constant AVIF_RESULT_NO_IMAGES_REMAINING	16
+constant AVIF_RESULT_NO_YUV_FORMAT_SELECTED	4
+constant AVIF_RESULT_OK	0
+constant AVIF_RESULT_OUT_OF_MEMORY	26
+constant AVIF_RESULT_REFORMAT_FAILED	5
+constant AVIF_RESULT_TRUNCATED_DATA	20
+constant AVIF_RESULT_UNKNOWN_ERROR	1
+constant AVIF_RESULT_UNSUPPORTED_DEPTH	6
+constant AVIF_RESULT_WAITING_ON_IO	23
+constant AVIF_RGB_FORMAT_ABGR	5
+constant AVIF_RGB_FORMAT_AGRAY	9
+constant AVIF_RGB_FORMAT_ARGB	2
+constant AVIF_RGB_FORMAT_BGR	3
+constant AVIF_RGB_FORMAT_BGRA	4
+constant AVIF_RGB_FORMAT_COUNT	10
+constant AVIF_RGB_FORMAT_GRAY	7
+constant AVIF_RGB_FORMAT_GRAYA	8
+constant AVIF_RGB_FORMAT_RGB	0
+constant AVIF_RGB_FORMAT_RGBA	1
+constant AVIF_RGB_FORMAT_RGB_565	6
+constant AVIF_SAMPLE_TRANSFORM_BIT_DEPTH_EXTENSION_12B_4B	2
+constant AVIF_SAMPLE_TRANSFORM_BIT_DEPTH_EXTENSION_12B_8B_OVERLAP_4B	3
+constant AVIF_SAMPLE_TRANSFORM_BIT_DEPTH_EXTENSION_8B_8B	1
+constant AVIF_SAMPLE_TRANSFORM_NONE	0
+constant AVIF_SPEED_DEFAULT	-1
+constant AVIF_SPEED_FASTEST	10
+constant AVIF_SPEED_SLOWEST	0
+constant AVIF_STRICT_ALPHA_ISPE_REQUIRED	4
+constant AVIF_STRICT_CLAP_VALID	2
+constant AVIF_STRICT_DISABLED	0
+constant AVIF_STRICT_ENABLED	7
+constant AVIF_STRICT_PIXI_REQUIRED	1
+constant AVIF_TRANSFER_CHARACTERISTICS_BT1361	12
+constant AVIF_TRANSFER_CHARACTERISTICS_BT2020_10BIT	14
+constant AVIF_TRANSFER_CHARACTERISTICS_BT2020_12BIT	15
+constant AVIF_TRANSFER_CHARACTERISTICS_BT470BG	5
+constant AVIF_TRANSFER_CHARACTERISTICS_BT470M	4
+constant AVIF_TRANSFER_CHARACTERISTICS_BT601	6
+constant AVIF_TRANSFER_CHARACTERISTICS_BT709	1
+constant AVIF_TRANSFER_CHARACTERISTICS_HLG	18
+constant AVIF_TRANSFER_CHARACTERISTICS_IEC61966	11
+constant AVIF_TRANSFER_CHARACTERISTICS_LINEAR	8
+constant AVIF_TRANSFER_CHARACTERISTICS_LOG100	9
+constant AVIF_TRANSFER_CHARACTERISTICS_LOG100_SQRT10	10
+constant AVIF_TRANSFER_CHARACTERISTICS_PQ	16
+constant AVIF_TRANSFER_CHARACTERISTICS_SMPTE2084	16
+constant AVIF_TRANSFER_CHARACTERISTICS_SMPTE240	7
+constant AVIF_TRANSFER_CHARACTERISTICS_SMPTE428	17
+constant AVIF_TRANSFER_CHARACTERISTICS_SRGB	13
+constant AVIF_TRANSFER_CHARACTERISTICS_UNKNOWN	0
+constant AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED	2
+constant AVIF_TRANSFORM_CLAP	2
+constant AVIF_TRANSFORM_IMIR	8
+constant AVIF_TRANSFORM_IROT	4
+constant AVIF_TRANSFORM_NONE	0
+constant AVIF_TRANSFORM_PASP	1
+constant AVIF_TRUE	1
+constant AVIF_VERSION	1040200
+constant AVIF_VERSION_DEVEL	0
+constant AVIF_VERSION_MAJOR	1
+constant AVIF_VERSION_MINOR	4
+constant AVIF_VERSION_PATCH	2
+constant INT16_MAX	32767
+constant INT16_MIN	-32768
+constant INT32_MAX	2147483647
+constant INT32_MIN	-2147483648
+constant INT64_MIN	-9.2233720368547758e+18
+constant INT8_MAX	127
+constant INT8_MIN	-128
+constant INTMAX_MIN	-9.2233720368547758e+18
+constant INTPTR_MIN	-9.2233720368547758e+18
+constant INT_FAST16_MAX	2147483647
+constant INT_FAST16_MIN	-2147483648
+constant INT_FAST32_MAX	2147483647
+constant INT_FAST32_MIN	-2147483648
+constant INT_FAST64_MIN	-9.2233720368547758e+18
+constant INT_FAST8_MAX	127
+constant INT_FAST8_MIN	-128
+constant INT_LEAST16_MAX	32767
+constant INT_LEAST16_MIN	-32768
+constant INT_LEAST32_MAX	2147483647
+constant INT_LEAST32_MIN	-2147483648
+constant INT_LEAST64_MIN	-9.2233720368547758e+18
+constant INT_LEAST8_MAX	127
+constant INT_LEAST8_MIN	-128
+constant PTRDIFF_MIN	-9.2233720368547758e+18
+constant SIG_ATOMIC_MAX	2147483647
+constant SIG_ATOMIC_MIN	-2147483648
+constant UINT16_MAX	65535
+constant UINT32_MAX	4294967295
+constant UINT8_MAX	255
+constant UINT_FAST16_MAX	4294967295
+constant UINT_FAST32_MAX	4294967295
+constant UINT_FAST8_MAX	255
+constant UINT_LEAST16_MAX	65535
+constant UINT_LEAST32_MAX	4294967295
+constant UINT_LEAST8_MAX	255
+constant WCHAR_MAX	2147483647
+constant WCHAR_MIN	-2147483648
+constant WINT_MAX	4294967295
+constant WINT_MIN	0

@@ -15,7 +15,7 @@
 --       the way. "below": the place is less than what it returns for `other`. "index": the same for a list in an object; also true if there is a
 --       NULL on the way. "belongs": it returns the id `other`
 --     "after": `call` was never called for the id. "finished": see is_unfinished_until in call_plan_builder.lua
---     "another": the ids differ. "most": the number isn't larger than `other`. "between": it's from `value` to
+--     "another": the ids differ. "most": the number, times `value`, isn't larger than `other`; with `call`, the number is what it returns for the place. "between": it's from `value` to
 --       `high`. "truth": it's true if `value` is 1, else false
 --     "unit": the vector of `fields` has the length 1, with the tolerance `value`. "apart": the distance between two vectors
 --       is larger than `value`. "turn": the same for consecutive elements of a memory
@@ -26,11 +26,16 @@
 --: Slot = { of = Number, name = String, index = Number }
 --   A place in which an object keeps something until something else is put there. of: the parameter with the object. index: the
 --     parameter with the number of the place, or 0 if there is only one
+--: AddressWrittenByC = { written_field_name = String, release_function_symbol = String }
+--   A field of a struct into which C writes the address of memory that the caller then owns and has to release
+--: OutputWriterTarget = { filled_param_index = Number, writer_function_field_name = String, writer_data_field_name = String, declared_writer_function_name = String }
+--   The fields of the struct in parameter filled_param_index that get the library's writer function and the address of this parameter's
+--   struct during the call. Such a parameter is one of the Lua function only, not of the one in C
 --: Param = { how = String, label = String, index = Number, type = String, lo = Number, hi = Number, masks = List(Number),
 --:     part = String, part_of = Number, is_at = Boolean, required = Number, values = List(Number), sizes = List(Size), memory = String, least = Number, writes = Boolean,
 --:     nullable = Boolean, kind = String, keep = String, keeper = Number, refers = Boolean, leads = Boolean,
 --:     is_read = Boolean, callback = Optional(Callback), reads = List(String), wide = Boolean, is_new = Boolean,
---:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean, slot = Slot }
+--:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean, slot = Slot, addresses_written_by_c = List(AddressWrittenByC), output_writer_targets = List(OutputWriterTarget) }
 --   how: what the wrapper passes to C:
 --     "number": an integer from lo to hi. "float": from lo to hi, or any. "flags": a combination of complete `masks`, which must include
 --       all of `required`; if there are `values`, the remaining bits must equal one of these. "choice": one of
@@ -137,7 +142,7 @@ function plan.param(how, label)
 	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {}, part = "", part_of = 0, is_at = false,
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false, pieces = {}, threads = -1, origin = "", is_sealed = false,
-		is_on_stack = false, slot = { of = 0, name = "", index = 0 } }
+		is_on_stack = false, slot = { of = 0, name = "", index = 0 }, addresses_written_by_c = {}, output_writer_targets = {} }
 end
 
 function plan.create_result(how, from)

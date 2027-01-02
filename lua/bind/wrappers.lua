@@ -960,6 +960,11 @@ local function write_call(call, library)
 			if has_links(param) then
 				after[#after + 1] = own
 			end
+			for _, written in ipairs(param.addresses_written_by_c) do
+				-- The copy from an earlier call isn't passed to C.
+				local clear = "core.clear_address_written_by_c(" .. own .. ", " .. quoted(written.written_field_name) .. ")"
+				body:add(param.nullable and "if " .. own .. " then " .. clear .. " end" or clear)
+			end
 			if has_links(param) or param.is_read then
 				body:add(param.nullable and "if " .. own .. " then " .. line .. " end" or line)
 			end
@@ -1031,9 +1036,13 @@ local function write_call(call, library)
 			body:close("end")
 			continue
 		elseif ask.how == "after" then
-			test = "not core.was_called(" .. (names[ask.place.of] or "") .. ", " .. quoted(ask.call) .. ")"
+			test = (param and param.how == "handle" and "not core.was_called_for_object(" .. (names[ask.place.of] or "") .. ".cell, " or "not core.was_called(" .. (names[ask.place.of] or "") .. ", ") .. quoted(ask.call) .. ")"
 		elseif ask.how == "truth" then
 			test = one .. " == " .. tostring(ask.value == 1)
+			-- A field of a struct is read as C has it, and a flag there can be an integer.
+			if ask.place.path ~= "" then
+				test = "(" .. one .. " ~= 0 and " .. one .. " ~= false) == " .. tostring(ask.value == 1)
+			end
 		elseif ask.how == "unit" then
 			local squares = {}
 			for at, field in ipairs(ask.fields) do
@@ -1055,7 +1064,10 @@ local function write_call(call, library)
 		elseif ask.how == "between" then
 			test = one .. " >= " .. number(ask.value) .. " and " .. one .. " <= " .. number(ask.high)
 		else
-			test = one .. " <= " .. other
+			test = (ask.call ~= "" and "tonumber(" .. call_ .. "(" .. one .. "))" or one) .. (ask.value == 1 and "" or " * " .. number(ask.value)) .. " <= " .. other
+			if param and param.nullable and ask.place.path ~= "" then
+				test = (names[ask.place.of] or "") .. " == nil or " .. test
+			end
 		end
 		if ask.how == "finished" then
 			test = "core.is_finished(" .. (names[ask.place.of] or "") .. ".cell)"
@@ -1175,7 +1187,13 @@ local function write_call(call, library)
 		end
 	end
 	if call.remembers > 0 then
-		body:add("core.remember(library, " .. (names[call.remembers] or "") .. ", " .. quoted(call.name) .. ")")
+		local remembered = call.params[call.remembers]
+		if remembered and remembered.how == "handle" then
+			-- The cell is what all handles of the object share. A call that ends the object has already emptied the handle.
+			body:add("core.remember_for_object(" .. (names[call.remembers] or "") .. ".cell, " .. quoted(call.name) .. ")")
+		else
+			body:add("core.remember(library, " .. (names[call.remembers] or "") .. ", " .. quoted(call.name) .. ")")
+		end
 	end
 	if call.unfinished > 0 then
 		body:add("core.leave_unfinished(library, " .. (names[call.unfinished] or "") .. ".cell, " .. (names[call.finisher] or "") .. ", "
@@ -1215,7 +1233,19 @@ local function write_call(call, library)
 	for _, slot in ipairs(call.empties) do
 		placed[#placed + 1] = "core.empty_place(" .. cell_of(slot.of) .. ", " .. quoted(slot.name) .. ", " .. (slot.index > 0 and names[slot.index] or "0") .. ")"
 	end
+	local taken_back = {} --: is(taken_back, List(String))
+	for index, param in ipairs(call.params) do
+		for _, target in ipairs(param.output_writer_targets) do
+			-- Such a parameter isn't one in C. They're the last ones.
+			values[index] = nil
+			head:add("local " .. target.declared_writer_function_name .. " = library.find(" .. quoted(target.declared_writer_function_name) .. ")")
+			local fields = (names[target.filled_param_index] or "") .. ", " .. quoted(target.writer_function_field_name) .. ", " .. quoted(target.writer_data_field_name)
+			body:add("core.lend_output_writer(" .. fields .. ", " .. target.declared_writer_function_name .. ", " .. (names[index] or "") .. ")")
+			taken_back[#taken_back + 1] = "core.take_back_output_writer(" .. fields .. ")"
+		end
+	end
 	body:add((returns and "local result = " or "") .. "call(" .. table.concat(values, ", ") .. ")")
+	for _, line in ipairs(taken_back) do body:add(line) end
 	if call.sets_errno then
 		body:add("local reason = core.last_errno()")
 	end
@@ -1235,6 +1265,12 @@ local function write_call(call, library)
 	end
 	for _, line in ipairs(after_call) do
 		body:add(line)
+	end
+	for index, param in ipairs(call.params) do
+		for _, written in ipairs(param.addresses_written_by_c) do
+			body:add("core.copy_and_release_address_written_by_c(" .. (names[index] or "") .. ", " .. quoted(written.written_field_name) .. ", library, library.endings"
+				.. member(written.release_function_symbol) .. ")")
+		end
 	end
 	for _, own in ipairs(after) do
 		body:add("core.settle(" .. own .. ", " .. own .. "_reads, " .. (test and "not (" .. test .. ")" or "true") .. ")")

@@ -107,7 +107,7 @@ local floor = math.floor
 -- raw.lua, which documents its functions. core: the functions of this file that it calls
 --: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
 --:     number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
---:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), copy = Function({ Memory, Address, Number }, {}),
+--:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), set_pointer_field = Function({ Memory, String, Optional(Address) }, {}), copy = Function({ Memory, Address, Number }, {}),
 --:     copy_out = Function({ Address, Memory, Number }, {}), start = Function({ Function({ Address }, {}) }, {}),
 --:     clear = Function({ Memory, Number }, {}), field = Function({ Layout, Address, String }, { Number }),
 --:     string_of = Function({ Address, Number }, { String }), place = Function({ Memory, Number, Number }, { Address }),
@@ -545,6 +545,49 @@ return function(outside)
 		end
 	end
 
+	-- For writes_output_through: during one call, a struct has a function of the library and the address of the struct that it writes to.
+	function tools.lend_output_writer(struct_memory, function_field_name, data_field_name, writer_function, writer_memory)
+		--: is(struct_memory, Memory); is(function_field_name, String); is(data_field_name, String); is(writer_function, Address); is(writer_memory, Memory)
+		--: returns()
+		raw.clear(writer_memory, writer_memory.layout.size)
+		raw.set_pointer_field(struct_memory, function_field_name, writer_function)
+		raw.set_pointer_field(struct_memory, data_field_name, writer_memory.p)
+	end
+	function tools.take_back_output_writer(struct_memory, function_field_name, data_field_name)
+		--: is(struct_memory, Memory); is(function_field_name, String); is(data_field_name, String)
+		--: returns()
+		raw.set_pointer_field(struct_memory, function_field_name, nil)
+		raw.set_pointer_field(struct_memory, data_field_name, nil)
+	end
+
+	function tools.clear_address_written_by_c(memory, field_name)
+		--: is(memory, Optional(Memory)); is(field_name, String)
+		--: returns()
+		if not memory then return end
+		for _, own in pairs(memory.links) do own.memories[field_name] = nil end
+	end
+
+	-- Copies the memory whose address C has written into a field, releases C's memory, and leaves the copy in the field.
+	function tools.copy_and_release_address_written_by_c(memory, field_name, library, release)
+		--: is(memory, Optional(Memory)); is(field_name, String); is(library, Loaded); is(release, Ending)
+		--: returns()
+		if not memory then return end
+		for index = 0, memory.length - 1 do
+			for _, link in ipairs(memory.layout.links or {}) do
+				local length = link.length
+				if link.name == field_name and length then
+					local address = link.read(memory.p, index)
+					if not raw.is_null(address) then
+						local copy = tools.copied(layout_of(library, link.memory), address, length(memory.p, index) / link.scale)
+						release.call(address)
+						links_of(memory, index).memories[link.name] = copy
+						link.write(memory.p, index, nil, 0)
+					end
+				end
+			end
+		end
+	end
+
 	-- The previous values of callback fields, to restore after the call.
 	--: Lent = { memory = Memory, index = Number, link = Link, before = Address, cell = Cell }
 	local lent = {}
@@ -903,6 +946,18 @@ return function(outside)
 		--: returns()
 		local called = calls_for(library, id)
 		called[name] = (called[name] or 0) + 1
+	end
+	function tools.remember_for_object(cell, name)
+		--: is(cell, Cell); is(name, String)
+		--: returns()
+		local counts = cell.object_call_counts or {}
+		counts[name] = (counts[name] or 0) + 1
+		cell.object_call_counts = counts
+	end
+	function tools.was_called_for_object(cell, name)
+		--: is(cell, Cell); is(name, String)
+		--: returns(Boolean)
+		return cell.object_call_counts ~= nil and cell.object_call_counts[name] ~= nil
 	end
 	function tools.was_called(id, name)
 		--: is(id, IdValue); is(name, String)

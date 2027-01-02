@@ -79,6 +79,9 @@ return function(outside)
 	function raw.clear(memory, count)
 		ffi.fill(memory.p, count)
 	end
+	function raw.set_pointer_field(memory, field_name, address)
+		memory.p[0][field_name] = address
+	end
 	-- Reads a field of the struct at an address.
 	function raw.field(layout, address, name)
 		return tonumber(cast(layout.pointer, address)[name])

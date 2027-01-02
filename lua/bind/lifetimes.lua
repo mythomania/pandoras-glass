@@ -27,7 +27,7 @@ local refuse = checks.refuse
 --:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
 --:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
 --:     is_held = Optional(Boolean), is_shared = Optional(Boolean), made = Optional(Made),
---:     waits = Optional(Waiting), places = Optional(Map(String, Held)) }
+--:     waits = Optional(Waiting), places = Optional(Map(String, Held)), object_call_counts = Optional(Map(String, Number)) }
 --: Kept = OneOf(String, { before = Kept, now = Kept })
 --: Held = { kept = Map(Number, Kept), next = Map(Number, String) }
 --   What C holds in the numbered places of an object. next: what a call puts there. It's written before the call, and kept after it, so

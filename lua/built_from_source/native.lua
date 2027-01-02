@@ -246,17 +246,26 @@ local function compile_all(command, most, all, at)
 	if not programs.run_all(list, tonumber(jobs)) then programs.fail(command[1] .. " failed") end
 end
 
--- libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF (docs/converting.md, "Image, audio and video encoders"). It isn't
--- built unless it's asked for by name, as it's too large to come with the program: lua/built_from_source/image_encoder_build.lua builds it on the person's computer. Of libaom there is
--- only the encoder, for 8 bits. Nothing in it starts a thread. Needs cmake, nasm and perl, too.
+-- libwebp (with its muxer, which writes animations and metadata) and libavif (with libaom), which write WebP and AVIF (docs/converting.md, "Image, audio and video encoders"). They
+-- aren't built unless they're asked for by name, as they're too large to come with the program: lua/built_from_source/image_encoder_build.lua builds them on the person's computer.
 --
 -- Builds are reproducible: stripped, and without the build folder in __FILE__ or in what libaom says of how it was built.
-function build.write()
-	if target ~= "linux-x86_64" or host ~= target then programs.fail("write can only be built on and for linux-x86_64 so far") end
-	local libwebp, libaom, libavif = sources.fetch("libwebp", work), sources.fetch("libaom", work), sources.fetch("libavif", work)
-	local flags = { "-O2", "-fPIC", "-fvisibility=hidden", "-ffunction-sections", "-fdata-sections", "-DNDEBUG", "-ffile-prefix-map=" .. work .. "=." }
-	local webp, aom, avif, yuv = work .. "/webp", work .. "/aom", work .. "/avif", work .. "/yuv"
-	for _, folder in ipairs({ webp, aom, avif, yuv }) do make_dirs(folder) end
+local function image_codec_compiler_flags()
+	return { "-O2", "-fPIC", "-fvisibility=hidden", "-ffunction-sections", "-fdata-sections", "-DNDEBUG", "-ffile-prefix-map=" .. work .. "=." }
+end
+
+-- Links a library that exports only the symbols that match `exported`.
+local function link_image_codec_library(name, exported, ...)
+	write(work .. "/public", "{ global: " .. exported .. "; local: *; };\n")
+	-- -s: as for FFmpeg.
+	shared(cc, name, nil, "-Wl,-s", "-Wl,--gc-sections", "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,--version-script=" .. work .. "/public", ...)
+end
+
+function build.webp()
+	if target ~= "linux-x86_64" or host ~= target then programs.fail("webp can only be built on and for linux-x86_64 so far") end
+	local libwebp = sources.fetch("libwebp", work)
+	local flags, webp = image_codec_compiler_flags(), work .. "/webp"
+	make_dirs(webp)
 	-- What needs more than every x86_64 processor has is in files of its own, and is only called where the processor has it.
 	local usual = {}
 	for _, folder in ipairs({ "sharpyuv", "src/dec", "src/dsp", "src/enc", "src/mux", "src/utils" }) do
@@ -264,9 +273,19 @@ function build.write()
 			if not path:find("_sse41%.c$") and not path:find("_avx2%.c$") then usual[#usual + 1] = path end
 		end
 	end
-	compile_all(joined(cc, "-c", flags, "-I" .. libwebp, "-DWEBP_HAVE_SSE41", "-DWEBP_HAVE_AVX2"), 8, usual, webp)
+	compile_all(joined(cc, "-c", flags, "-I" .. libwebp, "-DWEBP_HAVE_SSE41", "-DWEBP_HAVE_AVX2", '-DWEBP_EXTERN=__attribute__((visibility("default"))) extern'), 8, usual, webp)
 	must(joined(cc, "-c", flags, "-msse4.1", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_sse41%.c$")), { working_directory = webp })
 	must(joined(cc, "-c", flags, "-mavx2", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_avx2%.c$")), { working_directory = webp })
+	link_image_codec_library("libwebp.so", "WebP*", paths(webp, "%.o$"), "-lm")
+	for _, folder in ipairs({ libwebp, webp }) do remove_all(folder) end
+end
+
+-- Of libaom there is only the encoder, for 8 bits. Nothing in it starts a thread. Needs cmake, nasm and perl, too.
+function build.avif()
+	if target ~= "linux-x86_64" or host ~= target then programs.fail("avif can only be built on and for linux-x86_64 so far") end
+	local libaom, libavif = sources.fetch("libaom", work), sources.fetch("libavif", work)
+	local flags, aom, avif, yuv = image_codec_compiler_flags(), work .. "/aom", work .. "/avif", work .. "/yuv"
+	for _, folder in ipairs({ aom, avif, yuv }) do make_dirs(folder) end
 	-- In the environment, as libaom keeps the options that cmake is given in the library.
 	must({ "cmake", libaom, "-DCMAKE_BUILD_TYPE=Release",
 		"-DCONFIG_PIC=1", "-DENABLE_NASM=1", "-DCONFIG_AV1_DECODER=0", "-DCONFIG_AV1_HIGHBITDEPTH=0", "-DCONFIG_MULTITHREAD=0", "-DCONFIG_WEBM_IO=0",
@@ -279,15 +298,11 @@ function build.write()
 		if name == "codec_aom.c" or not name:find("^codec_") then without_codecs[#without_codecs + 1] = path end
 	end
 	compile_all(joined(cc, "-c", flags, "-I" .. libavif .. "/include", "-I" .. libavif, "-I" .. libavif .. "/third_party/libyuv/include",
-		"-I" .. libaom, "-I" .. aom, "-DAVIF_CODEC_AOM=1", "-DAVIF_CODEC_AOM_ENCODE=1"), 4, without_codecs, avif)
+		"-I" .. libaom, "-I" .. aom, "-DAVIF_CODEC_AOM=1", "-DAVIF_CODEC_AOM_ENCODE=1", "-DAVIF_DLL", "-DAVIF_BUILDING_SHARED_LIBS"), 4, without_codecs, avif)
 	-- The part of libyuv that libavif has in it, for scaling, which it refers to.
 	must(joined(cc, "-c", flags, "-I" .. libavif .. "/third_party/libyuv/include", paths(libavif .. "/third_party/libyuv/source", "%.c$")), { working_directory = yuv })
-	write(work .. "/public", "{ global: write_*; local: *; };\n")
-	-- -s: as for FFmpeg.
-	shared(cc, "libwrite.so", yuv, "-Wl,-s", "-Wl,--gc-sections", "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,--version-script=" .. work .. "/public", "-fvisibility=hidden",
-		"-DWRITE_WEBP", "-DWRITE_AVIF", "-I" .. headers .. "/write", "-I" .. libwebp .. "/src", "-I" .. libavif .. "/include", headers .. "/write/source/write.c",
-		paths(webp, "%.o$"), paths(avif, "%.o$"), paths(yuv, "%.o$"), aom .. "/libaom.a", "-lm")
-	for _, folder in ipairs({ libwebp, libaom, libavif, webp, aom, avif, yuv }) do remove_all(folder) end
+	link_image_codec_library("libavif.so", "avif*", paths(avif, "%.o$"), paths(yuv, "%.o$"), aom .. "/libaom.a", "-lm")
+	for _, folder in ipairs({ libaom, libavif, aom, avif, yuv }) do remove_all(folder) end
 end
 
 -- Tree-sitter behind colors.c, whose functions are all that is exported, and what unpacks grammars.

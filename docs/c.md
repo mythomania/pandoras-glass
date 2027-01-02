@@ -140,15 +140,18 @@ Other claims are also checked before a call. The functions they use must have no
 | `is_only_for(x, f, v)`, `is_never_for(x, f, v)` | `f(x)` is `v`, or isn't |
 | `is_only_through(x, f, g, v)` | `g(f(x))` is `v` |
 | `is_below(n, f, x)`, `belongs_to(x, f, y)` | `n < f(x)`; `f(x)` is `y` |
-| `is_another(x, y)`, `is_at_most(x, y)`, `is_true(x)`, `is_false(x)` | `x` isn't `y`; `x <= y`; the value of `x` |
+| `is_another(x, y)`, `is_at_most(x, y)`, `is_true(x)`, `is_false(x)` | `x` isn't `y`; `x <= y`; the value of `x`, which can be a field of a struct |
+| `is_at_most(x, y, n)` | `x * n <= y`. `x` can be a field of an object |
 | `is_unit(v, d)`, `are_apart(p, q, d)`, `are_apart_in_turn(points, d)` | `v` has length 1, within `d`; `p` and `q`, or each point and the next, are farther than `d` apart |
 | `are_below(x.indices, x.count)`, `are_together_between(x, low, high, x.a, x.b)` | each index is below the count; the total length of the memories |
-| `is_never_after(x, f)` | `f` wasn't called for the id `x` |
+| `is_never_after(x, f)` | `f` wasn't called for the id or object `x` |
 | `is_unfinished_until(x, f, y)`, `is_finished(x)` | the object `x` is only finished after `f` was called for the id `y`; `x` is finished |
 
 Further claims:
 
 - `starts_as(T, f)`: new structs are initialized with `f()` instead of zeros.
+- `writes_output_through(x.function, f, x.data, Writer)`: C writes its output with a function that the caller puts into the struct `x`, which gets a pointer that the caller puts there too. The Lua function takes one more argument, a `Writer` struct. It's zeroed, and for this call `x.function` is the library's own `f` and `x.data` is the address of the `Writer`; both are NULL again afterwards.
+- `is_released_by(T.field, f)`, for a field of a struct that C only writes, with `is_size_of(T.n, T.field)`: C puts the address of new memory there. Lua gets a copy, and `f` is called right after the call.
 - `is_set_by_library(x)`: read-only in Lua.
 - `is_sealed(p)` and `is_from(p, f)`: opaque data that only `f` can create, such as snapshots. They can't be loaded from files, because nothing proves who wrote them.
 - `is_followed_by(T, Descriptor, close)`, with `has_size_at`: a struct that is followed by handles.

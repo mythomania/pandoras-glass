@@ -1,0 +1,1387 @@
+Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept between starts"
+version webp 1.6.0
+entry webp webp 1.6.0 linux-x86_64 webp/encode.h webp/mux.h ; data/c/webp/ data/c/LIBC/ ; data/c/claims/webp/looked-up.claims ; ;
+file 310e162706b30c65
+input 4e208437903f86c4 data/c/claims/webp/looked-up.claims
+input da561a739089be34 data/c/libc/features.h
+input 6721d52e69e4ed31 data/c/libc/inttypes.h
+input f0dab6ae717396b4 data/c/libc/stddef.h
+input d620fd436ccfcd1b data/c/libc/stdint.h
+input 4b8086f88151eee3 data/c/libc/string.h
+input 1e5d4b12666cc209 data/c/libc/strings.h
+input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
+input e6c9a4dc25c83d63 data/c/libc/x86_64/bits/stdint.h
+input - data/c/libc/x86_64/features.h
+input - data/c/libc/x86_64/inttypes.h
+input - data/c/libc/x86_64/stddef.h
+input - data/c/libc/x86_64/stdint.h
+input - data/c/libc/x86_64/string.h
+input - data/c/libc/x86_64/strings.h
+input - data/c/webp/bits/alltypes.h
+input - data/c/webp/bits/stdint.h
+input - data/c/webp/features.h
+input - data/c/webp/inttypes.h
+input - data/c/webp/stddef.h
+input - data/c/webp/stdint.h
+input - data/c/webp/string.h
+input - data/c/webp/strings.h
+input 11e86f5ec1087944 data/c/webp/webp/././types.h
+input 88ae3729486b04a2 data/c/webp/webp/./mux_types.h
+input 11e86f5ec1087944 data/c/webp/webp/./types.h
+input a402a63cad7ae978 data/c/webp/webp/encode.h
+input 5e5d8849cbcf14fa data/c/webp/webp/mux.h
+input 742e23507aab4a72 lua/bind/argument_checks.lua
+input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
+input bb5bb781510af67a lua/bind/binding_generator.lua
+input 134bbc89a6c5d693 lua/bind/c_platform.lua
+input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
+input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 578ff54b07e38fb4 lua/bind/claims.lua
+input e0970bc1e1194cac lua/bind/comments.lua
+input b8c5f37d6574a599 lua/bind/core.lua
+input d2bfc19c3cb3a983 lua/bind/declarations.lua
+input 3296f246213b78af lua/bind/expressions.lua
+input 97d69926de7f55c0 lua/bind/fields.lua
+input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
+input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
+input 96a8392ffa848cfb lua/bind/library.lua
+input ab5d91df646c2344 lua/bind/lifetimes.lua
+input e8cbea8bc933239b lua/bind/preprocess.lua
+input 705c8d054d83d3f1 lua/bind/raw.lua
+input c90a6e62bbafdabf lua/bind/raw_linux.lua
+input ada7660794d933a6 lua/bind/raw_windows.lua
+input acb75d8b6ada93c6 lua/bind/records.lua
+input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
+input e87c20981c98756c lua/bind/tokens.lua
+input c27a7edab391df74 lua/bind/wrappers.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs WebPAnimEncoderAdd	declare type_WebPPicture;declare type_WebPConfig;declare WebPAnimEncoderAdd;layout WebPConfig;layout WebPPicture;kind WebPAnimEncoder;
+needs WebPAnimEncoderAssemble	declare type_WebPData;declare release_WebPFree;declare WebPAnimEncoderAssemble;layout WebPData;kind WebPAnimEncoder;release WebPFree;
+needs WebPAnimEncoderDelete	declare WebPAnimEncoderDelete;kind WebPAnimEncoder;
+needs WebPAnimEncoderNewInternal	declare type_WebPAnimEncoderOptions;declare release_WebPAnimEncoderDelete;declare WebPAnimEncoderNewInternal;layout WebPAnimEncoderOptions;kind WebPAnimEncoder;release WebPAnimEncoderDelete;
+needs WebPAnimEncoderOptions	declare type_WebPAnimEncoderOptions;layout WebPAnimEncoderOptions;
+needs WebPAnimEncoderOptionsInitInternal	declare type_WebPAnimEncoderOptions;declare WebPAnimEncoderOptionsInitInternal;layout WebPAnimEncoderOptions;
+needs WebPAnimEncoderSetChunk	declare type_WebPData;declare WebPAnimEncoderSetChunk;layout WebPData;kind WebPAnimEncoder;
+needs WebPConfig	declare type_WebPConfig;layout WebPConfig;
+needs WebPConfigInitInternal	declare type_WebPConfig;declare WebPConfigInitInternal;layout WebPConfig;
+needs WebPData	declare type_WebPData;layout WebPData;
+needs WebPEncode	declare type_WebPConfig;declare type_WebPPicture;declare type_WebPMemoryWriter;declare release_WebPFree;declare output_writer_WebPMemoryWrite;declare WebPEncode;layout WebPConfig;layout WebPMemoryWriter;layout WebPPicture;release WebPFree;
+needs WebPMemoryWriter	declare type_WebPMemoryWriter;layout WebPMemoryWriter;
+needs WebPMuxAssemble	declare type_WebPData;declare release_WebPFree;declare WebPMuxAssemble;layout WebPData;kind WebPMux;release WebPFree;
+needs WebPMuxCreateInternal	declare type_WebPData;declare release_WebPMuxDelete;declare WebPMuxCreateInternal;layout WebPData;kind WebPMux;release WebPMuxDelete;
+needs WebPMuxDelete	declare WebPMuxDelete;kind WebPMux;
+needs WebPMuxSetChunk	declare type_WebPData;declare WebPMuxSetChunk;layout WebPData;kind WebPMux;
+needs WebPPicture	declare type_WebPPicture;layout WebPPicture;
+needs WebPValidateConfig	declare type_WebPConfig;declare WebPValidateConfig;layout WebPConfig;
+call WebPAnimEncoderAdd	0 1863
+call WebPAnimEncoderAssemble	1864 1303
+call WebPAnimEncoderDelete	3168 495
+call WebPAnimEncoderNewInternal	3664 1065
+call WebPAnimEncoderOptionsInitInternal	4730 682
+call WebPAnimEncoderSetChunk	5413 1220
+call WebPConfigInitInternal	6634 816
+call WebPEncode	7451 2130
+call WebPMuxAssemble	9582 1161
+call WebPMuxCreateInternal	10744 1037
+call WebPMuxDelete	11782 447
+call WebPMuxSetChunk	12230 1140
+call WebPValidateConfig	13371 574
+declare WebPAnimEncoderAdd	int32_t @WebPAnimEncoderAdd(void *, void *, int32_t, void *) __asm__("WebPAnimEncoderAdd");
+declare WebPAnimEncoderAssemble	int32_t @WebPAnimEncoderAssemble(void *, void *) __asm__("WebPAnimEncoderAssemble");
+declare WebPAnimEncoderDelete	void @WebPAnimEncoderDelete(void *) __asm__("WebPAnimEncoderDelete");
+declare WebPAnimEncoderNewInternal	void * @WebPAnimEncoderNewInternal(int32_t, int32_t, void *, int32_t) __asm__("WebPAnimEncoderNewInternal");
+declare WebPAnimEncoderOptionsInitInternal	int32_t @WebPAnimEncoderOptionsInitInternal(void *, int32_t) __asm__("WebPAnimEncoderOptionsInitInternal");
+declare WebPAnimEncoderSetChunk	int32_t @WebPAnimEncoderSetChunk(void *, const char *, void *, int32_t) __asm__("WebPAnimEncoderSetChunk");
+declare WebPConfigInitInternal	int32_t @WebPConfigInitInternal(void *, uint32_t, float, int32_t) __asm__("WebPConfigInitInternal");
+declare WebPEncode	int32_t @WebPEncode(void *, void *) __asm__("WebPEncode");
+declare WebPMuxAssemble	int32_t @WebPMuxAssemble(void *, void *) __asm__("WebPMuxAssemble");
+declare WebPMuxCreateInternal	void * @WebPMuxCreateInternal(void *, int32_t, int32_t) __asm__("WebPMuxCreateInternal");
+declare WebPMuxDelete	void @WebPMuxDelete(void *) __asm__("WebPMuxDelete");
+declare WebPMuxSetChunk	int32_t @WebPMuxSetChunk(void *, const char *, void *, int32_t) __asm__("WebPMuxSetChunk");
+declare WebPValidateConfig	int32_t @WebPValidateConfig(void *) __asm__("WebPValidateConfig");
+declare output_writer_WebPMemoryWrite	int32_t @output_writer_WebPMemoryWrite(void *, uint64_t, void *) __asm__("WebPMemoryWrite");
+declare release_WebPAnimEncoderDelete	void @release_WebPAnimEncoderDelete(void *) __asm__("WebPAnimEncoderDelete");
+declare release_WebPFree	void @release_WebPFree(void *) __asm__("WebPFree");
+declare release_WebPMuxDelete	void @release_WebPMuxDelete(void *) __asm__("WebPMuxDelete");
+declare type_WebPAnimEncoderOptions	typedef struct { struct { uint32_t bgcolor; int32_t loop_count; } anim_params; int32_t minimize_size; int32_t kmin; int32_t kmax; int32_t allow_mixed; int32_t verbose; uint32_t padding[4]; } @type_WebPAnimEncoderOptions;
+declare type_WebPConfig	typedef struct { int32_t lossless; float quality; int32_t method; uint32_t image_hint; int32_t target_size; float target_PSNR; int32_t segments; int32_t sns_strength; int32_t filter_strength; int32_t filter_sharpness; int32_t filter_type; int32_t autofilter; int32_t alpha_compression; int32_t alpha_filtering; int32_t alpha_quality; int32_t pass; int32_t show_compressed; int32_t preprocessing; int32_t partitions; int32_t partition_limit; int32_t emulate_jpeg_size; int32_t thread_level; int32_t low_memory; int32_t near_lossless; int32_t exact; int32_t use_delta_palette; int32_t use_sharp_yuv; int32_t qmin; int32_t qmax; } @type_WebPConfig;
+declare type_WebPData	typedef struct { void * bytes; uint64_t size; } @type_WebPData;
+declare type_WebPMemoryWriter	typedef struct { void * mem; uint64_t size; uint64_t max_size; uint32_t pad[1]; } @type_WebPMemoryWriter;
+declare type_WebPPicture	typedef struct { int32_t use_argb; uint32_t colorspace; int32_t width; int32_t height; void * y; void * u; void * v; int32_t y_stride; int32_t uv_stride; void * a; int32_t a_stride; uint32_t pad1[2]; void * argb; int32_t argb_stride; uint32_t pad2[3]; void * writer; void * custom_ptr; int32_t extra_info_type; void * extra_info; void * stats; uint32_t error_code; void * progress_hook; void * user_data; uint32_t pad3[3]; void * pad4; void * pad5; uint32_t pad6[8]; void * memory_; void * memory_argb_; void * pad7[2]; } @type_WebPPicture;
+kind WebPAnimEncoder	address
+kind WebPMux	address
+layout WebPAnimEncoderOptions	13946 1350
+layout WebPConfig	15297 9458
+layout WebPData	24756 987
+layout WebPMemoryWriter	25744 1120
+layout WebPPicture	26865 8032
+release WebPAnimEncoderDelete	release_WebPAnimEncoderDelete
+release WebPFree	release_WebPFree
+release WebPMuxDelete	release_WebPMuxDelete
+values 34898
+
+-- WebPAnimEncoderAdd
+local core, library = ...
+local C = library.find("WebPAnimEncoderAdd")
+local frame_reads = {  }
+
+return function(enc, frame, timestamp_ms, config)
+	core.sweep()
+	core.handle("WebPAnimEncoderAdd, enc", library.kinds.WebPAnimEncoder, enc)
+	if frame ~= nil then
+		core.memory("WebPAnimEncoderAdd, frame", library.layouts.WebPPicture, frame, 1)
+		core.writable(frame)
+	end
+	core.whole("WebPAnimEncoderAdd, timestamp_ms", timestamp_ms, -2147483648, 2147483647)
+	core.memory("WebPAnimEncoderAdd, config", library.layouts.WebPConfig, config, 1)
+	core.apart("WebPAnimEncoderAdd, enc and frame", enc.cell, (frame and frame.store), true, true)
+	core.apart("WebPAnimEncoderAdd, enc and config", enc.cell, config.store, true, false)
+	if frame then core.connect("WebPAnimEncoderAdd, frame", frame, true, frame_reads, library) end
+	core.connect("WebPAnimEncoderAdd, config", config, true, core.none, library)
+	core.separate("WebPAnimEncoderAdd", { frame or false, true, frame_reads, config or false, false, core.none })
+	core.right(not core.was_called_for_object(enc.cell, "WebPAnimEncoderAssemble"), "WebPAnimEncoderAdd, enc", "it can't be used for this one any more, since WebPAnimEncoderAssemble was called for it")
+	core.right(frame == nil or frame.p[0].width <= frame.p[0].argb_stride, "WebPAnimEncoderAdd, frame.width", "it can't be larger than frame.argb_stride")
+	local call = C
+	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 or config.store.leads_back then call = core.calling(library, C, core.list(enc, frame, config)) end
+	local result = call(enc.cell.pointer, (frame and frame.p), timestamp_ms, config.p)
+	core.settle(frame, frame_reads, not (result == 0 or result == false))
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPAnimEncoderAssemble
+local core, library = ...
+local C = library.find("WebPAnimEncoderAssemble")
+local webp_data_reads = {  }
+
+return function(enc, webp_data)
+	core.sweep()
+	core.handle("WebPAnimEncoderAssemble, enc", library.kinds.WebPAnimEncoder, enc)
+	core.memory("WebPAnimEncoderAssemble, webp_data", library.layouts.WebPData, webp_data, 1)
+	core.writable(webp_data)
+	core.apart("WebPAnimEncoderAssemble, enc and webp_data", enc.cell, webp_data.store, true, true)
+	core.clear_address_written_by_c(webp_data, "bytes")
+	core.connect("WebPAnimEncoderAssemble, webp_data", webp_data, false, webp_data_reads, library)
+	core.separate("WebPAnimEncoderAssemble", { webp_data or false, true, webp_data_reads })
+	core.remember_for_object(enc.cell, "WebPAnimEncoderAssemble")
+	local call = C
+	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(enc, webp_data)) end
+	local result = call(enc.cell.pointer, webp_data.p)
+	core.copy_and_release_address_written_by_c(webp_data, "bytes", library, library.endings.WebPFree)
+	core.settle(webp_data, webp_data_reads, not (result == 0 or result == false))
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPAnimEncoderDelete
+local core, library = ...
+local C = library.find("WebPAnimEncoderDelete")
+
+return function(enc)
+	core.handle("WebPAnimEncoderDelete, enc", library.kinds.WebPAnimEncoder, enc)
+	local cell = core.ending("WebPAnimEncoderDelete", enc, "WebPAnimEncoderDelete", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- WebPAnimEncoderNewInternal
+local core, library = ...
+local C = library.find("WebPAnimEncoderNewInternal")
+local p4_values = { [265] = true }
+
+return function(width, height, enc_options, p4)
+	core.sweep()
+	core.whole("WebPAnimEncoderNewInternal, width", width, -2147483648, 2147483647)
+	core.whole("WebPAnimEncoderNewInternal, height", height, -2147483648, 2147483647)
+	core.memory("WebPAnimEncoderNewInternal, enc_options", library.layouts.WebPAnimEncoderOptions, enc_options, 1)
+	core.choice("WebPAnimEncoderNewInternal, parameter 4", p4, p4_values)
+	core.connect("WebPAnimEncoderNewInternal, enc_options", enc_options, true, core.none, library)
+	local call = C
+	if library.callback_count > 0 or enc_options.store.leads_back then call = core.calling(library, C, core.list(enc_options)) end
+	local result = call(width, height, enc_options.p, p4)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.WebPAnimEncoder, result, library.endings.WebPAnimEncoderDelete, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- WebPAnimEncoderOptionsInitInternal
+local core, library = ...
+local C = library.find("WebPAnimEncoderOptionsInitInternal")
+local p2_values = { [265] = true }
+
+return function(p1, p2)
+	core.memory("WebPAnimEncoderOptionsInitInternal, parameter 1", library.layouts.WebPAnimEncoderOptions, p1, 1)
+	core.writable(p1)
+	core.choice("WebPAnimEncoderOptionsInitInternal, parameter 2", p2, p2_values)
+	local call = C
+	if library.callback_count > 0 or p1.store.leads_back then call = core.calling(library, C, core.list(p1)) end
+	local result = call(p1.p, p2)
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPAnimEncoderSetChunk
+local core, library = ...
+local C = library.find("WebPAnimEncoderSetChunk")
+local copy_data_values = { [1] = true }
+local chunk_data_reads = {  }
+
+return function(enc, fourcc, chunk_data, copy_data)
+	core.sweep()
+	core.handle("WebPAnimEncoderSetChunk, enc", library.kinds.WebPAnimEncoder, enc)
+	core.text("WebPAnimEncoderSetChunk, fourcc", fourcc)
+	core.memory("WebPAnimEncoderSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
+	core.writable(chunk_data)
+	core.choice("WebPAnimEncoderSetChunk, copy_data", copy_data, copy_data_values)
+	core.apart("WebPAnimEncoderSetChunk, enc and chunk_data", enc.cell, chunk_data.store, true, false)
+	core.connect("WebPAnimEncoderSetChunk, chunk_data", chunk_data, true, chunk_data_reads, library)
+	core.separate("WebPAnimEncoderSetChunk", { chunk_data or false, false, chunk_data_reads })
+	local call = C
+	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(enc, fourcc, chunk_data)) end
+	local result = call(enc.cell.pointer, fourcc, chunk_data.p, copy_data)
+	core.settle(chunk_data, chunk_data_reads, true)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPConfigInitInternal
+local core, library = ...
+local C = library.find("WebPConfigInitInternal")
+local p2_values = { [0] = true }
+local p4_values = { [528] = true }
+
+return function(p1, p2, p3, p4)
+	core.memory("WebPConfigInitInternal, parameter 1", library.layouts.WebPConfig, p1, 1)
+	core.writable(p1)
+	core.choice("WebPConfigInitInternal, parameter 2", p2, p2_values)
+	core.float("WebPConfigInitInternal, parameter 3", p3, -math.huge, math.huge)
+	core.choice("WebPConfigInitInternal, parameter 4", p4, p4_values)
+	local call = C
+	if library.callback_count > 0 or p1.store.leads_back then call = core.calling(library, C, core.list(p1)) end
+	local result = call(p1.p, p2, p3, p4)
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPEncode
+local core, library = ...
+local C = library.find("WebPEncode")
+local picture_reads = {  }
+local output_writer_reads = {  }
+local output_writer_WebPMemoryWrite = library.find("output_writer_WebPMemoryWrite")
+
+return function(config, picture, output_writer)
+	core.sweep()
+	core.memory("WebPEncode, config", library.layouts.WebPConfig, config, 1)
+	core.memory("WebPEncode, picture", library.layouts.WebPPicture, picture, 1)
+	core.writable(picture)
+	core.memory("WebPEncode, output_writer", library.layouts.WebPMemoryWriter, output_writer, 1)
+	core.writable(output_writer)
+	core.connect("WebPEncode, config", config, true, core.none, library)
+	core.connect("WebPEncode, picture", picture, true, picture_reads, library)
+	core.clear_address_written_by_c(output_writer, "mem")
+	core.connect("WebPEncode, output_writer", output_writer, false, output_writer_reads, library)
+	core.separate("WebPEncode", { config or false, false, core.none, picture or false, true, picture_reads, output_writer or false, true, output_writer_reads })
+	core.right((picture.p[0].use_argb ~= 0 and picture.p[0].use_argb ~= false) == true, "WebPEncode, picture.use_argb", "it has to be true")
+	core.right(picture.p[0].width <= picture.p[0].argb_stride, "WebPEncode, picture.width", "it can't be larger than picture.argb_stride")
+	local call = C
+	if library.callback_count > 0 or config.store.leads_back or library.through_count > 0 or library.through_count > 0 then call = core.calling(library, C, core.list(config, picture, output_writer)) end
+	core.lend_output_writer(picture, "writer", "custom_ptr", output_writer_WebPMemoryWrite, output_writer)
+	local result = call(config.p, picture.p)
+	core.take_back_output_writer(picture, "writer", "custom_ptr")
+	core.copy_and_release_address_written_by_c(output_writer, "mem", library, library.endings.WebPFree)
+	core.settle(picture, picture_reads, not (result == 0 or result == false))
+	core.settle(output_writer, output_writer_reads, not (result == 0 or result == false))
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPMuxAssemble
+local core, library = ...
+local C = library.find("WebPMuxAssemble")
+local assembled_data_reads = {  }
+
+return function(mux, assembled_data)
+	core.sweep()
+	core.handle("WebPMuxAssemble, mux", library.kinds.WebPMux, mux)
+	core.memory("WebPMuxAssemble, assembled_data", library.layouts.WebPData, assembled_data, 1)
+	core.writable(assembled_data)
+	core.apart("WebPMuxAssemble, mux and assembled_data", mux.cell, assembled_data.store, true, true)
+	core.clear_address_written_by_c(assembled_data, "bytes")
+	core.connect("WebPMuxAssemble, assembled_data", assembled_data, false, assembled_data_reads, library)
+	core.separate("WebPMuxAssemble", { assembled_data or false, true, assembled_data_reads })
+	local call = C
+	if library.callback_count > 0 or mux.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(mux, assembled_data)) end
+	local result = call(mux.cell.pointer, assembled_data.p)
+	core.copy_and_release_address_written_by_c(assembled_data, "bytes", library, library.endings.WebPFree)
+	core.settle(assembled_data, assembled_data_reads, true)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPMuxCreateInternal
+local core, library = ...
+local C = library.find("WebPMuxCreateInternal")
+local p2_values = { [1] = true }
+local p3_values = { [265] = true }
+local p1_reads = {  }
+
+return function(p1, p2, p3)
+	core.sweep()
+	core.memory("WebPMuxCreateInternal, parameter 1", library.layouts.WebPData, p1, 1)
+	core.writable(p1)
+	core.choice("WebPMuxCreateInternal, parameter 2", p2, p2_values)
+	core.choice("WebPMuxCreateInternal, parameter 3", p3, p3_values)
+	core.connect("WebPMuxCreateInternal, parameter 1", p1, true, p1_reads, library)
+	core.separate("WebPMuxCreateInternal", { p1 or false, false, p1_reads })
+	local call = C
+	if library.callback_count > 0 or library.through_count > 0 then call = core.calling(library, C, core.list(p1)) end
+	local result = call(p1.p, p2, p3)
+	core.settle(p1, p1_reads, not (result == nil))
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.WebPMux, result, library.endings.WebPMuxDelete, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- WebPMuxDelete
+local core, library = ...
+local C = library.find("WebPMuxDelete")
+
+return function(mux)
+	core.handle("WebPMuxDelete, mux", library.kinds.WebPMux, mux)
+	local cell = core.ending("WebPMuxDelete", mux, "WebPMuxDelete", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- WebPMuxSetChunk
+local core, library = ...
+local C = library.find("WebPMuxSetChunk")
+local copy_data_values = { [1] = true }
+local chunk_data_reads = {  }
+
+return function(mux, fourcc, chunk_data, copy_data)
+	core.sweep()
+	core.handle("WebPMuxSetChunk, mux", library.kinds.WebPMux, mux)
+	core.text("WebPMuxSetChunk, fourcc", fourcc)
+	core.memory("WebPMuxSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
+	core.writable(chunk_data)
+	core.choice("WebPMuxSetChunk, copy_data", copy_data, copy_data_values)
+	core.apart("WebPMuxSetChunk, mux and chunk_data", mux.cell, chunk_data.store, true, false)
+	core.connect("WebPMuxSetChunk, chunk_data", chunk_data, true, chunk_data_reads, library)
+	core.separate("WebPMuxSetChunk", { chunk_data or false, false, chunk_data_reads })
+	local call = C
+	if library.callback_count > 0 or mux.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(mux, fourcc, chunk_data)) end
+	local result = call(mux.cell.pointer, fourcc, chunk_data.p, copy_data)
+	core.settle(chunk_data, chunk_data_reads, true)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPValidateConfig
+local core, library = ...
+local C = library.find("WebPValidateConfig")
+
+return function(config)
+	core.memory("WebPValidateConfig, config", library.layouts.WebPConfig, config, 1)
+	core.connect("WebPValidateConfig, config", config, true, core.none, library)
+	local call = C
+	if library.callback_count > 0 or config.store.leads_back then call = core.calling(library, C, core.list(config)) end
+	local result = call(config.p)
+	if result == 0 or result == false then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- WebPAnimEncoderOptions, 44 bytes
+local core, library = ...
+local class = {}
+
+function class:get_anim_params_bgcolor(i)
+	core.index(self, i)
+	return tonumber(self.p[i].anim_params.bgcolor)
+end
+function class:get_anim_params_loop_count(i)
+	core.index(self, i)
+	return tonumber(self.p[i].anim_params.loop_count)
+end
+function class:set_anim_params_loop_count(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_anim_params_loop_count", value, -2147483648, 2147483647)
+	self.p[i].anim_params.loop_count = value
+end
+function class:get_minimize_size(i)
+	core.index(self, i)
+	return tonumber(self.p[i].minimize_size)
+end
+function class:get_kmin(i)
+	core.index(self, i)
+	return tonumber(self.p[i].kmin)
+end
+function class:get_kmax(i)
+	core.index(self, i)
+	return tonumber(self.p[i].kmax)
+end
+function class:get_allow_mixed(i)
+	core.index(self, i)
+	return tonumber(self.p[i].allow_mixed)
+end
+function class:get_verbose(i)
+	core.index(self, i)
+	return tonumber(self.p[i].verbose)
+end
+function class:get_padding(i, j)
+	core.index(self, i)
+	core.within(j, 4)
+	return tonumber(self.p[i].padding[j])
+end
+return {
+	name = "WebPAnimEncoderOptions", type = library.type("@type_WebPAnimEncoderOptions"), size = 44, smallest = 29, class = class,
+	offsets = { minimize_size = 8, kmin = 12, kmax = 16, allow_mixed = 20, verbose = 24, padding = 28 },
+}
+
+-- WebPConfig, 116 bytes
+local core, library = ...
+local class = {}
+local read_image_hint_values = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true }
+
+local image_hint_values = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true }
+function class:get_lossless(i)
+	core.index(self, i)
+	return tonumber(self.p[i].lossless)
+end
+function class:set_lossless(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_lossless", value, -2147483648, 2147483647)
+	self.p[i].lossless = value
+end
+function class:get_quality(i)
+	core.index(self, i)
+	return core.read_float32(self.p + i, 4)
+end
+function class:set_quality(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.float("set_quality", value, -math.huge, math.huge)
+	self.p[i].quality = value
+end
+function class:get_method(i)
+	core.index(self, i)
+	return tonumber(self.p[i].method)
+end
+function class:set_method(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_method", value, -2147483648, 2147483647)
+	self.p[i].method = value
+end
+function class:get_image_hint(i)
+	core.index(self, i)
+	return tonumber(self.p[i].image_hint)
+end
+function class:set_image_hint(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.choice("set_image_hint", value, image_hint_values)
+	self.p[i].image_hint = value
+end
+function class:get_target_size(i)
+	core.index(self, i)
+	return tonumber(self.p[i].target_size)
+end
+function class:set_target_size(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_target_size", value, -2147483648, 2147483647)
+	self.p[i].target_size = value
+end
+function class:get_target_PSNR(i)
+	core.index(self, i)
+	return core.read_float32(self.p + i, 20)
+end
+function class:set_target_PSNR(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.float("set_target_PSNR", value, -math.huge, math.huge)
+	self.p[i].target_PSNR = value
+end
+function class:get_segments(i)
+	core.index(self, i)
+	return tonumber(self.p[i].segments)
+end
+function class:set_segments(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_segments", value, -2147483648, 2147483647)
+	self.p[i].segments = value
+end
+function class:get_sns_strength(i)
+	core.index(self, i)
+	return tonumber(self.p[i].sns_strength)
+end
+function class:set_sns_strength(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_sns_strength", value, -2147483648, 2147483647)
+	self.p[i].sns_strength = value
+end
+function class:get_filter_strength(i)
+	core.index(self, i)
+	return tonumber(self.p[i].filter_strength)
+end
+function class:set_filter_strength(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_filter_strength", value, -2147483648, 2147483647)
+	self.p[i].filter_strength = value
+end
+function class:get_filter_sharpness(i)
+	core.index(self, i)
+	return tonumber(self.p[i].filter_sharpness)
+end
+function class:set_filter_sharpness(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_filter_sharpness", value, -2147483648, 2147483647)
+	self.p[i].filter_sharpness = value
+end
+function class:get_filter_type(i)
+	core.index(self, i)
+	return tonumber(self.p[i].filter_type)
+end
+function class:set_filter_type(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_filter_type", value, -2147483648, 2147483647)
+	self.p[i].filter_type = value
+end
+function class:get_autofilter(i)
+	core.index(self, i)
+	return tonumber(self.p[i].autofilter)
+end
+function class:set_autofilter(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_autofilter", value, -2147483648, 2147483647)
+	self.p[i].autofilter = value
+end
+function class:get_alpha_compression(i)
+	core.index(self, i)
+	return tonumber(self.p[i].alpha_compression)
+end
+function class:set_alpha_compression(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_alpha_compression", value, -2147483648, 2147483647)
+	self.p[i].alpha_compression = value
+end
+function class:get_alpha_filtering(i)
+	core.index(self, i)
+	return tonumber(self.p[i].alpha_filtering)
+end
+function class:set_alpha_filtering(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_alpha_filtering", value, -2147483648, 2147483647)
+	self.p[i].alpha_filtering = value
+end
+function class:get_alpha_quality(i)
+	core.index(self, i)
+	return tonumber(self.p[i].alpha_quality)
+end
+function class:set_alpha_quality(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_alpha_quality", value, -2147483648, 2147483647)
+	self.p[i].alpha_quality = value
+end
+function class:get_pass(i)
+	core.index(self, i)
+	return tonumber(self.p[i].pass)
+end
+function class:set_pass(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_pass", value, -2147483648, 2147483647)
+	self.p[i].pass = value
+end
+function class:get_show_compressed(i)
+	core.index(self, i)
+	return tonumber(self.p[i].show_compressed)
+end
+function class:set_show_compressed(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_show_compressed", value, -2147483648, 2147483647)
+	self.p[i].show_compressed = value
+end
+function class:get_preprocessing(i)
+	core.index(self, i)
+	return tonumber(self.p[i].preprocessing)
+end
+function class:set_preprocessing(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_preprocessing", value, -2147483648, 2147483647)
+	self.p[i].preprocessing = value
+end
+function class:get_partitions(i)
+	core.index(self, i)
+	return tonumber(self.p[i].partitions)
+end
+function class:set_partitions(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_partitions", value, -2147483648, 2147483647)
+	self.p[i].partitions = value
+end
+function class:get_partition_limit(i)
+	core.index(self, i)
+	return tonumber(self.p[i].partition_limit)
+end
+function class:set_partition_limit(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_partition_limit", value, -2147483648, 2147483647)
+	self.p[i].partition_limit = value
+end
+function class:get_emulate_jpeg_size(i)
+	core.index(self, i)
+	return tonumber(self.p[i].emulate_jpeg_size)
+end
+function class:set_emulate_jpeg_size(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_emulate_jpeg_size", value, -2147483648, 2147483647)
+	self.p[i].emulate_jpeg_size = value
+end
+function class:get_thread_level(i)
+	core.index(self, i)
+	return tonumber(self.p[i].thread_level)
+end
+function class:set_thread_level(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_thread_level", value, -2147483648, 2147483647)
+	self.p[i].thread_level = value
+end
+function class:get_low_memory(i)
+	core.index(self, i)
+	return tonumber(self.p[i].low_memory)
+end
+function class:set_low_memory(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_low_memory", value, -2147483648, 2147483647)
+	self.p[i].low_memory = value
+end
+function class:get_near_lossless(i)
+	core.index(self, i)
+	return tonumber(self.p[i].near_lossless)
+end
+function class:set_near_lossless(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_near_lossless", value, -2147483648, 2147483647)
+	self.p[i].near_lossless = value
+end
+function class:get_exact(i)
+	core.index(self, i)
+	return tonumber(self.p[i].exact)
+end
+function class:set_exact(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_exact", value, -2147483648, 2147483647)
+	self.p[i].exact = value
+end
+function class:get_use_delta_palette(i)
+	core.index(self, i)
+	return tonumber(self.p[i].use_delta_palette)
+end
+function class:set_use_delta_palette(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_use_delta_palette", value, -2147483648, 2147483647)
+	self.p[i].use_delta_palette = value
+end
+function class:get_use_sharp_yuv(i)
+	core.index(self, i)
+	return tonumber(self.p[i].use_sharp_yuv)
+end
+function class:set_use_sharp_yuv(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_use_sharp_yuv", value, -2147483648, 2147483647)
+	self.p[i].use_sharp_yuv = value
+end
+function class:get_qmin(i)
+	core.index(self, i)
+	return tonumber(self.p[i].qmin)
+end
+function class:set_qmin(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_qmin", value, -2147483648, 2147483647)
+	self.p[i].qmin = value
+end
+function class:get_qmax(i)
+	core.index(self, i)
+	return tonumber(self.p[i].qmax)
+end
+function class:set_qmax(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_qmax", value, -2147483648, 2147483647)
+	self.p[i].qmax = value
+end
+return {
+	name = "WebPConfig", type = library.type("@type_WebPConfig"), size = 116, smallest = 113, class = class,
+	offsets = { lossless = 0, quality = 4, method = 8, image_hint = 12, target_size = 16, target_PSNR = 20, segments = 24, sns_strength = 28, filter_strength = 32, filter_sharpness = 36, filter_type = 40, autofilter = 44, alpha_compression = 48, alpha_filtering = 52, alpha_quality = 56, pass = 60, show_compressed = 64, preprocessing = 68, partitions = 72, partition_limit = 76, emulate_jpeg_size = 80, thread_level = 84, low_memory = 88, near_lossless = 92, exact = 96, use_delta_palette = 100, use_sharp_yuv = 104, qmin = 108, qmax = 112 },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.right(core.is_float32(p + i, 4), label .. ".quality", "it isn't a number, but a NaN with extra bits")
+			core.choice(label .. ".image_hint", tonumber(p[i].image_hint), read_image_hint_values)
+			core.right(core.is_float32(p + i, 20), label .. ".target_PSNR", "it isn't a number, but a NaN with extra bits")
+		end
+	end,
+}
+
+-- WebPData, 16 bytes
+local core, library = ...
+local class = {}
+local link_bytes = {
+	name = "bytes", how = "memory", nullable = true, memory = "Bytes", kind = "",
+	per = 1, length_of = "size",
+	scale = 1, least = 0, most = 9007199254740991, reads = true,
+	read = function(p, i) return p[i].bytes end,
+	write = function(p, i, value, size)
+		p[i].bytes = value
+		p[i].size = size
+	end,
+	length = function(p, i) return tonumber(p[i].size) end,
+}
+local links = { bytes = link_bytes }
+
+function class:get_bytes(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.bytes)
+end
+function class:set_bytes(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_bytes", self, i, links.bytes, value, library)
+end
+
+function class:get_size(i)
+	core.index(self, i)
+	return core.exact(self.p[i].size)
+end
+return {
+	name = "WebPData", type = library.type("@type_WebPData"), size = 16, smallest = 9, class = class,
+	offsets = { bytes = 0, size = 8 },
+	links = { links.bytes },
+}
+
+-- WebPMemoryWriter, 32 bytes
+local core, library = ...
+local class = {}
+local link_mem = {
+	name = "mem", how = "memory", nullable = true, memory = "Bytes", kind = "",
+	per = 1, length_of = "size",
+	scale = 1, least = 0, most = 9007199254740991, reads = false,
+	read = function(p, i) return p[i].mem end,
+	write = function(p, i, value, size)
+		p[i].mem = value
+		p[i].size = size
+	end,
+	length = function(p, i) return tonumber(p[i].size) end,
+}
+local links = { mem = link_mem }
+
+function class:get_mem(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.mem)
+end
+function class:get_size(i)
+	core.index(self, i)
+	local copy = core.get_link(self, i, links.mem)
+	return copy and copy:size() or 0
+end
+function class:get_max_size(i)
+	core.index(self, i)
+	return core.exact(self.p[i].max_size)
+end
+function class:get_pad(i, j)
+	core.index(self, i)
+	core.within(j, 1)
+	return tonumber(self.p[i].pad[j])
+end
+return {
+	name = "WebPMemoryWriter", type = library.type("@type_WebPMemoryWriter"), size = 32, smallest = 25, class = class,
+	offsets = { mem = 0, size = 8, max_size = 16, pad = 24 },
+	links = { links.mem },
+}
+
+-- WebPPicture, 256 bytes
+local core, library = ...
+local class = {}
+local link_y = {
+	name = "y", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].y end,
+	write = function(p, i, value, size)
+		p[i].y = value
+	end,
+}
+local link_u = {
+	name = "u", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].u end,
+	write = function(p, i, value, size)
+		p[i].u = value
+	end,
+}
+local link_v = {
+	name = "v", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].v end,
+	write = function(p, i, value, size)
+		p[i].v = value
+	end,
+}
+local link_a = {
+	name = "a", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].a end,
+	write = function(p, i, value, size)
+		p[i].a = value
+	end,
+}
+local link_argb = {
+	name = "argb", how = "memory", nullable = false, memory = "UInt32s", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = math.huge, reads = true,
+	read = function(p, i) return p[i].argb end,
+	write = function(p, i, value, size)
+		p[i].argb = value
+	end,
+	needed = function(p, i) return (tonumber(p[i].argb_stride) - 0) * (tonumber(p[i].height) - 0) end,
+}
+local link_writer = {
+	name = "writer", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].writer end,
+	write = function(p, i, value, size)
+		p[i].writer = value
+	end,
+}
+local link_custom_ptr = {
+	name = "custom_ptr", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].custom_ptr end,
+	write = function(p, i, value, size)
+		p[i].custom_ptr = value
+	end,
+}
+local link_extra_info = {
+	name = "extra_info", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].extra_info end,
+	write = function(p, i, value, size)
+		p[i].extra_info = value
+	end,
+}
+local link_stats = {
+	name = "stats", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].stats end,
+	write = function(p, i, value, size)
+		p[i].stats = value
+	end,
+}
+local link_progress_hook = {
+	name = "progress_hook", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].progress_hook end,
+	write = function(p, i, value, size)
+		p[i].progress_hook = value
+	end,
+}
+local link_user_data = {
+	name = "user_data", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].user_data end,
+	write = function(p, i, value, size)
+		p[i].user_data = value
+	end,
+}
+local link_pad4 = {
+	name = "pad4", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].pad4 end,
+	write = function(p, i, value, size)
+		p[i].pad4 = value
+	end,
+}
+local link_pad5 = {
+	name = "pad5", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].pad5 end,
+	write = function(p, i, value, size)
+		p[i].pad5 = value
+	end,
+}
+local link_memory_ = {
+	name = "memory_", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].memory_ end,
+	write = function(p, i, value, size)
+		p[i].memory_ = value
+	end,
+}
+local link_memory_argb_ = {
+	name = "memory_argb_", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].memory_argb_ end,
+	write = function(p, i, value, size)
+		p[i].memory_argb_ = value
+	end,
+}
+local links = { y = link_y, u = link_u, v = link_v, a = link_a, argb = link_argb, writer = link_writer, custom_ptr = link_custom_ptr, extra_info = link_extra_info, stats = link_stats, progress_hook = link_progress_hook, user_data = link_user_data, pad4 = link_pad4, pad5 = link_pad5, memory_ = link_memory_, memory_argb_ = link_memory_argb_ }
+
+function class:get_use_argb(i)
+	core.index(self, i)
+	return self.p[i].use_argb ~= 0 and self.p[i].use_argb ~= false
+end
+function class:set_use_argb(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.boolean("set_use_argb", value)
+	self.p[i].use_argb = value and 1 or 0
+end
+
+function class:get_colorspace(i)
+	core.index(self, i)
+	return tonumber(self.p[i].colorspace)
+end
+function class:get_width(i)
+	core.index(self, i)
+	return tonumber(self.p[i].width)
+end
+function class:set_width(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_width", value, -2147483648, 2147483647)
+	self.p[i].width = value
+end
+
+function class:get_height(i)
+	core.index(self, i)
+	return tonumber(self.p[i].height)
+end
+function class:set_height(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_height", value, -2147483648, 2147483647)
+	self.p[i].height = value
+end
+
+function class:get_y_stride(i)
+	core.index(self, i)
+	return tonumber(self.p[i].y_stride)
+end
+function class:get_uv_stride(i)
+	core.index(self, i)
+	return tonumber(self.p[i].uv_stride)
+end
+function class:get_a_stride(i)
+	core.index(self, i)
+	return tonumber(self.p[i].a_stride)
+end
+function class:get_pad1(i, j)
+	core.index(self, i)
+	core.within(j, 2)
+	return tonumber(self.p[i].pad1[j])
+end
+function class:get_argb(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.argb)
+end
+function class:set_argb(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_argb", self, i, links.argb, value, library)
+end
+
+function class:get_argb_stride(i)
+	core.index(self, i)
+	return tonumber(self.p[i].argb_stride)
+end
+function class:set_argb_stride(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_argb_stride", value, 0, 2147483647)
+	self.p[i].argb_stride = value
+end
+
+function class:get_pad2(i, j)
+	core.index(self, i)
+	core.within(j, 3)
+	return tonumber(self.p[i].pad2[j])
+end
+function class:get_extra_info_type(i)
+	core.index(self, i)
+	return tonumber(self.p[i].extra_info_type)
+end
+function class:get_error_code(i)
+	core.index(self, i)
+	return tonumber(self.p[i].error_code)
+end
+function class:get_pad3(i, j)
+	core.index(self, i)
+	core.within(j, 3)
+	return tonumber(self.p[i].pad3[j])
+end
+function class:get_pad6(i, j)
+	core.index(self, i)
+	core.within(j, 8)
+	return tonumber(self.p[i].pad6[j])
+end
+return {
+	name = "WebPPicture", type = library.type("@type_WebPPicture"), size = 256, smallest = 233, class = class,
+	offsets = { use_argb = 0, colorspace = 4, width = 8, height = 12, y = 16, u = 24, v = 32, y_stride = 40, uv_stride = 44, a = 48, a_stride = 56, pad1 = 60, argb = 72, argb_stride = 80, pad2 = 84, writer = 96, custom_ptr = 104, extra_info_type = 112, extra_info = 120, stats = 128, error_code = 136, progress_hook = 144, user_data = 152, pad3 = 160, pad4 = 176, pad5 = 184, pad6 = 192, memory_ = 224, memory_argb_ = 232 },
+	links = { links.y, links.u, links.v, links.a, links.argb, links.writer, links.custom_ptr, links.extra_info, links.stats, links.progress_hook, links.user_data, links.pad4, links.pad5, links.memory_, links.memory_argb_ },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.whole(label .. ".argb_stride", tonumber(p[i].argb_stride), 0, 2147483647)
+		end
+	end,
+}
+
+
+constant ALL_VALID_FLAGS	62
+constant ALPHA_FLAG	16
+constant ANIMATION_FLAG	2
+constant EXIF_FLAG	8
+constant ICCP_FLAG	32
+constant INT16_MAX	32767
+constant INT16_MIN	-32768
+constant INT32_MAX	2147483647
+constant INT32_MIN	-2147483648
+constant INT64_MIN	-9.2233720368547758e+18
+constant INT8_MAX	127
+constant INT8_MIN	-128
+constant INTMAX_MIN	-9.2233720368547758e+18
+constant INTPTR_MIN	-9.2233720368547758e+18
+constant INT_FAST16_MAX	2147483647
+constant INT_FAST16_MIN	-2147483648
+constant INT_FAST32_MAX	2147483647
+constant INT_FAST32_MIN	-2147483648
+constant INT_FAST64_MIN	-9.2233720368547758e+18
+constant INT_FAST8_MAX	127
+constant INT_FAST8_MIN	-128
+constant INT_LEAST16_MAX	32767
+constant INT_LEAST16_MIN	-32768
+constant INT_LEAST32_MAX	2147483647
+constant INT_LEAST32_MIN	-2147483648
+constant INT_LEAST64_MIN	-9.2233720368547758e+18
+constant INT_LEAST8_MAX	127
+constant INT_LEAST8_MIN	-128
+string PRIX16	X
+string PRIX32	X
+string PRIX64	lX
+string PRIX8	X
+string PRIXFAST16	X
+string PRIXFAST32	X
+string PRIXFAST64	lX
+string PRIXFAST8	X
+string PRIXLEAST16	X
+string PRIXLEAST32	X
+string PRIXLEAST64	lX
+string PRIXLEAST8	X
+string PRIXMAX	lX
+string PRIXPTR	lX
+string PRId16	d
+string PRId32	d
+string PRId64	ld
+string PRId8	d
+string PRIdFAST16	d
+string PRIdFAST32	d
+string PRIdFAST64	ld
+string PRIdFAST8	d
+string PRIdLEAST16	d
+string PRIdLEAST32	d
+string PRIdLEAST64	ld
+string PRIdLEAST8	d
+string PRIdMAX	ld
+string PRIdPTR	ld
+string PRIi16	i
+string PRIi32	i
+string PRIi64	li
+string PRIi8	i
+string PRIiFAST16	i
+string PRIiFAST32	i
+string PRIiFAST64	li
+string PRIiFAST8	i
+string PRIiLEAST16	i
+string PRIiLEAST32	i
+string PRIiLEAST64	li
+string PRIiLEAST8	i
+string PRIiMAX	li
+string PRIiPTR	li
+string PRIo16	o
+string PRIo32	o
+string PRIo64	lo
+string PRIo8	o
+string PRIoFAST16	o
+string PRIoFAST32	o
+string PRIoFAST64	lo
+string PRIoFAST8	o
+string PRIoLEAST16	o
+string PRIoLEAST32	o
+string PRIoLEAST64	lo
+string PRIoLEAST8	o
+string PRIoMAX	lo
+string PRIoPTR	lo
+string PRIu16	u
+string PRIu32	u
+string PRIu64	lu
+string PRIu8	u
+string PRIuFAST16	u
+string PRIuFAST32	u
+string PRIuFAST64	lu
+string PRIuFAST8	u
+string PRIuLEAST16	u
+string PRIuLEAST32	u
+string PRIuLEAST64	lu
+string PRIuLEAST8	u
+string PRIuMAX	lu
+string PRIuPTR	lu
+string PRIx16	x
+string PRIx32	x
+string PRIx64	lx
+string PRIx8	x
+string PRIxFAST16	x
+string PRIxFAST32	x
+string PRIxFAST64	lx
+string PRIxFAST8	x
+string PRIxLEAST16	x
+string PRIxLEAST32	x
+string PRIxLEAST64	lx
+string PRIxLEAST8	x
+string PRIxMAX	lx
+string PRIxPTR	lx
+constant PTRDIFF_MIN	-9.2233720368547758e+18
+string SCNd16	hd
+string SCNd32	d
+string SCNd64	ld
+string SCNd8	hhd
+string SCNdFAST16	d
+string SCNdFAST32	d
+string SCNdFAST64	ld
+string SCNdFAST8	hhd
+string SCNdLEAST16	hd
+string SCNdLEAST32	d
+string SCNdLEAST64	ld
+string SCNdLEAST8	hhd
+string SCNdMAX	ld
+string SCNdPTR	ld
+string SCNi16	hi
+string SCNi32	i
+string SCNi64	li
+string SCNi8	hhi
+string SCNiFAST16	i
+string SCNiFAST32	i
+string SCNiFAST64	li
+string SCNiFAST8	hhi
+string SCNiLEAST16	hi
+string SCNiLEAST32	i
+string SCNiLEAST64	li
+string SCNiLEAST8	hhi
+string SCNiMAX	li
+string SCNiPTR	li
+string SCNo16	ho
+string SCNo32	o
+string SCNo64	lo
+string SCNo8	hho
+string SCNoFAST16	o
+string SCNoFAST32	o
+string SCNoFAST64	lo
+string SCNoFAST8	hho
+string SCNoLEAST16	ho
+string SCNoLEAST32	o
+string SCNoLEAST64	lo
+string SCNoLEAST8	hho
+string SCNoMAX	lo
+string SCNoPTR	lo
+string SCNu16	hu
+string SCNu32	u
+string SCNu64	lu
+string SCNu8	hhu
+string SCNuFAST16	u
+string SCNuFAST32	u
+string SCNuFAST64	lu
+string SCNuFAST8	hhu
+string SCNuLEAST16	hu
+string SCNuLEAST32	u
+string SCNuLEAST64	lu
+string SCNuLEAST8	hhu
+string SCNuMAX	lu
+string SCNuPTR	lu
+string SCNx16	hx
+string SCNx32	x
+string SCNx64	lx
+string SCNx8	hhx
+string SCNxFAST16	x
+string SCNxFAST32	x
+string SCNxFAST64	lx
+string SCNxFAST8	hhx
+string SCNxLEAST16	hx
+string SCNxLEAST32	x
+string SCNxLEAST64	lx
+string SCNxLEAST8	hhx
+string SCNxMAX	lx
+string SCNxPTR	lx
+constant SIG_ATOMIC_MAX	2147483647
+constant SIG_ATOMIC_MIN	-2147483648
+constant UINT16_MAX	65535
+constant UINT32_MAX	4294967295
+constant UINT8_MAX	255
+constant UINT_FAST16_MAX	4294967295
+constant UINT_FAST32_MAX	4294967295
+constant UINT_FAST8_MAX	255
+constant UINT_LEAST16_MAX	65535
+constant UINT_LEAST32_MAX	4294967295
+constant UINT_LEAST8_MAX	255
+constant VP8_ENC_ERROR_BAD_DIMENSION	5
+constant VP8_ENC_ERROR_BAD_WRITE	8
+constant VP8_ENC_ERROR_BITSTREAM_OUT_OF_MEMORY	2
+constant VP8_ENC_ERROR_FILE_TOO_BIG	9
+constant VP8_ENC_ERROR_INVALID_CONFIGURATION	4
+constant VP8_ENC_ERROR_LAST	11
+constant VP8_ENC_ERROR_NULL_PARAMETER	3
+constant VP8_ENC_ERROR_OUT_OF_MEMORY	1
+constant VP8_ENC_ERROR_PARTITION0_OVERFLOW	6
+constant VP8_ENC_ERROR_PARTITION_OVERFLOW	7
+constant VP8_ENC_ERROR_USER_ABORT	10
+constant VP8_ENC_OK	0
+constant WCHAR_MAX	2147483647
+constant WCHAR_MIN	-2147483648
+constant WEBP_CHUNK_ALPHA	5
+constant WEBP_CHUNK_ANIM	2
+constant WEBP_CHUNK_ANMF	3
+constant WEBP_CHUNK_DEPRECATED	4
+constant WEBP_CHUNK_EXIF	7
+constant WEBP_CHUNK_ICCP	1
+constant WEBP_CHUNK_IMAGE	6
+constant WEBP_CHUNK_NIL	10
+constant WEBP_CHUNK_UNKNOWN	9
+constant WEBP_CHUNK_VP8X	0
+constant WEBP_CHUNK_XMP	8
+constant WEBP_CSP_ALPHA_BIT	4
+constant WEBP_CSP_UV_MASK	3
+constant WEBP_ENCODER_ABI_VERSION	528
+constant WEBP_HINT_DEFAULT	0
+constant WEBP_HINT_GRAPH	3
+constant WEBP_HINT_LAST	4
+constant WEBP_HINT_PHOTO	2
+constant WEBP_HINT_PICTURE	1
+constant WEBP_MAX_DIMENSION	16383
+constant WEBP_MUX_ABI_VERSION	265
+constant WEBP_MUX_BAD_DATA	-2
+constant WEBP_MUX_BLEND	0
+constant WEBP_MUX_DISPOSE_BACKGROUND	1
+constant WEBP_MUX_DISPOSE_NONE	0
+constant WEBP_MUX_INVALID_ARGUMENT	-1
+constant WEBP_MUX_MEMORY_ERROR	-3
+constant WEBP_MUX_NOT_ENOUGH_DATA	-4
+constant WEBP_MUX_NOT_FOUND	0
+constant WEBP_MUX_NO_BLEND	1
+constant WEBP_MUX_OK	1
+constant WEBP_PRESET_DEFAULT	0
+constant WEBP_PRESET_DRAWING	3
+constant WEBP_PRESET_ICON	4
+constant WEBP_PRESET_PHOTO	2
+constant WEBP_PRESET_PICTURE	1
+constant WEBP_PRESET_TEXT	5
+constant WEBP_YUV420	0
+constant WEBP_YUV420A	4
+constant WINT_MAX	4294967295
+constant WINT_MIN	0
+constant XMP_FLAG	4

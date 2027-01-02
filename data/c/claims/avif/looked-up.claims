@@ -1,0 +1,319 @@
+-- Claims about libavif.so: libavif with libaom's AV1 encoder, built by lua/built_from_source/native.lua.
+
+--: needs_no_start()
+--:   seen_in_code("avif 1.4.2", "src/write.c:475")
+--    memset(encoder, 0, sizeof(avifEncoder));
+
+-- A new encoder and a new image have no order of calls that could be wrong.
+--: takes_any_order(avifEncoder)
+--:   seen_in_code("avif 1.4.2", "src/write.c:3155")
+--    if (encoder->data->items.count == 0) {
+--: takes_any_order(avifImage)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:152")
+--    avifImageSetDefaults(image);
+
+-- Lua only makes 8-bit images without chroma subsampling, so a pixel of theirs is 4 bytes of RGBA.
+--: function c.avifImageCreate(width, height, depth, yuvFormat)
+--:   takes_any(width)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:152")
+--      avifImageSetDefaults(image);
+--:   takes_any(height)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:152")
+--      avifImageSetDefaults(image);
+--:   is_one_of(depth, 8)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:854")
+--      AVIF_NODISCARD AVIF_API avifImage * avifImageCreate(uint32_t width, uint32_t height, uint32_t depth, avifPixelFormat yuvFormat);
+--:   is_one_of(yuvFormat, AVIF_PIXEL_FORMAT_YUV444)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:284")
+--      AVIF_PIXEL_FORMAT_YUV444,
+--:   is_handle(result, avifImage)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:861")
+--      AVIF_API void avifImageDestroy(avifImage * image);
+--:   is_released_by(result, avifImageDestroy)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:861")
+--      AVIF_API void avifImageDestroy(avifImage * image);
+--:   is_failure(NULL)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:591")
+--      return NULL;
+--: end
+
+--: function c.avifImageDestroy(image)
+--:   releases(image)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:372")
+--      avifFree(image);
+--: end
+
+--: function c.avifImage.set_yuvRange(image, value)
+--:   is_one_of(value, AVIF_RANGE_FULL)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:785")
+--      avifRange yuvRange;
+--: end
+
+--: function c.avifImage.set_colorPrimaries(image, value)
+--:   is_one_of(value, AVIF_COLOR_PRIMARIES_UNSPECIFIED, AVIF_COLOR_PRIMARIES_BT709)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:804")
+--      avifColorPrimaries colorPrimaries;
+--: end
+
+--: function c.avifImage.set_transferCharacteristics(image, value)
+--:   is_one_of(value, AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED, AVIF_TRANSFER_CHARACTERISTICS_SRGB)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:805")
+--      avifTransferCharacteristics transferCharacteristics;
+--: end
+
+--: function c.avifImage.set_matrixCoefficients(image, value)
+--:   is_one_of(value, AVIF_MATRIX_COEFFICIENTS_IDENTITY, AVIF_MATRIX_COEFFICIENTS_BT601)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:806")
+--      avifMatrixCoefficients matrixCoefficients;
+--: end
+
+--: function c.avifImageSetProfileICC(image, icc, iccSize)
+--:   keeps_nothing(image)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:377")
+--      return avifRWDataSet(&image->icc, icc, iccSize);
+--:   is_size_of(iccSize, icc)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:377")
+--      return avifRWDataSet(&image->icc, icc, iccSize);
+--:   only_reads(icc)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:377")
+--      return avifRWDataSet(&image->icc, icc, iccSize);
+--:   takes_any(icc)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:377")
+--      return avifRWDataSet(&image->icc, icc, iccSize);
+--:   keeps_nothing(icc)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:377")
+--      return avifRWDataSet(&image->icc, icc, iccSize);
+--: end
+
+--: function c.avifImageSetMetadataExif(image, exif, exifSize)
+--:   keeps_nothing(image)
+--:     seen_in_code("avif 1.4.2", "src/exif.c:195")
+--      AVIF_CHECKRES(avifRWDataSet(&image->exif, exif, exifSize));
+--:   is_size_of(exifSize, exif)
+--:     seen_in_code("avif 1.4.2", "src/exif.c:195")
+--      AVIF_CHECKRES(avifRWDataSet(&image->exif, exif, exifSize));
+--:   only_reads(exif)
+--:     seen_in_code("avif 1.4.2", "src/exif.c:195")
+--      AVIF_CHECKRES(avifRWDataSet(&image->exif, exif, exifSize));
+--:   takes_any(exif)
+--:     seen_in_code("avif 1.4.2", "src/exif.c:195")
+--      AVIF_CHECKRES(avifRWDataSet(&image->exif, exif, exifSize));
+--:   keeps_nothing(exif)
+--:     seen_in_code("avif 1.4.2", "src/exif.c:195")
+--      AVIF_CHECKRES(avifRWDataSet(&image->exif, exif, exifSize));
+--: end
+
+--: function c.avifImageSetMetadataXMP(image, xmp, xmpSize)
+--:   keeps_nothing(image)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:382")
+--      return avifRWDataSet(&image->xmp, xmp, xmpSize);
+--:   is_size_of(xmpSize, xmp)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:382")
+--      return avifRWDataSet(&image->xmp, xmp, xmpSize);
+--:   only_reads(xmp)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:382")
+--      return avifRWDataSet(&image->xmp, xmp, xmpSize);
+--:   takes_any(xmp)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:382")
+--      return avifRWDataSet(&image->xmp, xmp, xmpSize);
+--:   keeps_nothing(xmp)
+--:     seen_in_code("avif 1.4.2", "src/avif.c:382")
+--      return avifRWDataSet(&image->xmp, xmp, xmpSize);
+--: end
+
+-- Lua fills the avifRGBImage itself, which starts as zeros: avifRGBImageSetDefaults sets the same, and would set pixels to NULL,
+-- which lua/bind refuses for memory that C may go on to read.
+--: is_set_by_library(avifRGBImage.width)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.chromaUpsampling)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.chromaDownsampling)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.avoidLibYUV)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.ignoreAlpha)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.alphaPremultiplied)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.isFloat)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_set_by_library(avifRGBImage.maxThreads)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: is_one_of(avifRGBImage.depth, 8)
+--:   documented("avif 1.4.2", "data/c/avif/avif/avif.h:1000")
+--    uint32_t depth;                        // legal depths [8, 10, 12, 16]. if depth>8, pixels must be uint16_t internally
+--: is_one_of(avifRGBImage.format, AVIF_RGB_FORMAT_RGBA)
+--:   seen_in_code("avif 1.4.2", "src/avif.c:699")
+--    rgb->width = image->width;
+--: takes_any(avifRGBImage.height)
+--:   documented("avif 1.4.2", "data/c/avif/avif/avif.h:999")
+--    uint32_t height;                       // must match associated avifImage
+--: is_between(avifRGBImage.rowBytes, 0, 2147483647)
+--:   documented("avif 1.4.2", "data/c/avif/avif/avif.h:1017")
+--    uint32_t rowBytes;
+--: has_length_times(avifRGBImage.pixels, avifRGBImage.rowBytes, avifRGBImage.height, 0)
+--:   seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--    if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--: keeps_nothing(avifRGBImage.pixels)
+--:   seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--    if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+
+-- libavif reads as many pixels as the image is large, whatever size the avifRGBImage says.
+--: function c.avifImageRGBToYUV(image, rgb)
+--:   keeps_nothing(image)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   is_one(rgb)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   only_reads(rgb)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   keeps_nothing(rgb)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   takes_any(rgb.pixels)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   is_at_most(image.width, rgb.rowBytes, 4)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--:   is_at_most(image.height, rgb.height)
+--:     seen_in_code("avif 1.4.2", "src/reformat.c:223")
+--      if (!rgb->pixels || rgb->format == AVIF_RGB_FORMAT_RGB_565) {
+--: end
+
+--: function c.avifEncoderCreate()
+--:   is_handle(result, avifEncoder)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:1634")
+--      AVIF_API void avifEncoderDestroy(avifEncoder * encoder);
+--:   is_released_by(result, avifEncoderDestroy)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:1634")
+--      AVIF_API void avifEncoderDestroy(avifEncoder * encoder);
+--:   is_failure(NULL)
+--:     seen_in_code("avif 1.4.2", "src/write.c:473")
+--      return NULL;
+--: end
+
+--: function c.avifEncoderDestroy(encoder)
+--:   releases(encoder)
+--:     seen_in_code("avif 1.4.2", "src/write.c:514")
+--      avifFree(encoder);
+--: end
+
+--: function c.avifEncoder.set_speed(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_quality(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_qualityAlpha(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_timescale(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_repetitionCount(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_creationTime(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_modificationTime(encoder, value)
+--:   takes_any(value)
+--:     seen_in_code("avif 1.4.2", "src/write.c:475")
+--      memset(encoder, 0, sizeof(avifEncoder));
+--: end
+
+--: function c.avifEncoder.set_maxThreads(encoder, value)
+--:   is_one_of(value, 1)
+--:     seen_in_code("avif 1.4.2", "src/write.c:477")
+--      encoder->maxThreads = 1;
+--: end
+
+--: function c.avifEncoder.set_autoTiling(encoder, value)
+--:   is_boolean(value)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:1576")
+--      avifBool autoTiling;
+--: end
+
+--: function c.avifEncoderAddImage(encoder, image, durationInTimescales, addImageFlags)
+--:   keeps_nothing(encoder)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--:   is_never_after(encoder, avifEncoderFinish)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3170")
+--      if (!item->codec->encodeFinish(item->codec, item->encodeOutput)) {
+--:   keeps_nothing(image)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--:   only_reads(image)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--:   takes_any(durationInTimescales)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--:   is_flags(addImageFlags, AVIF_ADD_IMAGE_FLAG_SINGLE)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--:   is_one_of(addImageFlags, AVIF_ADD_IMAGE_FLAG_NONE)
+--:     seen_in_code("avif 1.4.2", "src/write.c:1710")
+--      // Verify encoding is possible
+--: end
+
+--: is_length_of(avifRWData.size, avifRWData.data)
+--:   documented("avif 1.4.2", "data/c/avif/avif/avif.h:246")
+--    typedef struct avifRWData
+--: may_be_null(avifRWData.data)
+--:   documented("avif 1.4.2", "data/c/avif/avif/avif.h:246")
+--    typedef struct avifRWData
+
+--: function c.avifEncoderFinish(encoder, output)
+--:   keeps_nothing(encoder)
+--:     documented("avif 1.4.2", "data/c/avif/avif/avif.h:1686")
+--      AVIF_API avifResult avifEncoderFinish(avifEncoder * encoder, avifRWData * output);
+--:   is_one(output)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3852")
+--      avifRWStreamFinishWrite(&s);
+--:   only_writes(output)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3852")
+--      avifRWStreamFinishWrite(&s);
+--:   keeps_nothing(output)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3852")
+--      avifRWStreamFinishWrite(&s);
+--:   keeps_nothing(output.data)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3852")
+--      avifRWStreamFinishWrite(&s);
+--:   takes_any(output.data)
+--:     seen_in_code("avif 1.4.2", "src/write.c:3852")
+--      avifRWStreamFinishWrite(&s);
+--:   is_released_by(output.data, avifFree)
+--:     seen_in_code("avif 1.4.2", "src/mem.c:20")
+--      void avifFree(void * p)
+--: end
