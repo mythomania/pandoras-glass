@@ -44,7 +44,7 @@ return { steps = { { find = "$x", where = [[role($x) == "local" and text($x) == 
 return { moved_files_and_folders = { ["lua/text/source_edits.lua"] = "lua/source_texts/edits.lua", ["lua/old_folder/"] = "lua/new_folder/" } }
 ```
 
-`require` calls, paths and module names are rewritten in all text files, as [file_moves.lua](../lua/annotated_lua/file_moves.lua) says. What it can't decide, such as a module name in a comment that could be a field of a local, is listed, and the rest is saved. The exceptions in `data/conventions` go on under the new paths.
+`require` calls, paths and module names are rewritten in all text files, as [file_moves.lua](../lua/annotated_lua/file_moves.lua) says. What it can't decide, such as a module name in a comment that could be a field of a local, is listed, and the rest is saved. The exceptions in `data/conventions` go on under the new paths. A move from or into `bin/lua` is refused: it has files of others, which stay as they came.
 
 ## Moving declarations
 
@@ -64,6 +64,7 @@ return { moved_declarations = {
 - A file that loads the module with another function than `require`, and reads a moved name from it, stops the move.
 - Where a module is used other than by reading one of its fields, such as handed on as a value, it is listed: it may reach what moved.
 - Modules that would require each other are a new error, also if only their annotations need each other.
+- Types take along the annotation aliases that they use, such as `--: local Json = json.Json`, and the `is_data_type` and `extends` annotations about them. An interface stays a local of its new module, which exports it. A type with functions whose objects the source creates needs `--: is_data_type` or to be an interface: add that before the move.
 - The exceptions in `data/conventions` go along. A new module has no comment at its top: write one.
 
 ### Out of a function

@@ -599,6 +599,12 @@ do
 		outside.print("FAIL a move that was stopped while it was saved is finished")
 	end
 end
+do
+	local with_foreign = { ["bin/lua/jit/other.lua"] = "return 1\n" }
+	for path, source in pairs(modules) do with_foreign[path] = source end
+	expect("a file of others isn't moved", with_foreign, 'return { moved_files_and_folders = { ["bin/lua/jit/other.lua"] = "lua/other.lua" } }', {}, { "has files of others" }, { removed = {} })
+	expect("nothing moves among the files of others", with_foreign, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "bin/lua/shared.lua" } }', {}, { "has files of others" }, { removed = {} })
+end
 expect("a move that can't be saved leaves all files", modules, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }', {}, { "no space" }, { fails_at = "lua/shapes.lua", removed = {} })
 do
 	local sources = {

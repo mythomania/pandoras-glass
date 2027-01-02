@@ -635,6 +635,17 @@ if change.moved_files_and_folders then
 		for _, message in ipairs(mistakes) do outside.print_error(message) end
 		return false
 	end
+	-- The files of others stay where they came to: what loads them, such as LuaJIT its "jit." modules, finds them by path, and their module names aren't rewritten.
+	local refused = {}
+	for old, new in require("annotated_lua.in_order")(new_path_by_path) do
+		if is_foreign(old) or is_foreign(new) then
+			refused[#refused + 1] = ("%s can't be moved to %s: %s has files of others, which stay as they came"):format(old, new, table.concat(repository.foreign, ", "))
+		end
+	end
+	if refused[1] then
+		for _, message in ipairs(refused) do outside.print_error(message) end
+		return false
+	end
 	-- The step that a moved file is listed under: its own, or that of the innermost folder
 	local function step_of(path)
 		local best, length = 1, 0
