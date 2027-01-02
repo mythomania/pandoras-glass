@@ -20,6 +20,17 @@ function M.strip_prefix(text, prefix)
 	return M.starts_with(text, prefix) and text:sub(#prefix + 1) or nil
 end
 
+-- Returns the text with the first occurrence of `searched`, taken literally, replaced. The text itself if there is none.
+function M.replace_first_occurrence(text, searched, replacement)
+	--: is(text, String)
+	--: is(searched, String)
+	--: is(replacement, String)
+	--: returns(String)
+	local first_byte, last_byte = text:find(searched, 1, true)
+	if not first_byte or not last_byte then return text end
+	return text:sub(1, first_byte - 1) .. replacement .. text:sub(last_byte + 1)
+end
+
 -- Converts A to Z to lowercase, and nothing else.
 function M.lowercase_ascii(text)
 	--: is(text, String)

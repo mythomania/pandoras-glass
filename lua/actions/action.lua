@@ -10,13 +10,14 @@ local M = {}
 --: ParameterChoice = { value = json.Json, label = String, secondary_text = Optional(String) }
 -- label: The text of the question; nil: the action's label.
 -- get_initial_text(arguments): Returns the text to propose, based on the arguments given so far.
+-- complete_typed_text(typed_text, arguments): Returns the value that a typed text is taken as, for handlers that show it before it is confirmed.
 -- value_type: The kind of value, such as the name of a type. The handlers of argument requests know these.
 -- choices: The only allowed values, for handlers that show them; nil: any value of that type.
 -- list_choices_for_input(input_text): Returns further choices that depend on the typed text, such as one with a number. They are shown
 --   first.
 -- resolve_with_arguments(arguments): Returns the parameter to use after these arguments were given, for one whose choices depend on them.
 --   Returns nil to use this one unchanged.
---: ActionParameter = { label = Optional(String), get_initial_text = Optional(Function({ ActionArguments }, { String })), name = String, value_type = String, choices = Optional(List(ParameterChoice)), list_choices_for_input = Optional(Function({ String }, { List(ParameterChoice) })), resolve_with_arguments = Optional(Function({ ActionArguments }, { Optional(ActionParameter) })) }
+--: ActionParameter = { label = Optional(String), get_initial_text = Optional(Function({ ActionArguments }, { String })), name = String, value_type = String, choices = Optional(List(ParameterChoice)), list_choices_for_input = Optional(Function({ String }, { List(ParameterChoice) })), resolve_with_arguments = Optional(Function({ ActionArguments }, { Optional(ActionParameter) })), complete_typed_text = Optional(Function({ String, ActionArguments }, { String })) }
 --: is_data_type(ActionParameter)
 -- How the action was invoked. position_px: The position in the window, if there was one.
 --: ActionTrigger = { input_surface = String, position_px = Optional({ x = Number, y = Number }) }
