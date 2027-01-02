@@ -31,7 +31,9 @@ local invoking = require("actions.action")
 local display = require("draw.display_list")
 local carried = require("web.codec")
 local connection_store = require("audio_io.connection_store")
+--: local sound_graphs = require("audio_io.sound_graph")
 local json = require("web.json")
+local json_list_filtering = require("web.json_list_filtering")
 local lists = require("ui.list")
 local looks = require("ui.style_sheets")
 local other_windows = require("wayland.other_windows")
@@ -82,7 +84,23 @@ local way = require("pdog.viewer")
 --:   forgotten = List(connection_store.SavedConnection),
 --:   remembered = List(connection_store.SavedConnection),
 --: }
+--: local codec = require("web.codec")
+--: SoundConnectionJsonCodecs = {
+--:   sound_graph_json_codec = codec.JsonCodec(sound_graphs.Graph),
+--:   sound_endpoint_json_codec = codec.JsonCodec(sound_graphs.SoundEndpoint),
+--:   sound_connection_json_codec = codec.JsonCodec(sound_graphs.Connection),
+--:   peak_level_json_codec = codec.JsonCodec(sound_graphs.PeakLevel),
+--:   matched_connection_json_codec = codec.JsonCodec(connection_store.MatchedConnection),
+--:   measured_peak_levels_json_codec = codec.JsonCodec(sound_graphs.LevelsMeasured),
+--:   endpoint_keys_json_codec = codec.JsonCodec(sound_graphs.EndpointKeys),
+--:   connection_keys_json_codec = codec.JsonCodec(sound_graphs.ConnectionKeys),
+--:   stored_connections_json_codec = codec.JsonCodec(connection_store.StoredConnections),
+--:   saved_connection_json_codec = codec.JsonCodec(connection_store.SavedConnection),
+--:   remembered_connection_json_codec = codec.JsonCodec(connection_store.RememberedConnection),
+--: }
+--: is_data_type(SoundConnectionJsonCodecs)
 --: Options = {
+--:   sound_connection_json_codecs = SoundConnectionJsonCodecs,
 --:   icon = Function({ icon_files.Names, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
@@ -184,73 +202,37 @@ local function part(points, from, to)
 	return out
 end
 
-local function read_identity(value)
-	--: is(value, Optional(Json))
-	--: returns(Optional(connection_store.EndpointIdentity))
-	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
-	local gives, kind, application = f and f.is_source, f and f.endpoint_type, f and f.identifier
-	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
-	local about, file, icon, said = f.required_stream_description, f.executable_name, f.icon_name, f.last_stream_description
-	local identity = { is_source = gives, endpoint_type = kind, identifier = application, required_stream_description = type(about) == "string" and about or nil, executable_name = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, last_stream_description = type(said) == "string" and said or nil } --: is(identity, connection_store.EndpointIdentity)
-	return identity
-end
-
-local function read_keys(value)
-	--: is(value, Optional(Json))
-	--: returns(List(String))
-	local keys = {} --: is(keys, List(String))
-	for _, one in ipairs(values.is_list(value) and values.expect_items(value) or {}) do if type(one) == "string" then keys[#keys + 1] = one end end
-	return keys
-end
-
-local function write_identity(one)
-	--: is(one, connection_store.EndpointIdentity)
-	--: returns(Json)
-	local fields = { is_source = one.is_source, endpoint_type = one.endpoint_type, identifier = one.identifier } --: is(fields, Map(String, Json))
-	fields.required_stream_description, fields.executable_name, fields.icon_name, fields.last_stream_description = one.required_stream_description, one.executable_name, one.icon_name, one.last_stream_description
-	local out = { discriminator = "object", fields = fields } --: is(out, Json)
-	return out
-end
-
-local function read_kept(value)
-	--: is(value, Optional(Json))
-	--: returns(Optional(connection_store.SavedConnection))
-	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
-	local from, to = f and read_identity(f.source), f and read_identity(f.destination)
-	if not from or not to then return nil end
-	local kept = { source = from, destination = to } --: is(kept, connection_store.SavedConnection)
-	return kept
-end
-
 -- value: what the graph's look gave. kept: what the keeper's look gave.
-local function read_graph(value, kept)
-	--: is(value, Json); is(kept, Optional(Json))
+local function read_graph(json_codecs, value, kept)
+	--: is(json_codecs, SoundConnectionJsonCodecs); is(value, Json); is(kept, Optional(Json))
 	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
-	if type(value) ~= "table" or value.discriminator ~= "object" then return graph end
-	for _, one in ipairs(values.is_list(value.fields.endpoints) and values.expect_items(value.fields.endpoints) or {}) do
-		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-		local key, gives, kind, name, is_busy = f and f.key, f and f.is_source, f and f.endpoint_type, f and f.name, f and f.is_active
-		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
-			local about, icon, process, id, file, other = f.stream_description, f.icon_name, f.process_id, f.app_id, f.executable_name, f.opposite_endpoint_key
-			graph.things[#graph.things + 1] = { key = key, gives = gives, kind = kind, name = name, about = type(about) == "string" and about or nil, icon_name = type(icon) == "string" and icon or nil,
-				process_number = type(process) == "number" and process or nil, application_id = type(id) == "string" and id or nil, program_file = type(file) == "string" and file or nil,
-				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
-		end
+	local function is_sound_endpoint(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.sound_endpoint_json_codec.read(item) end))
 	end
-	for _, one in ipairs(values.is_list(value.fields.connections) and values.expect_items(value.fields.connections) or {}) do
-		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-		local from, to, is_busy, made_by = f and f.source_key, f and f.destination_key, f and f.is_active, f and f.created_by
-		if type(from) == "string" and type(to) == "string" and type(is_busy) == "boolean" and type(made_by) == "string" then
-			graph.lines[#graph.lines + 1] = { from = from, to = to, is_busy = is_busy, made_by = made_by }
-		end
+	local function is_sound_connection(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.sound_connection_json_codec.read(item) end))
 	end
-	local remembered = type(kept) == "table" and kept.discriminator == "object" and kept.fields.connections or nil
-	for _, one in ipairs(values.is_list(remembered) and values.expect_items(remembered) or {}) do
-		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-		local from, to = f and read_identity(f.source), f and read_identity(f.destination)
-		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, source_keys = read_keys(f.source_keys), destination_keys = read_keys(f.destination_keys) } end
+	local function is_matched_connection(item)
+		--: is(item, Json)
+		--: returns(Boolean)
+		return (pcall(function() return json_codecs.matched_connection_json_codec.read(item) end))
 	end
+	local is_graph_read, sound_graph = pcall(function() return json_codecs.sound_graph_json_codec.read(json_list_filtering.remove_unreadable_list_items(value, { is_sound_endpoint, is_sound_connection })) end)
+	if not is_graph_read then sound_graph = nil end
+	if not sound_graph then return graph end
+	for _, one in ipairs(sound_graph.endpoints) do
+		graph.things[#graph.things + 1] = { key = one.key, gives = one.is_source, kind = one.endpoint_type, name = one.name, about = one.stream_description, icon_name = one.icon_name,
+			process_number = one.process_id, application_id = one.app_id, program_file = one.executable_name, other_side = one.opposite_endpoint_key, is_busy = one.is_active }
+	end
+	for _, one in ipairs(sound_graph.connections) do graph.lines[#graph.lines + 1] = { from = one.source_key, to = one.destination_key, is_busy = one.is_active, made_by = one.created_by } end
+	local is_store_read, stored = pcall(function() return json_codecs.stored_connections_json_codec.read(json_list_filtering.remove_unreadable_list_items(kept, { is_matched_connection })) end)
+	if not is_store_read then stored = nil end
+	for _, one in ipairs(stored and stored.connections or {}) do graph.remembered[#graph.remembered + 1] = { source = one.source, destination = one.destination, source_keys = one.source_keys, destination_keys = one.destination_keys } end
 	return graph
 end
 
@@ -328,7 +310,7 @@ return function(o, of)
 		-- Follows how loud the givers that are shown are, if those are others than before.
 		local function follow_levels()
 			--: returns()
-			local keys, names = {}, {} --: is(keys, List(Json)); is(names, List(String))
+			local keys, names = {}, {} --: is(keys, List(String)); is(names, List(String))
 			for _, tile in ipairs(laid.tiles) do
 				for _, key in ipairs(tile.gives_key and (tile.column == 2 and { tile.gives_key } or tile.members) or {}) do
 					if not sound_connections.is_absent(key) then keys[#keys + 1], names[#names + 1] = key, key end
@@ -339,20 +321,22 @@ return function(o, of)
 			stop_levels()
 			if #keys == 0 then return end
 			followed = sign
-			local given = { discriminator = "object", fields = { endpoint_keys = { discriminator = "list", items = keys } } } --: is(given, Json)
+			local given = o.sound_connection_json_codecs.endpoint_keys_json_codec.write({ endpoint_keys = keys }, "")
 			following_levels = reach.follow(reach.create_read_result_address(graph_at, "create_level_meter", given), "subscribe_to_levels", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
-				local heard, do_levels_need_drawing = json.parse_surrogateescape(event.value), false
-				local all = type(heard) == "table" and heard.discriminator == "object" and heard.fields.levels or nil
-				for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
-					local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-					local key, peak = f and f.endpoint_key, f and f.peak
-					if type(key) == "string" and type(peak) == "number" then
-						local audible_peak = peak < QUIET and 0 or min(1, peak)
-						-- While a steady sound is heard, the stripes move.
-						do_levels_need_drawing = do_levels_need_drawing or audible_peak > 0 or audible_peak ~= (peaks[key] or 0)
-						peaks[key] = audible_peak
-					end
+				local function is_peak_level(item)
+					--: is(item, Json)
+					--: returns(Boolean)
+					return (pcall(function() return o.sound_connection_json_codecs.peak_level_json_codec.read(item) end))
+				end
+				local is_read, measured = pcall(function() return o.sound_connection_json_codecs.measured_peak_levels_json_codec.read(json_list_filtering.remove_unreadable_list_items(json.parse_surrogateescape(event.value), { is_peak_level })) end)
+				if not is_read then measured = nil end
+				local do_levels_need_drawing = false
+				for _, one in ipairs(measured and measured.levels or {}) do
+					local audible_peak = one.peak < QUIET and 0 or min(1, one.peak)
+					-- While a steady sound is heard, the stripes move.
+					do_levels_need_drawing = do_levels_need_drawing or audible_peak > 0 or audible_peak ~= (peaks[one.endpoint_key] or 0)
+					peaks[one.endpoint_key] = audible_peak
 				end
 				if do_levels_need_drawing or around.now_ms() - (seen_ms or 0) >= VISIBILITY_CHECK_INTERVAL_MS then request_drawing_of_levels() end
 			end)
@@ -454,7 +438,7 @@ return function(o, of)
 			--: returns()
 			reach.call(at, "read_connections", nil, function(kept_now)
 				if is_closed then return end
-				took(read_graph(looked, kept_now.discriminator == "done" and kept_now.value.value or nil))
+				took(read_graph(o.sound_connection_json_codecs, looked, kept_now.discriminator == "done" and kept_now.value.value or nil))
 				tell()
 			end)
 		end
@@ -465,7 +449,7 @@ return function(o, of)
 				local chosen = first
 				if chosen and not is_told then
 					local now, why = nil, "no longer there" --: is(now, Optional(sound_connections.Graph))
-					if result.discriminator == "done" then now = read_graph(result.value.value, nil) else why = results.error_message_from_result(result):gsub("%.$", "") end
+					if result.discriminator == "done" then now = read_graph(o.sound_connection_json_codecs, result.value.value, nil) else why = results.error_message_from_result(result):gsub("%.$", "") end
 					local is_there = false
 					for _, one in ipairs(now and now.things or {}) do is_there = is_there or one.key == chosen end
 					if not now or not is_there then
@@ -507,7 +491,7 @@ return function(o, of)
 		end
 		-- Calls a function of the graph (connect, disconnect) or of the keeper: told_(nil, what it gave), or told_(why) without the period.
 		local function ask(name, given, told_)
-			--: is(name, String); is(given, Json); is(told_, Function({ Optional(String), Optional(Json) }, {}))
+			--: is(name, String); is(given, Optional(Json)); is(told_, Function({ Optional(String), Optional(Json) }, {}))
 			--: returns()
 			reach.call((name == "connect" or name == "disconnect") and graph_at or at, name, given, function(result)
 				if result.discriminator == "done" then return told_(nil, result.value.value) end
@@ -525,7 +509,7 @@ return function(o, of)
 				--: returns()
 				calls[#calls + 1] = function(go)
 					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
-					ask(verb, { discriminator = "object", fields = { source_key = ends.from, destination_key = ends.to } }, function(why)
+					ask(verb, o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = ends.from, destination_key = ends.to }, ""), function(why)
 						go(why and ("Can't %s “%s” %s “%s”: %s."):format(verb, ends.from_name, verb == "connect" and "to" or "from", ends.to_name, why) or nil)
 					end)
 				end
@@ -535,7 +519,7 @@ return function(o, of)
 				--: is(kept, connection_store.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
-					ask(name, { discriminator = "object", fields = { source = write_identity(kept.source), destination = write_identity(kept.destination) } }, function(why)
+					ask(name, o.sound_connection_json_codecs.saved_connection_json_codec.write(kept, ""), function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget_connection" and "forget" or "remember", why) or nil)
 					end)
 				end
@@ -547,11 +531,11 @@ return function(o, of)
 					change(one, "connect")
 					if is_first then
 						calls[#calls + 1] = function(go)
-							ask("remember_connection", { discriminator = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
+							ask("remember_connection", o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = one.from, destination_key = one.to }, ""), function(why, value)
 								if why then return go(("Can't remember the connection: %s."):format(why)) end
-								local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
-								local kept = f and read_kept(f.connection)
-								if f and kept and f.is_new == true then step.remembered[#step.remembered + 1] = kept end
+								local is_read, remembered = pcall(function() return o.sound_connection_json_codecs.remembered_connection_json_codec.read(value) end)
+								if not is_read then remembered = nil end
+								if remembered and remembered.is_new then step.remembered[#step.remembered + 1] = remembered.connection end
 								go(nil)
 							end)
 						end

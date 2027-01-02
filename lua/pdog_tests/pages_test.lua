@@ -174,4 +174,35 @@ function tests.addresses_within_addresses()
 	eq(addresses.parse_url("http://user:pass@a/").host, "a")
 end
 
+function tests.relative_urls_between_addresses()
+	for _, case in ipairs({
+		{ "http://a/b/c", "http://a/b/d", "d" }, { "http://a/b/c", "http://a/b/c", "c" }, { "http://a/b/c", "http://a/b/", "./" }, { "http://a/b/c", "http://a/", "../" }, { "http://a/b/c", "http://a/b", "../b" }, { "http://a/", "http://a/b/c", "b/c" },
+		{ "http://a/b/c/d", "http://a/b/e/f", "../e/f" }, { "http://a/b/", "http://a/bc/d", "../bc/d" }, { "http://a/b/c", "http://a/b/d?x#y", "d?x#y" }, { "http://a/b/c", "http://a/b/c#y", "#y" }, { "http://a/b/c?q", "http://a/b/c#y", "c#y" }, { "http://a/b/c?q#z", "http://a/b/c?q#y", "#y" },
+		{ "http://a/b/c", "http://a/b/x:y", "./x:y" }, { "http://a/b/c", "http://a/b//d", ".//d" }, { "http://a/b//c", "http://a/b/d", "../d" }, { "http://a/b", "https://a/b", "https://a/b" }, { "http://a/b", "http://a:81/b", "http://a:81/b" },
+		{ "http://a/b", "mailto:x@y", "mailto:x@y" }, { "mailto:x@y", "mailto:z@y", "mailto:z@y" }, { "file:///a/b", "file:///a/c%20d", "c%20d" },
+	}) do
+		local base, target = addresses.parse_url(case[1]), addresses.parse_url(case[2])
+		local relative_url = addresses.create_relative_url(base, target)
+		eq(relative_url, case[3], case[1] .. " to " .. case[2])
+		eq(addresses.serialize_url(addresses.resolve_reference(base, relative_url)), case[2], "it leads back to " .. case[2])
+	end
+end
+
+function tests.links_lead_to_the_same_files_after_a_move()
+	local new_path_by_path = { ["/docs/a.md"] = "/a.html", ["/docs/sub/b%20c.md"] = "/sub/b%20c.html", ["/docs/stays.png"] = "/docs/stays.png" }
+	local function find_url_after_move(url)
+		if url.host ~= "h" then return url end
+		local new_path = new_path_by_path[url.path]
+		return new_path and addresses.parse_url("http://h" .. new_path .. "?ignored#ignored")
+	end
+	for _, case in ipairs({
+		{ "sub/b c.md", "sub/b%20c.html" }, { "sub/b%20c.md?q#f", "sub/b%20c.html?q#f" }, { "#f", "#f" }, { "a.md", "a.html" }, { "stays.png", "docs/stays.png" }, { "/docs/stays.png", "/docs/stays.png" },
+		{ "http://h/docs/a.md#f", "#f" }, { "https://Other.example/x y", "https://Other.example/x y" }, { "mailto:x@y", "mailto:x@y" }, { "gone.md", nil }, { "http://", nil },
+	}) do
+		eq(addresses.find_link_destination_after_move(case[1], addresses.parse_url("http://h/docs/a.md"), addresses.parse_url("http://h/a.html"), find_url_after_move), case[2], case[1])
+	end
+	local relative_destination = addresses.find_link_destination_after_move("../stays.png", addresses.parse_url("http://h/docs/sub/b%20c.md"), addresses.parse_url("http://h/docs/other/b.html"), find_url_after_move)
+	eq(relative_destination, "../stays.png", "a link that is still right stays as it is written")
+end
+
 return tests

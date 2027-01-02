@@ -124,7 +124,7 @@ function M.write(parse, module_name, read_module, hash)
 					read_fields[#read_fields + 1] = is_optional and ('%s = method_names["%s"] and %s or nil'):format(field_name, field_name, request_code) or ("%s = %s"):format(field_name, request_code)
 				end
 			elseif field_type.type == "String" then
-				literal_expressions[#literal_expressions + 1] = ('codec.serialize_field("%s", %q)'):format(field_name, '"' .. field_type.value .. '"')
+				literal_expressions[#literal_expressions + 1] = ('{ json_field_name = "%s", json_field_value = %q }'):format(field_name, field_type.value)
 				write_expressions[#write_expressions + 1] = literal_expressions[#literal_expressions]
 				read_fields[#read_fields + 1] = ("%s = %q"):format(field_name, field_type.value)
 			else
@@ -132,7 +132,7 @@ function M.write(parse, module_name, read_module, hash)
 				local marks = field_type.marks or callee_name == "Optional" and arguments[1].marks
 				if marks and marks.Key then key_field_name = field_name end
 				local field_codec = codec_expression(field_type)
-				write_expressions[#write_expressions + 1] = ('codec.serialize_field("%s", %s.write(value.%s, path .. "/%s"))'):format(field_name, field_codec, field_name, field_name)
+				write_expressions[#write_expressions + 1] = ('{ json_field_name = "%s", json_field_value = %s.write(value.%s, path .. "/%s") }'):format(field_name, field_codec, field_name, field_name)
 				read_fields[#read_fields + 1] = ("%s = %s.read(fields.%s)"):format(field_name, field_codec, field_name)
 			end
 		end
@@ -141,16 +141,16 @@ function M.write(parse, module_name, read_module, hash)
 			add_body_line("\t\t--: is(value, %s.%s)", module_alias, type_name)
 			add_body_line("\t\t--: is(path, String)")
 		else add_body_line("\t\t--: is(_, %s.%s); is(_, String)", module_alias, type_name) end
-		add_body_line("\t\t--: returns(String)")
+		add_body_line("\t\t--: returns(json.Json)")
 		if is_resource then
 			add_body_line("\t\tlocal address = %s_addresses.get(value)", type_name)
-			add_body_line("\t\tif address then return codec.serialize_reference(address, { %s }) end", table.concat(literal_expressions, ", "))
+			add_body_line("\t\tif address then return codec.create_json_reference(address, { %s }) end", table.concat(literal_expressions, ", "))
 			add_body_line("\t\tlocal remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))")
 			for _, method_block in ipairs(method_blocks) do add_body_line("%s", method_block) end
-			add_body_line("\t\tlocal registered_object = endpoint.register_object(path, \"%s\", codec.join_fields({ %s }), remote_methods)", module_name .. "." .. type_name, table.concat(write_expressions, ", "))
+			add_body_line("\t\tlocal registered_object = endpoint.register_object(path, \"%s\", codec.create_json_object_without_null_fields({ %s }), remote_methods)", module_name .. "." .. type_name, table.concat(write_expressions, ", "))
 			for _, extended_type_name in ipairs({ type_name, unpack(interface.declared.extended[type_name] or {}) }) do add_body_line("\t\t%s_by_registered_object.set(registered_object, value)", extended_type_name) end
-			add_body_line("\t\treturn registered_object.object_json")
-		else add_body_line('\t\treturn "{" .. codec.join_fields({ %s }) .. "}"', table.concat(write_expressions, ", ")) end
+			add_body_line("\t\treturn registered_object.object_json_value")
+		else add_body_line("\t\treturn codec.create_json_object_without_null_fields({ %s })", table.concat(write_expressions, ", ")) end
 		add_body_line("\tend")
 		add_body_line("\tlocal function read(value)")
 		add_body_line("\t\t--: is(value, Optional(json.Json))")
@@ -208,8 +208,8 @@ function M.write(parse, module_name, read_module, hash)
 		add_body_line("\tlocal function write(value%s)", is_string_union and "" or ", path")
 		add_body_line("\t\t--: is(value, %s.%s)", module_alias, type_name)
 		if not is_string_union then add_body_line("\t\t--: is(path, String)") end
-		add_body_line("\t\t--: returns(String)")
-		if is_string_union then add_body_line("\t\treturn json.serialize_surrogateescape_text(value)") else add_branches("write", ", path") end
+		add_body_line("\t\t--: returns(json.Json)")
+		if is_string_union then add_body_line("\t\treturn value") else add_branches("write", ", path") end
 		add_body_line("\tend")
 		add_body_line("\tlocal function read(value)")
 		add_body_line("\t\t--: is(value, Optional(json.Json))")

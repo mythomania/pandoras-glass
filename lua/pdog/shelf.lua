@@ -22,7 +22,6 @@
 --     moved(from, to, after): a file or folder has another path. after(path, from, to): as in pdog.program
 --   shelf.PLACE: the address of its folder. shelf.TITLE
 local clipboard_shelves = require("clipboard.clipboard_history_store")
-local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local formats = require("clipboard.formats")
 local handed = require("pdog.item_transfer")
@@ -42,6 +41,7 @@ local shelf_folders = require("pdog.shelf_folder")
 local taking = require("data_transfer.received_data")
 local thing = require("pdog.resource")
 local things_at = require("pdog.address_resolution")
+--: local disk = require("pdog.disk")
 
 local M = {}
 
@@ -65,8 +65,8 @@ local MOST_KEPT = 64 * 2 ^ 20
 -- The history shows at most 300 things.
 M.MOST = 150
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	--: returns(OnShelf)
 	local folder, history = o.folder, o.history
 	local function keep(items)
@@ -90,7 +90,7 @@ function M.new(o)
 		--: returns(String)
 		local item, rest = item_at(at)
 		local path, kept_at = item and item.path, item and item.at
-		return path and disk.entry_address_from_path(o.reach, path) .. rest or kept_at and kept_at .. rest or at
+		return path and disk_addresses.entry_address_from_path(o.reach, path) .. rest or kept_at and kept_at .. rest or at
 	end
 	local function real(one)
 		--: is(one, Thing)
@@ -163,7 +163,7 @@ function M.new(o)
 			if bytes and bytes ~= "" then return history.add_to_shelf(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, o.place_of(path)), { name = name, title = name, only_copies = true, added_at_unix_seconds = at }, told) end
 		end
 		if lasts == "removed" then return told(nil, "“" .. name .. "” is a folder or a large file in an archive. Extract it first.") end
-		history.add_to_shelf(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk.entry_address_from_path(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, added_at_unix_seconds = at }, told)
+		history.add_to_shelf(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk_addresses.entry_address_from_path(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, added_at_unix_seconds = at }, told)
 	end
 	-- An entry is written with the path that its file had then. One whose file was found elsewhere since (pdog.persistent_references) is written anew, whenever that shows: a move
 	-- can be learned of before anything here hears of moves.
@@ -218,10 +218,10 @@ function M.new(o)
 		--: is(addresses, List(String)); is(names, List(String)); is(told, doing.Done)
 		--: returns()
 		if #addresses == 0 then return told(nil, "This can't be put on the shelf.") end
-		local first = disk.path_from_address(thing.strip_version(addresses[1] or ""))
+		local first = disk_addresses.path_from_address(thing.strip_version(addresses[1] or ""))
 		put_all(#addresses, function(i, hear)
 			local at = thing.strip_version(addresses[i] or "")
-			local path = disk.path_from_address(at)
+			local path = disk_addresses.path_from_address(at)
 			if path then put_path(path, rules.THIS, false, nil, hear) else put_address(at, names[i] or "", hear) end
 		end, first and first:match("([^/]+)/*$") or nil, told)
 	end
@@ -285,7 +285,7 @@ function M.new(o)
 				for i, one in ipairs(addresses) do
 					local at = thing.strip_version(one)
 					all[i] = { address = at, versioned_address = one, type_name = "", name = "", value = {}, can = {} }
-					has_loose = has_loose or not disk.path_from_address(at) and not at:find("^" .. HISTORY .. "/")
+					has_loose = has_loose or not disk_addresses.path_from_address(at) and not at:find("^" .. HISTORY .. "/")
 				end
 				if not has_loose or not given.media_types["text/uri-list"] then
 					given.finish_reading()
@@ -298,7 +298,7 @@ function M.new(o)
 					if #paths == 0 then return add(all, told) end
 					-- Those among them that are neither files, nor in an archive, nor copies came with no path: they follow as one more part of the same step.
 					local others = {} --: is(others, List(Thing))
-					for _, one in ipairs(all) do if not disk.path_from_address(one.address) and not disk.inside_of(one.address) and not one.address:find("^" .. HISTORY .. "/") then others[#others + 1] = one end end
+					for _, one in ipairs(all) do if not disk_addresses.path_from_address(one.address) and not disk_addresses.inside_of(one.address) and not one.address:find("^" .. HISTORY .. "/") then others[#others + 1] = one end end
 					put_all(#paths + #others, function(i, hear)
 						local other = others[i - #paths]
 						if other then put_address(other.address, other.name, hear) else put_path(paths[i] or "", rules.THIS, true, nil, hear) end
@@ -330,7 +330,7 @@ function M.new(o)
 		--: returns(Boolean)
 		local item = item_at(one.address)
 		if item then return true end
-		local path = disk.path_from_address(one.address)
+		local path = disk_addresses.path_from_address(one.address)
 		if not path or not kept[path] then return false end
 		kept[path] = nil
 		return true
@@ -399,11 +399,11 @@ function M.new(o)
 		-- If all are only copied by themselves, or they were cut, the person asked for moving them.
 		if verb ~= "take" and usual_now == "move" then
 			local moves = {} --: is(moves, Set(String))
-			for _, one in ipairs(addresses) do moves[disk.path_from_address(thing.strip_version(one)) or ""] = true end
+			for _, one in ipairs(addresses) do moves[disk_addresses.path_from_address(thing.strip_version(one)) or ""] = true end
 			for _, item in ipairs(folder.items()) do if item.path and moves[item.path] and item.copy.only_copies then kept[item.path] = true end end
 		end
 		for _, one in ipairs(addresses) do
-			local path = disk.path_from_address(thing.strip_version(one))
+			local path = disk_addresses.path_from_address(thing.strip_version(one))
 			if path then leaving[path] = true end
 		end
 	end, moved = function(from, to, after)

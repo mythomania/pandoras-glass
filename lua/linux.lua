@@ -83,5 +83,6 @@ return function(options)
 	system_options.pixel_row_blender = require("draw.generated_pixel_row_blender").create_generated_pixel_row_blender(vector_operation_compiler)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls
+	system_options.create_shared_gpu_image_pool = require("linux.shared_gpu_image_pool").create_shared_gpu_image_pool
 	return require("linux.system").create_computer(system_options)
 end

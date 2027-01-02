@@ -96,4 +96,45 @@ function M.resolve_reference(base, reference)
 	return resolved
 end
 
+-- Returns the relative URL that leads from a document at base_url to target_url, such as "../a.html#b": the inverse of resolve_reference. Returns
+-- the whole URL if they differ in the scheme, user, host or port, or if the path of one doesn't begin with "/".
+function M.create_relative_url(base_url, target_url)
+	--: is(base_url, Url); is(target_url, Url)
+	--: returns(String)
+	local base_path, target_path, query, fragment = base_url.path, target_url.path, target_url.query, target_url.fragment
+	if base_url.scheme ~= target_url.scheme or base_url.userinfo ~= target_url.userinfo or base_url.host ~= target_url.host or base_url.port ~= target_url.port or base_path:sub(1, 1) ~= "/" or target_path:sub(1, 1) ~= "/" then return M.serialize_url(target_url) end
+	if base_path == target_path and base_url.query == query and fragment then return "#" .. fragment end
+	-- The length of the path of the innermost folder that both are in, with its "/".
+	local common_folder_length = 1
+	while true do
+		local separator_position = base_path:find("/", common_folder_length + 1, true)
+		if not separator_position or base_path:sub(1, separator_position) ~= target_path:sub(1, separator_position) then break end
+		common_folder_length = separator_position
+	end
+	local _, parent_count = base_path:sub(common_folder_length + 1):gsub("/", "")
+	local relative_path = ("../"):rep(parent_count) .. target_path:sub(common_folder_length + 1)
+	-- Otherwise a ":" in the first name would end a scheme, a "/" at the beginning would mean the root, and nothing would mean this document.
+	if relative_path == "" or relative_path:sub(1, 1) == "/" or (relative_path:match("^[^/]*") or ""):find(":", 1, true) then relative_path = "./" .. relative_path end
+	return relative_path .. (query and "?" .. query or "") .. (fragment and "#" .. fragment or "")
+end
+
+-- Returns what the destination of a link has to be after files got other URLs, such as by being moved or converted, so that it leads to the same file
+-- as before. Returns nil if it's an invalid URL or find_url_after_move returns nil.
+-- link_destination: As in the document, such as "../a.md#b" or a whole URL. Returned unchanged if it still leads to the right place.
+-- document_url_before_move, document_url_after_move: Of the document that contains the link.
+-- find_url_after_move: Returns the new URL of the file at a URL, or the same URL if the file stays there, or nil if there is no such file. The query and
+--   fragment of the link are kept, so those of the returned URL don't matter.
+function M.find_link_destination_after_move(link_destination, document_url_before_move, document_url_after_move, find_url_after_move)
+	--: is(link_destination, String); is(document_url_before_move, Url); is(document_url_after_move, Url); is(find_url_after_move, Function({ Url }, { Optional(Url) }))
+	--: returns(Optional(String))
+	local target_url = M.resolve_reference(document_url_before_move, link_destination)
+	if not target_url then return nil end
+	local file_url = find_url_after_move(target_url)
+	if not file_url then return nil end
+	local moved_target_url = { scheme = file_url.scheme, userinfo = file_url.userinfo, host = file_url.host, port = file_url.port, path = file_url.path, query = target_url.query, fragment = target_url.fragment } --: is(moved_target_url, Url)
+	local unchanged_target_url = M.resolve_reference(document_url_after_move, link_destination)
+	if unchanged_target_url and M.serialize_url(unchanged_target_url) == M.serialize_url(moved_target_url) then return link_destination end
+	return M.create_relative_url(document_url_after_move, moved_target_url)
+end
+
 return M

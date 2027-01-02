@@ -9,7 +9,9 @@
 -- with an order (gpu.command_protocol), whose size is its second value, and one that the pixels it asks for are written
 -- to. "done" with its number is the answer, once the card has finished it. "export" with a number, a size and
 -- a list of modifiers makes a picture of that number, which is answered with
--- "exported" and its descriptor, a dma-buf; "gone" ends it. Whatever goes wrong ends the
+-- "exported" and its descriptor, a dma-buf, or with "not exported"; "gone" ends it. "import" with a number, a size and the descriptor
+-- of a picture that another process exported on the same card makes a picture of that number that orders can draw from, which is answered with "imported" or
+-- "not imported". Whatever goes wrong ends the
 -- process: the program draws by itself then, and may start another.
 local root, parent = ...
 local ffi = require("ffi")
@@ -121,7 +123,7 @@ local function open(settings)
 	dofile(root .. "/lua/library_process/sandbox.lua")(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = {}, libraries = texts(limits.libraries), calls = texts(limits.calls),
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
 	local vk, memory = dofile(root .. "/lua/vulkan_loader.lua")(root, settings.driver)
-	local gpu = require("gpu.vulkan_device")(vk, memory, shaders)
+	local gpu = require("gpu.vulkan_device")(vk, memory, shaders, C.card_close)
 	local pick, place
 	for index, one in ipairs(assert(gpu.list())) do
 		local is_wanted = false
@@ -145,7 +147,12 @@ if not ok then return say("cannot", 0, tostring(card)) end
 local orders, there = require("gpu.command_protocol"), { pictures = {}, records = {}, before = {} }
 local nodes = {}
 for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { discriminator = "items", items = { node[1], node[2] } } end
-say("ready", 0, about.name, { shares = card.shares, nodes = { discriminator = "items", items = nodes },
+-- As in "export": the two halves of each, one after the other.
+local importable_format_modifiers = {}
+for _, modifier in ipairs(card:list_importable_format_modifiers()) do
+	importable_format_modifiers[#importable_format_modifiers + 1], importable_format_modifiers[#importable_format_modifiers + 2] = modifier.high, modifier.low
+end
+say("ready", 0, about.name, { shares = card.shares, importable_format_modifiers = { discriminator = "items", items = importable_format_modifiers }, nodes = { discriminator = "items", items = nodes },
 	costs = costs and { discriminator = "items", items = { costs.fragment, costs.vertex, costs.draw, costs.longest } } })
 
 -- Descriptors of the pictures that the compositor shows.
@@ -159,7 +166,7 @@ local function export(message)
 	end
 	assert(not there.pictures[id], "there is such a picture already")
 	local picture, one, why = card:exported(asked.w, asked.h, wanted)
-	if not picture then error(why, 0) end
+	if not picture then return say("not exported", id, why) end
 	there.pictures[id], exported[id] = picture, one.fd
 	-- A compositor lets go of a picture when it has told its card to read it, and may not have waited until that is done. The
 	-- kernel knows: https://docs.kernel.org/driver-api/dma-buf.html, "Implicit Fence Poll Support".
@@ -167,6 +174,15 @@ local function export(message)
 		C.card_poll(ffi.new("CardPoll[1]", { { one.fd, POLLOUT, 0 } }), 1, LONGEST_READ_MS)
 	end
 	say("exported", id, "", { offset = one.offset, pitch = one.pitch, high = one.modifier.high, low = one.modifier.low, most_w = one.most_w, most_h = one.most_h }, one.fd)
+end
+
+local function import(message)
+	local picture_id, import_fields, descriptor = message.id, message.values[1].fields, table.remove(fds, 1)
+	assert(not there.pictures[picture_id], "there is such a picture already")
+	local picture, import_error = card:import_picture(import_fields.w, import_fields.h,
+		{ dma_buf_descriptor = descriptor, plane_offset_bytes = import_fields.offset, row_pitch_bytes = import_fields.pitch, format_modifier = { high = import_fields.high, low = import_fields.low } })
+	there.pictures[picture_id] = picture
+	say(picture and "imported" or "not imported", picture_id, import_error)
 end
 
 local function each(f, fd, bytes, size, at)
@@ -204,10 +220,13 @@ while true do
 	if message.word == "export" then
 		local done, why = pcall(export, message)
 		if not done then return say("cannot", 0, tostring(why)) end
+	elseif message.word == "import" then
+		local done, why = pcall(import, message)
+		if not done then return say("cannot", 0, tostring(why)) end
 	elseif message.word == "gone" then
 		local id = message.id
 		card:let_go(there.pictures[id])
-		C.card_close(exported[id])
+		if exported[id] then C.card_close(exported[id]) end
 		there.pictures[id], there.before[id], exported[id] = nil, nil, nil
 	elseif not draw(message) then
 		return

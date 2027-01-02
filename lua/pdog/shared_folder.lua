@@ -326,7 +326,6 @@ function M.new(o)
 			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
-			if one.discriminator == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
 			local running = change.copy(one, place, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local copied = { losses = result.value.data_losses } --: is(copied, remote_files.Copied)

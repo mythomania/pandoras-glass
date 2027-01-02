@@ -743,6 +743,45 @@ function T.what_is_chosen_shared_or_not()
 	eq(focus and focus.path, "/v") eq(focus and focus.is_focused_by_keyboard, false) eq(by_key and by_key.is_focused_by_keyboard, true)
 end
 
+function T.a_list_that_was_empty_gets_the_focus_back_unless_it_moved()
+	--: returns()
+	local item_count, item_changes, ui_state = 1, changes.create_change_log(), keeping.new(nil)
+	local source = { count_items = function() return item_count end, find_key_at = function(i) return i <= item_count and "item " .. i or nil end,
+		find_index_of = function() return 1, item_count > 0 end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
+	local list = lists.new({ name = "List", item_source = source, source_queries = ui_state:get_item_query_queue():create_queries_for_source(source), list_selection = ui_state:get_list_selection("items"),
+		open_items = function() end })
+	local function create_row(key)
+		--: is(key, String)
+		--: returns(elements.Element)
+		return { discriminator = "drawing", key = "row", draw = box, draw_arguments = { 0 }, width = 0, height = 20, control = list:get_option_control(key) }
+	end
+	local test_window = start(function()
+		item_changes:record_read("item count")
+		local shown = { discriminator = "drawing", key = "no items", draw = box, draw_arguments = { 0 }, width = 0, height = 20 } --: is(shown, elements.Element)
+		if item_count > 0 then
+			shown = { discriminator = "view", key = "list", item_source = source, create_item_element = create_row, scrolling_layout = arrange.scrolling_list_layout, should_fit_content = true, control = list:get_list_control() }
+		else list:restore_list_focus_when_list_reappears() end
+		return { discriminator = "group", layout_manager = COLUMN, children = {
+			{ discriminator = "drawing", key = "button", draw = box, draw_arguments = { 0 }, width = 0, height = 20, control = { role = "button", name = "Button", is_focusable = true } }, shown } }
+	end, ui_state)
+	local function set_item_count(new_item_count)
+		--: is(new_item_count, Number)
+		--: returns()
+		item_count = new_item_count
+		item_changes:record_change("item count")
+		test_window:process_pending_changes()
+	end
+	test_window:press_element("option", "item 1")
+	eq(test_window.ui.tree_state.focused_path, "/list")
+	set_item_count(0) set_item_count(1)
+	eq(test_window.ui.tree_state.focused_path, "/list")
+	test_window:press_key("tab")
+	eq(test_window.ui.tree_state.focused_path, "/button")
+	set_item_count(0) set_item_count(1)
+	eq(test_window.ui.tree_state.focused_path, "/button")
+end
+
 -- What a view makes while it is measured must not make those around it forget that they are.
 function T.beside_a_view_as_high_as_its_items()
 	--: returns()

@@ -279,13 +279,13 @@ function CHECKS.measuring_the_height(world, source, eq)
 	local viewing, viewport = own.viewing, own.viewing.viewport
 	local change_count, height_at_first, pixels_at_first = viewing.changes.version, get_shown_height(viewing), pixels(own)
 	for _, width in ipairs({ viewport.width, 200, 900, 200 }) do
-		local measured_height = viewing:measure_document_height_at_width(width, math.huge)
+		local measured_height = viewing:measure_content_height(width, math.huge)
 		-- Another view of the same document, which has that width.
 		local other = shown(world, source, { w = 500, h = 300 }).viewing
 		other:set_viewport({ width = width, height = viewport.height, screen_width = viewport.screen_width, screen_height = viewport.screen_height, device_pixel_ratio = viewport.device_pixel_ratio })
 		eq(measured_height, get_shown_height(other), "the height at a width of " .. width)
 	end
-	assert(viewing:measure_document_height_at_width(200, 50) >= 50)
+	eq(viewing:measure_content_height(200, 50), 50)
 	eq(viewing.changes.version, change_count, "measuring records no change")
 	eq(viewing.viewport, viewport)
 	eq(get_shown_height(viewing), height_at_first)

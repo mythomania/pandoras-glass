@@ -4,6 +4,7 @@ local bit = require("bit")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
+local externally_rendered_images = require("draw.externally_rendered_image")
 local video_frame_planes = require("draw.video_frame_planes")
 local resampled_images = require("draw.resampled_image")
 local resampling = require("draw.resampling")
@@ -46,7 +47,12 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --:   discriminator = "video_frame", planes = video_frame_planes.VideoFramePlanes, next_planes = Optional(video_frame_planes.VideoFramePlanes),
 --:   x = Number, y = Number, width = Number, height = Number, scaling = Optional(resampling.Scaling),
 --: }
---: Paint = OneOf(LinearGradient, RadialGradient, ConicGradient, ImagePaint, ImagePyramidPaint, VideoFramePaint)
+-- The latest frame of the image, scaled to the destination rectangle.
+--: ExternallyRenderedImagePaint = {
+--:   discriminator = "externally_rendered_image", externally_rendered_image = externally_rendered_images.ExternallyRenderedImage,
+--:   destination_x = Number, destination_y = Number, destination_width = Number, destination_height = Number,
+--: }
+--: Paint = OneOf(LinearGradient, RadialGradient, ConicGradient, ImagePaint, ImagePyramidPaint, VideoFramePaint, ExternallyRenderedImagePaint)
 -- write_row(y, out, x0, x1): writes pixels x0 to x1 of row y to out[x]. x1 isn't included.
 -- is_opaque: whether all pixels of the last row are opaque. nil: unknown.
 --: PaintRows = { is_opaque = Optional(Boolean), write_row = Method({ Number, Pixels, Number, Number }, {}) }
@@ -538,6 +544,32 @@ function PaintRenderer:plan_video_frame(paint, from_device, region, convert)
 	return image_paint and self.scaler:create_plan(image_paint, from_device, region) or nil
 end
 
+-- Plans the painting of an image whose pixels are only on the graphics card. Returns nil if nothing is visible.
+function PaintRenderer:plan_gpu_image(paint, image, from_device, region)
+	--: is(paint, ExternallyRenderedImagePaint); is(image, pixel_images.PixelImage); is(from_device, Affine); is(region, PaintRegion)
+	--: returns(Optional(OneOf(ScaledImagePlan, UnscaledImagePlan)))
+	if paint.destination_width <= 0 or paint.destination_height <= 0 then return nil end
+	local x, y = (paint.destination_x - from_device.e) / from_device.a, (paint.destination_y - from_device.f) / from_device.d
+	if from_device.b == 0 and from_device.c == 0 and abs(paint.destination_width / from_device.a - image.width) < 1e-6
+		and abs(paint.destination_height / from_device.d - image.height) < 1e-6
+		and abs(x - floor(x + 0.5)) < 1e-6 and abs(y - floor(y + 0.5)) < 1e-6 then
+		return { discriminator = "unscaled", image = image, x = floor(x + 0.5), y = floor(y + 0.5) }
+	end
+	local scaled_paint = { discriminator = "image", image = image, x = paint.destination_x, y = paint.destination_y, width = paint.destination_width, height = paint.destination_height,
+		scaling = resampling.linear, has_unreadable_pixels = true }
+	--: is(scaled_paint, resampled_images.ScaledImagePaint)
+	return self.scaler:create_plan(scaled_paint, from_device, region)
+end
+
+-- Returns nil if there is no frame yet.
+local function create_pixel_image_paint(paint)
+	--: is(paint, ExternallyRenderedImagePaint)
+	--: returns(Optional(ImagePaint))
+	local pixel_image = paint.externally_rendered_image:find_pixel_image()
+	if not pixel_image then return nil end
+	return { discriminator = "image", image = pixel_image, x = paint.destination_x, y = paint.destination_y, width = paint.destination_width, height = paint.destination_height }
+end
+
 function PaintRenderer:convert_video_frame_on_cpu(paint, from_device, region)
 	--: is(paint, VideoFramePaint); is(from_device, Affine); is(region, PaintRegion)
 	--: returns(Optional(resampled_images.ScaledImagePaint))
@@ -561,6 +593,10 @@ function PaintRenderer:create_plan(paint, from_device, region)
 	if paint.discriminator == "video_frame" then
 		local image_paint = self:convert_video_frame_on_cpu(paint, from_device, region)
 		return image_paint and self.scaler:create_plan(image_paint, from_device, region) or nil
+	end
+	if paint.discriminator == "externally_rendered_image" then
+		local image_paint = create_pixel_image_paint(paint)
+		return image_paint and self:create_plan(image_paint, from_device, region) or nil
 	end
 	local scaled_paint = paint.discriminator == "image" and create_scaled_paint(paint)
 	if scaled_paint then return self.scaler:create_plan(scaled_paint, from_device, region) end
@@ -602,6 +638,10 @@ function PaintRenderer:create_rows(paint, from_device, region)
 	if paint.discriminator == "video_frame" then
 		local image_paint = self:convert_video_frame_on_cpu(paint, from_device, region)
 		return image_paint and self.scaler:create_rows(image_paint, from_device, region) or nil
+	end
+	if paint.discriminator == "externally_rendered_image" then
+		local image_paint = create_pixel_image_paint(paint)
+		return image_paint and self:create_rows(image_paint, from_device, region) or nil
 	end
 	local scaled_paint = paint.discriminator == "image" and create_scaled_paint(paint)
 	if scaled_paint then return self.scaler:create_rows(scaled_paint, from_device, region) end

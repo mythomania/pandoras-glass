@@ -110,7 +110,7 @@ local function json_of_one(edit)
 	--: returns(json.Json)
 	local known = written.get(edit)
 	if known == nil then
-		known = saved_board.to_saved(json.parse(kind.write(edit, "")) or error("an edit can be read", 0))
+		known = saved_board.to_saved(kind.write(edit, ""))
 		written.set(edit, known)
 	end
 	return known
@@ -527,6 +527,18 @@ function M.new(o)
 				local own = text
 				local is_unsaved = own and own.unsaved
 				return #pending > 0 or is_unsaved ~= nil and is_unsaved()
+			end, given = function()
+				local own = text
+				local tell_text = own and own.given
+				if is_text or #pending == 0 then return tell_text and tell_text() or nil end
+				local all_edits = unsaved()
+				return { name = around.resource.name, type = "application/json", unsaved_content_identifier = "board " .. json.serialize_surrogateescape(json_of(all_edits)), write = function(give)
+					o.opener.change(around, format, all_edits, function(content, unfit, why)
+						if not content then around.show_message("Can't read this board with its unsaved changes: " .. (why or "it can't be written") .. ".") end
+						if #unfit > 0 then around.show_message(("Not in the copy: changes of %d items that are no longer in the file."):format(#unfit)) end
+						give(content)
+					end)
+				end }
 			end, closing = function()
 				local own = text
 				local closing = own and own.closing

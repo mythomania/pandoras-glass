@@ -907,6 +907,14 @@ VUID-VkImageCreateInfo-usage-10256	If usage includes VK_IMAGE_USAGE_VIDEO_ENCODE
 VUID-VkImageCreateInfo-usage-10257	If usage includes VK_IMAGE_USAGE_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR or VK_IMAGE_USAGE_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR, extent.width must be less than or equal to VkVideoEncodeQuantizationMapCapabilitiesKHR::maxQuantizationMapExtent.width, as returned by vkGetPhysicalDeviceVideoCapabilitiesKHR for the video profile specified in the pProfiles member of the VkVideoProfileListInfoKHR structure included in the pNext chain
 VUID-VkImageCreateInfo-usage-10258	If usage includes VK_IMAGE_USAGE_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR or VK_IMAGE_USAGE_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR, extent.height must be less than or equal to VkVideoEncodeQuantizationMapCapabilitiesKHR::maxQuantizationMapExtent.height, as returned by vkGetPhysicalDeviceVideoCapabilitiesKHR for the video profile specified in the pProfiles member of the VkVideoProfileListInfoKHR structure included in the pNext chain
 VUID-VkImageCreateInfo-usage-parameter	usage must be a valid combination of VkImageUsageFlagBits values
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-arrayPitch-02268	For each element of pPlaneLayouts, arrayPitch must be 0 if VkImageCreateInfo::arrayLayers is 1
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-depthPitch-02269	For each element of pPlaneLayouts, depthPitch must be 0 if VkImageCreateInfo::extent.depth is 1
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-drmFormatModifier-02264	drmFormatModifier must be compatible with the parameters in VkImageCreateInfo and its pNext chain, as determined by querying VkPhysicalDeviceImageFormatInfo2 extended with VkPhysicalDeviceImageDrmFormatModifierInfoEXT
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-drmFormatModifierPlaneCount-02265	drmFormatModifierPlaneCount must be equal to the VkDrmFormatModifierPropertiesEXT::drmFormatModifierPlaneCount associated with VkImageCreateInfo::format and drmFormatModifier, as found by querying VkDrmFormatModifierPropertiesListEXT
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-drmFormatModifierPlaneCount-arraylength	drmFormatModifierPlaneCount must be greater than 0
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-pPlaneLayouts-parameter	pPlaneLayouts must be a valid pointer to an array of drmFormatModifierPlaneCount VkSubresourceLayout structures
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-sType-sType	sType must be VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT
+VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-size-02267	For each element of pPlaneLayouts, size must be 0
 VUID-VkImageDrmFormatModifierListCreateInfoEXT-drmFormatModifierCount-arraylength	drmFormatModifierCount must be greater than 0
 VUID-VkImageDrmFormatModifierListCreateInfoEXT-pDrmFormatModifiers-02263	Each modifier in pDrmFormatModifiers must be compatible with the parameters in VkImageCreateInfo and its pNext chain, as determined by querying VkPhysicalDeviceImageFormatInfo2 extended with VkPhysicalDeviceImageDrmFormatModifierInfoEXT
 VUID-VkImageDrmFormatModifierListCreateInfoEXT-pDrmFormatModifiers-parameter	pDrmFormatModifiers must be a valid pointer to an array of drmFormatModifierCount uint64_t values
@@ -1105,6 +1113,14 @@ VUID-VkImageViewCreateInfo-viewType-02961	If viewType is VK_IMAGE_VIEW_TYPE_CUBE
 VUID-VkImageViewCreateInfo-viewType-02962	If viewType is VK_IMAGE_VIEW_TYPE_CUBE and subresourceRange.layerCount is VK_REMAINING_ARRAY_LAYERS, the remaining number of layers must be 6
 VUID-VkImageViewCreateInfo-viewType-02963	If viewType is VK_IMAGE_VIEW_TYPE_CUBE_ARRAY and subresourceRange.layerCount is VK_REMAINING_ARRAY_LAYERS, the remaining number of layers must be a multiple of 6
 VUID-VkImageViewCreateInfo-viewType-parameter	viewType must be a valid VkImageViewType value
+VUID-VkImportMemoryFdInfoKHR-fd-00668	The memory from which fd was exported must have been created on the same underlying physical device as device
+VUID-VkImportMemoryFdInfoKHR-fd-01520	fd must obey any requirements listed for handleType in external memory handle types compatibility
+VUID-VkImportMemoryFdInfoKHR-fd-01746	The memory represented by fd must have been created from a physical device and driver that is compatible with device and handleType, as described in external memory handle types compatibility
+VUID-VkImportMemoryFdInfoKHR-handleType-00669	If handleType is not 0, it must be VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT or VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT
+VUID-VkImportMemoryFdInfoKHR-handleType-00670	If handleType is not 0, fd must be a valid handle of the type specified by handleType
+VUID-VkImportMemoryFdInfoKHR-handleType-09862	If handleType is not 0, it must be supported for import, as reported by VkExternalTensorPropertiesARM, VkExternalImageFormatProperties or VkExternalBufferProperties
+VUID-VkImportMemoryFdInfoKHR-handleType-parameter	If handleType is not 0, handleType must be a valid VkExternalMemoryHandleTypeFlagBits value
+VUID-VkImportMemoryFdInfoKHR-sType-sType	sType must be VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR
 VUID-VkInstanceCreateInfo-flags-06559	If flags has the VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR bit set, the list of enabled extensions in ppEnabledExtensionNames must contain VK_KHR_portability_enumeration
 VUID-VkInstanceCreateInfo-flags-parameter	If flags is not 0, flags must be a valid combination of VkInstanceCreateFlagBits values
 VUID-VkInstanceCreateInfo-pApplicationInfo-parameter	If pApplicationInfo is not NULL, pApplicationInfo must be a valid pointer to a valid VkApplicationInfo structure
@@ -1198,6 +1214,8 @@ VUID-VkMemoryDedicatedAllocateInfo-image-02964	If image is not VK_NULL_HANDLE an
 VUID-VkMemoryDedicatedAllocateInfo-image-04751	If image is not VK_NULL_HANDLE and VkMemoryAllocateInfo defines a memory import operation with handle type VK_EXTERNAL_MEMORY_HANDLE_TYPE_ZIRCON_VMO_BIT_FUCHSIA, the memory being imported must also be a dedicated image allocation and image must be identical to the image associated with the imported memory
 VUID-VkMemoryDedicatedAllocateInfo-image-parameter	If image is not VK_NULL_HANDLE, image must be a valid VkImage handle
 VUID-VkMemoryDedicatedAllocateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO
+VUID-VkMemoryFdPropertiesKHR-pNext-pNext	pNext must be NULL
+VUID-VkMemoryFdPropertiesKHR-sType-sType	sType must be VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR
 VUID-VkMemoryGetFdInfoKHR-handleType-00671	handleType must have been included in VkExportMemoryAllocateInfo::handleTypes when memory was created
 VUID-VkMemoryGetFdInfoKHR-handleType-00672	handleType must be VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT or VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT
 VUID-VkMemoryGetFdInfoKHR-handleType-12524	If handleType is VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, memory must not have been allocated with multiple instances
@@ -3200,6 +3218,11 @@ VUID-vkGetImageSubresourceLayout-tiling-09433	If the tiling of the image is VK_I
 VUID-vkGetMemoryFdKHR-device-parameter	device must be a valid VkDevice handle
 VUID-vkGetMemoryFdKHR-pFd-parameter	pFd must be a valid pointer to an int value
 VUID-vkGetMemoryFdKHR-pGetFdInfo-parameter	pGetFdInfo must be a valid pointer to a valid VkMemoryGetFdInfoKHR structure
+VUID-vkGetMemoryFdPropertiesKHR-device-parameter	device must be a valid VkDevice handle
+VUID-vkGetMemoryFdPropertiesKHR-fd-00673	fd must point to a valid POSIX file descriptor memory handle
+VUID-vkGetMemoryFdPropertiesKHR-handleType-00674	handleType must not be VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT
+VUID-vkGetMemoryFdPropertiesKHR-handleType-parameter	handleType must be a valid VkExternalMemoryHandleTypeFlagBits value
+VUID-vkGetMemoryFdPropertiesKHR-pMemoryFdProperties-parameter	pMemoryFdProperties must be a valid pointer to a VkMemoryFdPropertiesKHR structure
 VUID-vkGetPhysicalDeviceFormatProperties-None-12272	If Vulkan 1.3 is not supported, the maintenance5 feature is not supported, and the ycbcr2plane444Formats feature is not supported, format must not be VK_FORMAT_G8_B8R8_2PLANE_444_UNORM, VK_FORMAT_G10X6_B10X6R10X6_2PLANE_444_UNORM_3PACK16, VK_FORMAT_G12X4_B12X4R12X4_2PLANE_444_UNORM_3PACK16, or VK_FORMAT_G16_B16R16_2PLANE_444_UNORM
 VUID-vkGetPhysicalDeviceFormatProperties-format-parameter	format must be a valid VkFormat value
 VUID-vkGetPhysicalDeviceFormatProperties-pFormatProperties-parameter	pFormatProperties must be a valid pointer to a VkFormatProperties structure

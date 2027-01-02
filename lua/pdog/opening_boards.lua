@@ -25,12 +25,12 @@ local pixel_images = require("draw.pixel_image")
 local readers = require("boards.reader")
 local results = require("results")
 local taking = require("data_transfer.received_data")
-local disk = require("pdog.disk")
 local handed = require("pdog.item_transfer")
 local links = require("pdog.link_targets")
 local thing = require("pdog.resource")
 local things_at = require("pdog.address_resolution")
 local way = require("pdog.viewer")
+--: local disk = require("pdog.disk")
 
 local M = {}
 
@@ -109,8 +109,8 @@ local function bytes_in(address)
 	return from and hash.bytes_from_base64(address:sub(from)) or nil
 end
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	--: returns(board_way.Opener)
 	local function read(format, content, told)
 		--: is(format, String); is(content, String); is(told, Function({ Optional(boards.Board), Optional(String) }, {}))
@@ -211,7 +211,7 @@ function M.new(o)
 			local loose, has_files, out = {}, false, {} --: is(loose, List(String)); is(out, List(clipboards.PastedItem))
 			for _, one in ipairs(addresses) do
 				local at = thing.strip_version(one)
-				if disk.path_from_address(at) then has_files = true else loose[#loose + 1] = at end
+				if disk_addresses.path_from_address(at) then has_files = true else loose[#loose + 1] = at end
 			end
 			local function name(i)
 				--: is(i, Number)

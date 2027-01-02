@@ -15,6 +15,7 @@ local MEANS = {
 	{ "compared", "lua/gpu/vulkan_device.lua compares the numbers before the call" },
 	{ "derived", "lua/gpu/vulkan_device.lua works it out from what is read and written" },
 	{ "same", "lua/gpu/vulkan_device.lua makes these calls in one way in one place, whatever is drawn" },
+	{ "exported", "The dma-buf is one that another process of pdog exported on the same card: lua/linux/shared_gpu_image_pool.lua compares the cards" },
 	{ "read", "lua/gpu/shader_termination.lua reads it off the compiled shader, and refuses others" },
 }
 local known, count = {}, {}

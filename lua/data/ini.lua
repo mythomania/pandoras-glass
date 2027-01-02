@@ -24,6 +24,8 @@ local find, max, sub = string.find, math.max, string.sub
 local part, FAILED = parts.create_part, parts.FAILED
 -- What a section is as the source of a value: this, and then its lines.
 local SECTION = "\n[ ]\n"
+-- The source of a name without a separator and a value, such as skip-networking in MySQL's my.cnf.
+local NAME_ONLY = "\n"
 
 local function line_end(text, p)
 	--: is(text, String); is(p, Number)
@@ -220,6 +222,7 @@ return function(o)
 			local top = inner.root.items[1]
 			if top then return top, nil, #inner.comments end
 		end
+		if source == NAME_ONLY and not o.is_shell then return tree.new("nothing", 0, 0), nil, 0 end
 		local why = trouble(source)
 		if why then return nil, why, 0 end
 		local node = tree.new("text", 0, #source)
@@ -246,6 +249,7 @@ return function(o)
 		local entry = node.entry
 		if node.node_type == "record" then return nil, FAILED end
 		if node.style == "lines" then return nil, "Multiline value. Edit the file as text." end
+		if source == NAME_ONLY and not o.is_shell then return { part(text, entry.name_to, entry.value_to, "") }, nil end
 		local why = trouble(source)
 		if why then return nil, why end
 		local own = o.is_shell and shell_source(source, node.style == "" and "plain" or node.style) or source
@@ -275,6 +279,12 @@ return function(o)
 			local cut = parts.gone_from(text, span.from, span.to)
 			local after = one.node_type == "record" and text:match("^%s*\n()", cut.pos + #cut.removed + 1)
 			if after then cut = part(text, cut.pos, after - 1, "") end
+			-- The last section goes with the empty lines before it.
+			if one.node_type == "record" and not find(text, "%S", cut.pos + #cut.removed + 1) then
+				local from = cut.pos
+				while from > 1 and find(sub(text, from - 1, from), "^[\r\n]\n$") do from = from - 1 end
+				cut = part(text, from, #text, "")
+			end
 			out[#out + 1] = cut
 		end
 		return out, nil
@@ -296,9 +306,10 @@ return function(o)
 				if one.source == "" then one.source = SECTION elseif one.source:sub(1, #SECTION) ~= SECTION then return nil, after, "Only sections are allowed here. Leave the value empty to add one." end
 				sections[#sections + 1] = "[" .. name .. "]\n" .. one.source:sub(#SECTION + 1)
 			else
-				local why = trouble(one.source)
+				local is_name_only = one.source == NAME_ONLY and not o.is_shell
+				local why = not is_name_only and trouble(one.source) or nil
 				if why then return nil, after, why end
-				lines[#lines + 1] = margin .. name .. gap .. (o.is_shell and shell_source(one.source, "plain") or one.source)
+				lines[#lines + 1] = is_name_only and margin .. name or margin .. name .. gap .. (o.is_shell and shell_source(one.source, "plain") or one.source)
 			end
 		end
 		if #lines > 0 and #sections > 0 then return nil, after, "Paste keys and sections separately here." end

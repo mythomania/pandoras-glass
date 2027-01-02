@@ -38,9 +38,11 @@ passed in. The result is an ordinary `folders.Folder` whose files are converted 
   everything (a website) or is skipped and reported (photos). If something can't be written, the copying always stops.
 - What a conversion loses is a data loss of the copy, through `File.list_conversion_data_losses`.
 - `image.image_file_conversion` converts images in the same processes as below. `fifo_worker_pool` distributes the work to them.
-- `documents.website_files` makes the list of files for a website: pages that link to each other, and the files they show. It reads all documents
-  first, and is given the function that writes a page, such as with `documents.website_page_html`. A link or image whose file the website doesn't
-  have is a data loss.
+- The library has no part for websites. A website is a program of its own that decides which files there are, their titles, where links lead and what
+  a page looks like, and passes the files to `create_folder_from_files`. For documents it can use `documents.link_destination_resolution` (also to
+  remove links and images whose file is missing), `net.urls.find_link_destination_after_move`, `documents.heading_names`,
+  `documents.document_title_and_excerpt`, the `HtmlSerializer` for the content, and `pages.dom_tree` with `pages.html.serialize` for what is around it.
+  The program of the public website is in the repository `pandoras-glass-website`.
 
 Videos are left out for now: a converted file has to fit in memory. Nothing in the app calls any of this yet.
 
