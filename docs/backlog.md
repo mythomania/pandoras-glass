@@ -226,7 +226,9 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 
 - **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
   are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
-- Recently used actions of the type on a secondary bar (the user's idea), replacing adding a button by hand; global in the command palette.
+- **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
+  "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
+- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
 - Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
 - A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
 - Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
@@ -305,6 +307,14 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   - Order: after cleanup and on-screen Lua (first picture controls), separate image, sound and format types and `ConvertFrom`, then drag onto a conversion and split by size with preview before
     Ctrl+S; the user tries it before loops, batch names and schedules ("not sure/doubt it'll be 100% correct but feels somewhat correct").
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
+- **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
+  and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
+  picture there is the result. Savings without loss are always made and never asked about. Only visible losses are a choice: fewer colors, fewer frames, smaller dimensions, more artifacts.
+  - Picture: resize, crop, rotate, flip, color adjustments, filters, text, overlays, borders, censoring, removing a background or an object.
+  - Time: trim, split, reorder, remove and repeat frames, duration of each frame, speed, reverse, loop count, crossfades.
+  - Files: also JPEG XL, APNG, MNG, HEIC, camera raw, ICO and cursors, Lottie, Aseprite, sprite sheets, tracing to SVG, PDF pages, subtitles, stickers, QR codes, repairing GIFs, removing metadata.
+- **Comparing pictures:** "various ways to compare before/after, slider, toggle, pixel deltas etc". Proposed: each way is a view of two or more pictures and doesn't know where they come from, so it also works for
+  unsaved changes, two files and earlier versions. Today "Compare" doesn't take images.
 - **Every major image format in a fresh download:** WebP, AVIF, GIF writing needs a library each person builds.
 - **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands",
   "intuitive for llms". Today `pdog/startup/single_instance.lua` matches options by hand. Generate commands, help and errors from the descriptions in `web/resource_server.lua`; say what
@@ -375,6 +385,13 @@ Still being discussed ("we're not done"), nothing built.
   global binds is weird").
 - **Comparing with a branch** in the file browser, not only the last commit: differing files with line counts, sortable and filterable, typed naturally; opening shows the changes.
 - **OSD and widgets** as in the user's Quickshell setup: "no direct manip" was what's wrong there, and one can't make a clock by changing its fields.
+- **Wallpapers** ("3d, arbitrary interactive shader (e.g. draggable panorama), image, video, flat wallpapers etc. zoom, rotate etc etc"), as in the user's Quickshell setup. Proposed: no wallpaper type, but
+  any view in a window with the level "behind all" (`window.window_role`), with its own view state for each screen. Missing: an action for it; turning pictures and videos by any angle; an option that keeps
+  the whole screen covered while moving, turning and zooming; interactive shaders; pausing what nobody can see.
+- **Interactive shaders are "user code"**: the shader and what dragging, the wheel and time do to its inputs. A draggable panorama is an example that people can write themselves, as in the user's Quickshell
+  setup (`widget/PanoramaViewer.qml`, `shader/hdri.frag`), not a viewer built into pdog. Needs a shader compiler, and a shader that never ends must not freeze the desktop (trial on `image-fields`).
+- **3D models:** "light sources & stuff for 3d models and background colors" and "manip at full res". Today one directional and one ambient light, and fewer pixels while the view moves if a frame takes too
+  long. The file's own lights aren't drawn ([models.md](models.md)).
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
 - **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key

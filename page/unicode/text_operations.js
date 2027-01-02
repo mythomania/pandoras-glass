@@ -18,6 +18,17 @@ export function strip_prefix(text, prefix) {
 }
 
 /**
+ * Returns the text with the first occurrence of `searched`, taken literally, replaced. The text itself if there is none.
+ * @param {string} text
+ * @param {string} searched
+ * @param {string} replacement
+ */
+export function replace_first_occurrence(text, searched, replacement) {
+	// A function, as "$" in a replacement string has a meaning of its own.
+	return text.replace(searched, () => replacement);
+}
+
+/**
  * Converts A to Z to lowercase, and nothing else.
  * @param {string} text
  */
