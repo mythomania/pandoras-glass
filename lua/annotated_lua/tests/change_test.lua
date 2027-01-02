@@ -600,6 +600,20 @@ do
 	end
 end
 expect("a move that can't be saved leaves all files", modules, 'return { moved_files_and_folders = { ["lua/shared.lua"] = "lua/math/doubled.lua" } }', {}, { "no space" }, { fails_at = "lua/shapes.lua", removed = {} })
+do
+	local sources = {
+		["lua/sizes.lua"] = "--: Size = { width = Number }\nlocal M = {}\nreturn M\n",
+		["lua/shapes.lua"] = "--: local sizes = require(\"sizes\")\nlocal M = {}\n--: local Size = sizes.Size\n--: Shape = { size = Size, name = Function({}, { String }) }\n--: is_data_type(Shape)\nlocal Naming = {} --: is_interface(Naming)\nfunction Naming.name_of(shape)\n\t--: is(shape, Shape)\n\t--: returns(String)\nend\nfunction M.width(shape)\n\t--: is(shape, Shape)\n\t--: returns(Number)\n\treturn shape.size.width\nend\nM.Naming, M.unit = Naming, \"m\"\nreturn M\n",
+	}
+	local after, printed, good = run(sources, 'return { moved_declarations = { { source_module = "shapes", declaration_names = { "Shape", "Naming" }, destination_module = "shape_types" } } }')
+	local moved, kept = after["lua/shape_types.lua"] or "", after["lua/shapes.lua"] or ""
+	tests = tests + 1
+	if not good or not moved:find("--: local Size = sizes.Size", 1, true) or not moved:find("is_data_type(Shape)", 1, true) or not moved:find("M.Naming = Naming\n", 1, true)
+		or not kept:find("\nM.unit = \"m\"\n", 1, true) then
+		failures = failures + 1
+		outside.print("FAIL types move with their aliases, and an interface stays a local that its module exports\n" .. printed .. moved .. kept)
+	end
+end
 -- Moving declarations out of a function
 -- Runs `M.open` of lua/app.lua, with what the other files of `sources` return as modules.
 local function open_app(sources, ...)
