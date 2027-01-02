@@ -33,7 +33,7 @@ end
 local EXPECTED = { "is closed", "this is released by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "no claim says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
 	"at least", "is too large", "keeps it may change it", "what it needs itself", "only passed to a callback",
-	"only passed to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only allowed flags", "one of the allowed values", "there are fewer than that", "has to return", "mustn't return", "has to be ", "mustn't be ", "C returned a length of" }
+	"only passed to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only allowed flags", "one of the allowed values", "there are fewer than that", "has to return", "mustn't return", "it can't be larger than", "was called for it$", "an object that Lua created and owns", "has to be ", "mustn't be ", "C returned a length of" }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then
@@ -57,7 +57,7 @@ local function try(f, ...)
 end
 
 local WORDS = { "a", "hello", ("x"):rep(100), ("long "):rep(400), "" }
-local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {}, films = {}, pictures = {}, parcels = {} }
+local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {}, films = {}, pictures = {}, parcels = {}, lockers = {}, drawers = {}, rows = {}, rasters = {} }
 local LIMIT = 12
 local function put(pool, value)
 	if value ~= nil then
@@ -85,6 +85,8 @@ end
 
 local act
 local depth = 0
+-- Whether the pools are being emptied, after which nothing may create an object any more.
+local has_started_cleanup = false
 -- What a callback does: sometimes nothing, sometimes anything, sometimes it fails.
 local function inside(box)
 	depth = depth + 1
@@ -280,6 +282,51 @@ local actions = {
 		end
 	end,
 
+	function() put("lockers", v.v_locker_create()) end,
+	function()
+		try(v.v_locker_set_destruction_callback, any("lockers"), function()
+			depth = depth + 1
+			if depth < 4 and not has_started_cleanup then act() end
+			depth = depth - 1
+		end)
+	end,
+	function() put("drawers", try(v.v_locker_drawer, any("lockers"))) end,
+	function() try(v.v_locker_look, any("lockers")) end,
+	function() try(v.v_drawer_look, any("drawers")) end,
+	function() try(v.v_drawer_empty, any("drawers")) end,
+	function() if random(3) == 0 then try(v.v_empty_two_lockers, any("boxes"), any("lockers"), any("lockers")) end end,
+	function() if random(3) == 0 then try(v.v_locker_destroy, any("lockers")) end end,
+	function() put("rows", new.v_row_buffer_t(1)) end,
+	function() try(any("rows").set_row_bytes, any("rows"), 0, random(2) == 0 and new.Bytes(4096 * random(4)) or any("bytes")) end,
+	function() try(any("rows").set_row_count, any("rows"), 0, random(3) == 0 and 2 ^ (40 + random(14)) or random(4)) end,
+	function()
+		try(v.v_sum_first_bytes_of_rows, any("rows"), function(row)
+			inside(nil)
+			return row
+		end)
+	end,
+	function()
+		local report, output = new.v_report_t(1), new.v_report_output_t(1)
+		local is_written = try(v.v_report_write, report, function()
+			try(v.v_report_get_number, report)
+			inside(nil)
+			return 0
+		end, output)
+		if is_written == 1 and output:get_output_bytes(0):text(0, 6) ~= "report" then wrong("the output of a report") end
+	end,
+	function() put("rasters", new.v_raster_t(1)) end,
+	function()
+		local raster, returns_failure = any("rasters"), random(4) == 0
+		local is_made, error_number = try(v.v_raster_make, raster, returns_failure, random(20) == 0)
+		if error_number ~= "refused" and is_made == returns_failure then
+			wrong("whether a raster was made")
+		end
+		local cells = raster:get_cell_bytes(0)
+		if cells and cells:text(0, cells:size()) ~= ("g"):rep(12) then
+			wrong("the cells of a raster")
+		end
+	end,
+
 	-- Often enough to be compiled.
 	function()
 		local film, sum = any("films"), 0
@@ -304,7 +351,7 @@ local actions = {
 		end
 	end,
 
-	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices", "films", "pictures", "parcels" })[random(10) + 1]][random(LIMIT) + 1] = nil end,
+	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices", "films", "pictures", "parcels", "lockers", "drawers", "rows", "rasters" })[random(14) + 1]][random(LIMIT) + 1] = nil end,
 	function() pools.boxes[random(LIMIT) + 1] = nil end,
 	function() pools.groups[random(LIMIT) + 1] = nil end,
 	function() collectgarbage("step", random(200)) end,
@@ -323,6 +370,10 @@ local makers = {
 	{ pool = "slices", make = function() return new.v_slice_t(1) end },
 	{ pool = "films", make = v.v_film_new },
 	{ pool = "parcels", make = v.v_parcel_new },
+	{ pool = "lockers", make = v.v_locker_create },
+	{ pool = "drawers", make = function() return v.v_locker_drawer(v.v_locker_create()) end },
+	{ pool = "rows", make = function() return new.v_row_buffer_t(1) end },
+	{ pool = "rasters", make = function() return new.v_raster_t(1) end },
 	{ pool = "pictures", make = function()
 		local film = v.v_film_new()
 		v.v_film_add(film, 1)
@@ -351,6 +402,7 @@ local ok, why = xpcall(function()
 	for _ = 1, steps do
 		act()
 	end
+	has_started_cleanup = true
 	for _, pool in pairs(pools) do
 		for index = 1, LIMIT do
 			pool[index] = nil

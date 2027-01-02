@@ -273,8 +273,8 @@ end
 for name, entry in pairs(libraries) do
 	local shapes = {}
 	for _, platform in ipairs(entry.platforms or { "linux-x86_64", "linux-aarch64" }) do
-		-- PDFium isn't in native/: lua/bind/libraries.lua has the digests of what pdf.libraries downloads. Nor is write, which lua/built_from_source/image_encoder_build.lua builds on the person's computer.
-		local path = name ~= "libc" and name ~= "windows" and name ~= "pdfium" and name ~= "write" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
+		-- PDFium isn't in native/: lua/bind/libraries.lua has the digests of what pdf.libraries downloads. Nor are webp and avif, which lua/built_from_source/image_encoder_build.lua builds on the person's computer.
+		local path = name ~= "libc" and name ~= "windows" and name ~= "pdfium" and name ~= "webp" and name ~= "avif" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
 		local text, shape = make(ROOT .. "/", modules, core, entry, platform, path, read)
 		shapes[#shapes + 1] = shape
 		put((entry.kept:gsub("PLATFORM", platform)), text)

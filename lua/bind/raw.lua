@@ -79,6 +79,9 @@ return function(outside)
 	function raw.clear(memory, count)
 		ffi.fill(memory.p, count)
 	end
+	function raw.set_pointer_field(memory, field_name, address)
+		memory.p[0][field_name] = address
+	end
 	-- Reads a field of the struct at an address.
 	function raw.field(layout, address, name)
 		return tonumber(cast(layout.pointer, address)[name])
@@ -100,6 +103,19 @@ return function(outside)
 		if address ~= nil then
 			return C_string(address)
 		end
+	end
+
+	-- The same for a string that C created for the caller. release: the Ending for it
+	function tools.string_at_and_release(address, release)
+		if address == nil then
+			return nil
+		end
+		local is_copied, text_or_error = pcall(C_string, address)
+		release.call(tools.unconst(address))
+		if not is_copied then
+			error(text_or_error, 0)
+		end
+		return text_or_error
 	end
 
 	-- `count` bytes from C as a String.

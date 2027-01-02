@@ -92,6 +92,24 @@ T["Box3D: the same steps give the same bits, on one thread and on four"] = funct
 	eq(all_places[3], all_places[1])
 end
 
+T["Box3D: a callback can use the shape that its call looks for"] = function()
+	local world = assert(b3.b3CreateWorld(b3.new.b3WorldDef(1)))
+	local sphere, shape_proxy, transform = b3.new.b3Sphere(1), b3.new.b3ShapeProxy(1), b3.new.b3Transform(1)
+	sphere:set_radius(0, 1)
+	assert(b3.b3CreateSphereShape(body3(world, b3.b3_staticBody, 0, 0, 0), b3.new.b3ShapeDef(1), sphere))
+	shape_proxy:set_points(0, point3(0, 0, 0))
+	shape_proxy:set_radius(0, 0.5)
+	transform:set_q_s(0, 1)
+	local overlaps
+	b3.b3World_OverlapShape(world, point3(0, 0, 0), shape_proxy, b3.new.b3QueryFilter(1), function()
+		overlaps = b3.b3OverlapSphere(sphere, transform, shape_proxy)
+		refused("can only be read", shape_proxy.set_points, shape_proxy, 0, point3(1, 1, 1))
+		return true
+	end)
+	eq(overlaps, true)
+	b3.b3DestroyWorld(world)
+end
+
 T["Box3D: what is gone, and what a shape needs"] = function()
 	local world, cubes, mesh, hull = tower3(1)
 	refused("b3Body_GetType", b3.b3CreateMeshShape, cubes[1], b3.new.b3ShapeDef(1), mesh, point3(1, 1, 1))
