@@ -303,17 +303,17 @@ local function create_content(scope, value)
 	local content = nil
 	--: is(content, Optional(Content))
 	-- The tables in issued_records must not hold what is their own key, or it would never be collected.
-	local function reference() return { referenced_content = content } end
-	--: is(reference, StructuredDataReference)
+	local function structured_data_reference() return { referenced_content = content } end
+	--: is(structured_data_reference, StructuredDataReference)
 	local new_content = { hash = hash.hex_from_bytes(digest), size = size, read = function(offset, byte_count)
 			--: is(offset, Number); is(byte_count, Number)
 			if not files then return nil, "this store was opened without its contents" end
 			return files:read_content(digest, offset, byte_count)
-		end, structured_data_reference = reference }
+		end, structured_data_reference = structured_data_reference }
 	--: is(new_content, Content)
 	content = new_content
 	scope.issued_records.issued_contents[new_content] = { hash = digest, size = size }
-	scope.issued_records.issued_content_references[reference] = { hash = digest, size = size }
+	scope.issued_records.issued_content_references[structured_data_reference] = { hash = digest, size = size }
 	return new_content
 end
 
@@ -702,11 +702,11 @@ local function encode_structured_data_for_scope(scope, structured_data)
 	--: returns(String)
 	local database, issued_records, files = scope.database, scope.issued_records, scope.shared_state.content_storage
 	return record_encoding.encode_structured_data(structured_data, function(item)
-		local reference = issued_records.issued_content_references[item]
-		if not reference then return record_encoding.encode_object_reference_item(database:ensure_object_number(check_object_can_be_linked(scope, issued_records.issued_object_references[item]))) end
+		local content_reference = issued_records.issued_content_references[item]
+		if not content_reference then return record_encoding.encode_object_reference_item(database:ensure_object_number(check_object_can_be_linked(scope, issued_records.issued_object_references[item]))) end
 		if not files then error("this store was opened without its contents", 0) end
-		if not database:is_known_content(reference.hash) and not files:has_content(reference.hash) then error("this content no longer exists, because it was never used", 0) end
-		return record_encoding.encode_content_reference_item(reference.hash, reference.size)
+		if not database:is_known_content(content_reference.hash) and not files:has_content(content_reference.hash) then error("this content no longer exists, because it was never used", 0) end
+		return record_encoding.encode_content_reference_item(content_reference.hash, content_reference.size)
 	end)
 end
 
@@ -1265,11 +1265,11 @@ function create_stored_object(scope, id)
 	end
 	local object = nil
 	--: is(object, Optional(StoredObject))
-	local function reference() return { referenced_stored_object = object } end
-	--: is(reference, StructuredDataReference)
+	local function structured_data_reference() return { referenced_stored_object = object } end
+	--: is(structured_data_reference, StructuredDataReference)
 	local new_object = {
 		id = id,
-		structured_data_reference = reference,
+		structured_data_reference = structured_data_reference,
 		text = function(field) return get_text(scope, id, field) end,
 		number = function(field) return get_number(scope, id, field) end,
 		flag = function(field) return get_boolean(scope, id, field) end,
@@ -1349,7 +1349,7 @@ function create_stored_object(scope, id)
 	--: is(new_object, StoredObject)
 	object = new_object
 	scope.issued_records.issued_objects[new_object] = { scope = scope, id = id }
-	scope.issued_records.issued_object_references[reference] = { scope = scope, id = id }
+	scope.issued_records.issued_object_references[structured_data_reference] = { scope = scope, id = id }
 	return new_object
 end
 
