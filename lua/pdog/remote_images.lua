@@ -19,9 +19,11 @@ local M = {}
 
 --: May = Function({ String }, { Boolean })
 --: Wanted = { may = May, may_keep = Boolean }
+--: is_data_type(Wanted)
 --: Heard = Function({ Optional(String), Optional(String) }, {})
 --: Allowed = Optional(Function({ String }, { Boolean }))
 --: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.FileSystem, saving = savings.SaveQueue, folder = Optional(String), now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: RemotePictures = { get = Function({ String, Wanted, Heard }, { results.Operation }) }
 -- hears: who waits for it. stop: ends the fetching once nobody does.
 --: Fetching = { address = String, hears = List(Heard), stop = Function({}, {}), wanted = Wanted }

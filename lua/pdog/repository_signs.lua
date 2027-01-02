@@ -15,14 +15,28 @@ local states = require("repositories.folder_state")
 
 local M = {}
 
---: Signs = {
---:   status = Function({ String }, { Optional(states.Status) }),
---:   place = Function({}, { Optional(states.BranchStatus) }),
---:   is_there = Function({}, { Boolean }),
---:   look = Function({}, {}),
---:   stop = Function({}, {}),
---: }
---: Following = { follow = Function({ String, Function({ List(String), Boolean }, {}) }, { Optional(Signs) }) }
+local Signs = {} --: is_interface(Signs)
+function Signs.status(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Optional(states.Status))
+end
+function Signs.place()
+	--: returns(Optional(states.BranchStatus))
+end
+function Signs.is_there()
+	--: returns(Boolean)
+end
+function Signs.look()
+	--: returns()
+end
+function Signs.stop()
+	--: returns()
+end
+local Following = {} --: is_interface(Following)
+function Following.follow(folder_address, on_status_change)
+	--: is(folder_address, String); is(on_status_change, Function({ List(String), Boolean }, {}))
+	--: returns(Optional(Signs))
+end
 --: Sign = { text = String, label = String, state = String }
 
 M.PART, M.NAME = "repository", "repository_status"
@@ -92,4 +106,5 @@ function M.supply(supply, signs)
 	return own
 end
 
+M.Signs, M.Following = Signs, Following
 return M

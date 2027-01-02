@@ -29,6 +29,7 @@ local MOST_SMALL = 64 * 1024 * 1024
 
 -- set_of(path): what the settings say of the model at this path ("model"); for one without a path, its address.
 --: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, files = model_files.ModelFiles, set_of = Function({ String }, { declared_settings.Model }) }
+--: is_data_type(Options)
 
 local Document = {}
 Document.__index = Document

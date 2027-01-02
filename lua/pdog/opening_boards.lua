@@ -51,6 +51,7 @@ local ANSWER_MS = 1000
 --:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   collect_for = Optional(Function({ Number }, { Boolean })),
 --: }
+--: is_data_type(Tools)
 --: extends(Tools, results.EventLoop)
 --: Embedded = { image = Optional(pixel_images.PixelImage), why = String }
 --: Options = {
@@ -65,6 +66,7 @@ local ANSWER_MS = 1000
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   things = Optional(things_at.ThingsAt),
 --: }
+--: is_data_type(Options)
 
 function M.readers(tools)
 	--: is(tools, readers.BoardReaderDependencies)

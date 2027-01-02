@@ -21,6 +21,7 @@ local PIECE = 4 * 2 ^ 20
 
 --: Beside = Function({ List(String), results.ResultCallback(files.File) }, {})
 --: Options = { files = on_disk.FileSystem, read_model = Function({ sources.MediaSource, reading.ModelReadCallback }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: ModelFiles = { on_disk = Function({ String }, { openings.File }), reached = Function({ files.File, Beside }, { openings.File }) }
 
 return function(o)

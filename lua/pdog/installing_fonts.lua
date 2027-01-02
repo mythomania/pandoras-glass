@@ -22,6 +22,7 @@ local M = {}
 --:   shown = Function({ String }, { String }),
 --: }
 --: Options = { files = on_disk.FileSystem, home = String, folder = String, files_of = Function({ String, String }, { List(String) }), path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 local INSTALLED = { ttf = true, otf = true, ttc = true, otc = true } --: is(INSTALLED, Set(String))
 -- Files that are looked at in the folder and those in it, how deep these are, and how much is compared at once.

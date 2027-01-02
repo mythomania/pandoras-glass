@@ -13,6 +13,7 @@ local way = require("pdog.viewer")
 
 --: extends(characters.View, font_way.FontPreview)
 --: Options = { reader = readings.FontReader, path_of = Function({ String }, { Optional(String) }), names = Function({}, { names.CharacterNames }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

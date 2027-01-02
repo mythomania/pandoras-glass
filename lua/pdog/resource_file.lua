@@ -17,6 +17,7 @@ local values = require("web.json_validation")
 local M = {}
 
 --: Options = { reach = reaching.ResourceClient, types = described.TypeDescriptions, shows = String, at = Function({}, { String }) }
+--: is_data_type(Options)
 --: Look = Function({ results.ResultCallback(files.File) }, { results.Operation })
 --: At = { look = Look, sign = Function({ results.ResultCallback(String) }, { results.Operation }) }
 

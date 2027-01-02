@@ -78,20 +78,28 @@ local M = {}
 --:   values = Optional(file_property_cache.FilePropertyCache),
 --:   most_read = Optional(Function({}, { Number })),
 --: }
---: Feed = {
---:   kind = arranging.Kind,
---:   at_of = Function({ String }, { String }),
---:   key_of = Optional(Function({ Thing }, { String })),
---:   sample = Optional(Function({ List(String) }, { List(Thing) })),
---:   reload = Function({ Function({ Optional(String) }, {}) }, {}),
---:   ask = Function({}, {}),
---:   stays_at_beginning = Optional(Boolean),
---:   measured = Optional(measuring.Measured),
---:   find = Optional(Function({ String, Function({ Optional(Thing) }, {}) }, {})),
---:   control = Optional(Function({ String }, { Optional(RowControl) })),
---:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
---:   sign = Optional(Function({ String }, { Optional(RowSign) })),
---: }
+--: is_data_type(Options)
+local Feed = {} --: is_interface(Feed)
+Feed.kind = {} --: is_interface_field(Feed.kind, arranging.Kind)
+function Feed.at_of(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(String)
+end
+Feed.key_of = {} --: is_interface_field(Feed.key_of, Optional(Function({ Thing }, { String })))
+Feed.sample = {} --: is_interface_field(Feed.sample, Optional(Function({ List(String) }, { List(Thing) })))
+function Feed.reload(on_reload_finished)
+	--: is(on_reload_finished, Function({ Optional(String) }, {}))
+	--: returns()
+end
+function Feed.ask()
+	--: returns()
+end
+Feed.stays_at_beginning = {} --: is_interface_field(Feed.stays_at_beginning, Optional(Boolean))
+Feed.measured = {} --: is_interface_field(Feed.measured, Optional(measuring.Measured))
+Feed.find = {} --: is_interface_field(Feed.find, Optional(Function({ String, Function({ Optional(Thing) }, {}) }, {})))
+Feed.control = {} --: is_interface_field(Feed.control, Optional(Function({ String }, { Optional(RowControl) })))
+Feed.progress = {} --: is_interface_field(Feed.progress, Optional(Function({ String }, { Optional(RowProgress) })))
+Feed.sign = {} --: is_interface_field(Feed.sign, Optional(Function({ String }, { Optional(RowSign) })))
 --: RowSign = { text = String, label = String, state = String }
 --: RowControl = {
 --:   sign = String,
@@ -100,12 +108,14 @@ local M = {}
 --:   is_going = Boolean,
 --:   press = Function({}, {}),
 --: }
+--: is_data_type(RowControl)
 --: RowProgress = {
 --:   share = Number,
 --:   seek = Function({ Number, Boolean }, {}),
 --:   wave = Optional(toolbars.Waveform),
 --:   live = Optional(Function({}, { Number })),
 --: }
+--: is_data_type(RowProgress)
 --: Said = {
 --:   sort = Map(String, String),
 --:   filter = Map(String, String),
@@ -115,6 +125,7 @@ local M = {}
 --:   supply = arranging.Supply,
 --:   thing = Function({ String }, { Optional(Thing) }),
 --: }
+--: is_data_type(Has)
 --: Order = {
 --:   count = Function({}, { Number }),
 --:   key_at = Function({ Number }, { Optional(String) }),
@@ -1314,4 +1325,5 @@ function M.new(o, around, feed)
 	return own
 end
 
+M.Feed = Feed
 return M

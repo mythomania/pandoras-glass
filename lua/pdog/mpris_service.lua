@@ -25,6 +25,7 @@ local floor, max = math.floor, math.max
 --:   instance = Function({}, { String }),
 --:   soon = Function({ Function({}, {}) }, {}),
 --: }
+--: is_data_type(Options)
 -- A value with its D-Bus type. text: tells it from any other value of that type.
 --: Value = {
 --:   signature = String,

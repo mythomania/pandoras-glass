@@ -37,9 +37,18 @@ local MOST_BY = 512
 --: Content = { id = String, bytes = Optional(String), digest = String, from = String, wanted = Optional(edits.Wanted), trashed = Optional(String), other = Optional(String) }
 --: Made = { count = Number, all = Map(String, Content), order = List(Content) }
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
---: Originals = { put_over = Function({ ToPut, results.ResultCallback(Optional(String)) }, { Running }), read_trashed = Function({ String, results.ResultCallback(String) }, { Running }) }
+local Originals = {} --: is_interface(Originals)
+function Originals.put_over(replacement_to_write, on_file_replaced)
+	--: is(replacement_to_write, ToPut); is(on_file_replaced, results.ResultCallback(Optional(String)))
+	--: returns(Running)
+end
+function Originals.read_trashed(trashed_file_location, on_content_read)
+	--: is(trashed_file_location, String); is(on_content_read, results.ResultCallback(String))
+	--: returns(Running)
+end
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
 --: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.ImageCropper, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), image_orientation.ImageRectangle, Number }, { memories.UInt32s }) }
+--: is_data_type(Options)
 
 function M.create_edited_image_cache()
 	--: returns(Made)
@@ -259,4 +268,5 @@ function M.new(o)
 	return own
 end
 
+M.Originals = Originals
 return M

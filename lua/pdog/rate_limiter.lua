@@ -5,6 +5,7 @@
 local M = {}
 
 --: Tools = { now_ms = Function({}, { Number }), after = Function({ Number, Function({}, {}) }, {}) }
+--: is_data_type(Tools)
 --: Paced = { ask = Function({}, {}), stop = Function({}, {}) }
 
 -- How much longer it rests than it took.

@@ -93,8 +93,32 @@ M.LOSES = "Your changes will be lost when you restart."
 -- What another program asks about the thing, or shows it for (pdog.external_questions). says: who does, as a line. question: in that program's words
 -- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
 -- is_new: the thing was made for the ask, so that accepting sends it
---: Asking = { says = String, question = Optional(String), is_new = Boolean, can_answer = Boolean, accept = Function({ ResourceWindow }, {}), give_up = Function({ ResourceWindow }, {}) }
---: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(ResourceWindow), Boolean, Function({ Boolean }, {}) }, {}) }
+local Asking = {} --: is_interface(Asking)
+Asking.says = {} --: is_interface_field(Asking.says, String)
+Asking.question = {} --: is_interface_field(Asking.question, Optional(String))
+Asking.is_new = {} --: is_interface_field(Asking.is_new, Boolean)
+Asking.can_answer = {} --: is_interface_field(Asking.can_answer, Boolean)
+function Asking.accept(answering_window)
+	--: is(answering_window, ResourceWindow)
+	--: returns()
+end
+function Asking.give_up(answering_window)
+	--: is(answering_window, ResourceWindow)
+	--: returns()
+end
+local Places = {} --: is_interface(Places)
+Places.now = {} --: is_interface_field(Places.now, Optional(Placing))
+function Places.changed()
+	--: returns()
+end
+function Places.show(folder_address)
+	--: is(folder_address, String)
+	--: returns()
+end
+function Places.add(new_item_name, new_item_content, folder_address, requesting_window, opens_in_window, on_item_added)
+	--: is(new_item_name, String); is(new_item_content, doing.Content); is(folder_address, String); is(requesting_window, Optional(ResourceWindow)); is(opens_in_window, Boolean); is(on_item_added, Function({ Boolean }, {}))
+	--: returns()
+end
 -- way(): the id of the Way that shows it.
 -- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as pdog.file_texts has them for what is open
@@ -113,6 +137,7 @@ M.LOSES = "Your changes will be lost when you restart."
 -- steps: the place that the thing was opened from, for going to its neighbors there (pdog.neighbor_navigation); nil: it offers none. hand(steps): it's another one from now on
 -- show_as(id): shows it in the view that this action of the slot group "view" leads to, if it has that one
 --: PlaceAction = { id = String, run = Function({}, {}) }
+--: is_data_type(PlaceAction)
 --: ResourceWindow = {
 --:   visits = Optional(visits.Visits),
 --:   steps = Optional(neighbors.Stepping),
@@ -159,11 +184,29 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   folder = Function({}, { Optional(Thing) }),
 --: }
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
---: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
+local OpenWith = {} --: is_interface(OpenWith)
+function OpenWith.is_on()
+	--: returns(Boolean)
+end
+function OpenWith.set(is_enabled)
+	--: is(is_enabled, Boolean)
+	--: returns(Boolean, Optional(String))
+end
 -- link_to: the address of a thing, where things are links.
 -- has(at): it was cut and hasn't been pasted yet. begin(things) -> what is to be called once they aren't on the clipboard any more. stop() -> what was cut, or nil if nothing was
 -- begin(things): also a list that stands for many. stop() -> that list
---: Cutting = { has = Function({ String }, { Boolean }), begin = Function({ List(Thing) }, { Function({}, {}) }), stop = Function({}, { Optional(List(Thing)) }) }
+local Cutting = {} --: is_interface(Cutting)
+function Cutting.has(resource_address)
+	--: is(resource_address, String)
+	--: returns(Boolean)
+end
+function Cutting.begin(cut_resources)
+	--: is(cut_resources, List(Thing))
+	--: returns(Function({}, {}))
+end
+function Cutting.stop()
+	--: returns(Optional(List(Thing)))
+end
 -- share: shows how others can see what is at that path; nil: that can't be done here.
 -- indexing_of(path, say): of the folder there; nil: not supported here
 -- find_around(path, text, own): opens the search in files for the folder around this file, for this text if it isn't nil; nil: not supported here
@@ -171,12 +214,16 @@ M.LOSES = "Your changes will be lost when you restart."
 --: Origin = { address = String, is_link = Boolean, is_converted = Boolean }
 -- held: shared by all windows. restart() -> what starts the program again in its newer version, or nil if there is none
 -- What a window needs of pdog.appearance's Looks. The page has its own (browser_client.browser_appearance).
---: Look = {
---:   get_theme = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }),
---:   seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Theme })),
---:   is_dark = Function({}, { Boolean }),
---:   changes = look_changes.AppearanceEditor,
---: }
+local Look = {} --: is_interface(Look)
+function Look.get_theme(viewer_id, resource_type_name, sensitivity_level)
+	--: is(viewer_id, Optional(String)); is(resource_type_name, Optional(String)); is(sensitivity_level, Optional(Number))
+	--: returns(seens.Theme)
+end
+Look.seen_in = {} --: is_interface_field(Look.seen_in, Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Theme })))
+function Look.is_dark()
+	--: returns(Boolean)
+end
+Look.changes = {} --: is_interface_field(Look.changes, look_changes.AppearanceEditor)
 --: extends(pdog_look.Looks, Look)
 --: extends(Program, Place)
 -- Where a thing is shown, and who is told what becomes of that. is_read_only: nothing can be edited there: the program itself has one for windows of their own.
@@ -188,6 +235,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   on_workspace_restored = Function({ ResourceWindow, String }, {}),
 --:   on_window_focused = Function({ ResourceWindow }, {}),
 --: }
+--: is_data_type(Place)
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (pdog.embedded_viewer); told as by open. nil: not supported here
 -- views_of(thing, hear): opens it without a window. hear(ids, why, defaults): its views, as Wanted.views has them; none, and why, if it can't be opened. nil: not supported here. view_setting: as way.Around has it
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
@@ -201,29 +249,106 @@ M.LOSES = "Your changes will be lost when you restart."
 --   nothing is: each opens in a window of its own, where the pointer is if the desktop tells that. takes(given), joins(given), take(given, own, index): of what is dragged onto its strip or controls
 --   actions(own) -> what can be done with the tabs there. open(thing, own, steps, view): opens it as a new tab of that window, with the stepping of the place that it's opened from, in that view (Wanted) if one is given. opens_in(thing, as_place) -> where it opens from another window: "same_tab", "new_tab" or "new_window". as_place: if it turns out to be gone through like a folder
 --: TabAction = { id = String, run = Function({}, {}) }
---: Tabbing = {
---:   list = Function({ ResourceWindow }, { Optional(List(presentations.Tab)) }),
---:   show = Function({ ResourceWindow }, {}),
---:   closes = Function({ ResourceWindow }, {}),
---:   actions = Function({ ResourceWindow }, { List(TabAction) }),
---:   open = Function({ Thing, ResourceWindow, Optional(neighbors.Stepping), Optional(String) }, {}),
---:   opens_in = Function({ Thing, Optional(Boolean) }, { String }),
---:   takes = Function({ selections.DataOffer }, { Optional(String) }),
---:   joins = Function({ selections.DataOffer }, { Boolean }),
---:   carries = Function({ ResourceWindow, selections.DataSource }, { selections.DataSource }),
---:   let_go = Function({ ResourceWindow, selections.DataSource }, {}),
---:   take = Function({ selections.DataOffer, ResourceWindow, Optional(Number) }, {}),
---: }
+--: is_data_type(TabAction)
+local Tabbing = {} --: is_interface(Tabbing)
+function Tabbing.list(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(Optional(List(presentations.Tab)))
+end
+function Tabbing.show(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns()
+end
+function Tabbing.closes(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns()
+end
+function Tabbing.actions(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(List(TabAction))
+end
+function Tabbing.open(resource_to_open, source_window, neighbor_navigation, view_id)
+	--: is(resource_to_open, Thing); is(source_window, ResourceWindow); is(neighbor_navigation, Optional(neighbors.Stepping)); is(view_id, Optional(String))
+	--: returns()
+end
+function Tabbing.opens_in(resource_to_open, is_folder_like)
+	--: is(resource_to_open, Thing); is(is_folder_like, Optional(Boolean))
+	--: returns(String)
+end
+function Tabbing.takes(data_offer)
+	--: is(data_offer, selections.DataOffer)
+	--: returns(Optional(String))
+end
+function Tabbing.joins(data_offer)
+	--: is(data_offer, selections.DataOffer)
+	--: returns(Boolean)
+end
+function Tabbing.carries(resource_window, data_source)
+	--: is(resource_window, ResourceWindow); is(data_source, selections.DataSource)
+	--: returns(selections.DataSource)
+end
+function Tabbing.let_go(resource_window, data_source)
+	--: is(resource_window, ResourceWindow); is(data_source, selections.DataSource)
+	--: returns()
+end
+function Tabbing.take(data_offer, resource_window, tab_index)
+	--: is(data_offer, selections.DataOffer); is(resource_window, ResourceWindow); is(tab_index, Optional(Number))
+	--: returns()
+end
 -- What the program does with the trash (pdog.trash_actions's, for a window).
---: Trashing = {
---:   at = String,
---:   title = String,
---:   is_in = Function({ Thing }, { Boolean }),
---:   holds = Function({ Thing }, { Boolean }),
---:   put_back = Function({ List(Thing), ResourceWindow }, {}),
---:   empty = Function({ ResourceWindow }, {}),
---: }
---: Travel = { again = Optional(Function({ ResourceWindow }, {})), prepare_navigation_to_address = Function({ String, String, ResourceWindow }, { Optional(Function({}, {})) }), get_current_entry = Function({ ResourceWindow }, { neighbors.Known }), prepare_navigation_to_neighbor = Function({ ResourceWindow, Number }, { Optional(Function({}, {})) }), show_neighbor = Function({ ResourceWindow, neighbors.Known }, {}), navigate_into = Function({ Thing, ResourceWindow, Optional(Boolean), Optional(neighbors.Stepping), Optional(String), Optional(Boolean) }, { Boolean }), prepare_navigation_back = Function({ ResourceWindow }, { Optional(Function({}, {})) }), forward = Function({ ResourceWindow }, { Optional(Function({}, {})) }), up = Function({ ResourceWindow }, { Optional(Function({}, {})) }) }
+local Trashing = {} --: is_interface(Trashing)
+Trashing.at = {} --: is_interface_field(Trashing.at, String)
+Trashing.title = {} --: is_interface_field(Trashing.title, String)
+function Trashing.is_in(trashed_resource)
+	--: is(trashed_resource, Thing)
+	--: returns(Boolean)
+end
+function Trashing.holds(resource_to_check)
+	--: is(resource_to_check, Thing)
+	--: returns(Boolean)
+end
+function Trashing.put_back(trashed_resources, requesting_window)
+	--: is(trashed_resources, List(Thing)); is(requesting_window, ResourceWindow)
+	--: returns()
+end
+function Trashing.empty(requesting_window)
+	--: is(requesting_window, ResourceWindow)
+	--: returns()
+end
+local Travel = {} --: is_interface(Travel)
+Travel.again = {} --: is_interface_field(Travel.again, Optional(Function({ ResourceWindow }, {})))
+function Travel.prepare_navigation_to_address(target_address, target_name, resource_window)
+	--: is(target_address, String); is(target_name, String); is(resource_window, ResourceWindow)
+	--: returns(Optional(Function({}, {})))
+end
+function Travel.get_current_entry(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(neighbors.Known)
+end
+function Travel.prepare_navigation_to_neighbor(resource_window, step_offset)
+	--: is(resource_window, ResourceWindow); is(step_offset, Number)
+	--: returns(Optional(Function({}, {})))
+end
+function Travel.show_neighbor(resource_window, neighbor_entry)
+	--: is(resource_window, ResourceWindow); is(neighbor_entry, neighbors.Known)
+	--: returns()
+end
+function Travel.navigate_into(target_resource, resource_window, is_any_resource, neighbor_navigation, view_id, opens_new_tab)
+	--: is(target_resource, Thing); is(resource_window, ResourceWindow); is(is_any_resource, Optional(Boolean)); is(neighbor_navigation, Optional(neighbors.Stepping)); is(view_id, Optional(String)); is(opens_new_tab, Optional(Boolean))
+	--: returns(Boolean)
+end
+function Travel.prepare_navigation_back(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(Optional(Function({}, {})))
+end
+function Travel.forward(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(Optional(Function({}, {})))
+end
+function Travel.up(resource_window)
+	--: is(resource_window, ResourceWindow)
+	--: returns(Optional(Function({}, {})))
+end
 -- What is asked of a thing instead of the view that it opens with. Both go by the actions with the slot group "view" (pdog.default_configuration) that the opened view offers.
 --   view: the id of the one whose view is shown from the start, and no other before it
 --   views(ids, defaults): no window is opened; it hears the views that the thing has: the one that it opens with, then the others in the order in which they're offered; and by id, the way.Default of those that a setting can make the usual one. Not called if no Way shows it
@@ -234,11 +359,13 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   target_presentation = Optional(presentations.Presentation),
 --:   opened = Optional(Function({ ResourceWindow }, {})),
 --: }
+--: is_data_type(Apart)
 --: ViewRequest = {
 --:   view = Optional(String),
 --:   views = Optional(Function({ List(String), Map(String, way.Default) }, {})),
 --:   fallback_target = Optional(Apart),
 --: }
+--: is_data_type(ViewRequest)
 --: Program = {
 --:   travel = Optional(Travel),
 --:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { neighbors.Stepping })),
@@ -348,6 +475,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   on_workspace_restored = Function({ ResourceWindow, String }, {}),
 --:   on_window_focused = Function({ ResourceWindow }, {}),
 --: }
+--: is_data_type(Program)
 
 --: Offered = { id = String, what = List(Thing) }
 
@@ -2986,4 +3114,5 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	ask_way(1)
 end
 
+M.Asking, M.Places, M.OpenWith, M.Cutting, M.Look, M.Tabbing, M.Trashing, M.Travel = Asking, Places, OpenWith, Cutting, Look, Tabbing, Trashing, Travel
 return M

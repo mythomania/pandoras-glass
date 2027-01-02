@@ -12,6 +12,7 @@ local remote_places = require("pdog.remote_locations")
 local sources = require("pdog.palette_sources")
 
 --: Options = { id = String, label = String, scope = List(String), saved = Function({}, { List(remote_places.Saved) }), open = Function({ String, String }, {}) }
+--: is_data_type(Options)
 --: Made = { source = sources.Source, listed = finders.SearchableList }
 
 return function(o)

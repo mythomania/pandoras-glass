@@ -15,8 +15,17 @@ local thing = require("pdog.resource")
 
 --: extends(on_disk.CompactListing, listed.Known)
 --: extends(on_disk.FolderSummary, listed.Glance)
---: Disk = { read_compact_listing = Function({ String, Function({ Optional(on_disk.CompactListing), String }, {}) }, {}), read_folder_summary = Function({ String, Number, Function({ Optional(on_disk.FolderSummary), String }, {}) }, {}) }
+local Disk = {} --: is_interface(Disk)
+function Disk.read_compact_listing(folder_address, on_listing_read)
+	--: is(folder_address, String); is(on_listing_read, Function({ Optional(on_disk.CompactListing), String }, {}))
+	--: returns()
+end
+function Disk.read_folder_summary(folder_address, max_entry_names, on_summary_read)
+	--: is(folder_address, String); is(max_entry_names, Number); is(on_summary_read, Function({ Optional(on_disk.FolderSummary), String }, {}))
+	--: returns()
+end
 --: Options = { disk = Disk, reached = reaching.ResourceServer, reach = reaching_here.ResourceClient, types = described.TypeDescriptions, path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 --: Here = { list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), glance = Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {}) }
 
 return function(o)
