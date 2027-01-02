@@ -353,6 +353,13 @@ Still being discussed ("we're not done"), nothing built.
 ## Screenshots and capture
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
+- **Replacing the user's own screenshot tool (qti), Flameshot and Lightshot:** "ideally our image editor should be at least as convenient/powerful as them". Compared in January 2027, by reading the code of pdog and
+  qti and the other two's own pages. The same tools exist as in qti. Missing:
+  - Convenience: a screenshot taken with the global shortcut opens as an ordinary window. In the others it covers the screens, each picture exactly where it was taken, so one drags over the thing itself.
+    Copy or Save then closes it. Lightshot also copies as soon as the pointer is released, if Ctrl was held before.
+  - Tools: a marker, pixelating or covering up (pixelated text can sometimes be recovered, so the safe way comes first), a straight line without a tip, a font for text.
+  - Before taking it: a delay, and only one screen or window.
+  - On compositors other than those with wlr-screencopy, screenshots don't work at all.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
 - **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
   into creating the draft file, opening the window and starting the image decoder.
