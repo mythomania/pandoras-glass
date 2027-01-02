@@ -590,7 +590,7 @@ return function(o)
 					end
 	
 					local function draw(projection, w, h, done)
-						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(done, Function({ Boolean, Optional(String) }, {}))
+						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(done, Function({ Boolean, Optional(String), Optional(Number) }, {}))
 						--: returns()
 						start()
 						local now, on = card, canvas

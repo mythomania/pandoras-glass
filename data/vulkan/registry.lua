@@ -215,6 +215,10 @@ return {
 			good = "VK_SUCCESS",
 			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = true, name = "pGetFdInfo", stars = 1, type = "VkMemoryGetFdInfoKHR" }, { const = false, name = "pFd", stars = 1, type = "int" } },
 			result = "VkResult" },
+		vkGetMemoryFdPropertiesKHR = {
+			good = "VK_SUCCESS",
+			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = false, name = "handleType", stars = 0, type = "VkExternalMemoryHandleTypeFlagBits" }, { const = false, name = "fd", stars = 0, type = "int" }, { const = false, name = "pMemoryFdProperties", stars = 1, type = "VkMemoryFdPropertiesKHR" } },
+			result = "VkResult" },
 		vkGetPhysicalDeviceFormatProperties = {
 			params = { { const = false, name = "physicalDevice", stars = 0, type = "VkPhysicalDevice" }, { const = false, name = "format", stars = 0, type = "VkFormat" }, { const = false, name = "pFormatProperties", stars = 1, type = "VkFormatProperties" } },
 			result = "void" },
@@ -351,6 +355,9 @@ return {
 			"VkResult" },
 		VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = {
 			2,
+			"VkExternalMemoryFeatureFlagBits" },
+		VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT = {
+			4,
 			"VkExternalMemoryFeatureFlagBits" },
 		VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT = {
 			512,
@@ -595,6 +602,9 @@ return {
 		VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO = {
 			14,
 			"VkStructureType" },
+		VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT = {
+			1000158004,
+			"VkStructureType" },
 		VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT = {
 			1000158003,
 			"VkStructureType" },
@@ -610,6 +620,9 @@ return {
 		VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO = {
 			15,
 			"VkStructureType" },
+		VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR = {
+			1000074000,
+			"VkStructureType" },
 		VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO = {
 			1,
 			"VkStructureType" },
@@ -618,6 +631,9 @@ return {
 			"VkStructureType" },
 		VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO = {
 			1000127001,
+			"VkStructureType" },
+		VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR = {
+			1000074001,
 			"VkStructureType" },
 		VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR = {
 			1000074002,
@@ -988,6 +1004,8 @@ return {
 			members = { { const = false, name = "srcSubresource", stars = 0, type = "VkImageSubresourceLayers" }, { const = false, name = "srcOffset", stars = 0, type = "VkOffset3D" }, { const = false, name = "dstSubresource", stars = 0, type = "VkImageSubresourceLayers" }, { const = false, name = "dstOffset", stars = 0, type = "VkOffset3D" }, { const = false, name = "extent", stars = 0, type = "VkExtent3D" } } },
 		VkImageCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkImageCreateFlags" }, { const = false, name = "imageType", stars = 0, type = "VkImageType" }, { const = false, name = "format", stars = 0, type = "VkFormat" }, { const = false, name = "extent", stars = 0, type = "VkExtent3D" }, { const = false, name = "mipLevels", stars = 0, type = "uint32_t" }, { const = false, name = "arrayLayers", stars = 0, type = "uint32_t" }, { const = false, name = "samples", stars = 0, type = "VkSampleCountFlagBits" }, { const = false, name = "tiling", stars = 0, type = "VkImageTiling" }, { const = false, name = "usage", stars = 0, type = "VkImageUsageFlags" }, { const = false, name = "sharingMode", stars = 0, type = "VkSharingMode" }, { const = false, name = "queueFamilyIndexCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, free = true, len = "queueFamilyIndexCount", name = "pQueueFamilyIndices", stars = 1, type = "uint32_t" }, { const = false, name = "initialLayout", stars = 0, type = "VkImageLayout" } } },
+		VkImageDrmFormatModifierExplicitCreateInfoEXT = {
+			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "drmFormatModifier", stars = 0, type = "uint64_t" }, { const = false, name = "drmFormatModifierPlaneCount", stars = 0, type = "uint32_t" }, { const = true, len = "drmFormatModifierPlaneCount", name = "pPlaneLayouts", stars = 1, type = "VkSubresourceLayout" } } },
 		VkImageDrmFormatModifierListCreateInfoEXT = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "drmFormatModifierCount", stars = 0, type = "uint32_t" }, { const = true, len = "drmFormatModifierCount", name = "pDrmFormatModifiers", stars = 1, type = "uint64_t" } } },
 		VkImageDrmFormatModifierPropertiesEXT = {
@@ -1009,12 +1027,17 @@ return {
 			members = { { const = false, name = "aspectMask", stars = 0, type = "VkImageAspectFlags" }, { const = false, name = "baseMipLevel", stars = 0, type = "uint32_t" }, { const = false, name = "levelCount", stars = 0, type = "uint32_t" }, { const = false, name = "baseArrayLayer", stars = 0, type = "uint32_t" }, { const = false, name = "layerCount", stars = 0, type = "uint32_t" } } },
 		VkImageViewCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkImageViewCreateFlags" }, { const = false, name = "image", stars = 0, type = "VkImage" }, { const = false, name = "viewType", stars = 0, type = "VkImageViewType" }, { const = false, name = "format", stars = 0, type = "VkFormat" }, { const = false, name = "components", stars = 0, type = "VkComponentMapping" }, { const = false, name = "subresourceRange", stars = 0, type = "VkImageSubresourceRange" } } },
+		VkImportMemoryFdInfoKHR = {
+			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "handleType", optional = "true", stars = 0, type = "VkExternalMemoryHandleTypeFlagBits" }, { const = false, name = "fd", stars = 0, type = "int" } } },
 		VkInstanceCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkInstanceCreateFlags" }, { const = true, name = "pApplicationInfo", optional = "true", stars = 1, type = "VkApplicationInfo" }, { const = false, name = "enabledLayerCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "enabledLayerCount,null-terminated", name = "ppEnabledLayerNames", stars = 2, type = "char" }, { const = false, name = "enabledExtensionCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "enabledExtensionCount,null-terminated", name = "ppEnabledExtensionNames", stars = 2, type = "char" } } },
 		VkMemoryAllocateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "allocationSize", stars = 0, type = "VkDeviceSize" }, { const = false, name = "memoryTypeIndex", stars = 0, type = "uint32_t" } } },
 		VkMemoryDedicatedAllocateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "image", optional = "true", stars = 0, type = "VkImage" }, { const = false, name = "buffer", optional = "true", stars = 0, type = "VkBuffer" } } },
+		VkMemoryFdPropertiesKHR = {
+			given_back = true,
+			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR" }, { const = false, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "memoryTypeBits", stars = 0, type = "uint32_t" } } },
 		VkMemoryGetFdInfoKHR = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "memory", stars = 0, type = "VkDeviceMemory" }, { const = false, name = "handleType", stars = 0, type = "VkExternalMemoryHandleTypeFlagBits" } } },
 		VkMemoryHeap = {

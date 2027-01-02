@@ -4,6 +4,8 @@ local platform_interface = require("computer.platform_interface")
 local local_ip_addresses = require("linux.local_ip_addresses")
 local resource_availability = require("linux.resource_availability")
 local gpu_process = require("linux.gpu_process")
+local gpu_image_sharing = require("linux.gpu_image_sharing")
+--: local card_drawer = require("model_3d.card_drawer")
 local gpu_list = require("gpu.gpu_list")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
@@ -107,6 +109,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   log = Function({ String }, {}),
 --:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
 --:   create_polled_dbus_connector = Function({ polled_connection.PolledConnectionOptions }, { polled_connection.PolledConnector }),
+--:   create_shared_gpu_image_pool = Function({ gpu_image_sharing.GpuImageExporter, gpu_image_sharing.GpuImageImporter }, { card_drawer.SharedGpuImagePool }),
 --:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }),
 --:   create_image_encoder = Function({ file_system.FileSystem, memories.Memory, String, Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), String, Optional(String) }, { image_encoder.ImageEncoder }),
 --: }
@@ -441,7 +444,8 @@ function M.create_computer(options)
 
 	local model_support = require("linux.model_support").create_model_support({ gpu_process_options = { blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over, c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
 		log = log, files = file_functions, getenv = options.getenv, on_unusable = function(error_message) log("graphics card for models: " .. error_message) end, get_shader_cache_path = function() return nil end },
-		create_shared_memory = function(size) return descriptor_functions.create_shared_memory("model", size) end, initial_gpu = gpu_override or "none", get_compositor_gpu = function() return get_window_gpu_process():get_compositor_gpu() end, model_files = files,
+		create_shared_memory = function(size) return descriptor_functions.create_shared_memory("model", size) end, initial_gpu = gpu_override or "none", get_compositor_gpu = function() return get_window_gpu_process():get_compositor_gpu() end,
+		create_image_pool_for_exporter = function(gpu_image_exporter) return options.create_shared_gpu_image_pool(gpu_image_exporter, gpu_process.create_gpu_image_importer(get_window_gpu_process)) end, model_files = files,
 		reader_options = { start = start_sandboxed_process, memory = memory, root = options.root, schedule = socket_event_loop.schedule, now_ms = process_functions.now_ms } })
 
 	local sqlite_library = options.sqlite_library

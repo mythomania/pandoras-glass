@@ -283,6 +283,14 @@ local function place_paint(paint, placement)
 			scaling = paint.scaling }
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+	elseif paint.discriminator == "externally_rendered_image" and pixel_alignment then
+		-- Whole pixels, so that a frame in the size at which it's shown isn't resampled.
+		local scale, left, top = pixel_alignment.scale, pixel_alignment.origin_x + paint.destination_x, pixel_alignment.origin_y + paint.destination_y
+		local x, y = round_to_whole(left * scale), round_to_whole(top * scale)
+		local placed_paint = { discriminator = "externally_rendered_image", externally_rendered_image = paint.externally_rendered_image, destination_x = x, destination_y = y,
+			destination_width = round_to_whole((left + paint.destination_width) * scale) - x, destination_height = round_to_whole((top + paint.destination_height) * scale) - y }
+		--: is(placed_paint, paints.Paint)
+		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.discriminator == "image" and pixel_alignment then
 		-- Whole pixels, so that an image in its original size isn't resampled.
 		local scale, x, y, width, height = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale), 0, 0
