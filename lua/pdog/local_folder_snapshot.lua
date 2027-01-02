@@ -6,7 +6,6 @@
 local described = require("web.type_descriptions")
 local folder_codec = require("folders.folder_codec")
 local folders = require("folders.folder")
-local json = require("web.json")
 local listed = require("pdog.folder_snapshot")
 local on_disk = require("folders.disk_folder")
 local reaching = require("web.resource_server")
@@ -34,8 +33,7 @@ return function(o)
 	local function thing_of(folder_at, name, entry)
 		--: is(folder_at, String); is(name, String); is(entry, folders.Entry)
 		--: returns(Optional(thing.Resource))
-		local text = o.reached:publish_resource(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_codec.Entry(side).write(entry, way) end)
-		local value = text and json.parse_surrogateescape(text)
+		local value = o.reached:publish_resource(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_codec.Entry(side).write(entry, way) end)
 		return value ~= nil and thing.read(o.types, "folders.folder.Entry", value) or nil
 	end
 	local here = { list = function(folder_at, before, told, with_hidden)

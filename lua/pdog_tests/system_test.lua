@@ -354,7 +354,7 @@ function T.things_are_handed_out_without_a_window()
 		create_shared_gpu_image_pool = require("linux.shared_gpu_image_pool").create_shared_gpu_image_pool,
 		create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop, create_image_encoder = require("pdog.startup.image_encoders").create_image_encoder, c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, vector_operation_compiler = support.vector_operation_compiler, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) said[#said + 1] = message end })
-	local handing = assert(sys.web_server:host_site({ site_name = "test", port = 0, create_shared_objects = function() return {} end, page_build_id = "1",
+	local handing = assert(sys.web_server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "test", port = 0, create_shared_objects = function() return {} end, page_build_id = "1",
 		get_base_urls = function(port) return { "http://localhost:" .. port } end,
 		get_content = function(path) return path == "/" and { media_type = "text/plain", body = "Come in" } or nil end }))
 	-- What the server answers.

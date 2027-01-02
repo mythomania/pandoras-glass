@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "37acea5e"
+local TYPES_HASH = "082aeedd"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local InstalledSoftwareRow_by_registered_object = weak_maps.create() --: is(InstalledSoftwareRow_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, installed_software_rows.InstalledSoftwareRow))
@@ -21,8 +21,8 @@ function M.SoftwareReference(_)
 	local function write(value, path)
 		--: is(value, installed_software_rows.SoftwareReference)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("software_row_key", codec.text.write(value.software_row_key, path .. "/software_row_key")), codec.serialize_field("software_name", codec.text.write(value.software_name, path .. "/software_name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "software_row_key", json_field_value = codec.text.write(value.software_row_key, path .. "/software_row_key") }, { json_field_name = "software_name", json_field_value = codec.text.write(value.software_name, path .. "/software_name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -43,8 +43,8 @@ function M.RunningProcessReference(_)
 	local function write(value, path)
 		--: is(value, installed_software_rows.RunningProcessReference)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("process_row_key", codec.text.write(value.process_row_key, path .. "/process_row_key")), codec.serialize_field("running_process_name", codec.text.write(value.running_process_name, path .. "/running_process_name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "process_row_key", json_field_value = codec.text.write(value.process_row_key, path .. "/process_row_key") }, { json_field_name = "running_process_name", json_field_value = codec.text.write(value.running_process_name, path .. "/running_process_name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -65,8 +65,8 @@ function M.ChangeRequirement(_)
 	local function write(value, path)
 		--: is(value, installed_software_rows.ChangeRequirement)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("needs_administrator_rights", codec.boolean.write(value.needs_administrator_rights, path .. "/needs_administrator_rights")), codec.serialize_field("edited_declaration_name", codec.optional(codec.text).write(value.edited_declaration_name, path .. "/edited_declaration_name")), codec.serialize_field("needed_restart", codec.optional(codec.text).write(value.needed_restart, path .. "/needed_restart")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "needs_administrator_rights", json_field_value = codec.boolean.write(value.needs_administrator_rights, path .. "/needs_administrator_rights") }, { json_field_name = "edited_declaration_name", json_field_value = codec.optional(codec.text).write(value.edited_declaration_name, path .. "/edited_declaration_name") }, { json_field_name = "needed_restart", json_field_value = codec.optional(codec.text).write(value.needed_restart, path .. "/needed_restart") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -87,8 +87,8 @@ function M.SoftwareChangeRequirements(endpoint)
 	local function write(value, path)
 		--: is(value, installed_software_rows.SoftwareChangeRequirements)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("installation_requirement", codec.optional(M.ChangeRequirement(endpoint)).write(value.installation_requirement, path .. "/installation_requirement")), codec.serialize_field("removal_requirement", codec.optional(M.ChangeRequirement(endpoint)).write(value.removal_requirement, path .. "/removal_requirement")), codec.serialize_field("update_requirement", codec.optional(M.ChangeRequirement(endpoint)).write(value.update_requirement, path .. "/update_requirement")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "installation_requirement", json_field_value = codec.optional(M.ChangeRequirement(endpoint)).write(value.installation_requirement, path .. "/installation_requirement") }, { json_field_name = "removal_requirement", json_field_value = codec.optional(M.ChangeRequirement(endpoint)).write(value.removal_requirement, path .. "/removal_requirement") }, { json_field_name = "update_requirement", json_field_value = codec.optional(M.ChangeRequirement(endpoint)).write(value.update_requirement, path .. "/update_requirement") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -109,13 +109,13 @@ function M.InstalledSoftwareRow(endpoint)
 	local function write(value, path)
 		--: is(value, installed_software_rows.InstalledSoftwareRow)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = InstalledSoftwareRow_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
-		local registered_object = endpoint.register_object(path, "packages.installed_software_rows.InstalledSoftwareRow", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("properties", codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties")), codec.serialize_field("installed_file_paths", codec.list(codec.text, endpoint).write(value.installed_file_paths, path .. "/installed_file_paths")), codec.serialize_field("required_software", codec.list(M.SoftwareReference(endpoint), endpoint).write(value.required_software, path .. "/required_software")), codec.serialize_field("dependent_software", codec.list(M.SoftwareReference(endpoint), endpoint).write(value.dependent_software, path .. "/dependent_software")), codec.serialize_field("running_processes", codec.list(M.RunningProcessReference(endpoint), endpoint).write(value.running_processes, path .. "/running_processes")), codec.serialize_field("software_change_requirements", codec.optional(M.SoftwareChangeRequirements(endpoint)).write(value.software_change_requirements, path .. "/software_change_requirements")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "packages.installed_software_rows.InstalledSoftwareRow", codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "properties", json_field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") }, { json_field_name = "installed_file_paths", json_field_value = codec.list(codec.text, endpoint).write(value.installed_file_paths, path .. "/installed_file_paths") }, { json_field_name = "required_software", json_field_value = codec.list(M.SoftwareReference(endpoint), endpoint).write(value.required_software, path .. "/required_software") }, { json_field_name = "dependent_software", json_field_value = codec.list(M.SoftwareReference(endpoint), endpoint).write(value.dependent_software, path .. "/dependent_software") }, { json_field_name = "running_processes", json_field_value = codec.list(M.RunningProcessReference(endpoint), endpoint).write(value.running_processes, path .. "/running_processes") }, { json_field_name = "software_change_requirements", json_field_value = codec.optional(M.SoftwareChangeRequirements(endpoint)).write(value.software_change_requirements, path .. "/software_change_requirements") } }), remote_methods)
 		InstalledSoftwareRow_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -153,8 +153,8 @@ function M.InstalledSoftwareChanges(endpoint)
 	local function write(value, path)
 		--: is(value, installed_software_rows.InstalledSoftwareChanges)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.InstalledSoftwareRow(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("removed_keys", codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "changed_rows", json_field_value = codec.list(M.InstalledSoftwareRow(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { json_field_name = "removed_keys", json_field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -175,9 +175,9 @@ function M.InstalledSoftwareListing(endpoint)
 	local function write(value, path)
 		--: is(value, installed_software_rows.InstalledSoftwareListing)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = InstalledSoftwareListing_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_function = value.list
 		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_row_by_key", call = function(_, result_path, callback)
@@ -192,9 +192,9 @@ function M.InstalledSoftwareListing(endpoint)
 		if subscribe_to_changes_function then
 			remote_methods["subscribe_to_changes"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_changes_function, M.InstalledSoftwareChanges(endpoint), result_path, callback) end }
 		end
-		local registered_object = endpoint.register_object(path, "packages.installed_software_rows.InstalledSoftwareListing", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "packages.installed_software_rows.InstalledSoftwareListing", codec.create_json_object_without_null_fields({  }), remote_methods)
 		InstalledSoftwareListing_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -227,8 +227,8 @@ function M.InstalledSoftwareListingDependency(endpoint)
 	local function write(value, path)
 		--: is(value, installed_software_rows.InstalledSoftwareListingDependency)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("installed_software_listing", M.InstalledSoftwareListing(endpoint).write(value.installed_software_listing, path .. "/installed_software_listing")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "installed_software_listing", json_field_value = M.InstalledSoftwareListing(endpoint).write(value.installed_software_listing, path .. "/installed_software_listing") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

@@ -21,6 +21,8 @@ local remote_places = require("pdog.remote_locations")
 local remotes = require("folders.remote_folders")
 local results = require("results")
 local sftp = require("net.sftp")
+local codec = require("web.codec")
+--: local disk_module = require("pdog.disk")
 
 -- What isn't for a program that the app starts, or is set anew here.
 local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, PDOG_ASKPASS_SOCKET = true, PDOG_ASKPASS_TOKEN = true }
@@ -45,7 +47,8 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 --: }
 --: is_data_type(Options)
 
-return function(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables)
+return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, Options)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(generate_random_bytes, Function({ Number }, { String })); is(installed_programs, Optional(installed.InstalledPrograms)); is(network_access, networks.Network); is(serve_request_socket, Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) }))); is(list_environment_variables, Optional(Function({}, { List(String) })))
 	local tools = { now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule, random_bytes = generate_random_bytes } --: is(tools, remotes.RemoteFoldersDependencies)
@@ -108,7 +111,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local places = remote_places({ remote = made, saved = saved, again = o.again,
+	local places = remote_places(disk_addresses, { remote = made, saved = saved, again = o.again,
 		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.get_table(name).address.create_change(address) }) end,
 		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.create_remove_change(name) }) end })
 	local made = { place = made.open_remote_folder, remote = made, places = places, saved = saved, close = function()

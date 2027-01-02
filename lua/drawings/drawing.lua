@@ -106,18 +106,11 @@ function M.create_board(items)
 end
 
 local item_codec, edit_codec = board_codec.Item(codec.DATA_ONLY_ENDPOINT), board_codec.Edit(codec.DATA_ONLY_ENDPOINT)
-local function parse_saved_json(text)
-	--: is(text, String)
-	--: returns(Optional(Json))
-	local value = json.parse(text)
-	if value == nil then return nil end
-	return saved_board.to_saved(value)
-end
 function M.serialize_items(items)
 	--: is(items, List(Item))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, item in ipairs(items) do out[#out + 1] = parse_saved_json(item_codec.write(item, "")) end
+	for _, item in ipairs(items) do out[#out + 1] = saved_board.to_saved(item_codec.write(item, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.parse_items(value)
@@ -131,7 +124,7 @@ function M.serialize_edits(edits)
 	--: is(edits, List(Edit))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, edit in ipairs(edits) do out[#out + 1] = parse_saved_json(edit_codec.write(edit, "")) end
+	for _, edit in ipairs(edits) do out[#out + 1] = saved_board.to_saved(edit_codec.write(edit, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.parse_edits(value)

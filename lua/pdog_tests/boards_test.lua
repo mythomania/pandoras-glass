@@ -2,6 +2,7 @@
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
 local json = require("web.json")
+local drawings = require("drawings.drawing")
 
 local function reader_of(world, module)
 	return module.reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return 1798243200 end })
@@ -83,4 +84,13 @@ end
 
 local tests = {}
 for of, check in pairs(CHECKS_OF) do tests["own_" .. of] = neighbors.each(support, { [of] = IMPLS[of] }, { own = check })["own_" .. of] end
+
+function tests.a_drawing_item_keeps_text_that_is_not_utf8()
+	local text = "caf\233"
+	local item = new("one", { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }, place(0, 0, 10, 10)).item
+	local saved = json.serialize_surrogateescape(drawings.serialize_items({ item }))
+	local items = drawings.parse_items((json.parse_surrogateescape(saved)))
+	support.eq(#items, 1)
+	support.eq(items[1].content.text, text)
+end
 return tests

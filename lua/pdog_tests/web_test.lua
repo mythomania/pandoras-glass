@@ -629,7 +629,7 @@ local function house_of(saved, songs, content)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
-	local handing, why = server:host_site({ site_name = "songs", port = 0, get_base_urls = function(port) return { OWN, "http://localhost:" .. port } end, create_shared_objects = function() return things_of(its) end, page_build_id = "s1", page_state_store = kept.records, saved_devices = devices, save_devices = function(list) devices = list end,
+	local handing, why = server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "songs", port = 0, get_base_urls = function(port) return { OWN, "http://localhost:" .. port } end, create_shared_objects = function() return things_of(its) end, page_build_id = "s1", page_state_store = kept.records, saved_devices = devices, save_devices = function(list) devices = list end,
 		get_content = content or function(path) return path == "/" and { media_type = "text/html", body = "<p>Songs" } or path == "/large" and { media_type = "text/plain", body = ("x"):rep(3000000) } or nil end })
 	if not handing then error(why or "not handed out") end
 	return { songs = its, handing = handing, clock = clock, log = said, noted = kept, devices = function() return devices end, come = function()

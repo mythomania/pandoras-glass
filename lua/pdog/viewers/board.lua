@@ -110,7 +110,7 @@ local function json_of_one(edit)
 	--: returns(json.Json)
 	local known = written.get(edit)
 	if known == nil then
-		known = saved_board.to_saved(json.parse(kind.write(edit, "")) or error("an edit can be read", 0))
+		known = saved_board.to_saved(kind.write(edit, ""))
 		written.set(edit, known)
 	end
 	return known
