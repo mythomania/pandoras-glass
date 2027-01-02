@@ -223,6 +223,9 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Tagging parts of an image,** and reading its text.
 - **A past state** can be dragged into a folder (a copy) or onto the shelf.
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
+- **Large structured data in the store** ([store.md](store.md), "Structured data"): two edits far apart between two saves, such as replacing a word everywhere or typing at several cursors, keep up to a whole copy in the
+  history each time. Another kind of difference with several replaced parts can be added without converting anything, but older versions couldn't read it. Each save indexes the whole text again, and holds the write lock for
+  0.3 s at 1.36 MB. Encoding isn't split into slices: 27 ms per save at that size, rarely up to 430 ms for an unknown reason.
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
 - Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
@@ -306,6 +309,8 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
     picks a meaning that fits both edits; the other meanings, with "only this file", are in a small menu. The default depends on all selected files: it fits as many as possible, never gives two the
     same name, and removes nothing from other names that wasn't removed in the edited one. To test on many sets of names before a screen is built.
   - Each input adds a step that works on the previous result; steps stay visible and can be changed. All new names are shown while editing, and files are renamed on Ctrl+S.
+- **Calculations and tables** wherever somebody is, without a spreadsheet: the design and the order of work are in [calculations.md](calculations.md). Also graphs, geometry and algebra. Functions with empty places that are filled by clicking things
+  are needed for automation in general.
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
 - **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
   and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
