@@ -384,7 +384,8 @@ local function start_reflow_in_slices(self, layout_state, run_in_slices)
 			if result.discriminator == "done" and flow then layout_state.layout, layout_state.flow, layout_state.width, self.leaf_layouts = layout, flow, viewport.width, {}
 			else self.layout_state = nil end
 		end
-		self.changes:record_change("")
+		-- A leaf whose size stays the same is drawn again only if its version changes.
+		record_new_version(self)
 	end)
 	running_reflow = { reflow_operation = operation }
 	self.running_reflow = running_reflow
