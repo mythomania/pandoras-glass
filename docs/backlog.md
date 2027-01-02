@@ -237,7 +237,8 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 - **The app doesn't have to understand code that somebody wrote** ("we dont have to fucking understand all code"). Changes on screen use the same code generation as automations.
 - **The user's Quickshell setup is the measure** ("isnt the same true for pdog vs all of qml"): its bar, clock, crank and panorama have to be possible to write as user code. pdog's own views are written
   the same way. Needed: values that update when what they depend on changes, composition, animation, input, drawing, shaders, 3D, windows at screen edges, notifications, sound, battery.
-  Today `ui.page_description`, which works in windows and pages, can't express drawing of one's own or animation.
+  Windows and pages can both already show what a program draws itself (`DrawingElement` in `ui.elements`, `DocumentElement` in `ui.page_description`), but not through one interface:
+  `UserInterfaceControl` returns an element that only windows can show.
 - **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
   "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
 - The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
