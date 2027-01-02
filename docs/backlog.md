@@ -582,7 +582,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - `data/x11-locale/` differs in bytes, not content, when regenerated. Six generated page files differed from their generator; nothing checks that.
 - Tests out: Unicode's test files, keymaps against libxkbcommon, programs the shell lacks. Page layout differs from Chromium in 47 of 150 random pages.
 - `pdog_tests/by_hand/running_test.lua` can leave busy loops running; they must end with the test. `terminals: interrupts_here` fails about 1 in 8 under load.
-- When the state folder becomes unwritable while running, later typing is lost at quit (program.md).
 - The disk-division warning names empty volumes whose format isn't recognized.
 - **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
 - Archives: PDFs and database tables inside show only their name (readers take a path).

@@ -261,6 +261,8 @@ return function(outside, start)
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
 	local is_kept_for_good = state_place.is_persistent and place_for("data").is_persistent and place_for("settings").is_persistent
 	local unwritten, losing = {}, changes.create_change_log() --: is(unwritten, Set(String))
+	-- Stays true when the file that failed is removed, which takes it out of `unwritten`.
+	local has_state_file_write_failed = false
 	local function loses()
 		--: returns(Boolean)
 		losing:record_read("losing")
@@ -269,6 +271,7 @@ return function(outside, start)
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
 	local saving, MOST_WAITING = sys.create_save_queue(function(path, is_failing)
 		if path:sub(1, #state + 1) ~= state .. "/" then return end
+		has_state_file_write_failed = has_state_file_write_failed or is_failing
 		unwritten[path] = is_failing or nil
 		losing:record_change("losing")
 	end), 8 * 2 ^ 20
@@ -958,6 +961,27 @@ return function(outside, start)
 	remote_places.close()
 	disk.close()
 	saving.finish()
+	-- What was typed may only be in memory now. All of it is written once more, into a folder in memory if the state folder can't be written
+	-- to. The databases in it are closed by now, so they can be copied.
+	if has_state_file_write_failed then
+		local session_rewrite_error = outside.guarded(function()
+			local currently_chosen_state_folder = place_named(state_place.preferred_path)
+			if currently_chosen_state_folder.is_fallback_folder and not state_place.is_fallback_folder then
+				currently_chosen_state_folder.initialize_fallback_folder()
+				require("pdog.startup.fallback_folder_merge").begun(sys.files, currently_chosen_state_folder.path)
+				state = currently_chosen_state_folder.path
+				log("The state is kept in memory: " .. (currently_chosen_state_folder.fallback_reason or ""))
+			end
+			made_program.rewrite_texts_typed_since_start()
+			-- The session names a new file of a text only once it is written.
+			saving.finish()
+			made_program.finish()
+			-- After the session, which can give more things a key.
+			saving.replace(state .. "/" .. starting_kept.NAME, kept.on_disk.serialize_persistent_reference_records(), function(is_kept_file_saved, save_error_message) if not is_kept_file_saved then log("Can't save " .. starting_kept.NAME .. ": " .. (save_error_message or "")) end end)
+		end)
+		if session_rewrite_error then log(session_rewrite_error) end
+		saving.finish()
+	end
 	if answers then answers.stop() end
 	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
 	for _, one in ipairs(state_place.list_other_existing_paths()) do
