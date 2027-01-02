@@ -1,5 +1,5 @@
 -- Creates an ImageConverter of image.batch_conversion that works in the current process.
-local batch_conversion = require("image.batch_conversion")
+--: local batch_conversion = require("image.batch_conversion")
 local convertible_files = require("image.convertible_files")
 local image_cropping = require("image.image_cropper")
 local flattened_reading = require("image.flattened_reading")

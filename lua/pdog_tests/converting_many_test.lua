@@ -1,5 +1,6 @@
 -- Copies of many pictures in another format, by image.batch_conversion. Its hand is in this process; FFmpeg runs in locked processes.
 local converting = require("image.batch_conversion")
+local fifo_worker_pool = require("fifo_worker_pool")
 local converting_here = require("image.in_process_converter")
 local converting_pictures = require("pdog.image_conversion")
 local picture_formats = require("pdog.image_formats")
@@ -17,8 +18,17 @@ local function open(from, told) return its.open_image(from, told) end
 local function new_hand(own_files)
 	return converting_here.create_in_process_converter({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_image = open, image_encoder = nil, get_new_jpeg_quality = function() return nil end })
 end
+local event_loop = { now_ms = support.now_ms, schedule = sockets.schedule }
+local function new_pool(create_converter)
+	return fifo_worker_pool.create_fifo_worker_pool({ pool_event_loop = event_loop, log_worker_start_failure = fail, get_worker_capacity = function() return 2, 2 ^ 24 end, create_worker = function(on_worker_exit)
+		local converter, error_message = create_converter()
+		if converter then converter.on_converter_exit = on_worker_exit end
+		return converter, error_message
+	end, close_worker = function(converter) converter.close() end })
+end
 local function new(start, own_files)
-	return converting.create_batch_converter({ file_system = own_files or files, random_bytes = function(count) return ("r"):rep(count) end, log = fail, create_converter = start or function() return new_hand(own_files or files) end, get_capacity = function() return 2, 2 ^ 24 end })
+	local create_converter = start or function() return new_hand(own_files or files) end
+	return converting.create_batch_converter({ file_system = own_files or files, random_bytes = function(count) return ("r"):rep(count) end, conversion_event_loop = event_loop, create_converter = create_converter, create_image_copy_worker_pool = function() return new_pool(create_converter) end })
 end
 local function wait_until(is_done)
 	local give_up = support.now_ms() + 60000
@@ -209,6 +219,42 @@ function T.what_is_told_over_a_connection()
 		eq(#sides, 1)
 		wait_until(function() return sides[1]() end)
 	end)
+end
+
+-- The same conversion, from content to content, as files that are converted when they're read.
+function T.image_files_are_converted_over_a_connection()
+	local apart, c = require("image.conversion_process"), support.libc
+	local connect = require("linux.connections").create_connection_factory(c, memory, sockets)
+	local sides = {}
+	local pool = new_pool(function()
+		return apart.create_conversion_client(function()
+			local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_NONBLOCK + c.SOCK_CLOEXEC, 0)
+			sides[#sides + 1] = apart.serve_conversions(connect(other), new_hand(files))
+			return connect(assert(one))
+		end)
+	end)
+	local metadata_containers = require("image.metadata.containers").create_containers(require("image.metadata.bytes").create_inflate_function(memory), require("draw.png_chunk").create_encoder(memory).encode_chunk)
+	local find_dimensions = require("image.image_dimensions").create_displayed_dimensions_finder(metadata_containers)
+	eq(select("#", find_dimensions("nothing")), 2)
+	eq(find_dimensions(test_picture("four.jpg")), 48)
+	local convert_image_file = require("image.image_file_conversion").create_image_file_conversion(pool, find_dimensions)
+	local function convert(content, should_cancel)
+		local told = nil
+		local operation = convert_image_file(require("files.memory_file")(event_loop, content), JPEG)(function(result) told = result end)
+		if should_cancel then operation.cancel() end
+		wait_until(function() return told ~= nil end)
+		return told
+	end
+	local half = convert(small_png(0x80ff0000))
+	eq(half.discriminator, "done")
+	eq(half.value.value:sub(1, 2), "\255\216")
+	eq(#half.value.data_losses, 1)
+	assert(half.value.data_losses[1].reason:find("white", 1, true))
+	assert(convert("nothing").error_message:find("Can't be read", 1, true))
+	eq(convert(small_png(RED), true).discriminator, "stopped")
+	eq(convert(small_png(RED)).discriminator, "done", "after a canceled one")
+	pool.close_worker_pool()
+	wait_until(function() return sides[1]() end)
 end
 
 function T.to_png_and_nothing_twice()
