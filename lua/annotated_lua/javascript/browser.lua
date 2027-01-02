@@ -61,6 +61,8 @@ return function(c)
 		for _, position in ipairs(positions or {}) do
 			local given, argument = node.args[position], list[position]
 			if given and argument and c.kinds_of(given)["nil"] then
+				-- Of without_null: what the browser gave goes back as it is. TypeScript rejects "?? undefined ?? null".
+				if argument.k == "logical" and argument.op == "??" and argument.right == nodes.UNDEFINED then argument = argument.left end
 				list[position] = argument.k == "undefined" and nodes.NULL or { k = "logical", op = "??", left = argument, right = nodes.NULL, at = given.from }
 			end
 		end

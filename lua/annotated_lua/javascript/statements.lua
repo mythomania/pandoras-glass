@@ -191,12 +191,18 @@ return function(c)
 		local keyword = locals[id].count > 0 and "let" or "const"
 		local needs_type = false
 		local stripped = node and strip(node)
+		local function has_function_with_parameters()
+			local found = false
+			each(stripped, function(one) found = found or one.type == "Function" and #one.params > 0 end)
+			return found
+		end
 		if not stripped or stripped.type == "Nil" then
 			needs_type = true
 		elseif stripped.type == "Table" then
-			local has_parameters = false
-			each(stripped, function(one) has_parameters = has_parameters or one.type == "Function" and #one.params > 0 end)
-			needs_type = #stripped.items == 0 or facts.stated(id) ~= nil or has_parameters or keyword == "let"
+			needs_type = #stripped.items == 0 or facts.stated(id) ~= nil or has_function_with_parameters() or keyword == "let"
+		elseif stripped.type == "Binary" and (stripped.op == "and" or stripped.op == "or") and has_function_with_parameters() then
+			-- In `found and function(size) ... end` nothing tells TypeScript the types of the parameters.
+			needs_type = true
 		elseif stripped.type == "Function" then
 			needs_type = keyword == "let"
 		elseif keyword == "let" then
@@ -843,6 +849,14 @@ return function(c)
 				list[#list + 1] = { k = "set", target = { k = "array", items = left }, value = { k = "array", items = js }, at = node.from }
 			end
 			list[#list + 1] = { k = "continue", at = node.from }
+			return
+		end
+		-- `return told(why)` in a function that gives nothing: TypeScript rejects a function where one way through returns a value and another returns
+		-- nothing.
+		if only and c.current.count == 0 and not c.current.is_loop and c.current.func and facts.function_type(c.current.func)
+			and (only.type == "Call" or only.type == "MethodCall") then
+			statement_of.CallStatement(list, { call = only, from = node.from })
+			if (list[#list] or {}).k ~= "throw" then list[#list + 1] = { k = "return" } end
 			return
 		end
 		-- What the checker says of a function that gives on what another gives can be less than that.

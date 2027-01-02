@@ -227,6 +227,10 @@ return function(c)
 		return js
 	end
 
+	local function make_lua_truthiness_call(js)
+		return { k = "call", f = c.helper("is_truthy_in_lua"), args = { js } }
+	end
+
 	-- Whether it holds, in Lua.
 	function c.test(node)
 		node = strip(node)
@@ -256,6 +260,10 @@ return function(c)
 			return c.value(node)
 		elseif not kinds["false"] and not kinds.any then
 			return differs(c.value(node), UNDEFINED)
+		elseif kinds.any then
+			-- TypeScript can know more of the type than is known here, and rejects a comparison with false where it can't be that. The helper is
+			-- right for every type.
+			return make_lua_truthiness_call(c.value(node))
 		end
 		local one, other = c.twice(node, "if")
 		return one and both(differs(one, UNDEFINED), differs(other, FALSE)) or UNDEFINED
@@ -395,7 +403,8 @@ return function(c)
 			return UNDEFINED
 		end
 		local holds = differs(one, FALSE)
-		return choose((kinds["nil"] or kinds.any) and both(differs(one, UNDEFINED), holds) or holds, other, c.maybe(c.one_of, parts, index + 1), node.from)
+		local condition = kinds.any and make_lua_truthiness_call(one) or kinds["nil"] and both(differs(one, UNDEFINED), holds) or holds
+		return choose(condition, other, c.maybe(c.one_of, parts, index + 1), node.from)
 	end
 
 	local function and_or(node)
@@ -427,7 +436,8 @@ return function(c)
 		if not one then
 			return UNDEFINED
 		end
-		return choose(both(differs(one, UNDEFINED), differs(one, FALSE)), c.maybe(c.value, right), other, node.from)
+		local condition = kinds.any and make_lua_truthiness_call(one) or both(differs(one, UNDEFINED), differs(one, FALSE))
+		return choose(condition, c.maybe(c.value, right), other, node.from)
 	end
 
 	-- How much is in a list, map or set.

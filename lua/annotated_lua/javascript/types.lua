@@ -290,7 +290,9 @@ return function(path, module_name, own)
 
 	-- What a declared type stands for, without its own name.
 	function writer.definition(type)
-		if type.kind == "union" and type.name and not type.base and not type.args then
+		-- Also one that stands for another generic one, such as A(D) = B(D, A(D)): TypeScript rejects `type A<D> = B<D, A<D>>` as circular, but accepts
+		-- the cases of B written out.
+		if type.kind == "union" and type.name and not type.base then
 			local parts = {}
 			for index, one in ipairs(type.members) do
 				parts[index] = in_union(text_of(one))

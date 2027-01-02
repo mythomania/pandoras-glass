@@ -286,7 +286,9 @@ end
 local function docs_of(all)
 	local lines = {}
 	for index, line in ipairs(all) do
-		lines[index] = type(line) == "table" and line[1] .. binding_name(line[2]) .. line[3] or line
+		local text = type(line) == "table" and line[1] .. binding_name(line[2]) .. line[3] or line
+		-- TypeScript reads no tags after a ``` in JSDoc until a second one.
+		lines[index] = (text:gsub("```", "\\`\\`\\`"))
 	end
 	if #lines == 1 then
 		return { "/** " .. lines[1] .. " */", HARD }

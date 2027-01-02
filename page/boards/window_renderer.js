@@ -89,6 +89,7 @@ function pen_on(into, halo) {
 		polygon: (/** @type {number[]} */ points, /** @type {number} */ color) => into.append(element("polygon", { points: points.map(at).join(" "), fill: paint(color) })),
 		stroke: (/** @type {number[]} */ points, /** @type {number} */ wide, /** @type {number} */ color) =>
 			into.append(element("polyline", { points: points.map(at).join(" "), fill: "none", stroke: paint(color), "stroke-width": at(wide), "stroke-linecap": "round", "stroke-linejoin": "round" })),
+		/** @returns {[number, number]} */
 		measure(/** @type {painting.Words} */ words, /** @type {number} */ width) {
 			const laid = lay_out(words, width);
 			return [laid.width, laid.height];
@@ -175,7 +176,7 @@ function create(_, now_ms) {
 		return node;
 	}
 	return {
-		/** @param {string} text @param {number} size */
+		/** @param {string} text @param {number} size @returns {[number, number]} */
 		measure(text, size) {
 			const { width, height } = lay_out({ text, size, align: "left", is_wrapped: false, is_middle: false, is_cut: false, is_bare: true }, 0);
 			return [width, height];

@@ -214,6 +214,10 @@ return function(c)
 		elseif not ends and c.current.is_loop then
 			body[#body + 1] = { k = "return" }
 		end
+		local last = body[#body]
+		if not c.current.is_loop and c.current.count == 0 and last and last.k == "return" and not last.value and not last.lead then
+			body[#body] = nil
+		end
 		if c.current.is_loop then
 			if body[#body].k == "continue" then
 				body[#body] = nil
