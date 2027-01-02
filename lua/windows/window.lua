@@ -794,6 +794,11 @@ function Window:update_focus()
 	if is_focused == self.is_focused then return end
 	self.is_focused = is_focused
 	push_event(self.queue, { discriminator = "focus", is_window_focused = is_focused })
+	-- Windows tells a program nothing of presses on other windows, but the press moves the focus there. With the setting "Activate a window
+	-- by hovering over it with the mouse", the pointer moves it too, which isn't told apart here.
+	if not is_focused and self.options.should_report_presses_outside_window then
+		push_event(self.queue, { discriminator = "press_outside_window" })
+	end
 end
 
 -- Input and output ---------------------------------------------------------------------

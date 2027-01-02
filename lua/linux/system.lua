@@ -67,6 +67,7 @@ local termination_signals = require("linux.termination_signals")
 local trash = require("linux.trash")
 local time_zones = require("times.time_zones")
 local desktop_color_scheme = require("ui.desktop_color_scheme")
+local desktop_keyboard_focus_mode = require("ui.desktop_keyboard_focus_mode")
 local portal_global_shortcuts = require("keys.portal_global_shortcuts")
 local result_types = require("results")
 local desktop_reduced_motion = require("ui.desktop_reduced_motion")
@@ -338,6 +339,10 @@ function M.create_computer(options)
 		return popup_mode == "part_of_window" or popup_mode == "by_desktop" and other_desktop ~= nil and other_desktop.has_popups_above_all_windows
 	end
 
+	local keyboard_focus_mode_watch = desktop_keyboard_focus_mode.create_keyboard_focus_mode_watch(function()
+		return connect_dbus("session").service("org.freedesktop.portal.Desktop")
+	end)
+
 	local function find_wayland_window_role_error(window_role_to_check)
 		--: is(window_role_to_check, window_role.WindowRole)
 		--: returns(Optional(String))
@@ -428,14 +433,18 @@ function M.create_computer(options)
 		--: is(window_options, windows.WindowOptions)
 		--: is(role, Optional(window_role.WindowRole))
 		connection:wait_until_ready()
+		-- Only needed without layer-shell, but the answer has to be there when the focus leaves the window.
+		if window_options.should_report_presses_outside_window then keyboard_focus_mode_watch.start_watching_keyboard_focus_mode() end
 		return window.open_window({
+			does_keyboard_focus_move_only_on_press = keyboard_focus_mode_watch.does_keyboard_focus_move_only_on_press,
 			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
 			glyph_images = glyph_cache, card = get_window_gpu_process(), create_gpu_image_buffers = options.create_wayland_gpu_image_buffers, pixel_row_blender = options.pixel_row_blender,
 			read_keymap = read_keymap,
 			load_cursor_image = cursor_theme.create_cursor_loader(create_variable_reader(cursor_variables), read_file),
 			create_input_method = function(callbacks) return create_input_method(callbacks, "WAYLAND_DISPLAY", false) end,
 		}, { title = window_options.title, width = window_options.width, height = window_options.height, min_width = window_options.min_width, min_height = window_options.min_height, compute_initial_size = window_options.compute_initial_size, constrain_size = window_options.constrain_size, session = window_options.session,
-			should_report_touch_events = window_options.should_report_touch_events, is_undecorated_and_transparent = window_options.is_undecorated_and_transparent, prefers_floating = window_options.prefers_floating }, role)
+			should_report_touch_events = window_options.should_report_touch_events, is_undecorated_and_transparent = window_options.is_undecorated_and_transparent, prefers_floating = window_options.prefers_floating,
+			should_report_presses_outside_window = window_options.should_report_presses_outside_window }, role)
 	end
 	--: is(open_window_on_connection, reconnecting_window.OpenWindowFunction)
 	-- Returns whether DISPLAY names a display, and there is no Wayland compositor, which has priority.

@@ -374,6 +374,54 @@ local function with_keyboard(opts)
 	end, kb
 end
 
+function T.a_press_beside_a_window_arrives_on_surfaces_that_cover_the_screens()
+	local comp = compositor.new({ globals = { zwlr_layer_shell_v1 = 4, wl_output = 4, wl_seat = 8 } })
+	local win = comp:open({ should_report_presses_outside_window = true })
+	comp:event(comp:id("wl_seat"), 0, u32(1))
+	win:poll(0)
+	local covering_surface_id, window_surface_id
+	for _, request in ipairs(comp.requests) do
+		if request.interface == "zwlr_layer_shell_v1" and request.opcode == 0 then
+			local surface_id, output_id = read_u32(request.payload, 4), read_u32(request.payload, 8)
+			if output_id == 0 then window_surface_id = surface_id else covering_surface_id = surface_id end
+		end
+	end
+	assert(covering_surface_id and window_surface_id, "a layer surface for the window and one for the screen")
+	local pointer_id = comp:id("wl_pointer")
+	local function press_on(surface_id)
+		comp:event(pointer_id, 0, u32(1) .. u32(surface_id) .. fixed(5) .. fixed(5)) -- enter
+		comp:event(pointer_id, 3, u32(2) .. u32(0) .. u32(272) .. u32(1)) -- button
+		comp:event(pointer_id, 5) -- frame
+		local events = win:poll(-1)
+		comp:event(pointer_id, 3, u32(3) .. u32(0) .. u32(272) .. u32(0))
+		comp:event(pointer_id, 1, u32(4) .. u32(surface_id)) -- leave
+		comp:event(pointer_id, 5)
+		win:poll(0)
+		return events
+	end
+	local events_beside = press_on(covering_surface_id)
+	assert(pick(events_beside, "press_outside_window"), "reported")
+	eq(pick(events_beside, "pointer_button"), nil)
+	local events_on_window = press_on(window_surface_id)
+	assert(pick(events_on_window, "pointer_button"), "a press on the window")
+	eq(pick(events_on_window, "press_outside_window"), nil)
+	win:close()
+	eq(comp.objects[covering_surface_id], nil, "nothing covers the screen afterwards")
+end
+
+-- As on GNOME, which has no layer shell: the loss of the keyboard stands for the press, if only a press can move the focus.
+function T.without_layer_shell_losing_the_keyboard_reports_a_press_beside_the_window()
+	for _, does_focus_move_only_on_press in ipairs({ true, false }) do
+		local comp, win, _, keyboard_id = with_keyboard({ should_report_presses_outside_window = true,
+			does_keyboard_focus_move_only_on_press = function() return does_focus_move_only_on_press end })
+		comp:event(keyboard_id, 2, u32(5) .. u32(comp:id("wl_surface"))) -- leave
+		local events = win:poll(-1)
+		eq(pick(events, "focus").is_window_focused, false)
+		eq(pick(events, "press_outside_window") ~= nil, does_focus_move_only_on_press)
+		win:close()
+	end
+end
+
 function T.keys_and_modifiers()
 	local comp, win, key, kb = with_keyboard()
 	key(38, true)

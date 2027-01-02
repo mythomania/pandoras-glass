@@ -36,6 +36,9 @@ local text_input = require("window.text_input")
 -- should_report_touch_events: Otherwise some systems convert touches to pointer events.
 -- is_undecorated_and_transparent: The system draws no title bar and border, and transparent parts of the content show what is behind the
 --   window.
+-- should_report_presses_outside_window: A press of a button or finger outside of the window is reported, for windows that close on one.
+--   Where that takes it, the window is shown in front of all others and in the middle of the screen. Systems differ in which presses they
+--   can report, and whether such a press also reaches what is there (docs/screens.md, "Presses outside of a window").
 -- prefers_floating: The window should float above others. Some tiling desktops only do that for windows that can't be resized, so it may
 --   not be resizable until it's shown.
 --: WindowOptions = {
@@ -43,7 +46,7 @@ local text_input = require("window.text_input")
 --:   compute_initial_size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })),
 --:   constrain_size = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(WindowSession),
 --:   should_report_touch_events = Optional(Boolean), is_undecorated_and_transparent = Optional(Boolean),
---:   prefers_floating = Optional(Boolean),
+--:   prefers_floating = Optional(Boolean), should_report_presses_outside_window = Optional(Boolean),
 --: }
 --: is_data_type(WindowOptions)
 --: TextFieldPurpose = OneOf("normal", "password")
@@ -87,6 +90,8 @@ local text_input = require("window.text_input")
 --: WindowCloseEvent = { discriminator = "close" }
 -- uses_client_side_decorations, is_size_determined_by_desktop or can_blur has changed.
 --: DecorationChangeEvent = { discriminator = "decoration", uses_client_side_decorations = Boolean }
+-- Only with should_report_presses_outside_window.
+--: PressOutsideWindowEvent = { discriminator = "press_outside_window" }
 -- The window has gained or lost the keyboard focus.
 --: FocusChangeEvent = { discriminator = "focus", is_window_focused = Boolean }
 -- The gaps of a pinned window when an event was sent, because set_pinned_gaps() may have changed them since. If the desktop has
@@ -134,7 +139,7 @@ local text_input = require("window.text_input")
 --:   WindowResizeEvent, ScaleChangeEvent, FrameEvent, WindowCloseEvent, DecorationChangeEvent, FocusChangeEvent, PopupClosedEvent,
 --:   DataDragEvent, PointerMoveEvent, PointerLeaveEvent, WindowMoveResponseEvent, PointerButtonEvent, PointerScrollEvent, TouchDownEvent,
 --:   TouchUpEvent, TouchMoveEvent, TouchCancelEvent, KeyPressEvent, ModifierOrDeadKeyPressEvent, KeyReleaseEvent, WindowOriginMovedEvent,
---:   text_input.InputMethodEvent
+--:   PressOutsideWindowEvent, text_input.InputMethodEvent
 --: )
 
 

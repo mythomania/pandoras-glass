@@ -10,12 +10,14 @@
 --     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0 }
 --   comp:open(opts) -> window: a window.window on it; opts: { width, height,
 --     touch, window_role, and any of the window's read_keymap, load_cursor_image,
---     create_input_method and can_read_toplevel_tags }
+--     create_input_method, can_read_toplevel_tags, does_keyboard_focus_move_only_on_press and
+--     should_report_presses_outside_window }
 --   comp.requests: { { interface, id, opcode, payload } }, all it got
 --   comp:find(interface, opcode) -> the last such request, or nil
 --   comp:id(interface) -> the newest object of interface; comp.surface: the
 --     window's wl_surface
 --   comp:event(id, opcode, payload, fds)
+--   A layer surface is configured, with the size that the window asked for, when it is committed first.
 --   comp:frame(): answers the frame callbacks of what was committed
 --   comp:release(): lets go of all the buffers it holds but the last of the window and of each popup
 --   comp:shown() -> the pixels of the buffer committed last, bind.memory's
@@ -55,17 +57,19 @@ local MAKES = {
 	wp_viewporter = { { "wp_viewport", 0 } },
 	wl_data_device_manager = { [0] = { "wl_data_source", 0 }, { "wl_data_device", 0 } },
 	zwp_text_input_manager_v3 = { { "zwp_text_input_v3", 0 } },
+	zwlr_layer_shell_v1 = { [0] = { "zwlr_layer_surface_v1", 0 } },
 }
 local DESTROYS = {
 	wl_shm_pool = 1, wl_buffer = 0, wl_pointer = 1, wl_keyboard = 0, wl_output = 0, wl_data_source = 1, wl_data_offer = 2,
-	wl_surface = 0, wl_region = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0,
+	wl_surface = 0, wl_region = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0, zwlr_layer_surface_v1 = 7,
 }
 
 local GLOBALS = { wl_compositor = 6, wl_shm = 1, xdg_wm_base = 2 }
 
 function M.new(opts)
 	local self = setmetatable({ opts = opts or {}, requests = {}, objects = { "wl_display" }, last_id = 1, freed = {},
-		out = {}, input = "", now = 0, held = {}, fds = {}, pixels = {}, callbacks = {}, placed = {}, on = {}, popups = {}, size = {}, serials = 0, globals = {}, names = 0 }, Compositor)
+		out = {}, input = "", now = 0, held = {}, fds = {}, pixels = {}, callbacks = {}, placed = {}, on = {}, popups = {}, size = {}, serials = 0, globals = {}, names = 0,
+		layer_surface_ids_by_unconfigured_surface_id = {} }, Compositor)
 	for interface, version in pairs(self.opts.globals or {}) do self:add_global(interface, version) end
 	for interface, version in pairs(GLOBALS) do
 		if not (self.opts.globals or {})[interface] then self:add_global(interface, version) end
@@ -232,6 +236,11 @@ function Compositor:request(id, opcode, payload)
 		self:make(read_u32(payload, o + 4), bound)
 	elseif interface == "zxdg_toplevel_decoration_v1" and opcode == 1 then
 		self:event(id, 0, u32(self.opts.decoration or 2))
+	elseif interface == "zwlr_layer_shell_v1" and opcode == 0 then
+		self.layer_surface_ids_by_unconfigured_surface_id[read_u32(payload, 4)] = read_u32(payload, 0)
+	elseif opcode == 6 and self.layer_surface_ids_by_unconfigured_surface_id[id] then
+		self:event(self.layer_surface_ids_by_unconfigured_surface_id[id], 0, u32(1) .. u32(self.logical[1]) .. u32(self.logical[2])) -- configure
+		self.layer_surface_ids_by_unconfigured_surface_id[id] = nil
 	elseif id == self.surface then
 		if opcode == 1 then
 			self.attached = read_u32(payload, 0)
@@ -339,8 +348,10 @@ function Compositor:open(opts)
 		},
 		read_keymap = opts.read_keymap, load_cursor_image = opts.load_cursor_image or function() end, create_input_method = opts.create_input_method,
 		can_read_toplevel_tags = opts.can_read_toplevel_tags,
+		does_keyboard_focus_move_only_on_press = opts.does_keyboard_focus_move_only_on_press,
 	}, { title = "Test", width = opts.width or 100,
-		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch }, opts.window_role))
+		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch,
+		should_report_presses_outside_window = opts.should_report_presses_outside_window }, opts.window_role))
 end
 
 -- Draws and presents a frame of win, which must be ready for one.

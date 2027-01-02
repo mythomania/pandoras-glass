@@ -20,6 +20,7 @@ local hyprland_ipc = require("wayland.hyprland_ipc")
 local input_method_clients = require("input.dbus_input_method")
 local keyboards = require("input.keyboard")
 local layers = require("wayland.layer")
+local screen_covering_surfaces = require("wayland.screen_covering_surfaces")
 local libc = require("c.libc")
 local memory = require("bind.memory")
 local popups = require("window.popup")
@@ -57,6 +58,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- app_id: The program's id. Also names its shared memory in /proc/<pid>/fd.
 -- connection: Only for this window, which closes it.
 -- hyprland: nil on other compositors.
+-- does_keyboard_focus_move_only_on_press(): Whether the focus leaving a window means that something else was pressed. nil or false: it
+--   may also follow the pointer, or nothing says which.
 -- desktop_adapter: For other desktops that report and change window positions.
 -- can_attach_popups(): Returns whether controls beside a window should be a part of it instead of popups (see set_surroundings in
 --   wayland.popup).
@@ -68,6 +71,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: WaylandWindowSystem = {
 --:   app_id = String, connection = Connection, hyprland = Optional(hyprland_ipc.HyprlandClient),
 --:   desktop_adapter = Optional(window_positions.DesktopAdapter), can_attach_popups = Function({}, { Boolean }),
+--:   does_keyboard_focus_move_only_on_press = Optional(Function({}, { Boolean })),
 --:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.DescriptorFunctions, memory = memory.Memory,
 --:   now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
@@ -249,6 +253,7 @@ local function create_window(system, options, window_role)
 		drag_icon_surface = nil, background_blur = nil, xdg_wm_base_id = xdg_wm_base_id, decoration_manager_id = nil,
 		layer_shell_global = connection:find_global(layers.INTERFACE), layer_shell_id = nil, tag_manager_id = nil, xdg_output_manager_id = nil,
 		activation_manager_id = nil,
+		screen_covering_surfaces = nil, is_pointer_on_screen_covering_surface = false,
 		window_role = window_role, title = options.title, xdg_surface_id = nil, toplevel_id = nil, decoration_id = nil, layer = nil,
 		is_pinned_by_tag = false, is_waiting_for_screen = false, toplevel_session = nil,
 		device_width = options.width, device_height = options.height, scale = 1, uses_client_side_decorations = true, can_blur = false,
@@ -276,6 +281,7 @@ local function create_window(system, options, window_role)
 	--: is(self.held_key, Optional(HeldKey))
 	--: is(self.pointer_origin, Optional(windows.PinnedWindowOrigin)); is(self.committed_pinned_gaps, Optional(windows.PinnedWindowOrigin))
 	--: is(self.next_pinned_gaps, Optional(windows.PinnedWindowOrigin)); is(self.drag_icon_surface, Optional(Surface))
+	--: is(self.screen_covering_surfaces, Optional(screen_covering_surfaces.ScreenCoveringSurfaces))
 
 	if seat_id then self:set_up_seat(seat_id, seat_version) end
 	local decoration_global = connection:find_global("zxdg_decoration_manager_v1")
@@ -351,6 +357,11 @@ function M.find_role_error(socket, close_descriptor, can_read_toplevel_tags, win
 	return role_error
 end
 
+-- The role of a window that reports presses outside of it, where there is a layer-shell.
+local PRESS_REPORTING_WINDOW_ROLE = { discriminator = "pinned", level = "above all", edges = { top = false, right = false, bottom = false, left = false },
+	reserved_space_mode = { discriminator = "stays out" }, keyboard_focus_mode = "all" }
+--: is(PRESS_REPORTING_WINDOW_ROLE, window_roles.PinnedWindow)
+
 -- Returns the window, or nil and an error message. Then, system.connection is closed.
 -- window_role: nil: An ordinary window.
 function M.open_window(system, options, window_role)
@@ -359,6 +370,9 @@ function M.open_window(system, options, window_role)
 	local role = window_role or window_roles.ORDINARY --: is(role, WindowRole)
 	local connection = system.connection
 	connection:wait_until_ready()
+	if options.should_report_presses_outside_window and role.discriminator == "ordinary" and connection:find_global(layers.INTERFACE) then
+		role = PRESS_REPORTING_WINDOW_ROLE
+	end
 	local open_error = connection.disconnect_reason or find_role_error_on_connection(connection, system.can_read_toplevel_tags, role)
 	if open_error then
 		connection:close()
@@ -625,6 +639,8 @@ function Window:create_pinned_surface(pinned_window)
 	self:set_client_side_decorations(false)
 	local layer_shell_id = self.layer_shell_id or (connection:bind(layer_shell_global, 4))
 	self.layer_shell_id = layer_shell_id
+	-- Before the window's own surface, so that it's above them.
+	if self.options.should_report_presses_outside_window then self:create_screen_covering_surfaces(layer_shell_id, min(layer_shell_global.version, 4)) end
 	local layer = layers.create_layer_surface({ connection = connection, layer_shell_id = layer_shell_id,
 		layer_shell_version = min(layer_shell_global.version, 4), surface_id = surface.id, namespace = self.system.app_id, output_id = output_id,
 		on_configured = function(width, height) self:apply_configured_size(width, height) end,
@@ -633,6 +649,34 @@ function Window:create_pinned_surface(pinned_window)
 	self.layer = layer
 	self.popups:set_parent_surface(surface, nil, layer)
 	surface:commit()
+end
+
+-- Covers every screen with a transparent surface, which receives the presses outside of the window.
+function Window:create_screen_covering_surfaces(layer_shell_id, layer_shell_version)
+	--: is(layer_shell_id, Number); is(layer_shell_version, Number)
+	--: returns()
+	if self.screen_covering_surfaces then return end
+	local connection, context = self.connection, self.surface_context
+	local viewporter_global = connection:find_global("wp_viewporter")
+	-- surface_context only has one together with fractional scaling.
+	local viewporter_id = context.viewporter_id or viewporter_global and (connection:bind(viewporter_global, 1)) or nil
+	local covering_surfaces = screen_covering_surfaces.create_screen_covering_surfaces({ connection = connection,
+		compositor_id = context.compositor_id, shm_id = context.shm_id, viewporter_id = viewporter_id, layer_shell_id = layer_shell_id,
+		layer_shell_version = layer_shell_version, namespace = self.system.app_id, create_shared_memory = context.create_shared_memory })
+	self.screen_covering_surfaces = covering_surfaces
+	for output_id in pairs(self.outputs) do covering_surfaces:cover_output(output_id) end
+end
+
+function Window:push_press_outside_window_event()
+	--: returns()
+	push_event(self.event_queue, { discriminator = "press_outside_window" })
+end
+
+function Window:is_screen_covering_surface(surface_id)
+	--: is(surface_id, Number)
+	--: returns(Boolean)
+	local covering_surfaces = self.screen_covering_surfaces
+	return covering_surfaces ~= nil and covering_surfaces:is_screen_covering_surface(surface_id)
 end
 
 function Window:create_role_objects()
@@ -1068,6 +1112,7 @@ function Window:add_output(global)
 		end
 	end)
 	self.outputs[output_id] = output
+	if self.screen_covering_surfaces then self.screen_covering_surfaces:cover_output(output_id) end
 	local xdg_output_manager_id = self.xdg_output_manager_id
 	if not xdg_output_manager_id then return end
 	local xdg_output_id = connection:new_id()
@@ -1083,6 +1128,7 @@ function Window:remove_output(global)
 	for output_id, output in pairs(self.outputs) do
 		if output.global == global then
 			self.outputs[output_id], self.surface.entered_output_ids[output_id] = nil, nil
+			if self.screen_covering_surfaces then self.screen_covering_surfaces:uncover_output(output_id) end
 			for _, popup in ipairs(self.popups.open_popups) do popup.surface.entered_output_ids[output_id] = nil end
 			if output.version >= 3 then
 				self.connection:destroy(output_id, 0)
@@ -1459,6 +1505,7 @@ function Window:update_seat_devices(seat, capabilities)
 			emit = function(event) push_event(self.event_queue, event) end })
 		local new_id = connection:new_id(function(opcode, payload)
 			if opcode == 0 then -- down
+				if self:is_screen_covering_surface(read_u32(payload, 8)) then return self:push_press_outside_window_event() end
 				self.input_serial = read_u32(payload, 0)
 				self.button_serial, self.popups.input_serial = self.input_serial, self.input_serial
 			elseif opcode == 1 then -- up
@@ -1533,8 +1580,11 @@ end
 function Window:handle_pointer_enter(payload)
 	--: is(payload, String)
 	--: returns()
-	local surface, popup = self:find_surface(read_u32(payload, 4))
+	local surface_id = read_u32(payload, 4)
+	local surface, popup = self:find_surface(surface_id)
 	self.pointer_target = nil
+	self.is_pointer_on_screen_covering_surface = self:is_screen_covering_surface(surface_id)
+	if self.is_pointer_on_screen_covering_surface then return self.cursor:on_pointer_entered_other_surface(read_u32(payload, 0)) end
 	if surface then
 		-- Hyprland 0.57 sends an enter event to each new window, wherever the pointer is.
 		local x, y = read_fixed(payload, 8), read_fixed(payload, 12)
@@ -1554,6 +1604,10 @@ function Window:handle_pointer_button(payload)
 	--: returns()
 	local is_pressed, pointer_follower = read_u32(payload, 12) == 1, self.pointer_follower
 	self.input_serial = read_u32(payload, 0)
+	if self.is_pointer_on_screen_covering_surface then
+		if is_pressed then self:push_press_outside_window_event() end
+		return
+	end
 	if is_pressed then
 		self.button_serial, self.popups.input_serial = self.input_serial, self.input_serial
 		self.is_popup_pressed = self.pointer_target ~= nil and self.pointer_target.popup ~= nil
@@ -1588,7 +1642,7 @@ function Window:handle_pointer_event(seat, opcode, payload)
 		self:handle_pointer_enter(payload)
 	elseif opcode == 1 then -- leave
 		local pointer_target = self:get_pointer_target()
-		self.pointer_target = nil
+		self.pointer_target, self.is_pointer_on_screen_covering_surface = nil, false
 		-- The window may have moved away from the pointer.
 		self.popups:schedule_repositioning()
 		if pointer_target then push_event(self.event_queue, { discriminator = "pointer_leave", popup = pointer_target.popup }) end
@@ -1728,7 +1782,14 @@ function Window:process_pending_events()
 		were_others_served = were_others_served or has_served_others
 		if not has_received then break end
 	end
-	if self.has_keyboard_focus and not self.keyboard_surface_id then self:set_keyboard_focus(false) end
+	if self.has_keyboard_focus and not self.keyboard_surface_id then
+		self:set_keyboard_focus(false)
+		local moves_only_on_press = self.system.does_keyboard_focus_move_only_on_press
+		if self.options.should_report_presses_outside_window and not self.screen_covering_surfaces and moves_only_on_press
+			and moves_only_on_press() then
+			self:push_press_outside_window_event()
+		end
+	end
 	return were_others_served
 end
 
@@ -1924,6 +1985,7 @@ end
 
 function Window:close()
 	--: returns()
+	if self.screen_covering_surfaces then self.screen_covering_surfaces:close() end
 	self.window_keyboard:close()
 	self.popups:close_all(false)
 	if self.drag_icon_surface then self.drag_icon_surface:close() end

@@ -573,9 +573,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - Defects found on January 2, 2027, by reading the code:
   - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
-  - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
-    On Hyprland, `hyprland_focus_grab_v1` reports the click and keeps the keyboard in the window until then. Not known: whether the click also reaches what was clicked, what a drag
-    out of the window does, and how to tell a click on sway, KDE, GNOME and Windows.
+  - A press beside the search window leaves it open on GNOME if it is on the empty desktop, or if the focus follows the mouse there. On Windows with "Activate a window by
+    hovering", resting the pointer on another window closes it. Why, and what each would take: docs/screens.md, "Presses outside of a window". Not tried: KWin, niri, COSMIC,
+    GNOME, Windows itself, X11 with a window manager, touch.
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
 - Trials are driven by screenshots; the UI work may give them text to read.
 - `bin/luajit` and `bin/pdog` as shell generated from Lua: obstacles open.
