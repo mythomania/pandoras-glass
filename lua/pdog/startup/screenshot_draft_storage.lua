@@ -1,6 +1,7 @@
 -- The screenshot drafts of the app (image.screenshot_draft_storage), with the process that encodes them.
 --
---   screenshot_draft_storage(sys, report_draft_write_failure) -> ScreenshotDraftStorage
+--   screenshot_draft_storage(start_worker_process, memory_allocator, event_loop, generate_random_bytes, file_system,
+--   report_draft_write_failure) -> ScreenshotDraftStorage. start_worker_process: nil where there are no worker processes
 local bmp_encoder = require("draw.bmp_encoder")
 local create_png_row_encoders = require("draw.png_row_encoder")
 local large_images = require("image.large_image")
@@ -10,13 +11,16 @@ local qoi_decoder = require("draw.qoi_decoder")
 local qoi_encoder = require("draw.qoi_encoder")
 local screenshot_draft_storages = require("image.screenshot_draft_storage")
 local streams = require("net.streams")
-local abilities = require("computer.platform_interface")
+local file_systems = require("files.file_system")
+local results = require("results")
+local worker_processes = require("worker_process")
 
-return function(sys, report_draft_write_failure)
-	--: is(sys, abilities.Computer); is(report_draft_write_failure, Function({ String }, {}))
+return function(start_worker_process, memory_allocator, event_loop, generate_random_bytes, file_system, report_draft_write_failure)
+	--: is(start_worker_process, Optional(worker_processes.StartWorkerProcess)); is(memory_allocator, memories.Memory)
+	--: is(event_loop, results.EventLoop); is(generate_random_bytes, Function({ Number }, { String }))
+	--: is(file_system, file_systems.FileSystem); is(report_draft_write_failure, Function({ String }, {}))
 	--: returns(screenshot_draft_storages.ScreenshotDraftStorage)
-	local start_worker_process = sys.start_computer_worker_process
-	local png_row_encoders = create_png_row_encoders(sys.memory)
+	local png_row_encoders = create_png_row_encoders(memory_allocator)
 	local function encode_screenshot_as_png(image, has_transparent_pixels)
 		--: is(image, pixel_images.PixelImage); is(has_transparent_pixels, Boolean)
 		--: returns(String)
@@ -36,15 +40,15 @@ return function(sys, report_draft_write_failure)
 		return row_encoder.finish_file()
 	end
 	return screenshot_draft_storages.create_screenshot_draft_storage({
-		screenshot_pixel_memory = sys.memory, screenshot_event_loop = { schedule = sys.schedule, now_ms = sys.now_ms }, generate_placeholder_random_bytes = sys.random_bytes,
+		screenshot_pixel_memory = memory_allocator, screenshot_event_loop = event_loop, generate_placeholder_random_bytes = generate_random_bytes,
 		start_screenshot_encoder_process = function()
 			if not start_worker_process then return nil, "there are no worker processes here" end
 			return start_worker_process("start=pdog.startup.screenshot_qoi_encoding_worker", {})
 		end,
 		encode_screenshot_as_bmp = bmp_encoder.encode_binary_alpha_image_as_bmp, encode_screenshot_as_qoi = qoi_encoder.encode_binary_alpha_image_as_qoi,
 		encode_screenshot_as_png = encode_screenshot_as_png, decode_screenshot_qoi = qoi_decoder.decode_qoi_file,
-		read_draft_file = function(path) return (sys.files.read_file(path)) end, replace_draft_file = function(path, bytes)
-			local is_written, why = sys.files.replace_file(path, bytes)
+		read_draft_file = function(path) return (file_system.read_file(path)) end, replace_draft_file = function(path, bytes)
+			local is_written, why = file_system.replace_file(path, bytes)
 			return is_written == true, why
 		end,
 		report_draft_write_failure = report_draft_write_failure, set_placeholder_reader = large_images.set_placeholder_reader,
