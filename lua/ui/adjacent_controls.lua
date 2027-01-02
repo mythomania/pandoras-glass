@@ -20,6 +20,9 @@
 -- When other content replaces that of the window, release_popups_for_replacement_window_content() gives the open popups to the
 -- AdjacentControls of the new content, which shows its controls in them: a popup that the pointer is on isn't opened again.
 --
+-- A button that was clicked can be clicked again without moving the pointer: if it isn't at that place of the screen anymore, as when
+-- zooming moves the window, a popup that shows only this button is opened there. It's closed when the pointer leaves it.
+--
 -- A control can also have a limit for the width of its line (find_adjacent_control_line_width_limit_px): if it would end
 -- beyond that, it starts a new line.
 local elements = require("ui.elements")
@@ -31,7 +34,7 @@ local windows = require("window.window")
 
 local M = {}
 
-local abs, max, min = math.abs, math.max, math.min
+local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 
 -- In milliseconds: how long the pointer has to be over the content before the controls appear, so that passing over the window doesn't show
 -- them, and how long they stay, so that the pointer can reach them. DRAG_THRESHOLD_PX: how far the pointer has to move to start a drag.
@@ -64,19 +67,20 @@ local ROW_RELEASE_DELAY_MS = 400
 --:   previous_lines_box = Optional(popups.DeviceRect), is_on_other_side = Boolean,
 --: }
 --: ComputePopupPlacement = Function({ PopupPlacementRequest }, { attached_popup.AttachedPopupPlacement })
---: OpenAttachedPopup = Function({ AdjacentControl, attached_popup.AttachedPopupPlacement, attached_popup.PointerEventCallback }, { Optional(attached_popup.AttachedPopup) })
+--: OpenAttachedPopup = Function({ AdjacentControl, attached_popup.AttachedPopupPlacement, attached_popup.PointerEventCallback, Optional(String) }, { Optional(attached_popup.AttachedPopup) })
 -- gap_px: the space between two controls of a row. list_controls: returns the current controls in order.
 -- find_inner_row: returns the name of the row between a control and the window, or nil if there is none.
 -- has_open_popup: returns whether something that was opened from a control is open, such as a menu. All controls stay visible until it's
 -- closed.
 -- find_adjacent_control_line_width_limit_px: in logical pixels from the left edge of the window; nil: no limit. Only for left-aligned rows.
 -- released_adjacent_control_popups: those of the AdjacentControls that these replace. replace_popup_content: as open_popup, in a popup that is open.
+-- The last argument of both: as only_shown_element_path of attached_popup.
 --: AdjacentControlsOptions = {
 --:   gap_px = Number, list_controls = Function({}, { List(AdjacentControl) }), compute_popup_placement = ComputePopupPlacement,
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
 --:   find_adjacent_control_line_width_limit_px = Function({ AdjacentControl }, { Optional(Number) }),
---:   released_adjacent_control_popups = Optional(ReleasedAdjacentControlPopups), replace_popup_content = Function({ AdjacentControl, attached_popup.AttachedPopup, attached_popup.PointerEventCallback }, { attached_popup.AttachedPopup }),
+--:   released_adjacent_control_popups = Optional(ReleasedAdjacentControlPopups), replace_popup_content = Function({ AdjacentControl, attached_popup.AttachedPopup, attached_popup.PointerEventCallback, Optional(String) }, { Optional(attached_popup.AttachedPopup) }),
 --: }
 --: is_data_type(AdjacentControlsOptions)
 -- has_no_room_below: there is no space beyond the row between the control and the window. inner_row_y, inner_row_height: the position of
@@ -91,7 +95,14 @@ local ROW_RELEASE_DELAY_MS = 400
 --:   popup_anchor_x_device_px = Number, popup_anchor_y_device_px = Number, parent_window_size_change_count = Number, does_adjacent_control_exceed_line_width_limit = Boolean, shows_replaced_window_content = Boolean,
 --:   was_drawn = Boolean, popup = attached_popup.AttachedPopup, placement = String, offset_x = Number, offset_y = Number, gravity = String,
 --: }
---: ReleasedAdjacentControlPopups = { popups_by_control_key = Map(String, PlacedPopup), hovered_control_key = Optional(String), are_controls_visible = Boolean }
+-- The button of a control's popup that was clicked last, while the pointer hasn't left the place where it was then.
+-- clicked_button_left_device_px, clicked_button_top_device_px, clicked_button_width_device_px, clicked_button_height_device_px: that place, relative to the top left corner of the window as it is
+-- now. repeat_click_popup: shows only this button there. pointer_left_repeat_click_popup_at_ms: nil while the pointer hasn't left it.
+--: ClickedPopupButton = {
+--:   clicked_control_key = String, clicked_element_path = String, clicked_button_left_device_px = Number, clicked_button_top_device_px = Number, clicked_button_width_device_px = Number, clicked_button_height_device_px = Number,
+--:   device_pixels_per_logical_pixel = Number, repeat_click_popup = Optional(attached_popup.AttachedPopup), repeat_click_popup_shows_replaced_window_content = Boolean, pointer_left_repeat_click_popup_at_ms = Optional(Number),
+--: }
+--: ReleasedAdjacentControlPopups = { popups_by_control_key = Map(String, PlacedPopup), hovered_control_key = Optional(String), are_controls_visible = Boolean, clicked_popup_button = Optional(ClickedPopupButton) }
 --: PressedControl = { key = String, x = Number, y = Number, is_dragged = Boolean }
 -- The row that contains the pointer. control_keys: its controls in order, including those that aren't listed anymore. last_controls: the
 -- last listed version of each. pointer_left_at_ms: nil while the pointer is in the row.
@@ -193,16 +204,17 @@ end
 function M.new(options)
 	--: is(options, AdjacentControlsOptions)
 	--: returns(AdjacentControls)
-	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_hidden = false, pressed_control = nil, are_controls_visible = false, parent_window_size_change_count = 0, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
+	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_hidden = false, pressed_control = nil, are_controls_visible = false, clicked_popup_button = nil, unapplied_parent_window_origin_offset_x_px = 0, unapplied_parent_window_origin_offset_y_px = 0, parent_window_size_change_count = 0, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
 	-- row_boxes, undrawn_rows: the row_boxes and undrawn_rows of the last update().
 	--: is(self.row_boxes, Map(String, popups.DeviceRect)); is(self.undrawn_rows, Set(String))
 	--: is(self.controls, List(AdjacentControl)); is(self.placed_controls, List(AdjacentControl)); is(self.frozen_row, Optional(FrozenRow)); is(self.next_refresh_at_ms, Number)
 	--: is(self.popups_by_key, Map(String, PlacedPopup)); is(self.hovered_control_key, Optional(String)); is(self.pointer_changed_at_ms, Number)
-	--: is(self.pressed_control, Optional(PressedControl))
+	--: is(self.pressed_control, Optional(PressedControl)); is(self.clicked_popup_button, Optional(ClickedPopupButton))
 	local released_popups = options.released_adjacent_control_popups
 	if released_popups then
 		self.popups_by_key, self.hovered_control_key, self.are_controls_visible = released_popups.popups_by_control_key, released_popups.hovered_control_key, released_popups.are_controls_visible
 		self.pointer_changed_at_ms = options.now_ms()
+		self.clicked_popup_button = released_popups.clicked_popup_button
 	end
 	return self
 end
@@ -210,7 +222,10 @@ end
 -- Returns the open popups for the AdjacentControls of the content that replaces this one's in the same window. These have none afterwards.
 function AdjacentControls:release_popups_for_replacement_window_content()
 	--: returns(ReleasedAdjacentControlPopups)
-	local released_popups = { popups_by_control_key = self.popups_by_key, hovered_control_key = self.hovered_control_key, are_controls_visible = self.are_controls_visible } --: is(released_popups, ReleasedAdjacentControlPopups)
+	local released_popups = { popups_by_control_key = self.popups_by_key, hovered_control_key = self.hovered_control_key, are_controls_visible = self.are_controls_visible, clicked_popup_button = self.clicked_popup_button } --: is(released_popups, ReleasedAdjacentControlPopups)
+	local clicked_popup_button = self.clicked_popup_button
+	if clicked_popup_button then clicked_popup_button.repeat_click_popup_shows_replaced_window_content = true end
+	self.clicked_popup_button = nil
 	for _, placed_popup in pairs(self.popups_by_key) do
 		placed_popup.popup:hold_width(false)
 		placed_popup.shows_replaced_window_content, placed_popup.is_position_final = true, false
@@ -226,6 +241,9 @@ function M.close_released_adjacent_control_popups(released_popups)
 	--: is(released_popups, ReleasedAdjacentControlPopups)
 	--: returns()
 	for _, placed_popup in pairs(released_popups.popups_by_control_key) do placed_popup.popup:close() end
+	local clicked_popup_button = released_popups.clicked_popup_button
+	local repeat_click_popup = clicked_popup_button and clicked_popup_button.repeat_click_popup
+	if repeat_click_popup then repeat_click_popup:close() end
 end
 
 -- Controls with an anchor_box don't depend on the rows of the window.
@@ -298,7 +316,9 @@ end
 local function should_be_visible(self)
 	--: is(self, AdjacentControls)
 	--: returns(Boolean)
-	return self.are_controls_visible and self.options.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.pressed_control ~= nil)
+	local clicked_popup_button = self.clicked_popup_button
+	return self.are_controls_visible and self.options.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.pressed_control ~= nil
+		or clicked_popup_button ~= nil and clicked_popup_button.repeat_click_popup ~= nil)
 end
 
 -- Must be called for each movement of the pointer.
@@ -306,6 +326,9 @@ function AdjacentControls:set_pointer_over_content(is_over)
 	--: is(is_over, Boolean)
 	--: returns()
 	if self.is_hidden_until_pointer_moves then self.is_hidden_until_pointer_moves, self.is_hidden = false, false end
+	-- It has left the window, or is on a popup, which then reports its position.
+	local clicked_popup_button = self.clicked_popup_button
+	if clicked_popup_button and not is_over then clicked_popup_button.pointer_left_repeat_click_popup_at_ms = self.options.now_ms() end
 	if self.is_pointer_over_content == is_over then return end
 	self.is_pointer_over_content, self.pointer_changed_at_ms = is_over, self.options.now_ms()
 	if is_over then self.is_hidden = false end
@@ -331,6 +354,138 @@ function AdjacentControls:find_attached_popup(key)
 	return placed_popup and placed_popup.popup or nil
 end
 
+local function forget_clicked_popup_button(self)
+	--: is(self, AdjacentControls)
+	--: returns()
+	local clicked_popup_button = self.clicked_popup_button
+	local repeat_click_popup = clicked_popup_button and clicked_popup_button.repeat_click_popup
+	if repeat_click_popup then repeat_click_popup:close() end
+	self.clicked_popup_button = nil
+end
+
+-- Must be called for each position of the pointer in the window or its popups, in logical pixels from the top left corner of the window.
+function AdjacentControls:notify_pointer_position_in_parent_window(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns()
+	local clicked_popup_button = self.clicked_popup_button
+	if not clicked_popup_button then return end
+	clicked_popup_button.pointer_left_repeat_click_popup_at_ms = nil
+	local x_device_px, y_device_px = x * clicked_popup_button.device_pixels_per_logical_pixel, y * clicked_popup_button.device_pixels_per_logical_pixel
+	if x_device_px < clicked_popup_button.clicked_button_left_device_px or x_device_px >= clicked_popup_button.clicked_button_left_device_px + clicked_popup_button.clicked_button_width_device_px
+		or y_device_px < clicked_popup_button.clicked_button_top_device_px or y_device_px >= clicked_popup_button.clicked_button_top_device_px + clicked_popup_button.clicked_button_height_device_px then
+		forget_clicked_popup_button(self)
+	end
+end
+
+local function create_repeat_click_popup_placement(clicked_popup_button)
+	--: is(clicked_popup_button, ClickedPopupButton)
+	--: returns(attached_popup.AttachedPopupPlacement)
+	return { anchor_rect = { x = 0, y = 0, width = 1, height = 1 }, anchor = "top_left", gravity = "bottom_right", offset_x = floor(clicked_popup_button.clicked_button_left_device_px + 0.5), offset_y = floor(clicked_popup_button.clicked_button_top_device_px + 0.5), constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
+end
+
+local function create_repeat_click_pointer_callback(self)
+	--: is(self, AdjacentControls)
+	--: returns(attached_popup.PointerEventCallback)
+	return function(event_type, x, y, event)
+		--: is(event, windows.WindowEvent)
+		local clicked_popup_button = self.clicked_popup_button
+		if event_type == "leave" then
+			if clicked_popup_button then clicked_popup_button.pointer_left_repeat_click_popup_at_ms = self.options.now_ms() end
+		else self:notify_pointer_position_in_parent_window(x, y) end
+		return false
+	end
+end
+
+local function open_repeat_click_popup(self)
+	--: is(self, AdjacentControls)
+	--: returns()
+	local clicked_popup_button = self.clicked_popup_button
+	if not clicked_popup_button or clicked_popup_button.repeat_click_popup then return end
+	for _, control in ipairs(self.controls) do
+		if control.key == clicked_popup_button.clicked_control_key then
+			local opened_repeat_click_popup = self.options.open_popup(control, create_repeat_click_popup_placement(clicked_popup_button), create_repeat_click_pointer_callback(self), clicked_popup_button.clicked_element_path)
+			clicked_popup_button.repeat_click_popup = opened_repeat_click_popup
+			if opened_repeat_click_popup then opened_repeat_click_popup:draw_if_changed() end
+		end
+	end
+end
+
+-- The key of the control of which a button is also shown by itself, under the pointer.
+function AdjacentControls:find_control_key_with_repeat_click_popup()
+	--: returns(Optional(String))
+	local clicked_popup_button = self.clicked_popup_button
+	return clicked_popup_button and clicked_popup_button.repeat_click_popup and clicked_popup_button.clicked_control_key or nil
+end
+
+-- The window has asked for its top left corner to move by this much, in logical pixels, and its popups with it. It happens together with
+-- the change of the size, of which notify_parent_window_size_changed() tells: until then, pointer positions are relative to the old corner.
+function AdjacentControls:notify_parent_window_origin_moved(offset_x, offset_y)
+	--: is(offset_x, Number); is(offset_y, Number)
+	--: returns()
+	-- The popup that shows only the clicked button is opened now, over that button, so that it's under the pointer when the window has
+	-- moved: sway 1.12 tells which surface the pointer is on when it moves a window, and not when a popup appears.
+	open_repeat_click_popup(self)
+	self.unapplied_parent_window_origin_offset_x_px = self.unapplied_parent_window_origin_offset_x_px + offset_x
+	self.unapplied_parent_window_origin_offset_y_px = self.unapplied_parent_window_origin_offset_y_px + offset_y
+end
+
+local function apply_parent_window_origin_offset(self)
+	--: is(self, AdjacentControls)
+	--: returns()
+	local window_origin_offset_x, window_origin_offset_y = self.unapplied_parent_window_origin_offset_x_px, self.unapplied_parent_window_origin_offset_y_px
+	self.unapplied_parent_window_origin_offset_x_px, self.unapplied_parent_window_origin_offset_y_px = 0, 0
+	local clicked_popup_button = self.clicked_popup_button
+	if not clicked_popup_button or window_origin_offset_x == 0 and window_origin_offset_y == 0 then return end
+	clicked_popup_button.clicked_button_left_device_px = clicked_popup_button.clicked_button_left_device_px - window_origin_offset_x * clicked_popup_button.device_pixels_per_logical_pixel
+	clicked_popup_button.clicked_button_top_device_px = clicked_popup_button.clicked_button_top_device_px - window_origin_offset_y * clicked_popup_button.device_pixels_per_logical_pixel
+	local repeat_click_popup = clicked_popup_button.repeat_click_popup
+	if repeat_click_popup then repeat_click_popup:set_placement(create_repeat_click_popup_placement(clicked_popup_button)) end
+end
+
+local function remember_clicked_popup_button(self, key, x, y)
+	--: is(self, AdjacentControls); is(key, String); is(x, Number); is(y, Number)
+	--: returns()
+	local placed_popup = self.popups_by_key[key]
+	if not placed_popup then return end
+	local popup = placed_popup.popup
+	local scale = popup.window.scale
+	local clicked_button_element_path = popup:find_pressable_element_path_at_window_position(x * scale, y * scale)
+	local clicked_button_box = clicked_button_element_path and popup:find_element_box_in_window(clicked_button_element_path)
+	if not clicked_button_element_path or not clicked_button_box then return end
+	forget_clicked_popup_button(self)
+	self.clicked_popup_button = { clicked_control_key = key, clicked_element_path = clicked_button_element_path, clicked_button_left_device_px = clicked_button_box.x, clicked_button_top_device_px = clicked_button_box.y, clicked_button_width_device_px = clicked_button_box.width, clicked_button_height_device_px = clicked_button_box.height,
+		device_pixels_per_logical_pixel = scale, repeat_click_popup = nil, repeat_click_popup_shows_replaced_window_content = false, pointer_left_repeat_click_popup_at_ms = nil }
+end
+
+-- Opens, moves or closes the popup that shows only the clicked button.
+local function update_repeat_click_popup(self)
+	--: is(self, AdjacentControls)
+	--: returns()
+	local clicked_popup_button = self.clicked_popup_button
+	if not clicked_popup_button then return end
+	local pointer_left_repeat_click_popup_at_ms = clicked_popup_button.pointer_left_repeat_click_popup_at_ms
+	if not self.are_controls_visible or pointer_left_repeat_click_popup_at_ms and self.options.now_ms() - pointer_left_repeat_click_popup_at_ms >= ROW_RELEASE_DELAY_MS then return forget_clicked_popup_button(self) end
+	local control = nil --: is(control, Optional(AdjacentControl))
+	for _, one in ipairs(self.controls) do if one.key == clicked_popup_button.clicked_control_key then control = one end end
+	if not control then return forget_clicked_popup_button(self) end
+	local repeat_click_popup = clicked_popup_button.repeat_click_popup
+	if repeat_click_popup and clicked_popup_button.repeat_click_popup_shows_replaced_window_content then
+		local popup_with_replacement_content = self.options.replace_popup_content(control, repeat_click_popup, create_repeat_click_pointer_callback(self), clicked_popup_button.clicked_element_path)
+		if not popup_with_replacement_content then return forget_clicked_popup_button(self) end
+		clicked_popup_button.repeat_click_popup, repeat_click_popup = popup_with_replacement_content, popup_with_replacement_content
+	end
+	clicked_popup_button.repeat_click_popup_shows_replaced_window_content = false
+	local placed_popup = self.popups_by_key[clicked_popup_button.clicked_control_key]
+	if not repeat_click_popup and placed_popup and placed_popup.is_position_final and placed_popup.popup:get_box() then
+		local clicked_button_box = placed_popup.popup:find_element_box_in_window(clicked_popup_button.clicked_element_path)
+		if not clicked_button_box or abs(clicked_button_box.x - clicked_popup_button.clicked_button_left_device_px) > 1 or abs(clicked_button_box.y - clicked_popup_button.clicked_button_top_device_px) > 1 then
+			open_repeat_click_popup(self)
+		end
+	end
+	local shown_repeat_click_popup = clicked_popup_button.repeat_click_popup
+	if shown_repeat_click_popup then shown_repeat_click_popup:draw_if_changed() end
+end
+
 local function create_pointer_callback(self, key)
 	--: is(self, AdjacentControls)
 	--: is(key, String)
@@ -338,6 +493,7 @@ local function create_pointer_callback(self, key)
 	return function(event_type, x, y, event)
 		--: is(event, windows.WindowEvent)
 		local pressed = self.pressed_control
+		if event_type == "enter" or event_type == "move" then self:notify_pointer_position_in_parent_window(x, y) end
 		if event_type == "enter" or event_type == "leave" then
 			if event_type == "enter" then self.hovered_control_key, self.pointer_changed_at_ms = key, self.options.now_ms()
 			elseif self.hovered_control_key == key then self.hovered_control_key, self.pointer_changed_at_ms = nil, self.options.now_ms() end
@@ -346,6 +502,7 @@ local function create_pointer_callback(self, key)
 		local is_raw = false
 		for _, control in ipairs(self.options.list_controls()) do if control.key == key then is_raw = control.receives_raw_pointer_input end end
 		if not is_raw then
+			if event_type == "press" and event.discriminator == "pointer_button" and event.button == 1 then remember_clicked_popup_button(self, key, x, y) else end
 			if event_type == "move" then self.options.on_pointer_event("over", key, x, y) end
 			return false
 		end
@@ -385,6 +542,9 @@ end
 function AdjacentControls:add_backdrop_areas(backdrop_areas)
 	--: is(backdrop_areas, List(backdrop_renderer.BackdropArea))
 	--: returns()
+	local clicked_popup_button = self.clicked_popup_button
+	local repeat_click_popup = clicked_popup_button and clicked_popup_button.repeat_click_popup
+	if repeat_click_popup then repeat_click_popup:add_backdrop_areas(backdrop_areas) end
 	local keys = {} --: is(keys, List(String))
 	for key in pairs(self.popups_by_key) do keys[#keys + 1] = key end
 	table.sort(keys)
@@ -398,6 +558,9 @@ end
 function AdjacentControls:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
+	local clicked_popup_button = self.clicked_popup_button
+	local repeat_click_popup = clicked_popup_button and clicked_popup_button.repeat_click_popup
+	if repeat_click_popup and repeat_click_popup:handle_event(event) then return true end
 	for _, placed_popup in pairs(self.popups_by_key) do
 		if placed_popup.popup:handle_event(event) then return true end
 	end
@@ -417,6 +580,7 @@ end
 -- Must be called when the size of the window has changed.
 function AdjacentControls:notify_parent_window_size_changed()
 	--: returns()
+	apply_parent_window_origin_offset(self)
 	self.parent_window_size_change_count = self.parent_window_size_change_count + 1
 end
 
@@ -427,6 +591,7 @@ function AdjacentControls:close_all_popups()
 		report_pointer_left_closed_popup(self, key)
 	end
 	self.popups_by_key, self.frozen_row, self.row_boxes, self.undrawn_rows = {}, nil, {}, {}
+	forget_clicked_popup_button(self)
 end
 
 -- Opens, moves and closes controls as needed.
@@ -461,7 +626,8 @@ function AdjacentControls:update()
 			is_control_shown[control.key] = true
 			local existing_popup = self.popups_by_key[control.key]
 			if existing_popup and existing_popup.shows_replaced_window_content then
-				existing_popup.popup = self.options.replace_popup_content(control, existing_popup.popup, create_pointer_callback(self, control.key))
+				local popup_with_replacement_content = self.options.replace_popup_content(control, existing_popup.popup, create_pointer_callback(self, control.key), nil)
+				if popup_with_replacement_content then existing_popup.popup = popup_with_replacement_content else existing_popup.popup:close() end
 				existing_popup.shows_replaced_window_content = false
 			end
 			if existing_popup and (existing_popup.placement ~= control.placement or existing_popup.popup.is_closed) then
@@ -570,7 +736,7 @@ function AdjacentControls:update()
 				end
 			end
 			if not existing_popup then
-				local open_popup = self.options.open_popup(control, placement, create_pointer_callback(self, control.key))
+				local open_popup = self.options.open_popup(control, placement, create_pointer_callback(self, control.key), nil)
 				if open_popup then
 					has_new_popup[row] = true
 					local popup_anchor_x_device_px, popup_anchor_y_device_px = compute_popup_anchor_point(placement)
@@ -634,6 +800,7 @@ function AdjacentControls:show_popups()
 			if could_draw_frame then placed_popup.was_drawn = true end
 		end
 	end
+	update_repeat_click_popup(self)
 end
 
 function AdjacentControls:is_drawn()
@@ -648,6 +815,12 @@ function AdjacentControls:get_ms_until_next_event()
 	local should_show = should_be_visible(self)
 	if should_show ~= self.are_controls_visible then min_ms = max(0, self.pointer_changed_at_ms + (should_show and SHOW_DELAY_MS or HIDE_DELAY_MS) - self.options.now_ms()) end
 	if self.is_refresh_pending then min_ms = min(min_ms or MIN_REFRESH_INTERVAL_MS, max(0, self.next_refresh_at_ms - self.options.now_ms())) end
+	local clicked_popup_button = self.clicked_popup_button
+	local pointer_left_repeat_click_popup_at_ms = clicked_popup_button and clicked_popup_button.pointer_left_repeat_click_popup_at_ms
+	if pointer_left_repeat_click_popup_at_ms then min_ms = min(min_ms or ROW_RELEASE_DELAY_MS, max(0, pointer_left_repeat_click_popup_at_ms + ROW_RELEASE_DELAY_MS - self.options.now_ms())) end
+	local repeat_click_popup = clicked_popup_button and clicked_popup_button.repeat_click_popup
+	local repeat_click_popup_ms = repeat_click_popup and repeat_click_popup:get_ms_until_next_event()
+	if repeat_click_popup_ms then min_ms = min(min_ms or repeat_click_popup_ms, repeat_click_popup_ms) end
 	local frozen_row = self.frozen_row
 	local pointer_left_at_ms = frozen_row and frozen_row.pointer_left_at_ms
 	if pointer_left_at_ms then min_ms = min(min_ms or ROW_RELEASE_DELAY_MS, max(0, pointer_left_at_ms + ROW_RELEASE_DELAY_MS - self.options.now_ms())) end

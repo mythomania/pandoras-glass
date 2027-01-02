@@ -1177,6 +1177,7 @@ function Window:move_and_resize(compute_rect, on_unsupported)
 		return window_positioner.move_and_resize(function(work_area)
 			local rect = compute_rect(work_area)
 			if rect then self.floating_size = create_logical_size(rect.width, rect.height) end
+			if rect and (rect.x ~= 0 or rect.y ~= 0) then push_event(self.event_queue, { discriminator = "window_origin_moved", window_origin_offset_x_px = rect.x, window_origin_offset_y_px = rect.y }) end
 			-- The compositor only reports the pointer's new position in the window when the pointer moves. The next wheel step zooms around the
 			-- pointer, so the position has to be right before that.
 			local pointer_target = self:get_pointer_target()

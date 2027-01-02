@@ -36,11 +36,12 @@ local PLACEMENT_TIMEOUT_MS = 300
 --: PointerEventCallback = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
 -- get_backdrop_effects: returns the effects for what is behind the backgrounds of the popup. copy_text(selection, text): as in ui.window.
 -- ui_state: that of the content. set_cursor_shape: called when the shape of the pointer changes.
+-- only_shown_element_path: the popup has the size of this element of the content and shows only it.
 --: AttachedPopupOptions = {
 --:   get_backdrop_effects = Function({}, { List(effect_interface.Effect) }), copy_text = Function({ data_exchange.SelectionName, String }, {}), window = windows.Window,
 --:   user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), ui_state = persistent_state.UiState,
 --:   create_content = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, set_cursor_shape = Function({ windows.MouseCursorShape }, {}),
---:   on_pointer_event = Optional(PointerEventCallback),
+--:   on_pointer_event = Optional(PointerEventCallback), only_shown_element_path = Optional(String),
 --: }
 --: is_data_type(AttachedPopupOptions)
 
@@ -77,6 +78,8 @@ local function create_popup_element_tree(options)
 	local preferred_size = { width = 1, height = 1 }
 	-- fixed_width_px: the width that the popup keeps, in logical pixels, nil if it can change.
 	local held_width = { fixed_width_px = nil } --: is(held_width, { fixed_width_px = Optional(Number) })
+	-- only_shown_element_box: of options.only_shown_element_path in the content, once it has been laid out. The popup then has its size and shows only it.
+	local only_shown_element_layout = { only_shown_element_box = nil } --: is(only_shown_element_layout, { only_shown_element_box = Optional(controls.Box) })
 	-- Gives the content its preferred size, regardless of the available space.
 	local root_layout = { measure_intrinsic_widths = function(children)
 		local child = children.get_child(1)
@@ -85,7 +88,8 @@ local function create_popup_element_tree(options)
 		local child = children.get_child(1)
 		local _, width = child:measure_intrinsic_widths()
 		local _, height = child:measure(width, nil)
-		child:set_position(0, 0)
+		local only_shown_element_box = only_shown_element_layout.only_shown_element_box
+		child:set_position(only_shown_element_box and -only_shown_element_box.x or 0, only_shown_element_box and -only_shown_element_box.y or 0)
 		return available_space.width, available_space.height or height
 	end } --: is(root_layout, elements.LayoutManager)
 	-- Records the preferred size of the content for the popup. If the popup keeps its width, wider content is clipped, because it would
@@ -98,6 +102,7 @@ local function create_popup_element_tree(options)
 		if max_width then width = max(narrow, min(width, max_width)) end
 		local content_width, height = child:measure(width, nil)
 		child:set_position(0, 0)
+		if only_shown_element_layout.only_shown_element_box then return max(content_width, width), height end
 		preferred_size.width, preferred_size.height = min(max(content_width, width), max_width or math.huge), min(height, max_height or math.huge)
 		return held_width.fixed_width_px or available_space.width, available_space.height or height
 	end } --: is(content_layout, elements.LayoutManager)
@@ -105,6 +110,17 @@ local function create_popup_element_tree(options)
 	local ui = element_tree.new({ should_focus_first_element = false, user_preferences = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
 		create_root_element = function() return { discriminator = "group", layout_manager = root_layout, children = { inner } } end })
 	ui:update()
+	local only_shown_element_path = options.only_shown_element_path
+	if only_shown_element_path then
+		local only_shown_element_node = ui.tree_state.nodes_by_path[only_shown_element_path]
+		local only_shown_element_box = only_shown_element_node and element_tree.compute_node_box(only_shown_element_node)
+		if not only_shown_element_box then
+			ui:close()
+			return nil, preferred_size, held_width
+		end
+		only_shown_element_layout.only_shown_element_box = only_shown_element_box
+		preferred_size.width, preferred_size.height = only_shown_element_box.width, only_shown_element_box.height
+	end
 	return ui, preferred_size, held_width
 end
 
@@ -123,6 +139,7 @@ function M.open(options)
 	--: returns(Optional(AttachedPopup), Optional(String))
 	local window = options.window
 	local ui, preferred_size, held_width = create_popup_element_tree(options)
+	if not ui then return nil, "the element to show isn't there" end
 	local popup, error_message = window:open_popup(create_popup_placement(options.placement, preferred_size.width * window.scale, preferred_size.height * window.scale, 0))
 	if not popup then
 		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
@@ -139,11 +156,12 @@ end
 -- isn't used: the popup stays where it is until set_placement().
 function M.replace_popup_content(previous_popup, options)
 	--: is(previous_popup, AttachedPopup); is(options, AttachedPopupOptions)
-	--: returns(AttachedPopup)
+	--: returns(Optional(AttachedPopup))
+	local ui, preferred_size, held_width = create_popup_element_tree(options)
+	if not ui then return nil end
 	previous_popup.is_closed = true
 	previous_popup.input:cancel_gesture()
 	previous_popup.ui:close()
-	local ui, preferred_size, held_width = create_popup_element_tree(options)
 	ui:resize(max(1, ceil(previous_popup.width)), max(1, ceil(previous_popup.height)), options.window.scale)
 	return setmetatable({ ui = ui, input = create_popup_input_handler(options, ui), popup = previous_popup.popup, window = options.window, options = options, preferred_size = preferred_size, width = previous_popup.width, height = previous_popup.height, placement = previous_popup.placement, trailing_space_px = previous_popup.trailing_space_px, placement_requested_at_ms = previous_popup.placement_requested_at_ms, is_closed = false, is_pointer_inside = previous_popup.is_pointer_inside, held_width = held_width }, AttachedPopup)
 end
@@ -159,7 +177,7 @@ function AttachedPopup:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, on_pointer_event = self.popup, self.input, self.options.on_pointer_event
-	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
+	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" or event.discriminator == "window_origin_moved" then return false end
 	-- The window handles drags and touches, also those over the popup.
 	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
 	if event.popup ~= popup then return false end
@@ -210,6 +228,27 @@ function AttachedPopup:get_focused_text_field()
 	--: returns(Optional(text_fields.Field), Number, Number)
 	local field, x, y = self.input:get_focused_text_field()
 	return field, x, y
+end
+
+-- The path of the element that a press at this position would go to, or nil. The position is relative to the top left corner of the window, as that of get_box().
+function AttachedPopup:find_pressable_element_path_at_window_position(x_device_px, y_device_px)
+	--: is(x_device_px, Number); is(y_device_px, Number)
+	--: returns(Optional(String))
+	if self.is_closed then return nil end
+	local popup_left_device_px, popup_top_device_px = self.popup:get_position()
+	return self.input:find_pressable_element_path_at((x_device_px - popup_left_device_px) / self.popup.scale, (y_device_px - popup_top_device_px) / self.popup.scale)
+end
+
+-- The box of an element in device pixels, relative to the top left corner of the window, or nil if it isn't there.
+function AttachedPopup:find_element_box_in_window(element_path)
+	--: is(element_path, String)
+	--: returns(Optional(popups.DeviceRect))
+	local element_node = not self.is_closed and self.ui.tree_state.nodes_by_path[element_path]
+	local element_box = element_node and element_tree.compute_node_box(element_node)
+	if not element_box then return nil end
+	local popup_left_device_px, popup_top_device_px = self.popup:get_position()
+	local scale = self.popup.scale
+	return { x = popup_left_device_px + element_box.x * scale, y = popup_top_device_px + element_box.y * scale, width = element_box.width * scale, height = element_box.height * scale }
 end
 
 -- Returns the box of the popup in device pixels, relative to the top left corner of the window, or nil if the compositor hasn't reported it

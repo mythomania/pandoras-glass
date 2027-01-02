@@ -82,16 +82,18 @@ local function create_desktop(x, y, options)
 	local size = { copy = { 24, 24 }, save = { 60, 24 }, name = { 110, 40 }, items = { 0, 24 }, edit = { 60, 24 }, sort = { 90, 24 }, handle = { 20, 30 } }
 	local function control(key, placement)
 		return { key = key, placement = placement, receives_raw_pointer_input = false, is_always_visible = true, create_content = function()
-			return { discriminator = "drawing", width = key == "items" and WIDTH or size[key][1], height = size[key][2], draw = draw_box, draw_arguments = {} }
+			local drawing = { discriminator = "drawing", width = key == "items" and WIDTH or size[key][1], height = size[key][2], draw = draw_box, draw_arguments = {} }
+			if key == "edit" then drawing.key, drawing.control = "edit_button", { role = "button", name = "Edit", press = function() end } end
+			return drawing
 		end }
 	end
 	local controls = { control("items", "bottom"), control("edit", "top_left"), control("sort", "top_left"), control("handle", "top_right"),
 		control("save", "bottom_left"), control("copy", "bottom_left"), control("name", "bottom_left") }
 	local preferences = user_preferences.new(support.style().fonts, 1, false)
 	local state, now_ms = persistent_state.new(nil), function() return comp.now end
-	local function popup_options(one, placement, on_pointer_event)
+	local function popup_options(one, placement, on_pointer_event, only_shown_element_path)
 		return { window = win, copy_text = function() end, user_preferences = preferences, now_ms = now_ms, ui_state = state:get_scoped_state(one.key), create_content = one.create_content,
-			placement = placement, set_cursor_shape = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end }
+			placement = placement, set_cursor_shape = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end, only_shown_element_path = only_shown_element_path }
 	end
 	local function create_bars(released_adjacent_control_popups)
 		return adjacent_controls.new({ gap_px = GAP_PX, list_controls = function() return controls end, now_ms = now_ms,
@@ -100,9 +102,9 @@ local function create_desktop(x, y, options)
 			end,
 			find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
 			find_adjacent_control_line_width_limit_px = function() return desk.adjacent_control_line_width_limit_px end,
-			open_popup = function(one, placement, on_pointer_event) return attached_popup.open(popup_options(one, placement, on_pointer_event)) end,
+			open_popup = function(one, placement, on_pointer_event, only_shown_element_path) return attached_popup.open(popup_options(one, placement, on_pointer_event, only_shown_element_path)) end,
 			released_adjacent_control_popups = released_adjacent_control_popups,
-			replace_popup_content = function(one, popup, on_pointer_event) return attached_popup.replace_popup_content(popup, popup_options(one, popup.placement, on_pointer_event)) end })
+			replace_popup_content = function(one, popup, on_pointer_event, only_shown_element_path) return attached_popup.replace_popup_content(popup, popup_options(one, popup.placement, on_pointer_event, only_shown_element_path)) end })
 	end
 	desk.bars = create_bars(nil)
 	-- As when other content takes the place of the window's.
@@ -294,6 +296,43 @@ function T.a_control_beyond_the_line_width_limit_starts_a_line()
 	desk.adjacent_control_line_width_limit_px = nil
 	desk.run(2000)
 	eq(box_of("sort").y, box_of("edit").y, "in one line again")
+end
+
+function T.the_clicked_button_stays_under_the_pointer_when_the_parent_window_moves()
+	local desk = create_desktop(HOME_X, HOME_Y, { does_tell_positions = true })
+	desk.bars:set_pointer_over_content(true)
+	desk.run(2000)
+	local button_box = desk.bars:find_attached_popup("edit"):get_box()
+	local pointer = desk.comp:id("wl_pointer")
+	-- The pointer is put on one popup after the other, until it's on the one of "edit".
+	for _, compositor_popup in ipairs(desk.comp.popups) do
+		desk.comp:event(pointer, 0, u32(9) .. u32(compositor_popup.surface) .. u32(10 * 256) .. u32(10 * 256))
+		desk.comp:event(pointer, 5)
+		desk.run(10)
+		if desk.bars.hovered_control_key == "edit" then break end
+		desk.comp:event(pointer, 1, u32(9) .. u32(compositor_popup.surface))
+		desk.comp:event(pointer, 5)
+		desk.run(10)
+	end
+	eq(desk.bars.hovered_control_key, "edit")
+	desk.comp:event(pointer, 3, u32(10) .. u32(0) .. u32(0x110) .. u32(1))
+	desk.comp:event(pointer, 3, u32(11) .. u32(0) .. u32(0x110) .. u32(0))
+	desk.comp:event(pointer, 5)
+	desk.run(100)
+	eq(desk.bars:find_control_key_with_repeat_click_popup(), nil, "the window hasn't moved")
+	local popup_count_before_move = #desk.comp.popups
+	desk.bars:notify_parent_window_origin_moved(-32, -16)
+	eq(desk.bars:find_control_key_with_repeat_click_popup(), "edit")
+	desk.bars:notify_parent_window_size_changed()
+	desk.run(100)
+	eq(#desk.comp.popups, popup_count_before_move + 1)
+	eq(desk.bars:find_control_key_with_repeat_click_popup(), "edit")
+	desk.bars:notify_pointer_position_in_parent_window(button_box.x + 32 + 10, button_box.y + 16 + 10)
+	eq(desk.bars:find_control_key_with_repeat_click_popup(), "edit", "still over where the button was")
+	desk.bars:notify_pointer_position_in_parent_window(button_box.x + 32 + button_box.width + 1, button_box.y + 16 + 10)
+	eq(desk.bars:find_control_key_with_repeat_click_popup(), nil)
+	desk.run(100)
+	eq(#desk.comp.popups, popup_count_before_move)
 end
 
 function T.little_is_asked_while_nothing_moves()

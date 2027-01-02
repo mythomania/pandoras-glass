@@ -469,6 +469,16 @@ function Input:set_panning(is_on)
 	return panning_mode ~= nil and panning_mode.is_used
 end
 
+-- The path of the element that a press at x, y would go to, or nil if none handles presses there.
+function Input:find_pressable_element_path_at(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Optional(String))
+	local paths_at_position = {} --: is(paths_at_position, List(String))
+	for _, node in ipairs(self:list_nodes_at(x, y)) do paths_at_position[#paths_at_position + 1] = node.path end
+	local pressable_element_path = find_pressable_node(self, paths_at_position)
+	return pressable_element_path
+end
+
 -- Handles a button press. Returns whether an element received it as a raw pointer event or opened a context menu. Otherwise, the caller can
 -- open a menu of its own for the right button.
 function Input:press_button(x, y, button, modifiers)

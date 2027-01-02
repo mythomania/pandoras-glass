@@ -505,6 +505,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	-- One table, as the function that uses these is at LuaJIT's limit of 60 upvalues.
 	-- control_rows_width_limit_px: the width that the rows of buttons were last wrapped at. It's kept while the pointer is on them, so that a change of the window's size, as by zooming, doesn't move a button.
 	local adjacent_control_interaction = { is_pointer_over_control_rows = state_before_content_replacement ~= nil and state_before_content_replacement.is_pointer_over_control_rows, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new(),
+		editing_control_keys = { tools = true, stroke_color = true, fill_color = true, stroke_size = true },
 		control_rows_line_width_limit_px = nil, control_rows_width_limit_px = state_before_content_replacement and state_before_content_replacement.control_rows_width_limit_px, released_adjacent_control_popups = state_before_content_replacement and state_before_content_replacement.popups_released_for_replacement_content }
 	--: is(adjacent_control_interaction.control_rows_width_limit_px, Optional(Number)); is(adjacent_control_interaction.control_rows_line_width_limit_px, Optional(Number))
 	local function report_control_drag_in_progress(is_in_progress)
@@ -559,7 +560,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		local held_control_rows_width_limit_px = adjacent_control_interaction.is_pointer_over_control_rows and adjacent_control_interaction.control_rows_width_limit_px or nil
 		local available_width_px = held_control_rows_width_limit_px or math.max(LEAST_ROW, window.window.device_width / window.window.scale) - AFTER_ROW
 		adjacent_control_interaction.control_rows_width_limit_px = available_width_px
-		-- The rows don't get narrower to fit beside what is before them, such as the toolbar of Edit: they start a new line then.
+		-- The controls for editing, which follow the rows, start a new line beyond this width.
 		adjacent_control_interaction.control_rows_line_width_limit_px = available_width_px + AFTER_ROW
 		local row_elements = {} --: is(row_elements, List(elements.Element))
 		for _, row_area in ipairs({ areas.recently_used_row_area, areas.main_row_area }) do
@@ -716,21 +717,21 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		inside = given
 		local win = given.window
 		-- surface: picks which one of the look's it is.
-		local function create_attached_popup_options(root, place, pointer, surface)
+		local function create_attached_popup_options(root, place, pointer, surface, only_shown_element_path)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.AttachedPopupPlacement)
 			--: is(pointer, Optional(nears.PointerEventCallback))
 			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
 			--: returns(nears.AttachedPopupOptions)
-			return { window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor_shape = given.set_cursor_shape, on_pointer_event = pointer, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end }
+			return { window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor_shape = given.set_cursor_shape, on_pointer_event = pointer, only_shown_element_path = only_shown_element_path, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end }
 		end
-		local function open_near(root, place, pointer, surface)
+		local function open_near(root, place, pointer, surface, only_shown_element_path)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.AttachedPopupPlacement)
 			--: is(pointer, Optional(nears.PointerEventCallback))
 			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
 			--: returns(Optional(nears.AttachedPopup))
-			local near, why = nears.open(create_attached_popup_options(root, place, pointer, surface))
+			local near, why = nears.open(create_attached_popup_options(root, place, pointer, surface, only_shown_element_path))
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
@@ -804,12 +805,12 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				end
 			end
 			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, width = box.width * scale, height = box.height * scale } or { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
-		end, released_adjacent_control_popups = adjacent_control_interaction.released_adjacent_control_popups, replace_popup_content = function(adjacent_control, previous_popup, pointer)
+		end, released_adjacent_control_popups = adjacent_control_interaction.released_adjacent_control_popups, replace_popup_content = function(adjacent_control, previous_popup, pointer, only_shown_element_path)
 			-- The placement isn't used.
-			return nears.replace_popup_content(previous_popup, create_attached_popup_options(adjacent_control.create_content, previous_popup.placement, pointer, function(all) return all.menu end))
+			return nears.replace_popup_content(previous_popup, create_attached_popup_options(adjacent_control.create_content, previous_popup.placement, pointer, function(all) return all.menu end, only_shown_element_path))
 		end, find_adjacent_control_line_width_limit_px = function(adjacent_control)
-			return adjacent_control.key == "actions" and adjacent_control_interaction.control_rows_line_width_limit_px or nil
-		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y, window_event)
+			return adjacent_control_interaction.editing_control_keys[adjacent_control.key] and adjacent_control_interaction.control_rows_line_width_limit_px or nil
+		end, open_popup = function(control, place, pointer, only_shown_element_path) return open_near(control.create_content, place, pointer, function(all) return all.menu end, only_shown_element_path) end, on_pointer_event = function(what, key, x, y, window_event)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
 				if key == "actions" then
@@ -904,7 +905,8 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			local near = id and shown_now:find_attached_popup(id)
 			local box = near and near:get_box()
 			if not near then tip_of = nil end
-			if not tip_of or not box then
+			-- While a button is also shown by itself, under the pointer, a tip beside its row would be away from the pointer, and could cover that button.
+			if not tip_of or not box or id == shown_now:find_control_key_with_repeat_click_popup() then
 				if tip then tip:close() end
 				tip = nil
 				return
@@ -1242,8 +1244,12 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				moved_at = o.now_ms()
 				hover_at(x, y)
 				shown_now:set_pointer_over_content(true)
+				shown_now:notify_pointer_position_in_parent_window(x, y)
 				adjacent_control_interaction.is_pointer_over_control_rows = false
 				return false
+			elseif e.discriminator == "window_origin_moved" then
+				shown_now:notify_parent_window_origin_moved(e.window_origin_offset_x_px, e.window_origin_offset_y_px)
+				return true
 			elseif e.discriminator == "pointer_leave" and not e.popup then
 				shown_now:set_pointer_over_content(false)
 				return false
