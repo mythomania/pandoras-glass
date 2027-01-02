@@ -100,7 +100,7 @@ end
 outside.victim = { name = "victim", version = "victim 1", headers = { "victim.h" }, directories = { root .. "/data/tests/bind/" },
 	defines = {}, claims = { root .. "/data/tests/bind/victim.claims" }, root = root .. "/", kept = "", builds = {} }
 function outside.victim_names()
-	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t", "v_row_buffer_t", "v_raster_t",
+	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t", "v_row_buffer_t", "v_raster_t", "v_report_t", "v_report_output_t",
 		"v_film_t.set_width", "v_film_t.set_state", "v_film_t.rate.set_num", "v_film_t.pictures", "v_film_t.width", "v_film_t.state",
 		"v_film_t.start", "v_film_t.speed", "v_film_t.rate.den", "v_film_t.rate.num", "v_film_t.sizes", "v_film_t.rows",
 		"v_film_t.maker.name", "v_film_t.maker.year", "v_film_t.count", "v_film_t.pictures.title", "v_picture_t.width",
@@ -110,7 +110,7 @@ function outside.victim_names()
 		"v_parcel_t.others.maker.year", "v_parcel_t.tag.picture.width", "v_parcel_t.stamp.bytes.0", "v_parcel_t.stamp.bytes.1" }
 	for name in read(root .. "/data/tests/bind/victim.h"):gmatch("(v_[%w_]+)%(") do
 		-- What never returns, what `new` calls, and what only others call.
-		names[#names + 1] = not (name == "v_stop" or name == "v_text_free" or name:find("^v_default_")) and name or nil
+		names[#names + 1] = not (name == "v_stop" or name == "v_text_free" or name == "v_append_to_report_output" or name:find("^v_default_")) and name or nil
 	end
 	return names
 end

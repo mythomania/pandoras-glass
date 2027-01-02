@@ -615,8 +615,12 @@ T["callbacks: a color line can only be used inside"] = function()
 		local total, count = h.hb_color_line_get_color_stops(line, 0, list)
 		stops = total * 10 + count
 	end)
-	eq(paint(font, functions, 4), true)
-	eq(stops, 21)
+	-- HarfBuzz keeps each on its stack, where the next one has the same address.
+	for _ = 1, 3 do
+		stops = nil
+		eq(paint(font, functions, 4), true)
+		eq(stops, 21)
+	end
 	refused("is closed", h.hb_color_line_get_color_stops, late, 0, nil)
 end
 

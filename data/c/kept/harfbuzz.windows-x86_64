@@ -50,7 +50,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -58,7 +58,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -66,7 +66,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -199,108 +199,108 @@ call hb_blob_create.HB_MEMORY_MODE_READONLY	855 944
 call hb_blob_destroy	1800 477
 call hb_blob_get_data	2278 650
 call hb_blob_get_empty	2929 432
-call hb_buffer_add_utf8	3362 939
-call hb_buffer_allocation_successful	4302 483
-call hb_buffer_clear_contents	4786 392
-call hb_buffer_create	5179 502
-call hb_buffer_destroy	5682 497
-call hb_buffer_get_empty	6180 440
-call hb_buffer_get_glyph_infos	6621 645
-call hb_buffer_get_glyph_positions	7267 681
-call hb_buffer_guess_segment_properties	7949 422
-call hb_buffer_set_cluster_level	8372 619
-call hb_buffer_set_direction	8992 579
-call hb_buffer_set_language	9572 795
-call hb_buffer_set_script	10368 4302
-call hb_color_line_get_color_stops	14671 1440
-call hb_color_line_get_extend	16112 475
-call hb_direction_from_string	16588 537
-call hb_draw_funcs_create	17126 522
-call hb_draw_funcs_destroy	17649 521
-call hb_draw_funcs_get_empty	18171 456
-call hb_draw_funcs_make_immutable	18628 408
-call hb_draw_funcs_set_close_path_func	19037 949
-call hb_draw_funcs_set_cubic_to_func	19987 1057
-call hb_draw_funcs_set_line_to_func	21045 955
-call hb_draw_funcs_set_move_to_func	22001 955
-call hb_draw_funcs_set_quadratic_to_func	22957 1029
-call hb_face_builder_add_table	23987 888
-call hb_face_builder_create	24876 508
-call hb_face_collect_unicodes	25385 591
-call hb_face_count	25977 473
-call hb_face_create	26451 749
-call hb_face_destroy	27201 477
-call hb_face_get_empty	27679 432
-call hb_face_get_glyph_count	28112 503
-call hb_face_get_upem	28616 409
-call hb_face_reference_blob	29026 720
-call hb_face_reference_table	29747 798
-call hb_font_create	30546 676
-call hb_font_destroy	31223 477
-call hb_font_draw_glyph_or_fail	31701 792
-call hb_font_funcs_destroy	32494 521
-call hb_font_get_empty	33016 432
-call hb_font_get_extents_for_direction	33449 897
-call hb_font_get_glyph_extents	34347 812
-call hb_font_get_nominal_glyph	35160 701
-call hb_font_paint_glyph_or_fail	35862 1023
-call hb_font_set_scale	36886 545
-call hb_font_set_synthetic_bold	37432 687
-call hb_font_set_synthetic_slant	38120 465
-call hb_font_set_variations	38586 900
-call hb_glyph_info_get_glyph_flags	39487 534
-call hb_language_from_string	40022 669
-call hb_language_matches	40692 617
-call hb_language_to_string	41310 514
-call hb_map_destroy	41825 467
-call hb_ot_color_glyph_get_layers	42293 1494
-call hb_ot_color_glyph_has_paint	43788 543
-call hb_ot_color_glyph_reference_png	44332 835
-call hb_ot_color_has_layers	45168 442
-call hb_ot_color_has_paint	45611 439
-call hb_ot_color_has_png	46051 433
-call hb_ot_layout_get_horizontal_baseline_tag_for_script	46485 4309
-call hb_ot_layout_has_positioning	50795 460
-call hb_ot_meta_reference_entry	51256 915
-call hb_ot_name_get_utf8	52172 1516
-call hb_ot_name_list_names	53689 683
-call hb_ot_var_get_axis_infos	54373 1425
-call hb_paint_funcs_create	55799 527
-call hb_paint_funcs_destroy	56327 523
-call hb_paint_funcs_get_empty	56851 460
-call hb_paint_funcs_make_immutable	57312 406
-call hb_paint_funcs_set_color_func	57719 917
-call hb_paint_funcs_set_image_func	58637 1173
-call hb_paint_funcs_set_linear_gradient_func	59811 1027
-call hb_paint_funcs_set_pop_clip_func	60839 857
-call hb_paint_funcs_set_pop_group_func	61697 875
-call hb_paint_funcs_set_pop_transform_func	62573 887
-call hb_paint_funcs_set_push_clip_glyph_func	63461 976
-call hb_paint_funcs_set_push_clip_path_end_func	64438 917
-call hb_paint_funcs_set_push_clip_rectangle_func	65356 971
-call hb_paint_funcs_set_push_group_func	66328 869
-call hb_paint_funcs_set_push_transform_func	67198 941
-call hb_paint_funcs_set_radial_gradient_func	68140 1027
-call hb_paint_funcs_set_sweep_gradient_func	69168 1037
-call hb_script_from_string	70206 525
-call hb_script_get_horizontal_direction	70732 4258
-call hb_set_create	74991 487
-call hb_set_destroy	75479 467
-call hb_set_get_empty	75947 428
-call hb_set_next_range	76376 799
-call hb_shape	77176 1183
-call hb_shape_plan_destroy	78360 537
-call hb_style_get_value	78898 687
-call hb_subset_input_create_or_fail	79586 493
-call hb_subset_input_destroy	80080 529
-call hb_subset_input_keep_everything	80610 413
-call hb_subset_input_pin_axis_location	81024 947
-call hb_subset_or_fail	81972 889
-call hb_unicode_combining_class	82862 553
-call hb_unicode_funcs_destroy	83416 539
-call hb_unicode_funcs_get_default	83956 511
-call hb_unicode_funcs_get_empty	84468 468
-call hb_version_string	84937 298
+call hb_buffer_add_utf8	3362 953
+call hb_buffer_allocation_successful	4316 497
+call hb_buffer_clear_contents	4814 406
+call hb_buffer_create	5221 502
+call hb_buffer_destroy	5724 497
+call hb_buffer_get_empty	6222 440
+call hb_buffer_get_glyph_infos	6663 659
+call hb_buffer_get_glyph_positions	7323 695
+call hb_buffer_guess_segment_properties	8019 436
+call hb_buffer_set_cluster_level	8456 633
+call hb_buffer_set_direction	9090 593
+call hb_buffer_set_language	9684 809
+call hb_buffer_set_script	10494 4316
+call hb_color_line_get_color_stops	14811 1454
+call hb_color_line_get_extend	16266 489
+call hb_direction_from_string	16756 551
+call hb_draw_funcs_create	17308 522
+call hb_draw_funcs_destroy	17831 521
+call hb_draw_funcs_get_empty	18353 456
+call hb_draw_funcs_make_immutable	18810 422
+call hb_draw_funcs_set_close_path_func	19233 949
+call hb_draw_funcs_set_cubic_to_func	20183 1057
+call hb_draw_funcs_set_line_to_func	21241 955
+call hb_draw_funcs_set_move_to_func	22197 955
+call hb_draw_funcs_set_quadratic_to_func	23153 1029
+call hb_face_builder_add_table	24183 902
+call hb_face_builder_create	25086 508
+call hb_face_collect_unicodes	25595 605
+call hb_face_count	26201 487
+call hb_face_create	26689 749
+call hb_face_destroy	27439 477
+call hb_face_get_empty	27917 432
+call hb_face_get_glyph_count	28350 517
+call hb_face_get_upem	28868 423
+call hb_face_reference_blob	29292 720
+call hb_face_reference_table	30013 798
+call hb_font_create	30812 676
+call hb_font_destroy	31489 477
+call hb_font_draw_glyph_or_fail	31967 806
+call hb_font_funcs_destroy	32774 521
+call hb_font_get_empty	33296 432
+call hb_font_get_extents_for_direction	33729 911
+call hb_font_get_glyph_extents	34641 826
+call hb_font_get_nominal_glyph	35468 715
+call hb_font_paint_glyph_or_fail	36184 1037
+call hb_font_set_scale	37222 559
+call hb_font_set_synthetic_bold	37782 701
+call hb_font_set_synthetic_slant	38484 479
+call hb_font_set_variations	38964 914
+call hb_glyph_info_get_glyph_flags	39879 548
+call hb_language_from_string	40428 669
+call hb_language_matches	41098 631
+call hb_language_to_string	41730 528
+call hb_map_destroy	42259 467
+call hb_ot_color_glyph_get_layers	42727 1508
+call hb_ot_color_glyph_has_paint	44236 557
+call hb_ot_color_glyph_reference_png	44794 835
+call hb_ot_color_has_layers	45630 456
+call hb_ot_color_has_paint	46087 453
+call hb_ot_color_has_png	46541 447
+call hb_ot_layout_get_horizontal_baseline_tag_for_script	46989 4323
+call hb_ot_layout_has_positioning	51313 474
+call hb_ot_meta_reference_entry	51788 915
+call hb_ot_name_get_utf8	52704 1530
+call hb_ot_name_list_names	54235 683
+call hb_ot_var_get_axis_infos	54919 1439
+call hb_paint_funcs_create	56359 527
+call hb_paint_funcs_destroy	56887 523
+call hb_paint_funcs_get_empty	57411 460
+call hb_paint_funcs_make_immutable	57872 420
+call hb_paint_funcs_set_color_func	58293 917
+call hb_paint_funcs_set_image_func	59211 1173
+call hb_paint_funcs_set_linear_gradient_func	60385 1027
+call hb_paint_funcs_set_pop_clip_func	61413 857
+call hb_paint_funcs_set_pop_group_func	62271 875
+call hb_paint_funcs_set_pop_transform_func	63147 887
+call hb_paint_funcs_set_push_clip_glyph_func	64035 976
+call hb_paint_funcs_set_push_clip_path_end_func	65012 917
+call hb_paint_funcs_set_push_clip_rectangle_func	65930 971
+call hb_paint_funcs_set_push_group_func	66902 869
+call hb_paint_funcs_set_push_transform_func	67772 941
+call hb_paint_funcs_set_radial_gradient_func	68714 1027
+call hb_paint_funcs_set_sweep_gradient_func	69742 1037
+call hb_script_from_string	70780 539
+call hb_script_get_horizontal_direction	71320 4272
+call hb_set_create	75593 487
+call hb_set_destroy	76081 467
+call hb_set_get_empty	76549 428
+call hb_set_next_range	76978 813
+call hb_shape	77792 1197
+call hb_shape_plan_destroy	78990 537
+call hb_style_get_value	79528 701
+call hb_subset_input_create_or_fail	80230 493
+call hb_subset_input_destroy	80724 529
+call hb_subset_input_keep_everything	81254 427
+call hb_subset_input_pin_axis_location	81682 961
+call hb_subset_or_fail	82644 889
+call hb_unicode_combining_class	83534 567
+call hb_unicode_funcs_destroy	84102 539
+call hb_unicode_funcs_get_default	84642 511
+call hb_unicode_funcs_get_empty	85154 468
+call hb_version_string	85623 312
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -476,17 +476,17 @@ kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_subset_input_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	85236 746
-layout hb_draw_state_t	85983 6393
-layout hb_feature_t	92377 1195
-layout hb_font_extents_t	93573 1542
-layout hb_glyph_extents_t	95116 642
-layout hb_glyph_info_t	95759 3484
-layout hb_glyph_position_t	99244 1272
-layout hb_ot_color_layer_t	100517 436
-layout hb_ot_name_entry_t	100954 1169
-layout hb_ot_var_axis_info_t	102124 1100
-layout hb_variation_t	103225 920
+layout hb_color_stop_t	85936 746
+layout hb_draw_state_t	86683 6393
+layout hb_feature_t	93077 1195
+layout hb_font_extents_t	94273 1542
+layout hb_glyph_extents_t	95816 642
+layout hb_glyph_info_t	96459 3484
+layout hb_glyph_position_t	99944 1272
+layout hb_ot_color_layer_t	101217 436
+layout hb_ot_name_entry_t	101654 1169
+layout hb_ot_var_axis_info_t	102824 1100
+layout hb_variation_t	103925 920
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -496,7 +496,7 @@ release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
 release hb_subset_input_destroy	release_hb_subset_input_destroy
 release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
-values 104146
+values 104846
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -598,6 +598,7 @@ local core, library = ...
 local C = library.find("hb_buffer_add_utf8")
 
 return function(buffer, text, item_offset, item_length)
+	core.sweep()
 	core.handle("hb_buffer_add_utf8, buffer", library.kinds.hb_buffer_t, buffer)
 	core.memory("hb_buffer_add_utf8, text", library.layouts.Bytes, text, 0)
 	core.whole("hb_buffer_add_utf8, item_offset", item_offset, 0, 4294967295)
@@ -616,6 +617,7 @@ local core, library = ...
 local C = library.find("hb_buffer_allocation_successful")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_allocation_successful, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
 	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
@@ -630,6 +632,7 @@ local core, library = ...
 local C = library.find("hb_buffer_clear_contents")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_clear_contents, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
 	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
@@ -692,6 +695,7 @@ local C = library.find("hb_buffer_get_glyph_infos")
 local new_length = library.type("uint32_t[1]")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_get_glyph_infos, buffer", library.kinds.hb_buffer_t, buffer)
 	local length_place = new_length()
 	local call = C
@@ -709,6 +713,7 @@ local C = library.find("hb_buffer_get_glyph_positions")
 local new_length = library.type("uint32_t[1]")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_get_glyph_positions, buffer", library.kinds.hb_buffer_t, buffer)
 	local length_place = new_length()
 	local call = C
@@ -728,6 +733,7 @@ local core, library = ...
 local C = library.find("hb_buffer_guess_segment_properties")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_guess_segment_properties, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
 	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
@@ -741,6 +747,7 @@ local C = library.find("hb_buffer_set_cluster_level")
 local cluster_level_values = { [0] = true, [1] = true, [2] = true, [3] = true, [0] = true }
 
 return function(buffer, cluster_level)
+	core.sweep()
 	core.handle("hb_buffer_set_cluster_level, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_cluster_level, cluster_level", cluster_level, cluster_level_values)
 	local call = C
@@ -755,6 +762,7 @@ local C = library.find("hb_buffer_set_direction")
 local direction_values = { [0] = true, [4] = true, [5] = true, [6] = true, [7] = true }
 
 return function(buffer, direction)
+	core.sweep()
 	core.handle("hb_buffer_set_direction, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_direction, direction", direction, direction_values)
 	local call = C
@@ -768,6 +776,7 @@ local core, library = ...
 local C = library.find("hb_buffer_set_language")
 
 return function(buffer, language)
+	core.sweep()
 	core.handle("hb_buffer_set_language, buffer", library.kinds.hb_buffer_t, buffer)
 	core.handle("hb_buffer_set_language, language", library.kinds.hb_language_t, language)
 	core.keepable("hb_buffer_set_language, language", language.cell, false)
@@ -785,6 +794,7 @@ local C = library.find("hb_buffer_set_script")
 local script_values = { [1517910393] = true, [1516858984] = true, [1517976186] = true, [1098015074] = true, [1098018158] = true, [1113943655] = true, [1132032620] = true, [1147500129] = true, [1197830002] = true, [1198679403] = true, [1198877298] = true, [1198879349] = true, [1214344807] = true, [1214344809] = true, [1214603890] = true, [1214870113] = true, [1265525857] = true, [1264676449] = true, [1281453935] = true, [1281455214] = true, [1298954605] = true, [1332902241] = true, [1415671148] = true, [1415933045] = true, [1416126825] = true, [1416192628] = true, [1114599535] = true, [1114792297] = true, [1130458739] = true, [1130915186] = true, [1165256809] = true, [1265134962] = true, [1299148391] = true, [1299803506] = true, [1332175213] = true, [1383427698] = true, [1399418472] = true, [1400468067] = true, [1416126817] = true, [1500080489] = true, [1148416628] = true, [1198486632] = true, [1232363884] = true, [1114990692] = true, [1214344815] = true, [1416064103] = true, [1415669602] = true, [1131442804] = true, [1281977698] = true, [1281977954] = true, [1332964705] = true, [1399349623] = true, [1415670885] = true, [1432838514] = true, [1114990441] = true, [1131376756] = true, [1198285159] = true, [1265131890] = true, [1415670901] = true, [1483761007] = true, [1400466543] = true, [1415999079] = true, [1113681001] = true, [1483961720] = true, [1315663727] = true, [1349017959] = true, [1349021304] = true, [1130459753] = true, [1130914157] = true, [1264675945] = true, [1281716323] = true, [1283023721] = true, [1283023977] = true, [1332503403] = true, [1382706791] = true, [1398895986] = true, [1400204900] = true, [1449224553] = true, [1098281844] = true, [1113681269] = true, [1164409200] = true, [1098018153] = true, [1349020777] = true, [1349678185] = true, [1247901281] = true, [1265920105] = true, [1281979253] = true, [1299473769] = true, [1398895202] = true, [1332898664] = true, [1398893938] = true, [1281453665] = true, [1415673460] = true, [1113683051] = true, [1114792296] = true, [1298230884] = true, [1130457965] = true, [1298494051] = true, [1298494063] = true, [1349284452] = true, [1399353956] = true, [1399812705] = true, [1415670642] = true, [1113682803] = true, [1097295970] = true, [1148547180] = true, [1164730977] = true, [1198678382] = true, [1265135466] = true, [1399418468] = true, [1281977953] = true, [1298229354] = true, [1298230889] = true, [1298493028] = true, [1299145833] = true, [1299345263] = true, [1315070324] = true, [1315009122] = true, [1348825709] = true, [1215131239] = true, [1348562029] = true, [1348564323] = true, [1349020784] = true, [1399415908] = true, [1416196712] = true, [1466004065] = true, [1097363309] = true, [1215067511] = true, [1214346354] = true, [1299541108] = true, [1215655527] = true, [1399287415] = true, [1097100397] = true, [1114139507] = true, [1298231907] = true, [1332963173] = true, [1415671399] = true, [1315272545] = true, [1198485101] = true, [1316186229] = true, [1399814511] = true, [1516334690] = true, [1148151666] = true, [1198485095] = true, [1383032935] = true, [1298230113] = true, [1298490470] = true, [1399809903] = true, [1399809892] = true, [1164736877] = true, [1315008100] = true, [1215131248] = true, [1466132591] = true, [1130918515] = true, [1147756907] = true, [1265202291] = true, [1499822697] = true, [1131441518] = true, [1333094258] = true, [1416524641] = true, [1416590447] = true, [1449751656] = true, [1517122664] = true, [1264678761] = true, [1315006317] = true, [1197568609] = true, [1198877544] = true, [1265787241] = true, [1332633967] = true, [1400204917] = true, [1416586354] = true, [1416983655] = true, [1113944678] = true, [1399415924] = true, [1415674223] = true, [1416588403] = true, [1249210979] = true, [1348695406] = true, [1399153004] = true, [0] = true, [2147483647] = true, [2147483647] = true }
 
 return function(buffer, script)
+	core.sweep()
 	core.handle("hb_buffer_set_script, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_script, script", script, script_values)
 	local call = C
@@ -799,6 +809,7 @@ local C = library.find("hb_color_line_get_color_stops")
 local new_count = library.type("uint32_t[1]")
 
 return function(color_line, start, color_stops)
+	core.sweep()
 	core.handle("hb_color_line_get_color_stops, color_line", library.kinds.hb_color_line_t, color_line)
 	core.whole("hb_color_line_get_color_stops, start", start, 0, 4294967295)
 	if color_stops ~= nil then
@@ -827,6 +838,7 @@ local core, library = ...
 local C = library.find("hb_color_line_get_extend")
 
 return function(color_line)
+	core.sweep()
 	core.handle("hb_color_line_get_extend, color_line", library.kinds.hb_color_line_t, color_line)
 	local call = C
 	if library.callback_count > 0 or color_line.cell.leads_back then call = core.calling(library, C, core.list(color_line)) end
@@ -841,6 +853,7 @@ local core, library = ...
 local C = library.find("hb_direction_from_string")
 
 return function(str)
+	core.sweep()
 	core.memory("hb_direction_from_string, str", library.layouts.Bytes, str, 0)
 	local len_size = str.length
 	core.whole("hb_direction_from_string, len", len_size, -2147483648, 2147483647)
@@ -906,6 +919,7 @@ local core, library = ...
 local C = library.find("hb_draw_funcs_make_immutable")
 
 return function(dfuncs)
+	core.sweep()
 	core.handle("hb_draw_funcs_make_immutable, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -1008,6 +1022,7 @@ local core, library = ...
 local C = library.find("hb_face_builder_add_table")
 
 return function(face, tag, blob)
+	core.sweep()
 	core.handle("hb_face_builder_add_table, face", library.kinds.hb_face_t, face)
 	core.whole("hb_face_builder_add_table, tag", tag, 0, 4294967295)
 	core.handle("hb_face_builder_add_table, blob", library.kinds.hb_blob_t, blob)
@@ -1045,6 +1060,7 @@ local core, library = ...
 local C = library.find("hb_face_collect_unicodes")
 
 return function(face, out)
+	core.sweep()
 	core.handle("hb_face_collect_unicodes, face", library.kinds.hb_face_t, face)
 	core.handle("hb_face_collect_unicodes, out", library.kinds.hb_set_t, out)
 	core.apart("hb_face_collect_unicodes, face and out", face.cell, out.cell, true, true)
@@ -1059,6 +1075,7 @@ local core, library = ...
 local C = library.find("hb_face_count")
 
 return function(blob)
+	core.sweep()
 	core.handle("hb_face_count, blob", library.kinds.hb_blob_t, blob)
 	local call = C
 	if library.callback_count > 0 or blob.cell.leads_back then call = core.calling(library, C, core.list(blob)) end
@@ -1129,6 +1146,7 @@ local core, library = ...
 local C = library.find("hb_face_get_glyph_count")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_face_get_glyph_count, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1147,6 +1165,7 @@ local core, library = ...
 local C = library.find("hb_face_get_upem")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_face_get_upem, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1238,6 +1257,7 @@ local core, library = ...
 local C = library.find("hb_font_draw_glyph_or_fail")
 
 return function(font, glyph, dfuncs)
+	core.sweep()
 	core.handle("hb_font_draw_glyph_or_fail, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_draw_glyph_or_fail, glyph", glyph, 0, 4294967295)
 	core.handle("hb_font_draw_glyph_or_fail, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
@@ -1287,6 +1307,7 @@ local C = library.find("hb_font_get_extents_for_direction")
 local direction_values = { [0] = true, [4] = true, [5] = true, [6] = true, [7] = true }
 
 return function(font, direction, extents)
+	core.sweep()
 	core.handle("hb_font_get_extents_for_direction, font", library.kinds.hb_font_t, font)
 	core.choice("hb_font_get_extents_for_direction, direction", direction, direction_values)
 	core.memory("hb_font_get_extents_for_direction, extents", library.layouts.hb_font_extents_t, extents, 1)
@@ -1303,6 +1324,7 @@ local core, library = ...
 local C = library.find("hb_font_get_glyph_extents")
 
 return function(font, glyph, extents)
+	core.sweep()
 	core.handle("hb_font_get_glyph_extents, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_get_glyph_extents, glyph", glyph, 0, 4294967295)
 	core.memory("hb_font_get_glyph_extents, extents", library.layouts.hb_glyph_extents_t, extents, 1)
@@ -1322,6 +1344,7 @@ local C = library.find("hb_font_get_nominal_glyph")
 local new_glyph = library.type("uint32_t[1]")
 
 return function(font, unicode)
+	core.sweep()
 	core.handle("hb_font_get_nominal_glyph, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_get_nominal_glyph, unicode", unicode, 0, 4294967295)
 	local glyph_place = new_glyph()
@@ -1342,6 +1365,7 @@ local core, library = ...
 local C = library.find("hb_font_paint_glyph_or_fail")
 
 return function(font, glyph, pfuncs, palette_index, foreground)
+	core.sweep()
 	core.handle("hb_font_paint_glyph_or_fail, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_paint_glyph_or_fail, glyph", glyph, 0, 4294967295)
 	core.handle("hb_font_paint_glyph_or_fail, pfuncs", library.kinds.hb_paint_funcs_t, pfuncs)
@@ -1361,6 +1385,7 @@ local core, library = ...
 local C = library.find("hb_font_set_scale")
 
 return function(font, x_scale, y_scale)
+	core.sweep()
 	core.handle("hb_font_set_scale, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_set_scale, x_scale", x_scale, -1073741824, 1073741824)
 	core.whole("hb_font_set_scale, y_scale", y_scale, -1073741824, 1073741824)
@@ -1375,6 +1400,7 @@ local core, library = ...
 local C = library.find("hb_font_set_synthetic_bold")
 
 return function(font, x_embolden, y_embolden, p4)
+	core.sweep()
 	core.handle("hb_font_set_synthetic_bold, font", library.kinds.hb_font_t, font)
 	core.float("hb_font_set_synthetic_bold, x_embolden", x_embolden, -math.huge, math.huge)
 	core.float("hb_font_set_synthetic_bold, y_embolden", y_embolden, -math.huge, math.huge)
@@ -1390,6 +1416,7 @@ local core, library = ...
 local C = library.find("hb_font_set_synthetic_slant")
 
 return function(font, slant)
+	core.sweep()
 	core.handle("hb_font_set_synthetic_slant, font", library.kinds.hb_font_t, font)
 	core.float("hb_font_set_synthetic_slant, slant", slant, -1, 1)
 	local call = C
@@ -1403,6 +1430,7 @@ local core, library = ...
 local C = library.find("hb_font_set_variations")
 
 return function(font, variations)
+	core.sweep()
 	core.handle("hb_font_set_variations, font", library.kinds.hb_font_t, font)
 	core.memory("hb_font_set_variations, variations", library.layouts.hb_variation_t, variations, 0)
 	core.apart("hb_font_set_variations, font and variations", font.cell, variations.store, true, false)
@@ -1420,6 +1448,7 @@ local core, library = ...
 local C = library.find("hb_glyph_info_get_glyph_flags")
 
 return function(info)
+	core.sweep()
 	core.memory("hb_glyph_info_get_glyph_flags, info", library.layouts.hb_glyph_info_t, info, 1)
 	core.connect("hb_glyph_info_get_glyph_flags, info", info, true, core.none, library)
 	local call = C
@@ -1456,6 +1485,7 @@ local core, library = ...
 local C = library.find("hb_language_matches")
 
 return function(language, specific)
+	core.sweep()
 	core.handle("hb_language_matches, language", library.kinds.hb_language_t, language)
 	core.handle("hb_language_matches, specific", library.kinds.hb_language_t, specific)
 	local call = C
@@ -1471,6 +1501,7 @@ local core, library = ...
 local C = library.find("hb_language_to_string")
 
 return function(language)
+	core.sweep()
 	core.handle("hb_language_to_string, language", library.kinds.hb_language_t, language)
 	local call = C
 	if library.callback_count > 0 or language.cell.leads_back then call = core.calling(library, C, core.list(language)) end
@@ -1506,6 +1537,7 @@ local C = library.find("hb_ot_color_glyph_get_layers")
 local new_layer_count = library.type("uint32_t[1]")
 
 return function(face, glyph, start_offset, layers)
+	core.sweep()
 	core.handle("hb_ot_color_glyph_get_layers, face", library.kinds.hb_face_t, face)
 	core.whole("hb_ot_color_glyph_get_layers, glyph", glyph, 0, 4294967295)
 	core.whole("hb_ot_color_glyph_get_layers, start_offset", start_offset, 0, 4294967295)
@@ -1535,6 +1567,7 @@ local core, library = ...
 local C = library.find("hb_ot_color_glyph_has_paint")
 
 return function(face, glyph)
+	core.sweep()
 	core.handle("hb_ot_color_glyph_has_paint, face", library.kinds.hb_face_t, face)
 	core.whole("hb_ot_color_glyph_has_paint, glyph", glyph, 0, 4294967295)
 	local call = C
@@ -1571,6 +1604,7 @@ local core, library = ...
 local C = library.find("hb_ot_color_has_layers")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_ot_color_has_layers, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1585,6 +1619,7 @@ local core, library = ...
 local C = library.find("hb_ot_color_has_paint")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_ot_color_has_paint, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1599,6 +1634,7 @@ local core, library = ...
 local C = library.find("hb_ot_color_has_png")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_ot_color_has_png, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1614,6 +1650,7 @@ local C = library.find("hb_ot_layout_get_horizontal_baseline_tag_for_script")
 local script_values = { [1517910393] = true, [1516858984] = true, [1517976186] = true, [1098015074] = true, [1098018158] = true, [1113943655] = true, [1132032620] = true, [1147500129] = true, [1197830002] = true, [1198679403] = true, [1198877298] = true, [1198879349] = true, [1214344807] = true, [1214344809] = true, [1214603890] = true, [1214870113] = true, [1265525857] = true, [1264676449] = true, [1281453935] = true, [1281455214] = true, [1298954605] = true, [1332902241] = true, [1415671148] = true, [1415933045] = true, [1416126825] = true, [1416192628] = true, [1114599535] = true, [1114792297] = true, [1130458739] = true, [1130915186] = true, [1165256809] = true, [1265134962] = true, [1299148391] = true, [1299803506] = true, [1332175213] = true, [1383427698] = true, [1399418472] = true, [1400468067] = true, [1416126817] = true, [1500080489] = true, [1148416628] = true, [1198486632] = true, [1232363884] = true, [1114990692] = true, [1214344815] = true, [1416064103] = true, [1415669602] = true, [1131442804] = true, [1281977698] = true, [1281977954] = true, [1332964705] = true, [1399349623] = true, [1415670885] = true, [1432838514] = true, [1114990441] = true, [1131376756] = true, [1198285159] = true, [1265131890] = true, [1415670901] = true, [1483761007] = true, [1400466543] = true, [1415999079] = true, [1113681001] = true, [1483961720] = true, [1315663727] = true, [1349017959] = true, [1349021304] = true, [1130459753] = true, [1130914157] = true, [1264675945] = true, [1281716323] = true, [1283023721] = true, [1283023977] = true, [1332503403] = true, [1382706791] = true, [1398895986] = true, [1400204900] = true, [1449224553] = true, [1098281844] = true, [1113681269] = true, [1164409200] = true, [1098018153] = true, [1349020777] = true, [1349678185] = true, [1247901281] = true, [1265920105] = true, [1281979253] = true, [1299473769] = true, [1398895202] = true, [1332898664] = true, [1398893938] = true, [1281453665] = true, [1415673460] = true, [1113683051] = true, [1114792296] = true, [1298230884] = true, [1130457965] = true, [1298494051] = true, [1298494063] = true, [1349284452] = true, [1399353956] = true, [1399812705] = true, [1415670642] = true, [1113682803] = true, [1097295970] = true, [1148547180] = true, [1164730977] = true, [1198678382] = true, [1265135466] = true, [1399418468] = true, [1281977953] = true, [1298229354] = true, [1298230889] = true, [1298493028] = true, [1299145833] = true, [1299345263] = true, [1315070324] = true, [1315009122] = true, [1348825709] = true, [1215131239] = true, [1348562029] = true, [1348564323] = true, [1349020784] = true, [1399415908] = true, [1416196712] = true, [1466004065] = true, [1097363309] = true, [1215067511] = true, [1214346354] = true, [1299541108] = true, [1215655527] = true, [1399287415] = true, [1097100397] = true, [1114139507] = true, [1298231907] = true, [1332963173] = true, [1415671399] = true, [1315272545] = true, [1198485101] = true, [1316186229] = true, [1399814511] = true, [1516334690] = true, [1148151666] = true, [1198485095] = true, [1383032935] = true, [1298230113] = true, [1298490470] = true, [1399809903] = true, [1399809892] = true, [1164736877] = true, [1315008100] = true, [1215131248] = true, [1466132591] = true, [1130918515] = true, [1147756907] = true, [1265202291] = true, [1499822697] = true, [1131441518] = true, [1333094258] = true, [1416524641] = true, [1416590447] = true, [1449751656] = true, [1517122664] = true, [1264678761] = true, [1315006317] = true, [1197568609] = true, [1198877544] = true, [1265787241] = true, [1332633967] = true, [1400204917] = true, [1416586354] = true, [1416983655] = true, [1113944678] = true, [1399415924] = true, [1415674223] = true, [1416588403] = true, [1249210979] = true, [1348695406] = true, [1399153004] = true, [0] = true, [2147483647] = true, [2147483647] = true }
 
 return function(script)
+	core.sweep()
 	core.choice("hb_ot_layout_get_horizontal_baseline_tag_for_script, script", script, script_values)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -1628,6 +1665,7 @@ local core, library = ...
 local C = library.find("hb_ot_layout_has_positioning")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_ot_layout_has_positioning, face", library.kinds.hb_face_t, face)
 	local call = C
 	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
@@ -1665,6 +1703,7 @@ local C = library.find("hb_ot_name_get_utf8")
 local new_p4 = library.type("uint32_t[1]")
 
 return function(face, name_id, language, text)
+	core.sweep()
 	core.handle("hb_ot_name_get_utf8, face", library.kinds.hb_face_t, face)
 	core.whole("hb_ot_name_get_utf8, name_id", name_id, 0, 4294967295)
 	core.handle("hb_ot_name_get_utf8, language", library.kinds.hb_language_t, language)
@@ -1717,6 +1756,7 @@ local C = library.find("hb_ot_var_get_axis_infos")
 local new_axes_count = library.type("uint32_t[1]")
 
 return function(face, start_offset, axes_array)
+	core.sweep()
 	core.handle("hb_ot_var_get_axis_infos, face", library.kinds.hb_face_t, face)
 	core.whole("hb_ot_var_get_axis_infos, start_offset", start_offset, 0, 4294967295)
 	if axes_array ~= nil then
@@ -1794,6 +1834,7 @@ local core, library = ...
 local C = library.find("hb_paint_funcs_make_immutable")
 
 return function(funcs)
+	core.sweep()
 	core.handle("hb_paint_funcs_make_immutable, funcs", library.kinds.hb_paint_funcs_t, funcs)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -2042,6 +2083,7 @@ local core, library = ...
 local C = library.find("hb_script_from_string")
 
 return function(str)
+	core.sweep()
 	core.memory("hb_script_from_string, str", library.layouts.Bytes, str, 0)
 	local len_size = str.length
 	core.whole("hb_script_from_string, len", len_size, -2147483648, 2147483647)
@@ -2059,6 +2101,7 @@ local C = library.find("hb_script_get_horizontal_direction")
 local script_values = { [1517910393] = true, [1516858984] = true, [1517976186] = true, [1098015074] = true, [1098018158] = true, [1113943655] = true, [1132032620] = true, [1147500129] = true, [1197830002] = true, [1198679403] = true, [1198877298] = true, [1198879349] = true, [1214344807] = true, [1214344809] = true, [1214603890] = true, [1214870113] = true, [1265525857] = true, [1264676449] = true, [1281453935] = true, [1281455214] = true, [1298954605] = true, [1332902241] = true, [1415671148] = true, [1415933045] = true, [1416126825] = true, [1416192628] = true, [1114599535] = true, [1114792297] = true, [1130458739] = true, [1130915186] = true, [1165256809] = true, [1265134962] = true, [1299148391] = true, [1299803506] = true, [1332175213] = true, [1383427698] = true, [1399418472] = true, [1400468067] = true, [1416126817] = true, [1500080489] = true, [1148416628] = true, [1198486632] = true, [1232363884] = true, [1114990692] = true, [1214344815] = true, [1416064103] = true, [1415669602] = true, [1131442804] = true, [1281977698] = true, [1281977954] = true, [1332964705] = true, [1399349623] = true, [1415670885] = true, [1432838514] = true, [1114990441] = true, [1131376756] = true, [1198285159] = true, [1265131890] = true, [1415670901] = true, [1483761007] = true, [1400466543] = true, [1415999079] = true, [1113681001] = true, [1483961720] = true, [1315663727] = true, [1349017959] = true, [1349021304] = true, [1130459753] = true, [1130914157] = true, [1264675945] = true, [1281716323] = true, [1283023721] = true, [1283023977] = true, [1332503403] = true, [1382706791] = true, [1398895986] = true, [1400204900] = true, [1449224553] = true, [1098281844] = true, [1113681269] = true, [1164409200] = true, [1098018153] = true, [1349020777] = true, [1349678185] = true, [1247901281] = true, [1265920105] = true, [1281979253] = true, [1299473769] = true, [1398895202] = true, [1332898664] = true, [1398893938] = true, [1281453665] = true, [1415673460] = true, [1113683051] = true, [1114792296] = true, [1298230884] = true, [1130457965] = true, [1298494051] = true, [1298494063] = true, [1349284452] = true, [1399353956] = true, [1399812705] = true, [1415670642] = true, [1113682803] = true, [1097295970] = true, [1148547180] = true, [1164730977] = true, [1198678382] = true, [1265135466] = true, [1399418468] = true, [1281977953] = true, [1298229354] = true, [1298230889] = true, [1298493028] = true, [1299145833] = true, [1299345263] = true, [1315070324] = true, [1315009122] = true, [1348825709] = true, [1215131239] = true, [1348562029] = true, [1348564323] = true, [1349020784] = true, [1399415908] = true, [1416196712] = true, [1466004065] = true, [1097363309] = true, [1215067511] = true, [1214346354] = true, [1299541108] = true, [1215655527] = true, [1399287415] = true, [1097100397] = true, [1114139507] = true, [1298231907] = true, [1332963173] = true, [1415671399] = true, [1315272545] = true, [1198485101] = true, [1316186229] = true, [1399814511] = true, [1516334690] = true, [1148151666] = true, [1198485095] = true, [1383032935] = true, [1298230113] = true, [1298490470] = true, [1399809903] = true, [1399809892] = true, [1164736877] = true, [1315008100] = true, [1215131248] = true, [1466132591] = true, [1130918515] = true, [1147756907] = true, [1265202291] = true, [1499822697] = true, [1131441518] = true, [1333094258] = true, [1416524641] = true, [1416590447] = true, [1449751656] = true, [1517122664] = true, [1264678761] = true, [1315006317] = true, [1197568609] = true, [1198877544] = true, [1265787241] = true, [1332633967] = true, [1400204917] = true, [1416586354] = true, [1416983655] = true, [1113944678] = true, [1399415924] = true, [1415674223] = true, [1416588403] = true, [1249210979] = true, [1348695406] = true, [1399153004] = true, [0] = true, [2147483647] = true, [2147483647] = true }
 
 return function(script)
+	core.sweep()
 	core.choice("hb_script_get_horizontal_direction, script", script, script_values)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -2124,6 +2167,7 @@ local new_first = library.type("uint32_t[1]")
 local new_last = library.type("uint32_t[1]")
 
 return function(set, last)
+	core.sweep()
 	core.handle("hb_set_next_range, set", library.kinds.hb_set_t, set)
 	core.whole("hb_set_next_range, last", last, 0, 4294967295)
 	local first_place = new_first()
@@ -2147,6 +2191,7 @@ local core, library = ...
 local C = library.find("hb_shape")
 
 return function(font, buffer, features)
+	core.sweep()
 	core.handle("hb_shape, font", library.kinds.hb_font_t, font)
 	core.handle("hb_shape, buffer", library.kinds.hb_buffer_t, buffer)
 	if features ~= nil then
@@ -2186,6 +2231,7 @@ local C = library.find("hb_style_get_value")
 local style_tag_values = { [1769234796] = true, [1869640570] = true, [1936486004] = true, [1399615092] = true, [2003072104] = true, [2003265652] = true, [2147483647] = true }
 
 return function(font, style_tag)
+	core.sweep()
 	core.handle("hb_style_get_value, font", library.kinds.hb_font_t, font)
 	core.choice("hb_style_get_value, style_tag", style_tag, style_tag_values)
 	local call = C
@@ -2235,6 +2281,7 @@ local core, library = ...
 local C = library.find("hb_subset_input_keep_everything")
 
 return function(input)
+	core.sweep()
 	core.handle("hb_subset_input_keep_everything, input", library.kinds.hb_subset_input_t, input)
 	local call = C
 	if library.callback_count > 0 or input.cell.leads_back then call = core.calling(library, C, core.list(input)) end
@@ -2247,6 +2294,7 @@ local core, library = ...
 local C = library.find("hb_subset_input_pin_axis_location")
 
 return function(input, face, axis_tag, axis_value)
+	core.sweep()
 	core.handle("hb_subset_input_pin_axis_location, input", library.kinds.hb_subset_input_t, input)
 	core.handle("hb_subset_input_pin_axis_location, face", library.kinds.hb_face_t, face)
 	core.whole("hb_subset_input_pin_axis_location, axis_tag", axis_tag, 0, 4294967295)
@@ -2287,6 +2335,7 @@ local core, library = ...
 local C = library.find("hb_unicode_combining_class")
 
 return function(ufuncs, unicode)
+	core.sweep()
 	core.handle("hb_unicode_combining_class, ufuncs", library.kinds.hb_unicode_funcs_t, ufuncs)
 	core.whole("hb_unicode_combining_class, unicode", unicode, 0, 4294967295)
 	local call = C
@@ -2351,6 +2400,7 @@ local core, library = ...
 local C = library.find("hb_version_string")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()

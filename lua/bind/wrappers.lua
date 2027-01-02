@@ -817,15 +817,14 @@ local function write_call(call, library)
 		return #texts > 0 and "core.list(" .. table.concat(texts, ", ") .. ")" or "core.none"
 	end
 
-	local makes = false
-	for _, result in ipairs(call.results) do
-		makes = makes or result.how == "handle" or result.how == "window"
-	end
-	for _, param in ipairs(call.params) do
-		makes = makes or param.how == "callback" or has_links(param) or param.keep == "release"
-	end
-	if makes then
-		body:add("core.sweep()")
+	-- Before all checks, because it can run callbacks, which can change what was checked. See `begin` in core.lua.
+	body:add("core.sweep()")
+
+	-- Structs that the wrapper writes to even if C only reads them. Of others, `connect` only writes the addresses.
+	local is_changed_by_wrapper = {} --: is(is_changed_by_wrapper, Map(Number, Boolean))
+	for index, param in ipairs(call.params) do
+		if lends(param) or #param.addresses_written_by_c > 0 then is_changed_by_wrapper[index] = true end
+		for _, target in ipairs(param.output_writer_targets) do is_changed_by_wrapper[target.filled_param_index] = true end
 	end
 
 	local asked = {}
@@ -885,7 +884,7 @@ local function write_call(call, library)
 			values[index] = param.nullable and "(" .. own .. " and core.text_list(" .. own .. "))" or "core.text_list(" .. own .. ")"
 		elseif how == "memory" then
 			body:add("core.memory(" .. quoted(label) .. ", " .. layout_of(param.memory) .. ", " .. own .. ", " .. param.least .. ")")
-			if param.writes or has_links(param) then
+			if param.writes or is_changed_by_wrapper[index] then
 				body:add("core.writable(" .. own .. ")")
 			end
 			if param.origin ~= "" then

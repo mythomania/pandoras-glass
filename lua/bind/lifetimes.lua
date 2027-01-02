@@ -318,15 +318,16 @@ return function(outside)
 		end
 	end
 
-	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, nothing that a running call uses,
+	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, nothing that a running call may write to,
 	-- and not C's own memory.
 	function cells.keepable(label, cell, refers)
 		--: is(label, String); is(cell, Cell); is(refers, Boolean)
 		--: returns()
 		if cell.is_shown and not refers then
 			error(label .. ": it's only valid during the callback, and no claim says that C takes a reference: takes_reference(it)", 3)
-		elseif cell.blocked ~= 0 then
-			-- The running call may still write to it, and what C keeps mustn't change.
+		elseif cell.blocked ~= 0 and cell.blocked == cell.count then
+			-- Only running calls have it, which may still write to it, and what C keeps mustn't change. If anything else has it, they don't,
+			-- because Lua couldn't have passed it to be written.
 			error(label .. ": this is in use by a call that is still running, so C can't keep it", 3)
 		elseif cell.pointer and not cell.kind then
 			error(label .. ": this memory belongs to C, which may change it. Keep a copy", 3)

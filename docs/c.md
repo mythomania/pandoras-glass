@@ -186,7 +186,7 @@ Every object and piece of memory that C may use is a *cell* (`lua/bind/lifetimes
 Seven conditions hold before each call. Every rule in `call_plan_builder.lua` and every check in a wrapper exists for one of them:
 
 1. **Alive:** the arguments, and everything they need, are open.
-2. **Idle:** no running call uses them. During a callback, everything connected to the call or to any callback of the library is blocked. Lua can't write to memory that the call uses, even if C only reads it, and can't give it to C to keep.
+2. **Idle:** no running call uses them. During a callback, everything connected to the call or to any callback of the library is blocked. Lua can't write to memory that the call uses, even if C only reads it. Another call can read it, and C can keep it if something else already has it, because then the running call can't be writing to it.
 3. **Apart:** no two arguments are the same object, overlap, or need each other, unless C only reads them.
 4. **Known:** claims allow every value that C reads, including what C itself wrote into a struct.
 5. **Room:** each length is correct for each memory it describes.

@@ -799,6 +799,77 @@ local CASES = {
 		values:set(0, 8)
 		eq(values:get(0), 8)
 	end },
+	{ "a struct that a running call only reads can be read by another call", function()
+		local rows, values, nested_sum = new.v_row_buffer_t(1), bind.memory.Bytes(4096), nil
+		values:set(0, 7)
+		rows:set_row_bytes(0, values)
+		rows:set_row_count(0, 1)
+		eq(v.v_sum_first_bytes_of_rows(rows, function()
+			nested_sum = v.v_sum_first_bytes_of_rows(rows, function() return 0 end)
+			return 0
+		end), 7)
+		eq(nested_sum, 7)
+	end },
+	{ "C can keep memory that something else has while a running call reads it", function()
+		local rows, values, created_box = new.v_row_buffer_t(1), bind.memory.Bytes(4096), nil
+		rows:set_row_bytes(0, values)
+		rows:set_row_count(0, 1)
+		local first_box = v.v_box_create(values)
+		v.v_sum_first_bytes_of_rows(rows, function()
+			created_box = v.v_box_create(values)
+			return 0
+		end)
+		eq(v.v_box_sum(created_box), v.v_box_sum(first_box))
+	end },
+	{ "an error in a callback outside of a call is raised by the next call, and nothing if there is none", function()
+		local rows = new.v_row_buffer_t(1)
+		rows:set_row_bytes(0, bind.memory.Bytes(1))
+		local function destroy_locker(destruction_callback)
+			local locker = v.v_locker_create()
+			v.v_locker_set_destruction_callback(locker, destruction_callback)
+			locker = nil
+			outside.forget_compiled()
+			clean()
+		end
+		local function call_with_callback() return v.v_sum_first_bytes_of_rows(rows, function() return 0 end) end
+		destroy_locker(function() end)
+		eq(call_with_callback(), 0)
+		destroy_locker(function() end)
+		destroy_locker(function() error("the destruction failed", 0) end)
+		refused("the destruction failed", call_with_callback)
+		eq(call_with_callback(), 0)
+	end },
+	{ "what an object's destruction changes is changed before a call checks it", function()
+		local rows = new.v_row_buffer_t(1)
+		rows:set_row_bytes(0, bind.memory.Bytes(4096))
+		rows:set_row_count(0, 1)
+		local was_destroyed = false
+		-- Collected without a handle left, so that it's destroyed at the start of a later call.
+		local function leave_locker()
+			v.v_locker_set_destruction_callback(v.v_locker_create(), function()
+				was_destroyed = true
+				rows:set_row_count(0, 1000)
+			end)
+		end
+		leave_locker()
+		outside.forget_compiled()
+		for _ = 1, 4 do collectgarbage() end
+		eq(was_destroyed, false)
+		refused("it can't be larger than", v.v_sum_first_bytes_of_rows, rows, function() return 0 end)
+		eq(was_destroyed, true)
+	end },
+	{ "what C writes its output with can't be replaced while it does", function()
+		local report, output, other_output = new.v_report_t(1), new.v_report_output_t(1), new.v_report_output_t(1)
+		report:set_report_number(0, 3)
+		eq(v.v_report_write(report, function()
+			refused("can only be read", v.v_report_write, report, function() return 0 end, other_output)
+			-- This would set the writer to NULL, as it isn't Lua's.
+			refused("can only be read", v.v_report_get_number, report)
+			return 0
+		end, output), 1)
+		eq(output:get_output_bytes(0):text(0, 6), "report")
+		eq(v.v_report_get_number(report), 3)
+	end },
 	{ "memory that C puts into a struct is always released, and only copied if it's whole", function()
 		local raster, before = new.v_raster_t(1), v.v_alive()
 		for _ = 1, 2 do

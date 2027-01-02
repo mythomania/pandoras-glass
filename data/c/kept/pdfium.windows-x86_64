@@ -19,7 +19,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -27,7 +27,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -35,7 +35,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs FPDFAction_GetType	declare start_FPDF_InitLibrary;declare FPDFAction_GetType;kind FPDF_ACTION;start FPDF_InitLibrary;
@@ -90,46 +90,46 @@ needs Int64s
 needs UInt16s	
 needs UInt32s	
 needs UInt64s	
-call FPDFAction_GetType	0 429
-call FPDFAction_GetURIPath	430 1069
-call FPDFBitmap_Create	1500 702
-call FPDFBitmap_Destroy	2203 502
-call FPDFBitmap_FillRect	2706 927
-call FPDFBitmap_GetBuffer	3634 814
-call FPDFBitmap_GetHeight	4449 435
-call FPDFBitmap_GetStride	4885 435
-call FPDFBookmark_GetAction	5321 604
-call FPDFBookmark_GetDest	5926 753
-call FPDFBookmark_GetFirstChild	6680 840
-call FPDFBookmark_GetNextSibling	7521 785
-call FPDFBookmark_GetTitle	8307 828
-call FPDFDest_GetDestPageIndex	9136 669
-call FPDFDest_GetLocationInPage	9806 1385
-call FPDFLink_Enumerate	11192 1056
-call FPDFLink_GetAction	12249 560
-call FPDFLink_GetAnnotRect	12810 777
-call FPDFLink_GetDest	13588 709
-call FPDFText_ClosePage	14298 516
-call FPDFText_CountChars	14815 523
-call FPDFText_GetBoundedText	15339 1212
-call FPDFText_GetLooseCharBox	16552 881
-call FPDFText_GetUnicode	17434 540
-call FPDFText_IsGenerated	17975 615
-call FPDFText_IsHyphen	18591 603
-call FPDFText_LoadPage	19195 649
-call FPDF_CloseDocument	19845 512
-call FPDF_ClosePage	20358 472
-call FPDF_GetLastError	20831 292
-call FPDF_GetPageBoundingBox	21124 739
-call FPDF_GetPageCount	21864 440
-call FPDF_GetPageHeightF	22305 418
-call FPDF_GetPageSizeByIndexF	22724 893
-call FPDF_GetPageWidthF	23618 415
-call FPDF_LoadCustomDocument	24034 1136
-call FPDF_LoadPage	25171 767
-call FPDF_PageToDevice	25939 1346
-call FPDF_RenderPageBitmapWithMatrix	27286 1761
-call FPDF_SetSystemFontInfo	29048 817
+call FPDFAction_GetType	0 443
+call FPDFAction_GetURIPath	444 1083
+call FPDFBitmap_Create	1528 702
+call FPDFBitmap_Destroy	2231 502
+call FPDFBitmap_FillRect	2734 941
+call FPDFBitmap_GetBuffer	3676 814
+call FPDFBitmap_GetHeight	4491 449
+call FPDFBitmap_GetStride	4941 449
+call FPDFBookmark_GetAction	5391 604
+call FPDFBookmark_GetDest	5996 753
+call FPDFBookmark_GetFirstChild	6750 840
+call FPDFBookmark_GetNextSibling	7591 785
+call FPDFBookmark_GetTitle	8377 842
+call FPDFDest_GetDestPageIndex	9220 683
+call FPDFDest_GetLocationInPage	9904 1399
+call FPDFLink_Enumerate	11304 1056
+call FPDFLink_GetAction	12361 560
+call FPDFLink_GetAnnotRect	12922 791
+call FPDFLink_GetDest	13714 709
+call FPDFText_ClosePage	14424 516
+call FPDFText_CountChars	14941 537
+call FPDFText_GetBoundedText	15479 1226
+call FPDFText_GetLooseCharBox	16706 895
+call FPDFText_GetUnicode	17602 554
+call FPDFText_IsGenerated	18157 629
+call FPDFText_IsHyphen	18787 617
+call FPDFText_LoadPage	19405 649
+call FPDF_CloseDocument	20055 512
+call FPDF_ClosePage	20568 472
+call FPDF_GetLastError	21041 306
+call FPDF_GetPageBoundingBox	21348 753
+call FPDF_GetPageCount	22102 454
+call FPDF_GetPageHeightF	22557 432
+call FPDF_GetPageSizeByIndexF	22990 907
+call FPDF_GetPageWidthF	23898 429
+call FPDF_LoadCustomDocument	24328 1136
+call FPDF_LoadPage	25465 767
+call FPDF_PageToDevice	26233 1360
+call FPDF_RenderPageBitmapWithMatrix	27594 1775
+call FPDF_SetSystemFontInfo	29370 817
 declare FPDFAction_GetType	uint32_t @FPDFAction_GetType(void *) __asm__("FPDFAction_GetType");
 declare FPDFAction_GetURIPath	uint32_t @FPDFAction_GetURIPath(void *, void *, void *, uint32_t) __asm__("FPDFAction_GetURIPath");
 declare FPDFBitmap_Create	void * @FPDFBitmap_Create(int32_t, int32_t, int32_t) __asm__("FPDFBitmap_Create");
@@ -194,23 +194,24 @@ kind FPDF_DOCUMENT	address
 kind FPDF_LINK	address
 kind FPDF_PAGE	address
 kind FPDF_TEXTPAGE	address
-layout FPDF_FILEACCESS	29866 1970
-layout FPDF_SYSFONTINFO	31837 5930
-layout FS_MATRIX	37768 2404
-layout FS_RECTF	40173 1779
-layout FS_SIZEF	41953 1043
+layout FPDF_FILEACCESS	30188 1970
+layout FPDF_SYSFONTINFO	32159 5930
+layout FS_MATRIX	38090 2404
+layout FS_RECTF	40495 1779
+layout FS_SIZEF	42275 1043
 release FPDFBitmap_Destroy	release_FPDFBitmap_Destroy
 release FPDFText_ClosePage	release_FPDFText_ClosePage
 release FPDF_CloseDocument	release_FPDF_CloseDocument
 release FPDF_ClosePage	release_FPDF_ClosePage
 start FPDF_InitLibrary	start_FPDF_InitLibrary
-values 42997
+values 43319
 
 -- FPDFAction_GetType
 local core, library = ...
 local C = library.find("FPDFAction_GetType")
 
 return function(action)
+	core.sweep()
 	core.handle("FPDFAction_GetType, action", library.kinds.FPDF_ACTION, action)
 	local call = C
 	if library.callback_count > 0 or action.cell.leads_back then call = core.calling(library, C, core.list(action)) end
@@ -225,6 +226,7 @@ local core, library = ...
 local C = library.find("FPDFAction_GetURIPath")
 
 return function(document, action, buffer)
+	core.sweep()
 	core.handle("FPDFAction_GetURIPath, document", library.kinds.FPDF_DOCUMENT, document)
 	core.handle("FPDFAction_GetURIPath, action", library.kinds.FPDF_ACTION, action)
 	core.memory("FPDFAction_GetURIPath, buffer", library.layouts.Bytes, buffer, 0)
@@ -283,6 +285,7 @@ local core, library = ...
 local C = library.find("FPDFBitmap_FillRect")
 
 return function(bitmap, left, top, width, height, color)
+	core.sweep()
 	core.handle("FPDFBitmap_FillRect, bitmap", library.kinds.FPDF_BITMAP, bitmap)
 	core.whole("FPDFBitmap_FillRect, left", left, -2147483648, 2147483647)
 	core.whole("FPDFBitmap_FillRect, top", top, -2147483648, 2147483647)
@@ -327,6 +330,7 @@ local core, library = ...
 local C = library.find("FPDFBitmap_GetHeight")
 
 return function(bitmap)
+	core.sweep()
 	core.handle("FPDFBitmap_GetHeight, bitmap", library.kinds.FPDF_BITMAP, bitmap)
 	local call = C
 	if library.callback_count > 0 or bitmap.cell.leads_back then call = core.calling(library, C, core.list(bitmap)) end
@@ -341,6 +345,7 @@ local core, library = ...
 local C = library.find("FPDFBitmap_GetStride")
 
 return function(bitmap)
+	core.sweep()
 	core.handle("FPDFBitmap_GetStride, bitmap", library.kinds.FPDF_BITMAP, bitmap)
 	local call = C
 	if library.callback_count > 0 or bitmap.cell.leads_back then call = core.calling(library, C, core.list(bitmap)) end
@@ -436,6 +441,7 @@ local core, library = ...
 local C = library.find("FPDFBookmark_GetTitle")
 
 return function(bookmark, buffer)
+	core.sweep()
 	core.handle("FPDFBookmark_GetTitle, bookmark", library.kinds.FPDF_BOOKMARK, bookmark)
 	core.memory("FPDFBookmark_GetTitle, buffer", library.layouts.Bytes, buffer, 0)
 	core.writable(buffer)
@@ -455,6 +461,7 @@ local core, library = ...
 local C = library.find("FPDFDest_GetDestPageIndex")
 
 return function(document, dest)
+	core.sweep()
 	core.handle("FPDFDest_GetDestPageIndex, document", library.kinds.FPDF_DOCUMENT, document)
 	core.handle("FPDFDest_GetDestPageIndex, dest", library.kinds.FPDF_DEST, dest)
 	local call = C
@@ -480,6 +487,7 @@ local new_y = library.type("float[1]")
 local new_zoom = library.type("float[1]")
 
 return function(dest)
+	core.sweep()
 	core.handle("FPDFDest_GetLocationInPage, dest", library.kinds.FPDF_DEST, dest)
 	local hasXVal_place = new_hasXVal()
 	local hasYVal_place = new_hasYVal()
@@ -557,6 +565,7 @@ local core, library = ...
 local C = library.find("FPDFLink_GetAnnotRect")
 
 return function(link_annot, rect)
+	core.sweep()
 	core.handle("FPDFLink_GetAnnotRect, link_annot", library.kinds.FPDF_LINK, link_annot)
 	core.memory("FPDFLink_GetAnnotRect, rect", library.layouts.FS_RECTF, rect, 1)
 	core.writable(rect)
@@ -614,6 +623,7 @@ local core, library = ...
 local C = library.find("FPDFText_CountChars")
 
 return function(text_page)
+	core.sweep()
 	core.handle("FPDFText_CountChars, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	local call = C
 	if library.callback_count > 0 or text_page.cell.leads_back then call = core.calling(library, C, core.list(text_page)) end
@@ -632,6 +642,7 @@ local core, library = ...
 local C = library.find("FPDFText_GetBoundedText")
 
 return function(text_page, left, top, right, bottom, buffer)
+	core.sweep()
 	core.handle("FPDFText_GetBoundedText, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	core.float("FPDFText_GetBoundedText, left", left, -math.huge, math.huge)
 	core.float("FPDFText_GetBoundedText, top", top, -math.huge, math.huge)
@@ -655,6 +666,7 @@ local core, library = ...
 local C = library.find("FPDFText_GetLooseCharBox")
 
 return function(text_page, index, rect)
+	core.sweep()
 	core.handle("FPDFText_GetLooseCharBox, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	core.whole("FPDFText_GetLooseCharBox, index", index, -2147483648, 2147483647)
 	core.memory("FPDFText_GetLooseCharBox, rect", library.layouts.FS_RECTF, rect, 1)
@@ -677,6 +689,7 @@ local core, library = ...
 local C = library.find("FPDFText_GetUnicode")
 
 return function(text_page, index)
+	core.sweep()
 	core.handle("FPDFText_GetUnicode, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	core.whole("FPDFText_GetUnicode, index", index, -2147483648, 2147483647)
 	local call = C
@@ -692,6 +705,7 @@ local core, library = ...
 local C = library.find("FPDFText_IsGenerated")
 
 return function(text_page, index)
+	core.sweep()
 	core.handle("FPDFText_IsGenerated, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	core.whole("FPDFText_IsGenerated, index", index, -2147483648, 2147483647)
 	local call = C
@@ -711,6 +725,7 @@ local core, library = ...
 local C = library.find("FPDFText_IsHyphen")
 
 return function(text_page, index)
+	core.sweep()
 	core.handle("FPDFText_IsHyphen, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	core.whole("FPDFText_IsHyphen, index", index, -2147483648, 2147483647)
 	local call = C
@@ -782,6 +797,7 @@ local core, library = ...
 local C = library.find("FPDF_GetLastError")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -795,6 +811,7 @@ local core, library = ...
 local C = library.find("FPDF_GetPageBoundingBox")
 
 return function(page, rect)
+	core.sweep()
 	core.handle("FPDF_GetPageBoundingBox, page", library.kinds.FPDF_PAGE, page)
 	core.memory("FPDF_GetPageBoundingBox, rect", library.layouts.FS_RECTF, rect, 1)
 	core.writable(rect)
@@ -816,6 +833,7 @@ local core, library = ...
 local C = library.find("FPDF_GetPageCount")
 
 return function(document)
+	core.sweep()
 	core.handle("FPDF_GetPageCount, document", library.kinds.FPDF_DOCUMENT, document)
 	local call = C
 	if library.callback_count > 0 or document.cell.leads_back then call = core.calling(library, C, core.list(document)) end
@@ -830,6 +848,7 @@ local core, library = ...
 local C = library.find("FPDF_GetPageHeightF")
 
 return function(page)
+	core.sweep()
 	core.handle("FPDF_GetPageHeightF, page", library.kinds.FPDF_PAGE, page)
 	local call = C
 	if library.callback_count > 0 or page.cell.leads_back then call = core.calling(library, C, core.list(page)) end
@@ -844,6 +863,7 @@ local core, library = ...
 local C = library.find("FPDF_GetPageSizeByIndexF")
 
 return function(document, page_index, size)
+	core.sweep()
 	core.handle("FPDF_GetPageSizeByIndexF, document", library.kinds.FPDF_DOCUMENT, document)
 	core.whole("FPDF_GetPageSizeByIndexF, page_index", page_index, -2147483648, 2147483647)
 	core.memory("FPDF_GetPageSizeByIndexF, size", library.layouts.FS_SIZEF, size, 1)
@@ -866,6 +886,7 @@ local core, library = ...
 local C = library.find("FPDF_GetPageWidthF")
 
 return function(page)
+	core.sweep()
 	core.handle("FPDF_GetPageWidthF, page", library.kinds.FPDF_PAGE, page)
 	local call = C
 	if library.callback_count > 0 or page.cell.leads_back then call = core.calling(library, C, core.list(page)) end
@@ -931,6 +952,7 @@ local new_device_x = library.type("int32_t[1]")
 local new_device_y = library.type("int32_t[1]")
 
 return function(page, start_x, start_y, size_x, size_y, rotate, page_x, page_y)
+	core.sweep()
 	core.handle("FPDF_PageToDevice, page", library.kinds.FPDF_PAGE, page)
 	core.whole("FPDF_PageToDevice, start_x", start_x, 0, 0)
 	core.whole("FPDF_PageToDevice, start_y", start_y, 0, 0)
@@ -962,6 +984,7 @@ local flags_masks = { 1, 2, 4, 8, 512, 1024, 2048 }
 local flags_values = { [0] = true }
 
 return function(bitmap, page, matrix, clipping, flags)
+	core.sweep()
 	core.handle("FPDF_RenderPageBitmapWithMatrix, bitmap", library.kinds.FPDF_BITMAP, bitmap)
 	core.handle("FPDF_RenderPageBitmapWithMatrix, page", library.kinds.FPDF_PAGE, page)
 	core.memory("FPDF_RenderPageBitmapWithMatrix, matrix", library.layouts.FS_MATRIX, matrix, 1)

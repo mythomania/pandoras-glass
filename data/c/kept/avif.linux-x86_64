@@ -22,7 +22,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -30,7 +30,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -38,7 +38,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -138,94 +138,94 @@ needs avifImageSetMetadataXMP	declare avifImageSetMetadataXMP;kind avifImage;
 needs avifImageSetProfileICC	declare avifImageSetProfileICC;kind avifImage;
 needs avifRGBImage	declare type_avifRGBImage;layout avifRGBImage;
 needs avifRWData	declare type_avifRWData;layout avifRWData;
-call avifEncoder.autoTiling	0 429
-call avifEncoder.codecChoice	430 429
-call avifEncoder.creationTime	860 437
-call avifEncoder.diag.error	1298 505
-call avifEncoder.extraLayerCount	1804 440
-call avifEncoder.headerFormat	2245 434
-call avifEncoder.ioStats.alphaOBUSize	2680 452
-call avifEncoder.ioStats.colorOBUSize	3133 452
-call avifEncoder.keyframeInterval	3586 441
-call avifEncoder.maxQuantizer	4028 433
-call avifEncoder.maxQuantizerAlpha	4462 443
-call avifEncoder.maxThreads	4906 428
-call avifEncoder.minQuantizer	5335 433
-call avifEncoder.minQuantizerAlpha	5769 443
-call avifEncoder.modificationTime	6213 445
-call avifEncoder.quality	6659 423
-call avifEncoder.qualityAlpha	7083 433
-call avifEncoder.qualityGainMap	7517 438
-call avifEncoder.repetitionCount	7956 439
-call avifEncoder.sampleTransformRecipe	8396 453
-call avifEncoder.scalingMode.horizontal.d	8850 457
-call avifEncoder.scalingMode.horizontal.n	9308 457
-call avifEncoder.scalingMode.vertical.d	9766 453
-call avifEncoder.scalingMode.vertical.n	10220 453
-call avifEncoder.set_autoTiling	10674 465
-call avifEncoder.set_creationTime	11140 481
-call avifEncoder.set_maxThreads	11622 502
-call avifEncoder.set_modificationTime	12125 493
-call avifEncoder.set_quality	12619 468
-call avifEncoder.set_qualityAlpha	13088 483
-call avifEncoder.set_repetitionCount	13572 492
-call avifEncoder.set_speed	14065 461
-call avifEncoder.set_timescale	14527 471
-call avifEncoder.speed	14999 418
-call avifEncoder.tileColsLog2	15418 433
-call avifEncoder.tileRowsLog2	15852 433
-call avifEncoder.timescale	16286 430
-call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE	16717 1480
-call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE	18198 1231
-call avifEncoderCreate	19430 456
-call avifEncoderDestroy	19887 506
-call avifEncoderFinish	20394 1760
-call avifImage.alphaPremultiplied	22155 439
-call avifImage.alphaRowBytes	22595 430
-call avifImage.clap.heightD	23026 429
-call avifImage.clap.heightN	23456 429
-call avifImage.clap.horizOffD	23886 433
-call avifImage.clap.horizOffN	24320 433
-call avifImage.clap.vertOffD	24754 431
-call avifImage.clap.vertOffN	25186 431
-call avifImage.clap.widthD	25618 427
-call avifImage.clap.widthN	26046 427
-call avifImage.clli.maxCLL	26474 427
-call avifImage.clli.maxPALL	26902 429
-call avifImage.colorPrimaries	27332 433
-call avifImage.depth	27766 413
-call avifImage.exif.data	28180 590
-call avifImage.exif.size	28771 425
-call avifImage.height	29197 415
-call avifImage.icc.data	29613 584
-call avifImage.icc.size	30198 422
-call avifImage.imageOwnsAlphaPlane	30621 441
-call avifImage.imageOwnsYUVPlanes	31063 439
-call avifImage.imir.axis	31503 422
-call avifImage.irot.angle	31926 424
-call avifImage.matrixCoefficients	32351 441
-call avifImage.numProperties	32793 433
-call avifImage.pasp.hSpacing	33227 431
-call avifImage.pasp.vSpacing	33659 431
-call avifImage.set_colorPrimaries	34091 521
-call avifImage.set_matrixCoefficients	34613 533
-call avifImage.set_transferCharacteristics	35147 549
-call avifImage.set_yuvRange	35697 490
-call avifImage.transferCharacteristics	36188 451
-call avifImage.transformFlags	36640 433
-call avifImage.width	37074 411
-call avifImage.xmp.data	37486 588
-call avifImage.xmp.size	38075 423
-call avifImage.yuvChromaSamplePosition	38499 450
-call avifImage.yuvFormat	38950 422
-call avifImage.yuvRange	39373 420
-call avifImage.yuvRowBytes	39794 499
-call avifImageCreate	40294 840
-call avifImageDestroy	41135 486
-call avifImageRGBToYUV	41622 1269
-call avifImageSetMetadataExif	42892 792
-call avifImageSetMetadataXMP	43685 773
-call avifImageSetProfileICC	44459 767
+call avifEncoder.autoTiling	0 443
+call avifEncoder.codecChoice	444 443
+call avifEncoder.creationTime	888 451
+call avifEncoder.diag.error	1340 519
+call avifEncoder.extraLayerCount	1860 454
+call avifEncoder.headerFormat	2315 448
+call avifEncoder.ioStats.alphaOBUSize	2764 466
+call avifEncoder.ioStats.colorOBUSize	3231 466
+call avifEncoder.keyframeInterval	3698 455
+call avifEncoder.maxQuantizer	4154 447
+call avifEncoder.maxQuantizerAlpha	4602 457
+call avifEncoder.maxThreads	5060 442
+call avifEncoder.minQuantizer	5503 447
+call avifEncoder.minQuantizerAlpha	5951 457
+call avifEncoder.modificationTime	6409 459
+call avifEncoder.quality	6869 437
+call avifEncoder.qualityAlpha	7307 447
+call avifEncoder.qualityGainMap	7755 452
+call avifEncoder.repetitionCount	8208 453
+call avifEncoder.sampleTransformRecipe	8662 467
+call avifEncoder.scalingMode.horizontal.d	9130 471
+call avifEncoder.scalingMode.horizontal.n	9602 471
+call avifEncoder.scalingMode.vertical.d	10074 467
+call avifEncoder.scalingMode.vertical.n	10542 467
+call avifEncoder.set_autoTiling	11010 479
+call avifEncoder.set_creationTime	11490 495
+call avifEncoder.set_maxThreads	11986 516
+call avifEncoder.set_modificationTime	12503 507
+call avifEncoder.set_quality	13011 482
+call avifEncoder.set_qualityAlpha	13494 497
+call avifEncoder.set_repetitionCount	13992 506
+call avifEncoder.set_speed	14499 475
+call avifEncoder.set_timescale	14975 485
+call avifEncoder.speed	15461 432
+call avifEncoder.tileColsLog2	15894 447
+call avifEncoder.tileRowsLog2	16342 447
+call avifEncoder.timescale	16790 444
+call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE	17235 1494
+call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE	18730 1245
+call avifEncoderCreate	19976 456
+call avifEncoderDestroy	20433 506
+call avifEncoderFinish	20940 1760
+call avifImage.alphaPremultiplied	22701 453
+call avifImage.alphaRowBytes	23155 444
+call avifImage.clap.heightD	23600 443
+call avifImage.clap.heightN	24044 443
+call avifImage.clap.horizOffD	24488 447
+call avifImage.clap.horizOffN	24936 447
+call avifImage.clap.vertOffD	25384 445
+call avifImage.clap.vertOffN	25830 445
+call avifImage.clap.widthD	26276 441
+call avifImage.clap.widthN	26718 441
+call avifImage.clli.maxCLL	27160 441
+call avifImage.clli.maxPALL	27602 443
+call avifImage.colorPrimaries	28046 447
+call avifImage.depth	28494 427
+call avifImage.exif.data	28922 604
+call avifImage.exif.size	29527 439
+call avifImage.height	29967 429
+call avifImage.icc.data	30397 598
+call avifImage.icc.size	30996 436
+call avifImage.imageOwnsAlphaPlane	31433 455
+call avifImage.imageOwnsYUVPlanes	31889 453
+call avifImage.imir.axis	32343 436
+call avifImage.irot.angle	32780 438
+call avifImage.matrixCoefficients	33219 455
+call avifImage.numProperties	33675 447
+call avifImage.pasp.hSpacing	34123 445
+call avifImage.pasp.vSpacing	34569 445
+call avifImage.set_colorPrimaries	35015 535
+call avifImage.set_matrixCoefficients	35551 547
+call avifImage.set_transferCharacteristics	36099 563
+call avifImage.set_yuvRange	36663 504
+call avifImage.transferCharacteristics	37168 465
+call avifImage.transformFlags	37634 447
+call avifImage.width	38082 425
+call avifImage.xmp.data	38508 602
+call avifImage.xmp.size	39111 437
+call avifImage.yuvChromaSamplePosition	39549 464
+call avifImage.yuvFormat	40014 436
+call avifImage.yuvRange	40451 434
+call avifImage.yuvRowBytes	40886 513
+call avifImageCreate	41400 840
+call avifImageDestroy	42241 486
+call avifImageRGBToYUV	42728 1249
+call avifImageSetMetadataExif	43978 806
+call avifImageSetMetadataXMP	44785 787
+call avifImageSetProfileICC	45573 781
 declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE	uint32_t @avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
 declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE	uint32_t @avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
 declare avifEncoderCreate	void * @avifEncoderCreate(void) __asm__("avifEncoderCreate");
@@ -244,18 +244,19 @@ declare type_avifRGBImage	typedef struct { uint32_t width; uint32_t height; uint
 declare type_avifRWData	typedef struct { void * data; uint64_t size; } @type_avifRWData;
 kind avifEncoder	address
 kind avifImage	address
-layout avifRGBImage	45227 3582
-layout avifRWData	48810 981
+layout avifRGBImage	46355 3582
+layout avifRWData	49938 981
 release avifEncoderDestroy	release_avifEncoderDestroy
 release avifFree	release_avifFree
 release avifImageDestroy	release_avifImageDestroy
-values 49792
+values 50920
 
 -- avifEncoder.autoTiling
 local core, library = ...
 local C = core.reader("int32_t +64")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.autoTiling, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -270,6 +271,7 @@ local core, library = ...
 local C = core.reader("uint32_t ")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.codecChoice, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -284,6 +286,7 @@ local core, library = ...
 local C = core.reader("uint64_t +384")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.creationTime, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -298,6 +301,7 @@ local core, library = ...
 local C = core.reader("int8_t +104#1")
 
 return function(object, index)
+	core.sweep()
 	core.handle("avifEncoder.diag.error, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.diag.error, index", index, 0, 255)
 	local call = C
@@ -313,6 +317,7 @@ local core, library = ...
 local C = core.reader("uint32_t +28")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.extraLayerCount, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -327,6 +332,7 @@ local core, library = ...
 local C = core.reader("int32_t +376")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.headerFormat, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -341,6 +347,7 @@ local core, library = ...
 local C = core.reader("uint64_t +96")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.ioStats.alphaOBUSize, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -355,6 +362,7 @@ local core, library = ...
 local C = core.reader("uint64_t +88")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.ioStats.colorOBUSize, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -369,6 +377,7 @@ local core, library = ...
 local C = core.reader("int32_t +12")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.keyframeInterval, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -383,6 +392,7 @@ local core, library = ...
 local C = core.reader("int32_t +44")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.maxQuantizer, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -397,6 +407,7 @@ local core, library = ...
 local C = core.reader("int32_t +52")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.maxQuantizerAlpha, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -411,6 +422,7 @@ local core, library = ...
 local C = core.reader("int32_t +4")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.maxThreads, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -425,6 +437,7 @@ local core, library = ...
 local C = core.reader("int32_t +40")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.minQuantizer, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -439,6 +452,7 @@ local core, library = ...
 local C = core.reader("int32_t +48")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.minQuantizerAlpha, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -453,6 +467,7 @@ local core, library = ...
 local C = core.reader("uint64_t +392")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.modificationTime, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -467,6 +482,7 @@ local core, library = ...
 local C = core.reader("int32_t +32")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.quality, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -481,6 +497,7 @@ local core, library = ...
 local C = core.reader("int32_t +36")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.qualityAlpha, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -495,6 +512,7 @@ local core, library = ...
 local C = core.reader("int32_t +380")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.qualityGainMap, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -509,6 +527,7 @@ local core, library = ...
 local C = core.reader("int32_t +24")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.repetitionCount, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -523,6 +542,7 @@ local core, library = ...
 local C = core.reader("uint32_t +400")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.sampleTransformRecipe, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -537,6 +557,7 @@ local core, library = ...
 local C = core.reader("int32_t +72")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.scalingMode.horizontal.d, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -551,6 +572,7 @@ local core, library = ...
 local C = core.reader("int32_t +68")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.scalingMode.horizontal.n, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -565,6 +587,7 @@ local core, library = ...
 local C = core.reader("int32_t +80")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.scalingMode.vertical.d, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -579,6 +602,7 @@ local core, library = ...
 local C = core.reader("int32_t +76")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.scalingMode.vertical.n, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -593,6 +617,7 @@ local core, library = ...
 local C = core.writer("int32_t +64")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_autoTiling, object", library.kinds.avifEncoder, object)
 	core.boolean("avifEncoder.set_autoTiling, value", value)
 	local call = C
@@ -606,6 +631,7 @@ local core, library = ...
 local C = core.writer("uint64_t +384")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_creationTime, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_creationTime, value", value, 0, 9007199254740991)
 	local call = C
@@ -620,6 +646,7 @@ local C = core.writer("int32_t +4")
 local value_values = { [1] = true }
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_maxThreads, object", library.kinds.avifEncoder, object)
 	core.choice("avifEncoder.set_maxThreads, value", value, value_values)
 	local call = C
@@ -633,6 +660,7 @@ local core, library = ...
 local C = core.writer("uint64_t +392")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_modificationTime, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_modificationTime, value", value, 0, 9007199254740991)
 	local call = C
@@ -646,6 +674,7 @@ local core, library = ...
 local C = core.writer("int32_t +32")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_quality, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_quality, value", value, -2147483648, 2147483647)
 	local call = C
@@ -659,6 +688,7 @@ local core, library = ...
 local C = core.writer("int32_t +36")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_qualityAlpha, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_qualityAlpha, value", value, -2147483648, 2147483647)
 	local call = C
@@ -672,6 +702,7 @@ local core, library = ...
 local C = core.writer("int32_t +24")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_repetitionCount, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_repetitionCount, value", value, -2147483648, 2147483647)
 	local call = C
@@ -685,6 +716,7 @@ local core, library = ...
 local C = core.writer("int32_t +8")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_speed, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_speed, value", value, -2147483648, 2147483647)
 	local call = C
@@ -698,6 +730,7 @@ local core, library = ...
 local C = core.writer("uint64_t +16")
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifEncoder.set_timescale, object", library.kinds.avifEncoder, object)
 	core.whole("avifEncoder.set_timescale, value", value, 0, 9007199254740991)
 	local call = C
@@ -711,6 +744,7 @@ local core, library = ...
 local C = core.reader("int32_t +8")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.speed, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -725,6 +759,7 @@ local core, library = ...
 local C = core.reader("int32_t +60")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.tileColsLog2, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -739,6 +774,7 @@ local core, library = ...
 local C = core.reader("int32_t +56")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.tileRowsLog2, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -753,6 +789,7 @@ local core, library = ...
 local C = core.reader("uint64_t +16")
 
 return function(object)
+	core.sweep()
 	core.handle("avifEncoder.timescale, object", library.kinds.avifEncoder, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -768,6 +805,7 @@ local C = library.find("avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE")
 local read_uint32_t__116 = core.reader("uint32_t +116")
 
 return function(encoder, image, durationInTimescales)
+	core.sweep()
 	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, encoder", library.kinds.avifEncoder, encoder)
 	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, image", library.kinds.avifImage, image)
 	core.whole("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, durationInTimescales", durationInTimescales, 0, 9007199254740991)
@@ -790,6 +828,7 @@ local core, library = ...
 local C = library.find("avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE")
 
 return function(encoder, image, durationInTimescales)
+	core.sweep()
 	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, encoder", library.kinds.avifEncoder, encoder)
 	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, image", library.kinds.avifImage, image)
 	core.whole("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, durationInTimescales", durationInTimescales, 0, 9007199254740991)
@@ -874,6 +913,7 @@ local core, library = ...
 local C = core.reader("int32_t +80")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.alphaPremultiplied, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -888,6 +928,7 @@ local core, library = ...
 local C = core.reader("uint32_t +72")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.alphaRowBytes, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -902,6 +943,7 @@ local core, library = ...
 local C = core.reader("uint32_t +140")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.heightD, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -916,6 +958,7 @@ local core, library = ...
 local C = core.reader("uint32_t +136")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.heightN, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -930,6 +973,7 @@ local core, library = ...
 local C = core.reader("uint32_t +148")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.horizOffD, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -944,6 +988,7 @@ local core, library = ...
 local C = core.reader("uint32_t +144")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.horizOffN, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -958,6 +1003,7 @@ local core, library = ...
 local C = core.reader("uint32_t +156")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.vertOffD, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -972,6 +1018,7 @@ local core, library = ...
 local C = core.reader("uint32_t +152")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.vertOffN, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -986,6 +1033,7 @@ local core, library = ...
 local C = core.reader("uint32_t +132")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.widthD, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1000,6 +1048,7 @@ local core, library = ...
 local C = core.reader("uint32_t +128")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clap.widthN, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1014,6 +1063,7 @@ local core, library = ...
 local C = core.reader("uint16_t +110")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clli.maxCLL, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1028,6 +1078,7 @@ local core, library = ...
 local C = core.reader("uint16_t +112")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.clli.maxPALL, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1042,6 +1093,7 @@ local core, library = ...
 local C = core.reader("uint16_t +104")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.colorPrimaries, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1056,6 +1108,7 @@ local core, library = ...
 local C = core.reader("uint32_t +8")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.depth, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1071,6 +1124,7 @@ local C = core.reader("void * +168")
 local read_uint64_t__176 = core.reader("uint64_t +176")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.exif.data, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1086,6 +1140,7 @@ local core, library = ...
 local C = core.reader("uint64_t +176")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.exif.size, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1100,6 +1155,7 @@ local core, library = ...
 local C = core.reader("uint32_t +4")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.height, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1115,6 +1171,7 @@ local C = core.reader("void * +88")
 local read_uint64_t__96 = core.reader("uint64_t +96")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.icc.data, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1130,6 +1187,7 @@ local core, library = ...
 local C = core.reader("uint64_t +96")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.icc.size, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1144,6 +1202,7 @@ local core, library = ...
 local C = core.reader("int32_t +76")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.imageOwnsAlphaPlane, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1158,6 +1217,7 @@ local core, library = ...
 local C = core.reader("int32_t +60")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.imageOwnsYUVPlanes, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1172,6 +1232,7 @@ local core, library = ...
 local C = core.reader("uint8_t +161")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.imir.axis, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1186,6 +1247,7 @@ local core, library = ...
 local C = core.reader("uint8_t +160")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.irot.angle, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1200,6 +1262,7 @@ local core, library = ...
 local C = core.reader("uint16_t +108")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.matrixCoefficients, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1214,6 +1277,7 @@ local core, library = ...
 local C = core.reader("uint64_t +208")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.numProperties, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1228,6 +1292,7 @@ local core, library = ...
 local C = core.reader("uint32_t +120")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.pasp.hSpacing, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1242,6 +1307,7 @@ local core, library = ...
 local C = core.reader("uint32_t +124")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.pasp.vSpacing, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1257,6 +1323,7 @@ local C = core.writer("uint16_t +104")
 local value_values = { [2] = true, [1] = true }
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifImage.set_colorPrimaries, object", library.kinds.avifImage, object)
 	core.choice("avifImage.set_colorPrimaries, value", value, value_values)
 	local call = C
@@ -1271,6 +1338,7 @@ local C = core.writer("uint16_t +108")
 local value_values = { [0] = true, [6] = true }
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifImage.set_matrixCoefficients, object", library.kinds.avifImage, object)
 	core.choice("avifImage.set_matrixCoefficients, value", value, value_values)
 	local call = C
@@ -1285,6 +1353,7 @@ local C = core.writer("uint16_t +106")
 local value_values = { [2] = true, [13] = true }
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifImage.set_transferCharacteristics, object", library.kinds.avifImage, object)
 	core.choice("avifImage.set_transferCharacteristics, value", value, value_values)
 	local call = C
@@ -1299,6 +1368,7 @@ local C = core.writer("uint32_t +16")
 local value_values = { [1] = true }
 
 return function(object, value)
+	core.sweep()
 	core.handle("avifImage.set_yuvRange, object", library.kinds.avifImage, object)
 	core.choice("avifImage.set_yuvRange, value", value, value_values)
 	local call = C
@@ -1312,6 +1382,7 @@ local core, library = ...
 local C = core.reader("uint16_t +106")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.transferCharacteristics, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1326,6 +1397,7 @@ local core, library = ...
 local C = core.reader("uint32_t +116")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.transformFlags, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1340,6 +1412,7 @@ local core, library = ...
 local C = core.reader("uint32_t ")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.width, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1355,6 +1428,7 @@ local C = core.reader("void * +184")
 local read_uint64_t__192 = core.reader("uint64_t +192")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.xmp.data, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1370,6 +1444,7 @@ local core, library = ...
 local C = core.reader("uint64_t +192")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.xmp.size, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1384,6 +1459,7 @@ local core, library = ...
 local C = core.reader("uint32_t +20")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.yuvChromaSamplePosition, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1398,6 +1474,7 @@ local core, library = ...
 local C = core.reader("uint32_t +12")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.yuvFormat, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1412,6 +1489,7 @@ local core, library = ...
 local C = core.reader("uint32_t +16")
 
 return function(object)
+	core.sweep()
 	core.handle("avifImage.yuvRange, object", library.kinds.avifImage, object)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
@@ -1426,6 +1504,7 @@ local core, library = ...
 local C = core.reader("uint32_t +48#4")
 
 return function(object, index)
+	core.sweep()
 	core.handle("avifImage.yuvRowBytes, object", library.kinds.avifImage, object)
 	core.whole("avifImage.yuvRowBytes, index", index, 0, 2)
 	local call = C
@@ -1487,7 +1566,6 @@ return function(image, rgb)
 	core.sweep()
 	core.handle("avifImageRGBToYUV, image", library.kinds.avifImage, image)
 	core.memory("avifImageRGBToYUV, rgb", library.layouts.avifRGBImage, rgb, 1)
-	core.writable(rgb)
 	core.apart("avifImageRGBToYUV, image and rgb", image.cell, rgb.store, true, false)
 	core.connect("avifImageRGBToYUV, rgb", rgb, true, rgb_reads, library)
 	core.separate("avifImageRGBToYUV", { rgb or false, false, rgb_reads })
@@ -1507,6 +1585,7 @@ local core, library = ...
 local C = library.find("avifImageSetMetadataExif")
 
 return function(image, exif)
+	core.sweep()
 	core.handle("avifImageSetMetadataExif, image", library.kinds.avifImage, image)
 	core.memory("avifImageSetMetadataExif, exif", library.layouts.Bytes, exif, 0)
 	core.apart("avifImageSetMetadataExif, image and exif", image.cell, exif.store, true, false)
@@ -1525,6 +1604,7 @@ local core, library = ...
 local C = library.find("avifImageSetMetadataXMP")
 
 return function(image, xmp)
+	core.sweep()
 	core.handle("avifImageSetMetadataXMP, image", library.kinds.avifImage, image)
 	core.memory("avifImageSetMetadataXMP, xmp", library.layouts.Bytes, xmp, 0)
 	core.apart("avifImageSetMetadataXMP, image and xmp", image.cell, xmp.store, true, false)
@@ -1543,6 +1623,7 @@ local core, library = ...
 local C = library.find("avifImageSetProfileICC")
 
 return function(image, icc)
+	core.sweep()
 	core.handle("avifImageSetProfileICC, image", library.kinds.avifImage, image)
 	core.memory("avifImageSetProfileICC, icc", library.layouts.Bytes, icc, 0)
 	core.apart("avifImageSetProfileICC, image and icc", image.cell, icc.store, true, false)

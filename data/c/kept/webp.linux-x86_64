@@ -38,7 +38,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -46,7 +46,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -54,7 +54,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -86,15 +86,15 @@ call WebPAnimEncoderAdd	0 2278
 call WebPAnimEncoderAssemble	2279 1684
 call WebPAnimEncoderDelete	3964 509
 call WebPAnimEncoderNewInternal	4474 1064
-call WebPAnimEncoderOptionsInitInternal	5539 682
-call WebPAnimEncoderSetChunk	6222 1404
-call WebPConfigInitInternal	7627 801
-call WebPEncode	8429 2580
-call WebPMuxAssemble	11010 1407
-call WebPMuxCreateInternal	12418 1036
-call WebPMuxDelete	13455 461
-call WebPMuxSetChunk	13917 1316
-call WebPValidateConfig	15234 574
+call WebPAnimEncoderOptionsInitInternal	5539 696
+call WebPAnimEncoderSetChunk	6236 1377
+call WebPConfigInitInternal	7614 815
+call WebPEncode	8430 2580
+call WebPMuxAssemble	11011 1407
+call WebPMuxCreateInternal	12419 1017
+call WebPMuxDelete	13437 461
+call WebPMuxSetChunk	13899 1289
+call WebPValidateConfig	15189 588
 declare WebPAnimEncoderAdd	int32_t @WebPAnimEncoderAdd(void *, void *, int32_t, void *) __asm__("WebPAnimEncoderAdd");
 declare WebPAnimEncoderAssemble	int32_t @WebPAnimEncoderAssemble(void *, void *) __asm__("WebPAnimEncoderAssemble");
 declare WebPAnimEncoderDelete	void @WebPAnimEncoderDelete(void *) __asm__("WebPAnimEncoderDelete");
@@ -119,15 +119,15 @@ declare type_WebPMemoryWriter	typedef struct { void * mem; uint64_t size; uint64
 declare type_WebPPicture	typedef struct { int32_t use_argb; uint32_t colorspace; int32_t width; int32_t height; void * y; void * u; void * v; int32_t y_stride; int32_t uv_stride; void * a; int32_t a_stride; uint32_t pad1[2]; void * argb; int32_t argb_stride; uint32_t pad2[3]; void * writer; void * custom_ptr; int32_t extra_info_type; void * extra_info; void * stats; uint32_t error_code; void * progress_hook; void * user_data; uint32_t pad3[3]; void * pad4; void * pad5; uint32_t pad6[8]; void * memory_; void * memory_argb_; void * pad7[2]; } @type_WebPPicture;
 kind WebPAnimEncoder	address
 kind WebPMux	address
-layout WebPAnimEncoderOptions	15809 1350
-layout WebPConfig	17160 9445
-layout WebPData	26606 987
-layout WebPMemoryWriter	27594 1120
-layout WebPPicture	28715 8101
+layout WebPAnimEncoderOptions	15778 1350
+layout WebPConfig	17129 9445
+layout WebPData	26575 987
+layout WebPMemoryWriter	27563 1120
+layout WebPPicture	28684 8101
 release WebPAnimEncoderDelete	release_WebPAnimEncoderDelete
 release WebPFree	release_WebPFree
 release WebPMuxDelete	release_WebPMuxDelete
-values 36817
+values 36786
 
 -- WebPAnimEncoderAdd
 local core, library = ...
@@ -242,6 +242,7 @@ local C = library.find("WebPAnimEncoderOptionsInitInternal")
 local p2_values = { [265] = true }
 
 return function(p1, p2)
+	core.sweep()
 	core.memory("WebPAnimEncoderOptionsInitInternal, parameter 1", library.layouts.WebPAnimEncoderOptions, p1, 1)
 	core.writable(p1)
 	core.choice("WebPAnimEncoderOptionsInitInternal, parameter 2", p2, p2_values)
@@ -268,7 +269,6 @@ return function(enc, fourcc, chunk_data, copy_data)
 	core.handle("WebPAnimEncoderSetChunk, enc", library.kinds.WebPAnimEncoder, enc)
 	core.memory("WebPAnimEncoderSetChunk, fourcc", library.layouts.Bytes, fourcc, 4)
 	core.memory("WebPAnimEncoderSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
-	core.writable(chunk_data)
 	core.choice("WebPAnimEncoderSetChunk, copy_data", copy_data, copy_data_values)
 	core.apart("WebPAnimEncoderSetChunk, enc and fourcc", enc.cell, fourcc.store, true, false)
 	core.apart("WebPAnimEncoderSetChunk, enc and chunk_data", enc.cell, chunk_data.store, true, false)
@@ -290,6 +290,7 @@ local p2_values = { [0] = true }
 local p4_values = { [528] = true }
 
 return function(p1, p2, p3, p4)
+	core.sweep()
 	core.memory("WebPConfigInitInternal, parameter 1", library.layouts.WebPConfig, p1, 1)
 	core.writable(p1)
 	core.choice("WebPConfigInitInternal, parameter 2", p2, p2_values)
@@ -385,7 +386,6 @@ local p1_reads = {  }
 return function(p1, p2, p3)
 	core.sweep()
 	core.memory("WebPMuxCreateInternal, parameter 1", library.layouts.WebPData, p1, 1)
-	core.writable(p1)
 	core.choice("WebPMuxCreateInternal, parameter 2", p2, p2_values)
 	core.choice("WebPMuxCreateInternal, parameter 3", p3, p3_values)
 	core.connect("WebPMuxCreateInternal, parameter 1", p1, true, p1_reads, library)
@@ -430,7 +430,6 @@ return function(mux, fourcc, chunk_data, copy_data)
 	core.handle("WebPMuxSetChunk, mux", library.kinds.WebPMux, mux)
 	core.memory("WebPMuxSetChunk, fourcc", library.layouts.Bytes, fourcc, 4)
 	core.memory("WebPMuxSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
-	core.writable(chunk_data)
 	core.choice("WebPMuxSetChunk, copy_data", copy_data, copy_data_values)
 	core.apart("WebPMuxSetChunk, mux and fourcc", mux.cell, fourcc.store, true, false)
 	core.apart("WebPMuxSetChunk, mux and chunk_data", mux.cell, chunk_data.store, true, false)
@@ -450,6 +449,7 @@ local core, library = ...
 local C = library.find("WebPValidateConfig")
 
 return function(config)
+	core.sweep()
 	core.memory("WebPValidateConfig, config", library.layouts.WebPConfig, config, 1)
 	core.connect("WebPValidateConfig, config", config, true, core.none, library)
 	local call = C

@@ -85,6 +85,8 @@ end
 
 local act
 local depth = 0
+-- Whether the pools are being emptied, after which nothing may create an object any more.
+local has_started_cleanup = false
 -- What a callback does: sometimes nothing, sometimes anything, sometimes it fails.
 local function inside(box)
 	depth = depth + 1
@@ -281,6 +283,13 @@ local actions = {
 	end,
 
 	function() put("lockers", v.v_locker_create()) end,
+	function()
+		try(v.v_locker_set_destruction_callback, any("lockers"), function()
+			depth = depth + 1
+			if depth < 4 and not has_started_cleanup then act() end
+			depth = depth - 1
+		end)
+	end,
 	function() put("drawers", try(v.v_locker_drawer, any("lockers"))) end,
 	function() try(v.v_locker_look, any("lockers")) end,
 	function() try(v.v_drawer_look, any("drawers")) end,
@@ -295,6 +304,15 @@ local actions = {
 			inside(nil)
 			return row
 		end)
+	end,
+	function()
+		local report, output = new.v_report_t(1), new.v_report_output_t(1)
+		local is_written = try(v.v_report_write, report, function()
+			try(v.v_report_get_number, report)
+			inside(nil)
+			return 0
+		end, output)
+		if is_written == 1 and output:get_output_bytes(0):text(0, 6) ~= "report" then wrong("the output of a report") end
 	end,
 	function() put("rasters", new.v_raster_t(1)) end,
 	function()
@@ -384,6 +402,7 @@ local ok, why = xpcall(function()
 	for _ = 1, steps do
 		act()
 	end
+	has_started_cleanup = true
 	for _, pool in pairs(pools) do
 		for index = 1, LIMIT do
 			pool[index] = nil

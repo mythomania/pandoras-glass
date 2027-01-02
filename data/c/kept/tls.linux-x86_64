@@ -17,7 +17,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -25,7 +25,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -33,7 +33,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -55,18 +55,18 @@ needs tls_trust_these	declare release_tls_forget;declare tls_trust_these;kind tl
 needs tls_version	declare tls_version;
 needs tls_why	declare tls_why;kind tls_session;
 needs tls_write	declare tls_write;kind tls_session;
-call tls_came	0 786
-call tls_close	787 461
-call tls_end	1249 473
-call tls_forget	1723 456
-call tls_is_ready	2180 417
-call tls_leaves	2598 730
-call tls_open	3329 599
-call tls_read	3929 789
-call tls_trust_these	4719 663
-call tls_version	5383 286
-call tls_why	5670 712
-call tls_write	6383 792
+call tls_came	0 800
+call tls_close	801 461
+call tls_end	1263 487
+call tls_forget	1751 456
+call tls_is_ready	2208 431
+call tls_leaves	2640 744
+call tls_open	3385 599
+call tls_read	3985 803
+call tls_trust_these	4789 663
+call tls_version	5453 300
+call tls_why	5754 726
+call tls_write	6481 806
 declare release_tls_close	void @release_tls_close(void *) __asm__("tls_close");
 declare release_tls_forget	void @release_tls_forget(void *) __asm__("tls_forget");
 declare tls_came	int32_t @tls_came(void *, void *, uint64_t) __asm__("tls_came");
@@ -85,13 +85,14 @@ kind tls_session	address
 kind tls_trust	address
 release tls_close	release_tls_close
 release tls_forget	release_tls_forget
-values 7176
+values 7288
 
 -- tls_came
 local core, library = ...
 local C = library.find("tls_came")
 
 return function(session, bytes)
+	core.sweep()
 	core.handle("tls_came, session", library.kinds.tls_session, session)
 	core.memory("tls_came, bytes", library.layouts.Bytes, bytes, 0)
 	core.apart("tls_came, session and bytes", session.cell, bytes.store, true, false)
@@ -130,6 +131,7 @@ local core, library = ...
 local C = library.find("tls_end")
 
 return function(session)
+	core.sweep()
 	core.handle("tls_end, session", library.kinds.tls_session, session)
 	local call = C
 	if library.callback_count > 0 or session.cell.leads_back then call = core.calling(library, C, core.list(session)) end
@@ -164,6 +166,7 @@ local core, library = ...
 local C = library.find("tls_is_ready")
 
 return function(session)
+	core.sweep()
 	core.handle("tls_is_ready, session", library.kinds.tls_session, session)
 	local call = C
 	if library.callback_count > 0 or session.cell.leads_back then call = core.calling(library, C, core.list(session)) end
@@ -178,6 +181,7 @@ local core, library = ...
 local C = library.find("tls_leaves")
 
 return function(session, room)
+	core.sweep()
 	core.handle("tls_leaves, session", library.kinds.tls_session, session)
 	core.memory("tls_leaves, room", library.layouts.Bytes, room, 0)
 	core.writable(room)
@@ -217,6 +221,7 @@ local core, library = ...
 local C = library.find("tls_read")
 
 return function(session, room)
+	core.sweep()
 	core.handle("tls_read, session", library.kinds.tls_session, session)
 	core.memory("tls_read, room", library.layouts.Bytes, room, 0)
 	core.writable(room)
@@ -261,6 +266,7 @@ local core, library = ...
 local C = library.find("tls_version")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -274,6 +280,7 @@ local core, library = ...
 local C = library.find("tls_why")
 
 return function(session, room)
+	core.sweep()
 	core.handle("tls_why, session", library.kinds.tls_session, session)
 	core.memory("tls_why, room", library.layouts.Bytes, room, 0)
 	core.writable(room)
@@ -293,6 +300,7 @@ local core, library = ...
 local C = library.find("tls_write")
 
 return function(session, bytes)
+	core.sweep()
 	core.handle("tls_write, session", library.kinds.tls_session, session)
 	core.memory("tls_write, bytes", library.layouts.Bytes, bytes, 0)
 	core.apart("tls_write, session and bytes", session.cell, bytes.store, true, false)

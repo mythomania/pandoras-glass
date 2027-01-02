@@ -170,7 +170,7 @@ input 7d616f98e4c34c94 lua/bind/call_plan.lua
 input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 21af1574bdf090aa lua/bind/core.lua
+input d8a4eed6f9f01ef6 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
@@ -178,7 +178,7 @@ input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
 input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
 input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
@@ -186,7 +186,7 @@ input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 1ac6da1bb542ceab lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -332,125 +332,125 @@ needs waitpid	declare waitpid;
 needs winsize	declare type_winsize;layout winsize;
 needs write	declare write;kind Descriptor;
 call accept4	0 768
-call access	769 584
-call bind	1354 685
-call chmod	2040 605
-call clock_gettime	2646 638
-call close	3285 605
-call closedir	3891 613
-call connect	4505 700
-call dup	5206 556
-call endusershell	5763 227
-call epoll_create1	5991 667
-call epoll_ctl	6659 1001
-call epoll_wait	7661 941
-call fcntl.F_GETFD	8603 551
-call fcntl.F_GETFL	9155 551
-call fcntl.F_GETLEASE	9707 563
-call fcntl.F_GETOWN	10271 554
-call fcntl.F_GETPIPE_SZ	10826 569
-call fcntl.F_GETSIG	11396 555
-call fcntl.F_GET_SEALS	11952 566
-call fcntl.F_SETFL	12519 693
-call flock	13213 635
-call fsync	13849 494
-call ftruncate	14344 635
-call futimens	14980 764
-call getcwd	15745 631
-call getegid	16377 272
-call geteuid	16650 272
-call getgid	16923 270
-call getpgrp	17194 411
-call getpid	17606 270
-call getppid	17877 272
-call getsockname	18150 1050
-call getsockopt.SO_PEERCRED	19201 1401
-call getuid	20603 270
-call getxattr	20874 740
-call inotify_add_watch	21615 674
-call inotify_init1	22290 668
-call inotify_rm_watch	22959 610
-call kill	23570 521
-call lgetxattr	24092 746
-call link	24839 477
-call listen	25317 580
-call listxattr	25898 764
-call llistxattr	26663 769
-call lremovexattr	27433 519
-call lseek	27953 726
-call lsetxattr	28680 862
-call lstat	29543 552
-call memfd_create	30096 717
-call mkdir	30814 605
-call open	31420 717
-call open.O_CREAT	32138 927
-call opendir	33066 549
-call pipe2	33616 856
-call poll	34473 893
-call posix_getdents	35367 950
-call posix_openpt	36318 675
-call posix_spawn	36994 1065
-call posix_spawn_file_actions_addchdir_np	38060 617
-call posix_spawn_file_actions_addclose	38678 607
-call posix_spawn_file_actions_adddup2	39286 1065
-call posix_spawn_file_actions_addopen	40352 928
-call posix_spawn_file_actions_destroy	41281 627
-call posix_spawn_file_actions_init	41909 590
-call posix_spawnattr_destroy	42500 581
-call posix_spawnattr_init	43082 555
-call posix_spawnattr_setflags	43638 668
-call prctl.PR_SET_NAME	44307 501
-call prctl.PR_SET_NO_NEW_PRIVS	44809 901
-call prctl.PR_SET_PDEATHSIG	45711 515
-call prctl.PR_SET_SECCOMP	46227 992
-call pread	47220 885
-call ptsname_r	48106 732
-call pwrite	48839 837
-call read	49677 789
-call readdir	50467 555
-call readlink	51023 687
-call realpath	51711 662
-call recvmsg	52374 1071
-call removexattr	53446 515
-call rename	53962 485
-call renameat2	54448 895
-call rmdir	55344 441
-call sendmsg	55786 1083
-call setpriority	56870 663
-call setrlimit	57534 690
-call setsid	58225 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	58635 1005
-call setsockopt.SO_REUSEADDR	59641 943
-call setsockopt.TCP_NODELAY	60585 937
-call setusershell	61523 227
-call setxattr	61751 855
-call sigaddset	62607 658
-call sigemptyset	63266 531
-call sigismember	63798 658
-call sigpending	64457 528
-call sigprocmask	64986 1024
-call sigtimedwait	66011 1104
-call socket	67116 945
-call socketpair	68062 1083
-call stat	69146 548
-call statvfs	69695 570
-call statx	70266 1041
-call strerror	71308 357
-call symlink	71666 489
-call sync	72156 211
-call syncfs	72368 497
-call syscall.SYS_ioctl	72866 921
-call syscall.SYS_landlock_create_ruleset	73788 1091
-call syscall.SYS_landlock_restrict_self	74880 785
-call syscall.SYS_pidfd_open	75666 759
-call tcgetattr	76426 701
-call tcsetwinsize	77128 689
-call tzset	77818 213
-call unlink	78032 444
-call unlockpt	78477 503
-call vhangup	78981 401
-call waitpid	79383 771
-call write	80155 740
+call access	769 598
+call bind	1368 699
+call chmod	2068 619
+call clock_gettime	2688 652
+call close	3341 605
+call closedir	3947 613
+call connect	4561 714
+call dup	5276 556
+call endusershell	5833 241
+call epoll_create1	6075 667
+call epoll_ctl	6743 1015
+call epoll_wait	7759 955
+call fcntl.F_GETFD	8715 565
+call fcntl.F_GETFL	9281 565
+call fcntl.F_GETLEASE	9847 577
+call fcntl.F_GETOWN	10425 568
+call fcntl.F_GETPIPE_SZ	10994 583
+call fcntl.F_GETSIG	11578 569
+call fcntl.F_GET_SEALS	12148 580
+call fcntl.F_SETFL	12729 707
+call flock	13437 649
+call fsync	14087 508
+call ftruncate	14596 649
+call futimens	15246 778
+call getcwd	16025 645
+call getegid	16671 286
+call geteuid	16958 286
+call getgid	17245 284
+call getpgrp	17530 425
+call getpid	17956 284
+call getppid	18241 286
+call getsockname	18528 1064
+call getsockopt.SO_PEERCRED	19593 1415
+call getuid	21009 284
+call getxattr	21294 754
+call inotify_add_watch	22049 688
+call inotify_init1	22738 668
+call inotify_rm_watch	23407 624
+call kill	24032 535
+call lgetxattr	24568 760
+call link	25329 491
+call listen	25821 594
+call listxattr	26416 778
+call llistxattr	27195 783
+call lremovexattr	27979 533
+call lseek	28513 740
+call lsetxattr	29254 876
+call lstat	30131 566
+call memfd_create	30698 717
+call mkdir	31416 619
+call open	32036 717
+call open.O_CREAT	32754 927
+call opendir	33682 549
+call pipe2	34232 856
+call poll	35089 893
+call posix_getdents	35983 964
+call posix_openpt	36948 675
+call posix_spawn	37624 1079
+call posix_spawn_file_actions_addchdir_np	38704 631
+call posix_spawn_file_actions_addclose	39336 621
+call posix_spawn_file_actions_adddup2	39958 1079
+call posix_spawn_file_actions_addopen	41038 942
+call posix_spawn_file_actions_destroy	41981 627
+call posix_spawn_file_actions_init	42609 590
+call posix_spawnattr_destroy	43200 581
+call posix_spawnattr_init	43782 555
+call posix_spawnattr_setflags	44338 682
+call prctl.PR_SET_NAME	45021 515
+call prctl.PR_SET_NO_NEW_PRIVS	45537 915
+call prctl.PR_SET_PDEATHSIG	46453 529
+call prctl.PR_SET_SECCOMP	46983 969
+call pread	47953 899
+call ptsname_r	48853 746
+call pwrite	49600 851
+call read	50452 803
+call readdir	51256 569
+call readlink	51826 701
+call realpath	52528 676
+call recvmsg	53205 1071
+call removexattr	54277 529
+call rename	54807 499
+call renameat2	55307 909
+call rmdir	56217 455
+call sendmsg	56673 1063
+call setpriority	57737 677
+call setrlimit	58415 704
+call setsid	59120 423
+call setsockopt.NETLINK_ADD_MEMBERSHIP	59544 1019
+call setsockopt.SO_REUSEADDR	60564 957
+call setsockopt.TCP_NODELAY	61522 951
+call setusershell	62474 241
+call setxattr	62716 869
+call sigaddset	63586 672
+call sigemptyset	64259 545
+call sigismember	64805 672
+call sigpending	65478 542
+call sigprocmask	66021 1038
+call sigtimedwait	67060 1118
+call socket	68179 945
+call socketpair	69125 1083
+call stat	70209 562
+call statvfs	70772 584
+call statx	71357 1055
+call strerror	72413 371
+call symlink	72785 503
+call sync	73289 225
+call syncfs	73515 511
+call syscall.SYS_ioctl	74027 921
+call syscall.SYS_landlock_create_ruleset	74949 1091
+call syscall.SYS_landlock_restrict_self	76041 799
+call syscall.SYS_pidfd_open	76841 759
+call tcgetattr	77601 715
+call tcsetwinsize	78317 703
+call tzset	79021 227
+call unlink	79249 458
+call unlockpt	79708 517
+call vhangup	80226 415
+call waitpid	80642 785
+call write	81428 754
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -599,29 +599,29 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	80896 466
-layout dirent	81363 864
-layout epoll_event	82228 1877
-layout iovec	84106 1037
-layout landlock_ruleset_attr	85144 3979
-layout msghdr	89124 2792
-layout pollfd	91917 1642
-layout rlimit	93560 739
-layout siginfo_t	94300 2295
-layout sigset_t	96596 195
-layout sock_filter	96792 1692
-layout sock_fprog	98485 995
-layout stat	99481 3062
-layout statvfs	102544 1727
-layout statx	104272 4266
-layout termios	108539 817
-layout timespec	109357 759
-layout winsize	110117 1230
+layout cmsghdr	82183 466
+layout dirent	82650 864
+layout epoll_event	83515 1877
+layout iovec	85393 1037
+layout landlock_ruleset_attr	86431 3979
+layout msghdr	90411 2792
+layout pollfd	93204 1642
+layout rlimit	94847 739
+layout siginfo_t	95587 2295
+layout sigset_t	97883 195
+layout sock_filter	98079 1692
+layout sock_fprog	99772 995
+layout stat	100768 3062
+layout statvfs	103831 1727
+layout statx	105559 4266
+layout termios	109826 817
+layout timespec	110644 759
+layout winsize	111404 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 111348
+values 112635
 
 -- accept4
 local core, library = ...
@@ -654,6 +654,7 @@ local mode_masks = { 4, 2, 1 }
 local mode_values = { [0] = true }
 
 return function(path, mode)
+	core.sweep()
 	core.text("access, path", path)
 	core.flags("access, mode", mode, mode_masks, 0, mode_values)
 	local call = C
@@ -675,6 +676,7 @@ local core, library = ...
 local C = library.find("bind")
 
 return function(fd, addr)
+	core.sweep()
 	core.handle("bind, fd", library.kinds.Descriptor, fd)
 	core.memory("bind, addr", library.layouts.Bytes, addr, 0)
 	local len_size = addr.length
@@ -700,6 +702,7 @@ local mode_masks = { 256, 128, 64, 32, 16, 8, 4, 2, 1 }
 local mode_values = { [0] = true }
 
 return function(path, mode)
+	core.sweep()
 	core.text("chmod, path", path)
 	core.flags("chmod, mode", mode, mode_masks, 0, mode_values)
 	local call = C
@@ -722,6 +725,7 @@ local C = library.find("clock_gettime")
 local clk_values = { [1] = true, [0] = true }
 
 return function(clk, ts)
+	core.sweep()
 	core.choice("clock_gettime, clk", clk, clk_values)
 	core.memory("clock_gettime, ts", library.layouts.timespec, ts, 1)
 	core.writable(ts)
@@ -792,6 +796,7 @@ local core, library = ...
 local C = library.find("connect")
 
 return function(fd, addr)
+	core.sweep()
 	core.handle("connect, fd", library.kinds.Descriptor, fd)
 	core.memory("connect, addr", library.layouts.Bytes, addr, 0)
 	local len_size = addr.length
@@ -836,6 +841,7 @@ local core, library = ...
 local C = library.find("endusershell")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
@@ -871,6 +877,7 @@ local C = library.find("epoll_ctl")
 local op_values = { [1] = true, [3] = true, [2] = true }
 
 return function(epfd, op, fd, event)
+	core.sweep()
 	core.handle("epoll_ctl, epfd", library.kinds.Descriptor, epfd)
 	core.choice("epoll_ctl, op", op, op_values)
 	core.handle("epoll_ctl, fd", library.kinds.Descriptor, fd)
@@ -897,6 +904,7 @@ local core, library = ...
 local C = library.find("epoll_wait")
 
 return function(epfd, events, timeout)
+	core.sweep()
 	core.handle("epoll_wait, epfd", library.kinds.Descriptor, epfd)
 	core.memory("epoll_wait, events", library.layouts.epoll_event, events, 0)
 	core.writable(events)
@@ -923,6 +931,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETFD")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETFD, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -943,6 +952,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETFL")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETFL, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -963,6 +973,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETLEASE")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETLEASE, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -983,6 +994,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETOWN")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETOWN, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -1003,6 +1015,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETPIPE_SZ")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETPIPE_SZ, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -1023,6 +1036,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GETSIG")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GETSIG, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -1043,6 +1057,7 @@ local core, library = ...
 local C = library.find("fcntl_F_GET_SEALS")
 
 return function(fd)
+	core.sweep()
 	core.handle("fcntl.F_GET_SEALS, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -1065,6 +1080,7 @@ local arg_masks = { 1024, 2048 }
 local arg_values = { [0] = true }
 
 return function(fd, arg)
+	core.sweep()
 	core.handle("fcntl.F_SETFL, fd", library.kinds.Descriptor, fd)
 	core.flags("fcntl.F_SETFL, arg", arg, arg_masks, 0, arg_values)
 	local call = C
@@ -1088,6 +1104,7 @@ local op_masks = { 4 }
 local op_values = { [1] = true, [2] = true, [8] = true }
 
 return function(fd, op)
+	core.sweep()
 	core.handle("flock, fd", library.kinds.Descriptor, fd)
 	core.flags("flock, op", op, op_masks, 0, op_values)
 	local call = C
@@ -1109,6 +1126,7 @@ local core, library = ...
 local C = library.find("fsync")
 
 return function(fd)
+	core.sweep()
 	core.handle("fsync, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -1129,6 +1147,7 @@ local core, library = ...
 local C = library.find("ftruncate")
 
 return function(fd, length)
+	core.sweep()
 	core.handle("ftruncate, fd", library.kinds.Descriptor, fd)
 	core.channel("ftruncate, fd", fd)
 	core.whole("ftruncate, length", length, -9007199254740991, 9007199254740991)
@@ -1151,6 +1170,7 @@ local core, library = ...
 local C = library.find("futimens")
 
 return function(fd, times)
+	core.sweep()
 	core.handle("futimens, fd", library.kinds.Descriptor, fd)
 	if times ~= nil then
 		core.memory("futimens, times", library.layouts.timespec, times, 2)
@@ -1175,6 +1195,7 @@ local core, library = ...
 local C = library.find("getcwd")
 
 return function(buf)
+	core.sweep()
 	core.memory("getcwd, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
 	local size_size = buf.length
@@ -1198,6 +1219,7 @@ local core, library = ...
 local C = library.find("getegid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1211,6 +1233,7 @@ local core, library = ...
 local C = library.find("geteuid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1224,6 +1247,7 @@ local core, library = ...
 local C = library.find("getgid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1237,6 +1261,7 @@ local core, library = ...
 local C = library.find("getpgrp")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	core.errno[0] = 0
@@ -1256,6 +1281,7 @@ local core, library = ...
 local C = library.find("getpid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1269,6 +1295,7 @@ local core, library = ...
 local C = library.find("getppid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1283,6 +1310,7 @@ local C = library.find("getsockname")
 local new_len = library.type("uint32_t[1]")
 
 return function(fd, addr)
+	core.sweep()
 	core.handle("getsockname, fd", library.kinds.Descriptor, fd)
 	core.memory("getsockname, addr", library.layouts.Bytes, addr, 0)
 	core.writable(addr)
@@ -1315,6 +1343,7 @@ local level_values = { [1] = true }
 local new_len = library.type("uint32_t[1]")
 
 return function(fd, level, value)
+	core.sweep()
 	core.handle("getsockopt.SO_PEERCRED, fd", library.kinds.Descriptor, fd)
 	core.choice("getsockopt.SO_PEERCRED, level", level, level_values)
 	if value ~= nil then
@@ -1349,6 +1378,7 @@ local core, library = ...
 local C = library.find("getuid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -1362,6 +1392,7 @@ local core, library = ...
 local C = library.find("getxattr")
 
 return function(path, name, val)
+	core.sweep()
 	core.text("getxattr, path", path)
 	core.text("getxattr, name", name)
 	core.memory("getxattr, val", library.layouts.Bytes, val, 0)
@@ -1387,6 +1418,7 @@ local core, library = ...
 local C = library.find("inotify_add_watch")
 
 return function(fd, file, mask)
+	core.sweep()
 	core.handle("inotify_add_watch, fd", library.kinds.Descriptor, fd)
 	core.text("inotify_add_watch, file", file)
 	core.whole("inotify_add_watch, mask", mask, 0, 4294967295)
@@ -1432,6 +1464,7 @@ local core, library = ...
 local C = library.find("inotify_rm_watch")
 
 return function(fd, wd)
+	core.sweep()
 	core.handle("inotify_rm_watch, fd", library.kinds.Descriptor, fd)
 	core.whole("inotify_rm_watch, wd", wd, -2147483648, 2147483647)
 	local call = C
@@ -1453,6 +1486,7 @@ local core, library = ...
 local C = library.find("kill")
 
 return function(pid, sig)
+	core.sweep()
 	core.whole("kill, pid", pid, -2147483648, 2147483647)
 	core.whole("kill, sig", sig, -2147483648, 2147483647)
 	local call = C
@@ -1474,6 +1508,7 @@ local core, library = ...
 local C = library.find("lgetxattr")
 
 return function(path, name, val)
+	core.sweep()
 	core.text("lgetxattr, path", path)
 	core.text("lgetxattr, name", name)
 	core.memory("lgetxattr, val", library.layouts.Bytes, val, 0)
@@ -1499,6 +1534,7 @@ local core, library = ...
 local C = library.find("link")
 
 return function(old, new)
+	core.sweep()
 	core.text("link, old", old)
 	core.text("link, new", new)
 	local call = C
@@ -1520,6 +1556,7 @@ local core, library = ...
 local C = library.find("listen")
 
 return function(fd, backlog)
+	core.sweep()
 	core.handle("listen, fd", library.kinds.Descriptor, fd)
 	core.whole("listen, backlog", backlog, -2147483648, 2147483647)
 	local call = C
@@ -1541,6 +1578,7 @@ local core, library = ...
 local C = library.find("listxattr")
 
 return function(path, list)
+	core.sweep()
 	core.text("listxattr, path", path)
 	if list ~= nil then
 		core.memory("listxattr, list", library.layouts.Bytes, list, 0)
@@ -1567,6 +1605,7 @@ local core, library = ...
 local C = library.find("llistxattr")
 
 return function(path, list)
+	core.sweep()
 	core.text("llistxattr, path", path)
 	if list ~= nil then
 		core.memory("llistxattr, list", library.layouts.Bytes, list, 0)
@@ -1593,6 +1632,7 @@ local core, library = ...
 local C = library.find("lremovexattr")
 
 return function(path, name)
+	core.sweep()
 	core.text("lremovexattr, path", path)
 	core.text("lremovexattr, name", name)
 	local call = C
@@ -1615,6 +1655,7 @@ local C = library.find("lseek")
 local whence_values = { [0] = true, [1] = true, [2] = true }
 
 return function(fd, offset, whence)
+	core.sweep()
 	core.handle("lseek, fd", library.kinds.Descriptor, fd)
 	core.whole("lseek, offset", offset, -9007199254740991, 9007199254740991)
 	core.choice("lseek, whence", whence, whence_values)
@@ -1639,6 +1680,7 @@ local flags_masks = { 1, 2 }
 local flags_values = { [0] = true }
 
 return function(path, name, val, flags)
+	core.sweep()
 	core.text("lsetxattr, path", path)
 	core.text("lsetxattr, name", name)
 	core.memory("lsetxattr, val", library.layouts.Bytes, val, 0)
@@ -1664,6 +1706,7 @@ local core, library = ...
 local C = library.find("lstat")
 
 return function(path, st)
+	core.sweep()
 	core.text("lstat, path", path)
 	core.memory("lstat, st", library.layouts.stat, st, 1)
 	core.writable(st)
@@ -1712,6 +1755,7 @@ local mode_masks = { 256, 128, 64, 32, 16, 8, 4, 2, 1 }
 local mode_values = { [0] = true }
 
 return function(path, mode)
+	core.sweep()
 	core.text("mkdir, path", path)
 	core.flags("mkdir, mode", mode, mode_masks, 0, mode_values)
 	local call = C
@@ -1861,6 +1905,7 @@ local C = library.find("posix_getdents")
 local flags_values = { [0] = true }
 
 return function(fd, buf, flags)
+	core.sweep()
 	core.handle("posix_getdents, fd", library.kinds.Descriptor, fd)
 	core.memory("posix_getdents, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
@@ -1911,6 +1956,7 @@ local C = library.find("posix_spawn")
 local new_pid = library.type("int32_t[1]")
 
 return function(path, file_actions, attrp, argv, envp)
+	core.sweep()
 	core.text("posix_spawn, path", path)
 	if file_actions ~= nil then
 		core.handle("posix_spawn, file_actions", library.kinds.posix_spawn_file_actions_t, file_actions)
@@ -1938,6 +1984,7 @@ local core, library = ...
 local C = library.find("posix_spawn_file_actions_addchdir_np")
 
 return function(fa, path)
+	core.sweep()
 	core.handle("posix_spawn_file_actions_addchdir_np, fa", library.kinds.posix_spawn_file_actions_t, fa)
 	core.text("posix_spawn_file_actions_addchdir_np, path", path)
 	local call = C
@@ -1957,6 +2004,7 @@ local core, library = ...
 local C = library.find("posix_spawn_file_actions_addclose")
 
 return function(fa, fd)
+	core.sweep()
 	core.handle("posix_spawn_file_actions_addclose, fa", library.kinds.posix_spawn_file_actions_t, fa)
 	core.whole("posix_spawn_file_actions_addclose, fd", fd, 0, 2147483647)
 	local call = C
@@ -1976,6 +2024,7 @@ local core, library = ...
 local C = library.find("posix_spawn_file_actions_adddup2")
 
 return function(fa, srcfd, fd)
+	core.sweep()
 	core.handle("posix_spawn_file_actions_adddup2, fa", library.kinds.posix_spawn_file_actions_t, fa)
 	core.handle("posix_spawn_file_actions_adddup2, srcfd", library.kinds.Descriptor, srcfd)
 	core.channel("posix_spawn_file_actions_adddup2, srcfd", srcfd)
@@ -2002,6 +2051,7 @@ local flags_values = { [0] = true }
 local mode_values = { [0] = true }
 
 return function(fa, fd, path, flags, mode)
+	core.sweep()
 	core.handle("posix_spawn_file_actions_addopen, fa", library.kinds.posix_spawn_file_actions_t, fa)
 	core.whole("posix_spawn_file_actions_addopen, fd", fd, 0, 2147483647)
 	core.text("posix_spawn_file_actions_addopen, path", path)
@@ -2096,6 +2146,7 @@ local flags_masks = { 2, 128 }
 local flags_values = { [0] = true }
 
 return function(attr, flags)
+	core.sweep()
 	core.handle("posix_spawnattr_setflags, attr", library.kinds.posix_spawnattr_t, attr)
 	core.flags("posix_spawnattr_setflags, flags", flags, flags_masks, 0, flags_values)
 	local call = C
@@ -2115,6 +2166,7 @@ local core, library = ...
 local C = library.find("prctl_PR_SET_NAME")
 
 return function(name)
+	core.sweep()
 	core.text("prctl.PR_SET_NAME, name", name)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(name)) end
@@ -2139,6 +2191,7 @@ local arg4_values = { [0] = true }
 local arg5_values = { [0] = true }
 
 return function(on, arg3, arg4, arg5)
+	core.sweep()
 	core.choice("prctl.PR_SET_NO_NEW_PRIVS, on", on, on_values)
 	core.choice("prctl.PR_SET_NO_NEW_PRIVS, arg3", arg3, arg3_values)
 	core.choice("prctl.PR_SET_NO_NEW_PRIVS, arg4", arg4, arg4_values)
@@ -2162,6 +2215,7 @@ local core, library = ...
 local C = library.find("prctl_PR_SET_PDEATHSIG")
 
 return function(sig)
+	core.sweep()
 	core.whole("prctl.PR_SET_PDEATHSIG, sig", sig, 0, 64)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -2187,7 +2241,6 @@ return function(mode, filter)
 	core.sweep()
 	core.choice("prctl.PR_SET_SECCOMP, mode", mode, mode_values)
 	core.memory("prctl.PR_SET_SECCOMP, filter", library.layouts.sock_fprog, filter, 1)
-	core.writable(filter)
 	core.connect("prctl.PR_SET_SECCOMP, filter", filter, true, filter_reads, library)
 	core.separate("prctl.PR_SET_SECCOMP", { filter or false, false, filter_reads })
 	local call = C
@@ -2210,6 +2263,7 @@ local core, library = ...
 local C = library.find("pread")
 
 return function(fd, buf, offset)
+	core.sweep()
 	core.handle("pread, fd", library.kinds.Descriptor, fd)
 	core.memory("pread, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
@@ -2236,6 +2290,7 @@ local core, library = ...
 local C = library.find("ptsname_r")
 
 return function(fd, buf)
+	core.sweep()
 	core.handle("ptsname_r, fd", library.kinds.Descriptor, fd)
 	core.memory("ptsname_r, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
@@ -2259,6 +2314,7 @@ local core, library = ...
 local C = library.find("pwrite")
 
 return function(fd, buf, offset)
+	core.sweep()
 	core.handle("pwrite, fd", library.kinds.Descriptor, fd)
 	core.channel("pwrite, fd", fd)
 	core.memory("pwrite, buf", library.layouts.Bytes, buf, 0)
@@ -2284,6 +2340,7 @@ local core, library = ...
 local C = library.find("read")
 
 return function(fd, buf)
+	core.sweep()
 	core.handle("read, fd", library.kinds.Descriptor, fd)
 	core.memory("read, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
@@ -2309,6 +2366,7 @@ local core, library = ...
 local C = library.find("readdir")
 
 return function(dir)
+	core.sweep()
 	core.handle("readdir, dir", library.kinds.DIR, dir)
 	local call = C
 	if library.callback_count > 0 or dir.cell.leads_back then call = core.calling(library, C, core.list(dir)) end
@@ -2329,6 +2387,7 @@ local core, library = ...
 local C = library.find("readlink")
 
 return function(path, buf)
+	core.sweep()
 	core.text("readlink, path", path)
 	core.memory("readlink, buf", library.layouts.Bytes, buf, 0)
 	core.writable(buf)
@@ -2353,6 +2412,7 @@ local core, library = ...
 local C = library.find("realpath")
 
 return function(path, resolved_path)
+	core.sweep()
 	core.text("realpath, path", path)
 	core.memory("realpath, resolved_path", library.layouts.Bytes, resolved_path, 4096)
 	core.writable(resolved_path)
@@ -2406,6 +2466,7 @@ local core, library = ...
 local C = library.find("removexattr")
 
 return function(path, name)
+	core.sweep()
 	core.text("removexattr, path", path)
 	core.text("removexattr, name", name)
 	local call = C
@@ -2427,6 +2488,7 @@ local core, library = ...
 local C = library.find("rename")
 
 return function(old, new)
+	core.sweep()
 	core.text("rename, old", old)
 	core.text("rename, new", new)
 	local call = C
@@ -2450,6 +2512,7 @@ local flags_masks = { 1, 2 }
 local flags_values = { [0] = true }
 
 return function(oldfd, old, newfd, new, flags)
+	core.sweep()
 	core.handle("renameat2, oldfd", library.kinds.Descriptor, oldfd)
 	core.text("renameat2, old", old)
 	core.handle("renameat2, newfd", library.kinds.Descriptor, newfd)
@@ -2474,6 +2537,7 @@ local core, library = ...
 local C = library.find("rmdir")
 
 return function(path)
+	core.sweep()
 	core.text("rmdir, path", path)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
@@ -2501,7 +2565,6 @@ return function(fd, msg, flags)
 	core.handle("sendmsg, fd", library.kinds.Descriptor, fd)
 	core.channel("sendmsg, fd", fd)
 	core.memory("sendmsg, msg", library.layouts.msghdr, msg, 1)
-	core.writable(msg)
 	core.flags("sendmsg, flags", flags, flags_masks, 0, flags_values)
 	core.connect("sendmsg, msg", msg, true, msg_reads, library)
 	core.separate("sendmsg", { msg or false, false, msg_reads })
@@ -2527,6 +2590,7 @@ local which_values = { [0] = true }
 local who_values = { [0] = true }
 
 return function(which, who, prio)
+	core.sweep()
 	core.choice("setpriority, which", which, which_values)
 	core.choice("setpriority, who", who, who_values)
 	core.whole("setpriority, prio", prio, 0, 19)
@@ -2550,6 +2614,7 @@ local C = library.find("setrlimit")
 local res_values = { [9] = true, [4] = true, [1] = true }
 
 return function(res, rlim)
+	core.sweep()
 	core.choice("setrlimit, res", res, res_values)
 	core.memory("setrlimit, rlim", library.layouts.rlimit, rlim, 1)
 	core.connect("setrlimit, rlim", rlim, true, core.none, library)
@@ -2572,6 +2637,7 @@ local core, library = ...
 local C = library.find("setsid")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	core.errno[0] = 0
@@ -2592,6 +2658,7 @@ local C = library.find("setsockopt_NETLINK_ADD_MEMBERSHIP")
 local level_values = { [270] = true }
 
 return function(fd, level, value)
+	core.sweep()
 	core.handle("setsockopt.NETLINK_ADD_MEMBERSHIP, fd", library.kinds.Descriptor, fd)
 	core.choice("setsockopt.NETLINK_ADD_MEMBERSHIP, level", level, level_values)
 	core.memory("setsockopt.NETLINK_ADD_MEMBERSHIP, value", library.layouts.Bytes, value, 0)
@@ -2617,6 +2684,7 @@ local C = library.find("setsockopt_SO_REUSEADDR")
 local level_values = { [1] = true }
 
 return function(fd, level, value)
+	core.sweep()
 	core.handle("setsockopt.SO_REUSEADDR, fd", library.kinds.Descriptor, fd)
 	core.choice("setsockopt.SO_REUSEADDR, level", level, level_values)
 	core.memory("setsockopt.SO_REUSEADDR, value", library.layouts.Bytes, value, 0)
@@ -2642,6 +2710,7 @@ local C = library.find("setsockopt_TCP_NODELAY")
 local level_values = { [6] = true }
 
 return function(fd, level, value)
+	core.sweep()
 	core.handle("setsockopt.TCP_NODELAY, fd", library.kinds.Descriptor, fd)
 	core.choice("setsockopt.TCP_NODELAY, level", level, level_values)
 	core.memory("setsockopt.TCP_NODELAY, value", library.layouts.Bytes, value, 0)
@@ -2666,6 +2735,7 @@ local core, library = ...
 local C = library.find("setusershell")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
@@ -2679,6 +2749,7 @@ local flags_masks = { 1, 2 }
 local flags_values = { [0] = true }
 
 return function(path, name, val, flags)
+	core.sweep()
 	core.text("setxattr, path", path)
 	core.text("setxattr, name", name)
 	core.memory("setxattr, val", library.layouts.Bytes, val, 0)
@@ -2704,6 +2775,7 @@ local core, library = ...
 local C = library.find("sigaddset")
 
 return function(set, sig)
+	core.sweep()
 	core.memory("sigaddset, set", library.layouts.sigset_t, set, 1)
 	core.writable(set)
 	core.whole("sigaddset, sig", sig, -2147483648, 2147483647)
@@ -2727,6 +2799,7 @@ local core, library = ...
 local C = library.find("sigemptyset")
 
 return function(set)
+	core.sweep()
 	core.memory("sigemptyset, set", library.layouts.sigset_t, set, 1)
 	core.writable(set)
 	local call = C
@@ -2748,6 +2821,7 @@ local core, library = ...
 local C = library.find("sigismember")
 
 return function(set, sig)
+	core.sweep()
 	core.memory("sigismember, set", library.layouts.sigset_t, set, 1)
 	core.whole("sigismember, sig", sig, -2147483648, 2147483647)
 	core.connect("sigismember, set", set, true, core.none, library)
@@ -2770,6 +2844,7 @@ local core, library = ...
 local C = library.find("sigpending")
 
 return function(set)
+	core.sweep()
 	core.memory("sigpending, set", library.layouts.sigset_t, set, 1)
 	core.writable(set)
 	local call = C
@@ -2792,6 +2867,7 @@ local C = library.find("sigprocmask")
 local how_values = { [0] = true, [1] = true, [2] = true }
 
 return function(how, set, old)
+	core.sweep()
 	core.choice("sigprocmask, how", how, how_values)
 	if set ~= nil then
 		core.memory("sigprocmask, set", library.layouts.sigset_t, set, 1)
@@ -2821,6 +2897,7 @@ local core, library = ...
 local C = library.find("sigtimedwait")
 
 return function(mask, si, timeout)
+	core.sweep()
 	core.memory("sigtimedwait, mask", library.layouts.sigset_t, mask, 1)
 	if si ~= nil then
 		core.memory("sigtimedwait, si", library.layouts.siginfo_t, si, 1)
@@ -2906,6 +2983,7 @@ local core, library = ...
 local C = library.find("stat")
 
 return function(path, st)
+	core.sweep()
 	core.text("stat, path", path)
 	core.memory("stat, st", library.layouts.stat, st, 1)
 	core.writable(st)
@@ -2928,6 +3006,7 @@ local core, library = ...
 local C = library.find("statvfs")
 
 return function(path, buf)
+	core.sweep()
 	core.text("statvfs, path", path)
 	core.memory("statvfs, buf", library.layouts.statvfs, buf, 1)
 	core.writable(buf)
@@ -2954,6 +3033,7 @@ local mask_masks = { 2048 }
 local mask_values = { [2047] = true }
 
 return function(fd, path, flags, mask, stx)
+	core.sweep()
 	core.handle("statx, fd", library.kinds.Descriptor, fd)
 	if path ~= nil then
 		core.text("statx, path", path)
@@ -2982,6 +3062,7 @@ local core, library = ...
 local C = library.find("strerror")
 
 return function(errnum)
+	core.sweep()
 	core.whole("strerror, errnum", errnum, -2147483648, 2147483647)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -2996,6 +3077,7 @@ local core, library = ...
 local C = library.find("symlink")
 
 return function(old, new)
+	core.sweep()
 	core.text("symlink, old", old)
 	core.text("symlink, new", new)
 	local call = C
@@ -3017,6 +3099,7 @@ local core, library = ...
 local C = library.find("sync")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
@@ -3028,6 +3111,7 @@ local core, library = ...
 local C = library.find("syncfs")
 
 return function(fd)
+	core.sweep()
 	core.handle("syncfs, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -3101,6 +3185,7 @@ local C = library.find("syscall_SYS_landlock_restrict_self")
 local flags_values = { [0] = true }
 
 return function(ruleset_fd, flags)
+	core.sweep()
 	core.handle("syscall.SYS_landlock_restrict_self, ruleset_fd", library.kinds.Descriptor, ruleset_fd)
 	core.choice("syscall.SYS_landlock_restrict_self, flags", flags, flags_values)
 	local call = C
@@ -3145,6 +3230,7 @@ local core, library = ...
 local C = library.find("tcgetattr")
 
 return function(fd, tio)
+	core.sweep()
 	core.handle("tcgetattr, fd", library.kinds.Descriptor, fd)
 	core.memory("tcgetattr, tio", library.layouts.termios, tio, 1)
 	core.writable(tio)
@@ -3168,6 +3254,7 @@ local core, library = ...
 local C = library.find("tcsetwinsize")
 
 return function(fd, wsz)
+	core.sweep()
 	core.handle("tcsetwinsize, fd", library.kinds.Descriptor, fd)
 	core.memory("tcsetwinsize, wsz", library.layouts.winsize, wsz, 1)
 	core.connect("tcsetwinsize, wsz", wsz, true, core.none, library)
@@ -3190,6 +3277,7 @@ local core, library = ...
 local C = library.find("tzset")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
@@ -3201,6 +3289,7 @@ local core, library = ...
 local C = library.find("unlink")
 
 return function(path)
+	core.sweep()
 	core.text("unlink, path", path)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
@@ -3221,6 +3310,7 @@ local core, library = ...
 local C = library.find("unlockpt")
 
 return function(fd)
+	core.sweep()
 	core.handle("unlockpt, fd", library.kinds.Descriptor, fd)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
@@ -3241,6 +3331,7 @@ local core, library = ...
 local C = library.find("vhangup")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	core.errno[0] = 0
@@ -3263,6 +3354,7 @@ local options_values = { [0] = true }
 local new_wstatus = library.type("int32_t[1]")
 
 return function(pid, options)
+	core.sweep()
 	core.whole("waitpid, pid", pid, 1, 2147483647)
 	core.flags("waitpid, options", options, options_masks, 0, options_values)
 	local wstatus_place = new_wstatus()
@@ -3286,6 +3378,7 @@ local core, library = ...
 local C = library.find("write")
 
 return function(fd, buf)
+	core.sweep()
 	core.handle("write, fd", library.kinds.Descriptor, fd)
 	core.channel("write, fd", fd)
 	core.memory("write, buf", library.layouts.Bytes, buf, 0)

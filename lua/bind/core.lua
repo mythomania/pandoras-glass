@@ -106,7 +106,7 @@ local floor = math.floor
 --: Maker = Function({ Number }, { Memory })
 -- raw.lua, which documents its functions. core: the functions of this file that it calls
 --: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
---:     number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
+--:     number_of = Function({ Optional(Address) }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
 --:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), set_pointer_field = Function({ Memory, String, Optional(Address) }, {}), copy = Function({ Memory, Address, Number }, {}),
 --:     copy_out = Function({ Address, Memory, Number }, {}), start = Function({ Function({ Address }, {}) }, {}),
 --:     clear = Function({ Memory, Number }, {}), field = Function({ Layout, Address, String }, { Number }),
@@ -658,6 +658,17 @@ return function(outside)
 		end
 	end
 
+	-- C can already have the struct, if the call only reads it. It isn't changed then, and has to have this address and length already.
+	local function write_or_verify_struct_address(memory, index, link, address, size)
+		--: is(memory, Memory); is(index, Number); is(link, Link); is(address, Optional(Address)); is(size, Number)
+		--: returns()
+		if memory.store.count == 0 then
+			link.write(memory.p, index, address, size)
+		elseif raw.number_of(link.read(memory.p, index)) ~= raw.number_of(address) or link.length_of ~= "" and link.length and link.length(memory.p, index) ~= size then
+			tools.writable(memory)
+		end
+	end
+
 	-- Writes addresses and lengths into a struct, immediately before the call. All checks must be repeated here, because the
 	-- content can have changed since it was assigned. is_read: whether C reads it. reads: paths of what C only reads. before: the path to the struct
 	local function connect(label, memory, is_read, reads, library, before)
@@ -677,22 +688,23 @@ return function(outside)
 				local text, f = own and own.texts[link.name], own and own.functions[link.name]
 				if link.how == "callback" then
 					if f then
+						tools.writable(memory)
 						lend(label .. "." .. path, memory, index, link, f, library)
 					elseif not link.starts then
 						if not link.nullable then
 							error(label .. ": " .. path .. " has to be set", 3)
 						end
-						link.write(p, index, nil, 0)
+						write_or_verify_struct_address(memory, index, link, nil, 0)
 					end
 				elseif text then
-					link.write(p, index, raw.text_address(text), 0)
+					write_or_verify_struct_address(memory, index, link, raw.text_address(text), 0)
 				elseif handle then
 					cells.handle(label .. "." .. path, kind_of(library, link.kind), handle)
 					local cell = handle.cell
-					link.write(p, index, cell and cell.pointer, 0)
+					write_or_verify_struct_address(memory, index, link, cell and cell.pointer, 0)
 				elseif value then
 					local only_reads = link.reads or reads[path] == true
-					if not only_reads or value.layout.links or value.layout.carrier then
+					if not only_reads or value.layout.carrier then
 						tools.writable(value)
 					end
 					local size, carrier = value.length * link.scale / link.per, value.layout.carrier
@@ -715,9 +727,9 @@ return function(outside)
 					if needed ~= size then
 						error(label .. ": " .. path .. (" needs %d elements, and has %d"):format(needed, size), 3)
 					end
-					link.write(p, index, value.p, size)
+					write_or_verify_struct_address(memory, index, link, value.p, size)
 				elseif link.nullable then
-					link.write(p, index, nil, 0)
+					write_or_verify_struct_address(memory, index, link, nil, 0)
 				else
 					error(label .. ": " .. path .. " has to be set", 3)
 				end
@@ -775,7 +787,7 @@ return function(outside)
 	-- The running calls, the innermost last.
 	local running = {}
 	--: is(running, List(Running))
-	-- An error in a callback that C called outside of any call, for example while freeing something.
+	-- The first error in a callback that C called outside of any call, for example while freeing something.
 	local stray = nil
 	--: is(stray, Optional(Running))
 	-- The last finished call, if a callback failed in it. Its wrapper raises the error, after it has recorded what C did.
@@ -838,10 +850,10 @@ return function(outside)
 		for callback in pairs(library.callbacks) do
 			used[#used + 1] = callback
 		end
-		-- Objects that C passes to a callback can depend on any argument, or on anything connected to a callback.
+		-- Objects that C passes to a callback can depend on any argument, or on anything connected to a callback. The wrapper called
+		-- `sweep` before it checked the arguments: not here, because that can run callbacks, which can change them. Without it, an object
+		-- from an earlier callback would be marked as used, and a new one with the same address would be taken for it.
 		local entered = cells.enter(used)
-		-- This can run callbacks. The arguments have already been checked, so it must come after they are marked as used.
-		cells.sweep()
 		library.rounds = library.rounds + 1
 		if library.rounds % 64 == 0 then
 			ids.purge(library)
@@ -869,7 +881,6 @@ return function(outside)
 		local call = running[#running]
 		if not call then
 			call = new_running(NOTHING, nil)
-			stray = stray or call
 		end
 		if call.failed then
 			return nil, nil
@@ -884,6 +895,7 @@ return function(outside)
 		cells.hide(shown.list)
 		if has_failed then
 			call.failed, call.message = true, message
+			if #running == 0 then stray = stray or call end
 		end
 	end
 
