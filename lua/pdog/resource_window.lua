@@ -453,7 +453,7 @@ end
 --:   file_with = Optional(Function({ String, String }, { Optional(String) })),
 --:   create_file = Function({ String, doing.Content, Optional(String), Optional(ResourceWindow), Optional(String) }, {}),
 --:   save_state_immediately = Function({ ResourceWindow }, {}),
---:   edited = Function({ ResourceWindow, String, String, edits.Edit, fields.Field }, {}),
+--:   edited = Function({ ResourceWindow, String, String, Optional(edits.Edit), fields.Field }, {}),
 --:   texts = Function({ String }, { Map(String, fields.SavedFieldState) }),
 --:   adopt = Function({ String, String, fields.SavedFieldState }, {}),
 --:   buttons = { max_button_count = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) },
