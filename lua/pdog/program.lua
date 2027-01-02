@@ -2286,8 +2286,11 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 			local out = {} --: is(out, List(sources.Entry))
 			for _, one in ipairs(recent) do
 				local path = recent_path(one)
-				if path and o.kind(path) and finders.matches(name_of(path), typed) and (one.is_folder or not wants_folder) then
-					out[#out + 1] = { item = item_of({ at = disk_addresses.entry_address_from_path(reach, path), name = name_of(path), is_folder = one.is_folder, note = short(path) }, typed == ""), fit = nil }
+				local address = path and disk_addresses.entry_address_from_path(reach, path)
+				local is_draft = address ~= nil and draft_files.is_draft_address(address)
+				-- Once something is typed, the sources "windows" and "drafts" list the drafts.
+				if path and address and o.kind(path) and finders.matches(name_of(path), typed) and (one.is_folder or not wants_folder) and not (is_draft and typed:find("%S")) then
+					out[#out + 1] = { item = item_of({ at = address, name = draft_files.find_shown_name(address, name_of(path)), is_folder = one.is_folder, note = is_draft and "Draft · Unsaved" or short(path) }, typed == ""), fit = nil }
 				end
 			end
 			if finders.matches_word_prefixes("Home folder", typed) then out[#out + 1] = { item = item_of({ at = disk_addresses.entry_address_from_path(reach, o.home), name = "Home folder", is_folder = true, note = "" }, typed == ""), fit = nil } end
@@ -2756,7 +2759,16 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 					if trouble ~= "" and front then front.show_message(trouble) end
 				end)
 			end } or nil
-		end, create_files_with_shown_content = unsaved_changes_in_copies.create_files_for_other_programs, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, create_files_with_shown_content = unsaved_changes_in_copies.create_files_for_other_programs, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and function(things, folder_address, archive_name, archive_format, from_window, on_packed)
+			if not draft_files.is_drafts_folder(folder_address) then return pasted.pack(things, folder_address, archive_name, archive_format, from_window, on_packed) end
+			-- A draft has no folder that the person knows, so they have to be told where its archive is.
+			local folder_path = last_place or o.home
+			pasted.pack(things, disk_addresses.folder_address_from_path(reach, folder_path), archive_name, archive_format, from_window, function(change, why)
+				local list_brought = change and change.brought
+				local archive = list_brought and list_brought(true)[1]
+				on_packed(change, why == "" and archive and "“" .. archive.name .. "” is in " .. short(folder_path) .. "." or why)
+			end)
+		end or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, drop_preview = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)

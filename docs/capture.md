@@ -40,7 +40,8 @@ unsaved changes work as for any file. It isn't among the user's files until they
 
 A draft has no original, so putting one into a folder, or into the trash, makes a file there and removes the draft, once the file is complete (`lua/pdog/undoable_actions_for_drafts.lua`).
 Undo brings the draft back: until the next start that can't undo it any more, its file is in `drafts_set_aside/`. The draft stays if it was changed since it was copied, if another program
-is waiting for an answer about it ([asking.md](asking.md)), or if it was given to another program.
+is waiting for an answer about it ([asking.md](asking.md)), or if it was given to another program. Compressing a draft leaves it too. The archive goes to the folder where the last
+draft was saved, or to the home folder, and the window says so.
 
 Ctrl+S on a draft is meant to ask for a place, as in every program whose document has no file yet. Only picture drafts do that so far.
 

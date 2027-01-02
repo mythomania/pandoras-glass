@@ -1601,7 +1601,10 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			for i, one in ipairs(formats and formats() or {}) do choices[i], endings[one.format_id] = { value = one.format_id, label = one.format_label, secondary_text = one.archive_extension }, one.archive_extension end
 			-- One is called as it is, without what says its kind, and several as the folder that they're in.
 			local _, around_name = thing.split_entry_address(beside_at)
-			local proposed = #what == 1 and (thing.find_part_of_type(types, first_one, KIND) and first_one.name or first_one.name:match("^(.+)%.[^.]+$") or first_one.name) or around_name or ""
+			-- The title of a screenshot draft isn't a file's name, and ends with the time "18.45.40".
+			local is_screenshot_title = program.is_draft(first_one.address) and first_one.name:find("%.%d+$") ~= nil
+			if program.is_draft(first_one.address) then around_name = nil end
+			local proposed = #what == 1 and ((is_screenshot_title or thing.find_part_of_type(types, first_one, KIND)) and first_one.name or first_one.name:match("^(.+)%.[^.]+$") or first_one.name) or around_name or ""
 			if proposed == "" then proposed = "Archive" end
 			out[#out + 1] = { id = "compress", required_parameters = {
 				{ name = "format", value_type = "choice", label = "Archive format", choices = choices },
