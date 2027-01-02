@@ -254,6 +254,8 @@ return function(c)
 			end
 		elseif node.type == "Index" and not c.library_name(node) and c.shape_of(node.object) == "set" then
 			return { k = "call", f = field(c.value(node.object), "has"), args = { c.value(node.key) }, at = node.from }
+		elseif node.type == "Index" and c.browser_function_presence_test(node) then
+			return c.browser_function_presence_test(node)
 		end
 		local kinds = c.kinds_of(node)
 		if not c.is_tricky(kinds) then

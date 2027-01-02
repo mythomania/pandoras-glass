@@ -70,6 +70,13 @@ return function(c)
 		return (mode == "none" or c.result_count(node) == 0) and js or without_null(js, node)
 	end
 
+	-- Testing whether a browser object has a function loses no object, unlike using the function as a value.
+	function c.browser_function_presence_test(node)
+		local object, name = parts_of(node)
+		if not object or not is_browser(object) or not c.kinds_of(node)["function"] or name == "new" or name == "of" or name == "put" or METHODS[name] then return nil end
+		return nodes.field(c.value(object), name, node.from)
+	end
+
 	function c.browser_field(node)
 		local object, name = parts_of(node)
 		if not object or not is_browser(object) then return nil end

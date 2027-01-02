@@ -11,7 +11,6 @@ local weak = require("web.weak_map")
 
 local M = {}
 
---: local DirectoryEntry = browsers.FileSystemDirectoryEntry
 --: local Entry = browsers.FileSystemEntry
 --: local Given = selections.DataOffer
 --: Listed = Function({ Optional(List(Came)), String }, {})
@@ -31,14 +30,15 @@ function M.files_of(given)
 end
 
 -- Tells all of them at once, as files, once each has said what it is.
-local list_of = function(_, _, _) end --: is(list_of, Function({ browsers.Window, DirectoryEntry, Listed }, {}))
-local function folder_of(browser, name, directory)
-	--: is(browser, browsers.Window); is(name, String); is(directory, DirectoryEntry)
+local list_of = function(_, _) end --: is(list_of, Function({ Entry, Listed }, {}))
+local function folder_of(entry)
+	--: is(entry, Entry)
 	--: returns(Came)
-	return { name = name, file = nil, list = function(told) list_of(browser, directory, told) end, is_bare = false }
+	return { name = entry.name, file = nil, list = function(told) list_of(entry, told) end, is_bare = false }
 end
-list_of = function(browser, directory_to_list, told)
-	local reader, all = directory_to_list.createReader(), {} --: is(all, List(Came))
+list_of = function(entry, told)
+	if not entry.createReader then return told(nil, "not a folder") end
+	local reader, all = entry.createReader(), {} --: is(all, List(Came))
 	local more = function() end --: is(more, Function({}, {}))
 	local function failed(trouble)
 		--: is(trouble, browsers.Error)
@@ -49,16 +49,14 @@ list_of = function(browser, directory_to_list, told)
 		--: is(some, List(Entry)); is(i, Number)
 		local one = some[i]
 		if not one then return more() end
-		local directory = browser.FileSystemDirectoryEntry.of(one)
-		local file_entry = browser.FileSystemFileEntry.of(one)
-		if file_entry then
-			file_entry.file(function(file)
+		if one.isDirectory then
+			all[#all + 1] = folder_of(one)
+			add(some, i + 1)
+		elseif one.file then
+			one.file(function(file)
 				all[#all + 1] = { name = one.name, file = file, list = nil, is_bare = false }
 				add(some, i + 1)
 			end, failed)
-		else
-			if directory then all[#all + 1] = folder_of(browser, one.name, directory) end
-			add(some, i + 1)
 		end
 	end
 	-- Chrome gives at most 100 at a time, and none at the end.
@@ -104,8 +102,7 @@ function M.given_of(browser, data, event)
 	for _, item in ipairs(data.items) do
 		if item.kind == "file" then
 			local entry, file = item.webkitGetAsEntry(), item.getAsFile()
-			local directory = entry and browser.FileSystemDirectoryEntry.of(entry)
-			if entry and directory then files[#files + 1] = folder_of(browser, entry.name, directory) elseif file then files[#files + 1] = { name = file.name, file = file, list = nil, is_bare = not event and file.name:find("^image%.%w+$") ~= nil and browser.Date.new().getTime() - file.lastModified < JUST_NOW_MS } end
+			if entry and entry.isDirectory then files[#files + 1] = folder_of(entry) elseif file then files[#files + 1] = { name = file.name, file = file, list = nil, is_bare = not event and file.name:find("^image%.%w+$") ~= nil and browser.Date.new().getTime() - file.lastModified < JUST_NOW_MS } end
 		end
 	end
 	local given = { media_types = types, read = function(mime, told) told(texts[mime]) end, set_accepted_type = nothing, finish_reading = nothing, get_pressed_modifiers = event and function() return { is_ctrl_pressed = event.ctrlKey, is_shift_pressed = event.shiftKey, is_alt_pressed = event.altKey, is_super_pressed = event.metaKey } end or nil, set_drop_effect = event and function(verb)

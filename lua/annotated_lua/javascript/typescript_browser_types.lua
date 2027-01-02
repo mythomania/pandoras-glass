@@ -55,11 +55,7 @@ local TYPE_TEXTS_BY_FILE = {
 	FileReader = "globalThis.FileReader",
 	FileReaders = "typeof globalThis.FileReader",
 	FileSystemDirectoryReader = "globalThis.FileSystemDirectoryReader",
-	FileSystemDirectoryEntries = "typeof globalThis.FileSystemDirectoryEntry",
-	FileSystemDirectoryEntry = "globalThis.FileSystemDirectoryEntry",
 	FileSystemEntry = "globalThis.FileSystemEntry",
-	FileSystemFileEntries = "typeof globalThis.FileSystemFileEntry",
-	FileSystemFileEntry = "globalThis.FileSystemFileEntry",
 	FocusOptions = "globalThis.FocusOptions",
 	FontFace = "globalThis.FontFace",
 	FontFaceSet = "globalThis.FontFaceSet",
@@ -154,6 +150,7 @@ local TYPE_TEXTS_BY_FILE = {
 local ADDED_MEMBER_NAMES_BY_FILE = {
 ["lua/web/browser.lua"] = {
 	ClickEvent = { "pointerType" },
+	FileSystemEntry = { "file", "createReader" },
 	Window = { "EyeDropper" },
 },
 }
