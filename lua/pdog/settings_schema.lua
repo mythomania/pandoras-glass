@@ -719,6 +719,7 @@ function Settings.read(at)
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		notifications = Notifications.read(section(at, "notifications", "Where notifications are shown.")),
 		tabs = Tabs.read(section(at, "tabs", "Tabs: several files and folders in one window.")),
+		window_main_row_controls = entries(at, "window_main_row_controls", TEXTS, at.name_suggestions_by_list_name.types or {}, "Controls in the main row of a window, in order, by type of file, such as picture = [\"previous_item\", \"next_item\", \"edit\"]. An empty list leaves the row empty. Default: the built-in controls."),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys. A command can have arguments: \"set_property name=rating value=5\"."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),
 	}, Settings)

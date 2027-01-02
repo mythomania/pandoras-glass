@@ -22,6 +22,8 @@ end
 -- far.
 -- requested_focus_path: the element that gets the focus as soon as it exists. In a nested UI (ui.elements' NestedUiContext), "" is its
 -- first focusable element.
+-- requested_visible_path: the element that the next update scrolls into view. must_requested_path_be_at_top: whether it's scrolled to the
+-- top of the views around it, instead of only as far as needed.
 -- changes: records "over ", "down ", "at " and "in " with a path, for the pointer over it, a press, the focus, and the focus within it; "w
 -- " with a width.
 function M.new()
@@ -30,7 +32,7 @@ function M.new()
 	--: is(hovered_paths, PathSet)
 	--: is(pressed_paths, PathSet)
 	--: is(queried_widths, Set(Number))
-	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, changes = change_tracking.create_change_log() }, InteractionState)
+	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, requested_visible_path = nil, must_requested_path_be_at_top = false, changes = change_tracking.create_change_log() }, InteractionState)
 end
 
 -- Requests the focus for the element, which gets it if it exists after the next update.
@@ -38,6 +40,12 @@ function InteractionState:request_focus(path)
 	--: is(path, String)
 	--: returns()
 	self.requested_focus_path = path
+end
+
+function InteractionState:request_scroll_into_view(path, must_be_at_top)
+	--: is(path, String); is(must_be_at_top, Boolean)
+	--: returns()
+	self.requested_visible_path, self.must_requested_path_be_at_top = path, must_be_at_top
 end
 
 -- Returns whether the pointer is over the element or something in it.

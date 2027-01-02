@@ -5,13 +5,14 @@ import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import font_specimen from "./font_specimen.js";
+import { create_formatted_text_converter } from "./startup/formatted_text_nodes.js";
 /** @import { Parts } from "../browser_client/program.js" */
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), width: w, height: h });
 
 /** The Bridge of lua/browser_client/javascript_modules.lua, for lua/browser_client/presentation.lua. */
 const bridge = {
-	native, picture_of,
+	native, picture_of, formatted_text_converter: create_formatted_text_converter(() => undefined),
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/text_field.js").Field} */ field) => field.difference(),

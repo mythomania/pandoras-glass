@@ -16,7 +16,7 @@ local M = {}
 --: local HTMLElement = browsers.HTMLElement
 --: Origin = { node = browsers.Element, from = markup.ElementOrigin }
 -- write(node, text): gives a field another text, which the browser can take back. put(parent, node, before): moves or inserts it, so that what it has loaded stays if the browser can do that.
---: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}) }
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}), keep_selection = Function({ browsers.Element, Function({}, {}) }, {}) }
 --: Matcher = { match = Function({ browsers.Element, Wanted }, {}), match_all = Function({ browsers.Element, List(Piece), Optional(browsers.Element) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ browsers.Element }, {}) }
 
 local SVG = "http://www.w3.org/2000/svg"
@@ -37,6 +37,32 @@ local function value_of(wanted, name)
 	--: returns(Optional(String))
 	for _, one in ipairs(wanted and wanted.attributes or {}) do if one[1] == name then return one[2] end end
 	return nil
+end
+
+-- Whether texts stand beside elements in it, as in a paragraph with a link.
+local function is_mixed(piece)
+	--: is(piece, Optional(Wanted))
+	--: returns(Boolean)
+	local children = piece and piece.children or {}
+	if #children < 2 then return false end
+	for _, one in ipairs(children) do if one.discriminator == "words" then return true end end
+	return false
+end
+
+local function is_same(a, b)
+	--: is(a, Piece); is(b, Piece)
+	--: returns(Boolean)
+	if a.discriminator == "words" then return b.discriminator == "words" and a.text == b.text end
+	if b.discriminator == "words" or a.tag ~= b.tag or #a.attributes ~= #b.attributes or #a.children ~= #b.children then return false end
+	for i, one in ipairs(a.attributes) do
+		local other = b.attributes[i]
+		if not other or one[1] ~= other[1] or one[2] ~= other[2] then return false end
+	end
+	for i, one in ipairs(a.children) do
+		local other = b.children[i]
+		if not other or not is_same(one, other) then return false end
+	end
+	return true
 end
 
 function M.new(browser, native)
@@ -132,7 +158,21 @@ function M.new(browser, native)
 		set_attributes(node, piece, before)
 		local from, is_area = piece.element_origin, piece.tag == "textarea"
 		local thing = from and from.discriminator == "thing" and from.page_element or nil
-		-- A text is always alone.
+		if is_mixed(piece) then
+			-- Made anew as a whole, as texts have no names to find them by.
+			if before and is_same(before, piece) then return end
+			node.replaceChildren()
+			for _, one in ipairs(piece.children) do
+				if one.discriminator == "words" then node.insertAdjacentText("beforeend", one.text) else
+					local inner = document.createElement(one.tag)
+					matcher.match(inner, one)
+					node.append(inner)
+				end
+			end
+			return
+		end
+		if is_mixed(before) then node.replaceChildren() end
+		-- Otherwise a text is alone.
 		local first, first_before = piece.children[1], before and before.children[1]
 		if first and first.discriminator == "words" then
 			-- Of a textarea, that is only what it begins with; a change of it would be one of the text, which nobody could undo.
@@ -159,7 +199,8 @@ function M.new(browser, native)
 			local node = known or piece.tag == "svg" and document.createElementNS(SVG, "svg") or document.createElement(piece.tag)
 			if not known then matcher.match(node, piece) end
 			if next_one and node == next_one then next_one = own(next_one.nextElementSibling) else native.put(parent, node, next_one) end
-			if known then matcher.match(node, piece) end
+			-- Code gets its colors while somebody may already have selected some of it.
+			if known and piece.tag == "code" then native.keep_selection(node, function() matcher.match(node, piece) end) elseif known then matcher.match(node, piece) end
 		end
 		while next_one and next_one ~= before do
 			local gone = next_one

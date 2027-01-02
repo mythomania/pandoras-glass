@@ -1,7 +1,7 @@
--- Markdown as elements (ui.markdown_elements): what is shown, and that nothing in it can be loaded.
+-- Markdown as elements (pdog.startup.markdown_elements): what is shown, and that nothing in it can be loaded.
 local handed = require("pdog_tests.handed")
 local elements = require("ui.elements")
-local marked_up = require("ui.markdown_elements")
+local create_markdown_elements = require("pdog.startup.markdown_elements").create_markdown_elements
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -23,7 +23,7 @@ local function texts_of(text, most)
 			else assert(one.discriminator == "drawing", one.discriminator) end
 		end
 	end
-	look(marked_up.create_elements(text, { user_preferences = { get_text_style = function() return style end, is_right_to_left = false }, text_size_px = 14, text_color = 0xff000000, line_color = 0xff888888, should_fill_width = true, max_bytes = most or 1000 }))
+	look(create_markdown_elements(text, { user_preferences = { get_text_style = function() return style end, is_right_to_left = false }, text_size_px = 14, text_color = 0xff000000, line_color = 0xff888888, should_fill_width = true, max_bytes = most or 1000 }))
 	return table.concat(out, "\n")
 end
 

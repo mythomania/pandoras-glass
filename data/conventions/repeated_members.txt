@@ -656,30 +656,31 @@ lua/documents/document_converter.lua ConversionRequest: original target title ha
 lua/documents/document_converter.lua ConvertedDocument: content format
 lua/documents/document_converter.lua DocumentConverter: targets convert
 lua/documents/document.lua DocumentFormat: name file_extension
-lua/documents/document.lua StyleMark: discriminator start_byte end_byte text_style
-lua/documents/document.lua CodeMark: discriminator start_byte end_byte
-lua/documents/document.lua LinkMark: discriminator start_byte end_byte destination title
-lua/documents/document.lua ImageMark: discriminator start_byte end_byte destination title
-lua/documents/document.lua FormulaMark: discriminator start_byte end_byte notation source is_display
-lua/documents/document.lua FootnoteMark: discriminator start_byte end_byte blocks
+lua/documents/document.lua MarkedTextRange: start_byte end_byte
+lua/documents/document.lua LinkMarkWithDestination: discriminator destination title
+lua/documents/document.lua FootnoteMarkWithBlocks: discriminator blocks
+lua/documents/document.lua ParagraphBlockWithMarks: discriminator text marks
+lua/documents/document.lua HeadingBlockWithMarks: discriminator text marks level name
+lua/documents/document.lua CodeBlockWithMarks: discriminator text marks language
+lua/documents/document.lua ListItemWithBlocks: blocks is_checked
+lua/documents/document.lua ListBlockWithBlocks: discriminator items is_ordered first_item_number
+lua/documents/document.lua QuoteBlockWithBlocks: discriminator blocks
+lua/documents/document.lua GroupBlockWithBlocks: discriminator blocks
+lua/documents/document.lua DocumentTableCellWithBlocks: blocks align column_span row_span
+lua/documents/document.lua TableBlockWithBlocks: discriminator rows
+lua/documents/document.lua StyleMark: discriminator text_style
+lua/documents/document.lua CodeMark: discriminator
+lua/documents/document.lua ImageMark: discriminator destination title
+lua/documents/document.lua FormulaMark: discriminator notation source is_display
 lua/documents/document.lua CitedSource: key prefix suffix
-lua/documents/document.lua CitationMark: discriminator start_byte end_byte
-lua/documents/document.lua InsertionMark: discriminator start_byte end_byte author_name suggested_at_unix_seconds
-lua/documents/document.lua DeletionMark: discriminator start_byte end_byte author_name suggested_at_unix_seconds
-lua/documents/document.lua CommentMark: discriminator start_byte end_byte author_name text
-lua/documents/document.lua TagMark: discriminator start_byte end_byte name
-lua/documents/document.lua EmbedMark: discriminator start_byte end_byte destination
-lua/documents/document.lua PlaceholderMark: discriminator start_byte end_byte
-lua/documents/document.lua UnknownMark: discriminator start_byte end_byte description
-lua/documents/document.lua ParagraphBlock: discriminator text marks
-lua/documents/document.lua HeadingBlock: discriminator text marks level name
-lua/documents/document.lua CodeBlock: discriminator text marks language
-lua/documents/document.lua ListItem: blocks is_checked
-lua/documents/document.lua ListBlock: discriminator items is_ordered first_item_number
-lua/documents/document.lua QuoteBlock: discriminator blocks
-lua/documents/document.lua GroupBlock: discriminator blocks
-lua/documents/document.lua DocumentTableCell: blocks align column_span row_span
-lua/documents/document.lua TableBlock: discriminator rows
+lua/documents/document.lua CitationMark: discriminator
+lua/documents/document.lua InsertionMark: discriminator author_name suggested_at_unix_seconds
+lua/documents/document.lua DeletionMark: discriminator author_name suggested_at_unix_seconds
+lua/documents/document.lua CommentMark: discriminator author_name text
+lua/documents/document.lua TagMark: discriminator name
+lua/documents/document.lua EmbedMark: discriminator destination
+lua/documents/document.lua PlaceholderMark: discriminator
+lua/documents/document.lua UnknownMark: discriminator description
 lua/documents/document.lua ThematicBreakBlock: discriminator
 lua/documents/document.lua UnknownBlock: discriminator description
 lua/documents/document.lua Passage: block start_byte end_byte
@@ -706,13 +707,14 @@ lua/documents/docx.lua OpenList: numbering_id numbering_level
 lua/documents/docx.lua ParsedParagraph: block numbering_id numbering_level is_quote
 lua/documents/docx.lua RunRange: part_index source_start_byte source_end_byte
 lua/documents/html.lua InlineContent: text_builder
-lua/documents/html.lua -: name blocks
 lua/documents/text_merge.lua MergeConflict: original theirs
 lua/documents/libreoffice.lua LibreOfficeOptions: event_loop program working_directory comparison_reader
 lua/documents/lua_syntax.lua ParsedNode: type from to name nodes
 lua/documents/lua_syntax.lua ParseError: message from to
 lua/documents/lua_syntax.lua LuaToken: kind from to
 lua/documents/lua_syntax.lua LuaParser: read
+lua/documents/nested_text_marks.lua UnmarkedTextPiece: discriminator
+lua/documents/nested_text_marks.lua MarkedTextPiece: discriminator
 lua/documents/markdown.lua SourceLine: text source_start_byte source_end_byte
 lua/documents/markdown.lua LinkDefinition: destination title
 lua/documents/markdown.lua FootnoteDefinition: lines source_start_byte source_end_byte is_used
@@ -946,7 +948,6 @@ lua/pdog/desktop_presentation.lua Stand: raw make
 lua/pdog/device_helpers.lua Options: settings list kept
 lua/pdog/disk.lua Inside: path within names
 lua/pdog/disk.lua Place: address names
-lua/pdog/document_formats.lua Reading: reader format
 lua/pdog/undoable_actions.lua BackPlace: thing folder_at name
 lua/pdog/undoable_actions.lua Files: trashed key is_in_trash put_in_trash put_back copy pack
 lua/pdog/undoable_actions.lua NewItem: name is_folder write
@@ -2865,10 +2866,8 @@ lua/pages/formulas/tex.lua Parser: source position nesting_depth error_message
 lua/pages/formulas/tex.lua Column: css
 lua/pages/formulas/tex.lua Table: attributes get_column
 lua/pages/formulas/tex.lua Environment: get_column math_style
-lua/pages/from_document.lua Options: get_syntax_tree get_image_replacement
-lua/pages/from_document.lua ImageReplacementLink: label target_url
-lua/pages/from_document.lua DocumentStyle: background_color is_embedded text_color border_color accent_color font_families secondary_text_color font_size_px
-lua/pages/from_document.lua OpenMark: mark element
+lua/pages/document_page_converter.lua ImageReplacementLink: label target_url
+lua/pages/document_page_converter.lua DocumentStyle: background_color is_embedded text_color border_color accent_color font_families secondary_text_color font_size_px
 lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/inline_formatting.lua AtomicInlineSize: width height baseline
 lua/pages/inline_formatting.lua AtomicInline: measure layout
@@ -2985,9 +2984,10 @@ lua/pages/css_values.lua Length: px percentage
 lua/pages/css_values.lua LengthContext: font_size root_font_size viewport_width viewport_height zero_width_ratio
 lua/pages/document_view.lua PageSource: discriminator html
 lua/pages/document_view.lua DocumentSource: discriminator document
+lua/pages/document_view.lua DomPageSource: discriminator
 lua/pages/document_view.lua SyntaxHighlighting: get_color
 lua/pages/document_view.lua Heading: level id text
-lua/pages/document_view.lua Options: fonts is_dark get_syntax_tree open_link get_image_replacement
+lua/pages/document_view.lua Options: fonts is_dark open_link
 lua/pages/document_view.lua Activatable: element url accessible_name rectangles is_expanded
 lua/pages/document_view.lua Accessibility: role name
 lua/pages/document_view.lua LeafLayout: height fragment first_text_block_index last_text_block_index space_above
@@ -3957,7 +3957,8 @@ lua/ui/input_bindings.lua CommandEvent: text input key_name is_repeat is_down po
 lua/ui/input_bindings.lua Command: run is_available
 lua/ui/input_bindings.lua PointerInputBinding: command_id pointer_input
 lua/ui/buttons.lua ButtonDescription: description is_destructive id label shortcut_text is_checked icon_name
-lua/ui/buttons.lua ButtonRowOptions: label buttons user_preferences colors on_hint_changed max_width_px
+lua/ui/buttons.lua ButtonRowOptions: label buttons max_width_px
+lua/ui/buttons.lua SingleButtonOptions: user_preferences colors on_hint_changed
 lua/ui/choice.lua SavedListSelection: active_key selected_keys
 lua/ui/chooser.lua ChooserChoice: is_destructive id label secondary_text is_checked icon_name shortcut_text
 lua/ui/chooser.lua ChoiceGroup: label discriminator choices
@@ -4161,25 +4162,27 @@ lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua TabStripOptions: label tabs user_preferences colors
 lua/ui/text_commands.lua Command: id label requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature run
 lua/ui/text_commands.lua CommandRequirements: requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature
-lua/ui/page_description.lua HeadingElement: discriminator key style_rule state_names text
-lua/ui/page_description.lua TextElement: discriminator key style_rule state_names text font_family accessible_name progress
-lua/ui/page_description.lua PictureElement: discriminator key style_rule state_names picture_name
-lua/ui/page_description.lua LinkElement: discriminator key style_rule state_names text accessible_name picture_name target_url
+lua/ui/page_description.lua StyledPageElement: key style_rule state_names
+lua/ui/page_description.lua HeadingElement: discriminator text
+lua/ui/page_description.lua TextElement: discriminator text font_family accessible_name progress
+lua/ui/page_description.lua PictureElement: discriminator picture_name
+lua/ui/page_description.lua LinkElement: discriminator text accessible_name picture_name target_url
 lua/ui/page_description.lua MenuItem: state_names shortcuts key text press is_disabled checked_state has_separator_above list_submenu_items opened_dialog_key
-lua/ui/page_description.lua ButtonElement: discriminator key style_rule state_names text accessible_name picture_name press is_disabled shortcuts list_menu_items opened_dialog_key
-lua/ui/page_description.lua FieldElement: discriminator key style_rule state_names accessible_name text_field font_family tab_width should_indent_wrapped_lines highlight_colors on_editing_ended display_options
-lua/ui/page_description.lua CheckboxElement: discriminator key style_rule state_names text accessible_name checked_state set_checked is_disabled
-lua/ui/page_description.lua SingleChoiceElement: discriminator key style_rule state_names accessible_name item_source selected_key is_disabled
-lua/ui/page_description.lua SliderElement: discriminator key style_rule state_names accessible_name value value_text set_value is_disabled get_live_value waveform
-lua/ui/page_description.lua MeterElement: discriminator key style_rule state_names accessible_name value value_text
-lua/ui/page_description.lua DisclosureElement: discriminator key style_rule state_names text is_open set_open content
-lua/ui/page_description.lua GroupElement: discriminator key style_rule state_names accessible_name children list_menu_items
+lua/ui/page_description.lua ButtonElement: discriminator text accessible_name picture_name press is_disabled shortcuts list_menu_items opened_dialog_key
+lua/ui/page_description.lua FieldElement: discriminator accessible_name text_field font_family tab_width should_indent_wrapped_lines highlight_colors on_editing_ended display_options
+lua/ui/page_description.lua CheckboxElement: discriminator text accessible_name checked_state set_checked is_disabled
+lua/ui/page_description.lua SingleChoiceElement: discriminator accessible_name item_source selected_key is_disabled
+lua/ui/page_description.lua SliderElement: discriminator accessible_name value value_text set_value is_disabled get_live_value waveform
+lua/ui/page_description.lua MeterElement: discriminator accessible_name value value_text
+lua/ui/page_description.lua DisclosureElement: discriminator text is_open set_open content
+lua/ui/page_description.lua GroupElement: discriminator accessible_name children list_menu_items
 lua/ui/page_description.lua TableCell: style_rule state_names text page_element
 lua/ui/page_description.lua TableColumn: name
-lua/ui/page_description.lua TableElement: discriminator key style_rule state_names accessible_name columns item_source list_box shortcuts list_menu_items
-lua/ui/page_description.lua PlaneElement: discriminator key style_rule state_names picture_name overlay content_width content_height
-lua/ui/page_description.lua DocumentElement: discriminator key style_rule state_names accessible_name document_name
-lua/ui/page_description.lua DialogElement: discriminator key style_rule state_names accessible_name is_open close children
+lua/ui/page_description.lua TableElement: discriminator accessible_name columns item_source list_box shortcuts list_menu_items
+lua/ui/page_description.lua PlaneElement: discriminator picture_name overlay content_width content_height
+lua/ui/page_description.lua DocumentElement: discriminator accessible_name document_name
+lua/ui/page_description.lua FormattedTextElement: discriminator
+lua/ui/page_description.lua DialogElement: discriminator accessible_name is_open close children
 lua/ui/page_description.lua Page: list_menu_items title style_sheet
 lua/ui/timer.lua Timer: is_finished callback delay_ms
 lua/ui/toolbar.lua SliderTip: text image
@@ -4382,6 +4385,7 @@ lua/window/window.lua TouchUpEvent: discriminator id x y time_ms is_shift_presse
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
 lua/window/window.lua TouchCancelEvent: discriminator id popup
 lua/window/window.lua WindowResizeEvent: discriminator device_width device_height popup
+lua/window/window.lua WindowOriginMovedEvent: discriminator
 lua/window/window.lua ScaleChangeEvent: discriminator scale popup
 lua/window/window.lua FrameEvent: discriminator popup
 lua/window/window.lua PopupClosedEvent: discriminator popup

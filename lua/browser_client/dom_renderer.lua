@@ -38,13 +38,14 @@ local M = {}
 --: local Table = things.TableElement
 --: local Field = fields.Field
 --: Written = { node = HTMLElement, thing = things.PageElement }
---: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}), keep_selection = Function({ browsers.Element, Function({}, {}) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ HTMLElement, Field }, {}), note = Function({ HTMLElement, Field }, {}), take_focus = Function({ HTMLElement, Field }, {}), typed = Function({ HTMLElement, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = HTMLElement, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.GetPictureResource), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--: Options = { root = HTMLElement, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.GetPictureResource), create_formatted_text_nodes = Optional(markup.CreateFormattedTextNodes), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: is_data_type(Options)
+--: extends(Options, markup.FormattedTextPageOptions)
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.ChangeReader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
@@ -55,7 +56,7 @@ local M = {}
 --: Pressed = { node = HTMLElement, box = browsers.DOMRect }
 
 -- What a press on a row can be on without being on something else that is pressed.
-local IN_ROWS = { group = true, heading = true, link = true, picture = true, text = true } --: is(IN_ROWS, Set(String))
+local IN_ROWS = { formatted_text = true, group = true, heading = true, link = true, picture = true, text = true } --: is(IN_ROWS, Set(String))
 local MOVES = { up = true, down = true, left = true, right = true, page_up = true, page_down = true } --: is(MOVES, Set(String))
 
 -- How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
@@ -109,7 +110,7 @@ function M.new(browser, native, o)
 	local function options_of(is_unseen)
 		--: is(is_unseen, Boolean)
 		--: returns(markup.MarkupOptions)
-		return { id_prefix = prefix, get_picture_resource = o.pictures, get_document_url = nil, is_picture_tiled = function(name) return o.large(name) ~= nil end, is_canvas_document = function(name) return o.drawn(name) ~= nil end, is_script_document = function(name)
+		return { id_prefix = prefix, get_picture_resource = o.pictures, create_formatted_text_nodes = o.create_formatted_text_nodes, get_document_url = nil, is_picture_tiled = function(name) return o.large(name) ~= nil end, is_canvas_document = function(name) return o.drawn(name) ~= nil end, is_script_document = function(name)
 			local one = o.drawn(name)
 			return one ~= nil and one.is().role == "document"
 		end, get_visible_rows = function() return 1, 0 end, is_unseen = is_unseen }

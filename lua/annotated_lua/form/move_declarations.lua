@@ -48,12 +48,19 @@ return function(repository_reader)
 		local chunk = syntax.parse(source)
 		if not chunk then return nil end
 		local names = repository_reader.find_names(path, chunk)
-		local module = { path = path, source = source, chunk = chunk, names = names, declarations = names.declarations, requires = {}, aliases = {}, nodes = {}, annotated = {}, outer = {} }
+		-- type_aliases[Id]: the statement of `--: local Name = module.Name`. interfaces[name]: a local of this file that is declared as an interface, which has to stay a local
+		local module = { path = path, source = source, chunk = chunk, names = names, declarations = names.declarations, requires = {}, aliases = {}, type_aliases = {}, interfaces = {}, nodes = {}, annotated = {}, outer = {} }
 		parsed_modules[path] = module
 		local required = {}
 		for _, one in ipairs(names.requires) do required[one.call] = one end
 		module.required_by_call = required
 		local function note_local_declaration(statement, is_annotation)
+			if statement.type == "CallStatement" and statement.call.callee and statement.call.callee.name == "is_interface" then
+				local interface = statement.call.args[1]
+				if interface and interface.type == "Name" then module.interfaces[interface.name] = true end
+			elseif is_annotation and statement.type == "Local" and #statement.names == 1 and #statement.values == 1 and statement.values[1].type == "Index" then
+				module.type_aliases[statement.names[1]] = statement
+			end
 			if statement.type == "Local" and #statement.names == 1 and #statement.values == 1 and required[statement.values[1]] then
 				module.requires[statement.names[1]] = { file = required[statement.values[1]].file, name = required[statement.values[1]].name, statement = statement, is_annotation = is_annotation }
 			elseif statement.type == "Local" and not is_annotation then
@@ -105,12 +112,16 @@ return function(repository_reader)
 				return list, true
 			end
 			local target = node.type == "FunctionDecl" and node.target or (node.type == "Assign" and #node.targets == 1 and node.targets[1])
+			-- What an annotation says about a type or a local, such as `is_data_type(T)` and `extends(T, U)`, belongs to its first argument.
+			local call = is_annotation and node.type == "CallStatement" and node.call
+			local callee = call and call.callee and call.callee.name
+			if callee == "is_data_type" or callee == "extends" or callee == "is_interface_field" or callee == "is" then target = call.args[1] end
 			if not target then return {} end
 			local first, member = first_names(target)
 			if not first then return {} end
 			if module.table_id and module.declarations[first] == module.table_id then return { member }, false end
 			-- `T = ...` in an annotation declares a type
-			if is_annotation and target.type == "Name" then return { first.name }, false end
+			if is_annotation and target.type == "Name" and (node.type ~= "CallStatement" or type(module.declarations[first]) == "table") then return { first.name }, false end
 			local declaration = module.declarations[first]
 			if type(declaration) == "table" and module.outer[declaration] then return { first.name }, false end
 			return {}
@@ -260,7 +271,7 @@ return function(repository_reader)
 			for _, block in ipairs(declaration_blocks_of(source_module)) do
 				if block.destination and source_module.table_id then
 					for name in pairs(block.subjects) do
-						if not block.is_local and block.node.type ~= "Annotation" then becomes_field[source_module.path][name] = true end
+						if not block.is_local and block.node.type ~= "Annotation" and not source_module.interfaces[name] then becomes_field[source_module.path][name] = true end
 					end
 				end
 			end
@@ -270,13 +281,13 @@ return function(repository_reader)
 					local declaring = declaration_block_at(source_module, declaration.from)
 					local using = declaration_block_at(source_module, node.from)
 					if declaring and declaring.destination and not (using and using.destination and using.destination.path == declaring.destination.path) then
-						becomes_field[source_module.path][declaration.name] = true
+						becomes_field[source_module.path][declaration.name] = not source_module.interfaces[declaration.name] or nil
 					end
 				end
 			end
 			local returned = source_module.returned_table
 			for _, item in ipairs(returned and returned.items or {}) do
-				if item.key and item.key.type == "String" and destination_of[source_module.path][item.key.value] then becomes_field[source_module.path][item.key.value] = true end
+				if item.key and item.key.type == "String" and destination_of[source_module.path][item.key.value] and not source_module.interfaces[item.key.value] then becomes_field[source_module.path][item.key.value] = true end
 			end
 		end
 
@@ -372,11 +383,37 @@ return function(repository_reader)
 			local function add_place(from, to, move)
 				table.insert(result_of_file(path).places, { move = move, line = line_of(file.source, from), text = file.source:sub(line_start(file.source, from), line_end(file.source, to)):gsub("%s+$", "") })
 			end
+			-- `M.a, M.b = a, b` no longer has what moved: the other files read it from its new module.
+			for _, statement in ipairs(is_source and file.chunk.body or {}) do
+				if statement.type == "Assign" and #statement.targets > 1 and #statement.targets == #statement.values then
+					local targets, values, moved = {}, {}, nil
+					for index, target in ipairs(statement.targets) do
+						local value = statement.values[index]
+						local is_export = target.type == "Index" and target.object.type == "Name" and file.declarations[target.object] == file.table_id
+							and target.key.type == "String" and value.type == "Name" and target.key.value == value.name and moved_from_this_file[value.name]
+						if is_export then
+							moved, covered[value], covered[target.object] = moved_from_this_file[value.name], true, true
+						else
+							targets[#targets + 1] = file.source:sub(target.from, target.to)
+							values[#values + 1] = file.source:sub(value.from, value.to)
+						end
+					end
+					if moved then
+						edits_by_path[path] = edits_by_path[path] or {}
+						if targets[1] then
+							add_edit(edits_by_path[path], statement.from, statement.to, table.concat(targets, ", ") .. " = " .. table.concat(values, ", "))
+						else
+							add_edit(edits_by_path[path], line_start(file.source, statement.from), line_end(file.source, statement.to), "")
+						end
+						add_place(statement.from, statement.to, moved.move)
+					end
+				end
+			end
 			for _, node in ipairs(file.nodes) do
 				local block = is_source and declaration_block_at(file, node.from) or nil
 				local destination_path_of_text = block and block.destination and block.destination.path or nil
 				local is_annotation = file.annotated[node] and true or false
-				if node.type == "Index" and node.key.type == "String" then
+				if node.type == "Index" and node.key.type == "String" and not covered[node.object] then
 					-- `module.name`, where `module` is a local that requires a source, or `require("source").name`
 					local object, target, source_path = node.object, nil, nil
 					local declaration = object.type == "Name" and file.declarations[object]
@@ -472,13 +509,26 @@ return function(repository_reader)
 						end
 					elseif destination_path_of_text and declaration == file.table_id then
 						add_problem(file, node.from, "the moved code uses the table of its module as a whole", node.to)
-					elseif destination_path_of_text and not is_own_declaration and (file.outer[declaration] or is_type) then
+					elseif destination_path_of_text and not is_own_declaration and (file.outer[declaration] or is_type or file.type_aliases[declaration]) then
 						local declared_in = declaration_block_at(file, declaration.from)
 						if required then
 							if declared_in ~= block then
 								local name = local_name_for_module(destination_path_of_text, destination_by_path[destination_path_of_text].existing, required.file, required.name, is_annotation, names_in_moved_code[destination_path_of_text], node.name)
 								if required.file == destination_path_of_text then name = destination_by_path[destination_path_of_text].table_name end
 								if name ~= node.name then add_edit(edit_list_for(block, destination_path_of_text), node.from, node.to, name) end
+							end
+						elseif file.type_aliases[declaration] and declared_in ~= block then
+							local statement = file.type_aliases[declaration]
+							local module_node = first_names(statement.values[1])
+							local aliased = module_node and file.requires[file.declarations[module_node]]
+							if aliased then
+								local destination = destination_by_path[destination_path_of_text]
+								destination.type_aliases = destination.type_aliases or {}
+								local module_name = aliased.file == destination_path_of_text and destination.table_name
+									or local_name_for_module(destination_path_of_text, destination.existing, aliased.file, aliased.name, true, names_in_moved_code[destination_path_of_text], module_node.name)
+								destination.type_aliases[("--: local %s = %s.%s"):format(node.name, module_name, statement.values[1].key.value)] = true
+							else
+								add_problem(file, node.from, "'" .. node.name .. "' stands for a type of " .. path .. " itself: move that type too", node.to)
 							end
 						elseif file.aliases[declaration] then
 							destination_by_path[destination_path_of_text].aliases = destination_by_path[destination_path_of_text].aliases or {}
@@ -599,6 +649,31 @@ return function(repository_reader)
 			table.sort(lines)
 			return lines
 		end
+		local function type_alias_lines(destination)
+			local lines = {}
+			for line in pairs(destination.type_aliases or {}) do
+				if not (destination.existing and destination.existing.source:find(line, 1, true)) then lines[#lines + 1] = line end
+			end
+			table.sort(lines)
+			return lines
+		end
+		-- An interface stays a local, so the table of its new module has to be given it.
+		local function interface_export_lines(destination)
+			local lines = {}
+			for _, one in ipairs(destination.blocks) do
+				local node = one.block.node
+				local id = node.type == "Local" and #node.names == 1 and node.names[1]
+				if id and one.source_module.interfaces[id.name] then
+					local export = destination.table_name .. "." .. id.name .. " = " .. id.name
+					local is_there = false
+					for _, other in ipairs(destination.blocks) do
+						is_there = is_there or other.source_module.source:sub(other.block.from, other.block.to):find(export, 1, true) ~= nil
+					end
+					if not is_there then lines[#lines + 1] = export end
+				end
+			end
+			return #lines > 0 and table.concat(lines, "\n") .. "\n" or ""
+		end
 
 		local paths = {}
 		for path in pairs(edits_by_path) do paths[path] = true end
@@ -610,7 +685,9 @@ return function(repository_reader)
 			if destination and not destination.existing then
 				local head = require_lines(path)
 				for _, line in ipairs(alias_lines(destination)) do head[#head + 1] = line end
-				local text = (head[1] and table.concat(head, "\n") .. "\n\n" or "") .. "local " .. destination.table_name .. " = {}\n\n" .. texts[path]:gsub("\n+$", "\n") .. "\nreturn " .. destination.table_name .. "\n"
+				for _, line in ipairs(type_alias_lines(destination)) do head[#head + 1] = line end
+				local exports = interface_export_lines(destination)
+				local text = (head[1] and table.concat(head, "\n") .. "\n\n" or "") .. "local " .. destination.table_name .. " = {}\n\n" .. texts[path]:gsub("\n+$", "\n") .. "\n" .. (exports ~= "" and exports .. "\n" or "") .. "return " .. destination.table_name .. "\n"
 				created[path] = text
 			else
 				local edits = edits_by_path[path] or {}
@@ -634,6 +711,7 @@ return function(repository_reader)
 				local head = require_lines(path)
 				if destination then
 					for _, line in ipairs(alias_lines(destination)) do head[#head + 1] = line end
+					for _, line in ipairs(type_alias_lines(destination)) do head[#head + 1] = line end
 				end
 				if head[1] then
 					local last, first
@@ -655,7 +733,8 @@ return function(repository_reader)
 				end
 				if destination then
 					local at = line_start(file.source, file.return_statement.from)
-					add_edit(edits, at, at - 1, texts[path] .. "\n")
+					local exports = interface_export_lines(destination)
+					add_edit(edits, at, at - 1, texts[path] .. "\n" .. (exports ~= "" and exports .. "\n" or ""))
 				end
 				-- What lies in a removed range goes with it.
 				table.sort(edits, function(a, b) return a.from < b.from or a.from == b.from and a.to < b.to end)
