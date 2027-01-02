@@ -140,7 +140,6 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **No two of our interfaces share a member name.** Cut them by what things are, not by what callers need. Idea: compare words ignoring case and underscores, also with outside names.
 - **Rules of form as data:** refused form and replacement, none built into the program: module table name and presence, `local function`, multiple assignment, name case and construction. No
   rule is in force. A rewrite that can't be shown to change nothing is reported.
-- **`change.lua --write` empties exception lists if its standard input doesn't list every Lua file:** the exceptions of the missing files count as no longer needed. It should refuse instead; `--in` is for changing only some files.
 - **Find rare forms** by comparing trees, and propose them to a person. Duplicated code is found by `look_up_code.lua find-duplicated-code`, which compares trees, so also copies
   with other local names or constants. It doesn't find copies in which a statement was added, removed or changed in another way, and it only lists: nothing proposes them in
   the app, or writes the merge as a change for `change.lua`.
@@ -519,7 +518,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **Missing in the page** compared with windows: setting shortcuts, Compare, "Run…", script checks and language help (needs a decision on running this computer's checkers on a device's text),
   back navigation (folders open new windows), "Open as…", conditions as pills, sound views and process and service lists (sharing only covers one folder), history view, trash view, repository
   signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, extracting and packing archives, several window states.
-- Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
 - **Text behind a dialog shows through it,** so the dialog's own text is hard to read where nothing blurs what is behind: seen with the confirmations of installing and updating extensions, on headless Sway.
 - **Searching for "extension updates" doesn't find the setting** `extensions.check_for_extension_updates_daily`. "Settings…" opens at the appearance section, and the setting has to be found in the file.
@@ -576,7 +574,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
   they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
-- **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).
 
 ## Smaller items and known gaps
 
@@ -592,7 +589,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - `data/x11-locale/` differs in bytes, not content, when regenerated. Six generated page files differed from their generator; nothing checks that.
 - Tests out: Unicode's test files, keymaps against libxkbcommon, programs the shell lacks. Page layout differs from Chromium in 47 of 150 random pages.
 - `pdog_tests/by_hand/running_test.lua` can leave busy loops running; they must end with the test. `terminals: interrupts_here` fails about 1 in 8 under load.
-- When the state folder becomes unwritable while running, later typing is lost at quit (program.md).
 - The disk-division warning names empty volumes whose format isn't recognized.
 - **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
 - Archives: PDFs and database tables inside show only their name (readers take a path).
@@ -602,9 +598,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - VRM expressions, spring bones and look-at aren't animated.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
-- Thumbnails of a permanently deleted folder's files stay until the size limit.
 - MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
-- Sound connections: window titles in the list update only with the next sound server change.
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
 - **Documents don't say what of them isn't shown.** The readers report it for every format, docx included, but no view shows it, which settled.md requires ("Graceful degradation"). Needs the place for a
   window's notices from the UI design. Also: lists numbered with letters or Roman numerals show ordinary numbers in RTF, reStructuredText and AsciiDoc, and a file of several megabytes in one line blocks

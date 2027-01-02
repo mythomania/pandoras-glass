@@ -261,6 +261,8 @@ return function(outside, start)
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
 	local is_kept_for_good = state_place.is_persistent and place_for("data").is_persistent and place_for("settings").is_persistent
 	local unwritten, losing = {}, changes.create_change_log() --: is(unwritten, Set(String))
+	-- Stays true when the file that failed is removed, which takes it out of `unwritten`.
+	local has_state_file_write_failed = false
 	local function loses()
 		--: returns(Boolean)
 		losing:record_read("losing")
@@ -269,6 +271,7 @@ return function(outside, start)
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
 	local saving, MOST_WAITING = sys.create_save_queue(function(path, is_failing)
 		if path:sub(1, #state + 1) ~= state .. "/" then return end
+		has_state_file_write_failed = has_state_file_write_failed or is_failing
 		unwritten[path] = is_failing or nil
 		losing:record_change("losing")
 	end), 8 * 2 ^ 20
@@ -734,6 +737,7 @@ return function(outside, start)
 		local remote_folders = remote_places.remote
 		return remote_folders and remote_folders.find_address_without_links(address_text)
 	end), require("pdog.large_selection").find_large_selection)
+	local thumbnail_disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list)
 	local made_program = require("pdog.program").new({ folder_json_codec = require("folders.folder_codec").Folder(codec.DATA_ONLY_ENDPOINT), folder_entry_destination_json_codec = require("folders.folder_codec").EntryDestination(codec.DATA_ONLY_ENDPOINT),
 		new_file_json_codec = require("folders.folder_codec").NewFile(codec.DATA_ONLY_ENDPOINT), new_file_metadata_json_codec = require("folders.folder_codec").NewFileMetadata(codec.DATA_ONLY_ENDPOINT), new_link_json_codec = require("folders.folder_codec").NewLink(codec.DATA_ONLY_ENDPOINT),
 		text_property_json_codec = require("search.property_codec").TextProperty(codec.DATA_ONLY_ENDPOINT) }, disk_addresses, file_codec.ExpectedContentSize(codec.DATA_ONLY_ENDPOINT), file_codec.Range(codec.DATA_ONLY_ENDPOINT), { loses_changes = loses, history = listings.history, versions = versions, stands = sys.get_desktop_window_service, hiding = { set = function(is_hidden, done)
@@ -756,7 +760,7 @@ return function(outside, start)
 			return require("pdog.sharing_window").open({ sharing = sharing, shown = sys.files.native_path_from_path, is_folder = function(which) return sys.files.find_file_type(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.get_theme(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 		end,
 		find_item_containing_folder = find_item_containing_folder, create_random_name = function() return require("web.hash").hex_from_bytes(sys.random_bytes(8)) end, dragged_items = require("pdog.startup.dragged_items")(disk_addresses, reach, find_item_containing_folder, shelf.real_at),
-		list = lists.list, measure = require("pdog.startup.disk_usage")(disk_addresses, disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = require("pdog.startup.thumbnails")(sys.open_preview_cache, sys.memory, settings, log, disk_addresses.path_from_address, ways.list), glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = require("pdog.startup.preview_settings_keys").create_preview_settings_key_getter(look.get_theme, disk_addresses.path_from_address, models.way ~= nil) }),
+		list = lists.list, measure = require("pdog.startup.disk_usage")(disk_addresses, disk), mount_image = listings.mount_image, move_all = disk.move_entries, smalls = require("pdog.thumbnails")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { disk_cache = thumbnail_disk_cache, glance = lists.glance, resource_client = reach, types = types, viewers = ways.list, get_max_size_px = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, get_preview_settings_key = require("pdog.startup.preview_settings_keys").create_preview_settings_key_getter(look.get_theme, disk_addresses.path_from_address, models.way ~= nil) }),
 		notebooks = notebooks,
 		anywhere = require("pdog.startup.global_shortcuts")(sys.connect_global_shortcuts, sys.files, source, sys.getenv("HYPRLAND_INSTANCE_SIGNATURE") ~= nil, function() return entry ~= nil and not entry.is_turned_on() end),
 		sources = (function()
@@ -959,6 +963,27 @@ return function(outside, start)
 	remote_places.close()
 	disk.close()
 	saving.finish()
+	-- What was typed may only be in memory now. All of it is written once more, into a folder in memory if the state folder can't be written
+	-- to. The databases in it are closed by now, so they can be copied.
+	if has_state_file_write_failed then
+		local session_rewrite_error = outside.guarded(function()
+			local currently_chosen_state_folder = place_named(state_place.preferred_path)
+			if currently_chosen_state_folder.is_fallback_folder and not state_place.is_fallback_folder then
+				currently_chosen_state_folder.initialize_fallback_folder()
+				require("pdog.startup.fallback_folder_merge").begun(sys.files, currently_chosen_state_folder.path)
+				state = currently_chosen_state_folder.path
+				log("The state is kept in memory: " .. (currently_chosen_state_folder.fallback_reason or ""))
+			end
+			made_program.rewrite_all_typed_texts()
+			-- The session names a new file of a text only once it is written.
+			saving.finish()
+			made_program.finish()
+			-- After the session, which can give more things a key.
+			saving.replace(state .. "/" .. starting_kept.NAME, kept.on_disk.serialize_persistent_reference_records(), function(is_kept_file_saved, save_error_message) if not is_kept_file_saved then log("Can't save " .. starting_kept.NAME .. ": " .. (save_error_message or "")) end end)
+		end)
+		if session_rewrite_error then log(session_rewrite_error) end
+		saving.finish()
+	end
 	if answers then answers.stop() end
 	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
 	for _, one in ipairs(state_place.list_other_existing_paths()) do
@@ -969,6 +994,11 @@ return function(outside, start)
 	end
 	local own_folders = sys.app_folders
 	if own_folders then own_folders.remove_fallback_cache_folder() end
+	-- Thumbnails of deleted files mustn't stay because the program ended soon after. No window is open by now.
+	if thumbnail_disk_cache then
+		local thumbnail_deletion_error = outside.guarded(thumbnail_disk_cache.finish_forgetting_thumbnails)
+		if thumbnail_deletion_error then log(thumbnail_deletion_error) end
+	end
 	free()
 	if versions then versions.finish() end
 	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end
