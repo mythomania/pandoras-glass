@@ -264,7 +264,7 @@ might as well think carefully about it".
     actions without losing track of all of them in trash", "how do i undo a saved edited image".
   - **History that belongs to things:** "History" lists the steps of open windows, and undoing an older step undoes the later ones of that window too. What it would take is in [history.md](history.md).
   - **A group of windows** that can be hidden and shown. So far it's all windows or none.
-  - **Every major image format in a fresh download:** PNG and JPEG are written without anything else. WebP, AVIF and GIF need a library that each person has to build ([converting.md](converting.md), section 9).
+  - **Every major image format in a fresh download:** PNG and JPEG are written without anything else. WebP, AVIF and GIF need a library that each person has to build ([converting.md](converting.md), "Image, audio and video encoders").
   - **The first screen** is a search field with a list of actions. Nothing on it shows that the parts can be taken and put together differently.
   - **Starting on Linux after a ZIP was unpacked without the executable bits:** `sh bin/pdog` fails, as the copy that it runs from has none either. It could set them on the copy.
   - **A list in a window hangs the program** if its first item has a height of 0, for example because it couldn't be built (`lines` in `lua/ui/layout_functions.lua`). Reported by an agent on December 31, not looked into yet.

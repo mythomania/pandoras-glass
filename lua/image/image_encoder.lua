@@ -1,5 +1,5 @@
 -- Writes images as WebP, AVIF and GIF with the library that lua/built_from_source/image_encoder_build.lua builds (docs/converting.md,
--- section 7). The encoders are large C programs and take long, so they run in a sandboxed process of their own
+-- "Image, audio and video encoders"). The encoders are large C programs and take long, so they run in a sandboxed process of their own
 -- (image.sandboxed_image_encoder).
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
