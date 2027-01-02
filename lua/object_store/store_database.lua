@@ -74,7 +74,7 @@ local M = {}
 -- The user_version of the file. A store with another version isn't opened.
 local VERSION = 6
 -- Added to format 6 without changing its number, so that versions without structured data can still open the store. They leave these tables
--- as they are, so what those versions write is looked at later (update_derived_data_after_other_version).
+-- as they are, so what those versions write is looked at later (rebuild_data_derived_from_object_written_by_other_version).
 -- objects_with_structured_data: The objects that have ever had structured data. changed: things.changed as of the last write by a version
 -- that knows structured data, so another number there means that another version wrote the object.
 -- structured_data_references: The objects that each object refers to in the effective value of a field. Like links, for structured data.
@@ -1215,7 +1215,7 @@ local function rebuild_data_derived_from_object_written_by_other_version(self, o
 	self.changes:record_change(self:get_object_id(object_number))
 end
 
--- Whether objects were written since update_derived_data_after_other_version last looked for what other versions wrote.
+-- Whether objects were written since rebuild_data_derived_from_object_written_by_other_version last looked for what other versions wrote.
 local function has_unchecked_writes_of_other_versions(self)
 	--: is(self, StoreDatabase)
 	--: returns(Boolean)
