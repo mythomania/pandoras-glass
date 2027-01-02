@@ -1,5 +1,5 @@
 -- What the process that reads the keyboard is sent: decoded samples, and which of them each key and mouse button plays. That process parses nothing else that a program of the person can write (docs/key_sounds.md,
--- "Who can learn what"), so this format is all its untrusted input: a line, a header of short lines and raw samples, with limits on all sizes.
+-- "What a recording of the sound reveals"), so this format is all its untrusted input: a line, a header of short lines and raw samples, with limits on all sizes.
 --
 --   prepared_key_sounds_message.encode_prepared_key_sounds_message(prepared_key_sounds) -> the message, as a list of strings to send one after another
 --   prepared_key_sounds_message.create_prepared_key_sounds_receiver(memory) -> a function that takes the next received bytes and returns the PreparedKeySounds that are complete now (a list), or nil and an error message. After an error it

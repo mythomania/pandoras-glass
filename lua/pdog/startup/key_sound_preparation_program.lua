@@ -1,10 +1,10 @@
--- Reads the settings and the sound pack, decodes the sounds, and sends them to the process that reads the keyboard (key_sounds.key_sound_player_program), again whenever one of them changes. It has no access to the keyboard, and a
+-- Reads the settings and the sound pack, decodes the sounds, and sends them to the process that reads the keyboard (pdog.startup.key_sound_player_program), again whenever one of them changes. It has no access to the keyboard, and a
 -- service of the system keeps it running.
 --
 --   bin/pdog start=pdog.startup.key_sound_preparation_program --prepared-sounds-socket=PATH [--locked-settings-file=PATH]
 --
 --   --locked-settings-file: takes the settings from this file instead of the user's settings.toml, and refuses it and every file of the pack unless only root can change them (linux.files_only_root_can_change). For that, it runs as
---   another user, whom alone the player lets connect_to_player.
+--   another user, the only one whose connections the player accepts.
 local app_folders = require("linux.app_folders")
 local decoded_sounds = require("key_sounds.decoded_sounds")
 local ffmpeg_libraries = require("video.ffmpeg_libraries")
