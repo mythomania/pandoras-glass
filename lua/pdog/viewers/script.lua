@@ -239,7 +239,7 @@ function M.new(o)
 			if not has_run then return nil end
 			local out = { discriminator = "object", fields = { ran = true } } --: is(out, json.Json)
 			return out
-		end, check_for_changes = ignore_look, actions = function()
+		end, check_for_changes = ignore_look, closing_would_stop_playback_or_program = function() return terminal ~= nil and not ending end, actions = function()
 			noted:record_read("state")
 			if is_starting then return {} end
 			return { terminal and not ending and STOP or AGAIN }

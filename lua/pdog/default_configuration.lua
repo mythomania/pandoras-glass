@@ -54,7 +54,7 @@ M.people = {
 	go_forward = { label = "Forward", sign = "forward", words = "next folder history go", is_here = true },
 	previous_item = { label = "Previous item", sign = "step_back", words = "step neighbor file before back", is_here = true },
 	next_item = { label = "Next item", sign = "step_forward", words = "step neighbor file after forward", is_here = true },
-	go_to_parent = { label = "Go to parent folder", sign = "up", words = "up out enclosing containing directory", is_here = true },
+	go_to_parent = { label = "Show in folder", sign = "up", words = "go to parent folder up out reveal open containing enclosing directory location where is this" },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", sign = "new_folder", asks = "Folder name", is_here = true, of_interface = true },
@@ -603,7 +603,9 @@ M.bindings = {
 	{ id = "next_item", scope = "thing", key_inputs = { "alt+page_down" }, applies_in_text = true },
 	{ id = "previous item by arrow", scope = "thing", key_inputs = { "left" }, is_fallback = true },
 	{ id = "next item by arrow", scope = "thing", key_inputs = { "right" }, is_fallback = true },
-	{ id = "go_to_parent", scope = "thing", key_inputs = { "alt+up", "backspace" } },
+	-- A fallback, so that Alt+Up still moves lines in a text that is edited and works in one that is only read. Backspace in a text says how to edit.
+	{ id = "go_to_parent", scope = "thing", key_inputs = { "alt+up" }, applies_in_text = true, is_fallback = true },
+	{ id = "go_to_parent", scope = "thing", key_inputs = { "backspace" }, pointer_inputs = { "name:ctrl+click" } },
 	{ id = "side_preview", scope = "thing", key_inputs = { "alt+p" }, applies_in_text = true },
 	{ id = "filter", scope = "thing", key_inputs = { "ctrl+f" }, applies_in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.

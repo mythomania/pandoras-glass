@@ -539,6 +539,10 @@ function M.new(o)
 				pictures.close()
 				there.close()
 				if own then own.close(done) else done() end
+			end, add_folder_dragged_out_of_path = function(given)
+				-- As text, nothing takes a folder.
+				if other() then return given.finish_reading() end
+				clipboard.paste_offered_board_data(given, given.finish_reading)
 			end, serialize_state = function()
 				local own, fields = text, {} --: is(fields, Map(String, json.Json))
 				local out = own and own.serialize_state() or around.saved_state

@@ -1456,7 +1456,7 @@ lua/pdog/resource_window.lua Place: is_read_only windows
 lua/pdog/resource_window.lua TabAction: id run
 lua/pdog/resource_window.lua Tabbing: list show actions open opens_in takes joins let_go take
 lua/pdog/resource_window.lua Trashing: at title is_in holds put_back empty
-lua/pdog/resource_window.lua Travel: again up
+lua/pdog/resource_window.lua Travel: again
 lua/pdog/resource_window.lua Apart: saved_state opened
 lua/pdog/resource_window.lua ViewRequest: view views
 lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare save_as is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
@@ -2069,7 +2069,7 @@ lua/browser_client/planes.lua Options: browser native matcher root prefix signal
 lua/browser_client/planes.lua At: node el
 lua/browser_client/planes.lua Planes: at key press update keep
 lua/browser_client/planes.lua One: node reader style at wide tiles drawn seen
-lua/browser_client/planes.lua Held: node id from moved up
+lua/browser_client/planes.lua Held: node id from moved
 lua/browser_client/planes.lua Last: time x y count
 lua/browser_client/planes.lua Pinch: apart x y
 lua/browser_client/playing.lua Label: text at

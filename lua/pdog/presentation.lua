@@ -86,7 +86,10 @@ function DropBeside.take(data_offer, tab_index)
 	--: is(data_offer, selections.DataOffer); is(tab_index, Optional(Number))
 	--: returns()
 end
---: Control = { sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.ButtonDescription) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), on_editing_finished = Optional(Function({ Optional(String) }, {})) }
+-- A folder of the path at the name. show_linked_folder(open_destination): goes there (pdog.navigation's show_in_parent_folder). drag_linked_folder(control_id): drags it; control_id: of the pressed control
+--: ParentFolderLink = { linked_folder_name = String, show_linked_folder = Function({ Optional(String) }, {}), drag_linked_folder = Function({ String }, {}) }
+--: is_data_type(ParentFolderLink)
+--: Control = { list_parent_folder_links = Optional(Function({}, { List(ParentFolderLink) })), sign = Optional(String), tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.ButtonDescription) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), on_editing_finished = Optional(Function({ Optional(String) }, {})) }
 --: is_data_type(Control)
 -- at: where it was asked for; nil: where the pointer is
 --: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
@@ -126,7 +129,7 @@ function Around.is_part(element_path)
 	--: is(element_path, String)
 	--: returns(Boolean)
 end
---: WindowOptions = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.UserPreferences), title = String, ui_state = keeping.UiState, view = way.View, initial_size = Optional(Size), page = Function({}, { things.Page }), get_theme = Function({}, { seens.Theme }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.CommandEvent }, { Boolean }), handle_pick_click = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
+--: WindowOptions = { window_closing_would_stop_playback_or_program = Optional(Function({}, { Boolean })), drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.UserPreferences), title = String, ui_state = keeping.UiState, view = way.View, initial_size = Optional(Size), page = Function({}, { things.Page }), get_theme = Function({}, { seens.Theme }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.CommandEvent }, { Boolean }), handle_pick_click = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
 --:   saved_presentation_state = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), on_focused = Function({}, {}), move_refused = Function({}, {}), on_user_interaction = Function({}, {}), passing = Passing, on_closed = Function({ Boolean }, {}) }
 --: is_data_type(WindowOptions)
 --     replace(options): shows something else in the same window, which closes what was in it (options.closed); nil: not here

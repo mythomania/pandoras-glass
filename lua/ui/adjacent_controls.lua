@@ -42,7 +42,8 @@ local ROW_RELEASE_DELAY_MS = 400
 -- Receives an event type, the key of the control, and the position of the pointer.
 -- "enter", "over" for a movement, "leave". For controls with receives_raw_pointer_input also "press", and then either "click", or "drag"
 -- when the pointer has moved far enough, "move" for each movement after that, and "drop".
---: ControlPointerCallback = Function({ String, String, Number, Number }, {})
+-- A press of another button than the first, on a control with receives_raw_pointer_input, is "other_press". window_event: the button's, for "other_press", "click" and "drop".
+--: ControlPointerCallback = Function({ String, String, Number, Number, Optional(windows.WindowEvent) }, {})
 -- What the placement of a control depends on.
 -- previous_box: the box of the previous control on the same side or with the same anchor_box. inner_row_box: that of the row between the
 -- control and the window, for the bottom corners that of the controls with the placement "bottom". has_no_room_beyond_inner_row: there was
@@ -299,7 +300,9 @@ local function create_pointer_callback(self, key)
 			self.pressed_control = pressed_control
 			self.options.on_pointer_event("press", key, x, y)
 			return true
-		elseif event_type == "press" then return true
+		elseif event_type == "press" then
+			self.options.on_pointer_event("other_press", key, x, y, event)
+			return true
 		elseif event_type == "move" and pressed then
 			if not pressed.is_dragged then
 				if max(abs(x - pressed.x), abs(y - pressed.y)) < DRAG_THRESHOLD_PX then return true end
@@ -311,7 +314,7 @@ local function create_pointer_callback(self, key)
 			return true
 		elseif event_type == "release" and pressed then
 			self.pressed_control = nil
-			self.options.on_pointer_event(pressed.is_dragged and "drop" or "click", pressed.key, x, y)
+			self.options.on_pointer_event(pressed.is_dragged and "drop" or "click", pressed.key, x, y, event)
 			return true
 		end
 		return false

@@ -170,6 +170,15 @@ function M.route(options, all)
 		return there and there.passing or own
 	end
 	return {
+		window_closing_would_stop_playback_or_program = function()
+			for _, one in ipairs(all()) do
+				local there = one.given()
+				local nested_check = there and there.window_closing_would_stop_playback_or_program
+				if nested_check and nested_check() then return true end
+			end
+			local own_check = options.window_closing_would_stop_playback_or_program
+			return own_check ~= nil and own_check()
+		end,
 		drop_beside = options.drop_beside,
 		spot = options.spot,
 		person = options.person,

@@ -40,6 +40,22 @@ The other arguments are listed at the top of `lua/pdog/start.lua`. The app runs 
   page a file has one window, as a page's text fields can't share a text.
 - Whether something is gone through like a folder (`is_place` of its view) is only known once a Way has opened it. No list of file endings decides it.
 
+## Show in folder
+
+From a file to the folder that has it, and from a folder to its parent or any folder further up. The folder opens with the entry on the way back
+selected, also a hidden one.
+
+- Ways there: Alt+Up; Backspace outside texts; "Show in folder" in search; the path that appears at the window's name while
+  the pointer is on it, where each folder can be clicked; Ctrl+click on the name (the parent folder); right-click on the name (the file's menu).
+- A click on the last part of that path renames, as a click on the name does.
+- The same window shows the folder, so that Alt+Left goes back. A new window opens instead if replacing what the window shows would hide unsaved
+  changes, stop playback or a program, or drop a comparison, a metadata view or another program's question (`lua/pdog/navigation.lua`).
+- Ctrl or the middle button on a folder in the path: a new tab. Shift: a new window. In search, Ctrl+Enter and Shift+Enter do the same.
+- Alt+Up in a text that is being edited moves lines up, and in a running program's window it goes to the program.
+- A folder dragged out of the path is to be seen or handed to something, not moved. Another pdog window's tabs or controls: a tab there. A shelf, or a board
+  that is being edited: added there. A board that is only viewed: as any other dropped file, so nothing is added. Another program: gets the folder, and isn't offered a move. A folder's file list: nothing, unless Ctrl (copy) or Shift (move) is
+  held. The window it came from: nothing. Empty desktop: the folder opens there, where the desktop tells where a drag was let go (Sway 1.12 doesn't).
+
 ## State
 
 - State is in `$XDG_STATE_HOME/pdog`: open windows in `open.json` (no passwords), and one file for each text with unsaved changes.

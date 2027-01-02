@@ -218,6 +218,7 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 - A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
 - Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
 - "right click can show the context menu and seven directions": the menu takes one of eight (probably the lower), its action moves into the menu.
+- **"Show in folder" in the right-click menu** waits for the menu that can hold more than eight entries: every window's eight places are taken, Close and Copy path included.
 - Settings window with search: changed first, then by purpose, each with where it applies; shortcuts on a drawn keyboard; also from the tray.
 - Search finds actions, groups and settings by aliases ("we should have a complete set of aliases"; a check refuses actions without), with typos ("like 'trun' or 'rotte'"; not checked today).
 - Learning from wrong guesses ("we want to approach zero"): an action sought in Share and used from Edit is added to Share the first time, also after giving up. Only appends, only removes its
@@ -341,9 +342,9 @@ Still being discussed ("we're not done"), nothing built.
 - **Waiting before what can't be taken back,** such as "undo send" (the user's idea, "maybe for e.g. destructive actions"): "Sending in 10 seconds", "with send now button in case laptop super
   out of battery". It doesn't replace the question before permanent deletion.
 - A window resized by hand, then "Next item": whether the size was meant for the item or the window is unsolved; not supported for now (settled.md).
-- **From a file to its folder** ("how show in folder", example "ctrl+clicking an arbitrary path segment in the filename", "we should support EVERY natural way"; the user agreed): Alt+Up,
-  right-click menu, search ("show in folder", "reveal", "open containing folder", "where is this"), clicking any path part anywhere, Ctrl+click or right-click on the window's name; the folder
-  opens with the file selected. The name at the window shows no path yet.
+- **Every path part clickable** (from "From a file to its folder": "we should support EVERY natural way"; the user agreed to "clicking any path part
+  anywhere"): the path at the window's name is clickable ([program.md](program.md), "Show in folder"). Paths shown elsewhere aren't: the "Copy path"
+  tooltip, the metadata view, the second line of search results, dialogs. pdog in a web browser has no path at the name.
 - **Where a command-opened window appears:** "why doesnt it open on the workspace the cursor is on/under the cursor". (See questions.md.)
 - **A group of windows** that can be hidden and shown (today all or none). **Window arrangements:** saved, loaded, several, with metadata; snapping with "a way to specify what to snap to";
   one folder in several synchronized windows ("a thought experiment for now").
@@ -475,6 +476,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
+  - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
   - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
     On Hyprland, `hyprland_focus_grab_v1` reports the click and keeps the keyboard in the window until then. Not known: whether the click also reaches what was clicked, what a drag
     out of the window does, and how to tell a click on sway, KDE, GNOME and Windows.

@@ -1054,18 +1054,18 @@ function M.new(o)
 	-- Asked for here, as this function has as many of the file's modules as LuaJIT lets it use.
 	local TRASH = require("pdog.trash_actions").PLACE
 	local on_disk = require("pdog.disk_navigation")
-	local travel = travels.new({ visits = kept_visits, can_be_navigation_container = function(at) return at == TRASH or require("pdog.list_types").navigation_container_addresses[at] == true or require("pdog.saved_searches").is_at(at) or on_disk.can_be_navigation_container(at) end, parent_of = function(at)
+	local travel = travels.new({ add_as_tab_beside_window = function(new, beside) tab_groups.join(new, beside, nil) end, visits = kept_visits, can_be_navigation_container = function(at) return at == TRASH or require("pdog.list_types").navigation_container_addresses[at] == true or require("pdog.saved_searches").is_at(at) or on_disk.can_be_navigation_container(at) end, parent_of = function(at)
 		return on_disk.parent_of(reach, at, function(inside)
 			if trash_place then return trash_place.above(inside) end
 			return nil, ""
 		end)
 	end, types = o.types, open = function(at, name, state, into, told, from, wanted)
 		-- It takes the place among the tabs that the one before it has.
-		local slot = tab_groups.find_tab_slot(from)
+		local slot = from and tab_groups.find_tab_slot(from) or nil
 		local apart, asked = wanted and wanted.fallback_target, wanted --: is(asked, Optional(thing_windows.ViewRequest))
 		if wanted and apart then
 			local beside = apart.target_presentation
-			asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = nil, target_presentation = beside, opened = function(new) if beside then tab_groups.join(new, from, nil) end end } }
+			asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = nil, target_presentation = beside, opened = function(new) if beside and from then tab_groups.join(new, from, nil) end end } }
 		end
 		open_at(at, name, state, function(new, why)
 			if new and not (apart and not new.is_navigation_container()) then tab_groups.place_tab_in_slot(slot, new) end
