@@ -10,8 +10,6 @@ local display_lists = require("draw.display_list")
 local dmabufs = require("wayland.dmabuf")
 local frame_renderer = require("wayland.frame_renderer")
 local glyph_images = require("text.glyphs")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
---: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local gpu_painter = require("draw.gpu_painter")
 local memory = require("bind.memory")
 local partial_redraw = require("draw.partial_redraw")
@@ -19,6 +17,7 @@ local raster = require("draw.raster")
 local region = require("draw.region")
 local resampled_image = require("draw.resampled_image")
 local wire = require("wayland.wire_format")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 
 local u32 = wire.u32
 
@@ -42,9 +41,9 @@ local u32 = wire.u32
 --:   connection = connections.Connection, shm_id = Number, memory = memory.Memory,
 --:   create_shared_memory = Function({ Number }, { Optional(SharedMemory), Optional(String) }), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf), is_translucent = Boolean, on_release = Function({}, {}),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
---: extends(BufferPoolOptions, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(BufferPoolOptions, pixel_row_blenders.PixelRowBlenderHolder)
 --: is_data_type(BufferPoolOptions)
 
 local BufferPool = {}
@@ -157,7 +156,7 @@ function BufferPool:draw_on_cpu(buffer, display_list, changed_rects, scale)
 	local raster_surface, width, height, pixels = self.raster_surface, buffer.width, buffer.height, buffer.pixels
 	if not pixels then error("the processor can't draw into this buffer", 0) end
 	if not raster_surface or raster_surface.width ~= width or raster_surface.height ~= height then
-		raster_surface = raster.wrap_pixels(self.options.memory, pixels, width, height, self.options.blend_premultiplied_pixels_source_over)
+		raster_surface = raster.wrap_pixels(self.options.memory, pixels, width, height, self.options.pixel_row_blender)
 		self.raster_surface = raster_surface
 	end
 	raster_surface.pixels = pixels

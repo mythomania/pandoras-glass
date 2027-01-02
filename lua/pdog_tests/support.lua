@@ -96,34 +96,32 @@ function M.bind()
 	return M.made_bind, M.libraries
 end
 
--- The compilers of vector operations that access memory as find_uint32_memory_address says: the plain Lua one, and on x86-64
--- the SSE2 one. executable_memory: what the SSE2 one makes its functions with, by default the real one.
-function M.vector_operation_compilers(find_uint32_memory_address, executable_memory)
+-- The compilers of vector operations that access memory as memory_address_finder says, a bind.memory.MemoryAddressFinder: the plain
+-- Lua one, and on x86-64 the SSE2 one. executable_memory: what the SSE2 one makes its functions with, by default the real one.
+function M.vector_operation_compilers(memory_address_finder, executable_memory)
+	local find_uint32_memory_address, find_bytes_memory_address = memory_address_finder.find_uint32_memory_address, memory_address_finder.find_bytes_memory_address
 	local function load_pixel_row_function_factory(source) return assert(outside.compile(source, "=vector operation"))() end
 	local plain = require("vector_operations.plain_lua_vector_operation_compiler").create_plain_lua_vector_operation_compiler({
-		find_uint32_memory_address = find_uint32_memory_address, load_plain_lua_row_function_factory = load_pixel_row_function_factory })
+		find_uint32_memory_address = find_uint32_memory_address, find_bytes_memory_address = find_bytes_memory_address,
+		load_plain_lua_row_function_factory = load_pixel_row_function_factory, load_plain_lua_masked_row_function_factory = load_pixel_row_function_factory })
 	local sse2 = M.architecture == "x86_64" and require("vector_operations.sse2_vector_operation_compiler").create_sse2_vector_operation_compiler({
-		find_uint32_memory_address = find_uint32_memory_address, load_sse2_row_function_factory = load_pixel_row_function_factory,
+		find_uint32_memory_address = find_uint32_memory_address, find_bytes_memory_address = find_bytes_memory_address,
+		load_sse2_row_function_factory = load_pixel_row_function_factory, load_sse2_masked_row_function_factory = load_pixel_row_function_factory,
 		executable_memory = executable_memory or outside.library("bind.raw_executable_memory")(outside.ffi), machine_code_calling_convention = "system_v",
 		fallback_vector_operation_compiler = plain }) or nil
 	return plain, sse2
 end
 
--- The compiler for what is built on M.memory, and the function that raster surfaces are made with, as the app makes them.
-function parts.vector_operation_compiler()
-	local plain, sse2 = M.vector_operation_compilers(M.shared_bind.find_uint32_memory_address)
-	return sse2 or plain
-end
-function M.blend_premultiplied_pixels_source_over(...)
-	if not M.compiled_source_over_blending then
-		M.compiled_source_over_blending = require("draw.premultiplied_source_over_blending").compile_premultiplied_source_over_blending(M.vector_operation_compiler)
-	end
-	return M.compiled_source_over_blending(...)
+-- The blender that raster surfaces on M.memory are made with, as the app makes it.
+function parts.pixel_row_blender()
+	local plain, sse2 = M.vector_operation_compilers(M.shared_bind)
+	return require("draw.generated_pixel_row_blender").create_generated_pixel_row_blender(sse2 or plain)
 end
 
 -- Pixels between two pages that can't be read or written, so that an access past either end kills the process:
 --   place_pixels(words, is_at_end) -> what stands for a UInt32s memory with this content, at the end or the start of the page
---   find_uint32_memory_address: for those
+--   place_mask_bytes(mask_bytes, is_at_end) -> the same for a Bytes memory
+--   find_uint32_memory_address, find_bytes_memory_address: for those
 function M.create_pixels_between_guard_pages()
 	local ffi = outside.ffi
 	ffi.cdef([==[
@@ -141,7 +139,14 @@ function M.create_pixels_between_guard_pages()
 		for index, word in ipairs(words) do address[index - 1] = word end
 		return { address = address, pixel_count = #words }
 	end
+	function guarded.place_mask_bytes(mask_bytes, is_at_end)
+		assert(#mask_bytes <= PAGE)
+		local address = pages + PAGE + (is_at_end and PAGE - #mask_bytes or 0)
+		for index, mask_byte in ipairs(mask_bytes) do address[index - 1] = mask_byte end
+		return { address = address, mask_byte_count = #mask_bytes }
+	end
 	function guarded.find_uint32_memory_address(memory) return memory.address, memory.pixel_count, true end
+	function guarded.find_bytes_memory_address(memory) return memory.address, memory.mask_byte_count, false end
 	return guarded
 end
 

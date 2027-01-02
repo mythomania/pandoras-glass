@@ -82,6 +82,9 @@ end
 
 local SELECTION_COLOR, SEARCH_MATCH_COLOR = 0x663584E4, 0x66F5C211
 
+-- The last result of measure_document_height_at_width, and what it depended on.
+--: DocumentHeightMeasurement = { document_version = Number, shown_viewport = Viewport, measured_viewport_width = Number, greatest_needed_height_px = Number, measured_document_height = Number }
+
 local ViewedDocument = {}
 ViewedDocument.__index = ViewedDocument
 
@@ -98,8 +101,8 @@ function M.create(options)
 	--: is(viewport, Viewport)
 	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(text_colors_by_code, Map(documents.CodeBlock, List(page_painter.TextColorRange)))
 	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, loaded_images = loaded_images, previous_images = previous_images, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
-		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
-	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
+		viewport = viewport, layout_state = nil, latest_document_height_measurement = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
+	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.latest_document_height_measurement, Optional(DocumentHeightMeasurement)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
 end
 
@@ -211,10 +214,10 @@ end
 
 -- Layout -------------------------------------------------------------------------------------------------------------------------
 
-local function get_media_environment(self)
-	--: is(self, ViewedDocument)
+local function get_media_environment(self, viewport)
+	--: is(self, ViewedDocument); is(viewport, Viewport)
 	--: returns(media.MediaEnvironment)
-	local viewport, fonts_of_page = self.viewport, self.options.fonts
+	local fonts_of_page = self.options.fonts
 	local function get_zero_width_ratio(families)
 		--: is(families, List(String))
 		--: returns(Number)
@@ -258,22 +261,19 @@ local function get_text(self, text_block_index)
 	return text
 end
 
-local function update_layout(self)
-	--: is(self, ViewedDocument)
-	--: returns(LayoutState)
-	local viewport, known_state = self.viewport, self.layout_state
-	if known_state then
-		if known_state.width == viewport.width then return known_state end
-		-- If no media query changes its result, the boxes stay the same at another width.
-		local crosses_breakpoint = false
-		for _, breakpoint in ipairs(known_state.width_breakpoints) do crosses_breakpoint = crosses_breakpoint or (known_state.width < breakpoint) ~= (viewport.width < breakpoint) end
-		if not crosses_breakpoint then
-			known_state.flow, known_state.width = known_state.layout.layout_flow(viewport.width, viewport.height), viewport.width
-			self.leaf_layouts = {}
-			return known_state
-		end
-	end
-	local environment = get_media_environment(self)
+-- If no media query changes its result, the boxes stay the same at another width.
+local function has_same_boxes_at_width(layout_state, width)
+	--: is(layout_state, LayoutState); is(width, Number)
+	--: returns(Boolean)
+	for _, breakpoint in ipairs(layout_state.width_breakpoints) do if (layout_state.width < breakpoint) ~= (width < breakpoint) then return false end end
+	return true
+end
+
+-- Also returns the function that lays out the formulas of this layout.
+local function create_layout_state(self, viewport)
+	--: is(self, ViewedDocument); is(viewport, Viewport)
+	--: returns(LayoutState, Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))
+	local environment = get_media_environment(self, viewport)
 	local styling = styles.create_styling(self.style_sheets, environment)
 	local page_boxes = box_tree.create(self.page, styling, { is_details_open = function(element)
 		--: is(element, Element)
@@ -331,8 +331,59 @@ local function update_layout(self)
 		if count > 1 then key = key .. "." .. count end
 		layout_state.leaf_keys[i], layout_state.leaf_index_by_key[key] = key, i
 	end
+	return layout_state, get_formula_layout
+end
+
+local function update_layout(self)
+	--: is(self, ViewedDocument)
+	--: returns(LayoutState)
+	local viewport, known_state = self.viewport, self.layout_state
+	if known_state then
+		if known_state.width == viewport.width then return known_state end
+		if has_same_boxes_at_width(known_state, viewport.width) then
+			known_state.flow, known_state.width = known_state.layout.layout_flow(viewport.width, viewport.height), viewport.width
+			self.leaf_layouts = {}
+			return known_state
+		end
+	end
+	local layout_state, get_formula_layout = create_layout_state(self, viewport)
 	self.layout_state, self.text_by_block_index, self.leaf_layouts, self.get_formula_layout = layout_state, {}, {}, get_formula_layout
 	return layout_state
+end
+
+-- In whole pixels, so that a leaf looks the same at every scroll position. Includes space_above.
+local function get_leaf_height(flow, leaf_index, leaf)
+	--: is(flow, page_layout.Flow); is(leaf_index, Number); is(leaf, page_layout.Leaf)
+	--: returns(Number)
+	local fragment = leaf.layout()
+	return max(0, floor(leaf.space_above + fragment.y + fragment.height + (leaf_index == #flow.leaves and flow.space_below or 0) + 0.5))
+end
+
+-- Returns the height that the document would have in a viewport of this width, which is otherwise like the current one. If that is
+-- greatest_needed_height_px or more, returns any height from there on. What is shown stays as it is, and nothing is recorded as changed, so it can be
+-- called at any time.
+function ViewedDocument:measure_document_height_at_width(width, greatest_needed_height_px)
+	--: is(width, Number); is(greatest_needed_height_px, Number)
+	--: returns(Number)
+	self.changes:record_read("")
+	local viewport, known_height_measurement = self.viewport, self.latest_document_height_measurement
+	if known_height_measurement and known_height_measurement.document_version == self.version and known_height_measurement.shown_viewport == viewport and known_height_measurement.measured_viewport_width == width and known_height_measurement.greatest_needed_height_px == greatest_needed_height_px then return known_height_measurement.measured_document_height end
+	local layout_state = update_layout(self)
+	local flow = layout_state.flow
+	if width ~= layout_state.width then
+		if has_same_boxes_at_width(layout_state, width) then flow = layout_state.layout.layout_flow(width, viewport.height) else
+			local measured_viewport = { width = width, height = viewport.height, screen_width = viewport.screen_width, screen_height = viewport.screen_height, device_pixel_ratio = viewport.device_pixel_ratio } --: is(measured_viewport, Viewport)
+			flow = create_layout_state(self, measured_viewport).flow
+		end
+	end
+	local measured_document_height = 0
+	for leaf_index, leaf in ipairs(flow.leaves) do
+		measured_document_height = measured_document_height + get_leaf_height(flow, leaf_index, leaf)
+		if measured_document_height >= greatest_needed_height_px then break end
+	end
+	local height_measurement = { document_version = self.version, shown_viewport = viewport, measured_viewport_width = width, greatest_needed_height_px = greatest_needed_height_px, measured_document_height = measured_document_height } --: is(height_measurement, DocumentHeightMeasurement)
+	self.latest_document_height_measurement = height_measurement
+	return measured_document_height
 end
 
 -- Set the viewport before you read anything that depends on the layout.
@@ -567,7 +618,6 @@ function ViewedDocument:get_leaf_layout(key)
 	local leaf = layout_state.flow.leaves[leaf_index]
 	if not leaf then return nil end
 	local fragment = leaf.layout()
-	local height = leaf.space_above + fragment.y + fragment.height + (leaf_index == #layout_state.flow.leaves and layout_state.flow.space_below or 0)
 	local placed_texts, activatables, activatables_by_element = {}, {}, {}
 	--: is(placed_texts, List(PlacedText)); is(activatables, List(Activatable)); is(activatables_by_element, Map(Element, Activatable))
 	collect_placed_texts(fragment, 0, leaf.space_above, placed_texts, false)
@@ -628,9 +678,7 @@ function ViewedDocument:get_leaf_layout(key)
 	end
 	local accessibility = { role = role, name = table.concat(readable_texts, "\n") }
 	--: is(accessibility, Accessibility)
-	-- Whole pixels, so that a leaf looks the same at every scroll position.
-	height = max(0, floor(height + 0.5))
-	local leaf_layout = { height = height, scrollable_width = get_scrollable_right(fragment, 0), space_above = leaf.space_above, fragment = fragment, container_fragments = page_layout.layout_container_backgrounds(layout_state.flow, leaf_index, fragment.y + fragment.height), leaf_index = leaf_index, activatables = activatables, accessibility = accessibility, first_text_block_index = leaf.first_text_block_index, last_text_block_index = leaf.last_text_block_index }
+	local leaf_layout = { height = get_leaf_height(layout_state.flow, leaf_index, leaf), scrollable_width = get_scrollable_right(fragment, 0), space_above = leaf.space_above, fragment = fragment, container_fragments = page_layout.layout_container_backgrounds(layout_state.flow, leaf_index, fragment.y + fragment.height), leaf_index = leaf_index, activatables = activatables, accessibility = accessibility, first_text_block_index = leaf.first_text_block_index, last_text_block_index = leaf.last_text_block_index }
 	--: is(leaf_layout, LeafLayout)
 	self.leaf_layouts[key] = leaf_layout
 	return leaf_layout
@@ -1136,7 +1184,7 @@ function ViewedDocument:find_unsupported_features()
 	self.changes:record_read("")
 	local known_report = self.report
 	if not known_report then
-		known_report = unsupported_features.find(self.page, self.style_sheets, { environment = get_media_environment(self), checks_all_widths = true, checks_both_color_schemes = true })
+		known_report = unsupported_features.find(self.page, self.style_sheets, { environment = get_media_environment(self, self.viewport), checks_all_widths = true, checks_both_color_schemes = true })
 		self.report = known_report
 	end
 	return known_report

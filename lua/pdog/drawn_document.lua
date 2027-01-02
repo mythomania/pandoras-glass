@@ -233,19 +233,7 @@ return function(o)
 			part.options.focus_ring_color = document_look.accent
 			let_go()
 			viewing:reload_styles()
-		end, ask = function() part:request_focus() end, high = function(wide, most)
-			-- The window has its own width, and what is in it is where that puts it.
-			local own, high = viewing.viewport, 0
-			local viewport = { width = wide, height = own.height, screen_width = own.screen_width, screen_height = own.screen_height, device_pixel_ratio = own.device_pixel_ratio } --: is(viewport, viewings.Viewport)
-			viewing:set_viewport(viewport)
-			for _, key in ipairs(viewing:list_leaf_keys()) do
-				local piece = viewing:get_leaf_layout(key)
-				high = high + (piece and piece.height or 0)
-				if high >= most then break end
-			end
-			viewing:set_viewport(own)
-			return high
-		end, headings = function()
+		end, ask = function() part:request_focus() end, high = function(wide, most) return viewing:measure_document_height_at_width(wide, most) end, headings = function()
 			local out = {} --: is(out, List(document_way.Heading))
 			for i, one in ipairs(viewing:list_headings()) do out[i] = { level = one.level, name = one.text, id = one.id } end
 			return out

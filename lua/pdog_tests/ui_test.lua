@@ -59,7 +59,7 @@ local function start(root, kept, w, h, rtl)
 	--: is(h, Optional(Number))
 	--: is(rtl, Optional(Boolean))
 	--: returns(trials.TestWindow)
-	return trials.new({ user_preferences = person(rtl or false), glyphs = glyphs, memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept or keeping.new(nil),
+	return trials.new({ user_preferences = person(rtl or false), glyphs = glyphs, memory = support.memory, pixel_row_blender = support.pixel_row_blender, ui_state = kept or keeping.new(nil),
 		create_root_element = root, width = w or 300, height = h or 400, clock = { now_ms = 0 } })
 end
 

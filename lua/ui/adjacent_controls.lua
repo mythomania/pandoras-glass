@@ -69,6 +69,7 @@ local ROW_RELEASE_DELAY_MS = 400
 --: ComputePopupPlacement = Function({ PopupPlacementRequest }, { attached_popup.AttachedPopupPlacement })
 --: OpenAttachedPopup = Function({ AdjacentControl, attached_popup.AttachedPopupPlacement, attached_popup.PointerEventCallback, Optional(String) }, { Optional(attached_popup.AttachedPopup) })
 -- gap_px: the space between two controls of a row. list_controls: returns the current controls in order.
+-- compute_popup_placement: also called for placements that are only tried out. on_popup_placement_chosen: called with each placement that is used, in each show_popups.
 -- find_inner_row: returns the name of the row between a control and the window, or nil if there is none.
 -- has_open_popup: returns whether something that was opened from a control is open, such as a menu. All controls stay visible until it's
 -- closed.
@@ -78,7 +79,7 @@ local ROW_RELEASE_DELAY_MS = 400
 -- released_adjacent_control_popups: those of the AdjacentControls that these replace. replace_popup_content: as open_popup, in a popup that is open.
 -- The last argument of both: as only_shown_element_path of attached_popup.
 --: AdjacentControlsOptions = {
---:   gap_px = Number, list_controls = Function({}, { List(AdjacentControl) }), compute_popup_placement = ComputePopupPlacement,
+--:   gap_px = Number, list_controls = Function({}, { List(AdjacentControl) }), compute_popup_placement = ComputePopupPlacement, on_popup_placement_chosen = Function({ PopupPlacementRequest, attached_popup.AttachedPopupPlacement }, {}),
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
 --:   find_adjacent_control_line_width_limit_px = Function({ AdjacentControl }, { Optional(Number) }),
@@ -144,18 +145,18 @@ end
 local function compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
 	--: is(self, AdjacentControls); is(control, AdjacentControl); is(previous_box, Optional(popups.DeviceRect)); is(inner_row_box, Optional(popups.DeviceRect))
 	--: is(row_box, Optional(popups.DeviceRect)); is(line_start, Optional(String)); is(has_no_room_below, Boolean)
-	--: returns(attached_popup.AttachedPopupPlacement)
+	--: returns(attached_popup.AttachedPopupPlacement, PopupPlacementRequest)
 	if not line_start or not row_box then
 		local request = { control = control, previous_box = previous_box, inner_row_box = inner_row_box, has_no_room_beyond_inner_row = has_no_room_below, previous_lines_box = nil, is_on_other_side = false }
 		--: is(request, PopupPlacementRequest)
-		return self.options.compute_popup_placement(request)
+		return self.options.compute_popup_placement(request), request
 	end
 	-- On the other side of everything that is on this side of the window.
 	local is_on_other_side = line_start == "back"
 	local request = { control = control, previous_box = nil, inner_row_box = inner_row_box, has_no_room_beyond_inner_row = has_no_room_below,
 		previous_lines_box = is_on_other_side and inner_row_box and unite_rects(inner_row_box, row_box) or row_box, is_on_other_side = is_on_other_side }
 	--: is(request, PopupPlacementRequest)
-	return self.options.compute_popup_placement(request)
+	return self.options.compute_popup_placement(request), request
 end
 
 -- Returns the line_start and has_no_room_below that follow from where a control with these is.
@@ -180,7 +181,8 @@ local function predict_line(self, placed_popup, control, previous_popup, previou
 	--: returns(Boolean, Optional(String), Boolean)
 	local line_start, has_no_room_below = nil, previous_popup ~= nil and previous_popup.has_no_room_below --: is(line_start, Optional(String))
 	while true do
-		local predicted_box = placed_popup.popup:predict_box(compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below))
+		local placement = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
+		local predicted_box = placed_popup.popup:predict_box(placement)
 		if not predicted_box then return false, nil, false end
 		local next_line_start, has_still_no_room = choose_line(predicted_box, line_start, has_no_room_below, previous_box ~= nil, inner_row_box, row_box, line_box)
 		if next_line_start == line_start and has_still_no_room == has_no_room_below then return true, line_start, has_no_room_below end
@@ -720,7 +722,7 @@ function AdjacentControls:update()
 				elseif existing_popup.does_adjacent_control_exceed_line_width_limit then line_start = nil end
 				existing_popup.does_adjacent_control_exceed_line_width_limit, existing_popup.line_start = does_adjacent_control_exceed_line_width_limit, line_start
 			elseif existing_popup then does_adjacent_control_exceed_line_width_limit = existing_popup.does_adjacent_control_exceed_line_width_limit end
-			local placement = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
+			local placement, placement_request = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
 			if existing_popup and existing_popup.parent_window_size_change_count ~= self.parent_window_size_change_count then
 				local popup_anchor_x_device_px, popup_anchor_y_device_px = compute_popup_anchor_point(placement)
 				if popup_anchor_x_device_px == existing_popup.popup_anchor_x_device_px and popup_anchor_y_device_px == existing_popup.popup_anchor_y_device_px then existing_popup.parent_window_size_change_count = self.parent_window_size_change_count
@@ -739,10 +741,11 @@ function AdjacentControls:update()
 				end
 				if has_no_room_below ~= existing_popup.has_no_room_below or line_start ~= existing_popup.line_start then
 					existing_popup.has_no_room_below, existing_popup.line_start = has_no_room_below, line_start
-					placement = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
+					placement, placement_request = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
 					must_move = has_different_placement(existing_popup, placement)
 				elseif current_box then existing_popup.is_position_final = true end
 			end
+			self.options.on_popup_placement_chosen(placement_request, placement)
 			if existing_popup and must_move then
 				is_row_moving[row] = true
 				if existing_popup.was_drawn then

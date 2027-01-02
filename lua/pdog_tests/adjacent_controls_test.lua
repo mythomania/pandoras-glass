@@ -98,7 +98,12 @@ local function create_desktop(x, y, options)
 	local function create_bars(released_adjacent_control_popups)
 		return adjacent_controls.new({ gap_px = GAP_PX, list_controls = function() return controls end, now_ms = now_ms,
 			compute_popup_placement = function(request)
-				return compute_popup_placement(request, desk.parent_window_anchor_rect_height)
+				local placement = compute_popup_placement(request, desk.parent_window_anchor_rect_height)
+				if desk.on_popup_placement_computed then desk.on_popup_placement_computed(request.control.key, placement) end
+				return placement
+			end,
+			on_popup_placement_chosen = function(request, placement)
+				if desk.on_popup_placement_chosen then desk.on_popup_placement_chosen(request.control.key, placement) end
 			end,
 			find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
 			find_adjacent_control_line_width_limit_px = function() return desk.adjacent_control_line_width_limit_px end,
@@ -333,6 +338,27 @@ function T.the_clicked_button_stays_under_the_pointer_when_the_parent_window_mov
 	eq(desk.bars:find_control_key_with_repeat_click_popup(), nil)
 	desk.run(100)
 	eq(#desk.comp.popups, popup_count_before_move)
+end
+
+function T.the_chosen_placements_stay_the_same_while_nothing_moves()
+	local desk = create_desktop(1200 - WIDTH / 2, 900 - HEIGHT - 10, { does_tell_positions = true })
+	desk.run(1000)
+	local computed, chosen, distinct_chosen_count, distinct_computed_count = {}, {}, 0, 0
+	local function describe(key, placement) return ("%s %s %g %g"):format(key, placement.gravity, placement.offset_x, placement.offset_y) end
+	function desk.on_popup_placement_computed(key, placement)
+		local description = describe(key, placement)
+		if not computed[description] then computed[description], distinct_computed_count = true, distinct_computed_count + 1 end
+	end
+	function desk.on_popup_placement_chosen(key, placement)
+		local description = describe(key, placement)
+		if not chosen[description] then chosen[description], distinct_chosen_count = true, distinct_chosen_count + 1 end
+	end
+	desk.run(500)
+	local control_count = 0
+	for _ in pairs(desk.bars.popups_by_key) do control_count = control_count + 1 end
+	eq(distinct_chosen_count, control_count)
+	-- Otherwise no other placement was tried out here, and this tests nothing.
+	eq(distinct_computed_count > control_count, true)
 end
 
 function T.little_is_asked_while_nothing_moves()

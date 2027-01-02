@@ -64,9 +64,8 @@ local way = require("pdog.viewer")
 local vrm = require("model_3d.vrm")
 local weights = require("model_weights.model_weights")
 local web_loading = require("pdog.web_loading")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
---: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local zip_format = require("files.formats.zip")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 
 --: extends(drawn_document.Fit, pictures.ImageSize)
 
@@ -113,10 +112,10 @@ local zip_format = require("files.formats.zip")
 --:   repositories = Optional(repository_signs.Following),
 --:   above = Function({ String }, { Optional(String) }),
 --:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
 --: is_data_type(Options)
---: extends(Options, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(Options, pixel_row_blenders.PixelRowBlenderHolder)
 
 return function(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
 	--: is(o, Options)
@@ -184,7 +183,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, image_orientation.ImageRectangle); is(by, Number)
 		--: returns(memories.UInt32s)
-		return require("drawings.drawing_pixels").render_drawing_pixels(memory_allocator, o.blend_premultiplied_pixels_source_over, glyph_images, items, { x = area.x, y = area.y, width = area.width, height = area.height }, by, letters)
+		return require("drawings.drawing_pixels").render_drawing_pixels(memory_allocator, o.pixel_row_blender, glyph_images, items, { x = area.x, y = area.y, width = area.width, height = area.height }, by, letters)
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, memory = memory_allocator, now_unix_seconds = get_current_unix_seconds } --: is(document_tools, zip_format.ZipFormatDependencies)
