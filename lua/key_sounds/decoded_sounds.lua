@@ -32,15 +32,22 @@ local M = {}
 --:   sample_count = Number,
 --:   interleaved_samples = memories.Floats,
 --: }
---: SoundDecoder = {
---:   open_sound_file = Function({ media_source.MediaSource, films.VideoOpenedCallback }, {}),
---:   allocate_floats = Function({ Number }, { memories.Floats }),
---: }
+local SoundDecoder = {} --: is_interface(SoundDecoder)
+function SoundDecoder.open_sound_file(sound_media_source, on_sound_file_opened)
+	--: is(sound_media_source, media_source.MediaSource)
+	--: is(on_sound_file_opened, films.VideoOpenedCallback)
+	--: returns()
+end
+function SoundDecoder.allocate_floats(float_count)
+	--: is(float_count, Number)
+	--: returns(memories.Floats)
+end
 --: DecodingTools = {
 --:   sound_decoder = SoundDecoder,
 --:   read_pack_file = Function({ List(String), results.ResultCallback(String) }, {}),
 --:   start_timer = Function({ Number, Function({}, {}) }, { Function({}, {}) }),
 --: }
+--: is_data_type(DecodingTools)
 --: DecodedSounds = {
 --:   find_sound = Function({ String, AudioSegment }, { Optional(DecodedSound) }),
 --:   has_decoded_all = Function({}, { Boolean }),
@@ -227,5 +234,7 @@ function M.decode(tools, pack, on_change)
 		end } --: is(decoded_pack, DecodedSounds)
 	return decoded_pack
 end
+
+M.SoundDecoder = SoundDecoder
 
 return M

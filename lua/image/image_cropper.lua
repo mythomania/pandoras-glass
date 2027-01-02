@@ -45,6 +45,7 @@ local ENCODING_EFFORT = 5
 -- original.
 -- image_encoder: Encodes the additional formats. nil if there are none.
 --: ImageCropperOptions = { memory = memories.Memory, metadata_reader = image_metadata.MetadataReader, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), get_jpeg_quality = Function({}, { Optional(Number) }), image_encoder = Optional(image_encoder.ImageEncoder) }
+--: is_data_type(ImageCropperOptions)
 -- quality_preset: "closest", "smaller", "smallest" or, only for WebP, "exact".
 -- max_file_bytes: If the file would be larger than this, use the highest quality with which it isn't. Fails if there is none. If set, the
 -- other fields don't choose the quality.
@@ -61,6 +62,7 @@ local ENCODING_EFFORT = 5
 -- should_remove_hidden_data: Leave out all metadata, and all pixels that aren't visible.
 -- render_overlay: Drawn over the image, or nil.
 --: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_orientation.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, render_overlay = Optional(image_reader.RenderOverlay) }
+--: is_data_type(CropRequest)
 -- parsed_jpeg: nil if the file isn't a JPEG whose blocks can be copied, or if the part is resized.
 -- resized_part: Encoded instead of the source image if the size changes. The crop_rectangle of the request then covers all of it. Otherwise
 -- nil.

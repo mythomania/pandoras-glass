@@ -28,6 +28,7 @@ local spa_pod = require("audio_io.spa_pod")
 --:   app_name = String,
 --:   subscribe_to_peak_levels = Optional(Function({ List(pulse_peak_meters.MeterTarget), results.EventListener(List(sound_graph.PeakLevel)) }, { results.Operation })),
 --: }
+--: is_data_type(Options)
 -- state: enum pw_node_state.
 --: Node = {
 --:   id = Number,

@@ -32,17 +32,26 @@ local results = require("results")
 --:   extensions = List(InstalledExtension),
 --:   program_fixed = Optional(String),
 --: }
---: ExtensibleProgram = {
---:   program_id = String,
---:   app_name = String,
---:   file_ending = Optional(String),
---:   activation_notice = Optional(String),
---:   file_notice = Optional(String),
---:   list_extensions = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(InstalledThere)) }, { Running })),
---:   install_file = Optional(results.Idempotent(Function({ String, results.ResultCallback(Nothing) }, { Running }))),
---:   remove_extension = Optional(results.Destructive(Function({ String, results.ResultCallback(Nothing) }, { Running }))),
---:   update_extension = Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })),
---:   pack_extension = Optional(Function({ InstalledExtension, String, results.ResultCallback(Nothing) }, { Running })),
---: }
+local ExtensibleProgram = {} --: is_interface(ExtensibleProgram)
+ExtensibleProgram.program_id = {} --: is_interface_field(ExtensibleProgram.program_id, String)
+ExtensibleProgram.app_name = {} --: is_interface_field(ExtensibleProgram.app_name, String)
+ExtensibleProgram.file_ending = {} --: is_interface_field(ExtensibleProgram.file_ending, Optional(String))
+ExtensibleProgram.activation_notice = {} --: is_interface_field(ExtensibleProgram.activation_notice, Optional(String))
+ExtensibleProgram.file_notice = {} --: is_interface_field(ExtensibleProgram.file_notice, Optional(String))
+function ExtensibleProgram.list_extensions(on_extensions_listed)
+	--: is(on_extensions_listed, results.ResultCallback(results.WithDataLosses(InstalledThere)))
+	--: returns(Running)
+end
+ExtensibleProgram.install_file = {} --: is_interface_field(ExtensibleProgram.install_file, Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })))
+ExtensibleProgram.remove_extension = {} --: is_interface_field(ExtensibleProgram.remove_extension, Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })))
+ExtensibleProgram.update_extension = {} --: is_interface_field(ExtensibleProgram.update_extension, Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })))
+ExtensibleProgram.pack_extension = {} --: is_interface_field(ExtensibleProgram.pack_extension, Optional(Function({ InstalledExtension, String, results.ResultCallback(Nothing) }, { Running })))
 
-return {}
+local extensible_program_function_effects = {
+	[ExtensibleProgram.list_extensions] = { changes_nothing_observable = true },
+	[ExtensibleProgram.install_file] = { is_safe_to_repeat = true },
+	[ExtensibleProgram.remove_extension] = { destroys_irrecoverably = true },
+}
+--: is(extensible_program_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { ExtensibleProgram = ExtensibleProgram, extensible_program_function_effects = extensible_program_function_effects }

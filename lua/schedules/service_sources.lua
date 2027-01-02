@@ -27,10 +27,12 @@ local M = {}
 --:   seen = List(Seen),
 --:   gone = List(String),
 --: }
---: Source = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(List(Seen)) }, { Running })),
---:   follow = Optional(results.ReadOnly(Function({ results.EventListener(Seens) }, { Running }))),
---: }
+local Source = {} --: is_interface(Source)
+function Source.list(on_services_listed)
+	--: is(on_services_listed, results.ResultCallback(List(Seen)))
+	--: returns(Running)
+end
+Source.follow = {} --: is_interface_field(Source.follow, Optional(Function({ results.EventListener(Seens) }, { Running })))
 -- stop: ends following it; nil: it isn't followed
 --: Known = {
 --:   seen = Seen,
@@ -203,5 +205,12 @@ function M.of_services(services)
 	--: is(own, Source)
 	return own
 end
+
+M.Source = Source
+M.service_source_function_effects = {
+	[Source.list] = { changes_nothing_observable = true },
+	[Source.follow] = { changes_nothing_observable = true },
+}
+--: is(M.service_source_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

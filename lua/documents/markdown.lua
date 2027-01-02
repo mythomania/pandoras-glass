@@ -35,7 +35,17 @@ local M = {}
 --: BlockParser = { add_block = Function({ Block, Number, Number }, {}), queue_inline_parsing = Function({ TextBlock, List(SourceLine), String }, {}), parse_blocks = Function({ List(SourceLine), String }, { List(Block) }), parsed_document = ParsedDocument, source = String, link_definitions = Map(String, LinkDefinition), footnote_definitions = Map(String, FootnoteDefinition), line_prefix = String, ends_paragraph = Function({ SourceLine }, { Boolean }) }
 -- parse(lines, line_number, block_parser): Returns the number of the line after the block, or nil if none of this kind begins there.
 -- ends_paragraph(line): Returns whether such a block can end a paragraph without an empty line before it.
---: BlockRule = { parse = Function({ List(SourceLine), Number, BlockParser }, { Optional(Number) }), ends_paragraph = Function({ SourceLine }, { Boolean }) }
+local BlockRule = {} --: is_interface(BlockRule)
+function BlockRule.parse(source_lines, first_line_number, block_parser)
+	--: is(source_lines, List(SourceLine))
+	--: is(first_line_number, Number)
+	--: is(block_parser, BlockParser)
+	--: returns(Optional(Number))
+end
+function BlockRule.ends_paragraph(source_line)
+	--: is(source_line, SourceLine)
+	--: returns(Boolean)
+end
 --: MarkFactory = Function({ Number, Number, String }, { Optional(Mark) })
 -- What an InlineRule can use. Positions are those in `text`, from 1, and an end position is the one after the end.
 -- text: The whole text of the block. first_parsed_position, last_parsed_position: The part that is parsed now: all of it, or the content of a mark.
@@ -48,12 +58,24 @@ local M = {}
 --: InlineParser = { text = String, add_inline_text = Function({ String, Number, Number, Boolean, Optional(String) }, {}), add_inline_mark = Function({ MarkFactory, Number, Number, Number, Number }, {}), add_delimiter_run = Function({ Number, Number, Boolean, Boolean }, {}), get_source_byte = Function({ Number }, { Number }), first_parsed_position = Number, last_parsed_position = Number, block_parser = BlockParser, can_link = Boolean }
 -- trigger_characters: The rule is tried at each of these characters.
 -- parse(text, position, inline_parser): Returns the position after what it parsed, or nil.
---: InlineRule = { trigger_characters = String, parse = Function({ String, Number, InlineParser }, { Optional(Number) }) }
+local InlineRule = {} --: is_interface(InlineRule)
+InlineRule.trigger_characters = {} --: is_interface_field(InlineRule.trigger_characters, String)
+function InlineRule.parse(inline_text, text_position, inline_parser)
+	--: is(inline_text, String)
+	--: is(text_position, Number)
+	--: is(inline_parser, InlineParser)
+	--: returns(Optional(Number))
+end
 --: MarkSerializer = Function({ Mark, String, String, nested_markup.DataLossCallback }, { Optional(nested_markup.MarkMarkup) })
 -- How to write what only this kind of Markdown has.
 -- serialize_mark: Returns nil for marks that are written as in other Markdown.
 -- escape_syntax_characters(text): Escapes the additional syntax in a text that is already escaped for other Markdown.
---: MarkdownSerializerExtension = { serialize_mark = MarkSerializer, escape_syntax_characters = Function({ String }, { String }) }
+local MarkdownSerializerExtension = {} --: is_interface(MarkdownSerializerExtension)
+MarkdownSerializerExtension.serialize_mark = {} --: is_interface_field(MarkdownSerializerExtension.serialize_mark, MarkSerializer)
+function MarkdownSerializerExtension.escape_syntax_characters(escaped_markdown_text)
+	--: is(escaped_markdown_text, String)
+	--: returns(String)
+end
 -- block_rules: Tried in this order at each line where a block can begin. The last one has to accept any line: from the
 -- 60th level of nesting on, it's the only one.
 -- inline_rules: Tried in this order at each of their trigger characters.
@@ -1734,5 +1756,7 @@ function M.create_writer(event_loop)
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses(text .. "\n", data_losses))
 	end }
 end
+
+M.BlockRule, M.InlineRule, M.MarkdownSerializerExtension = BlockRule, InlineRule, MarkdownSerializerExtension
 
 return M

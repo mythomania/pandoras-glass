@@ -8,6 +8,7 @@ local results = require("results")
 -- has_monitor_started(output): whether everything that the command has written so far shows that it is monitoring now.
 -- probe_command: for a monitor_command that writes nothing until something changes: a command that the monitor reports as a change. It runs repeatedly until the monitor writes something. nil if the monitor_command says when it starts.
 --: ChangeMonitorOptions = { runner = command_queue.Runner, monitor_command = argument_list.Call, has_monitor_started = Function({ String }, { Boolean }), probe_command = Optional(argument_list.Call) }
+--: is_data_type(ChangeMonitorOptions)
 
 local M = {}
 

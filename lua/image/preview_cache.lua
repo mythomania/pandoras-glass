@@ -18,10 +18,21 @@ local M = {}
 -- requested_side_px: The side length that a new preview should have.
 -- store_preview: nil where nothing may be stored, such as for files on a removable disk.
 --: CachedPreview = { bytes = Optional(String), image_info = Optional(image_reader.ImageInfo), has_failed = Boolean, requested_side_px = Number, store_preview = Optional(StorePreview) }
+--: is_data_type(CachedPreview)
 -- find_preview(path, side, callback): Calls callback(cached_preview) for the file in its current state. side: The largest displayed side in
 -- device pixels.
 -- forget_previews(path): Deletes the previews of a file that was deleted for good, whichever program made them.
---: PreviewCache = { find_preview = Function({ String, Number, Function({ CachedPreview }, {}) }, {}), forget_previews = Function({ String }, {}) }
+local PreviewCache = {} --: is_interface(PreviewCache)
+function PreviewCache.find_preview(file_path, max_displayed_side_px, on_preview_found)
+	--: is(file_path, String)
+	--: is(max_displayed_side_px, Number)
+	--: is(on_preview_found, Function({ CachedPreview }, {}))
+	--: returns()
+end
+function PreviewCache.forget_previews(deleted_file_path)
+	--: is(deleted_file_path, String)
+	--: returns()
+end
 -- image_info: Describes the original, not the preview.
 --: CreatedPreview = { preview_image = Optional(Image), preview_text = Optional(String), image_info = Optional(image_reader.ImageInfo) }
 -- create_preview(first_bytes, read_content, side, callback): Calls callback(file_preview), or callback(nil) if it can't create one.
@@ -108,5 +119,7 @@ function M.read_cached_preview(preview_cache, path, read_image, callback)
 		read_image({ bytes = bytes }, { max_output_size = { width = MAX_PREVIEW_SIDE_PX, height = MAX_PREVIEW_SIDE_PX } }, function(image) callback(image, image and cached_preview.image_info) end)
 	end)
 end
+
+M.PreviewCache = PreviewCache
 
 return M

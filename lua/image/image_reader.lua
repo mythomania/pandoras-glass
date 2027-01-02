@@ -42,13 +42,24 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 -- embedded_image_extractor: Extracts the image from files of other formats that contain one, such as Krita files. nil if these aren't
 -- supported.
 --: ImageReaderOptions = { files = files.FileSystem, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.FfmpegLibraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
+--: is_data_type(ImageReaderOptions)
 -- display_warning: What of the file isn't shown, or nil. width, height: The size of the image in the file, if the extracted one is only a
 -- smaller version.
 --: ExtractedImageInfo = { display_warning = Optional(String), width = Optional(Number), height = Optional(Number) }
 -- can_extract_from(first_bytes): Returns whether a file that starts with these bytes contains an image.
 -- extract_image(file, max_output_size, callback): Calls callback(image_bytes, nil, info) or callback(nil, error_message).
 --   max_output_size: The size that is needed, if the image is only read once. A smaller version of the image is then enough. Otherwise nil.
---: EmbeddedImageExtractor = { can_extract_from = Function({ String }, { Boolean }), extract_image = Function({ files.OpenFile, Optional(ImageSize), Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}) }, {}) }
+local EmbeddedImageExtractor = {} --: is_interface(EmbeddedImageExtractor)
+function EmbeddedImageExtractor.can_extract_from(first_file_bytes)
+	--: is(first_file_bytes, String)
+	--: returns(Boolean)
+end
+function EmbeddedImageExtractor.extract_image(image_container_file, max_output_size, on_image_extracted)
+	--: is(image_container_file, files.OpenFile)
+	--: is(max_output_size, Optional(ImageSize))
+	--: is(on_image_extracted, Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}))
+	--: returns()
+end
 -- read_embedded_image(bytes, max_output_size, callback): Reads an image that is inside a vector image. Calls callback(nil) if this fails.
 --: ReadEmbeddedImage = Function({ String, ImageSize, Function({ Optional(Image) }, {}) }, {})
 -- module_name: The module that runs in the sandboxed process. It handles the same requests as image.sandboxed_image_decoder.
@@ -56,7 +67,21 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 -- prepare_file(file_bytes, needed_files, read_embedded_image, callback): Calls callback(bytes) with the file for a new process, which also
 -- contains what the first one said that it needs: outlines for texts, and the pixels of images.
 --   read_embedded_image: nil if the vector image is itself inside another one, because this could go on forever.
---: VectorImageRenderer = { module_name = String, process_limits = sandboxed_process.SandboxLimits, max_request_cpu_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare_file = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
+local VectorImageRenderer = {} --: is_interface(VectorImageRenderer)
+VectorImageRenderer.module_name = {} --: is_interface_field(VectorImageRenderer.module_name, String)
+VectorImageRenderer.process_limits = {} --: is_interface_field(VectorImageRenderer.process_limits, sandboxed_process.SandboxLimits)
+VectorImageRenderer.max_request_cpu_ms = {} --: is_interface_field(VectorImageRenderer.max_request_cpu_ms, Number)
+function VectorImageRenderer.matches_first_bytes(first_file_bytes)
+	--: is(first_file_bytes, String)
+	--: returns(Boolean)
+end
+function VectorImageRenderer.prepare_file(vector_file_bytes, needed_files, read_embedded_image, on_file_prepared)
+	--: is(vector_file_bytes, String)
+	--: is(needed_files, String)
+	--: is(read_embedded_image, Optional(ReadEmbeddedImage))
+	--: is(on_file_prepared, Function({ String }, {}))
+	--: returns()
+end
 --: ImageSize = { width = Number, height = Number }
 --: local Limits = sandboxed_process.SandboxLimits
 -- render_overlay(area): Returns the pixels to draw over this area of an image, in pixels as displayed. Premultiplied 0xAARRGGBB in sRGB,
@@ -727,5 +752,7 @@ function M.create_image_reader(reader_options)
 	end
 	return { open_image = open_image, read_image = read_image }
 end
+
+M.EmbeddedImageExtractor, M.VectorImageRenderer = EmbeddedImageExtractor, VectorImageRenderer
 
 return M

@@ -3,7 +3,12 @@
 
 -- process_id: of the process that has the device open. device_name: as in audio_io.alsa_card_streams.format_device_name().
 -- stop(): ends the stream. Its listener's on_interrupted gets the reason.
---: AppRecording = { process_id = Number, device_name = String, stop = Function({}, {}) }
+local AppRecording = {} --: is_interface(AppRecording)
+AppRecording.process_id = {} --: is_interface_field(AppRecording.process_id, Number)
+AppRecording.device_name = {} --: is_interface_field(AppRecording.device_name, String)
+function AppRecording.stop()
+	--: returns()
+end
 -- add(recording): returns a function that removes it again.
 --: AppRecordings = { add = Function({ AppRecording }, { Function({}, {}) }), find = Function({ Number, String }, { Optional(AppRecording) }) }
 

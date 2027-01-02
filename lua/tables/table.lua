@@ -74,8 +74,28 @@ local M = {}
 --: MergedCellRange = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
 --: Shape = { column_widths_in_characters = Map(Number, Number), frozen_row_count = Number, columns_in_sight = Number, hidden = Set(Number) }
 --: TableLayoutDetails = { merged = List(MergedCellRange), omitted_content_labels = List(String) }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(ValueType), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, are_keys_places = Optional(Boolean), read_rows = results.ReadOnly(Function({ RowsRequest, results.ResultCallback(RowPage) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.ResultCallback(Shape) }, { Running }))), read_extras = Optional(results.ReadOnly(Function({ results.ResultCallback(TableLayoutDetails) }, { Running }))),
---: 	is_first_row_names = Optional(Boolean), first_row_as_names = Optional(results.ReadOnly(Function({ Boolean, results.ResultCallback(Table) }, { Running }))), read_column_as = Optional(results.ReadOnly(Function({ String, Optional(Reads), results.ResultCallback(Table) }, { Running }))) }
+local Table = {} --: is_interface(Table)
+Table.name = {} --: is_interface_field(Table.name, results.Key(String))
+Table.columns = {} --: is_interface_field(Table.columns, List(Column))
+Table.kinds = {} --: is_interface_field(Table.kinds, List(ValueType))
+Table.adds = {} --: is_interface_field(Table.adds, Optional(OneOf("at the end", "anywhere")))
+Table.removes = {} --: is_interface_field(Table.removes, Boolean)
+Table.are_keys_places = {} --: is_interface_field(Table.are_keys_places, Optional(Boolean))
+function Table.read_rows(rows_request, on_rows_read)
+	--: is(rows_request, RowsRequest)
+	--: is(on_rows_read, results.ResultCallback(RowPage))
+	--: returns(Running)
+end
+function Table.count_rows(row_conditions, on_rows_counted)
+	--: is(row_conditions, List(property.Condition))
+	--: is(on_rows_counted, results.ResultCallback(Number))
+	--: returns(Running)
+end
+Table.read_shape = {} --: is_interface_field(Table.read_shape, Optional(Function({ results.ResultCallback(Shape) }, { Running })))
+Table.read_extras = {} --: is_interface_field(Table.read_extras, Optional(Function({ results.ResultCallback(TableLayoutDetails) }, { Running })))
+Table.is_first_row_names = {} --: is_interface_field(Table.is_first_row_names, Optional(Boolean))
+Table.first_row_as_names = {} --: is_interface_field(Table.first_row_as_names, Optional(Function({ Boolean, results.ResultCallback(Table) }, { Running })))
+Table.read_column_as = {} --: is_interface_field(Table.read_column_as, Optional(Function({ String, Optional(Reads), results.ResultCallback(Table) }, { Running })))
 --: CellChange = { column = Number, was = Value, value = Value }
 --: ChangedRow = { key = String, cells = List(CellChange) }
 --: AddedRow = { before = Optional(String), values = List(Value) }
@@ -83,13 +103,54 @@ local M = {}
 -- added: their keys. moved: rows whose key was a number of at least `from` are called `by` more now, by the last of these that holds. others: rows that are called otherwise
 -- for another reason, such as another value in what says which one it is.
 --: CellEdit = { row = Row, first_value_column = Number, column = Number, value = Value, text = Optional(String) }
---: TableEditor = { set = Function({ String, List(CellEdit), List(List(Value)) }, { Optional(Boolean), Optional(String) }), insert_rows = Function({ String, Optional(Row), List(List(Value)) }, { Optional(List(String)), Optional(String) }), remove = Function({ String, List(Row), Optional(String) }, { Optional(Boolean), Optional(String) }), table = Function({}, { Table }), renew = Function({ Row }, { Row }), find_current_key = Function({ String }, { Optional(String) }) }
+local TableEditor = {} --: is_interface(TableEditor)
+function TableEditor.set(undo_step_label, cell_edits, appended_rows_values)
+	--: is(undo_step_label, String)
+	--: is(cell_edits, List(CellEdit))
+	--: is(appended_rows_values, List(List(Value)))
+	--: returns(Optional(Boolean), Optional(String))
+end
+function TableEditor.insert_rows(undo_step_label, before_row, inserted_rows_values)
+	--: is(undo_step_label, String)
+	--: is(before_row, Optional(Row))
+	--: is(inserted_rows_values, List(List(Value)))
+	--: returns(Optional(List(String)), Optional(String))
+end
+function TableEditor.remove(undo_step_label, removed_rows, next_row_key)
+	--: is(undo_step_label, String)
+	--: is(removed_rows, List(Row))
+	--: is(next_row_key, Optional(String))
+	--: returns(Optional(Boolean), Optional(String))
+end
+function TableEditor.table()
+	--: returns(Table)
+end
+function TableEditor.renew(outdated_row)
+	--: is(outdated_row, Row)
+	--: returns(Row)
+end
+function TableEditor.find_current_key(previous_row_key)
+	--: is(previous_row_key, String)
+	--: returns(Optional(String))
+end
 --: Moved = { from = Number, by = Number }
 --: Called = { added = List(String), moved = List(Moved), others = Map(String, String) }
 --: NewTable = { name = String, column_names = List(String) }
 --: Named = { name = results.Key(String), is_hidden = Boolean }
 --: Listing = { tables = List(Named), active_table_name = Optional(String) }
---: Tables = { list = results.ReadOnly(Function({ results.ResultCallback(Listing) }, { Running })), open = results.ReadOnly(Function({ String, results.ResultCallback(Table) }, { Running })), add_table = Optional(Function({ NewTable, results.ResultCallback(Table) }, { Running })), change = Optional(Function({ List(TableChanges), results.ResultCallback(List(Called)) }, { Running })), preview_data_losses = Optional(results.ReadOnly(Function({ List(TableChanges), results.ResultCallback(List(results.DataLoss)) }, { Running }))) }
+local Tables = {} --: is_interface(Tables)
+function Tables.list(on_tables_listed)
+	--: is(on_tables_listed, results.ResultCallback(Listing))
+	--: returns(Running)
+end
+function Tables.open(table_name, on_table_opened)
+	--: is(table_name, String)
+	--: is(on_table_opened, results.ResultCallback(Table))
+	--: returns(Running)
+end
+Tables.add_table = {} --: is_interface_field(Tables.add_table, Optional(Function({ NewTable, results.ResultCallback(Table) }, { Running })))
+Tables.change = {} --: is_interface_field(Tables.change, Optional(Function({ List(TableChanges), results.ResultCallback(List(Called)) }, { Running })))
+Tables.preview_data_losses = {} --: is_interface_field(Tables.preview_data_losses, Optional(Function({ List(TableChanges), results.ResultCallback(List(results.DataLoss)) }, { Running })))
 --: Summary = { count_of_numbers = Number, sum = Number, lowest = Optional(Number), highest = Optional(Number) }
 --: Group = { value = Value, count_of_rows = Number, columns = List(Summary) }
 
@@ -566,5 +627,22 @@ function M.parse_input(text, column, kinds, before)
 	if type(before) == "string" and (number_in(before) ~= nil or before:find("^0%d+$")) then return text, nil end
 	return meant, nil
 end
+
+M.Table, M.TableEditor, M.Tables = Table, TableEditor, Tables
+M.data_table_function_effects = {
+	[Table.read_rows] = { changes_nothing_observable = true },
+	[Table.count_rows] = { changes_nothing_observable = true },
+	[Table.read_shape] = { changes_nothing_observable = true },
+	[Table.read_extras] = { changes_nothing_observable = true },
+	[Table.first_row_as_names] = { changes_nothing_observable = true },
+	[Table.read_column_as] = { changes_nothing_observable = true },
+}
+--: is(M.data_table_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+M.table_collection_function_effects = {
+	[Tables.list] = { changes_nothing_observable = true },
+	[Tables.open] = { changes_nothing_observable = true },
+	[Tables.preview_data_losses] = { changes_nothing_observable = true },
+}
+--: is(M.table_collection_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

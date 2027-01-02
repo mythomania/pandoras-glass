@@ -16,6 +16,7 @@ local M = {}
 local SLICE_MS, ELEMENTS = 4, 20000
 
 --: Tools = { wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: is_data_type(Tools)
 --: Has = Function({ Number, Number }, { Boolean })
 
 function M.run(o, scene, views, is_closed, done)

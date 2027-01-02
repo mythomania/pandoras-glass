@@ -30,6 +30,7 @@ local M = {}
 --: local Entry = entries.MetadataEntry
 --: local Shown = entries.JsonDocumentView
 --: Options = { file_exists = Optional(Function({ String }, { Boolean })) }
+--: is_data_type(Options)
 --: ExecutableMetadataReader = {
 --:   is_named = Function({ String }, { Boolean }),
 --:   matches = Function({ String }, { Boolean }),

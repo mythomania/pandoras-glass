@@ -56,6 +56,7 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
 --: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = files.FileSystem, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
+--: is_data_type(Options)
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
 --: Started = { process = processes.SandboxedProcess, file = files.OpenFile }

@@ -27,8 +27,20 @@ local M = {}
 --: local Head = keepings.Head
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
---: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
+local Scheme = {} --: is_interface(Scheme)
+function Scheme.written(note_or_file_key, is_file)
+	--: is(note_or_file_key, String)
+	--: is(is_file, Boolean)
+	--: returns(String)
+end
+function Scheme.read(link_address)
+	--: is(link_address, String)
+	--: returns(Optional(String))
+end
+Scheme.nothing = {} --: is_interface_field(Scheme.nothing, Optional(Function({ String }, { String })))
+Scheme.title_in = {} --: is_interface_field(Scheme.title_in, Optional(Function({ String }, { Optional(String) })))
 --: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
+--: is_data_type(Options)
 
 --: Called = { name = String, block = documents.DocumentBlock }
 
@@ -310,5 +322,7 @@ function M.notation(options)
 	end } --: is(own, keepings.Notation)
 	return own
 end
+
+M.Scheme = Scheme
 
 return M

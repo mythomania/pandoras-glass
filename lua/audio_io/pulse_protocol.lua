@@ -186,6 +186,7 @@ end
 -- on_captured_bytes(channel, bytes): samples of a record stream. If it is nil, such a message ends the connection.
 -- on_disconnected(reason): can be called before connect() returns. Not called after close().
 --: PulseConnectionOptions = { socket = socket_event_loops.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, cookie = Optional(String), app_name = String, app_id = String, on_server_message = Function({ Number, Reader }, {}), on_authenticated = Function({}, {}), on_client_name_set = Optional(Function({}, {})), on_captured_bytes = Optional(Function({ Number, String }, {})), on_disconnected = Function({ String }, {}) }
+--: is_data_type(PulseConnectionOptions)
 
 -- is_authenticated: whether commands can be sent. end_reason: why the connection ended, nil while it is open.
 local Connection = {}

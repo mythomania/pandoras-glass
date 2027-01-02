@@ -19,8 +19,19 @@ local M = {}
 
 --: local Value = tables.Value
 --: LaneName = OneOf("quick", "long", "change")
---: Answer = { next = Function({}, { Optional(List(Value)) }) }
---: DatabaseClient = { ask = Function({ LaneName, List(String), results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ List(Answer) }, {}) }, {}) }
+local Answer = {} --: is_interface(Answer)
+function Answer.next()
+	--: returns(Optional(List(Value)))
+end
+local DatabaseClient = {} --: is_interface(DatabaseClient)
+function DatabaseClient.ask(lane_name, sql_statements, operation_sequence, on_statement_error, on_statements_answered)
+	--: is(lane_name, LaneName)
+	--: is(sql_statements, List(String))
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(on_statement_error, Function({ results.ErrorResult }, {}))
+	--: is(on_statements_answered, Function({ List(Answer) }, {}))
+	--: returns()
+end
 --: Lane = { waiting = List(Function({}, {})), is_running = Boolean }
 --: Options = { event_loop = results.EventLoop, database_client = DatabaseClient }
 -- What is known of a table. has_number: whether SQLite counts its rows, and the key is that number. keys: the columns that say which row it is: a hidden one for most. A view has none, and is_view is also so of the rare table whose rows nothing tells apart: they are counted, and can't be changed. can_change: not what is calculated. are_texts: whether the type of the column makes texts of numbers (sqlite.org/datatype3.html, 3.1)
@@ -723,5 +734,7 @@ function M.tables(options)
 		return steps.operation
 	end }
 end
+
+M.Answer, M.DatabaseClient = Answer, DatabaseClient
 
 return M

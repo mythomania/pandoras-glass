@@ -17,11 +17,47 @@ local scenes = require("model_3d.scene")
 
 local M = {}
 
---: Source = { fill = Function({ Number, memories.Bytes, Function({ Optional(String) }, {}) }, {}),
---:     picture = Function({ Number, Function({ Optional(pixel_images.PixelImage), Optional(Number), Optional(Number) }, {}) }, {}) }
---: Shown = { bounds_min = List(Number), bounds_max = List(Number), warnings = List(scenes.SceneWarning),
---:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}),
---:     subscribe_to_changes = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }
---: Drawer = { show = Function({ scenes.Scene, Source, Function({ Optional(Shown), Optional(String) }, {}) }, {}) }
+local Source = {} --: is_interface(Source)
+function Source.fill(buffer_index, destination_bytes, on_buffer_filled)
+	--: is(buffer_index, Number)
+	--: is(destination_bytes, memories.Bytes)
+	--: is(on_buffer_filled, Function({ Optional(String) }, {}))
+	--: returns()
+end
+function Source.picture(image_index, on_image_decoded)
+	--: is(image_index, Number)
+	--: is(on_image_decoded, Function({ Optional(pixel_images.PixelImage), Optional(Number), Optional(Number) }, {}))
+	--: returns()
+end
+local Shown = {} --: is_interface(Shown)
+Shown.bounds_min = {} --: is_interface_field(Shown.bounds_min, List(Number))
+Shown.bounds_max = {} --: is_interface_field(Shown.bounds_max, List(Number))
+Shown.warnings = {} --: is_interface_field(Shown.warnings, List(scenes.SceneWarning))
+function Shown.draw(camera_projection, frame_width_px, frame_height_px, on_frame_drawn)
+	--: is(camera_projection, cameras.Projection)
+	--: is(frame_width_px, Number)
+	--: is(frame_height_px, Number)
+	--: is(on_frame_drawn, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}))
+	--: returns()
+end
+function Shown.subscribe_to_changes(on_shown_model_changed)
+	--: is(on_shown_model_changed, Function({}, {}))
+	--: returns()
+end
+function Shown.is_whole()
+	--: returns(Boolean)
+end
+function Shown.close()
+	--: returns()
+end
+local Drawer = {} --: is_interface(Drawer)
+function Drawer.show(model_scene, geometry_source, on_model_shown)
+	--: is(model_scene, scenes.Scene)
+	--: is(geometry_source, Source)
+	--: is(on_model_shown, Function({ Optional(Shown), Optional(String) }, {}))
+	--: returns()
+end
+
+M.Source, M.Shown, M.Drawer = Source, Shown, Drawer
 
 return M

@@ -21,7 +21,14 @@ local M = {}
 -- document_diff.find_data_losses can find. If false, more can be missing than they say, as in a PDF.
 --: ConvertedDocument = { content = results.Content(String), format = documents.DocumentFormat, is_compared = Boolean }
 -- Converts each source format to each target.
---: DocumentConverter = { source_formats = List(documents.DocumentFormat), targets = List(ConversionTarget), convert = results.ReadOnly(Function({ ConversionRequest, results.ResultCallback(results.WithDataLosses(ConvertedDocument)) }, { results.Operation })) }
+local DocumentConverter = {} --: is_interface(DocumentConverter)
+DocumentConverter.source_formats = {} --: is_interface_field(DocumentConverter.source_formats, List(documents.DocumentFormat))
+DocumentConverter.targets = {} --: is_interface_field(DocumentConverter.targets, List(ConversionTarget))
+function DocumentConverter.convert(conversion_request, on_document_converted)
+	--: is(conversion_request, ConversionRequest)
+	--: is(on_document_converted, results.ResultCallback(results.WithDataLosses(ConvertedDocument)))
+	--: returns(results.Operation)
+end
 
 function M.find_target(converter, format)
 	--: is(converter, DocumentConverter); is(format, documents.DocumentFormat)
@@ -100,5 +107,11 @@ function M.create_converter(event_loop, reader, writer)
 	finished_converter = converter
 	return converter
 end
+
+M.DocumentConverter = DocumentConverter
+M.document_converter_function_effects = {
+	[DocumentConverter.convert] = { changes_nothing_observable = true },
+}
+--: is(M.document_converter_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

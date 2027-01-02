@@ -13,7 +13,18 @@ local results = require("results")
 local schedules = require("schedules.service")
 local sv = require("commands.made.sv")
 
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
+local EventLoopWithUnixTime = {} --: is_interface(EventLoopWithUnixTime)
+function EventLoopWithUnixTime.now_ms()
+	--: returns(Number)
+end
+function EventLoopWithUnixTime.schedule(scheduled_callback, callback_time_ms)
+	--: is(scheduled_callback, Function({}, {}))
+	--: is(callback_time_ms, Optional(Number))
+	--: returns()
+end
+function EventLoopWithUnixTime.now_unix_seconds()
+	--: returns(Number)
+end
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 --: Options = { event_loop = EventLoopWithUnixTime, program = commands.Program, service_folder_location = places.PathCapability, folder = folders.Folder }
 

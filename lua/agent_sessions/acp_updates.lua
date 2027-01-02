@@ -22,6 +22,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: local KeptMessage = kept_programs.KeptMessage
 --: UpdateUses = { drop_updates = Function({ List(Number), Optional(String) }, {}), may_lose_update = Function({ Number, Number }, {}), is_said_now = Function({}, { Boolean }) }
+--: is_data_type(UpdateUses)
 --: AcpUpdates = { hear_update = Function({ Fields, KeptMessage }, { Boolean }), person_says = Function({ String, KeptMessage }, { sessions.Entry }), finish_writing = Function({}, {}), finish_tools = Function({ sessions.How }, {}), tool_so_far = Function({ Fields }, { Fields }), was_refused = Function({ String }, {}), hear_mode = Function({ Fields, KeptMessage }, {}) }
 -- A text or thought that isn't whole yet. is_all_text: then one message can say the same
 -- joined_count: how many of the texts are in such a message already. chunk_numbers, is_all_text: of the ones after them

@@ -27,6 +27,7 @@ local M = {}
 --   render_overlay: Drawn over the image, or nil.
 --: RemoveMetadata = Function({ String, Optional(image_orientation.ImageRectangle), Optional(image_reader.RenderOverlay), MetadataRemovedCallback }, {})
 --: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), png_encoder = png_encoders.PngEncoder, image_cropper = image_cropper.ImageCropper }
+--: is_data_type(RemoveMetadataOptions)
 
 -- Listed first, because they matter most to people.
 local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(interpreting.ContentLabel))

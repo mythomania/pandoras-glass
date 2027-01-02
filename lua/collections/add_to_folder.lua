@@ -10,6 +10,7 @@ local results = require("results")
 
 --: NameNewFile = Function({ List(property.Property) }, { String })
 --: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.FileEntry, List(property.Property), results.ResultCallback(files.File) }, {}) }
+--: is_data_type(Options)
 --: local Running = results.Operation
 
 local M = {}
