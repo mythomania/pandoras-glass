@@ -47,7 +47,36 @@ M.COPY_CHUNK_BYTES = 8 * 2 ^ 20
 -- add_another_property(property, callback): Keeps the others. Succeeds if the file already has it, and fails if the storage has each name
 --   only once.
 -- remove_property(property, callback): Removes exactly this one. Succeeds if the file doesn't have it.
---: File = { is_same_as = Function({ File }, { Boolean }), size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), version = Optional(String), is_program = Optional(Boolean), unpacked_bytes_before_start = Optional(Number), data_losses_on_change = List(results.DataLoss), read = results.ImmutableResult(Function({ results.ResultCallback(results.Content(String)) }, { Operation })), read_part = results.ReadOnly(Function({ Range, results.ResultCallback(results.Content(String)) }, { Operation })), replace = Optional(results.Idempotent(results.Destructive(Function({ results.Content(String), results.ResultCallback(File) }, { Operation })))), replace_in_chunks = Optional(Function({ ExpectedContentSize, results.ResultCallback(FileContentWriter) }, { Operation })), is_size_needed_first = Optional(Boolean), set_is_program = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(File) }, { Operation }))), set_changed_at = Optional(results.Idempotent(Function({ Number, results.ResultCallback(File) }, { Operation }))), delete_everywhere = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))), list_properties = Optional(results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Operation }))), set_property = Optional(results.Idempotent(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))), add_another_property = Optional(results.Idempotent(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))), remove_property = Optional(results.Idempotent(results.Destructive(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))) }
+local File = {} --: is_interface(File)
+function File.is_same_as(other_file)
+	--: is(other_file, File)
+	--: returns(Boolean)
+end
+File.size_bytes = {} --: is_interface_field(File.size_bytes, Optional(Number))
+File.changed_at_unix_seconds = {} --: is_interface_field(File.changed_at_unix_seconds, Optional(Number))
+File.version = {} --: is_interface_field(File.version, Optional(String))
+File.is_program = {} --: is_interface_field(File.is_program, Optional(Boolean))
+File.unpacked_bytes_before_start = {} --: is_interface_field(File.unpacked_bytes_before_start, Optional(Number))
+File.data_losses_on_change = {} --: is_interface_field(File.data_losses_on_change, List(results.DataLoss))
+function File.read(on_file_read_result)
+	--: is(on_file_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(Operation)
+end
+function File.read_part(read_byte_range, on_file_read_part_result)
+	--: is(read_byte_range, Range)
+	--: is(on_file_read_part_result, results.ResultCallback(results.Content(String)))
+	--: returns(Operation)
+end
+File.replace = {} --: is_interface_field(File.replace, Optional(Function({ results.Content(String), results.ResultCallback(File) }, { Operation })))
+File.replace_in_chunks = {} --: is_interface_field(File.replace_in_chunks, Optional(Function({ ExpectedContentSize, results.ResultCallback(FileContentWriter) }, { Operation })))
+File.is_size_needed_first = {} --: is_interface_field(File.is_size_needed_first, Optional(Boolean))
+File.set_is_program = {} --: is_interface_field(File.set_is_program, Optional(Function({ Boolean, results.ResultCallback(File) }, { Operation })))
+File.set_changed_at = {} --: is_interface_field(File.set_changed_at, Optional(Function({ Number, results.ResultCallback(File) }, { Operation })))
+File.delete_everywhere = {} --: is_interface_field(File.delete_everywhere, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+File.list_properties = {} --: is_interface_field(File.list_properties, Optional(Function({ results.ResultCallback(List(property.Property)) }, { Operation })))
+File.set_property = {} --: is_interface_field(File.set_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
+File.add_another_property = {} --: is_interface_field(File.add_another_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
+File.remove_property = {} --: is_interface_field(File.remove_property, Optional(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })))
 
 -- Returns an error message if this is too much to load at once, or nil.
 function M.find_size_error(bytes)
@@ -199,5 +228,20 @@ function M.copy_content(source_file, open_writer, callback)
 	end))
 	return operation_sequence.operation
 end
+
+M.File = File
+M.file_interface_function_effects = {
+	[File.read] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[File.read_part] = { changes_nothing_observable = true },
+	[File.replace] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[File.set_is_program] = { is_safe_to_repeat = true },
+	[File.set_changed_at] = { is_safe_to_repeat = true },
+	[File.delete_everywhere] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[File.list_properties] = { changes_nothing_observable = true },
+	[File.set_property] = { is_safe_to_repeat = true },
+	[File.add_another_property] = { is_safe_to_repeat = true },
+	[File.remove_property] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+}
+--: is(M.file_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

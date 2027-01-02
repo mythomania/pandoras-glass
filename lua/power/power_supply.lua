@@ -15,7 +15,12 @@ local M = {}
 --: Charging = OneOf("charging", "discharging", "full", "neither", "unknown")
 --: Battery = { name = String, charge = Number, charging_state = Charging, health = Optional(Number), seconds_left = Optional(Number) }
 --: PowerState = { is_plugged_in = Optional(Boolean), batteries = List(Battery) }
---: PowerSupply = { find_state = results.ReadOnly(Function({ results.ResultCallback(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(PowerState) }, { Running }))) }
+local PowerSupply = {} --: is_interface(PowerSupply)
+function PowerSupply.find_state(on_power_supply_find_state_result)
+	--: is(on_power_supply_find_state_result, results.ResultCallback(PowerState))
+	--: returns(Running)
+end
+PowerSupply.follow = {} --: is_interface_field(PowerSupply.follow, Optional(Function({ results.EventListener(PowerState) }, { Running })))
 
 function M.comparison_key_from_state(state)
 	--: is(state, PowerState)
@@ -24,5 +29,12 @@ function M.comparison_key_from_state(state)
 	for _, one in ipairs(state.batteries) do all[#all + 1] = ("%s %.3f %s %d"):format(one.name, one.charge, one.charging_state, math.floor((one.seconds_left or 0) / 60)) end
 	return table.concat(all, "; ")
 end
+
+M.PowerSupply = PowerSupply
+M.power_supply_interface_function_effects = {
+	[PowerSupply.find_state] = { changes_nothing_observable = true },
+	[PowerSupply.follow] = { changes_nothing_observable = true },
+}
+--: is(M.power_supply_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

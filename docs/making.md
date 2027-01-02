@@ -79,4 +79,4 @@ Tests compare premultiplied color and alpha. The limit for one step is 1/255, on
 
 `media.lua_composition_player` plays any VideoComposition while rendering it. Audio is the clock, and late frames are dropped. While the user scrubs, frames are finished one after the other, each for the current position, because restarting on every move would never finish one. For videos from files, prefer the `create_player` of the opened video if there is one: it reads ahead and seeks faster.
 
-Logs (`*_observer.lua`) contain only the size of images, sounds and text, unless content is requested. `get_snapshot` is called for every frame, so exclude it by name if you don't want it in the log.
+Logs should contain only the size of images, sounds and text, unless content is requested. `get_snapshot` is called for every frame, so exclude it from a log by name.

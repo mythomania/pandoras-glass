@@ -374,7 +374,7 @@ A window holds one or more tabs, and a tab is what a window is otherwise: one th
 
 ## Planned: the log, and undo everywhere
 
-**The log is a thing** with `list_entries` and `follow_entries`. It gets what the watching wrappers report: the function, its object, its parameters and the Result. Things in an entry can be opened. Finished calls that only read are removed.
+**The log is a thing** with `list_entries` and `follow_entries`. It gets what the logging that the composition root wraps around constructors reports: the function, its object, its parameters and the Result. Things in an entry can be opened. Finished calls that only read are removed.
 
 **Undo is a function that a change returns:**
 
@@ -383,7 +383,7 @@ A window holds one or more tabs, and a tab is what a window is otherwise: one th
 - Only the implementation knows how to undo: `rename` renames back, the store has its own undo, a mailbox moves the mail back. Without `take_back`, a change can't be undone, and the log says so.
 - It fails if the object has changed since, as `replace` does. If its result has a `take_back` too, that is redo.
 - Entries can be undone in any order. Ctrl+Z undoes the user's last action in the window.
-- It needs one optional field in `lua/results.lua`, support in `lua/call_observer.lua`, and then each implementation as needed.
+- It needs one optional field in `lua/results.lua`, support in the logging that the composition root wraps around constructors, and then each implementation as needed.
 - *Rejected:* a table of opposite functions per interface. It would need knowledge that only the implementation has, and the previous content of a file would already be gone.
 - **Limit:** functions don't survive a restart, so afterwards only changes in the store could be undone.
 

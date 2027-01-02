@@ -47,31 +47,25 @@ These types from `lua/results.lua` don't change anything for the type checker, b
 | `Content(String)` | something that a user wrote or made. Logs omit it by default |
 | `Confidential(String)` | never logged and never cached |
 | `Key(String)` | on a field: identifies an item among its siblings. On the parameter of a method that returns `Optional(ITEM)`: the method finds the item by this key. An interface has at most one such method |
-| `ReadOnly(F)` | changes nothing observable |
-| `ImmutableResult(F)` | ReadOnly, and the answer never changes |
-| `Idempotent(F)` | repeating it has the same effect as doing it once, also after a failure |
-| `Destructive(F)` | destroys something that the interface can't bring back |
-| `Unobserved(T)` | too frequent or too private for watchers |
+
+The effects of a function of an interface are a `results.InterfaceFunctionEffects` in a table by the member:
+
+| Field | Meaning |
+|---|---|
+| `changes_nothing_observable` | changes nothing observable |
+| `always_returns_same_result` | the answer never changes |
+| `is_safe_to_repeat` | repeating it has the same effect as doing it once, also after a failure |
+| `destroys_irrecoverably` | destroys something that the interface can't bring back |
+
+Types that are still annotations mark a function instead: `ReadOnly(F)`, `ImmutableResult(F)`, `Idempotent(F)`, `Destructive(F)`.
 
 An unmarked function counts as unknown: it's called with POST, never cached and never repeated automatically. Never infer these from a function's name. Functions that make a `Plan` stay unmarked, because a repeated call could return a plan that the user didn't agree to.
 
 ### Adding an interface or an implementation
 
 1. Write the interface as code, with the contract of each function above it (types.md, "Interfaces"; `lua/notifications/notifier.lua` is an example). What each function does, as in the table above, goes into a table of `results.InterfaceFunctionEffects`, by the member.
-   Interfaces that steps 2 and 3 apply to are still types in annotations: both programs only read those, with the marks above.
-2. `bin/luajit lua/watching_from_annotations/write_wrappers.lua folders.folder` generates the watcher (`folder_observer.lua`). Without arguments it regenerates all. A test fails if one is outdated.
-3. If pages need it, `bin/luajit lua/web/codecs_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
-4. State an implementation's limits at the top of its file.
-
-### Watching (`lua/call_observer.lua`)
-
-`folder_observer.Folder(folder, watcher)` is a Folder that reports every call to the watcher, including calls on the files that it returns. It works with any implementation and lacks the same optional functions.
-
-A watcher receives typed data, not text: the function (`does`), the object (`on`), the arguments (`given`) and the result. `does` identifies the type of the entry, so a log of several interfaces uses `OneOf(folder_observer.Call, chat_observer.Call)`. `folder_observer.to_text(call)` formats an entry.
-
-- **Entries contain live objects.** Whoever can read an entry can use its File, so whoever creates the log must decide what it contains and who gets it.
-- **Content is replaced by its size** unless the watcher's `keeps_content(where)` returns true for that place. Passwords are never included. Names, addresses and error reasons aren't content.
-- To find all operations on a file, use `visit(call, { File = function(file) … end })` and `file.is_same_as(other)`, as `lua/folders/file_call_filter.lua` does.
+2. If pages need it, `bin/luajit lua/web/codecs_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
+3. State an implementation's limits at the top of its file.
 
 ## Files
 

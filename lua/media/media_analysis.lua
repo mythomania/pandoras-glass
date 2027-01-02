@@ -15,7 +15,20 @@ local M = {}
 -- than 0.4 s.
 --: LoudnessMeasurement = { integrated_lufs = Optional(Number), peak_amplitude = Number }
 -- measure_loudness(sound_source, callback): fails if find_loudness_error() returns an error.
---: SoundAnalyzer = { name = String, max_error_seconds = Number, max_error_decibels = Number, find_silence = results.ReadOnly(Function({ SilenceSearch, results.ResultCallback(List(SilentRange)) }, { results.Operation })), measure_loudness = results.ReadOnly(Function({ sounds.SoundSource, results.ResultCallback(LoudnessMeasurement) }, { results.Operation })) }
+local SoundAnalyzer = {} --: is_interface(SoundAnalyzer)
+SoundAnalyzer.name = {} --: is_interface_field(SoundAnalyzer.name, String)
+SoundAnalyzer.max_error_seconds = {} --: is_interface_field(SoundAnalyzer.max_error_seconds, Number)
+SoundAnalyzer.max_error_decibels = {} --: is_interface_field(SoundAnalyzer.max_error_decibels, Number)
+function SoundAnalyzer.find_silence(silence_search, on_sound_analyzer_find_silence_result)
+	--: is(silence_search, SilenceSearch)
+	--: is(on_sound_analyzer_find_silence_result, results.ResultCallback(List(SilentRange)))
+	--: returns(results.Operation)
+end
+function SoundAnalyzer.measure_loudness(measured_sound_source, on_sound_analyzer_measure_loudness_result)
+	--: is(measured_sound_source, sounds.SoundSource)
+	--: is(on_sound_analyzer_measure_loudness_result, results.ResultCallback(LoudnessMeasurement))
+	--: returns(results.Operation)
+end
 -- border_color: the color of the top left pixel if nil.
 -- tolerance: pixels belong to the border if none of their premultiplied channels and not their opacity differ by more than this, from 0 to
 -- 1.
@@ -27,13 +40,32 @@ local M = {}
 -- Wang et al., "Image Quality Assessment: From Error Visibility to Structural Similarity", 2004, with a Gaussian window of 1.5 px standard
 -- deviation and 5 px radius, extended at the edges with the edge color. Calculated from the premultiplied sRGB channels and the opacity.
 -- The lowest of these four counts, so images with different colors aren't similar.
---: ImageAnalyzer = { name = String, max_error = Number, find_content_bounds = results.ReadOnly(Function({ BorderSearch, results.ResultCallback(BorderSearchResult) }, { results.Operation })), measure_similarity = results.ReadOnly(Function({ ImagePair, results.ResultCallback(Number) }, { results.Operation })) }
+local ImageAnalyzer = {} --: is_interface(ImageAnalyzer)
+ImageAnalyzer.name = {} --: is_interface_field(ImageAnalyzer.name, String)
+ImageAnalyzer.max_error = {} --: is_interface_field(ImageAnalyzer.max_error, Number)
+function ImageAnalyzer.find_content_bounds(image_border_search, on_image_analyzer_find_content_bounds_result)
+	--: is(image_border_search, BorderSearch)
+	--: is(on_image_analyzer_find_content_bounds_result, results.ResultCallback(BorderSearchResult))
+	--: returns(results.Operation)
+end
+function ImageAnalyzer.measure_similarity(compared_image_pair, on_image_analyzer_measure_similarity_result)
+	--: is(compared_image_pair, ImagePair)
+	--: is(on_image_analyzer_measure_similarity_result, results.ResultCallback(Number))
+	--: returns(results.Operation)
+end
 -- difference: min(d, |d − e|), where d is the mean difference of the luma from the previous image, and e that between the two images
 -- before. So fast motion isn't mistaken for cuts.
 --: SceneChange = { at_seconds = Number, difference = Number }
 -- frames_per_second: how often an image is compared. min_difference: from 0 to 1. 0.1 finds most cuts. A small image is sufficient.
 --: SceneSearch = { source = images.MediaImageSource, min_difference = Number, frames_per_second = Number }
---: SceneAnalyzer = { name = String, max_error = Number, find_scene_changes = results.ReadOnly(Function({ SceneSearch, results.ResultCallback(List(SceneChange)) }, { results.Operation })) }
+local SceneAnalyzer = {} --: is_interface(SceneAnalyzer)
+SceneAnalyzer.name = {} --: is_interface_field(SceneAnalyzer.name, String)
+SceneAnalyzer.max_error = {} --: is_interface_field(SceneAnalyzer.max_error, Number)
+function SceneAnalyzer.find_scene_changes(scene_change_search, on_scene_analyzer_find_scene_changes_result)
+	--: is(scene_change_search, SceneSearch)
+	--: is(on_scene_analyzer_find_scene_changes_result, results.ResultCallback(List(SceneChange)))
+	--: returns(results.Operation)
+end
 
 -- The filter coefficients in ITU-R BS.1770-5 are for this sample rate.
 M.LOUDNESS_SAMPLES_PER_SECOND = 48000
@@ -74,5 +106,15 @@ function M.find_loudness_error(source)
 	if not source.duration_seconds then return "its duration is unknown" end
 	return nil
 end
+
+M.SoundAnalyzer, M.ImageAnalyzer, M.SceneAnalyzer = SoundAnalyzer, ImageAnalyzer, SceneAnalyzer
+M.media_analysis_interface_function_effects = {
+	[SoundAnalyzer.find_silence] = { changes_nothing_observable = true },
+	[SoundAnalyzer.measure_loudness] = { changes_nothing_observable = true },
+	[ImageAnalyzer.find_content_bounds] = { changes_nothing_observable = true },
+	[ImageAnalyzer.measure_similarity] = { changes_nothing_observable = true },
+	[SceneAnalyzer.find_scene_changes] = { changes_nothing_observable = true },
+}
+--: is(M.media_analysis_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

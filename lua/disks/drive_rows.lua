@@ -20,25 +20,40 @@ local results = require("results")
 --   the programs that use it if they are known.
 -- eject_drive(callback): In each row of a removable disk. Unmounts all volumes and succeeds when the disk can be removed. Detaches a disk
 --   image and keeps its file.
---: Row = {
---:   key = results.Key(String),
---:   name = String,
---:   properties = List(property.Property),
---:   open_place = Optional(Function({ results.ResultCallback(String) }, { Operation })),
---:   unlock_place = Optional(Function({ results.Confidential(String), results.ResultCallback(NoValue) }, { Operation })),
---:   mount_drive = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))),
---:   unmount_drive = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))),
---:   eject_drive = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))),
---: }
+local Row = {} --: is_interface(Row)
+Row.key = {} --: is_interface_field(Row.key, results.Key(String))
+Row.name = {} --: is_interface_field(Row.name, String)
+Row.properties = {} --: is_interface_field(Row.properties, List(property.Property))
+Row.open_place = {} --: is_interface_field(Row.open_place, Optional(Function({ results.ResultCallback(String) }, { Operation })))
+Row.unlock_place = {} --: is_interface_field(Row.unlock_place, Optional(Function({ results.Confidential(String), results.ResultCallback(NoValue) }, { Operation })))
+Row.mount_drive = {} --: is_interface_field(Row.mount_drive, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+Row.unmount_drive = {} --: is_interface_field(Row.unmount_drive, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+Row.eject_drive = {} --: is_interface_field(Row.eject_drive, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 --: extends(Row, item_list.Row)
 --: ListChanges = {
 --:   changed_rows = List(Row),
 --:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Operation })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Operation })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(ListChanges) }, { Operation }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_drive_listing_list_result)
+	--: is(on_drive_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Operation)
+end
+function Listing.find_row_by_key(drive_row_key, on_drive_listing_find_row_by_key_result)
+	--: is(drive_row_key, results.Key(String))
+	--: is(on_drive_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Operation)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(ListChanges) }, { Operation })))
 
-return {}
+local drive_rows_interface_function_effects = {
+	[Row.mount_drive] = { is_safe_to_repeat = true },
+	[Row.unmount_drive] = { is_safe_to_repeat = true },
+	[Row.eject_drive] = { is_safe_to_repeat = true },
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(drive_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Row = Row, Listing = Listing, drive_rows_interface_function_effects = drive_rows_interface_function_effects }

@@ -53,26 +53,176 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: Line = { text = results.Content(String), author_name = String, saved_at_unix_seconds = Number, description = results.Content(String) }
---: FileThen = { path = results.Key(String), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })), list_lines = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Line)) }, { Running }))) }
+local FileThen = {} --: is_interface(FileThen)
+FileThen.path = {} --: is_interface_field(FileThen.path, results.Key(String))
+function FileThen.read(on_file_then_read_result)
+	--: is(on_file_then_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+FileThen.list_lines = {} --: is_interface_field(FileThen.list_lines, Optional(Function({ results.ResultCallback(List(Line)) }, { Running })))
 --: Change = { path = results.Key(String), before = Optional(FileThen), after = Optional(FileThen) }
---: Version = { key = results.Key(String), description = results.Content(String), author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), list_files = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(FileThen)) }, { Running })), list_changes_since = results.ReadOnly(Function({ Version, results.ResultCallback(List(Change)) }, { Running })), add_name = Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })) }
---: NamedVersion = { name = results.Key(String), version = Version, remove = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+local Version = {} --: is_interface(Version)
+Version.key = {} --: is_interface_field(Version.key, results.Key(String))
+Version.description = {} --: is_interface_field(Version.description, results.Content(String))
+Version.author_name = {} --: is_interface_field(Version.author_name, String)
+Version.saved_at_unix_seconds = {} --: is_interface_field(Version.saved_at_unix_seconds, Number)
+function Version.bring_back(version_message, on_version_bring_back_result)
+	--: is(version_message, results.Content(String))
+	--: is(on_version_bring_back_result, results.ResultCallback(Version))
+	--: returns(Running)
+end
+function Version.list_files(on_version_list_files_result)
+	--: is(on_version_list_files_result, results.ResultCallback(results.ListPage(FileThen)))
+	--: returns(Running)
+end
+function Version.list_changes_since(earlier_version, on_version_list_changes_since_result)
+	--: is(earlier_version, Version)
+	--: is(on_version_list_changes_since_result, results.ResultCallback(List(Change)))
+	--: returns(Running)
+end
+Version.add_name = {} --: is_interface_field(Version.add_name, Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })))
+local NamedVersion = {} --: is_interface(NamedVersion)
+NamedVersion.name = {} --: is_interface_field(NamedVersion.name, results.Key(String))
+NamedVersion.version = {} --: is_interface_field(NamedVersion.version, Version)
+function NamedVersion.remove(on_named_version_remove_result)
+	--: is(on_named_version_remove_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: SomeToSave = { description = results.Content(String), changes = List(Change) }
 --: PartToSave = { change = Change, content = Optional(results.Content(String)) }
 --: PartsToSave = { description = results.Content(String), parts = List(PartToSave) }
---: Conflict = { path = results.Key(String), before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })), settle_by_removing = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Conflicted = { discriminator = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), give_up = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+local Conflict = {} --: is_interface(Conflict)
+Conflict.path = {} --: is_interface_field(Conflict.path, results.Key(String))
+Conflict.before = {} --: is_interface_field(Conflict.before, Optional(FileThen))
+Conflict.ours = {} --: is_interface_field(Conflict.ours, Optional(FileThen))
+Conflict.theirs = {} --: is_interface_field(Conflict.theirs, Optional(FileThen))
+function Conflict.settle(resolved_file_content, on_conflict_settle_result)
+	--: is(resolved_file_content, results.Content(String))
+	--: is(on_conflict_settle_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Conflict.settle_by_removing(on_conflict_settle_by_removing_result)
+	--: is(on_conflict_settle_by_removing_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Conflicted = {} --: is_interface(Conflicted)
+Conflicted.discriminator = {} --: is_interface_field(Conflicted.discriminator, "conflicted")
+Conflicted.conflicts = {} --: is_interface_field(Conflicted.conflicts, List(Conflict))
+function Conflicted.finish(merge_version_message, on_conflicted_finish_result)
+	--: is(merge_version_message, results.Content(String))
+	--: is(on_conflicted_finish_result, results.ResultCallback(Version))
+	--: returns(Running)
+end
+Conflicted.give_up = {} --: is_interface_field(Conflicted.give_up, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: MergedVersion = { discriminator = "merged", version = Version }
 --: NothingNew = { discriminator = "nothing new" }
 --: Merged = OneOf(MergedVersion, NothingNew, Conflicted)
---: Branch = { name = results.Key(String), is_current = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), merge = Function({ results.Content(String), results.ResultCallback(Merged) }, { Running }), switch_to = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: Branches = { list = results.ReadOnly(Function({ results.ResultCallback(List(Branch)) }, { Running })), add = Function({ String, results.ResultCallback(Branch) }, { Running }) }
+local Branch = {} --: is_interface(Branch)
+Branch.name = {} --: is_interface_field(Branch.name, results.Key(String))
+Branch.is_current = {} --: is_interface_field(Branch.is_current, Boolean)
+function Branch.list_versions(on_branch_list_versions_result)
+	--: is(on_branch_list_versions_result, results.ResultCallback(results.ListPage(Version)))
+	--: returns(Running)
+end
+function Branch.merge(merge_version_message, on_branch_merge_result)
+	--: is(merge_version_message, results.Content(String))
+	--: is(on_branch_merge_result, results.ResultCallback(Merged))
+	--: returns(Running)
+end
+Branch.switch_to = {} --: is_interface_field(Branch.switch_to, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Branch.remove = {} --: is_interface_field(Branch.remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local Branches = {} --: is_interface(Branches)
+function Branches.list(on_branches_list_result)
+	--: is(on_branches_list_result, results.ResultCallback(List(Branch)))
+	--: returns(Running)
+end
+function Branches.add(new_branch_name, on_branches_add_result)
+	--: is(new_branch_name, String)
+	--: is(on_branches_add_result, results.ResultCallback(Branch))
+	--: returns(Running)
+end
 --: GotAll = { discriminator = "done" }
---: NeedsLogin = { discriminator = "needs login", for_what = String, go_on = Function({ results.Credentials, results.ResultCallback(Got) }, { Running }) }
+local NeedsLogin = {} --: is_interface(NeedsLogin)
+NeedsLogin.discriminator = {} --: is_interface_field(NeedsLogin.discriminator, "needs login")
+NeedsLogin.for_what = {} --: is_interface_field(NeedsLogin.for_what, String)
+function NeedsLogin.go_on(repository_credentials, on_needs_login_go_on_result)
+	--: is(repository_credentials, results.Credentials)
+	--: is(on_needs_login_go_on_result, results.ResultCallback(Got))
+	--: returns(Running)
+end
 --: Got = OneOf(GotAll, NeedsLogin)
---: Source = { name = results.Key(String), address = String, get_versions = Function({ results.ResultCallback(Got) }, { Running }), send_versions = Function({ results.ResultCallback(Got) }, { Running }), remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+local Source = {} --: is_interface(Source)
+Source.name = {} --: is_interface_field(Source.name, results.Key(String))
+Source.address = {} --: is_interface_field(Source.address, String)
+function Source.get_versions(on_source_get_versions_result)
+	--: is(on_source_get_versions_result, results.ResultCallback(Got))
+	--: returns(Running)
+end
+function Source.send_versions(on_source_send_versions_result)
+	--: is(on_source_send_versions_result, results.ResultCallback(Got))
+	--: returns(Running)
+end
+Source.remove = {} --: is_interface_field(Source.remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: NewSource = { name = String, address = String }
---: Sources = { list = results.ReadOnly(Function({ results.ResultCallback(List(Source)) }, { Running })), add = Optional(Function({ NewSource, results.ResultCallback(Source) }, { Running })) }
---: Repository = { is_seen_by_others = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), list_unsaved = results.ReadOnly(Function({ results.ResultCallback(List(Change)) }, { Running })), list_open_merges = results.ReadOnly(Function({ results.ResultCallback(List(Conflicted)) }, { Running })), save_version = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), save_some = Function({ SomeToSave, results.ResultCallback(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.ResultCallback(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.ResultCallback(Merged) }, { Running })), undo_last = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), list_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(NamedVersion)) }, { Running }))), branches = Optional(Branches), sources = Optional(Sources) }
+local Sources = {} --: is_interface(Sources)
+function Sources.list(on_sources_list_result)
+	--: is(on_sources_list_result, results.ResultCallback(List(Source)))
+	--: returns(Running)
+end
+Sources.add = {} --: is_interface_field(Sources.add, Optional(Function({ NewSource, results.ResultCallback(Source) }, { Running })))
+local Repository = {} --: is_interface(Repository)
+Repository.is_seen_by_others = {} --: is_interface_field(Repository.is_seen_by_others, Boolean)
+function Repository.list_versions(on_repository_list_versions_result)
+	--: is(on_repository_list_versions_result, results.ResultCallback(results.ListPage(Version)))
+	--: returns(Running)
+end
+function Repository.list_unsaved(on_repository_list_unsaved_result)
+	--: is(on_repository_list_unsaved_result, results.ResultCallback(List(Change)))
+	--: returns(Running)
+end
+function Repository.list_open_merges(on_repository_list_open_merges_result)
+	--: is(on_repository_list_open_merges_result, results.ResultCallback(List(Conflicted)))
+	--: returns(Running)
+end
+function Repository.save_version(version_message, on_repository_save_version_result)
+	--: is(version_message, results.Content(String))
+	--: is(on_repository_save_version_result, results.ResultCallback(Version))
+	--: returns(Running)
+end
+function Repository.save_some(selected_files_to_save, on_repository_save_some_result)
+	--: is(selected_files_to_save, SomeToSave)
+	--: is(on_repository_save_some_result, results.ResultCallback(Version))
+	--: returns(Running)
+end
+Repository.save_parts = {} --: is_interface_field(Repository.save_parts, Optional(Function({ PartsToSave, results.ResultCallback(Version) }, { Running })))
+Repository.take_in_what_others_saved = {} --: is_interface_field(Repository.take_in_what_others_saved, Optional(Function({ results.ResultCallback(Merged) }, { Running })))
+Repository.undo_last = {} --: is_interface_field(Repository.undo_last, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Repository.list_names = {} --: is_interface_field(Repository.list_names, Optional(Function({ results.ResultCallback(List(NamedVersion)) }, { Running })))
+Repository.branches = {} --: is_interface_field(Repository.branches, Optional(Branches))
+Repository.sources = {} --: is_interface_field(Repository.sources, Optional(Sources))
+
+M.FileThen, M.Version, M.NamedVersion, M.Conflict, M.Conflicted, M.Branch, M.Branches, M.NeedsLogin, M.Source, M.Sources, M.Repository = FileThen, Version, NamedVersion, Conflict, Conflicted, Branch, Branches, NeedsLogin, Source, Sources, Repository
+M.repository_interface_function_effects = {
+	[FileThen.read] = { changes_nothing_observable = true },
+	[FileThen.list_lines] = { changes_nothing_observable = true },
+	[Version.list_files] = { changes_nothing_observable = true },
+	[Version.list_changes_since] = { changes_nothing_observable = true },
+	[NamedVersion.remove] = { is_safe_to_repeat = true },
+	[Conflict.settle] = { is_safe_to_repeat = true },
+	[Conflict.settle_by_removing] = { is_safe_to_repeat = true },
+	[Conflicted.give_up] = { destroys_irrecoverably = true },
+	[Branch.list_versions] = { changes_nothing_observable = true },
+	[Branch.switch_to] = { is_safe_to_repeat = true },
+	[Branch.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Branches.list] = { changes_nothing_observable = true },
+	[Source.remove] = { is_safe_to_repeat = true },
+	[Sources.list] = { changes_nothing_observable = true },
+	[Repository.list_versions] = { changes_nothing_observable = true },
+	[Repository.list_unsaved] = { changes_nothing_observable = true },
+	[Repository.list_open_merges] = { changes_nothing_observable = true },
+	[Repository.undo_last] = { destroys_irrecoverably = true },
+	[Repository.list_names] = { changes_nothing_observable = true },
+}
+--: is(M.repository_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -816,7 +816,6 @@ Whoever needs more hands it in: a place in the `call` of a language server. What
 - What a document looks like in full: fonts, sizes, pages. How two documents differ in anything but their texts.
 - Editing one document by several people at once.
 - Formatting code, and what a language server suggests besides fixes.
-- Wrappers for logs of the converter and of tables: `lua/watching_from_annotations` knows neither types from other files nor a value that is either a plain text or a table. Their private texts are marked, but numbers in a table have no mark: `values` has to be left out as a whole.
 
 ## Texts in other encodings
 

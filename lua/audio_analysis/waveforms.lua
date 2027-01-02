@@ -11,8 +11,16 @@ local results = require("results")
 --:   duration_seconds = Number,
 --: }
 -- read_waveform(file, callback): takes as long as decoding the whole file.
---: Waveforms = {
---:   read_waveform = results.ImmutableResult(Function({ files.File, results.ResultCallback(Waveform) }, { results.Operation })),
---: }
+local Waveforms = {} --: is_interface(Waveforms)
+function Waveforms.read_waveform(waveform_audio_file, on_waveforms_read_waveform_result)
+	--: is(waveform_audio_file, files.File)
+	--: is(on_waveforms_read_waveform_result, results.ResultCallback(Waveform))
+	--: returns(results.Operation)
+end
 
-return { COLUMN_COUNT = 128 }
+local waveforms_interface_function_effects = {
+	[Waveforms.read_waveform] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(waveforms_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { COLUMN_COUNT = 128, Waveforms = Waveforms, waveforms_interface_function_effects = waveforms_interface_function_effects }

@@ -17,7 +17,13 @@ local results = require("results")
 --: Severity = OneOf("debug", "information", "notice", "warning", "error", "critical")
 --: Entry = { at_unix_seconds = Number, text = results.Content(String), severity = Optional(Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = results.Content(String) }
---: Log = { find_entries = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(Entry) }, { Running }))) }
+local Log = {} --: is_interface(Log)
+function Log.find_entries(search_conditions, on_log_find_entries_result)
+	--: is(search_conditions, List(property.Condition))
+	--: is(on_log_find_entries_result, results.ResultCallback(results.ListPage(Entry)))
+	--: returns(Running)
+end
+Log.follow = {} --: is_interface_field(Log.follow, Optional(Function({ results.EventListener(Entry) }, { Running })))
 
 local M = {}
 
@@ -66,5 +72,12 @@ function M.span(conditions)
 	end
 	return from, before
 end
+
+M.Log = Log
+M.log_interface_function_effects = {
+	[Log.find_entries] = { changes_nothing_observable = true },
+	[Log.follow] = { changes_nothing_observable = true },
+}
+--: is(M.log_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -30,12 +30,12 @@ local M = {}
 --   "unsearched contents": Files were only searched by name. nil for all others.
 --: DataLoss = { recognized_cause = Optional(OneOf("unlisted folder", "unsearched contents")), lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
 --: function WithDataLosses(T) return { value = T, data_losses = List(DataLoss) } end
--- The functions from Content to Unobserved mark types in annotations. The type checker treats each as its argument.
--- lua/watching_from_annotations and lua/web/codecs_from_annotations read them.
+-- The functions from Content to Key mark types in annotations. The type checker treats each as its argument.
+-- lua/web/codecs_from_annotations reads them, but not those on functions, whose effects it takes from InterfaceFunctionEffects.
 
--- Written or made by a user. Watchers only get it on request. Names aren't content.
+-- Written or made by a user. Logs omit it unless asked for it. Names aren't content.
 --: function Content(T) return T end
--- Never given to watchers and never cached.
+-- Never logged and never cached.
 --: function Confidential(T) return T end
 -- Changes nothing observable. Implies Idempotent, excludes Destructive. Functions without a mark count as neither read-only nor idempotent.
 --: function ReadOnly(F) return F end
@@ -51,8 +51,6 @@ local M = {}
 --: }
 -- Identifies an item among its siblings; stable and unique there.
 --: function Key(T) return T end
--- Not reported to watchers, because it's too frequent or too private.
---: function Unobserved(T) return T end
 -- The answer to "needs login".
 --: Credentials = { user_name = String, password = Confidential(String) }
 -- One part of a long list, in the order of the list.

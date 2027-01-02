@@ -1,4 +1,6 @@
--- Generates the descriptions of an interface's types (lua/web/type_descriptions.lua) from its annotations.
+-- Generates the descriptions (lua/web/type_descriptions.lua) of the types of a module, which analyze_declared_types.lua reads.
+local analyze_declared_types = require("web.codecs_from_annotations.analyze_declared_types")
+
 local M = {}
 
 local PRIMITIVE_DESCRIPTIONS = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
@@ -6,8 +8,8 @@ local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Creden
 local GENERIC_DESCRIPTION_FORMATS = { List = '{ discriminator = "list", element_type = %s }', Optional = '{ discriminator = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ discriminator = "with losses", value_type = %s }' }
 
 -- Returns the source of the module. For the parameters, see M.write in generate_codec.lua, which also reports types that can't be encoded.
-function M.write(wrapper_generator, parse, module_name, read_module)
-	local interface = wrapper_generator.analyze(parse, module_name, read_module)
+function M.write(parse, module_name, read_module)
+	local interface = analyze_declared_types.analyze_module_types(parse, module_name, read_module)
 	local types, lines, module_names_by_alias = interface.types, {}, {}
 	local function add_line(line_format, ...) lines[#lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
 	local function type_expression(node)

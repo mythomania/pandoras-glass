@@ -89,7 +89,7 @@ local function made_by(program, field)
 	return "-- From lua/a.lua. Made by " .. program .. ": don't change it here.\nlocal a = require(\"a\")\nlocal function f(span)\n\t--: is(span, a.Span)\n\t--: returns(Number)\n\treturn span." .. field .. "\nend\nreturn { f, a }\n"
 end
 local SPAN = "local M = {}\n--: Span = { begins = Number }\nreturn M\n"
-local ANNOTATION_WRITER, HEADER_WRITER = "lua/watching_from_annotations/write_wrappers.lua", "lua/bind/from_headers/write_bindings.lua"
+local ANNOTATION_WRITER, HEADER_WRITER = "lua/web/codecs_from_annotations/write_codecs.lua", "lua/bind/from_headers/write_bindings.lua"
 expect("a file made from our annotations", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
 	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "start_ms") })
 expect("a file that another program of ours makes", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(HEADER_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,

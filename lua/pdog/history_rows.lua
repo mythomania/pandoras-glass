@@ -17,22 +17,36 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Row = {
---:   key = results.Key(String),
---:   name = String,
---:   properties = List(property.Property),
---:   go_to_step = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   undo_from_step = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---: }
+local Row = {} --: is_interface(Row)
+Row.key = {} --: is_interface_field(Row.key, results.Key(String))
+Row.name = {} --: is_interface_field(Row.name, String)
+Row.properties = {} --: is_interface_field(Row.properties, List(property.Property))
+Row.go_to_step = {} --: is_interface_field(Row.go_to_step, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.undo_from_step = {} --: is_interface_field(Row.undo_from_step, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: extends(Row, listing.Row)
 --: Changes = {
 --:   changed_rows = List(Row),
 --:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_history_listing_list_result)
+	--: is(on_history_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Running)
+end
+function Listing.find_row_by_key(history_row_key, on_history_listing_find_row_by_key_result)
+	--: is(history_row_key, results.Key(String))
+	--: is(on_history_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Running)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(Changes) }, { Running })))
 
-return {}
+local history_rows_interface_function_effects = {
+	[Row.go_to_step] = { is_safe_to_repeat = true },
+	[Row.undo_from_step] = { is_safe_to_repeat = true },
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(history_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Row = Row, Listing = Listing, history_rows_interface_function_effects = history_rows_interface_function_effects }

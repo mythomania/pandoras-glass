@@ -17,12 +17,6 @@ function TASKS.cron(world)
 	own.nightly, own.did_run = "read a; echo \"$a\" > $TO/ran", function() return support.files.read_file(ran.path .. "/ran") == "one\n" end
 	return own
 end
-function TASKS.cron_watched(world)
-	local own = TASKS.cron(world)
-	own.tasks = require("schedules.task_observer").Tasks(own.tasks, world.watcher)
-	return own
-end
-
 local tests = neighbors.each(support, TASKS, require("pdog_tests.task_checks"))
 
 local function in_a_world(f)

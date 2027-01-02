@@ -128,7 +128,6 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/a/front"), "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_sent", require("pages.page_observer").PageLoader, "web")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.reading_html_that_is_wrong()

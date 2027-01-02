@@ -46,10 +46,35 @@ local M = {}
 --: Allowed = OneOf(AllowedYesOrNo, AllowedNumber, AllowedChoice, AllowedText, AllowedTexts, AllowedAnything)
 --: Moment = OneOf("now", "when the program starts again", "after the next login", "after the next start of the computer", "nobody knows")
 --: Changed = { takes_effect = Moment, is_overruled = Boolean }
---: Place = { name = String, value = Optional(Value), change = Optional(results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running }))) }
+local Place = {} --: is_interface(Place)
+Place.name = {} --: is_interface_field(Place.name, String)
+Place.value = {} --: is_interface_field(Place.value, Optional(Value))
+Place.change = {} --: is_interface_field(Place.change, Optional(Function({ Value, results.ResultCallback(Changed) }, { Running })))
+Place.forget = {} --: is_interface_field(Place.forget, Optional(Function({ results.ResultCallback(Changed) }, { Running })))
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(Moment) }
---: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), change = results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running })), reset = results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(State) }, { Running }))) }
---: Settings = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Setting)) }, { Running })) }
+local Setting = {} --: is_interface(Setting)
+Setting.name = {} --: is_interface_field(Setting.name, results.Key(String))
+Setting.about = {} --: is_interface_field(Setting.about, Optional(String))
+Setting.allowed = {} --: is_interface_field(Setting.allowed, Allowed)
+function Setting.find_state(on_setting_find_state_result)
+	--: is(on_setting_find_state_result, results.ResultCallback(State))
+	--: returns(Running)
+end
+function Setting.change(new_setting_value, on_setting_change_result)
+	--: is(new_setting_value, Value)
+	--: is(on_setting_change_result, results.ResultCallback(Changed))
+	--: returns(Running)
+end
+function Setting.reset(on_setting_reset_result)
+	--: is(on_setting_reset_result, results.ResultCallback(Changed))
+	--: returns(Running)
+end
+Setting.follow = {} --: is_interface_field(Setting.follow, Optional(Function({ results.EventListener(State) }, { Running })))
+local Settings = {} --: is_interface(Settings)
+function Settings.list(on_settings_list_result)
+	--: is(on_settings_list_result, results.ResultCallback(results.ListPage(Setting)))
+	--: returns(Running)
+end
 --: function Typed(T) return { setting = Setting, find_value = Function({ results.ResultCallback(Optional(T)) }, { Running }), change = Function({ T, results.ResultCallback(Changed) }, { Running }) } end
 
 function M.is_same_value(a, b)
@@ -182,5 +207,17 @@ function M.as_texts(setting)
 		return nil
 	end, function(texts) return { discriminator = "texts", texts = texts } end)
 end
+
+M.Place, M.Setting, M.Settings = Place, Setting, Settings
+M.setting_interface_function_effects = {
+	[Place.change] = { is_safe_to_repeat = true },
+	[Place.forget] = { is_safe_to_repeat = true },
+	[Setting.find_state] = { changes_nothing_observable = true },
+	[Setting.change] = { is_safe_to_repeat = true },
+	[Setting.reset] = { is_safe_to_repeat = true },
+	[Setting.follow] = { changes_nothing_observable = true },
+	[Settings.list] = { changes_nothing_observable = true },
+}
+--: is(M.setting_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

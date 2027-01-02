@@ -18,7 +18,15 @@ local M = {}
 -- add_file(new_file, callback): Fails without adding anything if one of the properties can't be stored.
 -- add_file_in_chunks(properties, callback): The same for large content.
 -- list_property_names(callback): Returns the names of all properties in the collection.
---: Collection = { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(files.File)) }, { Operation })), add_file = Optional(Function({ NewCollectionFile, results.ResultCallback(files.File) }, { Operation })), add_file_in_chunks = Optional(Function({ List(property.Property), results.ResultCallback(files.FileContentWriter) }, { Operation })), list_property_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { Operation }))) }
+local Collection = {} --: is_interface(Collection)
+function Collection.find_items(search_conditions, on_collection_find_items_result)
+	--: is(search_conditions, List(property.Condition))
+	--: is(on_collection_find_items_result, results.ResultCallback(results.ListPage(files.File)))
+	--: returns(Operation)
+end
+Collection.add_file = {} --: is_interface_field(Collection.add_file, Optional(Function({ NewCollectionFile, results.ResultCallback(files.File) }, { Operation })))
+Collection.add_file_in_chunks = {} --: is_interface_field(Collection.add_file_in_chunks, Optional(Function({ List(property.Property), results.ResultCallback(files.FileContentWriter) }, { Operation })))
+Collection.list_property_names = {} --: is_interface_field(Collection.list_property_names, Optional(Function({ results.ResultCallback(List(String)) }, { Operation })))
 --: extends(Collection, searchable.SearchableSource(files.File))
 
 -- For collections without an index: checks each file.
@@ -60,5 +68,12 @@ function M.list_property_names_of_files(list_files, callback)
 	end))
 	return operation_sequence.operation
 end
+
+M.Collection = Collection
+M.collection_interface_function_effects = {
+	[Collection.find_items] = { changes_nothing_observable = true },
+	[Collection.list_property_names] = { changes_nothing_observable = true },
+}
+--: is(M.collection_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -130,5 +130,4 @@ function CHECKS.what_is_not_a_feed(world, own)
 	eq(world.ask(own.feed.list_entries).discriminator, "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_atom", require("feeds.feed_observer").Feed, "feed")
 return neighbors.each(support, IMPLS, CHECKS)

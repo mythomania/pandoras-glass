@@ -124,8 +124,6 @@ function ON_SCENE.scene_changes(world, finder)
 	eq(#world.value(function(told) return finder.find_scene_changes({ source = its, min_difference = 0.9, frames_per_second = 10 }, told) end), 0)
 end
 
-local media_analysis_observer = require("media.media_analysis_observer")
-SOUND, PICTURE, SCENE = neighbors.watched(SOUND, media_analysis_observer.SoundAnalyzer), neighbors.watched(PICTURE, media_analysis_observer.ImageAnalyzer), neighbors.watched(SCENE, media_analysis_observer.SceneAnalyzer)
 local tests = {}
 for _, one in ipairs({ { SOUND, ON_SOUND }, { PICTURE, ON_PICTURE }, { SCENE, ON_SCENE } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
 return tests

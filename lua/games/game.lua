@@ -18,31 +18,83 @@ local M = {}
 --   Canceling this doesn't end the game.
 -- quit(callback): Asks the game to quit, as closing its window does, and calls back when it has ended. Whether unsaved progress is lost
 --   depends on the game.
---: GameSession = { wait_for_end = Optional(results.ReadOnly(Function({ results.ResultCallback(NoValue) }, { Operation }))), quit = Optional(Function({ results.ResultCallback(NoValue) }, { Operation })) }
+local GameSession = {} --: is_interface(GameSession)
+GameSession.wait_for_end = {} --: is_interface_field(GameSession.wait_for_end, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+GameSession.quit = {} --: is_interface_field(GameSession.quit, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 -- launch(callback): Calls back with the session once the game runs, or with "unclear" if the launch was requested but it's unknown whether
 --   the game runs.
 -- list_running_sessions(callback): Lists the running sessions that the library can detect. Which ones these are depends on the library.
---: Game = { launch = Function({ results.ResultCallback(GameSession) }, { Operation }), list_running_sessions = Optional(results.ReadOnly(Function({ results.ResultCallback(List(GameSession)) }, { Operation }))) }
+local Game = {} --: is_interface(Game)
+function Game.launch(on_game_launch_result)
+	--: is(on_game_launch_result, results.ResultCallback(GameSession))
+	--: returns(Operation)
+end
+Game.list_running_sessions = {} --: is_interface_field(Game.list_running_sessions, Optional(Function({ results.ResultCallback(List(GameSession)) }, { Operation })))
 -- Also exists for games that aren't installed. Text that is unknown is "", other unknown values are nil.
 -- played_seconds: Total over all sessions. read_cover(callback): Reads the cover image.
---: GameMetadata = { title = String, description = String, tags = List(String), played_seconds = Optional(Number), last_played_unix_seconds = Optional(Number), size_bytes = Optional(Number), read_cover = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Operation }))) }
+local GameMetadata = {} --: is_interface(GameMetadata)
+GameMetadata.title = {} --: is_interface_field(GameMetadata.title, String)
+GameMetadata.description = {} --: is_interface_field(GameMetadata.description, String)
+GameMetadata.tags = {} --: is_interface_field(GameMetadata.tags, List(String))
+GameMetadata.played_seconds = {} --: is_interface_field(GameMetadata.played_seconds, Optional(Number))
+GameMetadata.last_played_unix_seconds = {} --: is_interface_field(GameMetadata.last_played_unix_seconds, Optional(Number))
+GameMetadata.size_bytes = {} --: is_interface_field(GameMetadata.size_bytes, Optional(Number))
+GameMetadata.read_cover = {} --: is_interface_field(GameMetadata.read_cover, Optional(Function({ results.ResultCallback(Picture) }, { Operation })))
 -- turn_on(callback), turn_off(callback): Take effect at the next launch. Call back with the mod in its new state.
---: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Operation })), turn_off = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Operation })) }
+local Mod = {} --: is_interface(Mod)
+Mod.name = {} --: is_interface_field(Mod.name, String)
+Mod.description = {} --: is_interface_field(Mod.description, String)
+Mod.is_on = {} --: is_interface_field(Mod.is_on, Boolean)
+function Mod.turn_on(on_mod_turn_on_result)
+	--: is(on_mod_turn_on_result, results.ResultCallback(Mod))
+	--: returns(Operation)
+end
+function Mod.turn_off(on_mod_turn_off_result)
+	--: is(on_mod_turn_off_result, results.ResultCallback(Mod))
+	--: returns(Operation)
+end
 -- language_tag: A BCP 47 tag, such as "en"; nil: the game's default. In games.steam it's Steam's name of the language, such as "german".
 -- choose(language_tag, callback): nil if the language can only be read.
---: Language = { language_tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.ResultCallback(NoValue) }, { Operation }))) }
+local Language = {} --: is_interface(Language)
+Language.language_tag = {} --: is_interface_field(Language.language_tag, Optional(String))
+Language.choose = {} --: is_interface_field(Language.choose, Optional(Function({ Optional(String), results.ResultCallback(NoValue) }, { Operation })))
 -- One of several ways to run a game. choose(callback): Makes launch use this one from now on.
---: LaunchOption = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation })) }
+local LaunchOption = {} --: is_interface(LaunchOption)
+LaunchOption.name = {} --: is_interface_field(LaunchOption.name, String)
+LaunchOption.is_chosen = {} --: is_interface_field(LaunchOption.is_chosen, Boolean)
+function LaunchOption.choose(on_launch_option_choose_result)
+	--: is(on_launch_option_choose_result, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
 -- key: Identifies the game in its library, also after a restart or if its title changes.
 -- installed_game: nil if the game isn't installed.
 -- install(callback): Calls back with "done" when the game can be launched, or with "unclear" if another program continues the installation.
 -- uninstall(callback): Doesn't delete the saves, unless the program that uninstalls the game does.
 -- saves_folder: The folder where the game stores its saves.
 -- launch_options: Empty if there is only one way to run the game.
---: LibraryEntry = { key = results.Key(String), metadata = GameMetadata, installed_game = Optional(Game), install = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), uninstall = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), saves_folder = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Mod)) }, { Operation }))), language = Optional(Language), launch_options = List(LaunchOption) }
+local LibraryEntry = {} --: is_interface(LibraryEntry)
+LibraryEntry.key = {} --: is_interface_field(LibraryEntry.key, results.Key(String))
+LibraryEntry.metadata = {} --: is_interface_field(LibraryEntry.metadata, GameMetadata)
+LibraryEntry.installed_game = {} --: is_interface_field(LibraryEntry.installed_game, Optional(Game))
+LibraryEntry.install = {} --: is_interface_field(LibraryEntry.install, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+LibraryEntry.uninstall = {} --: is_interface_field(LibraryEntry.uninstall, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+LibraryEntry.saves_folder = {} --: is_interface_field(LibraryEntry.saves_folder, Optional(folders.Folder))
+LibraryEntry.list_mods = {} --: is_interface_field(LibraryEntry.list_mods, Optional(Function({ results.ResultCallback(List(Mod)) }, { Operation })))
+LibraryEntry.language = {} --: is_interface_field(LibraryEntry.language, Optional(Language))
+LibraryEntry.launch_options = {} --: is_interface_field(LibraryEntry.launch_options, List(LaunchOption))
 -- list_games(callback): Lists the games in no particular order. The data losses are games and folders that couldn't be read.
 -- find_game(key, callback): Calls back with the current entry, or nil if the library has no game with this key.
---: Library = { name = String, list_games = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(LibraryEntry))) }, { Operation })), find_game = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(LibraryEntry)) }, { Operation })) }
+local Library = {} --: is_interface(Library)
+Library.name = {} --: is_interface_field(Library.name, String)
+function Library.list_games(on_library_list_games_result)
+	--: is(on_library_list_games_result, results.ResultCallback(results.WithDataLosses(List(LibraryEntry))))
+	--: returns(Operation)
+end
+function Library.find_game(library_game_key, on_library_find_game_result)
+	--: is(library_game_key, results.Key(String))
+	--: is(on_library_find_game_result, results.ResultCallback(Optional(LibraryEntry)))
+	--: returns(Operation)
+end
 
 -- Returns metadata in which only the title is known.
 function M.create_metadata(title)
@@ -92,5 +144,22 @@ function M.create_index_source(event_loop, library)
 	--: returns(index_source.IndexSource(LibraryEntry))
 	return index_source.create_index_source_from_list({ event_loop = event_loop, list_all_items = create_page_lister(library), get_key = function(entry) return entry.key end, find_item_by_key = library.find_game, properties_from_item = properties_from_entry, subscribe_to_item_changes = nil, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS })
 end
+
+M.GameSession, M.Game, M.GameMetadata, M.Mod, M.Language, M.LaunchOption, M.LibraryEntry, M.Library = GameSession, Game, GameMetadata, Mod, Language, LaunchOption, LibraryEntry, Library
+M.game_interface_function_effects = {
+	[GameSession.wait_for_end] = { changes_nothing_observable = true },
+	[Game.list_running_sessions] = { changes_nothing_observable = true },
+	[GameMetadata.read_cover] = { changes_nothing_observable = true },
+	[Mod.turn_on] = { is_safe_to_repeat = true },
+	[Mod.turn_off] = { is_safe_to_repeat = true },
+	[Language.choose] = { is_safe_to_repeat = true },
+	[LaunchOption.choose] = { is_safe_to_repeat = true },
+	[LibraryEntry.install] = { is_safe_to_repeat = true },
+	[LibraryEntry.uninstall] = { is_safe_to_repeat = true },
+	[LibraryEntry.list_mods] = { changes_nothing_observable = true },
+	[Library.list_games] = { changes_nothing_observable = true },
+	[Library.find_game] = { changes_nothing_observable = true },
+}
+--: is(M.game_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

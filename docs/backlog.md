@@ -228,8 +228,8 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
   can't define their own". `shows_danger` is what it would replace first.
 - **Interfaces as code,** with a value for each field, so that metadata has something to be on (settled.md, "Interfaces"). Built
-  (types.md, "Interfaces") and used for the notifications and D-Bus. Missing: interfaces with type parameters, and reading them in `lua/watching_from_annotations` and
-  `lua/web/codecs_from_annotations`, which the interfaces with generated watchers and codecs need first.
+  (types.md, "Interfaces") and used for the notifications and D-Bus. Missing: interfaces with type parameters, and a logger that the
+  composition root wraps around constructors, which also says which files each call involved, for `lua/folders/file_call_filter.lua`.
 - **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker (types.md, "Our
   conventions"). Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
   compare the words of names, without case and underscores, also with names from outside such as the browser's.

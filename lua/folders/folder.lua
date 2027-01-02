@@ -32,13 +32,42 @@ local M = {}
 -- remove: Removes this entry, which deletes the file if it was the only hard link.
 -- rename, move_to: Atomic. Fail if the name exists. move_to fails for other storages; use move_file_by_copying for them.
 -- break_hard_link: Gives this entry its own copy of the file.
---: FileEntry = { discriminator = "file", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), file = files.File, has_same_path = Function({ FileEntry }, { Boolean }), known_hard_link_count = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))), rename = Optional(Function({ String, results.ResultCallback(FileEntry) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(FileEntry) }, { Operation })), break_hard_link = Optional(results.Idempotent(Function({ results.ResultCallback(FileEntry) }, { Operation }))) }
+local FileEntry = {} --: is_interface(FileEntry)
+FileEntry.discriminator = {} --: is_interface_field(FileEntry.discriminator, "file")
+FileEntry.is_hidden = {} --: is_interface_field(FileEntry.is_hidden, Optional(Boolean))
+FileEntry.entity_tag = {} --: is_interface_field(FileEntry.entity_tag, String)
+FileEntry.name = {} --: is_interface_field(FileEntry.name, results.Key(String))
+FileEntry.file = {} --: is_interface_field(FileEntry.file, files.File)
+function FileEntry.has_same_path(other_file_entry)
+	--: is(other_file_entry, FileEntry)
+	--: returns(Boolean)
+end
+FileEntry.known_hard_link_count = {} --: is_interface_field(FileEntry.known_hard_link_count, Optional(Number))
+FileEntry.remove = {} --: is_interface_field(FileEntry.remove, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+FileEntry.rename = {} --: is_interface_field(FileEntry.rename, Optional(Function({ String, results.ResultCallback(FileEntry) }, { Operation })))
+FileEntry.move_to = {} --: is_interface_field(FileEntry.move_to, Optional(Function({ EntryDestination, results.ResultCallback(FileEntry) }, { Operation })))
+FileEntry.break_hard_link = {} --: is_interface_field(FileEntry.break_hard_link, Optional(Function({ results.ResultCallback(FileEntry) }, { Operation })))
 -- list: Calls back with the direct entries, unordered, each name once.
 -- find_entry_by_name(name, callback): Calls back with the current entry, or with nil if there is none.
 -- add_file, add_file_in_chunks, add_hard_link, add_folder, add_link: Fail if the name exists. add_file_in_chunks is for large content.
 -- subscribe_to_changes: Reports the names of direct entries that were added, changed or removed. Can report a change several times, and
 --   also the temporary names of a NewFileWriter.
---: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_entry_by_name = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
+local Folder = {} --: is_interface(Folder)
+function Folder.list(on_folder_list_result)
+	--: is(on_folder_list_result, results.ResultCallback(results.ListPage(Entry)))
+	--: returns(Operation)
+end
+function Folder.find_entry_by_name(folder_entry_name, on_folder_find_entry_by_name_result)
+	--: is(folder_entry_name, results.Key(String))
+	--: is(on_folder_find_entry_by_name_result, results.ResultCallback(Optional(Entry)))
+	--: returns(Operation)
+end
+Folder.add_file = {} --: is_interface_field(Folder.add_file, Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })))
+Folder.add_file_in_chunks = {} --: is_interface_field(Folder.add_file_in_chunks, Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })))
+Folder.add_hard_link = {} --: is_interface_field(Folder.add_hard_link, Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })))
+Folder.add_folder = {} --: is_interface_field(Folder.add_folder, Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })))
+Folder.add_link = {} --: is_interface_field(Folder.add_link, Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })))
+Folder.subscribe_to_changes = {} --: is_interface_field(Folder.subscribe_to_changes, Optional(Function({ results.EventListener(String) }, { Operation })))
 -- For moving many entries at once (move_entries in folders.disk_folder).
 -- version_tag: From CompactListing; "" accepts any entry with this name, and "file" any file.
 -- destination_name: "" keeps the name, and appends a number if it exists.
@@ -48,14 +77,57 @@ local M = {}
 -- is_same_as(other): Returns whether both are the same folder, even if it was renamed.
 -- remove_if_empty: Fails if the folder isn't empty.
 -- rename, move_to: As in FileEntry; the content moves too.
---: Subfolder = { discriminator = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_entry_by_name = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
+local Subfolder = {} --: is_interface(Subfolder)
+Subfolder.discriminator = {} --: is_interface_field(Subfolder.discriminator, "folder")
+Subfolder.is_hidden = {} --: is_interface_field(Subfolder.is_hidden, Optional(Boolean))
+Subfolder.changed_at_unix_seconds = {} --: is_interface_field(Subfolder.changed_at_unix_seconds, Optional(Number))
+Subfolder.entity_tag = {} --: is_interface_field(Subfolder.entity_tag, String)
+Subfolder.name = {} --: is_interface_field(Subfolder.name, results.Key(String))
+function Subfolder.is_same_as(other_subfolder)
+	--: is(other_subfolder, Subfolder)
+	--: returns(Boolean)
+end
+function Subfolder.has_same_path(other_subfolder)
+	--: is(other_subfolder, Subfolder)
+	--: returns(Boolean)
+end
+Subfolder.remove_if_empty = {} --: is_interface_field(Subfolder.remove_if_empty, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
+Subfolder.rename = {} --: is_interface_field(Subfolder.rename, Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })))
+Subfolder.move_to = {} --: is_interface_field(Subfolder.move_to, Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })))
+Subfolder.list = Folder.list
+Subfolder.find_entry_by_name = Folder.find_entry_by_name
+Subfolder.add_file = Folder.add_file
+Subfolder.add_file_in_chunks = Folder.add_file_in_chunks
+Subfolder.add_hard_link = Folder.add_hard_link
+Subfolder.add_folder = Folder.add_folder
+Subfolder.add_link = Folder.add_link
+Subfolder.subscribe_to_changes = Folder.subscribe_to_changes
 --: extends(Subfolder, Folder)
 -- link_target: As stored. Links are never followed.
---: Link = { discriminator = "link", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), link_target = String, remove = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))) }
+local Link = {} --: is_interface(Link)
+Link.discriminator = {} --: is_interface_field(Link.discriminator, "link")
+Link.is_hidden = {} --: is_interface_field(Link.is_hidden, Optional(Boolean))
+Link.entity_tag = {} --: is_interface_field(Link.entity_tag, String)
+Link.name = {} --: is_interface_field(Link.name, results.Key(String))
+Link.link_target = {} --: is_interface_field(Link.link_target, String)
+Link.remove = {} --: is_interface_field(Link.remove, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 -- Anything else, such as a device.
---: OtherEntry = { discriminator = "other", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))) }
+local OtherEntry = {} --: is_interface(OtherEntry)
+OtherEntry.discriminator = {} --: is_interface_field(OtherEntry.discriminator, "other")
+OtherEntry.is_hidden = {} --: is_interface_field(OtherEntry.is_hidden, Optional(Boolean))
+OtherEntry.entity_tag = {} --: is_interface_field(OtherEntry.entity_tag, String)
+OtherEntry.name = {} --: is_interface_field(OtherEntry.name, results.Key(String))
+OtherEntry.remove = {} --: is_interface_field(OtherEntry.remove, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))
 --: Entry = OneOf(FileEntry, Subfolder, Link, OtherEntry)
---: SubfolderOnlyFields = { is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })) }
+local SubfolderOnlyFields = {} --: is_interface(SubfolderOnlyFields)
+SubfolderOnlyFields.is_hidden = Subfolder.is_hidden
+SubfolderOnlyFields.changed_at_unix_seconds = Subfolder.changed_at_unix_seconds
+SubfolderOnlyFields.entity_tag = Subfolder.entity_tag
+SubfolderOnlyFields.is_same_as = Subfolder.is_same_as
+SubfolderOnlyFields.has_same_path = Subfolder.has_same_path
+SubfolderOnlyFields.remove_if_empty = Subfolder.remove_if_empty
+SubfolderOnlyFields.rename = Subfolder.rename
+SubfolderOnlyFields.move_to = Subfolder.move_to
 
 -- find_name_error(name): Returns why a name isn't allowed, or nil if it is.
 function M.find_name_error(name)
@@ -429,5 +501,18 @@ function M.remove_entry_with_contents_by_name(folder, name, callback)
 	--: returns(Operation)
 	return remove_requested_entry(function(on_entry) return M.get_entry_by_name(folder, name, on_entry) end, callback)
 end
+
+M.FileEntry, M.Folder, M.Subfolder, M.Link, M.OtherEntry, M.SubfolderOnlyFields = FileEntry, Folder, Subfolder, Link, OtherEntry, SubfolderOnlyFields
+M.folder_interface_function_effects = {
+	[FileEntry.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[FileEntry.break_hard_link] = { is_safe_to_repeat = true },
+	[Folder.list] = { changes_nothing_observable = true },
+	[Folder.find_entry_by_name] = { changes_nothing_observable = true },
+	[Folder.subscribe_to_changes] = { changes_nothing_observable = true },
+	[Subfolder.remove_if_empty] = { is_safe_to_repeat = true },
+	[Link.remove] = { is_safe_to_repeat = true },
+	[OtherEntry.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+}
+--: is(M.folder_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

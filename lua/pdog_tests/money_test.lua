@@ -68,7 +68,6 @@ function CHECKS.what_is_on_it(world, own)
 	if own.says_balance then eq(amounts.write(balances[1].amount), "987.50 EUR") end
 end
 
-neighbors.add_watched(IMPLS, "in_camt", require("money.accounts_observer").Accounts, "accounts")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.amounts()

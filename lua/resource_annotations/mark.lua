@@ -12,7 +12,7 @@
 --
 --   Kind(T): how one comes back to a thing, by who knows such things. name: which kind, for the shelf. note(thing) -> what to keep, or nil and why not: it
 --     isn't such a thing, or can't be found again. The same thing always gives the same. find(note, told): the thing. It fails if that is gone
---   For the things that resource_annotations.item_types has there is one shelf for all, resource_annotations.combined_shelf, whose calls can be watched (resource_annotations.combined_shelf_observer)
+--   For the things that resource_annotations.item_types has there is one shelf for all, resource_annotations.combined_shelf
 --   mark.one_of(tools, kinds) -> a Kind for things of all these; the first that takes one keeps it
 --   mark.part_of(kind, take, give) -> a Kind for things of a wider type: take(thing) -> the one that the kind knows, or nil. give(own) -> the thing
 local finding = require("search.searchable")

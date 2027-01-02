@@ -26,8 +26,26 @@ local M = {}
 --: Booking = { key = results.Key(String), on = days.Day, amount = Amount, with = String, text = String, is_pending = Boolean, categories = List(String) }
 --: extends(Booking, Said)
 --: Balance = { amount = Amount, on = Optional(days.Day) }
---: Account = { name = results.Key(String), read_balances = results.ReadOnly(Function({ results.ResultCallback(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Booking)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Booking)) }, { Running })) }
---: Accounts = { list_accounts = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Account))) }, { Running })) }
+local Account = {} --: is_interface(Account)
+Account.name = {} --: is_interface_field(Account.name, results.Key(String))
+function Account.read_balances(on_account_read_balances_result)
+	--: is(on_account_read_balances_result, results.ResultCallback(List(Balance)))
+	--: returns(Running)
+end
+function Account.list_bookings(on_account_list_bookings_result)
+	--: is(on_account_list_bookings_result, results.ResultCallback(results.ListPage(Booking)))
+	--: returns(Running)
+end
+function Account.find_one(account_booking_key, on_account_find_one_result)
+	--: is(account_booking_key, results.Key(String))
+	--: is(on_account_find_one_result, results.ResultCallback(Optional(Booking)))
+	--: returns(Running)
+end
+local Accounts = {} --: is_interface(Accounts)
+function Accounts.list_accounts(on_accounts_list_accounts_result)
+	--: is(on_accounts_list_accounts_result, results.ResultCallback(results.WithDataLosses(List(Account))))
+	--: returns(Running)
+end
 
 function M.properties_of(booking)
 	--: is(booking, Booking)
@@ -103,5 +121,14 @@ function M.newest_first(bookings)
 	end)
 	return all
 end
+
+M.Account, M.Accounts = Account, Accounts
+M.accounts_interface_function_effects = {
+	[Account.read_balances] = { changes_nothing_observable = true },
+	[Account.list_bookings] = { changes_nothing_observable = true },
+	[Account.find_one] = { changes_nothing_observable = true },
+	[Accounts.list_accounts] = { changes_nothing_observable = true },
+}
+--: is(M.accounts_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M
