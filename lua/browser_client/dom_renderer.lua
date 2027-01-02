@@ -52,7 +52,7 @@ local M = {}
 --: Described = { page = things.Page, pieces = List(markup.HtmlNode) }
 --: Row = { node = HTMLElement, table = Table, id = String }
 -- What was selected and seen in a field for several lines.
---: Left = { value = String, from = Number, to = Number, direction = String, top = Number, across = Number }
+--: Left = { value = String, from = Number, to = Number, direction = browsers.SelectionDirection, top = Number, across = Number }
 --: Pressed = { node = HTMLElement, box = browsers.DOMRect }
 
 -- What a press on a row can be on without being on something else that is pressed.

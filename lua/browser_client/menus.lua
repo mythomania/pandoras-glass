@@ -115,7 +115,7 @@ function M.new(o)
 			style.setProperty("position-area", "none")
 			style.margin, style.left, style.top = "0", "0", "0"
 			node.showPopover({})
-		else node.showPopover({ source = owner }) end
+		else node.showPopover(owner and { source = owner } or {}) end
 		-- The browser gives the first item the focus. The menu says below which one gets it, if any.
 		if active then active.focus({ preventScroll = true }) end
 		if x and y then

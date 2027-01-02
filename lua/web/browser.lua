@@ -78,7 +78,8 @@
 --: EyeDroppers = { new = Function({}, { { open = Function({}, { Promise({ sRGBHex = String }) }) } }) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
 -- Positions count UTF-16 code units, from 0.
---: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
+--: SelectionDirection = OneOf("forward", "backward", "none")
+--: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = SelectionDirection, setSelectionRange = Function({ Number, Number, SelectionDirection }, {}) }
 --: TextAreas = { of = Function({ Optional(EventTarget) }, { Optional(HTMLTextAreaElement) }) }
 --: HTMLSelectElement = { value = String }
 --: Selects = { of = Function({ Optional(EventTarget) }, { Optional(HTMLSelectElement) }) }
@@ -165,7 +166,11 @@
 --: FileList = { length = Number, item = Function({ Number }, { Optional(File) }) }
 -- A dropped file or folder. file(): Only for a file. createReader(): Only for a folder. readEntries() passes some entries to its callback
 -- at each call, and none at the end.
---: FileSystemEntry = { name = String, isDirectory = Boolean, file = Function({ Function({ File }, {}), Function({ Error }, {}) }, {}), createReader = Function({}, { FileSystemDirectoryReader }) }
+--: FileSystemEntry = { name = String, isDirectory = Boolean }
+--: FileSystemFileEntry = { file = Function({ Function({ File }, {}), Function({ Error }, {}) }, {}) }
+--: FileSystemFileEntries = { of = Function({ Optional(FileSystemEntry) }, { Optional(FileSystemFileEntry) }) }
+--: FileSystemDirectoryEntry = { createReader = Function({}, { FileSystemDirectoryReader }) }
+--: FileSystemDirectoryEntries = { of = Function({ Optional(FileSystemEntry) }, { Optional(FileSystemDirectoryEntry) }) }
 --: FileSystemDirectoryReader = { readEntries = Function({ Function({ List(FileSystemEntry) }, {}), Function({ Error }, {}) }, {}) }
 --: BlobPropertyBag = { type = Optional(String) }
 -- For text, pass { browser.TextEncoder.new().encode(text) }.
@@ -174,7 +179,7 @@
 --: TextEncoders = { new = Function({}, { TextEncoder }) }
 -- result: The data: URL, once readAsDataURL() has finished and "load" was reported.
 --: FileReaderEvents = { load = Listen(Event), error = Listen(Event) }
---: FileReader = { result = Optional(String), readAsDataURL = Function({ Blob }, {}), listen = FileReaderEvents }
+--: FileReader = { result = Optional(OneOf(String, ArrayBuffer)), readAsDataURL = Function({ Blob }, {}), listen = FileReaderEvents }
 --: FileReaders = { new = Function({}, { FileReader }) }
 --: URL = { href = String }
 -- new(url, base)
@@ -304,7 +309,7 @@
 -- key: nil if the storage was cleared.
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(AddEventListenerOptions) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
---: Window = { FontFace = FontFaces, String = CodePointStrings, document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--: Window = { FileSystemFileEntry = FileSystemFileEntries, FileSystemDirectoryEntry = FileSystemDirectoryEntries, FontFace = FontFaces, String = CodePointStrings, document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
 --:   AudioContext = AudioContexts,
 --:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, HTMLIFrameElement = IFrames, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,

@@ -55,7 +55,11 @@ local TYPE_TEXTS_BY_FILE = {
 	FileReader = "globalThis.FileReader",
 	FileReaders = "typeof globalThis.FileReader",
 	FileSystemDirectoryReader = "globalThis.FileSystemDirectoryReader",
+	FileSystemDirectoryEntries = "typeof globalThis.FileSystemDirectoryEntry",
+	FileSystemDirectoryEntry = "globalThis.FileSystemDirectoryEntry",
 	FileSystemEntry = "globalThis.FileSystemEntry",
+	FileSystemFileEntries = "typeof globalThis.FileSystemFileEntry",
+	FileSystemFileEntry = "globalThis.FileSystemFileEntry",
 	FocusOptions = "globalThis.FocusOptions",
 	FontFace = "globalThis.FontFace",
 	FontFaceSet = "globalThis.FontFaceSet",
@@ -145,6 +149,24 @@ local TYPE_TEXTS_BY_FILE = {
 }
 --: is(TYPE_TEXTS_BY_FILE, Map(String, Map(String, String)))
 
+-- By file of provided.lua and type in it: the members that the type in TypeScript's own libraries lacks, although browsers have them. The
+-- .d.ts adds them to that type.
+local ADDED_MEMBER_NAMES_BY_FILE = {
+["lua/web/browser.lua"] = {
+	ClickEvent = { "pointerType" },
+	Window = { "EyeDropper" },
+},
+}
+--: is(ADDED_MEMBER_NAMES_BY_FILE, Map(String, Map(String, List(String))))
+
+-- By file of provided.lua and type in it: the members that no object has, as the compiler writes calls of them as other code.
+local COMPILED_AWAY_MEMBER_NAMES_BY_FILE = {
+["lua/web/browser.lua"] = {
+	TypedArray = { "put" },
+},
+}
+--: is(COMPILED_AWAY_MEMBER_NAMES_BY_FILE, Map(String, Map(String, List(String))))
+
 -- By "Type.method": the positions of the parameters that take null and not undefined, counted from 1. The compiler passes null there where Lua
 -- passes nil.
 local NULL_PARAMETER_POSITIONS = {
@@ -171,4 +193,4 @@ local NULL_PARAMETER_POSITIONS = {
 }
 --: is(NULL_PARAMETER_POSITIONS, Map(String, List(Number)))
 
-return { type_texts_by_file = TYPE_TEXTS_BY_FILE, null_parameter_positions = NULL_PARAMETER_POSITIONS }
+return { type_texts_by_file = TYPE_TEXTS_BY_FILE, added_member_names_by_file = ADDED_MEMBER_NAMES_BY_FILE, compiled_away_member_names_by_file = COMPILED_AWAY_MEMBER_NAMES_BY_FILE, null_parameter_positions = NULL_PARAMETER_POSITIONS }
