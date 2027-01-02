@@ -13,6 +13,7 @@ local nested_markup = require("documents.nested_markup")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
 local source_mapped_xml = require("documents.source_mapped_xml")
+local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -1356,6 +1357,13 @@ local function create_parse_function(syntax)
 	end
 end
 
+-- Returns the function that parses the parts of a document, for callers that don't change the document.
+function M.create_markdown_parser(syntax)
+	--: is(syntax, MarkdownSyntax)
+	--: returns(Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
+	return create_parse_function(syntax)
+end
+
 local function escape_text(text)
 	--: is(text, String)
 	--: returns(String)
@@ -1407,7 +1415,8 @@ local function create_backtick_fence(text, minimum_length)
 	return ("`"):rep(longest + 1)
 end
 -- Returns nil if Markdown can't express the mark.
-local function serialize_mark_without_context(mark, marked_text, report_data_loss)
+local function serialize_mark_without_context(html_serializer, mark, marked_text, report_data_loss)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(mark, Mark); is(marked_text, String); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(Optional(nested_markup.MarkMarkup))
 	if mark.discriminator == "style" then
@@ -1420,7 +1429,7 @@ local function serialize_mark_without_context(mark, marked_text, report_data_los
 	elseif mark.discriminator == "link" then return { opening = "[", closing = "](" .. serialize_destination(mark.destination) .. serialize_title(mark.title) .. ")", replacement = nil }
 	elseif mark.discriminator == "image" and (mark.html_width or mark.html_height) then
 		-- Markdown has no syntax for a size, so this is HTML. In the attributes, "|" would end the table cell, and an empty line the paragraph.
-		local html_markup = html.serialize_mark(mark, marked_text, report_data_loss)
+		local html_markup = html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss)
 		if not html_markup then return nil end
 		local image_tag = (html_markup.opening .. (html_markup.replacement or "") .. html_markup.closing):gsub("[|\n]", { ["|"] = "&#124;", ["\n"] = "&#10;" })
 		return { opening = "", closing = "", replacement = image_tag }
@@ -1439,10 +1448,10 @@ local function serialize_mark_without_context(mark, marked_text, report_data_los
 	elseif mark.discriminator == "comment" then
 		if not mark.text:find("--", 1, true) then return { opening = "<!-- " .. mark.text .. " -->", closing = "", replacement = nil } end
 		report_data_loss("a comment", "it has -- in it", mark.text)
-	elseif mark.discriminator == "insertion" then return html.serialize_mark(mark, marked_text, report_data_loss)
-	elseif mark.discriminator == "deletion" then return html.serialize_mark(mark, marked_text, report_data_loss)
-	elseif mark.discriminator == "tag" then return html.serialize_mark(mark, marked_text, report_data_loss)
-	elseif mark.discriminator == "embed" then return html.serialize_mark(mark, marked_text, report_data_loss)
+	elseif mark.discriminator == "insertion" then return html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss)
+	elseif mark.discriminator == "deletion" then return html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss)
+	elseif mark.discriminator == "tag" then return html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss)
+	elseif mark.discriminator == "embed" then return html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss)
 	elseif mark.discriminator == "unknown" then
 		local raw_html = mark.description:match("^HTML: (.*)$")
 		if raw_html then return { opening = raw_html, closing = "", replacement = nil } end
@@ -1450,15 +1459,16 @@ local function serialize_mark_without_context(mark, marked_text, report_data_los
 	else return nil end
 	return nil
 end
-local function serialize_mark(mark, marked_text, text, report_data_loss)
+local function serialize_mark(html_serializer, mark, marked_text, text, report_data_loss)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(mark, Mark); is(marked_text, String); is(text, String); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(Optional(nested_markup.MarkMarkup))
-	local mark_markup = serialize_mark_without_context(mark, marked_text, report_data_loss)
+	local mark_markup = serialize_mark_without_context(html_serializer, mark, marked_text, report_data_loss)
 	-- Next to a space or between punctuation and a letter, "**" isn't a delimiter, so this has to be HTML.
 	if mark_markup and mark_markup.opening:find("^[*~]") then
 		local preceding_character, following_character = text:sub(mark.start_byte, mark.start_byte), text:sub(mark.end_byte + 1, mark.end_byte + 1)
 		local needs_html = marked_text:find("^%s") or marked_text:find("%s$") or marked_text:find("^" .. PUNCTUATION_PATTERN) and is_word_character(preceding_character) or marked_text:find(PUNCTUATION_PATTERN .. "$") and is_word_character(following_character)
-		if needs_html then return html.serialize_mark(mark, marked_text, report_data_loss) end
+		if needs_html then return html_serializer.serialize_inline_mark_as_html(mark, marked_text, report_data_loss) end
 	end
 	return mark_markup
 end
@@ -1479,7 +1489,8 @@ local function join_blocks(blocks, serialize_block, is_loose)
 	return table.concat(serialized_blocks, is_loose and "\n\n" or "\n")
 end
 
-function M.serialize(blocks, report_data_loss, first_footnote_number, serializer_extension)
+function M.serialize(html_serializer, blocks, report_data_loss, first_footnote_number, serializer_extension)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback); is(first_footnote_number, Number); is(serializer_extension, Optional(MarkdownSerializerExtension))
 	--: returns(String)
 	local footnote_number = first_footnote_number - 1
@@ -1504,10 +1515,10 @@ function M.serialize(blocks, report_data_loss, first_footnote_number, serializer
 			if mark.discriminator == "footnote" then
 				footnote_number = footnote_number + 1
 				local name = "[^" .. footnote_number .. "]"
-				local footnote_text = M.serialize(mark.blocks, report_data_loss, 1000 * footnote_number, serializer_extension)
+				local footnote_text = M.serialize(html_serializer, mark.blocks, report_data_loss, 1000 * footnote_number, serializer_extension)
 				footnotes[#footnotes + 1] = prefix_lines(footnote_text, name .. ": ", "    ")
 				return { opening = name, closing = "", replacement = nil }
-			else return serializer_extension and serializer_extension.serialize_mark(mark, marked_text, text_block.text, report_data_loss) or serialize_mark(mark, marked_text, text_block.text, report_data_loss) end
+			else return serializer_extension and serializer_extension.serialize_mark(mark, marked_text, text_block.text, report_data_loss) or serialize_mark(html_serializer, mark, marked_text, text_block.text, report_data_loss) end
 		end)
 	end
 	local function serialize_block(block)
@@ -1556,7 +1567,7 @@ function M.serialize(blocks, report_data_loss, first_footnote_number, serializer
 			end
 			if not is_simple or not header_row then
 				-- An empty line would end the HTML block.
-				text = html.serialize({ block }, report_data_loss, 1000 * (footnote_number + 1)):gsub("\n+$", ""):gsub("\n\n+", "\n")
+				text = html_serializer.serialize_document_blocks_as_html({ block }, report_data_loss, 1000 * (footnote_number + 1)):gsub("\n+$", ""):gsub("\n\n+", "\n")
 			else
 				local lines = {}
 				--: is(lines, List(String))
@@ -1598,10 +1609,10 @@ local function indent_following_lines(text, line_prefix)
 	end))
 end
 
-function M.create_syntax(syntax)
-	--: is(syntax, MarkdownSyntax)
+function M.create_syntax(html_serializer, syntax)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(syntax, MarkdownSyntax)
 	--: returns(source_mapped_document.DocumentSyntax)
-	local html_syntax = html.create_syntax(function() return nil, nil end)
+	local html_syntax = html.create_syntax(html_serializer, function() return nil, nil end)
 	local function is_html_text(place)
 		--: is(place, source_mapped_document.TextPlace)
 		--: returns(Boolean)
@@ -1612,7 +1623,7 @@ function M.create_syntax(syntax)
 		--: returns(Optional(String), Optional(String))
 		local data_loss_message = nil
 		--: is(data_loss_message, Optional(String))
-		local text = M.serialize(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number, syntax.serializer_extension)
+		local text = M.serialize(html_serializer, blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number, syntax.serializer_extension)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
@@ -1672,7 +1683,7 @@ function M.create_syntax(syntax)
 			local function report_loss(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end
 			--: is(report_loss, nested_markup.DataLossCallback)
 			if serializer_extension then mark_markup = serializer_extension.serialize_mark(mark, marked_text, block.text, report_loss) end
-			mark_markup = mark_markup or serialize_mark(mark, marked_text, block.text, report_loss)
+			mark_markup = mark_markup or serialize_mark(html_serializer, mark, marked_text, block.text, report_loss)
 			if not mark_markup or data_loss_message then return nil, data_loss_message or "Markdown has nothing for this" end
 			local replacement = mark_markup.replacement
 			if replacement then return source_mapped_document.create_replacing_edits(texts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing) end
@@ -1683,7 +1694,7 @@ function M.create_syntax(syntax)
 			if not is_html_text(place) and mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
 				return { { part_index = 1, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text(block.text:sub(mark.start_byte + 1, mark.end_byte), place.line_prefix, syntax.serializer_extension) } }, nil
 			end
-			return html_syntax.create_unmark_edits(texts, block, place, mark, parsed_document, keeps_text)
+			return html.create_unmark_edits(texts, block, place, mark, parsed_document, keeps_text)
 		end,
 		serialize_blocks = function(texts, blocks, previous_block_place)
 			local text, error_message = serialize_without_losses(blocks, find_free_footnote_number(texts[1] or ""))
@@ -1728,14 +1739,14 @@ function M.create_syntax(syntax)
 	}
 end
 
-function M.create_reader(event_loop, syntax)
-	--: is(event_loop, results.EventLoop)
+function M.create_reader(html_serializer, event_loop, syntax)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: is(syntax, Optional(MarkdownSyntax))
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document_syntax, data_losses = M.create_syntax(syntax or M.default_syntax), {}
+		local document_syntax, data_losses = M.create_syntax(html_serializer, syntax or M.default_syntax), {}
 		--: is(data_losses, List(results.DataLoss))
 		local parsed_document, error_message = document_syntax.parse({ serialized_document.content })
 		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -1743,15 +1754,15 @@ function M.create_reader(event_loop, syntax)
 	end }
 end
 
-function M.create_writer(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_writer(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
 	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
 		--: is(new_document, documents.NewDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(String)))
 		local data_losses, title = {}, new_document.title
 		--: is(data_losses, List(results.DataLoss))
-		local text = M.serialize(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
+		local text = M.serialize(html_serializer, new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
 		if title then text = '---\ntitle: "' .. title:gsub('["\n]', " ") .. '"\n---\n\n' .. text end
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses(text .. "\n", data_losses))
 	end }

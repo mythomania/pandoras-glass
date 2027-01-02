@@ -34,6 +34,8 @@ All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` an
 - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". `library_test.lua` compares `lua_library.lua` with LuaJIT on random arguments only.
   Add arguments chosen from the manual and LuaJIT's source; expected results come from running LuaJIT.
 
+- A method call on a value of one of two types, `(element or other).method()`, was accepted in the web page's code for `Element` and `HTMLElement`, but the compiler to JavaScript refused it.
+
 ## The type checker and the language
 
 - **Subtyping instead of `OneOf` in our code.** `OneOf`, enums, DUs and literal types "can be a thing, HOWEVER we want to avoid using them ourselves imo", "ideally sooner rather than later".
@@ -224,7 +226,9 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 
 - **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
   are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
-- Recently used actions of the type on a secondary bar (the user's idea), replacing adding a button by hand; global in the command palette.
+- **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
+  "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
+- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
 - Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
 - A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
 - Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
@@ -250,6 +254,14 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   translations are all functions that can be replaced and combined. An element says by its type whether its text is interface text or content, so the checker reports each place that doesn't.
   Interface text keeps the values in it apart from its template, so that the name in "Move “notes.txt” to trash" stays as it is. Search still finds an action by its original label.
 - **Emoji shortcodes outside open text files** (built for those: documents.md): most other fields, such as search and rename, neither replace nor suggest them, and neither do fields in the web page.
+- **Suggestions for shortcodes show the emoji first,** `😄 :smile:` ("shouldn't emojis be before shortcodes"). Today the shown text has to start with what was typed, as it's filtered by that.
+- Proposed, not decided: symbols with short names (HTML's, in `data/net/html-entities.txt`) in the same suggestions, after the emoji, and a search for all Unicode characters by name.
+- **Input method for all apps** ("we'd need that as part of the 'everything' support eventually"): shortcodes, compose sequences and text replacement in every app. One interface, with an
+  implementation for each system: `zwp_input_method_v2` (Hyprland, Sway, niri), `zwp_input_method_v1` (KDE), IBus (GNOME), IBus or XIM (X11), and those of Windows and macOS. With v2 only one can run
+  at a time. So that people keep Fcitx or IBus with their languages and dictionaries, pdog passes keys on to those ("fcitx/ibus proxy /j") and shows what they answer. Fcitx's D-Bus interface has that:
+  `ProcessKeyEvent`, `CommitString`, and the list of candidates in `UpdateClientSideUI`. IBus: keys and text yes, the list not confirmed. To solve: Fcitx must leave the v2 place to pdog, and apps that
+  talk to Fcitx or IBus directly bypass pdog. An input method sees what is typed in other apps, so what it may do with that has to be limited.
+- Hints of buttons in the main row cover the editing tools above it in small windows. They should appear where there are no controls.
 - **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
   `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
 - **Controls from a signature,** "design automation", "should internally be just another projection of the api": "buttons to do arbitrary things", "drop areas to do arbitrary things",
@@ -365,6 +377,13 @@ Still being discussed ("we're not done"), nothing built.
   global binds is weird").
 - **Comparing with a branch** in the file browser, not only the last commit: differing files with line counts, sortable and filterable, typed naturally; opening shows the changes.
 - **OSD and widgets** as in the user's Quickshell setup: "no direct manip" was what's wrong there, and one can't make a clock by changing its fields.
+- **Wallpapers** ("3d, arbitrary interactive shader (e.g. draggable panorama), image, video, flat wallpapers etc. zoom, rotate etc etc"), as in the user's Quickshell setup. Proposed: no wallpaper type, but
+  any view in a window with the level "behind all" (`window.window_role`), with its own view state for each screen. Missing: an action for it; turning pictures and videos by any angle; an option that keeps
+  the whole screen covered while moving, turning and zooming; interactive shaders; pausing what nobody can see.
+- **Interactive shaders are "user code"**: the shader and what dragging, the wheel and time do to its inputs. A draggable panorama is an example that people can write themselves, as in the user's Quickshell
+  setup (`widget/PanoramaViewer.qml`, `shader/hdri.frag`), not a viewer built into pdog. Needs a shader compiler, and a shader that never ends must not freeze the desktop (trial on `image-fields`).
+- **3D models:** "light sources & stuff for 3d models and background colors" and "manip at full res". Today one directional and one ambient light, and fewer pixels while the view moves if a frame takes too
+  long. The file's own lights aren't drawn ([models.md](models.md)).
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
 - **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key

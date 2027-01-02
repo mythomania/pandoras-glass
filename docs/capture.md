@@ -41,6 +41,19 @@ A save dialog asks for an action's "place" argument. A caller that already has t
 
 The dialog is an ordinary folder window with a name field. That way there is no second file manager, and whatever folder windows get (bookmarks, recent places), the dialog has
 too. It isn't modal: other windows keep working.
+The field takes a name or a path: absolute, from the home folder with `~/`, or relative to the folder that the window shows. A line below it says where the file will be
+saved, with the extension that the action adds, or why it can't be saved there; Enter then leaves the prompt open. What is typed before the field has appeared goes into it.
+
+- A file that is already there is replaced only after a question. The new file is first written completely under another name; then the old one goes to the trash and the new one gets
+  its name, and if renaming fails the old one comes back. A program that stops between those two steps leaves the old file in the trash and the new one under the other name. Quitting waits until this is done.
+  The file that is open in the asking window, and a file with unsaved changes, aren't replaced.
+- A missing folder isn't created.
+- If writing fails, such as on a full disk, the prompt shows what was typed and why it failed, and saves when it is confirmed again. If the asking window has been closed, a notice says why instead.
+- In a web page there are no folder windows: the window that asks shows the field itself, takes only paths below the folder of its file, and doesn't replace files.
+
+The parts are separate modules in `lua/pdog/`: `typed_save_path_parsing.lua` (parses the typed text; no access), `save_destination_lookup.lua` (finds what is there; read access only,
+`read_only_item_access.lua`), `status_line_text_prompt.lua` (a text field with a line below it; knows nothing about files), `existing_file_replacement_decision.lua`, and
+`new_item_saving.lua`, which uses them.
 
 Not built:
 

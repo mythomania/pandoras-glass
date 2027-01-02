@@ -40,6 +40,24 @@ Larger tables hold only the names, as `hidden="until-found"`, outside the area n
 - Detecting a long press on iOS ourselves is untested on an iPhone.
 - Width conditions in style sheets refer to the browser window, also for a window inside the page (that would take `@container`). No view of the app uses them yet.
 
+## Formatted text
+
+A `FormattedTextElement` (`ui.page_description`) shows a list of blocks from `documents.document`, for example from a Markdown file. Pages and
+windows create the same HTML elements. Windows lay them out with `pages.document_view`, so both use the CSS in `ui.formatted_text_styles`.
+
+- Formulas and comments aren't supported and appear as text, such as `[formula: x^2]`.
+- Style rules for `group`, `table`, `row` and `cell` don't apply inside a formatted text. Its tables have `text_table` and `text_cell`.
+- `pages.document_view` can't draw gradients, pictures or rotations of parts. Rules with these properties raise an error, also in pages, and
+  for `heading`, `text`, `link` and `picture` everywhere on a page that contains a formatted text.
+- A relative link such as `other.md` raises an error, because only the program knows what it's relative to.
+- In a window, only links change when the pointer is over them. In a page, paragraphs and headings can, too.
+- Browsers draw the disabled checkboxes of lists in gray.
+- Highlighted code consists of `<span data-syntax="syntax_keyword">` elements and not of CSS custom highlights, which need a script. Windows
+  and live pages show the code before the highlighting arrives, so a rule for it can only set `text_color`, which moves nothing. HTML files
+  wait for the highlighting (`pdog.highlighted_code`).
+- The default colors for code have a contrast of at least 4.5 on backgrounds from white to `#f4f4f4` and from black to `#303640`. A style
+  sheet with a background between these needs its own colors.
+
 ## Connecting other devices
 
 `lua/web/server.lua` and `device_registry.lua` serve the UI to other devices. Nothing is reachable until the user turns sharing on. A connected device can do everything that the objects it was given allow, so give it only what it needs.
@@ -76,7 +94,7 @@ bin/pdog web=~/Pictures       # shares it until the program ends, and prints a l
 bin/pdog change=~/Pictures    # the same, and the browser can change it
 ```
 
-- `lua/pdog/web_page.lua` serves the page and says what a device can reach. `lua/browser_client/program.lua` is the page's program, started by `page/pdog/start.js`.
+- `lua/pdog/web_page.lua` serves the page and says what a device can reach. `lua/browser_client/program.lua` is the page's program. Its composition root is `lua/browser_client/startup/main.lua`, started by `page/pdog/start.js`.
 - The app builds the page's program when sharing is turned on, in a process of the repository's own LuaJIT (`lua/annotated_lua/page_companion.lua`), which needs no shell and nothing from `PATH`.
 - Where the desktop uses image types or bytes, the page has its own file in `page/` (javascript.md) or its own module in `lua/browser_client/`, which it passes to the views. The views are the same.
 
@@ -107,7 +125,7 @@ Appearance changed in the page is kept in that browser (`localStorage`) on top o
 
 - Use the element that exists for something, not a `div` with a role: a window is an `article` with a heading; the names in a folder are links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
 - Every thing has an address of its own, which those links use.
-- Heading levels follow the nesting. Today every heading is an `h1`.
+- Heading levels follow the nesting. A heading without a `page_heading_level` is an `h1`.
 - Without CSS and in reader mode the page is readable and in a sensible order.
 - The browser's find, zoom, selection and printing keep working.
 

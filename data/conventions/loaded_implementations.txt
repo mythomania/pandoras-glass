@@ -60,7 +60,7 @@ lua/browser_client/dom_renderer.lua: lua/ui/list.lua lua/ui/text_field.lua
 lua/browser_client/drag_and_copy.lua: lua/pdog/item_transfer.lua
 lua/browser_client/event_stream_client.lua: lua/web/codec.lua
 lua/browser_client/file_urls.lua: lua/files/file_codec.lua lua/web/codec.lua
-lua/browser_client/javascript_modules.lua: lua/browser_client/opening_fonts.lua lua/browser_client/pdf.lua lua/browser_client/resource_requests.lua lua/pdog/resource_window.lua lua/pdog/viewers/document.lua lua/pdog/viewers/image.lua lua/ui/marking_menu.lua lua/ui/text_field.lua lua/ui/window_renderer.lua
+lua/browser_client/javascript_modules.lua: lua/browser_client/opening_fonts.lua lua/browser_client/resource_requests.lua lua/pdog/resource_window.lua lua/pdog/viewers/document.lua lua/pdog/viewers/image.lua lua/ui/marking_menu.lua lua/ui/text_field.lua lua/ui/window_renderer.lua
 lua/browser_client/menus.lua: lua/ui/menu.lua
 lua/browser_client/navigation.lua: lua/pdog/navigation.lua lua/pdog/resource_window.lua lua/pdog/tabs.lua
 lua/browser_client/opening_boards.lua: lua/browser_client/data_transfer.lua lua/drawings/clipboard.lua lua/pdog/viewers/board.lua lua/web/codec.lua
@@ -68,7 +68,6 @@ lua/browser_client/opening_fonts.lua: lua/pdog/viewers/font.lua
 lua/browser_client/opening_images.lua: lua/browser_client/background_image.lua lua/browser_client/resource_requests.lua lua/folders/folder.lua lua/pdog/viewers/image.lua lua/ui/window_renderer.lua lua/web/codec.lua
 lua/browser_client/opening_models.lua: lua/browser_client/resource_requests.lua lua/pdog/viewers/model.lua lua/ui/window_renderer.lua
 lua/browser_client/palette.lua: lua/browser_client/sheets.lua
-lua/browser_client/pdf.lua: lua/ui/window_renderer.lua
 lua/browser_client/playing.lua: lua/browser_client/resource_requests.lua lua/ui/window_renderer.lua
 lua/browser_client/presentation.lua: lua/browser_client/bar.lua lua/browser_client/data_transfer.lua lua/browser_client/drag_and_copy.lua lua/browser_client/palette.lua lua/browser_client/sheets.lua lua/browser_client/side_preview.lua lua/ui/marking_menu.lua
 lua/browser_client/program.lua: lua/browser_client/data_transfer.lua lua/browser_client/drag_and_copy.lua lua/browser_client/event_stream_client.lua lua/browser_client/navigation.lua lua/browser_client/presentation.lua lua/browser_client/resource_client.lua lua/browser_client/resource_requests.lua lua/browser_client/search.lua lua/browser_client/viewers.lua lua/files/file_codec.lua lua/pdog/clipboard_actions.lua lua/pdog/item_transfer.lua lua/pdog/list_sorting.lua lua/pdog/remote_file_operations.lua lua/pdog/resource_window.lua lua/pdog/search_codec.lua lua/pdog/symbols.lua lua/pdog/undoable_actions.lua lua/pdog/viewers/text.lua lua/ui/palette.lua lua/ui/text_field.lua lua/web/codec.lua
@@ -77,7 +76,7 @@ lua/browser_client/resource_client.lua: lua/web/codec.lua
 lua/browser_client/resource_requests.lua: lua/browser_client/event_stream_client.lua lua/web/codec.lua
 lua/browser_client/search.lua: lua/pdog/command_palette.lua lua/pdog/palette_sources.lua lua/pdog/resource_window.lua lua/ui/palette.lua
 lua/browser_client/upload.lua: lua/browser_client/data_transfer.lua lua/browser_client/resource_requests.lua lua/pdog/resource_window.lua lua/pdog/undoable_actions.lua
-lua/browser_client/viewers.lua: lua/audio_analysis/spectrogram_images_codec.lua lua/audio_analysis/waveforms_codec.lua lua/browser_client/audio_element_player.lua lua/browser_client/derived_views.lua lua/browser_client/opening_boards.lua lua/browser_client/opening_fonts.lua lua/browser_client/opening_images.lua lua/browser_client/opening_models.lua lua/browser_client/pdf.lua lua/browser_client/playing.lua lua/browser_client/resource_requests.lua lua/folders/folder_codec.lua lua/image/tiles_codec.lua lua/pdog/board_views_codec.lua lua/pdog/font_views_codec.lua lua/pdog/model_views_codec.lua lua/pdog/open_text.lua lua/pdog/remote_image_edits_codec.lua lua/pdog/rendered_texts_codec.lua lua/pdog/text_colors_codec.lua lua/pdog/text_helping_codec.lua lua/pdog/viewers/alternative_views.lua lua/pdog/viewers/board.lua lua/pdog/viewers/document.lua lua/pdog/viewers/fallback.lua lua/pdog/viewers/folder.lua lua/pdog/viewers/font.lua lua/pdog/viewers/image.lua lua/pdog/viewers/model.lua lua/pdog/viewers/text.lua lua/ui/text_field.lua lua/web/codec.lua
+lua/browser_client/viewers.lua: lua/audio_analysis/spectrogram_images_codec.lua lua/audio_analysis/waveforms_codec.lua lua/browser_client/audio_element_player.lua lua/browser_client/derived_views.lua lua/browser_client/opening_boards.lua lua/browser_client/opening_fonts.lua lua/browser_client/opening_images.lua lua/browser_client/opening_models.lua lua/browser_client/playing.lua lua/browser_client/resource_requests.lua lua/folders/folder_codec.lua lua/image/tiles_codec.lua lua/pdog/board_views_codec.lua lua/pdog/font_views_codec.lua lua/pdog/model_views_codec.lua lua/pdog/open_text.lua lua/pdog/remote_image_edits_codec.lua lua/pdog/rendered_texts_codec.lua lua/pdog/text_colors_codec.lua lua/pdog/text_helping_codec.lua lua/pdog/viewers/alternative_views.lua lua/pdog/viewers/board.lua lua/pdog/viewers/document.lua lua/pdog/viewers/fallback.lua lua/pdog/viewers/folder.lua lua/pdog/viewers/font.lua lua/pdog/viewers/image.lua lua/pdog/viewers/model.lua lua/pdog/viewers/text.lua lua/ui/text_field.lua lua/web/codec.lua
 lua/calendars/calendar.lua: lua/search/index_source.lua lua/search/searchable.lua
 lua/calendars/icalendar_calendar.lua: lua/icalendar_vcard/card.lua
 lua/calendars/invitations.lua: lua/calendars/icalendar_calendar.lua lua/icalendar_vcard/card.lua
@@ -381,7 +380,6 @@ lua/pdog/desktop_palette.lua: lua/backdrop/effects.lua lua/ui/window.lua lua/ui/
 lua/pdog/desktop_presentation.lua: lua/backdrop/effects.lua lua/pdog/desktop_palette.lua lua/pdog/embedded_viewers.lua lua/pdog/side_preview.lua lua/ui/attached_popup.lua lua/ui/buttons.lua lua/ui/chooser.lua lua/ui/help_popup.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua lua/ui/tab_strip.lua lua/ui/toolbar.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
 lua/pdog/device_helpers.lua: lua/data/completion.lua lua/data/languages.lua
 lua/pdog/disk_references.lua: lua/files/file_system.lua
-lua/pdog/document_formats.lua: lua/documents/chat_markdown.lua lua/documents/docx.lua lua/documents/epub.lua lua/documents/html.lua lua/documents/markdown.lua lua/documents/odt.lua lua/documents/org.lua lua/files/formats/zip.lua
 lua/pdog/document_previews.lua: lua/pdog/document_formats.lua lua/ui/window_renderer.lua
 lua/pdog/download_origin.lua: lua/files/file_system.lua lua/pdog/resource_window.lua
 lua/pdog/downloads.lua: lua/net/downloader.lua lua/pdog/clipboard_actions.lua
@@ -623,7 +621,7 @@ lua/ui/field_accessibility.lua: lua/text/editor.lua
 lua/ui/field_comparison.lua: lua/ui/text_field.lua
 lua/ui/field_search.lua: lua/text/editor.lua lua/ui/text_field.lua
 lua/ui/grid_view.lua: lua/ui/grid.lua lua/ui/layout_functions.lua lua/ui/text_field.lua lua/ui/window_styles.lua
-lua/ui/help_popup.lua: lua/ui/attached_popup.lua lua/ui/layout_functions.lua lua/ui/markdown_elements.lua lua/ui/marking_menu.lua lua/ui/text_field.lua
+lua/ui/help_popup.lua: lua/ui/attached_popup.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua lua/ui/text_field.lua
 lua/ui/input.lua: lua/ui/element_tree.lua lua/ui/text_field.lua
 lua/ui/layout_styles.lua: lua/ui/layouts/column.lua lua/ui/layouts/grid_areas.lua lua/ui/layouts/tile_grid.lua lua/ui/layouts/wrapping_row.lua
 lua/ui/markdown_elements.lua: lua/ui/layout_functions.lua

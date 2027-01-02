@@ -1,18 +1,18 @@
-// Starts the program in a browser: passes `window` and the parts that are written in JavaScript to lua/browser_client/program.lua.
-import start from "../browser_client/program.js";
+// Starts the page: passes `window` and the parts that are written in JavaScript to its composition root, lua/browser_client/startup/main.lua.
+import start from "../browser_client/startup/main.js";
 import { native } from "../native.js";
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import font_specimen from "./font_specimen.js";
-import framed_pdf from "./framed_pdf.js";
+import { create_formatted_text_converter } from "./startup/formatted_text_nodes.js";
 /** @import { Parts } from "../browser_client/program.js" */
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), width: w, height: h });
 
 /** The Bridge of lua/browser_client/javascript_modules.lua, for lua/browser_client/presentation.lua. */
 const bridge = {
-	native, picture_of,
+	native, picture_of, formatted_text_converter: create_formatted_text_converter(() => undefined),
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/text_field.js").Field} */ field) => field.difference(),
@@ -64,6 +64,5 @@ const parts = {
 	let_go: (/** @type {{ url: string }} */ { url }) => URL.revokeObjectURL(url),
 	drawing_documents,
 	font_specimen,
-	framed_pdf,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

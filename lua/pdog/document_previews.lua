@@ -1,6 +1,6 @@
 -- The beginning of a document as it is formatted, for tiles of folders and other previews.
 --
---   previews.small(tools, document) -> a Small of pdog.viewer. tools: of results
+--   previews.create_thumbnail(converter, tools, document) -> a Thumbnail of pdog.viewer. tools: of results
 -- It's still: nothing in it reacts to the pointer or the keyboard. Pictures are only their description, and code has one color.
 
 local bars = require("ui.bar")
@@ -10,11 +10,11 @@ local formats = require("pdog.document_formats")
 local layouts = require("text.layout")
 local lists = require("draw.display_list")
 local page_fonts = require("pages.fonts")
-local from_document = require("pages.from_document")
 local results = require("results")
 local shown = require("ui.window_renderer")
 local viewings = require("pages.document_view")
 local way = require("pdog.viewer")
+--: local document_page_converter = require("pages.document_page_converter")
 
 local M = {}
 
@@ -32,8 +32,8 @@ local function css(color)
 	return ("#%06x%02x"):format(color % 2 ^ 24, math.floor(color / 2 ^ 24) % 256)
 end
 
-local function new(tools, document, o)
-	--: is(tools, results.EventLoop); is(document, documents.Document); is(o, way.Drawing)
+local function new(converter, tools, document, o)
+	--: is(converter, document_page_converter.DocumentPageConverter); is(tools, results.EventLoop); is(document, documents.Document); is(o, way.Drawing)
 	--: returns(Preview)
 	local person = o.person
 	local function style_of(letters)
@@ -43,7 +43,7 @@ local function new(tools, document, o)
 		return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.get_text_style(TEXT)
 	end
 	local function look()
-		--: returns(from_document.DocumentStyle)
+		--: returns(document_page_converter.DocumentStyle)
 		local now = o.get_theme().document
 		local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
 		return { text_color = ink, secondary_text_color = pale, background_color = "transparent", raised_background_color = raised, border_color = css(now.line), accent_color = css(now.accent), font_size_px = o.size,
@@ -56,9 +56,9 @@ local function new(tools, document, o)
 	end
 	local function image(_, told) return results.deliver_later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.LoadImage)
-	local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, load_image = image, has_transparent_canvas = true,
-		get_syntax_tree = function() return nil end, get_image_replacement = function() return nil end, open_link = function() end, get_text_halo = halo })
-	viewing:set_source({ discriminator = "document", document = document }, false)
+	local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS }, is_dark = function() return false end, load_image = image, has_transparent_canvas = true,
+		open_link = function() end, get_text_halo = halo })
+	viewing:set_source({ discriminator = "document", document = document, document_page_converter = converter, document_page_options = { get_syntax_tree = function() return nil end, get_image_replacement = nil }, get_document_style = look }, false)
 	local around = o.size * AROUND
 	local fitted = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
 		--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
@@ -109,11 +109,11 @@ function Preview:create_element(key)
 end
 --: extends(Preview, shown.DocumentView)
 
-function M.create_thumbnail(tools, document)
-	--: is(tools, results.EventLoop); is(document, documents.Document)
+function M.create_thumbnail(converter, tools, document)
+	--: is(converter, document_page_converter.DocumentPageConverter); is(tools, results.EventLoop); is(document, documents.Document)
 	--: returns(way.Thumbnail)
 	local own = formats.beginning(document)
-	local small = { picture = nil, text = documents.plain_text_from_blocks(own.blocks), create_renderer = function(o) return new(tools, own, o) end } --: is(small, way.Thumbnail)
+	local small = { picture = nil, text = documents.plain_text_from_blocks(own.blocks), create_renderer = function(o) return new(converter, tools, own, o) end } --: is(small, way.Thumbnail)
 	return small
 end
 

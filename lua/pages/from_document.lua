@@ -1,35 +1,27 @@
--- Creates a page from a document, so that the same code shows documents and HTML.
+-- Converters from the blocks and marks of a document to the elements of a page, for documents.document_conversion, so that the same code
+-- shows documents and HTML.
 -- The text of a document becomes text nodes and is never parsed as HTML.
+local document_block_converters = require("documents.document_block_converters")
+local document_content_kinds = require("documents.document_content_kinds")
+local document_conversion = require("documents.document_conversion")
 local documents = require("documents.document")
 local formulas = require("pages.formulas")
+local nested_text_marks = require("documents.nested_text_marks")
 local results = require("results")
 local syntax = require("documents.syntax")
 local dom_tree = require("pages.dom_tree")
+local unique_names = require("documents.unique_names")
+--: local document_page_converter = require("pages.document_page_converter")
 
 local M = {}
 
 --: local Element = dom_tree.Element
 --: local Block = documents.DocumentBlock
---: local Mark = documents.InlineMark
--- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
--- get_image_replacement: without it, all images are shown.
---: Options = { get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), get_image_replacement = Optional(GetImageReplacement) }
---: is_data_type(Options)
--- Gets the address of an image. Returns what to show instead of it, or nil to show the image.
---: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
--- label: comes after the text alternative of the image. target_url: without it, the replacement is plain text.
---: ImageReplacementLink = { label = String, target_url = Optional(String) }
--- Colors as CSS colors, font families as CSS font-family values.
--- is_embedded: the document is shown inside something else, such as a table cell, which has its own padding.
--- speech_color: for spoken text. Without it, spoken text has the accent color.
--- code_font_size_ratio: size of code relative to the text around it. Without it, 0.9.
---: DocumentStyle = { is_embedded = Optional(Boolean), speech_color = Optional(String), code_font_size_ratio = Optional(Number), text_color = String, secondary_text_color = String, background_color = String, raised_background_color = String, border_color = String, accent_color = String, font_size_px = Number, font_families = String, monospace_font_families = String, string_color = String, number_color = String, comment_color = String, name_color = String, insertion_color = String, deletion_color = String, comment_highlight_color = String }
-
 local ELEMENTS_BY_TEXT_STYLE = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(ELEMENTS_BY_TEXT_STYLE, Map(String, String))
 
 function M.create_style_sheet(document_style)
-	--: is(document_style, DocumentStyle)
+	--: is(document_style, document_page_converter.DocumentStyle)
 	--: returns(String)
 	return (([[
 html { color: TEXT; background: BACK; font: SIZEpx/1.5 FAMILIES }
@@ -68,341 +60,252 @@ INSIDE]]):gsub("%u%u%u%u+", { AROUND = document_style.is_embedded and "0" or "1.
 		REMOVED = document_style.deletion_color, MARKED = document_style.comment_highlight_color, WORD = document_style.string_color, NUMBER = document_style.number_color, COMMENT = document_style.comment_color, NAME = document_style.name_color }))
 end
 
-local function create_element(name, attributes)
-	--: is(name, String); is(attributes, Optional(Map(String, String)))
+local function create_element(name, attributes, child_nodes)
+	--: is(name, String); is(attributes, Map(String, String)); is(child_nodes, List(dom_tree.Node))
 	--: returns(Element)
-	return dom_tree.create_element(name, attributes or {}, -1)
+	local element = dom_tree.create_element(name, attributes, -1)
+	for _, child_node in ipairs(child_nodes) do dom_tree.append_child(element, child_node) end
+	return element
 end
 
--- Also returns the block that each element was created from.
-function M.create_page(document, options)
-	--: is(document, documents.Document); is(options, Options)
-	--: returns(dom_tree.Page, Map(Element, Block))
-	local blocks_by_element, notes, is_name_used = {}, {}, {}
-	--: is(is_name_used, Set(String))
-	--: is(blocks_by_element, Map(Element, Block)); is(notes, List(documents.FootnoteMark))
-	local add_blocks
-	local target_blocks_by_link, ids_by_block = {}, {} --: is(target_blocks_by_link, Map(Mark, documents.TextBlock)); is(ids_by_block, Map(Block, String))
-	for _, link_target in ipairs(document.link_targets or {}) do target_blocks_by_link[link_target.link] = link_target.block end
+-- Marks --------------------------------------------------------------------------------
 
-	local function create_unique_name(base_name)
-		--: is(base_name, String)
-		--: returns(String)
-		local name, count = base_name, 0
-		while is_name_used[name] do
-			count = count + 1
-			name = base_name .. "-" .. count
+-- get_link_url: returns the value of href.
+function M.create_dom_mark_converters(get_link_url, get_image_replacement)
+	--: is(get_link_url, Function({ documents.LinkMarkWithDestination(D) }, { String })); is(get_image_replacement, Optional(document_page_converter.GetImageReplacement))
+	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkPieceConversionContext(B, dom_tree.Node), dom_tree.Node))
+	return {
+		convert_style_mark = function(mark, context) return create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", mark.text_style == "spoken" and { class = "spoken" } or {}, context.convert_piece_content()) end,
+		convert_code_mark = function(_, context) return create_element("code", {}, context.convert_piece_content()) end,
+		convert_link_mark = function(mark, context) return create_element("a", { href = get_link_url(mark), title = mark.title }, context.convert_piece_content()) end,
+		convert_image_mark = function(mark, context)
+			local text = context.get_marked_text()
+			local replacement = get_image_replacement and get_image_replacement(mark.destination)
+			if not replacement then return create_element("img", { src = mark.destination, alt = text, title = mark.title, width = mark.html_width, height = mark.html_height }, {}) end
+			local target_url = replacement.target_url
+			return create_element(target_url and "a" or "span", target_url and { href = target_url, title = mark.destination } or { class = "said", title = mark.destination }, { dom_tree.create_text((text ~= "" and text .. " · " or "") .. replacement.label) })
+		end,
+		-- If pages.formulas can't parse the formula, its source is shown.
+		convert_formula_mark = function(mark) return formulas.parse_formula(mark.source, mark.notation, mark.is_display) or create_element("code", {}, { dom_tree.create_text(mark.source) }) end,
+		convert_footnote_mark = function(mark, context)
+			local footnote_number = ("%d"):format(context.get_footnote_number(mark))
+			return create_element("sup", {}, { create_element("a", { href = "#note-" .. footnote_number, id = "note-back-" .. footnote_number, role = "doc-noteref" }, { dom_tree.create_text(footnote_number) }) })
+		end,
+		convert_citation_mark = function(mark)
+			local citation_texts = {}
+			--: is(citation_texts, List(String))
+			for i, cited_source in ipairs(mark.cited_sources) do
+				local prefix, suffix = cited_source.prefix, cited_source.suffix
+				citation_texts[i] = (prefix ~= "" and prefix .. " " or "") .. cited_source.key .. (suffix ~= "" and " " .. suffix or "")
+			end
+			return create_element("span", { class = "said" }, { dom_tree.create_text("[" .. table.concat(citation_texts, "; ") .. "]") })
+		end,
+		convert_insertion_mark = function(_, context) return create_element("ins", {}, context.convert_piece_content()) end,
+		convert_deletion_mark = function(_, context) return create_element("del", {}, context.convert_piece_content()) end,
+		convert_comment_mark = function(mark, context) return create_element("span", { class = "comment-on", title = mark.text }, context.convert_piece_content()) end,
+		convert_tag_mark = function(mark, context) return create_element("span", { class = "said", title = mark.name }, context.convert_piece_content()) end,
+		convert_embed_mark = function(mark, context) return create_element("span", { class = "said", title = mark.destination }, context.convert_piece_content()) end,
+		-- data-written: pages.document_view and page/pdog/drawing_documents.js copy this text instead of the element's text.
+		convert_placeholder_mark = function(mark, context) return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }, context.convert_piece_content()) end,
+		convert_unknown_mark = function(mark, context) return create_element("span", { class = "said", title = mark.description }, context.convert_piece_content()) end,
+	}
+end
+
+-- Blocks -------------------------------------------------------------------------------
+
+local function create_plain_text_nodes(unmarked_piece)
+	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece)
+	--: returns(List(dom_tree.Node))
+	return { dom_tree.create_text(unmarked_piece.piece_text) }
+end
+
+-- Line breaks in the text of a paragraph are forced line breaks.
+local function create_text_nodes_with_line_breaks(unmarked_piece)
+	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece)
+	--: returns(List(dom_tree.Node))
+	local nodes = {}
+	--: is(nodes, List(dom_tree.Node))
+	for line, line_break in unmarked_piece.piece_text:gmatch("([^\n]*)(\n?)") do
+		if line ~= "" then nodes[#nodes + 1] = dom_tree.create_text(line) end
+		if line_break ~= "" then nodes[#nodes + 1] = create_element("br", {}, {}) end
+	end
+	return nodes
+end
+
+local function create_highlighted_code_nodes(text, syntax_tree)
+	--: is(text, String); is(syntax_tree, syntax.SyntaxNode)
+	--: returns(List(dom_tree.Node))
+	local nodes, end_of_added = {}, 0
+	--: is(nodes, List(dom_tree.Node))
+	local function add_span(start_byte, end_byte, class)
+		--: is(start_byte, Number); is(end_byte, Number); is(class, String)
+		--: returns()
+		if start_byte < end_of_added or end_byte <= start_byte or end_byte > #text then return end
+		if start_byte > end_of_added then nodes[#nodes + 1] = dom_tree.create_text(text:sub(end_of_added + 1, start_byte)) end
+		nodes[#nodes + 1] = create_element("span", { class = class }, { dom_tree.create_text(text:sub(start_byte + 1, end_byte)) })
+		end_of_added = end_byte
+	end
+	local function walk(syntax_node, depth)
+		--: is(syntax_node, syntax.SyntaxNode); is(depth, Number)
+		--: returns()
+		if syntax_node.node_type == "text" or syntax_node.node_type == "number" or syntax_node.node_type == "comment" then add_span(syntax_node.start_byte, syntax_node.end_byte, "s-" .. syntax_node.node_type) return end
+		if syntax_node.node_type == "function" or syntax_node.node_type == "type" then
+			local defined_name = syntax_node.name and syntax_node.name
+			local name_position = defined_name and defined_name ~= "" and text:find(defined_name, syntax_node.start_byte + 1, true)
+			if defined_name and name_position and name_position + #defined_name - 1 <= syntax_node.end_byte then add_span(name_position - 1, name_position - 1 + #defined_name, "s-name") end
 		end
-		is_name_used[name] = true
-		return name
+		-- Limits the recursion. Code written by hand isn't nested this deeply.
+		if depth < 200 then for _, child_node in ipairs(syntax_node.child_nodes) do walk(child_node, depth + 1) end end
 	end
-	-- For headings without a name. Uses the same rules as GitHub, so that links in a table of contents work.
-	local function create_heading_id(text)
-		--: is(text, String)
-		--: returns(String)
-		local base_name = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
-		return create_unique_name(base_name)
+	walk(syntax_tree, 0)
+	if end_of_added < #text then nodes[#nodes + 1] = dom_tree.create_text(text:sub(end_of_added + 1)) end
+	return nodes
+end
+
+-- Returns whether the list is tight, as in CommonMark: its items have no paragraphs of their own.
+local function is_tight_list(list_block, get_built_in_document_block)
+	--: is(list_block, documents.ListBlockWithBlocks(B)); is(get_built_in_document_block, Function({ B }, { Optional(documents.BuiltInDocumentBlock(B, K)) }))
+	--: returns(Boolean)
+	local is_tight = true
+	for _, list_item in ipairs(list_block.items) do
+		for i, item_block in ipairs(list_item.blocks) do
+			local built_in_block = get_built_in_document_block(item_block)
+			local is_plain = built_in_block ~= nil and (built_in_block.discriminator == "list" or built_in_block.discriminator == "paragraph" and i == 1)
+			is_tight = is_tight and is_plain
+		end
 	end
+	return is_tight
+end
+
+local function append_children(element, child_nodes)
+	--: is(element, Element); is(child_nodes, List(dom_tree.Node))
+	--: returns()
+	for _, child_node in ipairs(child_nodes) do dom_tree.append_child(element, child_node) end
+end
+
+-- get_heading_id: returns the id of the element, which links lead to.
+-- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
+-- record_source_block: called if an element shows the text of a block that has no element of its own, such as the only paragraph of a cell.
+function M.create_dom_block_converters(get_heading_id, get_syntax_tree, record_source_block)
+	--: is(get_heading_id, Function({ documents.HeadingBlockWithMarks(K) }, { String })); is(record_source_block, Function({ Element, B }, {})); is(get_syntax_tree, Function({ documents.CodeBlockWithMarks(K) }, { Optional(syntax.SyntaxNode) }))
+	--: returns(document_block_converters.DocumentBlockConverters(B, K, document_conversion.BlockConversionContext(B, K, dom_tree.Node), Element))
+	return {
+		convert_paragraph_block = function(block, context) return create_element("p", { dir = "auto" }, context.convert_marked_text(block.text, block.marks, create_text_nodes_with_line_breaks)) end,
+		convert_heading_block = function(block, context)
+			-- Called before the text is converted, because a link in the text can lead to another heading with the same name.
+			local id = get_heading_id(block)
+			return create_element("h" .. math.max(1, math.min(6, block.level)), { dir = "auto", id = id }, context.convert_marked_text(block.text, block.marks, create_text_nodes_with_line_breaks))
+		end,
+		convert_code_block = function(block, context)
+			local language, syntax_tree = block.language, get_syntax_tree(block)
+			local nodes = syntax_tree and #block.marks == 0 and create_highlighted_code_nodes(block.text, syntax_tree) or context.convert_marked_text(block.text, block.marks, create_plain_text_nodes)
+			return create_element("pre", {}, { create_element("code", { class = language and "language-" .. language }, nodes) })
+		end,
+		convert_list_block = function(block, context)
+			local list_element, is_tight = create_element(block.is_ordered and "ol" or "ul", { start = block.is_ordered and block.first_item_number ~= 1 and ("%d"):format(block.first_item_number) or nil }, {}), is_tight_list(block, context.get_built_in_document_block)
+			for _, list_item in ipairs(block.items) do
+				local has_checkbox = list_item.is_checked ~= nil
+				local item_element = create_element("li", { dir = "auto", class = has_checkbox and "task" or nil }, {})
+				dom_tree.append_child(list_element, item_element)
+				if has_checkbox then append_children(item_element, { create_element("input", { type = "checkbox", disabled = "", checked = list_item.is_checked and "" or nil }, {}), dom_tree.create_text(" ") }) end
+				for i, item_block in ipairs(list_item.blocks) do
+					local built_in_block = i == 1 and (is_tight or has_checkbox) and context.get_built_in_document_block(item_block) or nil
+					if built_in_block and built_in_block.discriminator == "paragraph" then
+						append_children(item_element, context.convert_marked_text(built_in_block.text, built_in_block.marks, create_text_nodes_with_line_breaks))
+						record_source_block(item_element, item_block)
+					else append_children(item_element, context.convert_inner_blocks({ item_block })) end
+				end
+			end
+			return list_element
+		end,
+		convert_quote_block = function(block, context) return create_element("blockquote", {}, context.convert_inner_blocks(block.blocks)) end,
+		convert_group_block = function(block, context)
+			-- Browsers and pages.box_tree collapse <details> by themselves.
+			local is_collapsible = block.group_role == "details" or block.group_role == "summary"
+			return create_element(is_collapsible and block.group_role or "div", is_collapsible and {} or { class = "group", title = block.group_role }, context.convert_inner_blocks(block.blocks))
+		end,
+		convert_table_block = function(block, context)
+			local table_element = create_element("table", {}, {})
+			for _, row in ipairs(block.rows) do
+				local row_element = create_element("tr", {}, {})
+				dom_tree.append_child(table_element, row_element)
+				for _, cell in ipairs(row) do
+					local cell_element = create_element(cell.is_header and "th" or "td", { dir = "auto", align = cell.align, colspan = cell.column_span > 1 and ("%d"):format(cell.column_span) or nil, rowspan = cell.row_span > 1 and ("%d"):format(cell.row_span) or nil }, {})
+					dom_tree.append_child(row_element, cell_element)
+					local first_block, only_block = cell.blocks[1], nil
+					--: is(only_block, Optional(documents.BuiltInDocumentBlock(B, K)))
+					if first_block and #cell.blocks == 1 then only_block = context.get_built_in_document_block(first_block) end
+					if first_block and only_block and only_block.discriminator == "paragraph" then
+						append_children(cell_element, context.convert_marked_text(only_block.text, only_block.marks, create_text_nodes_with_line_breaks))
+						record_source_block(cell_element, first_block)
+					else append_children(cell_element, context.convert_inner_blocks(cell.blocks)) end
+				end
+			end
+			return table_element
+		end,
+		convert_thematic_break_block = function() return create_element("hr", {}, {}) end,
+		convert_unknown_block = function(block) return create_element("p", { class = "unknown" }, { dom_tree.create_text(block.description) }) end,
+	}
+end
+
+-- Pages --------------------------------------------------------------------------------
+
+-- Returns the name of a heading for links. Headings without a name get one by the same rules as on GitHub, so that links in a table of
+-- contents work.
+function M.get_heading_name(heading_block)
+	--: is(heading_block, documents.HeadingBlockWithMarks(K))
+	--: returns(String)
+	return heading_block.name or (heading_block.text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-"))
+end
+
+-- Returns the list of footnotes at the end of the page, each with a link back to its reference.
+function M.create_dom_footnote_nodes(footnotes, convert_inner_blocks)
+	--: is(footnotes, List(documents.FootnoteMarkWithBlocks(B))); is(convert_inner_blocks, Function({ List(B) }, { List(dom_tree.Node) }))
+	--: returns(List(dom_tree.Node))
+	local list_element = create_element("ol", {}, {})
+	for i, footnote in ipairs(footnotes) do
+		local footnote_number = ("%d"):format(i)
+		local item_element = create_element("li", { id = "note-" .. footnote_number }, convert_inner_blocks(footnote.blocks))
+		dom_tree.append_child(list_element, item_element)
+		local last_child = item_element.child_nodes[#item_element.child_nodes]
+		append_children(last_child and last_child.discriminator == "element" and last_child.name == "p" and last_child or item_element,
+			{ dom_tree.create_text(" "), create_element("a", { href = "#note-back-" .. footnote_number, role = "doc-backlink" }, { dom_tree.create_text("↩") }) })
+	end
+	return { create_element("div", { class = "notes", role = "doc-endnotes" }, { list_element }) }
+end
+
+function M.create_page_from_nodes(body_nodes)
+	--: is(body_nodes, List(dom_tree.Node))
+	--: returns(dom_tree.Page)
+	local page = { root = create_element("html", {}, { create_element("head", {}, {}), create_element("body", { dir = "auto" }, body_nodes) }), quirks_mode = "no" }
+	--: is(page, dom_tree.Page)
+	return page
+end
+
+-- The link targets that the reader of a document has found (documents.LinkTarget).
+-- get_block_id: returns the id for the element of a block, which is unique in the page.
+-- set_target_ids: sets the ids of the elements that links lead to. Called after all links are converted, because they can lead to earlier blocks.
+--: DocumentLinks = { get_document_link_url = Function({ documents.LinkMark }, { String }), get_block_id = Function({ documents.TextBlock }, { String }), set_target_ids = Function({ Map(Element, Block) }, {}) }
+
+function M.create_document_links(link_targets)
+	--: is(link_targets, List(documents.LinkTarget))
+	--: returns(DocumentLinks)
+	local target_blocks_by_link, ids_by_block, create_unique_name = {}, {}, unique_names.create_unique_name_generator()
+	--: is(target_blocks_by_link, Map(documents.LinkMark, documents.TextBlock)); is(ids_by_block, Map(Block, String))
+	for _, link_target in ipairs(link_targets) do target_blocks_by_link[link_target.link] = link_target.block end
 	local function get_block_id(block)
 		--: is(block, documents.TextBlock)
 		--: returns(String)
-		local id = ids_by_block[block]
-		if id then return id end
-		local new_id = "place"
-		if block.discriminator == "heading" then
-			local name = block.name
-			new_id = name and create_unique_name(name) or create_heading_id(block.text)
-		else new_id = create_unique_name(new_id) end
-		ids_by_block[block] = new_id
-		return new_id
+		local id = ids_by_block[block] or create_unique_name(block.discriminator == "heading" and M.get_heading_name(block) or "place")
+		ids_by_block[block] = id
+		return id
 	end
-
-	-- Returns the element and whether it replaces the text of the mark. Otherwise the text goes into the element.
-	local function create_mark_element(mark, text)
-		--: is(mark, Mark); is(text, String)
-		--: returns(Element, Boolean)
-		if mark.discriminator == "style" then return mark.text_style == "spoken" and create_element("span", { class = "spoken" }) or create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span"), false
-		-- data-written: pages.document_view and page/pdog/drawing_documents.js copy this text instead of the element's text.
-		elseif mark.discriminator == "placeholder" then return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
-		elseif mark.discriminator == "code" then return create_element("code"), false
-		elseif mark.discriminator == "link" then
-			local title = mark.title
-			local target_block = target_blocks_by_link[mark]
-			local attributes = { href = target_block and "#" .. get_block_id(target_block) or mark.destination }
-			--: is(attributes, Map(String, String))
-			if title then attributes.title = title end
-			return create_element("a", attributes), false
-		elseif mark.discriminator == "image" then
-			local title, get_image_replacement = mark.title, options.get_image_replacement
-			local replacement = get_image_replacement and get_image_replacement(mark.destination)
-			if replacement then
-				local target_url = replacement.target_url
-				local link = target_url and create_element("a", { href = target_url, title = mark.destination }) or create_element("span", { class = "said", title = mark.destination })
-				dom_tree.append_child(link, dom_tree.create_text((text ~= "" and text .. " · " or "") .. replacement.label))
-				return link, true
-			end
-			local attributes, width, height = { src = mark.destination, alt = text }, mark.html_width, mark.html_height
-			--: is(attributes, Map(String, String))
-			if title then attributes.title = title end
-			if width then attributes.width = width end
-			if height then attributes.height = height end
-			return create_element("img", attributes), true
-		elseif mark.discriminator == "formula" then
-			local source = mark.source
-			local formula = formulas.parse_formula(source, mark.notation, mark.is_display)
-			if formula then return formula, true end
-			-- pages.formulas can't parse it, so its source is shown.
-			local code = create_element("code")
-			dom_tree.append_child(code, dom_tree.create_text(source))
-			return code, true
-		elseif mark.discriminator == "footnote" then
-			notes[#notes + 1] = mark
-			local note_number = ("%d"):format(#notes)
-			local superscript, link = create_element("sup"), create_element("a", { href = "#note-" .. note_number, id = "note-back-" .. note_number, role = "doc-noteref" })
-			dom_tree.append_child(link, dom_tree.create_text(note_number))
-			dom_tree.append_child(superscript, link)
-			return superscript, true
-		elseif mark.discriminator == "citation" then
-			local citation_texts = {}
-			--: is(citation_texts, List(String))
-			for i, citation in ipairs(mark.cited_sources) do
-				local prefix, suffix = citation.prefix, citation.suffix
-				citation_texts[i] = (prefix ~= "" and prefix .. " " or "") .. citation.key .. (suffix ~= "" and " " .. suffix or "")
-			end
-			local span = create_element("span", { class = "said" })
-			dom_tree.append_child(span, dom_tree.create_text("[" .. table.concat(citation_texts, "; ") .. "]"))
-			return span, true
-		elseif mark.discriminator == "insertion" then return create_element("ins"), false
-		elseif mark.discriminator == "deletion" then return create_element("del"), false
-		elseif mark.discriminator == "comment" then return create_element("span", { class = "comment-on", title = mark.text }), false
-		elseif mark.discriminator == "tag" then return create_element("span", { class = "said", title = mark.name }), false
-		elseif mark.discriminator == "embed" then return create_element("span", { class = "said", title = mark.destination }), false
-		else return create_element("span", { class = "said", title = mark.description }), false end
-	end
-
-	-- Marks can overlap without one containing the other. Elements can't, so such a mark gets several elements.
-	local function add_text(container, text, marks)
-		--: is(container, Element); is(text, String); is(marks, List(Mark))
-		--: returns()
-		-- Line breaks in the text of a paragraph are forced line breaks.
-		local function add_text_with_breaks(parent_element, part)
-			--: is(parent_element, Element); is(part, String)
-			--: returns()
-			if container.name == "code" then return dom_tree.append_child(parent_element, dom_tree.create_text(part)) end
-			for line, line_break in part:gmatch("([^\n]*)(\n?)") do
-				if line ~= "" then dom_tree.append_child(parent_element, dom_tree.create_text(line)) end
-				if line_break ~= "" then dom_tree.append_child(parent_element, create_element("br")) end
-			end
-		end
-		local boundaries, is_boundary = {}, {}
-		--: is(boundaries, List(Number)); is(is_boundary, Set(Number))
-		local function add_boundary(byte_offset)
-			--: is(byte_offset, Number)
-			--: returns()
-			if not is_boundary[byte_offset] then
-				is_boundary[byte_offset] = true
-				boundaries[#boundaries + 1] = byte_offset
-			end
-		end
-		add_boundary(0)
-		add_boundary(#text)
-		for _, mark in ipairs(marks) do
-			add_boundary(mark.start_byte)
-			add_boundary(mark.end_byte)
-		end
-		table.sort(boundaries)
-		-- Outer marks come before the marks in them.
-		local ordered_marks, mark_index = {}, {}
-		--: is(ordered_marks, List(Mark)); is(mark_index, Map(Mark, Number))
-		for i, mark in ipairs(marks) do ordered_marks[i], mark_index[mark] = mark, i end
-		table.sort(ordered_marks, function(first, second)
-			--: is(first, Mark); is(second, Mark)
-			if first.start_byte ~= second.start_byte then return first.start_byte < second.start_byte end
-			if first.end_byte ~= second.end_byte then return first.end_byte > second.end_byte end
-			return (mark_index[first] or 0) < (mark_index[second] or 0)
-		end)
-		--: OpenMark = { mark = Mark, element = Element }
-		local open_marks, replaced_end = {}, 0
-		--: is(open_marks, List(OpenMark))
-		for i, start_byte in ipairs(boundaries) do
-			local end_byte = boundaries[i + 1] or start_byte
-			-- An element can only continue if all elements around it do.
-			local kept_count = 0
-			for k, open_mark in ipairs(open_marks) do
-				if open_mark.mark.end_byte > start_byte then if kept_count == k - 1 then kept_count = k end end
-			end
-			for k = #open_marks, kept_count + 1, -1 do open_marks[k] = nil end
-			local is_open = {}
-			--: is(is_open, Set(Mark))
-			for _, open_mark in ipairs(open_marks) do is_open[open_mark.mark] = true end
-			for _, mark in ipairs(ordered_marks) do
-				local is_empty = mark.start_byte == mark.end_byte and mark.start_byte == start_byte
-				if is_empty or mark.start_byte <= start_byte and mark.end_byte > start_byte and not is_open[mark] then
-					local last_open_mark = open_marks[#open_marks]
-					local parent = last_open_mark and last_open_mark.element or container
-					if start_byte >= replaced_end then
-						local element, replaces_text = create_mark_element(mark, text:sub(mark.start_byte + 1, mark.end_byte))
-						dom_tree.append_child(parent, element)
-						if replaces_text then replaced_end = math.max(replaced_end, mark.end_byte) elseif not is_empty then open_marks[#open_marks + 1] = { mark = mark, element = element } end
-					end
-				end
-			end
-			if end_byte > start_byte and start_byte >= replaced_end then
-				local last_open_mark = open_marks[#open_marks]
-				add_text_with_breaks(last_open_mark and last_open_mark.element or container, text:sub(start_byte + 1, end_byte))
-			end
-		end
-	end
-
-	local function add_highlighted_code(parent, text, syntax_node)
-		--: is(parent, Element); is(text, String); is(syntax_node, syntax.SyntaxNode)
-		--: returns()
-		local end_of_added = 0
-		local function add_span(start_byte, end_byte, class)
-			--: is(start_byte, Number); is(end_byte, Number); is(class, String)
-			--: returns()
-			if start_byte < end_of_added or end_byte <= start_byte or end_byte > #text then return end
-			if start_byte > end_of_added then dom_tree.append_child(parent, dom_tree.create_text(text:sub(end_of_added + 1, start_byte))) end
-			local span = create_element("span", { class = class })
-			dom_tree.append_child(span, dom_tree.create_text(text:sub(start_byte + 1, end_byte)))
-			dom_tree.append_child(parent, span)
-			end_of_added = end_byte
-		end
-		local function walk(descendant, depth)
-			--: is(descendant, syntax.SyntaxNode); is(depth, Number)
-			--: returns()
-			if descendant.node_type == "text" or descendant.node_type == "number" or descendant.node_type == "comment" then add_span(descendant.start_byte, descendant.end_byte, "s-" .. descendant.node_type) return end
-			if descendant.node_type == "function" or descendant.node_type == "type" then
-				local defined_name = descendant.name and descendant.name
-				local name_position = defined_name and defined_name ~= "" and text:find(defined_name, descendant.start_byte + 1, true)
-				if defined_name and name_position and name_position + #defined_name - 1 <= descendant.end_byte then add_span(name_position - 1, name_position - 1 + #defined_name, "s-name") end
-			end
-			-- Limits the recursion. Code written by hand isn't nested this deeply.
-			if depth < 200 then for _, child_node in ipairs(descendant.child_nodes) do walk(child_node, depth + 1) end end
-		end
-		walk(syntax_node, 0)
-		if end_of_added < #text then dom_tree.append_child(parent, dom_tree.create_text(text:sub(end_of_added + 1))) end
-	end
-
-	local function add_block(parent, block)
-		--: is(parent, Element); is(block, Block)
-		--: returns()
-		local element = nil
-		--: is(element, Optional(Element))
-		if block.discriminator == "paragraph" then
-			element = create_element("p", { dir = "auto" })
-			add_text(element, block.text, block.marks)
-		elseif block.discriminator == "heading" then
-			element = create_element("h" .. math.max(1, math.min(6, block.level)), { dir = "auto" })
-			element.attributes.id = get_block_id(block)
-			add_text(element, block.text, block.marks)
-		elseif block.discriminator == "code" then
-			element = create_element("pre")
-			local code, language = create_element("code"), block.language
-			if language then code.attributes.class = "language-" .. language end
-			dom_tree.append_child(element, code)
-			local text, node = block.text, options.get_syntax_tree(block)
-			if node and #block.marks == 0 then add_highlighted_code(code, text, node) else add_text(code, text, block.marks) end
-		elseif block.discriminator == "list" then
-			element = create_element(block.is_ordered and "ol" or "ul")
-			if block.is_ordered and block.first_item_number ~= 1 then element.attributes.start = ("%d"):format(block.first_item_number) end
-			-- A tight list, as in CommonMark: its items have no paragraphs of their own.
-			local is_tight = true
-			for _, item in ipairs(block.items) do
-				for i, item_block in ipairs(item.blocks) do
-					local is_plain = item_block.discriminator == "list" or item_block.discriminator == "paragraph" and i == 1
-					is_tight = is_tight and is_plain
-				end
-			end
-			for _, list_item in ipairs(block.items) do
-				local li = create_element("li", { dir = "auto" })
-				dom_tree.append_child(element, li)
-				if list_item.is_checked ~= nil then
-					li.attributes.class = "task"
-					local box = create_element("input", { type = "checkbox", disabled = "" })
-					if list_item.is_checked then box.attributes.checked = "" end
-					dom_tree.append_child(li, box)
-					dom_tree.append_child(li, dom_tree.create_text(" "))
-				end
-				for i, item_block in ipairs(list_item.blocks) do
-					if item_block.discriminator == "paragraph" and i == 1 and (is_tight or list_item.is_checked ~= nil) then
-						add_text(li, item_block.text, item_block.marks)
-						blocks_by_element[li] = item_block
-					else add_block(li, item_block) end
-				end
-			end
-		elseif block.discriminator == "quote" then
-			element = create_element("blockquote")
-			add_blocks(element, block.blocks)
-		elseif block.discriminator == "group" then
-			-- Browsers and pages.box_tree collapse <details> by themselves.
-			if block.group_role == "details" or block.group_role == "summary" then element = create_element(block.group_role) else element = create_element("div", { class = "group", title = block.group_role }) end
-			add_blocks(element, block.blocks)
-		elseif block.discriminator == "table" then
-			element = create_element("table")
-			for _, row in ipairs(block.rows) do
-				local tr = create_element("tr")
-				dom_tree.append_child(element, tr)
-				for _, cell in ipairs(row) do
-					local td = create_element(cell.is_header and "th" or "td", { dir = "auto" })
-					local align = cell.align
-					if align then td.attributes.align = align end
-					if cell.column_span > 1 then td.attributes.colspan = ("%d"):format(cell.column_span) end
-					if cell.row_span > 1 then td.attributes.rowspan = ("%d"):format(cell.row_span) end
-					dom_tree.append_child(tr, td)
-					local only_block = cell.blocks[1]
-					if only_block and #cell.blocks == 1 and only_block.discriminator == "paragraph" then
-						add_text(td, only_block.text, only_block.marks)
-						blocks_by_element[td] = only_block
-					else add_blocks(td, cell.blocks) end
-				end
-			end
-		elseif block.discriminator == "thematic break" then element = create_element("hr")
-		else
-			element = create_element("p", { class = "unknown" })
-			dom_tree.append_child(element, dom_tree.create_text(block.description))
-		end
-		blocks_by_element[element] = block
-		dom_tree.append_child(parent, element)
-	end
-	function add_blocks(parent, blocks)
-		--: is(parent, Element); is(blocks, List(Block))
-		--: returns()
-		for _, block in ipairs(blocks) do add_block(parent, block) end
-	end
-
-	local root, body = create_element("html"), create_element("body", { dir = "auto" })
-	dom_tree.append_child(root, create_element("head"))
-	dom_tree.append_child(root, body)
-	add_blocks(body, document.blocks)
-	if #notes > 0 then
-		local section, list = create_element("div", { class = "notes", role = "doc-endnotes" }), create_element("ol")
-		dom_tree.append_child(section, list)
-		dom_tree.append_child(body, section)
-		local note_index = 1
-		-- A note can contain notes, which are added to the list meanwhile.
-		while notes[note_index] do
-			local note = notes[note_index]
-			if not note then break end
-			local note_number = ("%d"):format(note_index)
-			local li = create_element("li", { id = "note-" .. note_number })
-			dom_tree.append_child(list, li)
-			add_blocks(li, note.blocks)
-			local back_link = create_element("a", { href = "#note-back-" .. note_number, role = "doc-backlink" })
-			dom_tree.append_child(back_link, dom_tree.create_text("↩"))
-			local last_child = li.child_nodes[#li.child_nodes]
-			local back_link_parent = li
-			if last_child and last_child.discriminator == "element" and last_child.name == "p" then back_link_parent = last_child else end
-			dom_tree.append_child(back_link_parent, dom_tree.create_text(" "))
-			dom_tree.append_child(back_link_parent, back_link)
-			note_index = note_index + 1
-		end
-	end
-	-- Only now, as links can lead to later blocks.
-	for element, block in pairs(blocks_by_element) do element.attributes.id = element.attributes.id or ids_by_block[block] end
-	local page = { root = root, quirks_mode = "no" }
-	--: is(page, dom_tree.Page)
-	return page, blocks_by_element
+	return { get_block_id = get_block_id, get_document_link_url = function(link)
+		local target_block = target_blocks_by_link[link]
+		return target_block and "#" .. get_block_id(target_block) or link.destination
+	end, set_target_ids = function(blocks_by_element)
+		for element, block in pairs(blocks_by_element) do element.attributes.id = element.attributes.id or ids_by_block[block] end
+	end }
 end
 
 return M

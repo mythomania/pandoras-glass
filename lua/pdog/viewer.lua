@@ -76,6 +76,7 @@ local arranging = require("pdog.list_sorting")
 local choosers = require("ui.chooser")
 local color_choosers = require("ui.color_chooser")
 local confirms = require("pdog.confirmation_dialog")
+--: local places = require("actions.new_item_location")
 local controls = require("ui.control")
 local fields = require("ui.text_field")
 local looks = require("ui.style_sheets")
@@ -295,12 +296,18 @@ end
 --:   set = Function({}, {}),
 --: }
 --: is_data_type(Default)
+-- create_new_item_content(file_name, on_created(content, why)): what is saved under that name, or nil and why.
+--: NewItemContentRequest = {
+--:   location_parameter = invoking.ActionParameter, action_arguments = invoking.ActionArguments, chosen_location = places.NewItemLocation,
+--:   create_new_item_content = Function({ String, Function({ Optional(Content), String }, {}) }, {}),
+--: }
+--: is_data_type(NewItemContentRequest)
 --: ViewerContext = {
 --:   view_setting = Optional(Function({ String }, { Optional(ViewSetting) })),
 --:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),
---:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
---:   save_as = Optional(Function({ String, Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
+--:   add_to = Optional(Function({ NewItemContentRequest, Function({}, {}) }, {})),
+--:   save_as = Optional(Function({ NewItemContentRequest, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Boolean,
 --:   is_missing = Optional(Function({ thing.Resource }, { Boolean })),
 --:   empty_text = Optional(String),

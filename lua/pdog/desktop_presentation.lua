@@ -25,7 +25,9 @@ local desktop_palette = require("pdog.desktop_palette")
 local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local opaque_regions = require("draw.opaque_region")
+local formatted_text_view = require("ui.formatted_text_view")
 local help_popups = require("ui.help_popup")
+--: local markdown_elements = require("ui.markdown_elements")
 local json = require("web.json")
 local kinds = require("backdrop.effect_interface")
 local keeping = require("ui.persistent_state")
@@ -62,12 +64,12 @@ local windows = require("window.window")
 -- a button, whose popup then stays open. control_rows_width_limit_px: the width that the rows of buttons were wrapped at.
 --: AdjacentControlsStateBeforeContentReplacement = { popups_released_for_replacement_content = Optional(besides.ReleasedAdjacentControlPopups), is_pointer_over_control_rows = Boolean, control_rows_width_limit_px = Optional(Number), dismissed_button_hint_text = Optional(String) }
 --: is_data_type(AdjacentControlsStateBeforeContentReplacement)
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
+--: Options = { formatted_text_view_constructor = formatted_text_view.CreateFormattedTextView, create_markdown_elements = markdown_elements.CreateMarkdownElements, states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
 --:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
 --:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
 --:   create_height_limited_scrolling_element = Function({ elements.Element, Number, elements.ScrollingLayout, bars.ScrollBarState }, { elements.Element }),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, formatted_text_view.FormattedTextViewDependency); extends(Options, markdown_elements.MarkdownElementsDependency)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
@@ -147,8 +149,8 @@ end
 local WIDE, WIDE_PATH = wide(260), wide(560)
 --: Fitting = { sign = String, count = Number }
 
--- In a square of 16: two sheets, one behind the other, or a tick.
-local function copy_sign(list, w, h, args, status)
+-- In a square of 16: two links of a chain, for the path, which is to be told from the sign for copying the content; or a tick.
+local function copy_path_sign(list, w, h, args, status)
 	list:round_rect(0, 0, w, h, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
 	local x, y, color, outline = w / 2 - 8, h / 2 - 8, args[5] or 0, args[6] or 0
 	if (args[7] or 0) == 1 then
@@ -156,15 +158,20 @@ local function copy_sign(list, w, h, args, status)
 		if outline ~= 0 then list:stroke(tick, 4, outline) end
 		return list:stroke(tick, 1.8, color)
 	end
-	local behind = { x + 10.5, y + 2.5, x + 2.5, y + 2.5, x + 2.5, y + 10.5 }
+	-- Open toward each other, and joined by the bar between them.
+	local left = { x + 6.5, y + 4.5, x + 4.5, y + 4.5, x + 2.5, y + 5.5, x + 1.5, y + 8, x + 2.5, y + 10.5, x + 4.5, y + 11.5, x + 6.5, y + 11.5 }
+	local right = { x + 9.5, y + 4.5, x + 11.5, y + 4.5, x + 13.5, y + 5.5, x + 14.5, y + 8, x + 13.5, y + 10.5, x + 11.5, y + 11.5, x + 9.5, y + 11.5 }
+	local bar = { x + 5.5, y + 8, x + 10.5, y + 8 }
 	if outline ~= 0 then
-		list:stroke(behind, 4, outline)
-		list:round_rect(x + 4, y + 4, 11, 11, 2.5, nil, 3.5, outline)
+		list:stroke(left, 4, outline)
+		list:stroke(right, 4, outline)
+		list:stroke(bar, 4, outline)
 	end
-	list:stroke(behind, 1.5, color)
-	list:round_rect(x + 5, y + 5, 9, 9, 1.5, nil, 1.5, color)
+	list:stroke(left, 1.5, color)
+	list:stroke(right, 1.5, color)
+	list:stroke(bar, 1.5, color)
 end
---: is(copy_sign, elements.DrawFunction)
+--: is(copy_path_sign, elements.DrawFunction)
 
 -- In a square of 16: an i in a circle.
 local function info_sign(list, w, h, args, status)
@@ -333,14 +340,19 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				local text = on:get_text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
+		local column = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } --: is(column, List(elements.Element))
+		-- What is said about what is typed, such as where it will be saved.
+		for _, line in ipairs(now.lines) do
+			column[#column + 1] = { discriminator = "group", layout_manager = WRAPPED, control = { role = "status", name = line }, children = { { discriminator = "text", text = line, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo } } }
+		end
 		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } } } } } }
+			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = column } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { discriminator = "drawing", width = 26, height = control_height.HEIGHT, draw = copy_sign, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color, colors.text_halo and colors.text_halo.color or 0, now.is_done and 1 or 0 }, control = { role = "button", name = now.label, cursor_shape = "pointer" } }
+		return { discriminator = "drawing", width = 26, height = control_height.HEIGHT, draw = copy_path_sign, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color, colors.text_halo and colors.text_halo.color or 0, now.is_done and 1 or 0 }, control = { role = "button", name = now.label, cursor_shape = "pointer" } }
 	end
 	local function info_near()
 		--: returns(elements.Element)
@@ -384,7 +396,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	-- sends one after a click.
 	local adjacent_control_interaction = { hovered_button_hint_text = nil, dismissed_button_hint_text = state_before_content_replacement and state_before_content_replacement.dismissed_button_hint_text, is_pointer_over_control_rows = state_before_content_replacement ~= nil and state_before_content_replacement.is_pointer_over_control_rows, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new(),
 		editing_control_keys = { tools = true, stroke_color = true, fill_color = true, stroke_size = true },
+		main_row_width_px = nil, main_row_height_px = nil,
 		control_rows_line_width_limit_px = nil, control_rows_width_limit_px = state_before_content_replacement and state_before_content_replacement.control_rows_width_limit_px, released_adjacent_control_popups = state_before_content_replacement and state_before_content_replacement.popups_released_for_replacement_content }
+	--: is(adjacent_control_interaction.main_row_width_px, Optional(Number)); is(adjacent_control_interaction.main_row_height_px, Optional(Number))
 	--: is(adjacent_control_interaction.control_rows_width_limit_px, Optional(Number)); is(adjacent_control_interaction.control_rows_line_width_limit_px, Optional(Number))
 	--: is(adjacent_control_interaction.hovered_button_hint_text, Optional(String)); is(adjacent_control_interaction.dismissed_button_hint_text, Optional(String))
 	-- tip_on: the control that the tip belongs to
@@ -497,6 +511,18 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	end
 	-- Of the drawing that is being made: the buttons of one drawing share what they ask the window.
 	local find_shown_action_button = function() return nil end --: is(find_shown_action_button, Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	local describe_shown_action_button = function() return nil end --: is(describe_shown_action_button, Function({ String }, { Optional(buttons.ButtonDescription) }))
+	local create_shown_action_button = function() return nil end --: is(create_shown_action_button, Function({ Optional(buttons.ButtonDescription) }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	-- Why each action is suggested, found once for each drawing.
+	local shown_suggestion_reasons_by_action_id = nil --: is(shown_suggestion_reasons_by_action_id, Optional(Map(String, String)))
+	local main_row_size_recording_layout = { measure_intrinsic_widths = function(children)
+		return children.get_child(1):measure_intrinsic_widths()
+	end, place_children = function(children, available_space)
+		local width_px, height_px = children.get_child(1):measure(available_space.width, nil)
+		children.get_child(1):set_position(0, 0)
+		adjacent_control_interaction.main_row_width_px, adjacent_control_interaction.main_row_height_px = width_px, height_px
+		return width_px, height_px
+	end } --: is(main_row_size_recording_layout, elements.LayoutManager)
 	-- Where the pointer last was on one of the controls beside the window, from the window's top left corner (logical pixels).
 	local pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = 0, 0
 	local function open_main_row_context_menu(shown_rows)
@@ -512,14 +538,14 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			elseif write_error.discriminator == "access revoked" then return end
 		end)
 	end
-	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
+	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, suggested_action_row_area = user_interface_control_areas.UserInterfaceControlArea }
 	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
 	local function report_control_drag_in_progress(is_in_progress)
 		--: is(is_in_progress, Boolean)
 		--: returns()
 		adjacent_control_interaction.is_control_row_drag_in_progress = is_in_progress
 	end
-	-- The main row next to the window, and above it the actions that were used recently and aren't in the main row.
+	-- The main row next to the window, and above it the suggested actions that aren't in the main row.
 	local function control_rows_near()
 		--: returns(elements.Element)
 		local now = control("actions")
@@ -528,18 +554,25 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		noted:record_read("control rows")
 		noted:record_read("fits")
 		local describe_action_button = nil --: is(describe_action_button, Optional(Function({ String }, { Optional(buttons.ButtonDescription) })))
-		local function find_action_button(action_id)
+		local function describe_current_action_button(action_id)
 			--: is(action_id, String)
-			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			--: returns(Optional(buttons.ButtonDescription))
 			local current = control("actions")
-			local current_rows, run_action = current and current.control_rows_of_window, current and current.run
-			if not current_rows or not run_action then return nil end
+			local current_rows = current and current.control_rows_of_window
+			if not current_rows then return nil end
 			local describe = describe_action_button or current_rows.describe_action_buttons()
 			describe_action_button = describe
-			local button_description = describe(action_id)
-			return button_description and o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
+			return describe(action_id)
+		end
+		local function create_current_action_button(button_description)
+			--: is(button_description, Optional(buttons.ButtonDescription))
+			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			local current = control("actions")
+			local run_action = current and current.run
+			if not button_description or not run_action then return nil end
+			return o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
 				return { user_preferences = person, colors = colors_now(), on_button_pressed = run_action, on_hint_changed = hint_for("actions"), button_content = options.get_theme().button_content }
-			end }) or nil
+			end })
 		end
 		local areas = control_row_areas
 		if not areas or areas.shown_rows.window_control_rows ~= shown_rows.window_control_rows then
@@ -549,19 +582,69 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			end
 			local window_rows = shown_rows.window_control_rows
 			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true,
-				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end,
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_kept_unchanged = function() return false end,
 				open_row_context_menu = function() open_main_row_context_menu(shown_rows) end, report_control_drag_in_progress = report_control_drag_in_progress, create_empty_row_placeholder_element = function() return text_near("Drag buttons here", { role = "status", name = "Drag buttons here" }) end })
-			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
+			local function find_current_control_rows()
+				--: returns(Optional(presentations.ControlRowsOfWindow))
+				local current = control("actions")
+				return current and current.control_rows_of_window
+			end
+			local suggested_action_row = window_rows.create_suggested_action_row({
+				read_open_folder_address = function()
+					local current_rows = find_current_control_rows()
+					return current_rows and current_rows.read_open_folder_address()
+				end,
+				-- Destructive ones are left to places that don't change, as a pointer that comes back to this row can find another button there.
+				can_window_offer_action = function(action_id)
+					local current_rows, button_description = find_current_control_rows(), describe_shown_action_button(action_id)
+					return current_rows ~= nil and button_description ~= nil and not button_description.is_button_disabled and not button_description.is_destructive
+						and not current_rows.has_window_button_outside_control_rows(action_id)
+				end,
+			})
+			-- As they were shown last: what a button says stays as it is for as long as the row is kept.
+			local shown_suggested_button_descriptions_by_action_id = {} --: is(shown_suggested_button_descriptions_by_action_id, Map(String, buttons.ButtonDescription))
+			local function is_suggested_action_row_kept()
+				--: returns(Boolean)
+				return adjacent_control_interaction.is_pointer_over_control_rows
+			end
+			local function describe_suggested_action_button(action_id)
+				--: is(action_id, String)
+				--: returns(Optional(buttons.ButtonDescription))
+				local button_description = describe_shown_action_button(action_id)
+				if not button_description then return nil end
+				local shown_description = shown_suggested_button_descriptions_by_action_id[action_id]
+				if shown_description and is_suggested_action_row_kept() then
+					shown_description.is_button_disabled = button_description.is_button_disabled
+					return shown_description
+				end
+				local reasons = shown_suggestion_reasons_by_action_id
+				if not reasons then
+					reasons = {}
+					for _, suggestion in ipairs(suggested_action_row.window_action_suggester.suggest_actions() or {}) do reasons[suggestion.suggested_action_id] = suggestion.suggestion_reason end
+					shown_suggestion_reasons_by_action_id = reasons
+				end
+				local reason, about = reasons[action_id], button_description.description
+				if reason then button_description.description = (about and about .. "\n" or "") .. reason end
+				shown_suggested_button_descriptions_by_action_id[action_id] = button_description
+				return button_description
+			end
+			local suggested_action_row_area = o.create_row_control_area({ row_control_source = suggested_action_row.suggested_action_control_source, row_arrangement_editor = nil, row_accessibility_label = "Suggested actions", does_row_wrap_controls_onto_more_lines = false, max_shown_control_count = suggested_action_row.max_shown_suggested_action_count, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
 				find_user_interface_control = function(action_id)
-					local current = control("actions")
-					local current_rows = current and current.control_rows_of_window
-					if current_rows and current_rows.has_window_button_outside_control_rows(action_id) then return nil end
-					return find_shown_action_button(action_id)
-				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return adjacent_control_interaction.is_pointer_over_control_rows end })
-			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, recently_used_row_area = recently_used_row_area } --: is(new_areas, ControlRowAreas)
+					local current_rows = find_current_control_rows()
+					if not current_rows or current_rows.has_window_button_outside_control_rows(action_id) then return nil end
+					-- One that was dragged into the main row leaves this one at once.
+					local main_row = window_rows.main_row_control_source.read_control_source_snapshot()
+					for _, main_row_action_id in ipairs(main_row and main_row.supplied_control_ids or {}) do
+						if main_row_action_id == action_id then return nil end
+					end
+					return create_shown_action_button(describe_suggested_action_button(action_id))
+				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_kept_unchanged = is_suggested_action_row_kept })
+			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, suggested_action_row_area = suggested_action_row_area } --: is(new_areas, ControlRowAreas)
 			areas, control_row_areas = new_areas, new_areas
 		end
-		find_shown_action_button = find_action_button
+		describe_shown_action_button, create_shown_action_button = describe_current_action_button, create_current_action_button
+		shown_suggestion_reasons_by_action_id = nil
+		find_shown_action_button = function(action_id) return create_current_action_button(describe_current_action_button(action_id)) end
 		-- Wherever the rows begin: rows that don't fit beside the controls before them start a new line.
 		local held_control_rows_width_limit_px = adjacent_control_interaction.is_pointer_over_control_rows and adjacent_control_interaction.control_rows_width_limit_px or nil
 		local available_width_px = held_control_rows_width_limit_px or math.max(LEAST_ROW, window.window.device_width / window.window.scale) - AFTER_ROW
@@ -569,12 +652,15 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		-- The controls for editing, which follow the rows, start a new line beyond this width.
 		adjacent_control_interaction.control_rows_line_width_limit_px = available_width_px + AFTER_ROW
 		local row_elements = {} --: is(row_elements, List(elements.Element))
-		for _, row_area in ipairs({ areas.recently_used_row_area, areas.main_row_area }) do
-			local row_element = row_area.create_control_area_element(available_width_px)
-			if row_element then
-				if row_element.discriminator == "group" and #row_element.children == 0 then continue else row_elements[#row_elements + 1] = row_element end
-			end
+		-- While the content is edited, the tools are what is offered.
+		local suggested_action_row_element = not shown_rows.is_window_content_being_edited and areas.suggested_action_row_area.create_control_area_element(available_width_px) or nil
+		if suggested_action_row_element then
+			if suggested_action_row_element.discriminator == "group" then
+				if #suggested_action_row_element.children > 0 then row_elements[#row_elements + 1] = suggested_action_row_element end
+			else row_elements[#row_elements + 1] = suggested_action_row_element end
 		end
+		local main_row_element = areas.main_row_area.create_control_area_element(available_width_px)
+		if main_row_element then row_elements[#row_elements + 1] = { discriminator = "group", key = "main row", layout_manager = main_row_size_recording_layout, children = { main_row_element } } end
 		if #row_elements == 0 then return nothing() end
 		local control_rows_element = { discriminator = "group", layout_manager = CONTROL_ROWS, children = row_elements } --: is(control_rows_element, elements.Element)
 		-- A popup can't be higher than the screen.
@@ -816,6 +902,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			return nears.replace_popup_content(previous_popup, create_attached_popup_options(adjacent_control.create_content, previous_popup.placement, pointer, function(all) return all.menu end, only_shown_element_path))
 		end, find_adjacent_control_line_width_limit_px = function(adjacent_control)
 			return adjacent_control_interaction.editing_control_keys[adjacent_control.key] and adjacent_control_interaction.control_rows_line_width_limit_px or nil
+		end, find_next_adjacent_control_anchor_size_px = function(adjacent_control)
+			if adjacent_control.key ~= "actions" then return nil, nil end
+			return adjacent_control_interaction.main_row_width_px, adjacent_control_interaction.main_row_height_px
 		end, open_popup = function(control, place, pointer, only_shown_element_path) return open_near(control.create_content, place, pointer, function(all) return all.menu end, only_shown_element_path) end, on_pointer_event = function(what, key, x, y, window_event)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
@@ -1065,12 +1154,15 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			if as and drops then drops.take(e.data_offer, index) else e.data_offer.finish_reading() end
 			return true
 		end
-		local helps = help_popups.new({ user_preferences = person, get_colors = function() return options.get_theme().panel end, get_pixels_per_unit = function() return win.scale end, open_popup = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
+		local helps = help_popups.new({ create_markdown_elements = o.create_markdown_elements, user_preferences = person, get_colors = function() return options.get_theme().panel end, get_pixels_per_unit = function() return win.scale end, open_popup = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		-- The keys of held bindings that are down in this window.
 		local holding = bindings.create_held_keys()
+		-- A text is asked for before the popup with its field is there. What is pressed until then is for that field, and not for the window's bindings.
+		-- Escape isn't held, so that a text can be given up even if the popup can't be opened.
+		local key_presses_waiting_for_text_field = {} --: is(key_presses_waiting_for_text_field, List(windows.KeyPressEvent))
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
@@ -1100,6 +1192,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then
 				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif asked and not near and key.key_name ~= "escape" then
+				key_presses_waiting_for_text_field[#key_presses_waiting_for_text_field + 1] = e
+				return true
 			elseif near then
 				if not near:handle_key(key) and name then options.press(name, true, event) end
 				return true
@@ -1311,6 +1406,14 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				rests_idle = shown_now.is_hidden_until_pointer_moves
 			end
 			shown_now:show_popups()
+			if #key_presses_waiting_for_text_field > 0 then
+				local near = shown_now:find_attached_popup("typed")
+				if near then
+					local waiting = key_presses_waiting_for_text_field
+					key_presses_waiting_for_text_field = {}
+					for _, press in ipairs(waiting) do key_event(press) end
+				elseif not control("typed") then key_presses_waiting_for_text_field = {} end
+			end
 			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.draw_window_path_popup_if_changed() end
 			show_tip()
 			show_hover()
@@ -1377,7 +1480,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		local now = placed.placement_from_json(remembered.place)
 		own.on_drop_or_paste(given, now and x and y and { monitor_connector_name = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.DataTransferCallbacks)
-	local content = shown.new({ user_preferences = options.person or person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents })
+	local content = shown.new({ user_preferences = options.person or person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents, create_formatted_text_view = o.formatted_text_view_constructor })
 	local wanted = { title = options.title, user_preferences = person, ui_state = options.ui_state, is_undecorated = true, prefers_floating = true, compute_size = view.size, initial_size = options.initial_size, session = { desktop_session_id = type(id) == "string" and id or nil, on_session_id_received = function(new)
 			options.remember("session", new)
 		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.json_from_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, get_aspect_ratio = view.shape and function()
@@ -1461,6 +1564,6 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local made = { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false, nil) end } --: is(made, presentations.Presentation)
+	local made = { nest_in = function(nest_options) return nested_parts(o.formatted_text_view_constructor, nest_options) end, preview_beside = function(preview_options) return side_preview(o.formatted_text_view_constructor, preview_options) end, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false, nil) end } --: is(made, presentations.Presentation)
 	return made
 end

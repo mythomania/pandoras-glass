@@ -6,12 +6,15 @@ local changes = require("object_store.change_tracking")
 local scroll_bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local display_lists = require("draw.display_list")
+local documents = require("documents.document")
 local window_styles = require("ui.window_styles")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local single_element_views = require("ui.single_element_view")
 local field_search = require("ui.field_search")
+local formatted_text_styles = require("ui.formatted_text_styles")
+local formatted_text_view = require("ui.formatted_text_view")
 local text_fields = require("ui.text_field")
 local object_fit = require("ui.object_fit")
 local harfbuzz = require("text.harfbuzz")
@@ -55,10 +58,12 @@ local max, min, huge = math.max, math.min, math.huge
 -- find_picture: returns the image with a name. find_large_image: the same for the image of a plane that is only loaded where it's visible,
 -- such as one of image.large_image.
 -- open_link: called when the user follows a link.
+-- create_formatted_text_view: required if the page contains a FormattedTextElement.
 --: WindowRendererOptions = {
 --:   find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState,
 --:   get_page = Function({}, { page_descriptions.Page }), find_picture = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --:   get_document_view = Optional(Function({ String }, { DocumentView })), open_link = Optional(Function({ String }, {})),
+--:   create_formatted_text_view = Optional(formatted_text_view.CreateFormattedTextView),
 --: }
 --: is_data_type(WindowRendererOptions)
 
@@ -1056,14 +1061,47 @@ function M.new(options)
 			horizontal_scrolling = { has_overlaid_scroll_bars = page_element.plane_view.resizable_window ~= nil or page_element.plane_view.default_fit_mode ~= "whole", compute_content_size = cached.compute_content_size, scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, cached.horizontal_scroll_bar_state, text_style, path, true) } })
 	end
 
+	local formatted_text_views_by_path, formatted_text_blocks_by_path = {}, {}
+	--: is(formatted_text_views_by_path, Map(String, formatted_text_view.FormattedTextView)); is(formatted_text_blocks_by_path, Map(String, List(documents.DocumentBlock)))
+	local function create_formatted_text_element(prepared_style_sheet, surroundings, page_element)
+		--: is(prepared_style_sheet, PreparedStyleSheet); is(surroundings, ElementSurroundings); is(page_element, page_descriptions.FormattedTextElement)
+		--: returns(elements.Element)
+		local path, style_rule = surroundings.path .. "/" .. element_trees.path_component_from_key(page_element.key), page_element.style_rule
+		local element_style, style_context = get_element_style(prepared_style_sheet, "formatted_text", style_rule), create_style_context("formatted_text", style_rule, surroundings, path, false, page_element.state_names)
+		local active_conditions, deferred_conditions = evaluate_conditions(element_style, style_context)
+		local resolved_rule = get_resolved_rule(element_style, active_conditions)
+		local text_style, layout = derive_text_style(surroundings.inherited_text_style, resolved_rule), resolved_rule.layout
+		formatted_text_styles.validate_formatted_text_rules(prepared_style_sheet.style_sheet)
+		if layout and layout.discriminator ~= "down" then error("formatted_text: in a formatted text, the layout can only be a column", 0) end
+		local text_view = formatted_text_views_by_path[path]
+		if not text_view then
+			local create_formatted_text_view = options.create_formatted_text_view or error("WindowRendererOptions.create_formatted_text_view is missing for the formatted text " .. page_element.key, 0)
+			text_view = create_formatted_text_view({ window_user_preferences = user_preferences, window_ui_state = options.ui_state, formatted_text_path = path .. "/text", open_link_url = function(link_url)
+				local open_link = options.open_link
+				if open_link then open_link(link_url) end
+			end, get_picture_by_name = function(picture_name) return styler.find_picture(picture_name) or error("nobody handed over the picture " .. picture_name, 0) end })
+			formatted_text_views_by_path[path] = text_view
+		end
+		formatted_text_blocks_by_path[path] = page_element.content_blocks
+		text_view.update_formatted_text(page_element.content_blocks, text_style, em_px, layout and layout.discriminator == "down" and (layout.gap_rem or 0) or nil, function(kind, link_path)
+			if not prepared_style_sheet.style_sheet[kind] then return nil end
+			local part_style = get_element_style(prepared_style_sheet, kind, nil)
+			-- The pointer is never over the made-up path, so the rule of a kind is the one without the pointer.
+			return get_resolved_rule(part_style, (evaluate_conditions(part_style, { element_kind = kind, style_name = nil, path = link_path or path .. "/" .. kind, is_selected_or_checked = false, is_open = false, is_disabled = false, state_names = nil, parent_context = style_context })))
+		end)
+		local text_element = text_view.create_formatted_text_element("text")
+		if not element_style.needs_box and not element_style.is_hover_tracked then return { discriminator = "group", key = page_element.key, layout_manager = UNPADDED_LAYOUT, children = { text_element } } end
+		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, child_style_names = NO_STYLE_NAMES, children = { text_element } })
+	end
+
 	local document_names_by_path = {}
 	--: is(document_names_by_path, Map(String, String))
 	-- Returns the documents and texts of a page that can be searched.
 	local function list_searchable_sections(page)
 		--: is(page, page_descriptions.Page)
 		--: returns(List(SearchableSection))
-		local documents, searchable_sections = options.get_document_view, {}
-		--: is(searchable_sections, List(SearchableSection))
+		local documents, searchable_sections, is_formatted_text_added = options.get_document_view, {}, {}
+		--: is(searchable_sections, List(SearchableSection)); is(is_formatted_text_added, Set(String))
 		local function add_sections(page_elements)
 			--: is(page_elements, List(page_descriptions.PageElement))
 			--: returns()
@@ -1074,6 +1112,14 @@ function M.new(options)
 				elseif page_element.discriminator == "field" then
 					if page_element.text_field.edited_text.multiline and not page_element.text_field.edited_text.password then searchable_sections[#searchable_sections + 1] = { accessible_name = page_element.accessible_name, searchable_content = get_field_search(page_element.text_field) } end
 				elseif page_element.discriminator == "group" then add_sections(page_element.children)
+				elseif page_element.discriminator == "formatted_text" then
+					for path, text_view in pairs(formatted_text_views_by_path) do
+						local searchable_content = text_view.get_searchable_formatted_text()
+						if searchable_content and formatted_text_blocks_by_path[path] == page_element.content_blocks and not is_formatted_text_added[path] then
+							is_formatted_text_added[path] = true
+							searchable_sections[#searchable_sections + 1] = { accessible_name = page.title, searchable_content = searchable_content }
+						end
+					end
 				elseif page_element.discriminator == "unfold" then if page_element.is_open then add_sections({ page_element.content }) end
 				else end
 			end
@@ -1454,13 +1500,29 @@ function M.new(options)
 			control = behaviors.create_button_control({ name = name, is_disabled = page_element.is_disabled, press = function() if press then press() end end }) })
 	end
 
+	-- The rule of a heading level takes precedence over that of all headings, and the rule of the element over both, as in pages. Merged rules
+	-- are kept, because ui.window_styles identifies a rule by its table.
+	local merged_heading_rules = {}
+	--: is(merged_heading_rules, Map(style_sheets.StyleRule, Map(style_sheets.StyleRule, style_sheets.StyleRule)))
+	local function get_heading_rule(prepared_style_sheet, heading_element)
+		--: is(prepared_style_sheet, PreparedStyleSheet); is(heading_element, page_descriptions.HeadingElement)
+		--: returns(Optional(style_sheets.StyleRule))
+		local level_rule, element_rule = prepared_style_sheet.style_sheet[("heading_%d"):format(max(1, min(6, heading_element.page_heading_level or 1)))], heading_element.style_rule or NO_STYLE_RULE
+		if not level_rule then return heading_element.style_rule end
+		local rules_by_element_rule = merged_heading_rules[level_rule] or {}
+		--: is(rules_by_element_rule, Map(style_sheets.StyleRule, style_sheets.StyleRule))
+		local merged_rule = rules_by_element_rule[element_rule] or style_sheets.merge_rules(level_rule, heading_element.style_rule)
+		merged_heading_rules[level_rule], rules_by_element_rule[element_rule] = rules_by_element_rule, merged_rule
+		return merged_rule
+	end
+
 	function create_page_element(prepared_style_sheet, surroundings, page_element)
 		--: is(prepared_style_sheet, PreparedStyleSheet)
 		--: is(surroundings, ElementSurroundings)
 		--: is(page_element, page_descriptions.PageElement)
 		--: returns(elements.Element)
 		if page_element.discriminator == "heading" then
-			return create_styled_text_element(prepared_style_sheet, surroundings, "heading", page_element.style_rule, page_element.state_names, page_element.key, page_element.text, { role = "heading", name = page_element.text })
+			return create_styled_text_element(prepared_style_sheet, surroundings, "heading", get_heading_rule(prepared_style_sheet, page_element), page_element.state_names, page_element.key, page_element.text, { role = "heading", name = page_element.text })
 		elseif page_element.discriminator == "text" then
 			local role = page_element.progress and "progressbar" or page_element.live_region_politeness
 			return create_styled_text_element(prepared_style_sheet, surroundings, "text", page_element.style_rule, page_element.state_names, page_element.key, page_element.text, role and { role = role, name = page_element.progress and page_element.accessible_name or page_element.text, value_text = page_element.progress and tostring(page_element.progress) or nil } or nil, page_element.font_family)
@@ -1497,6 +1559,7 @@ function M.new(options)
 		elseif page_element.discriminator == "plane" then
 			return create_plane_element(prepared_style_sheet, surroundings, page_element, false)
 		elseif page_element.discriminator == "document" then return create_document_element(surroundings, page_element, false)
+		elseif page_element.discriminator == "formatted_text" then return create_formatted_text_element(prepared_style_sheet, surroundings, page_element)
 		else
 			return create_table_element(prepared_style_sheet, surroundings, page_element, false)
 		end
