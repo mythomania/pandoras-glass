@@ -1,8 +1,10 @@
 -- The composition root of the web page, as lua/pdog/startup/ is the one of the desktop: it chooses what implements each thing that browser_client.program
 -- gets. page/pdog/start.js starts it.
 --
---   main(browser, program_parts). program_parts: its new_pdf_viewer, window_replacements, find_item_containing_folder and dragged_items are set here; page/pdog/start.js still makes all the others
+--   main(browser, program_parts). program_parts: its colorer, new_pdf_viewer, font_specimen, window_replacements, find_item_containing_folder, dragged_items and create_archive_viewer are set here;
+-- page/pdog/start.js still makes all the others
 local browser_types = require("web.browser")
+local browser_font_specimen = require("browser_client.browser_font_specimen")
 local archive_viewer = require("pdog.viewers.archive")
 local disk = require("pdog.disk")
 local resource_opener_codec = require("pdog.resource_opener_codec")
@@ -10,6 +12,7 @@ local create_find_item_containing_folder = require("pdog.find_item_containing_fo
 local dragged_items = require("pdog.dragged_items")
 local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_tracker_by_rounded_maximum")
 local program_part_types = require("browser_client.javascript_modules")
+local remote_syntax_highlighter = require("browser_client.remote_syntax_highlighter")
 local pdf_viewers = require("browser_client.pdf")
 local pdf_frames = require("browser_client.pdf_frame")
 local resource = require("pdog.resource")
@@ -27,6 +30,8 @@ local window_replacements = require("pdog.window_replacements")
 return function(browser, program_parts)
 	--: is(browser, browser_types.Window); is(program_parts, program_part_types.Parts)
 	--: returns()
+	program_parts.colorer = remote_syntax_highlighter
+	program_parts.font_specimen = browser_font_specimen(browser, program_parts.put_there)
 	local new_pdf_frame = pdf_frames(browser, program_parts.put_there)
 	program_parts.new_pdf_viewer = function(types)
 		--: is(types, type_descriptions.TypeDescriptions)
