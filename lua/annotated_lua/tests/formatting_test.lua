@@ -258,17 +258,17 @@ end
 
 local repository_style = outside.library("formatting.repository")
 -- Here a condition is only used by a depth. The first program that a formatter gets has to be formatted like any later one.
-local deeper_end = assert(formatter.create_formatter(tools, s.first_match({ s.when(s.inside("Chunk"), s.depth(s.position_pattern("While", "body", "end"), "deeper")), repository_style })))
+local formatter_with_deeper_end = assert(formatter.create_formatter(tools, s.first_match({ s.when(s.inside("Chunk"), s.depth(s.position_pattern("While", "body", "end"), "deeper")), repository_style })))
 for call = 1, 2 do
-	local _, new = deeper_end.list_edits("while a do\n\tif b then c() end\nend\n")
+	local _, new = formatter_with_deeper_end.list_edits("while a do\n\tif b then c() end\nend\n")
 	if new ~= "while a do\n\tif b then c() end\n\tend\n" then fail("call " .. call .. " of a formatter with a deeper `end` makes this:", new) end
 end
 -- This style puts a block on its own lines if the author has a line break after its `do`, `then` and so on. If that line break is always removed, formatting
 -- twice can give another result, unless nothing in the same node asks about it.
-local author_blocks = pieces.blocks(s.not_(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))))
-local space_before, space_after = s.gap(s.position_pattern("GenericFor", "do", "body"), "space"), s.gap(s.position_pattern("GenericFor", "body", "end"), "space")
-if formatter.create_formatter(tools, s.first_match({ space_before, author_blocks, repository_style })) then fail("no fault is found in a style that removes a line break that it asks about") end
-local _, faults = formatter.create_formatter(tools, s.first_match({ space_before, space_after, author_blocks, repository_style }))
+local author_line_break_blocks = pieces.blocks(s.not_(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))))
+local space_after_do, space_before_end = s.gap(s.position_pattern("GenericFor", "do", "body"), "space"), s.gap(s.position_pattern("GenericFor", "body", "end"), "space")
+if formatter.create_formatter(tools, s.first_match({ space_after_do, author_line_break_blocks, repository_style })) then fail("no fault is found in a style that removes a line break that it asks about") end
+local _, faults = formatter.create_formatter(tools, s.first_match({ space_after_do, space_before_end, author_line_break_blocks, repository_style }))
 for _, one in ipairs(faults) do fail("a fault is found in a style that removes a line break that it doesn't ask about: " .. one.message) end
 
 local LONG = 5000

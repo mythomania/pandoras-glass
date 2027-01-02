@@ -48,17 +48,17 @@ if outside.arguments[1] == "choose" then
 		unnoticed[line] = true
 	end
 	local wanted = outside.arguments[2]
-	local left, counts = {}, {}
+	local selectable_mistakes, occurrences_by_name = {}, {}
 	for number, one in ipairs(all) do
 		local name = name_of(one)
 		-- Several places can have the same name. In unnoticed.txt, a name stands for all of them, and with " [2]" after it only for the second in the file.
-		counts[name] = (counts[name] or 0) + 1
-		if (wanted == "unnoticed") == (unnoticed[name] or unnoticed[("%s [%d]"):format(name, counts[name])] or false) then
-			left[#left + 1] = { number = number, rank = outside.sha256(("%s %d %s"):format(outside.arguments[3], counts[name], name)) }
+		occurrences_by_name[name] = (occurrences_by_name[name] or 0) + 1
+		if (wanted == "unnoticed") == (unnoticed[name] or unnoticed[("%s [%d]"):format(name, occurrences_by_name[name])] or false) then
+			selectable_mistakes[#selectable_mistakes + 1] = { mistake_number = number, selection_hash = outside.sha256(("%s %d %s"):format(outside.arguments[3], occurrences_by_name[name], name)) }
 		end
 	end
-	table.sort(left, function(a, b) return a.rank < b.rank end)
-	for index = 1, math.min(tonumber(wanted) or #left, #left) do outside.print(tostring(left[index].number)) end
+	table.sort(selectable_mistakes, function(a, b) return a.selection_hash < b.selection_hash end)
+	for index = 1, math.min(tonumber(wanted) or #selectable_mistakes, #selectable_mistakes) do outside.print(tostring(selectable_mistakes[index].mistake_number)) end
 	return true
 end
 

@@ -9,7 +9,7 @@ local function number(name, usual) return tonumber(programs.find_environment_var
 local DEFAULT_COUNT, DEFAULT_PROGRAMS = 20000, 400
 local seed, count, amount = number("SEED", 1), number("COUNT", DEFAULT_COUNT), number("PROGRAMS", DEFAULT_PROGRAMS)
 local function compute_checker_digest() return programs.run_or_fail(programs.create_annotated_lua_command({ "tests/tested_checker_digest.lua", "digest" }), { output = "text" }) end
-local digest_before_tests = compute_checker_digest()
+local checker_digest_before_tests = compute_checker_digest()
 
 local jobs = {}
 -- What is printed of it if it fails, and the words that run it
@@ -63,14 +63,14 @@ local all_good = programs.run_all(jobs, most, function(job, code, text)
 	outside.print((text:gsub("\n+$", "")))
 end)
 -- Not among the others, since it starts as many processes itself.
-local has_noticed = programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0
-if not has_noticed or not all_good then return false end
+local were_planted_mistakes_noticed = programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0
+if not were_planted_mistakes_noticed or not all_good then return false end
 if count < DEFAULT_COUNT or amount < DEFAULT_PROGRAMS then
 	outside.print("All tests passed, but with a smaller COUNT or PROGRAMS than the default, so this isn't recorded for all.lua")
-elseif compute_checker_digest() ~= digest_before_tests then
+elseif compute_checker_digest() ~= checker_digest_before_tests then
 	outside.print("The checker or one of its tests was changed while the tests ran, so the result isn't recorded. Run them again")
 	return false
 else
-	programs.replace_file(programs.root .. "/data/tests/annotated_lua/tested_checker_digest.txt", digest_before_tests)
+	programs.replace_file(programs.root .. "/data/tests/annotated_lua/tested_checker_digest.txt", checker_digest_before_tests)
 end
 return true

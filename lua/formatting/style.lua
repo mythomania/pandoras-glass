@@ -774,8 +774,8 @@ function M.find_faults(style, questions)
 					for_each_condition_values({ gap }, { next = known.next, last = known.last }, function(truth)
 						local own = decide(gap, truth)
 						-- An answer that doesn't depend on the line break is the same with and without one.
-						local is_unstable = truth[text] == nil and is_condition_used_in(known.position.inside, text) or truth[text] ~= nil and own ~= nil and is_line(own) ~= truth[text]
-						if own and own.answer ~= "keep" and is_unstable then
+						local depends_on_removed_line_break = truth[text] == nil and is_condition_used_in(known.position.inside, text) or truth[text] ~= nil and own ~= nil and is_line(own) ~= truth[text]
+						if own and own.answer ~= "keep" and depends_on_removed_line_break then
 							local condition_text = format_condition_values(truth)
 							add_fault("unstable", "whether the author has a line " .. describe_position(known.position) .. " decides something, but the gap itself is " .. own.answer .. (condition_text ~= "" and " when " .. condition_text or ""))
 							return true

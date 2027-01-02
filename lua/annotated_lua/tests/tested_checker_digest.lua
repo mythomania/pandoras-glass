@@ -8,7 +8,7 @@
 -- processes, the bundled LuaJITs, and the tests.
 local outside = ...
 local programs = outside.programs()
-local DIGEST_PATH = "data/tests/annotated_lua/tested_checker_digest.txt"
+local TESTED_CHECKER_DIGEST_PATH = "data/tests/annotated_lua/tested_checker_digest.txt"
 local TEST_DATA_FOLDER = "data/tests/annotated_lua/"
 
 -- The settings for this repository, such as which files are checked. They change with the repository's files. The tests that ../all.lua always runs use them.
@@ -17,46 +17,46 @@ local IS_REPOSITORY_SETTINGS = { ["lua/pdog/conventions.lua"] = true }
 -- listed here counts, including new ones.
 local IS_TEST_OF_ANOTHER_PROGRAM = { ["change_test.lua"] = true, ["file_moves_test.lua"] = true, ["formatting_test.lua"] = true, ["helper_test.lua"] = true, ["language_server_test.lua"] = true, ["rename_test.lua"] = true, ["signatures_test.lua"] = true }
 
-local paths, is_listed = {}, {}
-local function add(path)
-	if not is_listed[path] and not IS_REPOSITORY_SETTINGS[path] then paths[#paths + 1], is_listed[path] = path, true end
+local covered_paths, is_covered_path = {}, {}
+local function add_covered_path(path)
+	if not is_covered_path[path] and not IS_REPOSITORY_SETTINGS[path] then covered_paths[#covered_paths + 1], is_covered_path[path] = path, true end
 end
 
-local STOP, files = {}, nil
-local check = outside.load(outside.directory .. "check.lua")
-local ran, why = pcall(check, setmetatable({ arguments = { "--all" }, input = function() return "" end, cache = function()
-	files = outside.program_files()
-	error(STOP, 0)
+local CACHE_WAS_REQUESTED, checker_program_paths = {}, nil
+local run_check = outside.load(outside.directory .. "check.lua")
+local has_finished, stop_reason = pcall(run_check, setmetatable({ arguments = { "--all" }, input = function() return "" end, cache = function()
+	checker_program_paths = outside.program_files()
+	error(CACHE_WAS_REQUESTED, 0)
 end }, { __index = outside }))
-if ran or why ~= STOP then error(ran and "check.lua has no cache" or why, 0) end
-local lua = outside.directory:sub(1, -#"annotated_lua/" - 1)
-for _, path in ipairs(files) do
-	if path:sub(1, #lua) == lua then add("lua/" .. path:sub(#lua + 1)) end
+if has_finished or stop_reason ~= CACHE_WAS_REQUESTED then error(has_finished and "check.lua has no cache" or stop_reason, 0) end
+local lua_folder = outside.directory:sub(1, -#"annotated_lua/" - 1)
+for _, path in ipairs(checker_program_paths) do
+	if path:sub(1, #lua_folder) == lua_folder then add_covered_path("lua/" .. path:sub(#lua_folder + 1)) end
 end
-add("lua/annotated_lua/worker.lua")
-add("lua/annotated_lua/workers_apart.lua")
+add_covered_path("lua/annotated_lua/worker.lua")
+add_covered_path("lua/annotated_lua/workers_apart.lua")
 -- All of them, so that the digest is the same on each platform.
-for _, name in ipairs(programs.list_names(programs.root .. "/bin", "^luajit")) do add("bin/" .. name) end
+for _, name in ipairs(programs.list_names(programs.root .. "/bin", "^luajit")) do add_covered_path("bin/" .. name) end
 for _, name in ipairs(programs.list_names(programs.root .. "/lua/annotated_lua/tests", "%.lua$")) do
-	if not IS_TEST_OF_ANOTHER_PROGRAM[name] then add("lua/annotated_lua/tests/" .. name) end
+	if not IS_TEST_OF_ANOTHER_PROGRAM[name] then add_covered_path("lua/annotated_lua/tests/" .. name) end
 end
 for _, name in ipairs(programs.list_names(programs.root .. "/" .. TEST_DATA_FOLDER, "%.txt$")) do
-	if TEST_DATA_FOLDER .. name ~= DIGEST_PATH then add(TEST_DATA_FOLDER .. name) end
+	if TEST_DATA_FOLDER .. name ~= TESTED_CHECKER_DIGEST_PATH then add_covered_path(TEST_DATA_FOLDER .. name) end
 end
-table.sort(paths)
+table.sort(covered_paths)
 
-local parts = {}
-for _, path in ipairs(paths) do
+local digest_input_parts = {}
+for _, path in ipairs(covered_paths) do
 	local text = outside.read(programs.root .. "/" .. path)
-	parts[#parts + 1] = path .. " " .. #text .. " " .. text
+	digest_input_parts[#digest_input_parts + 1] = path .. " " .. #text .. " " .. text
 end
-local digest = outside.sha256(table.concat(parts, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end)
+local current_checker_digest = outside.sha256(table.concat(digest_input_parts, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end)
 if outside.arguments[1] == "digest" then
-	outside.print(digest)
+	outside.print(current_checker_digest)
 	return true
 end
-local kept = programs.files.read_file(programs.root .. "/" .. DIGEST_PATH)
-if kept == digest .. "\n" then return true end
+local tested_checker_digest = programs.files.read_file(programs.root .. "/" .. TESTED_CHECKER_DIGEST_PATH)
+if tested_checker_digest == current_checker_digest .. "\n" then return true end
 outside.print("FAIL The type checker or one of its tests has changed since all of its tests last passed. Run them, which takes several minutes, and commit "
-	.. DIGEST_PATH .. ", which they write if they pass:\n  bin/pdog start=annotated_lua.run tests/all.lua")
+	.. TESTED_CHECKER_DIGEST_PATH .. ", which they write if they pass:\n  bin/pdog start=annotated_lua.run tests/all.lua")
 return false
