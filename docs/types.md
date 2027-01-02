@@ -738,6 +738,11 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 
 `bin/pdog start=annotated_lua.run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
 `bin/pdog start=annotated_lua.run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
+`tests/all.lua` plants 24. They are chosen by a hash of the mistake, so a change to the checker leaves the choice as it is, except for mistakes in the changed code.
+
+`lua/annotated_lua/all.lua` fails until `tests/all.lua` has passed with the current checker. When all tests pass, `tests/all.lua` writes a digest of the checker and its tests to
+`data/tests/annotated_lua/tested_checker_digest.txt`, which is committed with the change. `lua/annotated_lua/tests/tested_checker_digest.lua` compares it with the current files (0.1 s) and says what the digest
+covers. After a merge of two changes to the checker, the tests have to run again, as neither digest fits the merged files.
 
 `lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,131 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/pdog start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.

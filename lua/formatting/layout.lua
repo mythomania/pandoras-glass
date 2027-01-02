@@ -641,6 +641,8 @@ function M.compile_layout(style, grammar, allowed_gaps, options)
 			if i > 1 then
 				local number = place[i] or 0
 				gap = codes[number] or compile_gap(number)
+				-- Not when pass 3 asks for it: pass 1 has to know its conditions.
+				if not depths[number] then compile_depth(number) end
 				if gap == DEPENDS then
 					code[i] = DEPENDS
 					gap = evaluate_gap(i, true)
@@ -682,7 +684,7 @@ function M.compile_layout(style, grammar, allowed_gaps, options)
 			at_token = i
 			if i > 1 then
 				local node, number = root[owner[i] or 0] or 0, place[i] or 0
-				local depth = depths[number] or compile_depth(number)
+				local depth = depths[number] or DEPENDS - 1
 				if depth == DEPENDS then depth = find_code(depth_cases[number] or {}, i, false) or DEPENDS - 1 end
 				line_steps, line_base_token = base_steps[node] or 0, base_token[node] or 0
 				step_width = (line_base_token > 0 and column[line_base_token] or 0) + (line_steps + (depth > 0 and depth or 0)) * indentation_width

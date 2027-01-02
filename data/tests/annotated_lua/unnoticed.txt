@@ -1251,3 +1251,7 @@ lua/annotated_lua/lua_library.lua: without Rest at 1: assert Rest(U)
 lua/annotated_lua/lua_library.lua: without Rest at 1: string.match Rest(OneOf(String, Number))
 lua/annotated_lua/lua_library.lua: without Rest at 27: string.gmatch Function({ Rest(Top) }, { Rest(OneOf(String, Number)) })
 lua/annotated_lua/lua_library.lua: without Rest at 87: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+
+== The copy of a type without bounds gets an empty table of its own instead of the shared empty one: memory only
+lua/annotated_lua/types.lua: >= for >: #type.lower > 0 [1]
+lua/annotated_lua/types.lua: >= for >: #type.upper > 0 [1]

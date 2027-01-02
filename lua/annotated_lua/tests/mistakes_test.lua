@@ -1,6 +1,7 @@
 -- mistakes_test.lua list                  prints the mistakes that there are to plant, each with its number
 -- mistakes_test.lua <number> [<seed>]     plants one, and prints it if no test notices. 0: none, and no test may fail
--- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/plant.lua
+-- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, in the order of a hash of the seed and the mistake. So a change to the
+--                                         checker only changes the choice if it adds or removes a chosen mistake; see tests/plant.lua
 -- mistakes_test.lua <number> <seed> find [files]  looks for a program that has other errors with it, and prints the
 --                                         smallest. files: programs of several files, which use one module
 -- Do the tests notice when the checker is wrong? A mistake is planted in the checker as it is loaded, the files stay as
@@ -13,8 +14,9 @@ local FILES = { "annotations", "assigned", "check", "checker", "closing", "defin
 
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "filled" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "known" }, { "attack" }, { "filled" }, { "undeclared_functions" }, { "readonly" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
 	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "filled_random", 400 }, { "random", 2 }, { "growth" }, { "hostile" },
+	{ "readonly_kept", 6 }, { "readonly_random", 80 },
 }
 local NAMES = { "names", outside.directory .. "../.." }
 
@@ -46,15 +48,17 @@ if outside.arguments[1] == "choose" then
 		unnoticed[line] = true
 	end
 	local wanted = outside.arguments[2]
-	local left, random = {}, outside.random(tonumber(outside.arguments[3]))
+	local selectable_mistakes, occurrences_by_name = {}, {}
 	for number, one in ipairs(all) do
-		if (wanted == "unnoticed") == (unnoticed[name_of(one)] or false) then
-			left[#left + 1] = number
+		local name = name_of(one)
+		-- Several places can have the same name. In unnoticed.txt, a name stands for all of them, and with " [2]" after it only for the second in the file.
+		occurrences_by_name[name] = (occurrences_by_name[name] or 0) + 1
+		if (wanted == "unnoticed") == (unnoticed[name] or unnoticed[("%s [%d]"):format(name, occurrences_by_name[name])] or false) then
+			selectable_mistakes[#selectable_mistakes + 1] = { mistake_number = number, selection_hash = outside.sha256(("%s %d %s"):format(outside.arguments[3], occurrences_by_name[name], name)) }
 		end
 	end
-	for _ = 1, tonumber(wanted) and math.min(tonumber(wanted), #left) or #left do
-		outside.print(tostring(table.remove(left, random(#left))))
-	end
+	table.sort(selectable_mistakes, function(a, b) return a.selection_hash < b.selection_hash end)
+	for index = 1, math.min(tonumber(wanted) or #selectable_mistakes, #selectable_mistakes) do outside.print(tostring(selectable_mistakes[index].mistake_number)) end
 	return true
 end
 
@@ -106,22 +110,24 @@ local function run(test)
 	local _, load = modules(planted)
 	local given = given_with(planted)
 	given.arguments = type(test[2]) == "number" and { seed, tostring(test[2]) } or { test[2] }
-	-- That one loads the checker from what it reads, as it runs check.lua, which no file can require.
-	if planted and test[1] == "kept" then
+	-- These load the checker from what they read, as they run check.lua, which no file can require.
+	if planted and (test[1] == "kept" or test[1] == "readonly_kept") then
 		function given.read(path)
 			return path == outside.directory .. planted.file .. ".lua" and planted_source(planted) or outside.read(path)
 		end
 	end
-	local printed = {}
+	local printed, has_printed_failure = {}, false
 	function given.print(text)
 		printed[#printed + 1] = text
-		-- Only the last line of a test that found nothing has this.
-		if planted and not (text:find(" 0 failures") or text:find("^%s*%d+ missed: ") or text:find("^%s*%d+ refused without ")) then
-			error(NOTICED, 0)
+		-- Any line but these counts as a failure. The first two are the last line of a test that found nothing.
+		if not (text:find(" 0 failures") or text:find(" 0 holes$") or text:find("^%s*%d+ missed: ") or text:find("^%s*%d+ refused without ")) then
+			has_printed_failure = true
+			if planted then error(NOTICED, 0) end
 		end
 	end
 	local ran, result = pcall(load("annotated_lua.tests." .. test[1] .. "_test"), given)
-	return ran and result == true, table.concat(printed, "\n") .. (ran and "" or tostring(result))
+	-- Also without a mistake: a test that always prints such a line would seem to notice every mistake.
+	return ran and result == true and not has_printed_failure, table.concat(printed, "\n") .. (ran and "" or tostring(result))
 end
 
 -- The errors of a program's sources as text, with the mistake or without.

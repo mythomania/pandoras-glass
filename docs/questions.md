@@ -873,7 +873,8 @@ collection of programs written to get something unsound past the type checker; `
 how it is run and what the first run after the restoring found. Open: what of it runs with every `lua/annotated_lua/all.lua`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
 (`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
-kept); `bin/pdog start=annotated_lua.run tests/all.lua` is run by hand after a change to the checker.
+kept). `bin/pdog start=annotated_lua.run tests/all.lua` takes minutes, so `lua/annotated_lua/all.lua` doesn't run it, but fails until it has passed with the current
+checker (`docs/types.md`, "Implementation and tests").
 
 Also open: the mistakes that `bin/pdog start=annotated_lua.run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added

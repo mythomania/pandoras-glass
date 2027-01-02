@@ -705,6 +705,12 @@ return run("first")]] },
 local function here() return { x = 1, y = 2 } end
 local function there() return { x = 3, y = 4 } end
 return here().x + there().y]] },
+{ "a type parameter in a signature below the function is the same one inside the function", "one error", [[
+local function keep(value)
+	local kept = value --: is(kept, T)
+	return kept
+end --: is(keep, Function({ T }, { T }))
+return keep(1), keep("a")]] },
 { "once: a local of the wrong type", "refused", [[
 local function sum(n) --: is(n, Number)
 	return n.x + n.x
