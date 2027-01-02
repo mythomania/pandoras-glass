@@ -391,6 +391,7 @@ end
 --:   save_location_prompt = Optional(Places),
 --:   save_as = Optional(Function({ ResourceWindow, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
+--:   convert_screenshot_drafts_to_png = Function({ List(Thing) }, {}),
 --:   large_selections = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
 --:   unpack = Optional(Function({ List(Thing), Optional(ResourceWindow), doing.Done }, {})),
@@ -1531,6 +1532,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local first_path = paths[1]
 		if first_path and #paths == #what then
 			add("copy_path", function(context)
+				program.convert_screenshot_drafts_to_png(what)
 				local now_open, many = opened, many_of(what)
 				local all = {} --: is(all, List(String))
 				for i = 1, many and many.count or 0 do
@@ -1545,7 +1547,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local share = program.share
 			if share and own and #paths == 1 then
 				local by = own
-				add("share", now(function() share(first_path, by) end))
+				add("share", now(function()
+					program.convert_screenshot_drafts_to_png(what)
+					share(first_path, by)
+				end))
 			end
 			local only_one = #paths == 1 and what[1]
 			local origin = only_one and program.origin_of and program.origin_of(only_one.address)
@@ -1614,7 +1619,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local format, name = given.format, given.name
 				local ending = type(format) == "string" and endings[format] or nil
 				if type(format) == "string" and type(name) == "string" and ending and name ~= "" then
-					if name:find("/", 1, true) then say("A name can't contain “/”.") else pack(what, beside_at, (texts.lowercase_ascii(name) .. "/"):find(texts.lowercase_ascii(ending) .. "/", 1, true) and name or name .. ending, format, own, did) end
+					if name:find("/", 1, true) then say("A name can't contain “/”.") else
+						program.convert_screenshot_drafts_to_png(what)
+						pack(what, beside_at, (texts.lowercase_ascii(name) .. "/"):find(texts.lowercase_ascii(ending) .. "/", 1, true) and name or name .. ending, format, own, did)
+					end
 				end
 				context.finish()
 			end }

@@ -1,8 +1,9 @@
--- What a screenshot is written as: BMP (draw.bmp_encoder) and QOI (draw.qoi_encoder), which the image reader has to read with the
+-- What a screenshot is written as: BMP (draw.bmp_encoder) and QOI (draw.qoi_encoder, draw.qoi_decoder), which the image reader has to read with the
 -- same pixels, PNG with fast compression (draw.png_row_encoder), and the draft file that holds it (image.screenshot_draft_storage).
 local bmp_encoder = require("draw.bmp_encoder")
 local pictures = require("image.image_reader")
 local png_row_encoders = require("draw.png_row_encoder")
+local qoi_decoder = require("draw.qoi_decoder")
 local qoi_encoder = require("draw.qoi_encoder")
 local screenshot_draft_storages = require("image.screenshot_draft_storage")
 local streams = require("net.streams")
@@ -50,6 +51,9 @@ function T.bmp_and_qoi_keep_the_pixels()
 		local image = screenshot_like(211, 97, has_gaps)
 		assert_same_pixels(decode(bmp_encoder.encode_binary_alpha_image_as_bmp(memory, image)), image)
 		assert_same_pixels(decode(qoi_encoder.encode_binary_alpha_image_as_qoi(memory, image)), image)
+		local decoded_here, has_transparent_pixels = qoi_decoder.decode_qoi_file(memory, qoi_encoder.encode_binary_alpha_image_as_qoi(memory, image))
+		assert_same_pixels(assert(decoded_here), image)
+		eq(has_transparent_pixels, has_gaps)
 		assert_same_pixels(bmp_encoder.decode_bmp_written_by_bmp_encoder(memory, bmp_encoder.encode_binary_alpha_image_as_bmp(memory, image)), image)
 	end
 end
@@ -75,77 +79,70 @@ function T.png_with_fast_compression_keeps_the_pixels()
 	end
 end
 
--- A storage without a worker process, on a file system in a table.
-local function storage_in_memory()
-	local files, scheduled, set_placeholder_reader_call_count = {}, {}, 0
+-- A storage on a file system in a table. has_encoder_process: one that is connected, and receives what the test hands it.
+local function storage_in_memory(has_encoder_process)
+	local files, set_placeholder_reader_call_count = {}, 0
+	local encoder_process = { sent_bytes = "", handlers = nil }
 	local storage = screenshot_draft_storages.create_screenshot_draft_storage({ screenshot_pixel_memory = memory, generate_placeholder_random_bytes = function(count) return ("r"):rep(count) end,
-		screenshot_event_loop = { now_ms = function() return 0 end, schedule = function(run, at) scheduled[run] = at end },
-		start_qoi_encoding_worker = function() return nil, "none here" end,
+		screenshot_event_loop = { now_ms = function() return 0 end, schedule = function(run, at) if at and not has_encoder_process then run() end end },
+		start_screenshot_encoder_process = function()
+			if not has_encoder_process then return nil, "none here" end
+			return {}
+		end,
 		encode_screenshot_as_bmp = bmp_encoder.encode_binary_alpha_image_as_bmp, encode_screenshot_as_qoi = qoi_encoder.encode_binary_alpha_image_as_qoi,
+		encode_screenshot_as_png = function(image) return "PNG of " .. image.width .. " by " .. image.height end, decode_screenshot_qoi = qoi_decoder.decode_qoi_file,
 		read_draft_file = function(path) return files[path] end,
 		replace_draft_file = function(path, bytes)
 			files[path] = bytes
 			return true
 		end,
-		set_placeholder_reader = function() set_placeholder_reader_call_count = set_placeholder_reader_call_count + 1 end, report_draft_write_failure = fail, create_worker_stream_link = streams.create_link })
-	return storage, files, function()
-		local due = {}
-		for run in pairs(scheduled) do due[#due + 1] = run end
-		scheduled = {}
-		for _, run in ipairs(due) do run() end
-	end, function() return set_placeholder_reader_call_count end
+		set_placeholder_reader = function() set_placeholder_reader_call_count = set_placeholder_reader_call_count + 1 end, report_draft_write_failure = fail,
+		create_encoder_stream_link = function(_, handlers)
+			encoder_process.handlers = handlers
+			return { send = function(_, bytes) encoder_process.sent_bytes = encoder_process.sent_bytes .. bytes end, close = function() end }
+		end })
+	return storage, files, encoder_process, function() return set_placeholder_reader_call_count end
 end
 
-function T.the_draft_gets_the_qoi_file_unless_it_is_gone()
+local function prepare(storage, image)
+	local prepared
+	storage.prepare_screenshot_draft(image, function(draft) prepared = draft end)
+	return prepared
+end
+
+function T.without_an_encoder_process_the_draft_is_complete_from_the_start()
 	local image = screenshot_like(16, 8, false)
-	local qoi_bytes = qoi_encoder.encode_binary_alpha_image_as_qoi(memory, image)
-	for _, is_deleted in ipairs({ false, true }) do
-		local storage, files, run_scheduled = storage_in_memory()
-		local draft = storage.prepare_screenshot_draft(image)
-		files.draft = draft.draft_placeholder_bytes
-		draft.store_screenshot_draft_at("draft")
-		eq(storage.is_storing_screenshot(), true)
-		if is_deleted then files.draft = nil end
-		run_scheduled()
-		eq(storage.is_storing_screenshot(), false)
-		eq(files.draft, not is_deleted and qoi_bytes or nil)
-	end
+	local storage, files = storage_in_memory(false)
+	local draft = assert(prepare(storage, image))
+	eq(draft.draft_content, qoi_encoder.encode_binary_alpha_image_as_qoi(memory, image))
+	files.draft = draft.draft_content
+	eq(storage.convert_screenshot_draft_to_png("draft"), nil)
+	eq(files.draft, "PNG of 16 by 8")
 end
 
-function T.the_placeholder_opens_as_the_captured_pixels()
+-- The window opens before the encoder process has written the file.
+function T.a_draft_that_is_not_stored_yet_is_shown_and_handed_out_from_the_captured_pixels()
 	local image = screenshot_like(64, 40, false)
-	local storage = storage_in_memory()
-	local draft = storage.prepare_screenshot_draft(image)
-	local opened_bytes
-	storage.wrap_image_opener_for_screenshot_placeholders(function(source)
-		opened_bytes = source.bytes
-		return { cancel = function() end }
-	end)({ bytes = draft.draft_placeholder_bytes }, function() end)
-	assert_same_pixels(decode(opened_bytes), image)
-end
-
--- The window opens the draft again once it has changed.
-function T.the_stored_file_is_drawn_from_the_captured_pixels_once()
-	local image = screenshot_like(64, 40, false)
-	local storage, files, run_scheduled, set_placeholder_reader_call_count = storage_in_memory()
-	local draft = storage.prepare_screenshot_draft(image)
-	files.draft = draft.draft_placeholder_bytes
+	local storage, files, encoder_process, set_placeholder_reader_call_count = storage_in_memory(true)
+	local draft
+	storage.prepare_screenshot_draft(image, function(prepared) draft = prepared end)
+	eq(draft, nil)
+	encoder_process.handlers.on_data("+")
+	files.draft = draft.draft_content
+	eq(encoder_process.sent_bytes:sub(1, #draft.draft_content), draft.draft_content)
 	draft.store_screenshot_draft_at("draft")
-	run_scheduled()
-	local open_through_storage = storage.wrap_image_opener_for_screenshot_placeholders(function(_, on_image_opened)
-		reader.open_image({ bytes = files.draft }, on_image_opened)
+	eq(encoder_process.sent_bytes:sub(-9), "\5\0\0\0draft")
+	assert_same_pixels(decode(storage.find_unencoded_screenshot_bmp(draft.draft_content)), image)
+	local opened_bytes
+	storage.wrap_image_opener_for_screenshot_placeholders(function(source, on_image_opened)
+		opened_bytes = source.bytes
+		on_image_opened({}, nil)
 		return { cancel = function() end }
-	end)
-	for _, wanted_call_count in ipairs({ 1, 1 }) do
-		local is_opened = false
-		open_through_storage({ bytes = files.draft }, function(picture)
-			is_opened = true
-			if picture then picture:close() end
-		end)
-		local give_up = support.now_ms() + 30000
-		while not is_opened and support.now_ms() < give_up do sockets.wait_for_events(100) end
-		eq(set_placeholder_reader_call_count(), wanted_call_count)
-	end
+	end)({ bytes = draft.draft_content }, function() end)
+	assert_same_pixels(decode(opened_bytes), image)
+	eq(set_placeholder_reader_call_count(), 1)
+	eq(storage.convert_screenshot_draft_to_png("draft"), nil)
+	eq(files.draft, "PNG of 64 by 40")
 end
 
 return T

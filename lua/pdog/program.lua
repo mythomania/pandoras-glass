@@ -186,6 +186,7 @@ end
 -- pick_color: as in pdog.viewer. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.startup.lists)
 -- capture_screen(told, is_png_needed): takes a picture of all screens (pdog.startup.capture): told(the content of its draft file, nil, what the person should know about it or nil,
 --   what to call with the path of that file or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
+-- convert_screenshot_file_to_png(path): convert_screenshot_draft_to_png of image.screenshot_draft_storage. nil: there are no screenshot drafts
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
 -- create_external_question_source(question_access): Also returns a function to call when the questions, or what is known about them, may have changed.
@@ -205,6 +206,7 @@ end
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}), Boolean }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
+--:   convert_screenshot_file_to_png = Optional(Function({ String }, { Optional(String) })),
 --:   drafts_path = String,
 --:   move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})),
 --:   given_place = Function({ String }, { Optional(String) }),
@@ -1547,6 +1549,44 @@ function M.new(o)
 		local path = disk.path_from_address(at)
 		return path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
 	end
+	-- Before what is in `what` is handed out: a screenshot's draft is kept as QOI, and others get a PNG.
+	local function convert_screenshot_drafts_to_png(what)
+		--: is(what, List(thing.Resource))
+		--: returns()
+		local convert = o.convert_screenshot_file_to_png
+		if not convert then return end
+		for _, one in ipairs(what) do
+			local at = thing.strip_version(one.address)
+			local path = is_draft(at) and disk.path_from_address(at)
+			local why = path and convert(path)
+			if why then notice("Can't make a PNG of the screenshot: " .. why, nil) end
+		end
+	end
+	-- The conversion changes the draft's content after it was offered, so what is offered must not name a version of it.
+	local function without_screenshot_draft_versions(what)
+		--: is(what, List(thing.Resource))
+		--: returns(List(thing.Resource))
+		local offered = {} --: is(offered, List(thing.Resource))
+		for i, one in ipairs(what) do
+			offered[i] = one
+			local at = thing.strip_version(one.address)
+			if o.convert_screenshot_file_to_png and is_draft(at) then
+				offered[i] = { address = at, versioned_address = at, type_name = one.type_name, name = one.name, value = one.value, can = one.can }
+			end
+		end
+		return offered
+	end
+	-- The conversion waits until the data is asked for, which can be long after it was offered, or never.
+	local function convert_screenshot_drafts_before_providing(what, offered)
+		--: is(what, List(thing.Resource)); is(offered, selections.DataSource)
+		--: returns(selections.DataSource)
+		local provide_data = offered.provide_data
+		offered.provide_data = function(media_type, give)
+			convert_screenshot_drafts_to_png(what)
+			provide_data(media_type, give)
+		end
+		return offered
+	end
 	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
 	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
 	local open_for_ask = function(path, token, types) end --: is(open_for_ask, Function({ String, Optional(String), Boolean }, {}))
@@ -1645,7 +1685,7 @@ function M.new(o)
 					if store_screenshot_draft_at then store_screenshot_draft_at(nil) end
 					return failed(trouble or "there is no folder for it")
 				end
-				local name = "Screenshot " .. o.date_text():gsub("T", " "):gsub(":", ".") .. (store_screenshot_draft_at and ".qoi" or ".png")
+				local name = "Screenshot " .. o.date_text():gsub("T", " "):gsub(":", ".") .. ".png"
 				work.create_file(name, content, disk.folder_address_from_path(reach, path), function(change, no, at)
 					if store_screenshot_draft_at then store_screenshot_draft_at(change and disk.path_from_address(at) or nil) end
 					if not change then return failed(no) end
@@ -2448,7 +2488,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.show_message(trouble) end
 				end)
 			end } or nil
-		end, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, convert_screenshot_drafts_to_png = convert_screenshot_drafts_to_png, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, drop_preview = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
@@ -2563,7 +2603,8 @@ function M.new(o)
 			local out = 0
 			for _, one in ipairs(all) do if one.folder() then out = out + 1 end end
 			return out
-		end, pending_folder_pick = nil, large_selections = many, sample = function(names, all_there, folder_at) return manys.sample(names, all_there, reach, folder_at) end, drop_actions = dropping_here, offer = function(what, verb)
+		end, pending_folder_pick = nil, large_selections = many, sample = function(names, all_there, folder_at) return manys.sample(names, all_there, reach, folder_at) end, drop_actions = dropping_here, offer = function(chosen, verb)
+			local what = without_screenshot_draft_versions(chosen)
 			-- Archives are read-only (docs/archives.md).
 			local from_archive = false
 			for _, one in ipairs(what) do from_archive = from_archive or disk.inside_of(thing.strip_version(one.address)) ~= nil end
@@ -2581,8 +2622,8 @@ function M.new(o)
 				end
 				dropping_here.set_dragged_items(on_shelf and reals or what, on_shelf and usual or from_archive and "copy" or "move", can_move)
 			end
-			if on_shelf then return on_shelf end
-			return not manys.find_large_selection(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_from_address, o.shown, o.read_file, files_of) end)
+			if on_shelf then return convert_screenshot_drafts_before_providing(what, on_shelf) end
+			return convert_screenshot_drafts_before_providing(what, not manys.find_large_selection(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_from_address, o.shown, o.read_file, files_of) end))
 		end, find_accepted_media_type = takes, handle_drop_or_paste = function(given, folder, from, is_read, spot) take(given, folder, from, is_read, spot, nil) end, can_cut = o.shelf.can_cut, is_broken_link = function(one)
 			if one.type_name ~= thing.LINK then return false end
 			local at = o.shelf.real_at(one.address)

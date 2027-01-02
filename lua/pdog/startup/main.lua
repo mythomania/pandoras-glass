@@ -748,7 +748,7 @@ return function(outside, start)
 			return out
 		end)(),
 		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
-		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
+		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts", convert_screenshot_file_to_png = screenshot_draft_storage.convert_screenshot_draft_to_png,
 		capture_screen = require("pdog.startup.capture")(sys, screenshot_draft_storage), blank_picture = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).blank_picture,
 		write_file = function(path, bytes)
 			local ok, why = sys.files.replace_file(path, bytes)
@@ -868,12 +868,12 @@ return function(outside, start)
 			-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 			repeat
 				windows:run()
-				if made_program.is_opening() or screenshot_draft_storage.is_storing_screenshot() then sys.wait_for_events(100)
+				if made_program.is_opening() then sys.wait_for_events(100)
 				-- Others can go on looking at what is shared.
 				-- Nor does it end without a window if the person wants it to stay, to be called up again.
 				-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
 				elseif (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())) and not made_program.is_ending() and not windows:has_open_windows() then sys.wait_for_events(-1) end
-			until not windows:has_open_windows() and not made_program.is_opening() and not screenshot_draft_storage.is_storing_screenshot() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())))
+			until not windows:has_open_windows() and not made_program.is_opening() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())))
 		end)
 		local is_over = not trouble or trouble:sub(1, #INTERRUPTED) == INTERRUPTED
 		if trouble and not is_over then

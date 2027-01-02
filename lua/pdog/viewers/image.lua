@@ -18,6 +18,7 @@ local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
 local picture_formats = require("pdog.image_formats")
+--: local picture_formats = require("pdog.image_formats")
 local pixel_images = require("draw.pixel_image")
 local places = require("actions.new_item_location")
 local boards = require("boards.board")
@@ -590,7 +591,7 @@ return function(o)
 						if not is_changed() and not around.is_draft then return nil end
 						-- Few programs can paste anything but PNG.
 						return { name = new_name("png"), type = "image/png", write = function(give)
-							picture.crop(part, { format = "png" }, shapes, enlargement(), function(new)
+							picture.crop(part, { format = "png", prefers_fast_png_compression = around.is_draft and picture.content:sub(1, 4) == "qoif" }, shapes, enlargement(), function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
 								give(type(content) == "string" and content or nil)
@@ -697,8 +698,6 @@ return function(o)
 						local add_to, save_as = around.add_to, around.save_as
 						local place = places.create_parameter(function(given)
 							local how, name = picture_formats.read(given.format), around.resource.name
-							-- A screenshot's draft is a QOI file, and is saved as a PNG unless another format is chosen.
-							if around.is_draft then name = name:gsub("%.qoi$", ".png") end
 							local ending = how and picture_formats.find_file_extension(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
 						end)
@@ -712,7 +711,9 @@ return function(o)
 							if not how then name, how = name .. ".png", picture_formats.read("png") end
 							-- Encoding a large picture takes a few seconds.
 							around.show_message("Saving…")
-							picture.crop(part, how, shapes, enlargement(), function(new, why)
+							local wanted = how and { format = how.format, quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number, wanted_dimensions = how.wanted_dimensions, prefers_fast_png_compression = around.is_draft and picture.content:sub(1, 4) == "qoif" }
+							--: is(wanted, Optional(picture_formats.ImageFormatOptions))
+							picture.crop(part, wanted, shapes, enlargement(), function(new, why)
 								if not new then
 									around.show_message("Not saved: " .. (why or "the image can't be read") .. ".")
 									return context.finish()

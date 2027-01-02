@@ -333,9 +333,9 @@ Still being discussed ("we're not done"), nothing built.
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
-- **Open immediately** ("the take a screenshot action is way too slow"): the window now shows the screenshot before it's encoded, about 0.6 s after the capture at 4K
-  ([capture.md](capture.md)). The rest of the time goes into creating the draft file, opening the window and starting the image decoder. A screenshot that another program asked for
-  is still encoded as a PNG first. Dragging the draft file itself, as from a list of files, gives a QOI file, and the window's title ends in ".qoi".
+- **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
+  into creating the draft file, opening the window and starting the image decoder. Left: a screenshot that another program asked for is still encoded as a PNG first. The
+  information about a screenshot that is still stored as QOI says "Unknown" for its format. Replacing the draft file by a PNG blocks the app for up to about 2 s.
 - Capture and portal work still open is in [capture.md](capture.md).
 
 ## Windows and desktop

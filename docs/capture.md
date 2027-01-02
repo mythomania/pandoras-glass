@@ -26,9 +26,12 @@ Still missing in the app:
 - a font choice for the text tool (the app's font chooser, [fonts.md](fonts.md));
 - closing the window after Copy or Save, for a screenshot started by the global shortcut.
 
-The window shows a new screenshot before it's encoded. The draft file first holds a placeholder, and the window draws the captured pixels while another process encodes them as
-QOI, which then replaces the placeholder (`lua/image/screenshot_draft_storage.lua`). The program doesn't end before that. What is saved, copied or dragged from the window is a PNG,
-with a faster and somewhat different compression than other PNG files get: each row as differences from the row above, and repetitions of the previous pixel only.
+The window shows a new screenshot before it's encoded. Another process gets the pixels before the window opens and stores the draft as QOI; it goes on to do so if the app is
+killed meanwhile (`lua/image/screenshot_draft_storage.lua`). Until then the draft file holds a placeholder, and the app shows and hands out the pixels that it has.
+
+The draft is named as a PNG file, and whatever the app hands out of it is a PNG: saving, copying and dragging from its window encode one, and before the file itself is handed out
+(copied or dragged in a file list, its path copied, shared, compressed) it is replaced by a PNG. That PNG compresses rows as differences from the row above and repetitions of the
+previous pixel only, which is faster than for other PNG files. The folder of the drafts is the app's own: what another program reads there directly can be QOI.
 
 ## Unsaved screenshots and other drafts
 

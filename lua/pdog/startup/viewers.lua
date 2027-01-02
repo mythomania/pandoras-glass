@@ -246,6 +246,16 @@ return function(o)
 		return {}
 	end)
 	local cropping = require("image.image_cropper").create_image_cropper({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, get_jpeg_quality = function() return settings.now().edited_jpeg_quality.value end, image_encoder = sys.image_encoder })
+	--: is(cropping, crop_files.ImageCropper)
+	local screenshot_storage = o.screenshot_draft_storage
+	if screenshot_storage then
+		local crop_image_file = cropping.crop_image
+		cropping = { parse_croppable_jpeg = cropping.parse_croppable_jpeg, get_lossless_crop_grid = cropping.get_lossless_crop_grid, is_jpeg = cropping.is_jpeg, list_additional_formats = cropping.list_additional_formats, crop_image = function(request, cropped)
+			local bmp_bytes = screenshot_storage.find_unencoded_screenshot_bmp(request.source_bytes)
+			if not bmp_bytes then return crop_image_file(request, cropped) end
+			return crop_image_file({ part_dimensions = request.part_dimensions, source_image = request.source_image, source_bytes = bmp_bytes, crop_rectangle = request.crop_rectangle, output_format = request.output_format, quality = request.quality, should_remove_hidden_data = request.should_remove_hidden_data, uses_fast_png_compression = request.uses_fast_png_compression, render_overlay = request.render_overlay }, cropped)
+		end }
+	end
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
