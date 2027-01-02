@@ -1,5 +1,7 @@
 -- The formats of files with the texts of games.
+local create_game_maker_text_format = require("game_engine_files.game_maker_texts")
 local create_zlib_data_codec = require("game_engine_files.zlib_data")
+local game_maker_data_format = require("pdog.startup.game_maker_data_format")
 local game_texts = require("game_engine_files.game_texts")
 local indexed_json = require("game_engine_files.indexed_json")
 local memories = require("bind.memory")
@@ -25,6 +27,10 @@ function M.create_game_text_formats(sources)
 		renpy_compiled_script_texts.create_renpy_compiled_script_text_format({
 			game_file_event_loop = event_loop, run_computation_in_slices = sources.run_computation_in_slices, parse_pickle = python_pickle.create_python_pickle_reader(memory), encode_pickle_value = python_pickle.create_pickle_value_encoder(memory),
 			zlib_data_codec = create_zlib_data_codec(memory),
+		}),
+		create_game_maker_text_format({
+			game_file_event_loop = event_loop, run_computation_in_slices = sources.run_computation_in_slices,
+			game_maker_data_format = game_maker_data_format.create_game_maker_data_format({ data_format_event_loop = event_loop, run_computation_in_slices = sources.run_computation_in_slices, data_format_memory = memory }),
 		}),
 	}
 end
