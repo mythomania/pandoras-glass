@@ -27,7 +27,7 @@ An audio file plays in the folder view, without a window of its own (`lua/pdog/i
 
 - **One audio file plays at a time in the whole app** (`lua/pdog/exclusive_playback.lua`). Video isn't included. Opening the playing file in its own window moves playback there.
 - **In the list layout** the play control lies over the row's thumbnail, on a plate so that it's visible on any image. It would hide most of a 24 px cover, so over an image it shows only while the pointer is over the row or the file is paused.
-- **Media keys and MPRIS.** Wayland sends keys to the focused window only, and GNOME, KDE and most Hyprland and sway setups grab the media keys and forward them to whatever announces itself over MPRIS (`lua/pdog/mpris_service.lua`). Tried against a private `dbus-daemon`, not with a real desktop's keys and display.
+- **Media keys and MPRIS.** Wayland sends keys to the focused window only, and GNOME, KDE and most Hyprland and sway setups grab the media keys and forward them to whatever announces itself over MPRIS (`lua/pdog/mpris_service.lua`). A file that plays in a folder is announced like one in its own window; Next and Previous go through the folder's audio files. Stop from the desktop closes the folder's player, so the file leaves the desktop's controls, while a file in its own window stays there, paused at its start. Tried against a private `dbus-daemon`, not with a real desktop's keys and display.
 
 ## Spectrum and oscilloscope
 
