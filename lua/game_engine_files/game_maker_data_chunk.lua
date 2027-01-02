@@ -90,7 +90,7 @@ return function(memory)
 		--: returns(Optional(layouts.ReadDataChunk), String)
 		local chunk, chunk_start = source.loaded_chunk_bytes, source.first_chunk_byte_offset
 		local loaded_end, chunk_end = chunk_start + #chunk, chunk_start + source.full_chunk_byte_count
-		if #chunk == 0 then return { chunk_value = { discriminator = "null" }, chunk_data_losses = {} }, "" end
+		if #chunk == 0 then return { chunk_value = { discriminator = "null" }, chunk_data_losses = {}, read_layout_version_number = source.minimum_version_number, is_read_as_long_term_support = false }, "" end
 		-- 1 for each byte that was read.
 		local coverage = memory.Bytes(#chunk)
 		local tried_value_count, reason = 0, OTHER_LAYOUT
@@ -100,6 +100,7 @@ return function(memory)
 			--: returns(layouts.ReadDataChunk)
 			coverage:fill(0, #chunk, 0)
 			local position, run_start, value_count, item_end, highest_read_end, depth = chunk_start, chunk_start, 0, chunk_end, chunk_start, 0
+			local stated_byte_count_by_range = {} --: is(stated_byte_count_by_range, Map(json.JsonObject, Number))
 			local first_following_byte, following_data_ranges = nil, {} --: is(first_following_byte, Optional(Number)); is(following_data_ranges, List(json.JsonObject))
 			local shared_ranges, unread_ranges, data_losses = {}, {}, {} --: is(shared_ranges, List({ Number, Number })); is(unread_ranges, List({ Number, Number })); is(data_losses, List(results.DataLoss))
 			local unread_item_count_by_description = {} --: is(unread_item_count_by_description, Map(String, Number))
@@ -175,8 +176,17 @@ return function(memory)
 				--: returns()
 				if count < 0 or count * minimum_item_bytes > chunk_end - position then fail_as_other_layout() end
 			end
+			local function count_expanded_values(expanded_value_count)
+				--: is(expanded_value_count, Number)
+				--: returns()
+				value_count, tried_value_count = value_count + expanded_value_count, tried_value_count + expanded_value_count
+				if value_count > MAX_VALUES_PER_CHUNK or tried_value_count > MAX_TRIED_VALUES_PER_CHUNK then
+					reason = "it has too many values"
+					fail_as_other_layout()
+				end
+			end
 			local cursor = {
-				read_data_number = read_data_number, peek_data_number = function(number_encoding)
+				count_expanded_values = count_expanded_values, read_data_number = read_data_number, peek_data_number = function(number_encoding)
 					local value = decode_number(number_encoding)
 					return type(value) == "number" and value or 0
 				end, get_read_position = function() return position end, align_read_position = function() move_to(position + -position % 4) end, claim_shared_bytes = function(start_byte, byte_count)
@@ -191,7 +201,9 @@ return function(memory)
 				--: returns(json.Json)
 				if depth >= MAX_LAYOUT_DEPTH or not read_value then fail_as_other_layout() end
 				depth = depth + 1
-				local value = read_value and read_value(layout) or { discriminator = "null" } --: is(value, json.Json)
+				-- false is a value, so this can't be `read_value(layout) or null`.
+				local value = { discriminator = "null" } --: is(value, json.Json)
+				if read_value then value = read_value(layout) end
 				depth = depth - 1
 				return value
 			end
@@ -210,8 +222,12 @@ return function(memory)
 					for _, field in ipairs(layout.record_layout_fields) do
 						local find_is_present = field.find_is_present
 						if not find_is_present or find_is_present(context) then
-							context.read_fields[field.layout_field_name] = read_nested_value(field.field_layout)
-							field_order[#field_order + 1] = field.layout_field_name
+							local field_layout = field.field_layout
+							if field_layout.discriminator == "padding to alignment" then move_to(position + -position % field_layout.alignment_bytes)
+							else
+								context.read_fields[field.layout_field_name] = read_nested_value(field_layout)
+								field_order[#field_order + 1] = field.layout_field_name
+							end
 						end
 					end
 					local fields = context.read_fields
@@ -278,13 +294,33 @@ return function(memory)
 					unread_ranges[#unread_ranges + 1] = { position, item_end }
 					unread_item_count_by_description[layout.unread_data_description] = (unread_item_count_by_description[layout.unread_data_description] or 0) + 1
 					return range_value(position, item_end - position)
+				elseif layout.discriminator == "texture item address" then
+					local address = read_data_number("u32")
+					if address == 0 then return { discriminator = "null" } end
+					local item_index = source.find_texture_item_index(address)
+					if not item_index then fail_as_other_layout() end
+					return item_index or 0
+				elseif layout.discriminator == "code address" then return read_number_value("i32")
+				elseif layout.discriminator == "data address" then return read_number_value("u32")
+				elseif layout.discriminator == "padding to alignment" then
+					move_to(position + -position % layout.alignment_bytes)
+					return { discriminator = "null" }
+				elseif layout.discriminator == "obfuscated text" then
+					local byte_count, start_byte = context.read_fields[layout.count_field_name], position
+					if type(byte_count) ~= "number" then fail_as_other_layout() end
+					local count = type(byte_count) == "number" and byte_count or 0
+					check_count(count, 1)
+					check_loaded(position + count)
+					position = position + count
+					return layouts.decode_obfuscated_text(chunk:sub(start_byte - chunk_start + 1, position - chunk_start))
 				elseif layout.discriminator == "address of following data" then
 					local address = read_data_number("u32")
 					if address == 0 then return { discriminator = "null" } end
 					if address < chunk_start or address >= chunk_end then fail_as_other_layout() end
 					first_following_byte = min(first_following_byte or address, address)
-					local following_range = range_value(address, 0)
+					local following_range, stated_byte_count = range_value(address, 0), context.read_fields[layout.count_field_name]
 					following_data_ranges[#following_data_ranges + 1] = following_range
+					if type(stated_byte_count) == "number" then stated_byte_count_by_range[following_range] = stated_byte_count end
 					return following_range
 				else return layout.read_special_value(context, cursor) end
 			end
@@ -308,7 +344,11 @@ return function(memory)
 			end
 			for _, following_range in ipairs(following_data_ranges) do
 				local start_byte = following_range.fields.range_start_byte
-				if type(start_byte) == "number" then following_range.fields.range_byte_count = (end_by_start[start_byte] or start_byte) - start_byte end
+				if type(start_byte) == "number" then
+					-- Without a stated size, the range includes the zeros up to the next one.
+					local available_byte_count = (end_by_start[start_byte] or start_byte) - start_byte
+					following_range.fields.range_byte_count = min(stated_byte_count_by_range[following_range] or available_byte_count, available_byte_count)
+				end
 			end
 
 			-- Several functions can be parts of the same instructions. Merged, each byte is only visited once.
@@ -370,7 +410,7 @@ return function(memory)
 			for _, description in ipairs(descriptions) do
 				data_losses[#data_losses + 1] = { lost_item_description = ("contents of %.0f items in the chunk"):format(unread_item_count_by_description[description] or 0), reason = "reading " .. description .. " isn't supported" }
 			end
-			return { chunk_value = chunk_value, chunk_data_losses = data_losses }
+			return { chunk_value = chunk_value, chunk_data_losses = data_losses, read_layout_version_number = context.layout_version_number, is_read_as_long_term_support = context.is_long_term_support }
 		end
 
 		local first_version_2_number, last_shared_version_number = layouts.create_version_number(2), layouts.create_version_number(2023, 1)

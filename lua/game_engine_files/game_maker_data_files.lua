@@ -13,7 +13,7 @@ local results = require("results")
 
 --: local Operation = results.Operation
 
---: GameMakerDataFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, data_file_memory = memories.Memory, read_data_chunk_with_layout = layouts.ReadDataChunkWithLayout }
+--: GameMakerDataFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, data_file_memory = memories.Memory, read_data_chunk_with_layout = layouts.ReadDataChunkWithLayout, encode_changed_data_file = layouts.EncodeChangedDataFile }
 --: is_data_type(GameMakerDataFormatDependencies)
 --: extends(GameMakerDataFormatDependencies, game_save.GameFileFormatDependencies)
 
@@ -33,6 +33,8 @@ local MAX_DATA_STRINGS = 2 ^ 22
 local IS_CHUNK_WITH_FILES = { TXTR = true, AUDO = true } --: is(IS_CHUNK_WITH_FILES, Map(String, Boolean))
 local MAX_TABLE_BYTES_BEFORE_FILES = 2 ^ 22
 local FIRST_DATA_CHUNK_NAME = "GEN8"
+-- The largest data files of games have some hundred megabytes. Writing takes a few times the size in memory.
+local MAX_WRITTEN_FILE_BYTES = 2 ^ 30
 -- The first version that has each of these chunks, as the version in the file is often "2.0.0.0".
 local MINIMUM_VERSION_BY_CHUNK_NAME = {
 	TGIN = layouts.create_version_number(2, 2, 1), SEQN = layouts.create_version_number(2, 3), FEDS = layouts.create_version_number(2, 3, 6), FEAT = layouts.create_version_number(2022, 8), PSEM = layouts.create_version_number(2023, 2), UILR = layouts.create_version_number(2024, 13),
@@ -210,8 +212,24 @@ return function(dependencies)
 		return reference_by_word, damaged_name_count
 	end
 
+	-- The chunk "GEN8". Raises an error for the user if it can't be read.
+	local function parse_game_information(information_bytes, information_chunk, strings, pause)
+		--: is(information_bytes, String); is(information_chunk, game_maker_data.GameMakerDataChunk); is(strings, GameMakerStrings); is(pause, Function({}, {}))
+		--: returns(layouts.ReadDataChunk)
+		local engine_build_number = decode_uint32(information_bytes, 57)
+		local read_information, reason = dependencies.read_data_chunk_with_layout({
+			loaded_chunk_bytes = information_bytes, first_chunk_byte_offset = information_chunk.data_chunk_start_byte, full_chunk_byte_count = information_chunk.data_chunk_byte_count, find_string_at_address = function(address)
+				return strings.data_string_index_by_address[address] and get_string_at(strings, address) or nil
+			end, find_texture_item_index = function() return nil end, source_code_format_version = information_bytes:byte(2) or 0, source_engine_build_number = engine_build_number,
+			minimum_version_number = layouts.create_version_number(decode_uint32(information_bytes, 45), decode_uint32(information_bytes, 49), decode_uint32(information_bytes, 53), engine_build_number), can_be_long_term_support = false,
+		}, { chunk_root_layout = layouts.game_information_layout, layout_version_candidates = {} }, pause)
+		if not read_information then error("the game information in the data file can't be read: " .. reason, 0) end
+		return read_information or { chunk_value = { discriminator = "null" }, chunk_data_losses = {}, read_layout_version_number = 0, is_read_as_long_term_support = false }
+	end
+
 	-- chunks: Without "FORM". form_start: The offset of "FORM" in the file.
-	local function create_data_file(file, form_start, chunks, data_file_losses, strings, version, game_information)
+	local function create_data_file(file, form_start, chunks, data_file_losses, strings, version, game_information, texture_item_index_by_address)
+		--: is(texture_item_index_by_address, Map(Number, Number))
 		--: is(file, files.File); is(form_start, Number); is(chunks, List(game_maker_data.GameMakerDataChunk)); is(data_file_losses, List(results.DataLoss)); is(strings, GameMakerStrings); is(version, DataFileVersion); is(game_information, json.Json)
 		--: returns(game_maker_data.GameMakerDataFile)
 		local function read_data_part(from_byte, byte_count, callback)
@@ -242,14 +260,14 @@ return function(dependencies)
 			--: is(chunk_name, String); is(chunk_bytes, String); is(pause, Function({}, {}))
 			--: returns(layouts.ReadDataChunk)
 			local chunk, chunk_layout = find_chunk(chunk_name), layouts.layout_by_chunk_name[chunk_name]
-			if not chunk or not chunk_layout then return { chunk_value = { discriminator = "null" }, chunk_data_losses = {} } end
+			if not chunk or not chunk_layout then return { chunk_value = { discriminator = "null" }, chunk_data_losses = {}, read_layout_version_number = version.minimum_data_version_number, is_read_as_long_term_support = false } end
 			local read_chunk, reason = dependencies.read_data_chunk_with_layout({
 				loaded_chunk_bytes = chunk_bytes, first_chunk_byte_offset = chunk.data_chunk_start_byte, full_chunk_byte_count = chunk.data_chunk_byte_count, find_string_at_address = function(address)
 					return strings.data_string_index_by_address[address] and get_string_at(strings, address) or nil
-				end, source_code_format_version = version.data_code_format_version, source_engine_build_number = version.data_engine_build_number, minimum_version_number = version.minimum_data_version_number, can_be_long_term_support = version.is_long_term_support_possible,
+				end, find_texture_item_index = function(address) return texture_item_index_by_address[address] end, source_code_format_version = version.data_code_format_version, source_engine_build_number = version.data_engine_build_number, minimum_version_number = version.minimum_data_version_number, can_be_long_term_support = version.is_long_term_support_possible,
 			}, chunk_layout, pause)
 			if not read_chunk then error(("the chunk “%s” can't be read: %s"):format(chunk_name, reason), 0) end
-			return read_chunk or { chunk_value = { discriminator = "null" }, chunk_data_losses = {} }
+			return read_chunk or { chunk_value = { discriminator = "null" }, chunk_data_losses = {}, read_layout_version_number = version.minimum_data_version_number, is_read_as_long_term_support = false }
 		end
 		local function get_data_string(index)
 			--: is(index, Number)
@@ -258,11 +276,76 @@ return function(dependencies)
 			return address and get_string_at(strings, address) or nil
 		end
 
+		local function get_code_chunk_start_byte()
+			--: returns(Number)
+			local code_chunk = find_chunk("CODE")
+			return code_chunk and code_chunk.data_chunk_start_byte or 0
+		end
+		local function is_function_address_of_operand()
+			--: returns(Boolean)
+			return version.minimum_data_version_number >= layouts.create_version_number(2, 3)
+		end
+
+		-- whole_file: All of it, and not only the data file inside of it. Raises an error for the user if it can't be written.
+		local function encode_data_file(whole_file, changes, pause)
+			--: is(whole_file, String); is(changes, game_maker_data.GameMakerDataChanges); is(pause, Function({}, {}))
+			--: returns(String)
+			local form_byte_count = 8 + decode_uint32(whole_file, form_start + 5)
+			local data_bytes = whole_file:sub(form_start + 1, form_start + form_byte_count)
+			local function get_chunk_bytes(chunk_name)
+				--: is(chunk_name, String)
+				--: returns(String)
+				local chunk = find_chunk(chunk_name)
+				return chunk and data_bytes:sub(chunk.data_chunk_start_byte + 1, chunk.data_chunk_start_byte + chunk.data_chunk_byte_count) or ""
+			end
+			local data_strings = {} --: is(data_strings, List(String))
+			for index = 1, #strings.data_string_addresses do data_strings[index] = get_data_string(index) or "" end
+			local read_chunks_by_name = {} --: is(read_chunks_by_name, Map(String, layouts.OriginalChunkValue))
+			local function read_original_chunk(chunk_name)
+				--: is(chunk_name, String)
+				--: returns(Optional(layouts.OriginalChunkValue))
+				local known = read_chunks_by_name[chunk_name]
+				if known then return known end
+				local read_chunk = nil --: is(read_chunk, Optional(layouts.ReadDataChunk))
+				if chunk_name == "GEN8" then
+					local information_chunk = find_chunk(chunk_name)
+					if information_chunk then read_chunk = parse_game_information(get_chunk_bytes(chunk_name), information_chunk, strings, pause) end
+				elseif layouts.layout_by_chunk_name[chunk_name] and find_chunk(chunk_name) then
+					read_chunk = parse_chunk(chunk_name, get_chunk_bytes(chunk_name), pause)
+				end
+				if not read_chunk then return nil end
+				local chunk_value = { original_chunk_value = read_chunk.chunk_value, read_layout_version_number = read_chunk.read_layout_version_number, is_read_as_long_term_support = read_chunk.is_read_as_long_term_support } --: is(chunk_value, layouts.OriginalChunkValue)
+				read_chunks_by_name[chunk_name] = chunk_value
+				return chunk_value
+			end
+			local reference_by_word = nil --: is(reference_by_word, Optional(memories.Int32s))
+			local function find_original_reference(word)
+				--: is(word, Number)
+				--: returns(Number)
+				local references = reference_by_word
+				if not references then
+					local variables_value, functions_value = read_original_chunk("VARI"), read_original_chunk("FUNC")
+					local damaged_name_count = 0
+					references, damaged_name_count = index_references(get_chunk_bytes("CODE"), get_code_chunk_start_byte(), list_objects(get_object_field(variables_value and variables_value.original_chunk_value, "variables")),
+						list_objects(get_object_field(functions_value and functions_value.original_chunk_value, "functions")), is_function_address_of_operand() and 4 or 0, pause)
+					if damaged_name_count > 0 then error("the data file can't be written: where the code uses some variables and functions is unknown", 0) end
+					reference_by_word = references
+				end
+				return references:get(word)
+			end
+			local encoded = dependencies.encode_changed_data_file({
+				original_data_file_bytes = data_bytes, original_data_chunks = chunks, original_data_strings = data_strings, original_code_format_version = version.data_code_format_version,
+				original_engine_build_number = version.data_engine_build_number, read_original_chunk = read_original_chunk, find_original_reference = find_original_reference,
+			}, changes, pause)
+			if form_start == 0 and #whole_file == form_byte_count then return encoded end
+			if form_start > 0 and #encoded ~= form_byte_count then error("the data file can't be written: it is inside of a program, and its size would change", 0) end
+			return whole_file:sub(1, form_start) .. encoded .. whole_file:sub(form_start + form_byte_count + 1)
+		end
+
 		local function create_game_code(code_chunk_bytes, variables_chunk_bytes, functions_chunk_bytes, pause)
 			--: is(code_chunk_bytes, String); is(variables_chunk_bytes, String); is(functions_chunk_bytes, String); is(pause, Function({}, {}))
 			--: returns(game_maker_data.GameMakerCode)
-			local code_chunk = find_chunk("CODE")
-			local code_chunk_start_byte = code_chunk and code_chunk.data_chunk_start_byte or 0
+			local code_chunk_start_byte = get_code_chunk_start_byte()
 			local losses, code_entries, first_entry_by_start_byte = {}, {}, {} --: is(losses, List(results.DataLoss)); is(code_entries, List(game_maker_data.GameMakerCodeEntry)); is(first_entry_by_start_byte, Map(Number, Number))
 			for index, code_record in ipairs(list_objects(parse_chunk("CODE", code_chunk_bytes, pause).chunk_value)) do
 				local start_byte, byte_count = number_or_zero(get_object_field(code_record.instructions, "range_start_byte")), number_or_zero(get_object_field(code_record.instructions, "range_byte_count"))
@@ -281,7 +364,7 @@ return function(dependencies)
 				else losses[#losses + 1] = data_loss(("the names of %s in the code"):format(name_list.name_list_field), type(parsed) == "string" and parsed or "") end
 			end
 			-- Since 2.3, the address is that of the operand, for functions.
-			local function_operand_offset = version.minimum_data_version_number >= layouts.create_version_number(2, 3) and 4 or 0
+			local function_operand_offset = is_function_address_of_operand() and 4 or 0
 			local reference_by_word, damaged_name_count = index_references(code_chunk_bytes, code_chunk_start_byte, variables, functions, function_operand_offset, pause)
 			if damaged_name_count > 0 then losses[#losses + 1] = data_loss(("the places where the code uses %.0f variables and functions"):format(damaged_name_count), "the data file is damaged, or its format is unknown") end
 			return {
@@ -292,11 +375,11 @@ return function(dependencies)
 					local start_offset = code_entry.code_start_byte - code_chunk_start_byte
 					return game_maker_instructions.decode_instructions({
 						instruction_bytes = code_chunk_bytes:sub(start_offset + 1, start_offset + code_entry.code_byte_count), has_old_operation_numbers = version.data_code_format_version < 15, find_string_by_index = function(index) return get_data_string(index + 1) end,
-						find_reference_names = function(instruction_offset)
+						find_references = function(instruction_offset)
 							local reference_word = (start_offset + instruction_offset) / 4
 							local reference = reference_word % 1 == 0 and reference_by_word:get(reference_word) or 0
 							local variable, called_function = variables[reference], functions[-reference]
-							return variable and text_or_empty(variable.name) or nil, called_function and text_or_empty(called_function.name) or nil
+							return variable and text_or_empty(variable.name) or nil, called_function and text_or_empty(called_function.name) or nil, variable and reference or nil, called_function and -reference or nil
 						end,
 					}, pause_decoding)
 				end,
@@ -304,6 +387,35 @@ return function(dependencies)
 		end
 
 		return {
+			encode_changed_data_file = function(changes, callback)
+				local file_byte_count = file.size_bytes
+				if not file_byte_count or file_byte_count > MAX_WRITTEN_FILE_BYTES then return results.deliver_later(event_loop, callback, results.failed("the data file is too large to write, or its size is unknown")) end
+				local operation_sequence = results.create_operation_sequence()
+				local parts = {} --: is(parts, List(String))
+				local function read_next_part(from_byte)
+					--: is(from_byte, Number)
+					--: returns()
+					if from_byte < file_byte_count then
+						operation_sequence.set_current_operation(read_exact_part(file, from_byte, math.min(files.COPY_CHUNK_BYTES, file_byte_count - from_byte), function(part_result)
+							if part_result.discriminator ~= "done" then return callback(part_result) end
+							parts[#parts + 1] = part_result.value
+							read_next_part(from_byte + #part_result.value)
+						end))
+						return
+					end
+					local encoded = nil --: is(encoded, Optional(String))
+					operation_sequence.set_current_operation(dependencies.run_computation_in_slices(function(pause)
+						local whole_file = table.concat(parts)
+						parts = {}
+						encoded = encode_data_file(whole_file, changes, pause)
+					end, function(result)
+						if result.discriminator ~= "done" then return callback(result) end
+						if encoded then callback(results.success(encoded)) end
+					end))
+				end
+				read_next_part(0)
+				return operation_sequence.operation
+			end,
 			data_chunks = chunks, game_information = game_information, unread_data_file_losses = data_file_losses, data_string_count = #strings.data_string_addresses, get_data_string = get_data_string, read_data_chunk = function(chunk_name, callback)
 				local chunk = find_chunk(chunk_name)
 				if not chunk then return results.deliver_later(event_loop, callback, results.failed(("the data file has no chunk “%s”"):format(chunk_name))) end
@@ -340,44 +452,56 @@ return function(dependencies)
 		}
 	end
 
-	-- Reads the texts and the game information, which everything else needs.
+	-- The index, from 0, of each item of the chunk "TPAG" by its address. Other chunks refer to the items by address.
+	local function index_texture_items(texture_item_chunk_bytes)
+		--: is(texture_item_chunk_bytes, String)
+		--: returns(Map(Number, Number))
+		local index_by_address = {} --: is(index_by_address, Map(Number, Number))
+		if #texture_item_chunk_bytes < 4 then return index_by_address end
+		for index = 1, math.min(decode_uint32(texture_item_chunk_bytes, 1), math.floor(#texture_item_chunk_bytes / 4) - 1) do
+			local address = decode_uint32(texture_item_chunk_bytes, index * 4 + 1)
+			if address ~= 0 then index_by_address[address] = index - 1 end
+		end
+		return index_by_address
+	end
+
+	-- Reads the texts, the game information and the addresses of the texture page items, which everything else needs.
 	local function read_chunks(file, form_start, chunks, operation_sequence, callback)
 		--: is(file, files.File); is(form_start, Number); is(chunks, List(game_maker_data.GameMakerDataChunk)); is(operation_sequence, results.OperationSequence); is(callback, results.ResultCallback(game_maker_data.GameMakerDataFile))
 		--: returns()
-		local strings_chunk, information_chunk, minimum_version_number = nil, chunks[1], 0 --: is(strings_chunk, Optional(game_maker_data.GameMakerDataChunk))
+		local strings_chunk, information_chunk, texture_item_chunk, minimum_version_number = nil, chunks[1], nil, 0 --: is(strings_chunk, Optional(game_maker_data.GameMakerDataChunk)); is(texture_item_chunk, Optional(game_maker_data.GameMakerDataChunk))
 		local losses, is_long_term_support_possible = {}, true --: is(losses, List(results.DataLoss))
 		for _, chunk in ipairs(chunks) do
 			local name = chunk.data_chunk_name
 			if name == "STRG" then strings_chunk = chunk
 			elseif name ~= FIRST_DATA_CHUNK_NAME and not layouts.layout_by_chunk_name[name] then losses[#losses + 1] = data_loss(("the chunk “%s” with %.0f bytes"):format(name, chunk.data_chunk_byte_count), "its layout is unknown") end
+			if name == "TPAG" then texture_item_chunk = chunk end
 			minimum_version_number = math.max(minimum_version_number, MINIMUM_VERSION_BY_CHUNK_NAME[name] or 0)
 			if name == "PSEM" or name == "UILR" then is_long_term_support_possible = false end
 		end
 		if not strings_chunk or not information_chunk then return callback(results.failed("the data file is damaged: it has no texts")) end
-		local size_error = files.find_size_error(strings_chunk.data_chunk_byte_count) or files.find_size_error(information_chunk.data_chunk_byte_count)
+		local texture_item_byte_count = texture_item_chunk and texture_item_chunk.data_chunk_byte_count or 0
+		local size_error = files.find_size_error(strings_chunk.data_chunk_byte_count) or files.find_size_error(information_chunk.data_chunk_byte_count) or files.find_size_error(texture_item_byte_count)
 		if size_error then return callback(results.failed(size_error)) end
 		local strings_start_byte = strings_chunk.data_chunk_start_byte
 		operation_sequence.set_current_operation(read_exact_part(file, form_start + strings_start_byte, strings_chunk.data_chunk_byte_count, function(strings_result)
 			if strings_result.discriminator ~= "done" then return callback(strings_result) end
 			operation_sequence.set_current_operation(read_exact_part(file, form_start + information_chunk.data_chunk_start_byte, information_chunk.data_chunk_byte_count, function(information_result)
 				if information_result.discriminator ~= "done" then return callback(information_result) end
-				local data_file = nil --: is(data_file, Optional(game_maker_data.GameMakerDataFile))
-				operation_sequence.set_current_operation(dependencies.run_computation_in_slices(function(pause)
-					local strings, information_bytes = parse_data_strings(strings_result.value, strings_start_byte, pause), information_result.value
-					local code_format_version, engine_build_number = information_bytes:byte(2) or 0, decode_uint32(information_bytes, 57)
-					local engine_version_number = layouts.create_version_number(decode_uint32(information_bytes, 45), decode_uint32(information_bytes, 49), decode_uint32(information_bytes, 53), engine_build_number)
-					local read_information, reason = dependencies.read_data_chunk_with_layout({
-						loaded_chunk_bytes = information_bytes, first_chunk_byte_offset = information_chunk.data_chunk_start_byte, full_chunk_byte_count = information_chunk.data_chunk_byte_count, find_string_at_address = function(address)
-							return strings.data_string_index_by_address[address] and get_string_at(strings, address) or nil
-						end, source_code_format_version = code_format_version, source_engine_build_number = engine_build_number, minimum_version_number = engine_version_number, can_be_long_term_support = false,
-					}, { chunk_root_layout = layouts.game_information_layout, layout_version_candidates = {} }, pause)
-					if not read_information then error("the game information in the data file can't be read: " .. reason, 0) end
-					data_file = create_data_file(file, form_start, chunks, losses, strings, {
-						data_code_format_version = code_format_version, data_engine_build_number = engine_build_number, minimum_data_version_number = math.max(engine_version_number, minimum_version_number), is_long_term_support_possible = is_long_term_support_possible,
-					}, read_information and read_information.chunk_value or { discriminator = "null" })
-				end, function(result)
-					if result.discriminator ~= "done" then return callback(result) end
-					if data_file then callback(results.success(data_file)) end
+				operation_sequence.set_current_operation(read_exact_part(file, form_start + (texture_item_chunk and texture_item_chunk.data_chunk_start_byte or 0), texture_item_byte_count, function(texture_item_result)
+					if texture_item_result.discriminator ~= "done" then return callback(texture_item_result) end
+					local data_file = nil --: is(data_file, Optional(game_maker_data.GameMakerDataFile))
+					operation_sequence.set_current_operation(dependencies.run_computation_in_slices(function(pause)
+						local strings, information_bytes = parse_data_strings(strings_result.value, strings_start_byte, pause), information_result.value
+						local texture_item_index_by_address = index_texture_items(texture_item_result.value)
+						local information = parse_game_information(information_bytes, information_chunk, strings, pause)
+						data_file = create_data_file(file, form_start, chunks, losses, strings, {
+							data_code_format_version = information_bytes:byte(2) or 0, data_engine_build_number = decode_uint32(information_bytes, 57), minimum_data_version_number = math.max(information.read_layout_version_number, minimum_version_number), is_long_term_support_possible = is_long_term_support_possible,
+						}, information.chunk_value, texture_item_index_by_address)
+					end, function(result)
+						if result.discriminator ~= "done" then return callback(result) end
+						if data_file then callback(results.success(data_file)) end
+					end))
 				end))
 			end))
 		end))
