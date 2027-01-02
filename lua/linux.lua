@@ -11,6 +11,7 @@
 --   companion_of: returns a WorkerContext (worker_process.lua) or nil, then the libraries by name, and with the library "harfbuzz" also
 --     open_pictures, that of linux.worker_images.
 --   create_socket_event_loop: as in linux.socket_event_loop. Needed except with only_c
+--   create_database_opener: that of linux.databases. With companion_of, the WorkerContext has open_worker_database only if it's given
 --   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 local child = require("sandboxed_process.child")
@@ -52,7 +53,7 @@ return function(options)
 		return opened
 	end
 	if options.companion_of then
-		local worker_context, socket = require("linux.worker_process").create_worker_context(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root, options.create_socket_event_loop)
+		local worker_context, socket = require("linux.worker_process").create_worker_context(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root, options.create_socket_event_loop, options.create_database_opener)
 		local open_pictures = nil
 		if worker_context and requested_libraries.harfbuzz then
 			open_pictures = function(image_options)

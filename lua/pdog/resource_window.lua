@@ -2205,7 +2205,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if about then out[1] = about end
 		for _, part in ipairs(arranging.columns) do
 			-- The size is that of the file, not of what is to be saved.
-			local text = part.id == "size" and not (now and now.unsaved and now.unsaved()) and arranging.text(part, arranging.supply(listed.snapshot_from_items({ mine })), mine.name, program.format_property, nil) or ""
+			local text = part.id == "size" and not (now and now.unsaved and now.unsaved()) and arranging.text(arranging.FOLDER, part, arranging.supply(listed.snapshot_from_items({ mine })), mine.name, program.format_property, nil) or ""
 			if text ~= "" then out[#out + 1] = text end
 		end
 		return out[1] and table.concat(out, " · ") or nil

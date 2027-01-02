@@ -45,6 +45,7 @@ local sound_graph = require("audio_io.sound_graph")
 local sound_output = require("audio_io.sound_output")
 local video_source = require("video.media_source")
 local sqlite = require("tables.sqlite")
+--: local worker_processes = require("worker_process")
 local desktop_window_positions = require("window.desktop_window_positions")
 local permanent_drives = require("files.permanent_drives")
 local stores = require("object_store.store")
@@ -139,6 +140,7 @@ end
 --   the user's cache that only the user can read. For content on an encrypted or removable disk, only create it if the user wants that
 --   (search.indexes).
 -- replace_database_file: object_store.replace_database_file; nil without SQLite.
+-- start_computer_worker_process: see worker_process.lua.
 -- open_database(path): Opens an SQLite database, which may be untrusted, in separate processes (linux.databases).
 --
 -- Images, video, documents and fonts:
@@ -326,6 +328,7 @@ function Computer.open_index(index_file_path)
 end
 Computer.replace_database_file = {} --: is_interface_field(Computer.replace_database_file, Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })))
 Computer.open_database = {} --: is_interface_field(Computer.open_database, Optional(Function({ String }, { sqlite.DatabaseClient })))
+Computer.start_computer_worker_process = {} --: is_interface_field(Computer.start_computer_worker_process, Optional(worker_processes.StartWorkerProcess))
 Computer.libarchive = {} --: is_interface_field(Computer.libarchive, Optional(libarchive.Libarchive))
 function Computer.open_image_source(image_media_source, on_image_opened, known_image_info)
 	--: is(image_media_source, video_source.MediaSource)

@@ -276,6 +276,8 @@ return function(options)
 		wait_for_events = event_loop.wait,
 		start_image_converter = nil,
 		get_available_capacity = nil,
+		-- The only thing that asks for it, the list of installed software, reads the package managers of Linux.
+		start_computer_worker_process = nil,
 		start_page_builder = function(argument)
 			--: is(argument, String)
 			return start_worker_process("start=annotated_lua.page_companion", { argument })

@@ -431,7 +431,7 @@ function M.new(o, around, feed)
 		if not is_there(key) then return "" end
 		local want = has.supply.want
 		if want then want(key, part.id) end
-		return arranging.text(part, has.supply, key, around.written, small and small.count)
+		return arranging.text(kind, part, has.supply, key, around.written, small and small.count)
 	end
 	-- look: of its rule; nil: "control". Also: whether it is_going.
 	local function control_of(key, look)

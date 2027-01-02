@@ -296,7 +296,7 @@ lua/pdog/startup/script_runner.lua: Options
 lua/pdog/startup/schemas.lua: Schemas Options
 lua/pdog/startup/search_sources.lua: Options
 lua/pdog/startup/sharing.lua: Options
-lua/pdog/startup/software.lua: Options
+lua/pdog/startup/installed_software.lua: Options
 lua/pdog/startup/sound_connections.lua: Options
 lua/pdog/startup/thumbnails.lua: Options
 lua/pdog/startup/viewers.lua: Spectrograms Ways Options
@@ -334,7 +334,7 @@ lua/pdog/viewers/pdf.lua: Shown Opened About Opener
 lua/pdog/viewers/image.lua: Solid Showing New Opener Draw Options
 lua/pdog/viewers/list_row.lua: Of
 lua/pdog/viewers/script.lua: Options
-lua/pdog/viewers/software.lua: Of
+lua/pdog/viewers/installed_software.lua: Of
 lua/pdog/viewers/sound_connections.lua: Held Ends Step Options Of Rules
 lua/pdog/viewers/spectrogram.lua: Playing Options Spectrograms Paint
 lua/pdog/viewers/table.lua: Options One Choice
@@ -491,7 +491,7 @@ lua/net/service.lua: Arguments Operation Service Answer Wrong Connection
 lua/net/streams.lua: Stream
 lua/net/service_types.lua: Field
 lua/net/json_schema.lua: Fields
-lua/networks/network.lua: NeedsPassword Joined Network Radio
+lua/networks/network.lua: NeedsPassword Network Radio
 lua/networks/network_manager.lua: Settings Profile Said Found Way
 lua/notes/checkbox_tasks.lua: Take
 lua/notes/id_linked_notes.lua: Options Called
@@ -560,7 +560,7 @@ lua/power/power_control.lua: Hold Happening Computer
 lua/power/logind.lua: Options
 lua/printers/ipp.lua: Known
 lua/printers/printer.lua: Side State Choices Job
-lua/programs/apk.lua: Options Package
+lua/programs/apk.lua: Options
 lua/programs/desktop_entry.lua: Given
 lua/programs/nix_profile.lua: Options Element Look
 lua/programs/run_to_completion.lua: How Whole
@@ -604,16 +604,7 @@ lua/settings/gsettings.lua: Options
 lua/settings/sysfs_values.lua: Tree
 lua/settings/setting.lua: NumberValue TextValue Value Allowed Moment Changed Place State Setting Settings Typed
 lua/settings/sysctl.lua: Directory Options Line Read
-lua/software/apk.lua: Options
-lua/software/dpkg.lua: Options
-lua/software/flatpak.lua: Options
-lua/software/installed_software.lua: Process Options Member Joined
-lua/software/unmanaged_apps.lua: Options
-lua/software/nix.lua: Options
-lua/software/nixos_configuration.lua: Options Names Token Frame Binding
-lua/software/pacman.lua: Options
-lua/software/software_rows.lua: Row Changes Listing
-lua/software/software_source.lua: Package Source Disk
+lua/packages/nixos_configuration_package_names.lua: Options Names Token Frame Binding
 lua/audio_io/pulse_sound_output.lua: Options
 lua/audio_io/alsa_devices.lua: Options
 lua/audio_io/port_connections.lua: Port

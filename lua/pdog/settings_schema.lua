@@ -111,7 +111,15 @@ local function read_list_filters(at, kind)
 		local ids = {} --: is(ids, List(String))
 		for i, one in ipairs(group.choices) do ids[i] = one.id end
 		local chosen = list(choice(ids), nil, group.discriminator ~= "text" and 1 or nil) --: is(chosen, declared.ValueType(List(String)))
-		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.discriminator == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
+		local description = group.label .. (group.discriminator == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items."
+		local default = kind.default_filter and kind.default_filter[group.id]
+		local setting_of_group = optional(at, "filter_" .. group.id, chosen, description, default and { unset = default } or nil)
+		if default and setting_of_group.value == nil then
+			local default_ids = {} --: is(default_ids, List(String))
+			for id in default:gmatch("%S+") do default_ids[#default_ids + 1] = id end
+			setting_of_group.value = default_ids
+		end
+		out[group.id] = setting_of_group
 	end
 	return out
 end

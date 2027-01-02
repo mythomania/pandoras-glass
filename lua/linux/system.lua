@@ -472,6 +472,7 @@ function M.create_computer(options)
 		open_object_store = open_object_store,
 		system_clipboards = linux_clipboards.create_system_clipboards({ app_id = options.app_id, other_desktop = desktops.get_other_desktop(), c = options.c, memory = memory, socket_event_loop = socket_event_loop, getenv = get_nonempty_variable, files = files, log = log, connect_to_wayland = connect_to_wayland, descriptor_functions = descriptor_functions, now_ms = process_functions.now_ms }),
 		open_index = index_opener.open,
+		start_computer_worker_process = start_worker_process,
 		open_database = databases.create_database_opener({ c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket = socket_event_loop, now_ms = process_functions.now_ms, log = log }),
 		libarchive = require("linux.libarchive_process").create_system_libarchive({ c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket = socket_event_loop, now_ms = process_functions.now_ms, log = log }, get_nonempty_variable),
 		get_storage_properties = get_storage_properties,
