@@ -6,13 +6,16 @@ local little_endian_numbers = require("game_engine_files.little_endian_numbers")
 
 local M = {}
 
--- find_references(offset): The names of the variable and the function that the instruction at this offset uses, and their indices, from 1.
+-- find_instruction_references(offset): The names of the variable and the function that the instruction at this offset uses, and their indices, from 1.
 -- find_string_by_index(index): From 0.
---: InstructionsSource = { instruction_bytes = String, has_old_operation_numbers = Boolean, find_string_by_index = Function({ Number }, { Optional(String) }), find_references = Function({ Number }, { Optional(String), Optional(String), Optional(Number), Optional(Number) }) }
+--: OperationNumbering = { has_old_operation_numbers = Boolean }
+--: InstructionsSource = { instruction_bytes = String, has_old_operation_numbers = Boolean, find_string_by_index = Function({ Number }, { Optional(String) }), find_instruction_references = Function({ Number }, { Optional(String), Optional(String), Optional(Number), Optional(Number) }) }
 --: is_data_type(InstructionsSource)
+--: extends(InstructionsSource, OperationNumbering)
 -- find_index_of_string(text): From 0.
 --: InstructionsToEncode = { encoded_instructions = List(game_maker_data.GameMakerInstruction), has_old_operation_numbers = Boolean, find_index_of_string = Function({ String }, { Number }) }
 --: is_data_type(InstructionsToEncode)
+--: extends(InstructionsToEncode, OperationNumbering)
 -- A place where the instructions use a variable or function. Its operand is filled in by the writer of the data file. reference_owner_index: From 1.
 --: InstructionReferenceSite = { referencing_instruction_offset = Number, is_function_reference = Boolean, reference_owner_index = Number }
 --: is_data_type(InstructionReferenceSite)
@@ -79,7 +82,7 @@ function M.decode_instructions(source, pause)
 		local variable_index, function_index = nil, nil --: is(variable_index, Optional(Number)); is(function_index, Optional(Number))
 		--: is(pushed_value, Optional(OneOf(String, Number))); is(variable_name, Optional(String)); is(function_name, Optional(String)); is(variable_scope, Optional(Number))
 		--: is(reference_kind, Optional(String)); is(jump_target, Optional(Number)); is(operation_number, Optional(Number)); is(extended_operand, Optional(Number))
-		if operand_bytes == 4 and first_type ~= "string" then variable_name, function_name, variable_index, function_index = source.find_references(offset) end
+		if operand_bytes == 4 and first_type ~= "string" then variable_name, function_name, variable_index, function_index = source.find_instruction_references(offset) end
 		if operand_kind == "jump" then
 			local distance = word % 2 ^ 24
 			if distance ~= POPENV_WITHOUT_TARGET or operation.instruction_operation_name ~= "popenv" then

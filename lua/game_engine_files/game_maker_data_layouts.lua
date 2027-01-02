@@ -92,10 +92,9 @@ M.DataChunkBuilder = DataChunkBuilder
 -- read_original_chunk(chunk_name): Raises an error for the user if it can't be read. nil if the layout is unknown.
 -- find_original_reference(word): The index, from 1, of the variable, or the negative index of the function, that the instruction in this 32-bit word of
 -- the chunk "CODE" uses, or 0.
---: OriginalChunkValue = { original_chunk_value = json.Json, read_layout_version_number = Number, is_read_as_long_term_support = Boolean }
 --: OriginalDataFile = {
 --:   original_data_file_bytes = String, original_data_chunks = List(game_maker_data.GameMakerDataChunk), original_data_strings = List(String),
---:   original_code_format_version = Number, original_engine_build_number = Number, read_original_chunk = Function({ String }, { Optional(OriginalChunkValue) }), find_original_reference = Function({ Number }, { Number })
+--:   original_code_format_version = Number, original_engine_build_number = Number, read_original_chunk = Function({ String }, { Optional(ReadDataChunk) }), find_original_reference = Function({ Number }, { Number })
 --: }
 --: is_data_type(OriginalDataFile)
 -- The new bytes of the data file. Raises an error for the user if it can't be written.
@@ -109,7 +108,8 @@ M.DataChunkBuilder = DataChunkBuilder
 -- "data address": The address of data that a special value of the same record has, or 0.
 -- "padding to alignment": Zeros up to the next multiple. It has no value.
 -- "obfuscated text": A text whose bytes are stored changed, as Spine animations have them.
--- count_field_name: The field of the record that has the number of items or bytes. Writing sets it.
+-- repetition_count_field_name, range_byte_count_field_name, text_byte_count_field_name, following_data_byte_count_field_name: The field of the record that
+-- has the number of items or bytes. Writing sets it.
 --: DataLayout = OneOf(
 --:   { discriminator = "number", number_encoding = DataNumberEncoding },
 --:   { discriminator = "text" },
@@ -117,16 +117,16 @@ M.DataChunkBuilder = DataChunkBuilder
 --:   { discriminator = "list", has_16_bit_count = Boolean, list_item_layout = DataLayout },
 --:   { discriminator = "pointer list", pointed_item_layout = DataLayout, item_alignment_bytes = Number },
 --:   { discriminator = "pointer", pointer_target_layout = DataLayout },
---:   { discriminator = "repeated", repeated_layout = DataLayout, find_repetition_count = Function({ DataLayoutContext, DataChunkCursor }, { Number }), count_field_name = Optional(String), is_repeated_until_item_end = Boolean },
---:   { discriminator = "byte range", find_range_byte_count = Function({ DataLayoutContext }, { Number }), count_field_name = Optional(String), count_field_offset = Number },
+--:   { discriminator = "repeated", repeated_layout = DataLayout, find_repetition_count = Function({ DataLayoutContext, DataChunkCursor }, { Number }), repetition_count_field_name = Optional(String), is_repeated_until_item_end = Boolean },
+--:   { discriminator = "byte range", find_range_byte_count = Function({ DataLayoutContext }, { Number }), range_byte_count_field_name = Optional(String), count_field_offset = Number },
 --:   { discriminator = "choice", choose_layout = Function({ DataLayoutContext, DataChunkCursor }, { Optional(DataLayout) }), choose_layout_for_value = Optional(Function({ json.Json }, { DataLayout })) },
 --:   { discriminator = "texture item address" },
 --:   { discriminator = "code address" },
 --:   { discriminator = "data address", data_address_name = String },
 --:   { discriminator = "padding to alignment", alignment_bytes = Number },
---:   { discriminator = "obfuscated text", count_field_name = String },
+--:   { discriminator = "obfuscated text", text_byte_count_field_name = String },
 --:   { discriminator = "unread", unread_data_description = String },
---:   { discriminator = "address of following data", count_field_name = String },
+--:   { discriminator = "address of following data", following_data_byte_count_field_name = String },
 --:   { discriminator = "special", read_special_value = Function({ DataLayoutContext, DataChunkCursor }, { json.Json }), write_special_value = Function({ DataLayoutContext, DataChunkBuilder, json.Json }, {}) }
 --: )
 --: is_data_type(DataLayout)
@@ -196,7 +196,7 @@ local function number_layout(number_encoding)
 	return { discriminator = "number", number_encoding = number_encoding }
 end
 local uint8_layout, uint16_layout, int16_layout, uint32_layout, int32_layout, uint64_layout, int64_layout, float32_layout, boolean_layout = number_layout("u8"), number_layout("u16"), number_layout("i16"), number_layout("u32"), number_layout("i32"), number_layout("u64"), number_layout("i64"), number_layout("f32"), number_layout("boolean")
-local text_address_layout, following_data_address_layout = { discriminator = "text" }, { discriminator = "address of following data", count_field_name = "image_byte_count" } --: is(text_address_layout, DataLayout); is(following_data_address_layout, DataLayout)
+local text_address_layout, following_data_address_layout = { discriminator = "text" }, { discriminator = "address of following data", following_data_byte_count_field_name = "image_byte_count" } --: is(text_address_layout, DataLayout); is(following_data_address_layout, DataLayout)
 
 local function layout_field(layout_field_name, field_layout, find_is_present)
 	--: is(layout_field_name, String); is(field_layout, DataLayout); is(find_is_present, Optional(Function({ DataLayoutContext }, { Boolean })))
@@ -258,7 +258,7 @@ local align_to_4_layout = { discriminator = "padding to alignment", alignment_by
 local function obfuscated_text_layout(count_field_name)
 	--: is(count_field_name, String)
 	--: returns(DataLayout)
-	return { discriminator = "obfuscated text", count_field_name = count_field_name }
+	return { discriminator = "obfuscated text", text_byte_count_field_name = count_field_name }
 end
 
 local function is_since_version(first_version_number)
@@ -297,14 +297,14 @@ end
 local function counted_layout(repeated_layout, count_field_name)
 	--: is(repeated_layout, DataLayout); is(count_field_name, String)
 	--: returns(DataLayout)
-	return { discriminator = "repeated", repeated_layout = repeated_layout, find_repetition_count = get_count_from_field(count_field_name), count_field_name = count_field_name, is_repeated_until_item_end = false }
+	return { discriminator = "repeated", repeated_layout = repeated_layout, find_repetition_count = get_count_from_field(count_field_name), repetition_count_field_name = count_field_name, is_repeated_until_item_end = false }
 end
 -- count_field_offset: The field has this much more than the number of bytes.
 local function counted_byte_range_layout(count_field_name, count_field_offset)
 	--: is(count_field_name, String); is(count_field_offset, Optional(Number))
 	--: returns(DataLayout)
 	local offset = count_field_offset or 0
-	return { discriminator = "byte range", find_range_byte_count = function(context) return get_number_field(context, count_field_name) - offset end, count_field_name = count_field_name, count_field_offset = offset }
+	return { discriminator = "byte range", find_range_byte_count = function(context) return get_number_field(context, count_field_name) - offset end, range_byte_count_field_name = count_field_name, count_field_offset = offset }
 end
 local function get_fixed_count(repetition_count)
 	--: is(repetition_count, Number)

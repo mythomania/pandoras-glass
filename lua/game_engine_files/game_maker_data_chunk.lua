@@ -306,7 +306,7 @@ return function(memory)
 					move_to(position + -position % layout.alignment_bytes)
 					return { discriminator = "null" }
 				elseif layout.discriminator == "obfuscated text" then
-					local byte_count, start_byte = context.read_fields[layout.count_field_name], position
+					local byte_count, start_byte = context.read_fields[layout.text_byte_count_field_name], position
 					if type(byte_count) ~= "number" then fail_as_other_layout() end
 					local count = type(byte_count) == "number" and byte_count or 0
 					check_count(count, 1)
@@ -318,7 +318,7 @@ return function(memory)
 					if address == 0 then return { discriminator = "null" } end
 					if address < chunk_start or address >= chunk_end then fail_as_other_layout() end
 					first_following_byte = min(first_following_byte or address, address)
-					local following_range, stated_byte_count = range_value(address, 0), context.read_fields[layout.count_field_name]
+					local following_range, stated_byte_count = range_value(address, 0), context.read_fields[layout.following_data_byte_count_field_name]
 					following_data_ranges[#following_data_ranges + 1] = following_range
 					if type(stated_byte_count) == "number" then stated_byte_count_by_range[following_range] = stated_byte_count end
 					return following_range

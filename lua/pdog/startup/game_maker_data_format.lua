@@ -16,7 +16,7 @@ function M.create_game_maker_data_format(sources)
 	--: is(sources, GameMakerDataFormatSources)
 	--: returns(game_maker_data.GameMakerDataFormat)
 	return create_game_maker_data_format({
-		game_file_event_loop = sources.data_format_event_loop, run_computation_in_slices = sources.run_computation_in_slices, data_file_memory = sources.data_format_memory, read_data_chunk_with_layout = create_data_chunk_reader(sources.data_format_memory), encode_changed_data_file = game_maker_data_writer.create_changed_data_file_encoder(),
+		game_file_event_loop = sources.data_format_event_loop, run_computation_in_slices = sources.run_computation_in_slices, data_file_memory = sources.data_format_memory, read_data_chunk_with_layout = create_data_chunk_reader(sources.data_format_memory), encode_data_file_from_original = game_maker_data_writer.create_changed_data_file_encoder(),
 	})
 end
 

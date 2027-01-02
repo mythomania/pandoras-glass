@@ -189,7 +189,7 @@ local function encode_data_file(original, changes, pause)
 		local replacement = changes.changed_chunk_values[chunk_name]
 		if replacement then return replacement end
 		local read_original = original.read_original_chunk(chunk_name)
-		return read_original and read_original.original_chunk_value
+		return read_original and read_original.chunk_value
 	end
 	local function find_chunk(chunk_name)
 		--: is(chunk_name, String)
@@ -200,12 +200,12 @@ local function encode_data_file(original, changes, pause)
 		return nil
 	end
 
-	--: CodeBlockSite = { site_block_index = Number, site_offset = Number }
-	--: CodeBlock = { code_block_bytes = String, original_code_start = Optional(Number), new_code_start = Number, root_code_entry_index = Number, code_block_reference_sites = Optional(List(game_maker_instructions.InstructionReferenceSite)) }
+	--: InstructionBlockReferenceSite = { site_block_index = Number, site_offset = Number }
+	--: CodeEntryInstructionBlock = { code_block_bytes = String, original_code_start = Optional(Number), new_code_start = Number, root_code_entry_index = Number, code_block_reference_sites = Optional(List(game_maker_instructions.InstructionReferenceSite)) }
 
 	-- Changes the operands of the instructions that use variables and functions.
 	local function rebuild_reference_chains(blocks)
-		--: is(blocks, List(CodeBlock))
+		--: is(blocks, List(CodeEntryInstructionBlock))
 		--: returns()
 		local code_chunk = find_chunk("CODE")
 		if not code_chunk then return end
@@ -218,12 +218,12 @@ local function encode_data_file(original, changes, pause)
 			if word % 65536 == 0 then pause() end
 		end
 
-		local sites_by_reference = {} --: is(sites_by_reference, Map(Number, List(CodeBlockSite)))
+		local sites_by_reference = {} --: is(sites_by_reference, Map(Number, List(InstructionBlockReferenceSite)))
 		local references = {} --: is(references, List(Number))
 		local function add_site(reference, block_index, offset)
 			--: is(reference, Number); is(block_index, Number); is(offset, Number)
 			--: returns()
-			local site = { site_block_index = block_index, site_offset = offset } --: is(site, CodeBlockSite)
+			local site = { site_block_index = block_index, site_offset = offset } --: is(site, InstructionBlockReferenceSite)
 			local reference_sites = sites_by_reference[reference]
 			if reference_sites then reference_sites[#reference_sites + 1] = site
 			else
@@ -268,7 +268,7 @@ local function encode_data_file(original, changes, pause)
 					else
 						local name_index = find_name_string_index(chunk_name, owner_index, get_chunk_value(chunk_name))
 						local original_value = original.read_original_chunk(chunk_name)
-						local original_name_index = find_name_string_index(chunk_name, owner_index, original_value and original_value.original_chunk_value)
+						local original_name_index = find_name_string_index(chunk_name, owner_index, original_value and original_value.chunk_value)
 						local last_operand = original_last_operands[reference]
 						low_bits = name_index and name_index - 1 or 0
 						if last_operand and original_name_index and last_operand % 2 ^ 24 ~= original_name_index - 1 then low_bits = last_operand % 2 ^ 24 end
@@ -430,13 +430,13 @@ local function encode_data_file(original, changes, pause)
 				if not is_present[index] or counted_value == nil then
 					-- Nothing to count.
 				elseif field_layout.discriminator == "repeated" then
-					if field_layout.count_field_name then fields[field_layout.count_field_name] = #list_items(counted_value) end
+					if field_layout.repetition_count_field_name then fields[field_layout.repetition_count_field_name] = #list_items(counted_value) end
 				elseif field_layout.discriminator == "byte range" then
-						if field_layout.count_field_name then fields[field_layout.count_field_name] = #get_value_bytes(counted_value) + field_layout.count_field_offset end
+						if field_layout.range_byte_count_field_name then fields[field_layout.range_byte_count_field_name] = #get_value_bytes(counted_value) + field_layout.count_field_offset end
 					elseif field_layout.discriminator == "obfuscated text" then
-						fields[field_layout.count_field_name] = type(counted_value) == "string" and #counted_value or 0
+						fields[field_layout.text_byte_count_field_name] = type(counted_value) == "string" and #counted_value or 0
 					elseif field_layout.discriminator == "address of following data" then
-					if object_fields(counted_value).replacement_bytes ~= nil and fields[field_layout.count_field_name] ~= nil then fields[field_layout.count_field_name] = #get_value_bytes(counted_value) end
+					if object_fields(counted_value).replacement_bytes ~= nil and fields[field_layout.following_data_byte_count_field_name] ~= nil then fields[field_layout.following_data_byte_count_field_name] = #get_value_bytes(counted_value) end
 				else
 					-- Nothing to count.
 				end
@@ -577,7 +577,7 @@ local function encode_data_file(original, changes, pause)
 		--: returns()
 		local entries = list_items(chunk_value)
 		local is_code_apart = context.code_format_version >= 15
-		local code_blocks, block_by_original_start, entry_blocks = {}, {}, {} --: is(code_blocks, List(CodeBlock)); is(block_by_original_start, Map(Number, CodeBlock)); is(entry_blocks, List(CodeBlock))
+		local code_blocks, block_by_original_start, entry_blocks = {}, {}, {} --: is(code_blocks, List(CodeEntryInstructionBlock)); is(block_by_original_start, Map(Number, CodeEntryInstructionBlock)); is(entry_blocks, List(CodeEntryInstructionBlock))
 		local changed_entry_by_start = {} --: is(changed_entry_by_start, Map(Number, Number))
 		for entry_index in pairs(changes.changed_code_instructions) do
 			local instructions = object_fields(object_fields(entries[entry_index]).instructions)
@@ -594,7 +594,7 @@ local function encode_data_file(original, changes, pause)
 			if changes.changed_code_instructions[entry_index] and not is_root then fail_data_file_writing("the instructions of a function in a script are changed with those of the script") end
 			-- An empty entry has the address of the instructions that follow, which aren't its own.
 			local is_shareable = original_start ~= nil and range_byte_count ~= 0
-			local block = nil --: is(block, Optional(CodeBlock))
+			local block = nil --: is(block, Optional(CodeEntryInstructionBlock))
 			if is_shareable and original_start then block = block_by_original_start[original_start] end
 			if not block then
 				local bytes, reference_sites, root_entry_index = "", nil, entry_index
@@ -609,7 +609,7 @@ local function encode_data_file(original, changes, pause)
 					if not encoded then fail_data_file_writing(reason) end
 					bytes, reference_sites, root_entry_index = encoded or "", encoded_sites, changed_entry_index
 				else bytes = get_value_bytes(fields.instructions) end
-				local new_block = { code_block_bytes = bytes, original_code_start = original_start, new_code_start = 0, root_code_entry_index = root_entry_index, code_block_reference_sites = reference_sites } --: is(new_block, CodeBlock)
+				local new_block = { code_block_bytes = bytes, original_code_start = original_start, new_code_start = 0, root_code_entry_index = root_entry_index, code_block_reference_sites = reference_sites } --: is(new_block, CodeEntryInstructionBlock)
 				code_blocks[#code_blocks + 1] = new_block
 				if is_shareable and original_start then block_by_original_start[original_start] = new_block end
 				block = new_block
@@ -724,7 +724,7 @@ local function encode_data_file(original, changes, pause)
 		elseif chunk_layout and original_byte_count > 0 then
 			local read_original = original.read_original_chunk(name)
 			if read_original then
-				local chunk_value = chunk_values[name] or read_original.original_chunk_value
+				local chunk_value = chunk_values[name] or read_original.chunk_value
 				if is_rebuilding_references and (name == "VARI" or name == "FUNC") then
 					if not written_chunk_names.CODE and find_chunk("CODE") then fail_data_file_writing("the chunk with the code comes after those with its names") end
 					chunk_value = set_rebuilt_references(name, chunk_value, read_original.read_layout_version_number)

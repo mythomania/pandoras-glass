@@ -13,7 +13,7 @@ local results = require("results")
 
 --: local Operation = results.Operation
 
---: GameMakerDataFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, data_file_memory = memories.Memory, read_data_chunk_with_layout = layouts.ReadDataChunkWithLayout, encode_changed_data_file = layouts.EncodeChangedDataFile }
+--: GameMakerDataFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, data_file_memory = memories.Memory, read_data_chunk_with_layout = layouts.ReadDataChunkWithLayout, encode_data_file_from_original = layouts.EncodeChangedDataFile }
 --: is_data_type(GameMakerDataFormatDependencies)
 --: extends(GameMakerDataFormatDependencies, game_save.GameFileFormatDependencies)
 
@@ -300,10 +300,10 @@ return function(dependencies)
 			end
 			local data_strings = {} --: is(data_strings, List(String))
 			for index = 1, #strings.data_string_addresses do data_strings[index] = get_data_string(index) or "" end
-			local read_chunks_by_name = {} --: is(read_chunks_by_name, Map(String, layouts.OriginalChunkValue))
+			local read_chunks_by_name = {} --: is(read_chunks_by_name, Map(String, layouts.ReadDataChunk))
 			local function read_original_chunk(chunk_name)
 				--: is(chunk_name, String)
-				--: returns(Optional(layouts.OriginalChunkValue))
+				--: returns(Optional(layouts.ReadDataChunk))
 				local known = read_chunks_by_name[chunk_name]
 				if known then return known end
 				local read_chunk = nil --: is(read_chunk, Optional(layouts.ReadDataChunk))
@@ -314,9 +314,8 @@ return function(dependencies)
 					read_chunk = parse_chunk(chunk_name, get_chunk_bytes(chunk_name), pause)
 				end
 				if not read_chunk then return nil end
-				local chunk_value = { original_chunk_value = read_chunk.chunk_value, read_layout_version_number = read_chunk.read_layout_version_number, is_read_as_long_term_support = read_chunk.is_read_as_long_term_support } --: is(chunk_value, layouts.OriginalChunkValue)
-				read_chunks_by_name[chunk_name] = chunk_value
-				return chunk_value
+				read_chunks_by_name[chunk_name] = read_chunk
+				return read_chunk
 			end
 			local reference_by_word = nil --: is(reference_by_word, Optional(memories.Int32s))
 			local function find_original_reference(word)
@@ -326,14 +325,14 @@ return function(dependencies)
 				if not references then
 					local variables_value, functions_value = read_original_chunk("VARI"), read_original_chunk("FUNC")
 					local damaged_name_count = 0
-					references, damaged_name_count = index_references(get_chunk_bytes("CODE"), get_code_chunk_start_byte(), list_objects(get_object_field(variables_value and variables_value.original_chunk_value, "variables")),
-						list_objects(get_object_field(functions_value and functions_value.original_chunk_value, "functions")), is_function_address_of_operand() and 4 or 0, pause)
+					references, damaged_name_count = index_references(get_chunk_bytes("CODE"), get_code_chunk_start_byte(), list_objects(get_object_field(variables_value and variables_value.chunk_value, "variables")),
+						list_objects(get_object_field(functions_value and functions_value.chunk_value, "functions")), is_function_address_of_operand() and 4 or 0, pause)
 					if damaged_name_count > 0 then error("the data file can't be written: where the code uses some variables and functions is unknown", 0) end
 					reference_by_word = references
 				end
 				return references:get(word)
 			end
-			local encoded = dependencies.encode_changed_data_file({
+			local encoded = dependencies.encode_data_file_from_original({
 				original_data_file_bytes = data_bytes, original_data_chunks = chunks, original_data_strings = data_strings, original_code_format_version = version.data_code_format_version,
 				original_engine_build_number = version.data_engine_build_number, read_original_chunk = read_original_chunk, find_original_reference = find_original_reference,
 			}, changes, pause)
@@ -375,7 +374,7 @@ return function(dependencies)
 					local start_offset = code_entry.code_start_byte - code_chunk_start_byte
 					return game_maker_instructions.decode_instructions({
 						instruction_bytes = code_chunk_bytes:sub(start_offset + 1, start_offset + code_entry.code_byte_count), has_old_operation_numbers = version.data_code_format_version < 15, find_string_by_index = function(index) return get_data_string(index + 1) end,
-						find_references = function(instruction_offset)
+						find_instruction_references = function(instruction_offset)
 							local reference_word = (start_offset + instruction_offset) / 4
 							local reference = reference_word % 1 == 0 and reference_by_word:get(reference_word) or 0
 							local variable, called_function = variables[reference], functions[-reference]
