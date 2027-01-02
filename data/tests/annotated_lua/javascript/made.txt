@@ -2031,6 +2031,7 @@ each(["a"], (v) => [v, 1]);
 == Lua
 local function f() error("x", 0) end local worked, why = pcall(f) call(worked and "none" or why)
 == JavaScript
+/** @returns {never} */
 const f = () => {
 	throw new Error("x");
 };
