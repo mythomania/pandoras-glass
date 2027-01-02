@@ -628,7 +628,7 @@ return function(o)
 						-- Animated pictures use the union of all frames.
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:get_scale()
-						local boxes, says = {}, solid_number --: is(boxes, List(display_lists.LogicalRect))
+						local boxes, says = {}, tostring(solid_number) --: is(boxes, List(display_lists.LogicalRect))
 						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, width = one.width, height = one.height } end
 						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.width .. " " .. one.height end
 						local how, of = mode(), filled

@@ -517,7 +517,10 @@ function WebAccess.read(at)
 	local block = setting(at, "block", web_rules.BLOCKED, {}, "Never loaded, even if “allow” matches. An error in it blocks everything until it's fixed.")
 	local allow = setting(at, "allow", web_rules.ALLOWED, {}, "Loaded from the web without asking, such as images in a document. An empty entry, {}: everything.")
 	-- What isn't known may be a misspelled `block`.
-	if declared.has_mistake(at, "everything is blocked until this is fixed") then block.value = { {} } end
+	if declared.has_mistake(at, "everything is blocked until this is fixed") then
+		local matches_everything = { {} } --: is(matches_everything, List(web_rules.Rule))
+		block.value = matches_everything
+	end
 	return setmetatable({ allow = allow, block = block }, WebAccess)
 end
 

@@ -2774,6 +2774,8 @@ function M.new(o)
 			hidden_on[own.id] = workspace
 			tell_hidden()
 		end, save_state_immediately = function() keep(nothing) end, edited = function(own, name, how, edit, field)
+			-- Only the text field of a page has no edit, and a page has another program.
+			if not edit then return end
 			done_in.heard(key_of(own.resource.address), name, how, edit, field)
 			local history = o.history
 			if history then history.edited(edit, how, own.resource.address) end
