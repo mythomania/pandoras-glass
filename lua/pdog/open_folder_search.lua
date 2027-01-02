@@ -46,6 +46,7 @@ local M = {}
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)) }, { results.Operation }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
 --: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.TypeDescriptions, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.PropertyReader), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
+--: is_data_type(Options)
 --: Only = {
 --:   these = List(String),
 --:   with_inside = List(String),

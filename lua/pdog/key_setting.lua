@@ -26,6 +26,7 @@ local SCOPE, SCOPES = "thing", { "thing", "text" } --: is(SCOPES, List(String))
 --:   name = Function({ String }, { Optional(String) }),
 --:   keep = Function({ String, Optional(List(String)) }, { Boolean }),
 --: }
+--: is_data_type(Options)
 --: Listening = {
 --:   says = Function({}, { String }),
 --:   hear = Function({ controls.Key }, { Optional(String) }),

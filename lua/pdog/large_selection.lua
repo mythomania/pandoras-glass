@@ -21,6 +21,7 @@ local M = {}
 -- The last ones offered on the clipboard and by dragging. id: a type of their own among the offered ones
 --: Last = { id = String, list = List(Thing), verb = String }
 --: Tools = { now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Tools)
 
 -- Files without an ending count as a kind by their name; there can be very many of them.
 local KINDS = 100

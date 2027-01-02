@@ -19,6 +19,7 @@ local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 
 --: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: is_data_type(Options)
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
 

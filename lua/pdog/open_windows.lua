@@ -8,6 +8,7 @@ local M = {}
 
 -- folder: where the thing is, as people read it. type: the id of the Way that shows it, which can be typed, too.
 --: Window = { id = Number, at = String, name = String, folder = String, type = String, is_unsaved = Boolean, go_to = Function({}, {}) }
+--: is_data_type(Window)
 
 function M.create_window_list(windows, title, small)
 	--: is(windows, List(Window)); is(title, String)

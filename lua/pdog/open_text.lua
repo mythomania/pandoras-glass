@@ -42,8 +42,17 @@ local M = {}
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 -- outliner: another one, with writing.outlines' languages, which outlined() gives.
 -- of(at): of the file at this address, as files.previous_versions has it. later(f): runs f soon.
---: Since = { of = Function({ String, earlier.PreviousContentCallback }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
+local Since = {} --: is_interface(Since)
+function Since.of(file_address, on_previous_content)
+	--: is(file_address, String); is(on_previous_content, earlier.PreviousContentCallback)
+	--: returns(Optional(Function({}, {})))
+end
+function Since.later(deferred_function)
+	--: is(deferred_function, Function({}, {}))
+	--: returns()
+end
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.SyntaxHighlighter), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.SyntaxHighlighter, language = Optional(String) }
+--: is_data_type(Coloring)
 -- is_shared: other windows of the file show the same text, with the same changes.
 --: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.StyleSheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.StyleSheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
@@ -658,4 +667,5 @@ end
 
 M.open, M.MOST_BYTES = open, MOST_BYTES
 
+M.Since = Since
 return M

@@ -22,6 +22,7 @@ local M = {}
 --:   name_of = Function({ String }, { String }),
 --:   is_closed = Function({}, { Boolean }),
 --: }
+--: is_data_type(Options)
 
 function M.new(o)
 	--: is(o, Options)

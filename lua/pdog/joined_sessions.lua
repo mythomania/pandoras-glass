@@ -23,6 +23,7 @@ local M = {}
 --: KeptSession = { open_text = Optional(String), kept_table = Optional(String), text_files = Map(Number, String) }
 --: JoiningTools = { was_changed_there = Function({ Number }, { Boolean }), was_changed_here = Function({ Number }, { Boolean }), make_draft = Function({ String, String }, { Optional(String), Optional(String) }),
 --:     random_hex = Function({ Number }, { String }), text_in = Function({ String }, { Optional(journals.Written) }), session_before = Optional(String), day_now = Number }
+--: is_data_type(JoiningTools)
 --: JoinedSession = { joined_open = String, joined_table = Optional(String), added_files = Map(Number, String), for_person = List(String) }
 
 -- joined: both are in the result. first: that of the folder counts, and the other one's only where it has none. They say how the program was used, and nothing that anybody typed for later.

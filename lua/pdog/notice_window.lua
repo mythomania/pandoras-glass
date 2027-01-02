@@ -12,6 +12,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 -- The assumed maximum average width of a letter, the padding, and the height with one line and of each further line, in logical pixels.
 local LETTER, AROUND, MOST_WIDE, HIGH, LINE = 10, 64, 720, 72, 26

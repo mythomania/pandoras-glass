@@ -46,6 +46,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   parent_of = Function({ String }, { Optional(String), String, String }),
 --:   visits = Optional(Function({ Optional(Json) }, { visits.Visits })),
 --: }
+--: is_data_type(Options)
 
 local function fields_of(state)
 	--: is(state, Optional(Json))

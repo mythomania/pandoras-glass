@@ -15,6 +15,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { folders = indexed_folders.IndexedFolders, shown = Function({ String }, { String }), bytes = Function({ Number }, { String }), open_settings = Function({}, {}), seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local WIDE, HIGH = 560, 480
 

@@ -16,6 +16,7 @@ local M = {}
 --:   create_notification_window = notification_windows.CreateNotificationWindow, delay_timer = delay_timers.DelayTimer,
 --:   log_notification_display_error = Function({ String }, {}), create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
+--: is_data_type(NotificationWindowDisplayDependencies)
 --: extends(NotificationWindowDisplayDependencies, delay_timers.DelayTimerDependency); extends(NotificationWindowDisplayDependencies, condition_variables.ConditionVariableDependency)
 -- notification_window: nil while it's being opened
 --: NotificationWindowState = {

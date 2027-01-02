@@ -23,10 +23,23 @@ local tree = require("pages.dom_tree")
 local way = require("pdog.viewer")
 
 
---: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+local Web = {} --: is_interface(Web)
+function Web.may(document_file_path, picture_url)
+	--: is(document_file_path, Optional(String)); is(picture_url, String)
+	--: returns(Boolean)
+end
+function Web.get(picture_url, document_file_path, is_allowed_only_once, on_picture_loaded)
+	--: is(picture_url, String); is(document_file_path, Optional(String)); is(is_allowed_only_once, Boolean); is(on_picture_loaded, remote_pictures.Heard)
+	--: returns(results.Operation)
+end
+function Web.allow(document_file_path, on_pictures_allowed)
+	--: is(document_file_path, String); is(on_pictures_allowed, Function({ Optional(String) }, {}))
+	--: returns()
+end
 --: Held = { format = String, file = files.File, changed = Optional(Number), size = Optional(Number), document = documents.Document }
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
 --: Options = { tools = zips.ZipFormatDependencies, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
+--: is_data_type(Options)
 
 -- In bytes. Nothing else is done meanwhile, which is about a second here.
 local LONGEST = 4 * 2 ^ 20

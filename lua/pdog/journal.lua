@@ -25,7 +25,29 @@ local M = {}
 
 --: local Json = json.Json
 --: local Writer = savings.FileWriter
---: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.SaveCallback }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
+local Disk = {} --: is_interface(Disk)
+function Disk.read(file_name)
+	--: is(file_name, String)
+	--: returns(Optional(String))
+end
+Disk.is_behind = {} --: is_interface_field(Disk.is_behind, Optional(Function({}, { Boolean })))
+function Disk.replace(file_name, file_content, on_replaced)
+	--: is(file_name, String); is(file_content, String); is(on_replaced, savings.SaveCallback)
+	--: returns()
+end
+function Disk.begin(file_name, on_write_failure)
+	--: is(file_name, String); is(on_write_failure, Function({ String }, {}))
+	--: returns(Writer)
+end
+function Disk.remove(file_name)
+	--: is(file_name, String)
+	--: returns()
+end
+Disk.part = {} --: is_interface_field(Disk.part, Optional(Function({ String, Number, Number }, { Optional(String) })))
+Disk.freed = {} --: is_interface_field(Disk.freed, Optional(Function({}, {})))
+function Disk.list()
+	--: returns(List(String))
+end
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { discriminator = "new", edit = edits.Edit }
 --: More = { discriminator = "more", edit = edits.Edit }
@@ -392,4 +414,5 @@ end
 
 M.Journal = Journal
 
+M.Disk = Disk
 return M
