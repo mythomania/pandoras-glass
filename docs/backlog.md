@@ -421,6 +421,13 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   separate then it just is separate"). Callers say what, not where from; origin and license stay with it; ask before downloading unless a setting allows; projects can pin versions.
 - **Settings of every program:** ~/git/rhizone/settings becomes part of the app, "folding their entire domain in": find, read, write, merge, version, sync, with a generated UI (ours too:
   "Settings…" opens our file as a tree). One interface for data and Lua descriptions; GSettings, JSON Schema, NixOS options first. Installing, updating, removing software is "yes, big gap".
+- **The user's other projects in ~/git/rhizone** ("how much of rhizone could/should we fold in"; "obviously DIP not straight port"). Their code was read, not run (reports a1f1a7518b1b67a87, a21c97cfdfeeb8d9f,
+  aabaa3543f992e4ed). Nothing is taken over whole: pdog's own interfaces come first. Worth rebuilding behind them:
+  - settings: the merge with the last agreed state, layers, "unknown", reloading programs, generating descriptions. run-game: recognizing engines, runtimes, save formats, translation, in pdog itself and not by
+    starting run-game. reincarnate: reading GameMaker files, later the translator ("why would reincarnate be external").
+  - rescribe: PowerPoint, then RTF, LaTeX and others, with its sample files. unshape: color adjustments, removing objects, simplifying lines. normalize: finding duplicated code, syntax queries. tiltshift: a view
+    for unknown files. interface: one id for a thing known to several services, picture operations whose loops always end. scribble: editing code as a structure. crescent (`master`): editing together, formulas.
+    step-experiments: the grammar of names, stopping jobs. composer: ways to check the type checker. fractal and server-less: command line and MCP server from function descriptions.
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
