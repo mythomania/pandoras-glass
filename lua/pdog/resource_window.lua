@@ -547,7 +547,8 @@ local function end_of(path)
 end
 
 -- into: shows it instead of the program's own presentation (Own.again_here).
-function M.open(file_byte_range_codec, program, first, saved, told, as, spot, inside, into, wanted)
+function M.open(expected_content_size_json_codec, file_byte_range_codec, program, first, saved, told, as, spot, inside, into, wanted)
+	--: is(expected_content_size_json_codec, json_codec_types.ExpectedContentSizeJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(wanted, Optional(ViewRequest))
 	--: is(into, Optional(presentations.Presentation))
 	--: is(inside, Optional(Place))
@@ -3037,7 +3038,7 @@ function M.open(file_byte_range_codec, program, first, saved, told, as, spot, in
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
 			hear = told_saving(hear)
-			reach.call(at, "replace_in_chunks", { discriminator = "object", fields = {} }, function(begun)
+			reach.call(at, "replace_in_chunks", json.parse_surrogateescape(expected_content_size_json_codec.write({ size_bytes = nil }, "")), function(begun)
 				if begun.discriminator ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
