@@ -29,6 +29,7 @@ local chosen_document_page_converter = require("pdog.startup.document_page_conve
 local chosen_html_serializer = require("pdog.startup.html_serializer")
 local declared_settings = require("pdog.settings_schema")
 local document_readers = require("pdog.startup.document_readers")
+local sliced_computations = require("pdog.startup.sliced_computations")
 local display = require("draw.display_list")
 local document_ways = require("pdog.viewers.data")
 local drawn_document = require("pdog.drawn_document")
@@ -50,6 +51,8 @@ local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
 local pixel_images = require("draw.pixel_image")
 local pictures = require("image.image_reader")
+--: local screenshot_draft_storages = require("image.screenshot_draft_storage")
+--: local table_ways = require("pdog.viewers.table")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
 local results = require("results")
@@ -90,6 +93,8 @@ local zip_format = require("files.formats.zip")
 --:   where_is = Function({ String }, { String }),
 --:   properties = Optional(set_properties.SetProperties),
 --:   character_names = Function({}, { names.CharacterNames }),
+--:   screenshot_draft_storage = Optional(screenshot_draft_storages.ScreenshotDraftStorage),
+--:   create_database_copy_with_edits = Optional(table_ways.CreateDatabaseCopyWithEdits),
 --:   saving = savings.SaveQueue,
 --:   settings = own_settings.Settings,
 --:   person = elements.UserPreferences,
@@ -119,7 +124,7 @@ local zip_format = require("files.formats.zip")
 --:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
 --: is_data_type(Options)
---: extends(Options, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(Options, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder); extends(Options, table_ways.DatabaseCopyWithEditsDependency)
 
 return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
 	--: is(disk_addresses, disk_module.DiskAddresses)
@@ -166,11 +171,14 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 	local stage, volumes, film_facts = playback.playback_stage, playback.playback_volumes, playback.read_film_container_metadata
 	local sound_display, show_sound, sound_peaks = playback.get_sound_visualization_display, playback.show_sound_visualization, playback.sound_peak_service
 	local sound_voices, spectrogram_tiles, spectrogram_look, spectrograms = playback.sound_tile_voices, playback.spectrogram_tile_service, playback.get_spectrogram_appearance, playback.spectrogram_views
-	local function open_picture(from, told)
+	local function open_picture_from_source(from, told)
 		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
 		return open_image_source(from, told, nil)
 	end
+	-- A screenshot that was just taken is shown before its file is encoded.
+	local screenshot_draft_storage = o.screenshot_draft_storage
+	local open_picture = screenshot_draft_storage and screenshot_draft_storage.wrap_image_opener_for_screenshot_placeholders(open_picture_from_source) or open_picture_from_source
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
 		--: is(format, String)
@@ -179,6 +187,15 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 		return one and one.value
 	end
 	local cropping = require("image.image_cropper").create_image_cropper({ memory = memory_allocator, metadata_reader = metadata, now_ms = event_loop.now_ms, schedule = event_loop.schedule, get_jpeg_quality = function() return settings.now().edited_jpeg_quality.value end, image_encoder = image_encoder })
+	--: is(cropping, crop_files.ImageCropper)
+	if screenshot_draft_storage then
+		local crop_image_file = cropping.crop_image
+		cropping = { parse_croppable_jpeg = cropping.parse_croppable_jpeg, get_lossless_crop_grid = cropping.get_lossless_crop_grid, is_jpeg = cropping.is_jpeg, list_additional_formats = cropping.list_additional_formats, crop_image = function(request, cropped)
+			local bmp_bytes = screenshot_draft_storage.find_unencoded_screenshot_bmp(request.source_bytes)
+			if not bmp_bytes then return crop_image_file(request, cropped) end
+			return crop_image_file({ part_dimensions = request.part_dimensions, source_image = request.source_image, source_bytes = bmp_bytes, crop_rectangle = request.crop_rectangle, output_format = request.output_format, quality = request.quality, should_remove_hidden_data = request.should_remove_hidden_data, uses_fast_png_compression = request.uses_fast_png_compression, render_overlay = request.render_overlay }, cropped)
+		end }
+	end
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
@@ -192,7 +209,7 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, memory = memory_allocator, now_unix_seconds = get_current_unix_seconds } --: is(document_tools, zip_format.ZipFormatDependencies)
-	local document_drawing = require("pdog.drawn_document")({ document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, colorer = coloring.colorer, languages = function() return syntax_languages end,
+	local document_drawing = require("pdog.drawn_document")({ run_computation_in_slices = sliced_computations.create_run_in_slices(event_loop), document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, colorer = coloring.colorer, languages = function() return syntax_languages end,
 		path_of = on_disk.path_of, screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = file_system.status(path)
@@ -274,7 +291,7 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = open_video, play = play_video, memory = memory_allocator, takes_planes = gpu_selector and gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
-		require("pdog.viewers.table")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		require("pdog.viewers.table")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, create_database_copy_with_edits = o.create_database_copy_with_edits, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
 		weights_ways.shown,
 		-- Only reached where models can't be drawn, or this one can't.

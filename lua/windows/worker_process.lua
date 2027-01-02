@@ -127,7 +127,7 @@ function M.create_worker_context(c, memory, root)
 		--: is(is_low_priority, Boolean)
 		local disk_folders = folders({ is_low_priority = is_low_priority, start_worker_process = start_worker_process, schedule = event_loop.schedule, now_ms = c.win_now_ms, watch_folder = file_watchers({ c = c, memory = memory, event_loop = event_loop }) })
 		return { get_folder = disk_folders.get_folder, close = disk_folders.close }
-	end, lower_priority = function() end, memory = memory, files = file_access.files, random_bytes = file_access.random_bytes, now_ms = c.win_now_ms, now_unix_seconds = c.win_unix_time, wait = event_loop.wait, schedule = event_loop.schedule,
+	end, lower_priority = function() end, continue_after_parent_ends = function() end, memory = memory, files = file_access.files, random_bytes = file_access.random_bytes, now_ms = c.win_now_ms, now_unix_seconds = c.win_unix_time, wait = event_loop.wait, schedule = event_loop.schedule,
 		parent_stream = setmetatable({ input = input, output = output }, ParentStream) }
 	--: is(context, worker_processes.WorkerContext)
 	return context

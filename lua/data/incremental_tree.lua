@@ -550,10 +550,10 @@ function M.language(whole, o)
 					local name = one.name
 					if name and now.kind == "record" then
 						local free, n = name, 2
-						while taken[free] or has_name(now, free) do free, n = name .. " " .. n, n + 1 end
+						while not one.allows_repeated_name and (taken[free] or has_name(now, free)) do free, n = name .. " " .. n, n + 1 end
 						taken[free], name = true, free
 					end
-					all[i] = { name = name, source = one.source }
+					all[i] = { name = name, source = one.source, allows_repeated_name = one.allows_repeated_name }
 				end
 				return part, now, { at = own.at, key = own.key, after = after - part.entries_before, new = all }
 			end

@@ -41,8 +41,8 @@ local M = {}
 --: Styling = { get_computed_style = Function({ Element }, { ComputedStyle }), get_pseudo_element_style = Function({ Element, OneOf("before", "after") }, { Optional(ComputedStyle) }), find_author_declaration = Function({ Element }, { Optional(String) }), environment = media.MediaEnvironment }
 -- Gets a URL and the name of the importing sheet, or "" if the document links to it. Returns the text, or nil if it isn't available (yet).
 --: FindStyleSheet = Function({ String, String }, { Optional(String) })
--- additional_sheets: CSS that comes before the page's own style sheets.
---: Options = { additional_sheets = Optional(List(String)), find_style_sheet = Optional(FindStyleSheet) }
+-- additional_sheets: CSS that comes before the page's own style sheets. pause_style_loading: called regularly.
+--: Options = { pause_style_loading = Optional(Function({}, {})), additional_sheets = Optional(List(String)), find_style_sheet = Optional(FindStyleSheet) }
 --: is_data_type(Options)
 -- order: among declarations with the same priority, the one with the highest order wins.
 --: MatchedDeclaration = { priority = Number, order = Number, declaration = ParsedDeclaration, match_result = selectors.MatchResult, unknown_condition = String }
@@ -263,8 +263,9 @@ function M.load(page, options)
 	add_style_sheet(user_agent_styles.STYLE_SHEET, "HTML", 0, {})
 	if sheets.is_quirks_mode then add_style_sheet(user_agent_styles.QUIRKS_STYLE_SHEET, "HTML", 0, {}) end
 	for i, text in ipairs(options.additional_sheets or {}) do add_style_sheet(text, "sheet " .. i, 2, {}) end
-	local style_element_count = 0
-	for _, element in ipairs(tree.list_descendant_elements(page.root)) do
+	local style_element_count, pause = 0, options.pause_style_loading
+	for _, element in ipairs(tree.list_descendant_elements(page.root, pause)) do
+		if pause then pause() end
 		local attributes = element.attributes
 		local media_tokens = attributes.media and css.trim_whitespace(css.tokenize(attributes.media)) or {}
 		local conditions = {}

@@ -1,16 +1,23 @@
 -- Compresses data to the DEFLATE and gzip formats (RFC 1951 and RFC 1952) without a C library.
 --
--- deflate(memory) -> { gzip, deflate_chunk }. memory: bind.memory
+-- deflate(memory) -> { gzip, deflate_chunk, deflate_with_matches_at_one_distance }. memory: bind.memory
 -- gzip(data): Returns the data in gzip format. All of it is one block with one set of codes, so this is meant for texts and not for videos.
 -- deflate_chunk(data, is_last): Returns a part of a DEFLATE stream, as gzip and ZIP files contain it. The parts for consecutive chunks can
 --   be concatenated, so not all of the data has to be in memory.
+-- deflate_with_matches_at_one_distance(data, count, distance, pause): A whole DEFLATE stream of the first `count` bytes, several times as fast
+--   as deflate_chunk: a match is only a repetition of what is `distance` bytes back, and one pair of Huffman codes is for all of it.
+--   For filtered image rows, where the size of a pixel is the distance. pause: called regularly, as this can take more than a second.
+local bit = require("bit")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
 
 --: local Int32s = memories.Int32s
 
 local floor, max, min = math.floor, math.max, math.min
+local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 
+-- How many literals and matches are found or written between two pauses.
+local SYMBOLS_BETWEEN_PAUSES = 16384
 -- The maximum distance of a match, and the limits of its length (RFC 1951, section 3.2.5).
 local WINDOW_SIZE, MIN_MATCH_LENGTH, MAX_MATCH_LENGTH = 32768, 3, 258
 -- MAX_CANDIDATES: How many earlier positions with the same hash are compared for each match.
@@ -146,6 +153,63 @@ return function(memory)
 		return 0
 	end
 
+	-- Writes the header of a block with its own codes (section 3.2.7).
+	local function write_block_header(write_bits, is_last, literal_code_lengths, distance_code_lengths)
+		--: is(write_bits, Function({ Number, Number }, {})); is(is_last, Boolean); is(literal_code_lengths, Int32s); is(distance_code_lengths, Int32s)
+		--: returns()
+		local function increment(symbol_counts, symbol)
+			--: is(symbol_counts, Int32s); is(symbol, Number)
+			--: returns()
+			symbol_counts:set(symbol, symbol_counts:get(symbol) + 1)
+		end
+		-- The lengths of all codes, with symbols for repeated lengths (section 3.2.7).
+		local all_code_lengths, run_symbols, run_extra_values, run_symbol_counts = {}, {}, {}, new_integers(CODE_LENGTH_SYMBOL_COUNT)
+		--: is(all_code_lengths, List(Number)); is(run_symbols, List(Number)); is(run_extra_values, List(Number))
+		local literal_count, distance_count = count_used_symbols(literal_code_lengths, LITERAL_SYMBOL_COUNT), count_used_symbols(distance_code_lengths, DISTANCE_SYMBOL_COUNT)
+		for symbol = 0, literal_count - 1 do all_code_lengths[#all_code_lengths + 1] = literal_code_lengths:get(symbol) end
+		for symbol = 0, distance_count - 1 do all_code_lengths[#all_code_lengths + 1] = distance_code_lengths:get(symbol) end
+		local function add_run_symbol(symbol, extra_value)
+			--: is(symbol, Number); is(extra_value, Number)
+			--: returns()
+			run_symbols[#run_symbols + 1], run_extra_values[#run_extra_values + 1] = symbol, extra_value
+			increment(run_symbol_counts, symbol)
+		end
+		local index = 1
+		while index <= #all_code_lengths do
+			local code_length, run_length = all_code_lengths[index] or 0, 1
+			while all_code_lengths[index + run_length] == code_length do run_length = run_length + 1 end
+			if code_length == 0 and run_length >= 3 then
+				run_length = min(run_length, 138)
+				if run_length < 11 then add_run_symbol(17, run_length - 3) else add_run_symbol(18, run_length - 11) end
+			elseif code_length > 0 and run_length >= 4 then
+				run_length = min(run_length, 7)
+				add_run_symbol(code_length, 0)
+				add_run_symbol(16, run_length - 4)
+			else
+				run_length = 1
+				add_run_symbol(code_length, 0)
+			end
+			index = index + run_length
+		end
+		local run_symbol_code_lengths = code_lengths_from_counts(run_symbol_counts, CODE_LENGTH_SYMBOL_COUNT, MAX_CODE_LENGTH_CODE_LENGTH)
+		local run_symbol_codes, code_length_count = codes_from_lengths(run_symbol_code_lengths, CODE_LENGTH_SYMBOL_COUNT), 4
+		for order_index, symbol in ipairs(CODE_LENGTH_ORDER) do
+			if run_symbol_code_lengths:get(symbol) > 0 then code_length_count = max(code_length_count, order_index) end
+		end
+		write_bits(is_last and 1 or 0, 1)
+		write_bits(2, 2)
+		write_bits(literal_count - 257, 5)
+		write_bits(distance_count - 1, 5)
+		write_bits(code_length_count - 4, 4)
+		for order_index, symbol in ipairs(CODE_LENGTH_ORDER) do
+			if order_index <= code_length_count then write_bits(run_symbol_code_lengths:get(symbol), 3) end
+		end
+		for run_index, symbol in ipairs(run_symbols) do
+			write_bits(run_symbol_codes:get(symbol), run_symbol_code_lengths:get(symbol))
+			write_bits(run_extra_values[run_index] or 0, symbol == 16 and 2 or symbol == 17 and 3 or symbol == 18 and 7 or 0)
+		end
+	end
+
 	local function deflate_chunk(data, is_last)
 		--: is(data, String); is(is_last, Boolean)
 		--: returns(String)
@@ -222,40 +286,6 @@ return function(memory)
 		if count_used_symbols(distance_counts, DISTANCE_SYMBOL_COUNT) == 0 then increment(distance_counts, 0) end
 		local literal_code_lengths, distance_code_lengths = code_lengths_from_counts(literal_counts, LITERAL_SYMBOL_COUNT, MAX_CODE_LENGTH), code_lengths_from_counts(distance_counts, DISTANCE_SYMBOL_COUNT, MAX_CODE_LENGTH)
 
-		-- The lengths of all codes, with symbols for repeated lengths (section 3.2.7).
-		local all_code_lengths, run_symbols, run_extra_values, run_symbol_counts = {}, {}, {}, new_integers(CODE_LENGTH_SYMBOL_COUNT)
-		--: is(all_code_lengths, List(Number)); is(run_symbols, List(Number)); is(run_extra_values, List(Number))
-		local literal_count, distance_count = count_used_symbols(literal_code_lengths, LITERAL_SYMBOL_COUNT), count_used_symbols(distance_code_lengths, DISTANCE_SYMBOL_COUNT)
-		for symbol = 0, literal_count - 1 do all_code_lengths[#all_code_lengths + 1] = literal_code_lengths:get(symbol) end
-		for symbol = 0, distance_count - 1 do all_code_lengths[#all_code_lengths + 1] = distance_code_lengths:get(symbol) end
-		local function add_run_symbol(symbol, extra_value)
-			--: is(symbol, Number); is(extra_value, Number)
-			--: returns()
-			run_symbols[#run_symbols + 1], run_extra_values[#run_extra_values + 1] = symbol, extra_value
-			increment(run_symbol_counts, symbol)
-		end
-		local index = 1
-		while index <= #all_code_lengths do
-			local code_length, run_length = all_code_lengths[index] or 0, 1
-			while all_code_lengths[index + run_length] == code_length do run_length = run_length + 1 end
-			if code_length == 0 and run_length >= 3 then
-				run_length = min(run_length, 138)
-				if run_length < 11 then add_run_symbol(17, run_length - 3) else add_run_symbol(18, run_length - 11) end
-			elseif code_length > 0 and run_length >= 4 then
-				run_length = min(run_length, 7)
-				add_run_symbol(code_length, 0)
-				add_run_symbol(16, run_length - 4)
-			else
-				run_length = 1
-				add_run_symbol(code_length, 0)
-			end
-			index = index + run_length
-		end
-		local run_symbol_code_lengths = code_lengths_from_counts(run_symbol_counts, CODE_LENGTH_SYMBOL_COUNT, MAX_CODE_LENGTH_CODE_LENGTH)
-		local run_symbol_codes, code_length_count = codes_from_lengths(run_symbol_code_lengths, CODE_LENGTH_SYMBOL_COUNT), 4
-		for order_index, symbol in ipairs(CODE_LENGTH_ORDER) do
-			if run_symbol_code_lengths:get(symbol) > 0 then code_length_count = max(code_length_count, order_index) end
-		end
 
 		local output_parts, bit_buffer, bit_count = {}, 0, 0
 		--: is(output_parts, List(String))
@@ -268,18 +298,7 @@ return function(memory)
 				bit_buffer, bit_count = floor(bit_buffer / 256), bit_count - 8
 			end
 		end
-		write_bits(is_last and 1 or 0, 1)
-		write_bits(2, 2)
-		write_bits(literal_count - 257, 5)
-		write_bits(distance_count - 1, 5)
-		write_bits(code_length_count - 4, 4)
-		for order_index, symbol in ipairs(CODE_LENGTH_ORDER) do
-			if order_index <= code_length_count then write_bits(run_symbol_code_lengths:get(symbol), 3) end
-		end
-		for run_index, symbol in ipairs(run_symbols) do
-			write_bits(run_symbol_codes:get(symbol), run_symbol_code_lengths:get(symbol))
-			write_bits(run_extra_values[run_index] or 0, symbol == 16 and 2 or symbol == 17 and 3 or symbol == 18 and 7 or 0)
-		end
+		write_block_header(write_bits, is_last, literal_code_lengths, distance_code_lengths)
 		local literal_codes, distance_codes = codes_from_lengths(literal_code_lengths, LITERAL_SYMBOL_COUNT), codes_from_lengths(distance_code_lengths, DISTANCE_SYMBOL_COUNT)
 		for token_index = 0, token_count - 1 do
 			local match_length, value = match_lengths:get(token_index), literals_or_distances:get(token_index)
@@ -300,6 +319,79 @@ return function(memory)
 		return table.concat(output_parts) .. (is_last and "" or "\0\0\255\255")
 	end
 
+	local function deflate_with_matches_at_one_distance(data, count, distance, pause)
+		--: is(data, memories.Bytes); is(count, Number); is(distance, Number); is(pause, Function({}, {}))
+		--: returns(String)
+		-- Calls on_literal with each byte that isn't part of a match, and on_match with the length of each match.
+		local function scan_repetitions(on_literal, on_match)
+			--: is(on_literal, Function({ Number }, {})); is(on_match, Function({ Number }, {}))
+			--: returns()
+			local position, symbols_until_pause = 0, SYMBOLS_BETWEEN_PAUSES
+			while position < count do
+				symbols_until_pause = symbols_until_pause - 1
+				if symbols_until_pause == 0 then
+					symbols_until_pause = SYMBOLS_BETWEEN_PAUSES
+					pause()
+				end
+				local length = 0
+				if position >= distance then
+					local longest = min(MAX_MATCH_LENGTH, count - position)
+					while length < longest and data:get(position + length) == data:get(position + length - distance) do length = length + 1 end
+				end
+				if length >= MIN_MATCH_LENGTH then
+					on_match(length)
+					position = position + length
+				else
+					on_literal(data:get(position))
+					position = position + 1
+				end
+			end
+		end
+		local literal_counts, distance_counts = new_integers(LITERAL_SYMBOL_COUNT), new_integers(DISTANCE_SYMBOL_COUNT)
+		local distance_symbol = find_distance_symbol(distance)
+		local match_count = 0
+		scan_repetitions(function(byte) literal_counts:set(byte, literal_counts:get(byte) + 1) end, function(length)
+			local symbol = length_symbols:get(length)
+			literal_counts:set(symbol, literal_counts:get(symbol) + 1)
+			match_count = match_count + 1
+		end)
+		literal_counts:set(END_OF_BLOCK, 1)
+		-- The header of a block can't contain fewer than one distance code (section 3.2.7).
+		distance_counts:set(distance_symbol, max(1, match_count))
+		local literal_code_lengths, distance_code_lengths = code_lengths_from_counts(literal_counts, LITERAL_SYMBOL_COUNT, MAX_CODE_LENGTH), code_lengths_from_counts(distance_counts, DISTANCE_SYMBOL_COUNT, MAX_CODE_LENGTH)
+		-- A code has at most 15 bits, so no byte of the data takes more than 2, and the header of the block is smaller than 400.
+		local output = memory.Bytes(count * 2 + 400)
+		local output_size, bit_buffer, bit_count = 0, 0, 0
+		local function write_bits(value, width)
+			--: is(value, Number); is(width, Number)
+			--: returns()
+			-- At most 7 bits wait and 15 are added, so they fit into the 32 that the bit operations have.
+			bit_buffer, bit_count = bor(bit_buffer, lshift(value, bit_count)), bit_count + width
+			while bit_count >= 8 do
+				output:set(output_size, band(bit_buffer, 255))
+				output_size = output_size + 1
+				bit_buffer, bit_count = rshift(bit_buffer, 8), bit_count - 8
+			end
+		end
+		write_block_header(write_bits, true, literal_code_lengths, distance_code_lengths)
+		local literal_codes, distance_codes = codes_from_lengths(literal_code_lengths, LITERAL_SYMBOL_COUNT), codes_from_lengths(distance_code_lengths, DISTANCE_SYMBOL_COUNT)
+		local function write_symbol(symbol)
+			--: is(symbol, Number)
+			--: returns()
+			write_bits(literal_codes:get(symbol), literal_code_lengths:get(symbol))
+		end
+		scan_repetitions(write_symbol, function(length)
+			local symbol = length_symbols:get(length)
+			write_symbol(symbol)
+			write_bits(length - length_base:get(symbol), length_extra:get(symbol))
+			write_bits(distance_codes:get(distance_symbol), distance_code_lengths:get(distance_symbol))
+			write_bits(distance - distance_base:get(distance_symbol), distance_extra:get(distance_symbol))
+		end)
+		write_symbol(END_OF_BLOCK)
+		if bit_count > 0 then write_bits(0, 8 - bit_count) end
+		return output:text(0, output_size)
+	end
+
 	local function gzip(data)
 		--: is(data, String)
 		--: returns(String)
@@ -311,5 +403,5 @@ return function(memory)
 		return "\31\139\8\0\0\0\0\0\0\255" .. deflate_chunk(data, true) .. uint32_bytes(crc32(0, data)) .. uint32_bytes(#data)
 	end
 
-	return { gzip = gzip, deflate_chunk = deflate_chunk }
+	return { gzip = gzip, deflate_chunk = deflate_chunk, deflate_with_matches_at_one_distance = deflate_with_matches_at_one_distance }
 end

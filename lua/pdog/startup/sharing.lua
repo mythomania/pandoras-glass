@@ -16,6 +16,7 @@ local chosen_document_page_converter = require("pdog.startup.document_page_conve
 local chosen_html_serializer = require("pdog.startup.html_serializer")
 local declared_settings = require("pdog.settings_schema")
 local document_readers = require("pdog.startup.document_readers")
+local sliced_computations = require("pdog.startup.sliced_computations")
 local devices_of = require("web.device_registry")
 local editing_pictures = require("pdog.image_editing")
 local drawing_models = require("pdog.drawing_models")
@@ -150,7 +151,7 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		local function documents_of(shared)
 			--: is(shared, shared_folder.Shared)
 			local document_tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, memory = memory_allocator, now_unix_seconds = get_current_unix_seconds } --: is(document_tools, zip_format.ZipFormatDependencies)
-			return require("pdog.rendering_texts")({ document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, path_of = shared.path_of, can_change = change ~= nil,
+			return require("pdog.rendering_texts")({ run_computation_in_slices = sliced_computations.create_run_in_slices(document_tools), document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", function(why) done(why) end) end } or nil })
 		end
 		local function limited(folder, path, only_saves)

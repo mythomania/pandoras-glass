@@ -61,8 +61,10 @@ end
 -- get_loaded_image: returns the image at a URL, or nil if there is none. It replaces the functions that load images.
 -- get_text_halo: returns the halo around all text.
 -- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
+-- run_document_preparation_in_slices: for set_document_source_in_slices, and for laying out a large document again. Without it, both are
+--   done at once.
 -- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
---: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), get_loaded_image = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), open_link = Function({ String }, {}) }
+--: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), get_loaded_image = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), run_document_preparation_in_slices = Optional(results.RunInSlices), open_link = Function({ String }, {}) }
 --: is_data_type(Options)
 -- text_block_index: index in BoxTree.text_blocks.
 --: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
@@ -80,12 +82,19 @@ end
 -- has_load_failed: The image can't be loaded or decoded.
 --: LoadedImage = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
 
+-- How many calls of pause there are for each look at the clock.
+local CALLS_PER_PAUSE = 16
+-- Laying out the flow of more leaves takes over 10 ms.
+local MAX_LEAVES_FOR_IMMEDIATE_REFLOW = 5000
 local SELECTION_COLOR, SEARCH_MATCH_COLOR = 0x663584E4, 0x66F5C211
 
 local ViewedDocument = {}
 ViewedDocument.__index = ViewedDocument
 
---: LayoutState = { styling = styles.Styling, page_boxes = box_tree.BoxTree, layout = page_layout.PageLayout, flow = page_layout.Flow, leaf_keys = List(String), leaf_index_by_key = Map(String, Number), canvas_color = Number, canvas_background_element = Optional(Element), width_breakpoints = List(Number), width = Number }
+-- The result of measure_content_height for a layout.
+--: ContentHeightMeasurement = { measured_page_layout = page_layout.PageLayout, measured_content_width = Number, max_measured_content_height = Number, measured_content_height = Number }
+-- is_layout_outdated: layout and flow have to be created again, but not the boxes.
+--: LayoutState = { styling = styles.Styling, page_boxes = box_tree.BoxTree, layout = page_layout.PageLayout, flow = page_layout.Flow, leaf_keys = List(String), leaf_index_by_key = Map(String, Number), get_cached_formula_layout = Function({ Element, properties.Style }, { formula_layout.FormulaLayout }), canvas_color = Number, canvas_background_element = Optional(Element), is_layout_outdated = Boolean, last_content_height_measurement = Optional(ContentHeightMeasurement), width_breakpoints = List(Number), width = Number }
 
 function M.create(options)
 	--: is(options, Options)
@@ -94,12 +103,13 @@ function M.create(options)
 	--: is(page, dom_tree.Page)
 	local text_by_block_index, leaf_layouts, loaded_images, previous_images, loaded_style_sheets, is_expanded_by_details, pending_operations, previous_leaf_keys, search_matches, matches_by_text_block = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(text_by_block_index, Map(Number, String)); is(leaf_layouts, Map(String, LeafLayout)); is(loaded_images, Map(String, LoadedImage)); is(previous_images, Map(String, LoadedImage)); is(loaded_style_sheets, Map(String, String)); is(is_expanded_by_details, Map(Element, Boolean)); is(pending_operations, List(results.Operation)); is(previous_leaf_keys, List(String)); is(search_matches, List(SearchMatch)); is(matches_by_text_block, Map(Number, List(SearchMatch)))
+	local details_elements = {} --: is(details_elements, List(Element))
 	local viewport = { width = 600, height = 400, screen_width = 600, screen_height = 400, device_pixel_ratio = 1 }
 	--: is(viewport, Viewport)
 	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(text_colors_by_code, Map(documents.CodeBlock, List(page_painter.TextColorRange)))
 	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, loaded_images = loaded_images, previous_images = previous_images, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
-		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
-	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
+		viewport = viewport, layout_state = nil, source_preparation = nil, running_reflow = nil, details_elements = details_elements, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
+	--: is(self.source_preparation, Optional(SourcePreparation)); is(self.running_reflow, Optional(RunningReflow)); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
 end
 
@@ -158,6 +168,15 @@ local function request_resource(self, url, resource_type, on_loaded, on_missing)
 	if load_resource then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else on_missing() end
 end
 
+-- The boxes and their styles stay, as they don't depend on the images.
+local function forget_image_sizes(self)
+	--: is(self, ViewedDocument)
+	--: returns()
+	local layout_state = self.layout_state
+	if layout_state then layout_state.is_layout_outdated = true end
+	self.leaf_layouts = {}
+end
+
 local function get_image(self, element)
 	--: is(self, ViewedDocument); is(element, Element)
 	--: returns(Optional(pixel_images.PixelImage))
@@ -177,7 +196,7 @@ local function get_image(self, element)
 		if self.loaded_images[url] ~= loaded_image then return end
 		loaded_image.has_load_failed = true
 		if is_starting then return end
-		self.layout_state, self.leaf_layouts = nil, {}
+		forget_image_sizes(self)
 		record_new_version(self)
 	end
 	local function show_image(image)
@@ -185,7 +204,7 @@ local function get_image(self, element)
 		--: returns()
 		if self.loaded_images[url] ~= loaded_image then return end
 		loaded_image.image = image
-		self.layout_state, self.leaf_layouts = nil, {}
+		forget_image_sizes(self)
 		record_new_version(self)
 	end
 	local load_image = self.options.load_image
@@ -225,14 +244,20 @@ local function get_media_environment(self)
 	return environment
 end
 
+local function load_style_sheets(page, document_style_sheet, loaded_style_sheets, pause)
+	--: is(pause, Optional(Function({}, {}))); is(page, dom_tree.Page); is(document_style_sheet, String); is(loaded_style_sheets, Map(String, String))
+	--: returns(styles.StyleSheets)
+	local additional_sheets = { document_style_sheet }
+	--: is(additional_sheets, List(String))
+	return styles.load(page, { pause_style_loading = pause, additional_sheets = document_style_sheet ~= "" and additional_sheets or nil, find_style_sheet = function(url)
+		return loaded_style_sheets[url]
+	end })
+end
+
 local function reload_style_sheets(self)
 	--: is(self, ViewedDocument)
 	--: returns()
-	local additional_sheets = { self.document_style_sheet }
-	--: is(additional_sheets, List(String))
-	self.style_sheets = styles.load(self.page, { additional_sheets = self.document_style_sheet ~= "" and additional_sheets or nil, find_style_sheet = function(url)
-		return self.loaded_style_sheets[url]
-	end })
+	self.style_sheets = load_style_sheets(self.page, self.document_style_sheet, self.loaded_style_sheets, nil)
 	self.layout_state, self.leaf_layouts, self.report = nil, {}, nil
 end
 
@@ -258,29 +283,33 @@ local function get_text(self, text_block_index)
 	return text
 end
 
-local function update_layout(self)
-	--: is(self, ViewedDocument)
-	--: returns(LayoutState)
-	local viewport, known_state = self.viewport, self.layout_state
-	if known_state then
-		if known_state.width == viewport.width then return known_state end
-		-- If no media query changes its result, the boxes stay the same at another width.
-		local crosses_breakpoint = false
-		for _, breakpoint in ipairs(known_state.width_breakpoints) do crosses_breakpoint = crosses_breakpoint or (known_state.width < breakpoint) ~= (viewport.width < breakpoint) end
-		if not crosses_breakpoint then
-			known_state.flow, known_state.width = known_state.layout.layout_flow(viewport.width, viewport.height), viewport.width
-			self.leaf_layouts = {}
-			return known_state
-		end
-	end
-	local environment = get_media_environment(self)
-	local styling = styles.create_styling(self.style_sheets, environment)
-	local page_boxes = box_tree.create(self.page, styling, { is_details_open = function(element)
+local function create_page_layout(self, page, page_boxes, get_formula_layout, is_document)
+	--: is(self, ViewedDocument); is(page, dom_tree.Page); is(page_boxes, box_tree.BoxTree); is(get_formula_layout, Function({ Element, properties.Style }, { formula_layout.FormulaLayout })); is(is_document, Boolean)
+	--: returns(page_layout.PageLayout)
+	return page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = page.quirks_mode ~= "no", is_quirks_mode = page.quirks_mode == "quirks", scales_limited_images = is_document, get_formula_layout = get_formula_layout, get_natural_size = function(element)
 		--: is(element, Element)
-		local is_expanded = self.is_expanded_by_details[element]
-		if is_expanded == nil then return element.attributes.open ~= nil end
-		return is_expanded
+		local image = get_image(self, element)
+		if not image then return nil end
+		local size = { image.width, image.height }
+		--: is(size, page_layout.NaturalSize)
+		return size
+	end, is_image_missing = function(element)
+		--: is(element, Element)
+		local loaded_image = self.loaded_images[element.attributes.src or ""]
+		return loaded_image ~= nil and loaded_image.has_load_failed
 	end })
+end
+
+-- What is calculated from a source before it's shown. layout_state: nil if it isn't calculated yet.
+--: PreparedSource = { source_page = dom_tree.Page, source_blocks_by_element = Map(Element, documents.DocumentBlock), source_style_sheet = String, source_style_sheets = styles.StyleSheets, source_details_elements = List(Element), source_layout_state = Optional(LayoutState) }
+
+-- Lays out a page for the present viewport. is_details_open: gets a <details>.
+local function create_layout_state(self, page, style_sheets, is_document, is_details_open, pause)
+	--: is(self, ViewedDocument); is(page, dom_tree.Page); is(style_sheets, styles.StyleSheets); is(is_document, Boolean); is(is_details_open, Function({ Element }, { Boolean })); is(pause, Optional(Function({}, {})))
+	--: returns(LayoutState)
+	local viewport, environment = self.viewport, get_media_environment(self)
+	local styling = styles.create_styling(style_sheets, environment)
+	local page_boxes = box_tree.create(page, styling, { is_details_open = is_details_open, pause_box_creation = pause })
 	local formula_layouts = weak_map()
 	--: is(formula_layouts, Map(Element, formula_layout.FormulaLayout))
 	local function get_formula_layout(element, style)
@@ -296,26 +325,15 @@ local function update_layout(self)
 		end
 		return layout
 	end
-	local source = self.source
-	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", scales_limited_images = source ~= nil and source.discriminator == "document", get_formula_layout = get_formula_layout, get_natural_size = function(element)
-		--: is(element, Element)
-		local image = get_image(self, element)
-		if not image then return nil end
-		local size = { image.width, image.height }
-		--: is(size, page_layout.NaturalSize)
-		return size
-	end, is_image_missing = function(element)
-		--: is(element, Element)
-		local loaded_image = self.loaded_images[element.attributes.src or ""]
-		return loaded_image ~= nil and loaded_image.has_load_failed
-	end })
-	local flow = layout.layout_flow(viewport.width, viewport.height)
-	local canvas_color, canvas_background_element = page_painter.find_canvas_background(self.page, styling)
-	local layout_state = { styling = styling, page_boxes = page_boxes, layout = layout, flow = flow, leaf_keys = {}, leaf_index_by_key = {}, canvas_color = canvas_color, canvas_background_element = canvas_background_element, width_breakpoints = styles.list_width_breakpoints(self.style_sheets, environment), width = viewport.width }
+	local layout = create_page_layout(self, page, page_boxes, get_formula_layout, is_document)
+	local flow = layout.layout_flow(viewport.width, viewport.height, pause)
+	local canvas_color, canvas_background_element = page_painter.find_canvas_background(page, styling)
+	local layout_state = { styling = styling, page_boxes = page_boxes, layout = layout, flow = flow, leaf_keys = {}, leaf_index_by_key = {}, get_cached_formula_layout = get_formula_layout, canvas_color = canvas_color, canvas_background_element = canvas_background_element, is_layout_outdated = false, last_content_height_measurement = nil, width_breakpoints = styles.list_width_breakpoints(style_sheets, environment), width = viewport.width }
 	--: is(layout_state, LayoutState)
 	local counts = {}
 	--: is(counts, Map(String, Number))
 	for i, leaf in ipairs(flow.leaves) do
+		if pause then pause() end
 		local key_parts = { leaf.element and leaf.element.name or "" }
 		--: is(key_parts, List(String))
 		-- The text before white space processing, as getting the processed text would create the inline formatting context of each leaf.
@@ -331,7 +349,75 @@ local function update_layout(self)
 		if count > 1 then key = key .. "." .. count end
 		layout_state.leaf_keys[i], layout_state.leaf_index_by_key[key] = key, i
 	end
-	self.layout_state, self.text_by_block_index, self.leaf_layouts, self.get_formula_layout = layout_state, {}, {}, get_formula_layout
+	return layout_state
+end
+
+local function create_infrequent_pause(yield)
+	--: is(yield, Function({}, {}))
+	--: returns(Function({}, {}))
+	local calls_until_pause = CALLS_PER_PAUSE
+	return function()
+		calls_until_pause = calls_until_pause - 1
+		if calls_until_pause > 0 then return end
+		calls_until_pause = CALLS_PER_PAUSE
+		yield()
+	end
+end
+
+-- One that is running, so that its end can be told from that of a canceled one.
+--: RunningReflow = { reflow_operation = results.Operation }
+
+-- Lays out the same boxes for the present viewport and images, without blocking the event loop. The previous layout stays until then. What
+-- changes meanwhile is laid out by the next update_layout.
+local function start_reflow_in_slices(self, layout_state, run_in_slices)
+	--: is(self, ViewedDocument); is(layout_state, LayoutState); is(run_in_slices, results.RunInSlices)
+	--: returns()
+	if self.running_reflow then return end
+	local viewport, layout, flow, running_reflow = self.viewport, layout_state.layout, nil, nil --: is(flow, Optional(page_layout.Flow)); is(running_reflow, Optional(RunningReflow))
+	if layout_state.is_layout_outdated then layout = create_page_layout(self, self.page, layout_state.page_boxes, layout_state.get_cached_formula_layout, true) end
+	layout_state.is_layout_outdated = false
+	local operation = run_in_slices(function(yield) flow = layout.layout_flow(viewport.width, viewport.height, create_infrequent_pause(yield)) end, function(result)
+		--: is(result, results.Result(results.NoValue))
+		if not running_reflow or self.running_reflow ~= running_reflow then return end
+		self.running_reflow = nil
+		if self.layout_state == layout_state then
+			if result.discriminator == "done" and flow then layout_state.layout, layout_state.flow, layout_state.width, self.leaf_layouts = layout, flow, viewport.width, {}
+			else self.layout_state = nil end
+		end
+		self.changes:record_change("")
+	end)
+	running_reflow = { reflow_operation = operation }
+	self.running_reflow = running_reflow
+end
+
+local function update_layout(self)
+	--: is(self, ViewedDocument)
+	--: returns(LayoutState)
+	local viewport, known_state, source = self.viewport, self.layout_state, self.source
+	local is_document = source ~= nil and source.discriminator == "document"
+	if known_state then
+		local run_in_slices = self.options.run_document_preparation_in_slices
+		if is_document and run_in_slices and #known_state.leaf_keys > MAX_LEAVES_FOR_IMMEDIATE_REFLOW then
+			if known_state.is_layout_outdated or known_state.width ~= viewport.width then start_reflow_in_slices(self, known_state, run_in_slices) end
+			return known_state
+		end
+		if known_state.is_layout_outdated then known_state.layout = create_page_layout(self, self.page, known_state.page_boxes, known_state.get_cached_formula_layout, is_document)
+		elseif known_state.width == viewport.width then return known_state end
+		-- If no media query changes its result, the boxes stay the same at another width.
+		local crosses_breakpoint = false
+		for _, breakpoint in ipairs(known_state.width_breakpoints) do crosses_breakpoint = crosses_breakpoint or (known_state.width < breakpoint) ~= (viewport.width < breakpoint) end
+		if not crosses_breakpoint then
+			known_state.flow, known_state.width = known_state.layout.layout_flow(viewport.width, viewport.height), viewport.width
+			known_state.is_layout_outdated, self.leaf_layouts = false, {}
+			return known_state
+		end
+	end
+	local layout_state = create_layout_state(self, self.page, self.style_sheets, is_document, function(element)
+		local is_expanded = self.is_expanded_by_details[element]
+		if is_expanded == nil then return element.attributes.open ~= nil end
+		return is_expanded
+	end, nil)
+	self.layout_state, self.text_by_block_index, self.leaf_layouts = layout_state, {}, {}
 	return layout_state
 end
 
@@ -342,33 +428,32 @@ function ViewedDocument:set_viewport(viewport)
 	local old_viewport = self.viewport
 	if viewport.width == old_viewport.width and viewport.height == old_viewport.height and viewport.device_pixel_ratio == old_viewport.device_pixel_ratio and viewport.screen_width == old_viewport.screen_width and viewport.screen_height == old_viewport.screen_height then return end
 	self.viewport = viewport
-	-- Media queries and viewport units can depend on the height and the device pixel ratio.
-	if viewport.device_pixel_ratio ~= old_viewport.device_pixel_ratio or viewport.height ~= old_viewport.height then self.layout_state = nil end
+	-- Border widths depend on the device pixel ratio. Media queries, viewport units and percentages can depend on the height, but the style
+	-- sheets of document page converters have none that do.
+	local source = self.source
+	local depends_on_height = not source or source.discriminator ~= "document"
+	if viewport.device_pixel_ratio ~= old_viewport.device_pixel_ratio or depends_on_height and viewport.height ~= old_viewport.height then self.layout_state = nil end
 	self.leaf_layouts = {}
 	self.changes:record_change("")
 end
 
--- Asks for the document style again and applies it.
-function ViewedDocument:reload_styles()
-	--: returns()
-	local source = self.source
-	if source then self:set_source(source, false) end
+-- loaded_style_sheets: by URL.
+local function prepare_source(source, loaded_style_sheets, pause)
+	--: is(source, Source); is(loaded_style_sheets, Map(String, String)); is(pause, Optional(Function({}, {})))
+	--: returns(PreparedSource)
+	local page, blocks_by_element, style_sheet = nil, {}, "" --: is(page, Optional(dom_tree.Page)); is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(style_sheet, String)
+	if source.discriminator == "page" then page = html.parse_page(source.html)
+	elseif source.discriminator == "tree" then page, style_sheet = source.create_dom_page(), source.dom_page_css
+	else
+		local page_options = source.document_page_options
+		page, blocks_by_element = source.document_page_converter.convert_document_to_page(source.document, { get_syntax_tree = page_options.get_syntax_tree, get_image_replacement = page_options.get_image_replacement, pause_page_conversion = pause })
+		style_sheet = source.document_page_converter.create_document_css(source.get_document_style())
+	end
+	return { source_page = page, source_blocks_by_element = blocks_by_element, source_style_sheet = style_sheet, source_style_sheets = load_style_sheets(page, style_sheet, loaded_style_sheets, pause), source_details_elements = dom_tree.list_descendant_elements_by_name(page.root, "details", pause), source_layout_state = nil }
 end
 
-local function list_details_elements(self)
-	--: is(self, ViewedDocument)
-	--: returns(List(Element))
-	local details_elements = {}
-	--: is(details_elements, List(Element))
-	for _, element in ipairs(dom_tree.list_descendant_elements(self.page.root)) do if element.name == "details" then details_elements[#details_elements + 1] = element end end
-	return details_elements
-end
-
--- Shows another document. The scroll position and the selection stay at the same leaves as long as these exist.
--- is_new_version: the document is a new version of the one shown now. Then expanded <details> stay expanded, and each image stays until
--- its new version is loaded.
-function ViewedDocument:set_source(source, is_new_version)
-	--: is(source, Source); is(is_new_version, Boolean)
+local function show_prepared_source(self, source, is_new_version, prepared_source)
+	--: is(self, ViewedDocument); is(source, Source); is(is_new_version, Boolean); is(prepared_source, PreparedSource)
 	--: returns()
 	local old_layout_state, old_anchor, old_focus = self.layout_state, self.selection_anchor, self.selection_focus
 	--: SavedPosition = { leaf_key = String, text_block_offset = Number, byte_offset = Number, text = String }
@@ -384,7 +469,7 @@ function ViewedDocument:set_source(source, is_new_version)
 	local saved_anchor, saved_focus = save_position(old_anchor), save_position(old_focus)
 	for _, operation in ipairs(self.pending_operations) do operation.cancel() end
 	self.pending_operations, self.previous_leaf_keys = {}, old_layout_state and old_layout_state.leaf_keys or {}
-	local is_same_source = self.source == source
+	local is_same_source, loaded_style_sheets = self.source == source, self.loaded_style_sheets
 	self.source, self.selection_anchor, self.selection_focus = source, nil, nil
 	if not is_same_source then self.previous_images, self.loaded_images, self.loaded_style_sheets = is_new_version and self.loaded_images or {}, {}, {} else
 		-- The operations that loaded the others were canceled above, so they're requested again.
@@ -393,22 +478,18 @@ function ViewedDocument:set_source(source, is_new_version)
 	-- By their number in the page, as the new tree has other elements.
 	local is_expanded_by_index = {}
 	--: is(is_expanded_by_index, Map(Number, Boolean))
-	if is_same_source or is_new_version then for i, details in ipairs(list_details_elements(self)) do is_expanded_by_index[i] = self.is_expanded_by_details[details] end end
-	self.is_expanded_by_details = {}
-	local blocks_by_element = {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock))
-	if source.discriminator == "page" then self.page, self.document_style_sheet = html.parse_page(source.html), ""
-	elseif source.discriminator == "tree" then self.page, self.document_style_sheet = source.create_dom_page(), source.dom_page_css
-	else
-		self.page, blocks_by_element = source.document_page_converter.convert_document_to_page(source.document, source.document_page_options)
-		self.document_style_sheet = source.document_page_converter.create_document_css(source.get_document_style())
-	end
-	self.blocks_by_element, self.text_colors_by_code = blocks_by_element, {}
-	for i, details in ipairs(list_details_elements(self)) do
+	if is_same_source or is_new_version then for i, details in ipairs(self.details_elements) do is_expanded_by_index[i] = self.is_expanded_by_details[details] end end
+	self.is_expanded_by_details, self.details_elements = {}, prepared_source.source_details_elements
+	self.page, self.document_style_sheet, self.style_sheets = prepared_source.source_page, prepared_source.source_style_sheet, prepared_source.source_style_sheets
+	self.blocks_by_element, self.text_colors_by_code = prepared_source.source_blocks_by_element, {}
+	self.layout_state, self.text_by_block_index, self.leaf_layouts, self.report = prepared_source.source_layout_state, {}, {}, nil
+	for i, details in ipairs(self.details_elements) do
 		local is_expanded = is_expanded_by_index[i]
+		-- The layout was prepared with the attributes of the document.
+		if is_expanded ~= nil and is_expanded ~= (details.attributes.open ~= nil) then self.layout_state = nil end
 		self.is_expanded_by_details[details] = is_expanded
 		if is_expanded ~= nil then details.attributes.open = is_expanded and "" or nil end
 	end
-	reload_style_sheets(self)
 	for _, url in ipairs(self.style_sheets.missing_urls) do
 		request_resource(self, url, "style", function(bytes)
 			self.loaded_style_sheets[url] = bytes
@@ -432,6 +513,75 @@ function ViewedDocument:set_source(source, is_new_version)
 	end
 	if self.search_text ~= "" then self:set_search_text(self.search_text, self.ignores_case) end
 	record_new_version(self)
+end
+
+-- Shows another source. The scroll position and the selection stay at the same leaves as long as these exist.
+-- is_new_version: the source is a new version of the one shown now. Then expanded <details> stay expanded, and each image stays until its
+-- new version is loaded.
+function ViewedDocument:set_source(source, is_new_version)
+	--: is(source, Source); is(is_new_version, Boolean)
+	--: returns()
+	self:cancel_source_preparation()
+	show_prepared_source(self, source, is_new_version, prepare_source(source, self.source == source and self.loaded_style_sheets or {}, nil))
+end
+
+-- The source that will be shown once it's prepared. on_source_shown: gets the reason if it can't be.
+--: SourcePreparation = { prepared_document_source = DocumentSource, is_new_document_version = Boolean, on_source_shown = Function({ Optional(String) }, {}), preparation_operation = results.Operation }
+
+-- The same for a document, which is prepared in slices, so a long one doesn't block the event loop. The present source stays until then. If
+-- another source is set meanwhile, or this is canceled, on_source_shown isn't called.
+function ViewedDocument:set_document_source_in_slices(source, is_new_version, on_source_shown)
+	--: is(source, DocumentSource); is(is_new_version, Boolean); is(on_source_shown, Function({ Optional(String) }, {}))
+	--: returns()
+	self:cancel_source_preparation()
+	local run_in_slices = self.options.run_document_preparation_in_slices
+	if not run_in_slices then
+		self:set_source(source, is_new_version)
+		return on_source_shown(nil)
+	end
+	local prepared_source, preparation = nil, nil --: is(prepared_source, Optional(PreparedSource)); is(preparation, Optional(SourcePreparation))
+	local operation = run_in_slices(function(yield)
+		local pause = create_infrequent_pause(yield)
+		local prepared = prepare_source(source, {}, pause)
+		prepared.source_layout_state = create_layout_state(self, prepared.source_page, prepared.source_style_sheets, true, function(element) return element.attributes.open ~= nil end, pause)
+		prepared_source = prepared
+	end, function(result)
+		--: is(result, results.Result(results.NoValue))
+		if not preparation or self.source_preparation ~= preparation then return end
+		self.source_preparation = nil
+		if result.discriminator ~= "done" then return on_source_shown(results.error_message_from_result(result)) end
+		if not prepared_source then return end
+		show_prepared_source(self, source, is_new_version, prepared_source)
+		on_source_shown(nil)
+	end)
+	preparation = { prepared_document_source = source, is_new_document_version = is_new_version, on_source_shown = on_source_shown, preparation_operation = operation }
+	self.source_preparation = preparation
+end
+
+function ViewedDocument:cancel_source_preparation()
+	--: returns()
+	local preparation = self.source_preparation
+	self.source_preparation = nil
+	if preparation then preparation.preparation_operation.cancel() end
+end
+
+-- Stops all calculations that run in slices.
+function ViewedDocument:close()
+	--: returns()
+	self:cancel_source_preparation()
+	local running_reflow = self.running_reflow
+	self.running_reflow = nil
+	if running_reflow then running_reflow.reflow_operation.cancel() end
+end
+
+-- Asks for the document style again and applies it.
+function ViewedDocument:reload_styles()
+	--: returns()
+	local source, preparation = self.source, self.source_preparation
+	if preparation then self:set_document_source_in_slices(preparation.prepared_document_source, preparation.is_new_document_version, preparation.on_source_shown)
+	elseif not source then return
+	elseif source.discriminator == "document" then self:set_document_source_in_slices(source, false, function() end)
+	else self:set_source(source, false) end
 end
 
 function ViewedDocument:get_source()
@@ -554,6 +704,29 @@ local function get_readable_text(self, text_block_index, start_byte, end_byte, i
 		label_index = label_index + 1
 		return labels[label_index] or ""
 	end))
+end
+
+-- Returns the height of the content at this width, or max_height if it's higher than that. The viewport and the layout stay as they are.
+function ViewedDocument:measure_content_height(width, max_height)
+	--: is(width, Number); is(max_height, Number)
+	--: returns(Number)
+	self.changes:record_read("")
+	local layout_state = update_layout(self)
+	-- So many leaves are higher than any window.
+	if #layout_state.leaf_keys > MAX_LEAVES_FOR_IMMEDIATE_REFLOW then return max_height end
+	local layout, last_measurement = layout_state.layout, layout_state.last_content_height_measurement
+	if last_measurement and last_measurement.measured_page_layout == layout and last_measurement.measured_content_width == width and last_measurement.max_measured_content_height == max_height then return last_measurement.measured_content_height end
+	local flow = layout_state.width == width and layout_state.flow or layout.layout_flow(width, self.viewport.height)
+	local height = flow.space_below
+	for _, leaf in ipairs(flow.leaves) do
+		local fragment = leaf.layout()
+		height = height + leaf.space_above + fragment.y + fragment.height
+		if height >= max_height then break end
+	end
+	height = math.min(height, max_height)
+	local measurement = { measured_page_layout = layout, measured_content_width = width, max_measured_content_height = max_height, measured_content_height = height } --: is(measurement, ContentHeightMeasurement)
+	layout_state.last_content_height_measurement = measurement
+	return height
 end
 
 function ViewedDocument:get_leaf_layout(key)
@@ -694,9 +867,9 @@ end
 function ViewedDocument:draw_leaf(key, display_list, leaf_part)
 	--: is(key, String); is(display_list, display_lists.DisplayList); is(leaf_part, LeafPart)
 	--: returns()
-	local leaf_layout, layout_state, get_formula_layout = self:get_leaf_layout(key), update_layout(self), self.get_formula_layout
-	if not leaf_layout or not get_formula_layout then return end
-	local options = { get_image = function(element) return get_image(self, element) end, get_formula_layout = get_formula_layout, get_highlights = function(text_block_index) return list_highlights(self, text_block_index) end, get_text_colors = function(text_block_index) return get_text_colors(self, text_block_index) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = layout_state.canvas_background_element }
+	local leaf_layout, layout_state = self:get_leaf_layout(key), update_layout(self)
+	if not leaf_layout then return end
+	local options = { get_image = function(element) return get_image(self, element) end, get_formula_layout = layout_state.get_cached_formula_layout, get_highlights = function(text_block_index) return list_highlights(self, text_block_index) end, get_text_colors = function(text_block_index) return get_text_colors(self, text_block_index) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = layout_state.canvas_background_element }
 	--: is(options, page_painter.Options)
 	if leaf_part ~= "content" then for _, container_fragment in ipairs(leaf_layout.container_fragments) do page_painter.paint(display_list, container_fragment, 0, leaf_layout.space_above, options) end end
 	if leaf_part ~= "container backgrounds" then page_painter.paint(display_list, leaf_layout.fragment, 0, leaf_layout.space_above, options) end

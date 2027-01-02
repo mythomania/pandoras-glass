@@ -185,8 +185,9 @@ end
 
 -- Returns the HTML of an element including its own tags, like `outerHTML`. Two differences make the result stable: Attributes are sorted by
 -- name, and a line break at the start of <pre>, <listing> and <textarea> is doubled, because parsers drop the first one.
-function M.serialize(element)
-	--: is(element, tree.Element)
+-- pause: called regularly.
+function M.serialize(element, pause)
+	--: is(element, tree.Element); is(pause, Optional(Function({}, {})))
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
@@ -196,6 +197,7 @@ function M.serialize(element)
 	while #pending_nodes > 0 do
 		local node, is_end_tag = table.remove(pending_nodes), table.remove(pending_end_tags)
 		if not node then break end
+		if pause then pause() end
 		if node.discriminator == "text" then
 			local parent = node.parent
 			parts[#parts + 1] = parent and parent.element_namespace == "html" and RAW_TEXT_ELEMENTS[parent.name] and node.text or escape_text(node.text)

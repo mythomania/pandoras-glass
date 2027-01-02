@@ -17,7 +17,7 @@ local values = require("web.json_validation")
 
 local M = {}
 
---: ImageFormatOptions = { format = String, quality_preset = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions) }
+--: ImageFormatOptions = { format = String, quality_preset = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions), prefers_fast_png_compression = Optional(Boolean) }
 -- recognized: its name in media.format_detection.
 -- is_exact: always. can_be_exact: with the step "exact". has_steps: it has qualities. moves: it can be an animation
 --: Format = { recognized = String, id = String, label = String, words = String, ending = String, is_exact = Boolean, can_be_exact = Boolean, has_steps = Boolean, has_alpha = Boolean, moves = Boolean, note = String, least = Number }

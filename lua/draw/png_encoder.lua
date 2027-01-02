@@ -66,7 +66,7 @@ return function(memory)
 			compressed_parts[#compressed_parts + 1] = deflate_chunk(bytes:text(offset, count), offset + count == size_bytes)
 			if pause then pause() end
 		end
-		local checksum = png_chunks.encode_adler32(png_chunks.update_adler32(1, 0, bytes, size_bytes))
+		local checksum = png_chunks.encode_adler32(png_chunks.update_adler32(1, 0, bytes, 0, size_bytes))
 		-- 11.2.1: 8 bits per channel, and truecolor with or without alpha.
 		local header = png_chunks.encode_u32(width) .. png_chunks.encode_u32(height) .. "\8" .. (is_opaque and "\2" or "\6") .. "\0\0\0"
 		return png_chunks.SIGNATURE .. chunk_encoder.encode_chunk("IHDR", header)
