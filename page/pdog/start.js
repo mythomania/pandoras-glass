@@ -13,9 +13,9 @@ const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @typ
 const bridge = {
 	native, picture_of, formatted_text_converter: create_formatted_text_converter(() => undefined),
 	addressed: (/** @type {unknown} */ pictures) => pictures,
-	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
+	document_in: (/** @type {import("../pdog/viewer.js").View} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/text_field.js").Field} */ field) => field.difference(),
-	read_only: (/** @type {any} */ { key, style_rule, font_family, text_field }) => ({ discriminator: "text", key, style_rule, font_family, text: text_field.get_text(), live_highlighting: text_field.live_highlighting }),
+	read_only: (/** @type {import("../ui/page_description.js").FieldElement} */ { key, style_rule, font_family, text_field }) => ({ discriminator: "text", key, style_rule, font_family, text: text_field.get_text(), live_highlighting: text_field.live_highlighting }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
 	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {
@@ -37,7 +37,7 @@ const parts = {
 	bytes: { bytes_of: bytes_from_text, text_of: text_from_bytes }, is_old_wanted: is_cached_only_requested, bridge, picture_of,
 	// Only the font size of the settings is applied here.
 	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ is_right_to_left: false, has_font_weights: true, get_text_style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size_scale ?? 1) }) }),
-	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.set_help(helping),
+	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {import("../browser_client/javascript_modules.js").Helping} */ helping) => field.set_help(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ url: address, width: w, height: h }),
@@ -62,4 +62,4 @@ const parts = {
 	let_go: (/** @type {{ url: string }} */ { url }) => URL.revokeObjectURL(url),
 	drawing_documents,
 };
-start(/** @type {any} */ (window), /** @type {Parts} */ (parts));
+start(window, /** @type {Parts} */ (parts));

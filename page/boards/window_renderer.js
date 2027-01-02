@@ -210,7 +210,7 @@ function create(_, now_ms) {
 			const { background_color: under } = look;
 			if (under !== undefined) {
 				for (const [name, value] of Object.entries({ x: at(area.x), y: at(area.y), width: at(area.w), height: at(area.h), fill: paint(under) })) back.setAttribute(name, value);
-				nodes.unshift(/** @type {any} */ (back));
+				nodes.unshift(back);
 			}
 			const wanted = new Set(/** @type {Element[]} */ (nodes));
 			for (const node of [...all.children]) if (!wanted.has(node)) node.remove();
