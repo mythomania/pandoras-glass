@@ -65,7 +65,7 @@ The usual layout, made of the pieces in [changeable_ui.md](changeable_ui.md): a 
 
 ### Order of work
 
-1. Typed values about things in the store. Their design is missing, and notes can't be built before it.
+1. Typed values about things in the store ([stored_values.md](stored_values.md)). Notes can't be built before them.
 2. Formatted text as such a value, with links and embedded things as references. `notes/store_notebook.lua`, which stores Markdown and tags, is then removed. The app doesn't use it, so nothing has to be converted.
 3. The notes window, after the settings cascade and the first windows made of the new UI pieces. Notebooks of other apps are shown in the same window.
 4. The global shortcut.

@@ -215,7 +215,8 @@ M.people = {
 	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	open_item_file = { label = "Open file in new window", words = "item own separate node", is_here = true },
-	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
+	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw tldraw drawing", is_here = true },
+	board_page = { label = "Page", words = "board drawing tldraw switch", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
 	as_formatted = { label = "Show formatted", slot_group = "view", is_here = true },
 	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
@@ -833,7 +834,7 @@ M.slots = {
 -- The controls for editing come after the main row ("actions" and "more"), so that opening them moves none of its buttons. "changes" comes first on its
 -- side: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before it: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.side_controls = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "loses", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
+M.side_controls = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "board_page", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "loses", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.side_controls, List(Beside))
 
 -- What the main row of controls beside a window has while nobody has changed it, by the view that shows the file. Views without a line still have "actions" as described below.
@@ -1034,6 +1035,7 @@ M.groups = {
 		model_load_anyway
 		reset_view
 		camera
+		board_page
 		font_face
 		font_style
 		font_features
