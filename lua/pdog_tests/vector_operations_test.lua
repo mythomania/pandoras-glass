@@ -117,7 +117,7 @@ function T.more_pixels_than_machine_code_can_count_are_refused()
 		local pixels = guarded.place_pixels({ 1 }, true)
 		for _, count in ipairs({ 2 ^ 31, 2 ^ 32, 2 ^ 32 + 1 }) do
 			local message = message_of(blend, pixels, 0, pixels, 2 ^ 33, count)
-			assert(message:find_guarded_memory_address("from 0 to 2147483647", 1, true), message)
+			assert(message:find("from 0 to 2147483647", 1, true), message)
 		end
 	end
 end
