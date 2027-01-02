@@ -2811,7 +2811,6 @@ export class Box {
 	constructor(first, size) {
 		const name = first + "!";
 		this.shown = false;
-		/** @type {"large" | "box"} */
 		this.label = "box";
 		this.area = size * size;
 		if (this.area > 9) this.label = "large";

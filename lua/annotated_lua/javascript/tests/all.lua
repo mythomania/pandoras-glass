@@ -160,7 +160,7 @@ function parts.random(first, last)
 		-- build makes.
 		copy(root .. "/page/lua.js", folder .. "/lua.js")
 		make_dirs(folder .. "/unicode")
-		copy(root .. "/page/unicode/text_operations.js", folder .. "/unicode/texts.js")
+		copy(root .. "/page/unicode/text_operations.js", folder .. "/unicode/text_operations.js")
 		copy(TESTS .. "/package.json", folder .. "/package.json")
 		if files.find_file_type(folder .. "/expected.txt") then
 			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: bin/pdog start=annotated_lua.run javascript/tests/random_test.lua " .. seed .. " 40") end
