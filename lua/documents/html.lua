@@ -38,7 +38,7 @@ end
 local CODE_ELEMENTS = set_from_words("code kbd samp tt")
 local HIDDEN_ELEMENTS = set_from_words("script style template head title noscript")
 local TRANSPARENT_ELEMENTS = set_from_words("html body div section article main center form fieldset hgroup search address")
-local GROUP_ROLE_BY_ELEMENT_NAME = { header = "header", footer = "footer", nav = "navigation", aside = "aside", details = "details", figure = "figure", figcaption = "caption", caption = "caption", dl = "definitions", dt = "term", dd = "definition", dialog = "dialog" }
+local GROUP_ROLE_BY_ELEMENT_NAME = { header = "header", footer = "footer", nav = "navigation", aside = "aside", details = "details", summary = "summary", figure = "figure", figcaption = "caption", caption = "caption", dl = "definitions", dt = "term", dd = "definition", dialog = "dialog" }
 --: is(GROUP_ROLE_BY_ELEMENT_NAME, Map(String, String))
 local BLOCK_ELEMENTS = set_from_words("p h1 h2 h3 h4 h5 h6 pre ul ol menu blockquote table hr")
 local UNSUPPORTED_ELEMENTS = set_from_words("object video audio iframe svg canvas input button select textarea embed progress meter")

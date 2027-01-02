@@ -29,11 +29,17 @@ local M = {}
 --: SourceLine = { text = String, source_start_byte = Number, virtual_space_count = Number, source_end_byte = Number, is_lazy_continuation = Optional(Boolean) }
 --: LinkDefinition = { destination = String, title = Optional(String) }
 --: FootnoteDefinition = { lines = List(SourceLine), source_start_byte = Number, source_end_byte = Number, is_used = Boolean }
+-- An HTML element with blocks, such as <details>, whose end tag hasn't been found yet. An empty line ends an HTML block (CommonMark, 4.6),
+-- so the content of such an element can be Markdown, and its end tag in another HTML block.
+-- start_tag_byte: the offset in the source. html_block_count: how many blocks are from the HTML block with the start tag.
+--: OpenHtmlGroup = { open_element_name = String, start_tag_byte = Number, group_block = Block, group_content = List(Block), html_block_count = Number, blocks_around_group = List(Block) }
 -- What a BlockRule can use.
 -- add_block(block, first_line_number, last_line_number)
 -- queue_inline_parsing(block, lines, syntax_context): Sets the text and the marks of the block later, when all link definitions are known.
 -- parse_blocks(lines, line_prefix): Returns the blocks in a container.
---: BlockParser = { add_block = Function({ Block, Number, Number }, {}), queue_inline_parsing = Function({ TextBlock, List(SourceLine), String }, {}), parse_blocks = Function({ List(SourceLine), String }, { List(Block) }), parsed_document = ParsedDocument, source = String, link_definitions = Map(String, LinkDefinition), footnote_definitions = Map(String, FootnoteDefinition), line_prefix = String, ends_paragraph = Function({ SourceLine }, { Boolean }) }
+-- container_blocks: The blocks of the container itself. open_html_groups: From the outermost to the innermost, which add_block adds to.
+-- get_separator_start_byte(line_number): Where the empty lines before this line begin in the source, or the line if there's nothing before it.
+--: BlockParser = { add_block = Function({ Block, Number, Number }, {}), queue_inline_parsing = Function({ TextBlock, List(SourceLine), String }, {}), parse_blocks = Function({ List(SourceLine), String }, { List(Block) }), parsed_document = ParsedDocument, source = String, link_definitions = Map(String, LinkDefinition), footnote_definitions = Map(String, FootnoteDefinition), line_prefix = String, ends_paragraph = Function({ SourceLine }, { Boolean }), container_blocks = List(Block), open_html_groups = List(OpenHtmlGroup), get_separator_start_byte = Function({ Number }, { Number }) }
 -- parse(lines, line_number, block_parser): Returns the number of the line after the block, or nil if none of this kind begins there.
 -- ends_paragraph(line): Returns whether such a block can end a paragraph without an empty line before it.
 local BlockRule = {} --: is_interface(BlockRule)
@@ -495,6 +501,67 @@ local function get_html_block_end(text)
 	end
 	return nil, false
 end
+local function get_group_content(block)
+	--: is(block, Block)
+	--: returns(Optional(List(Block)))
+	if block.discriminator == "group" then return block.blocks elseif block.discriminator == "quote" then return block.blocks else return nil end
+end
+
+-- Adds the blocks of an HTML block to open_html_groups or to container_blocks. html_document was read from html_source, in which
+-- only the HTML block and the start tags of open_html_groups aren't blank. So its first block stands for the outermost open group, the
+-- first block in that for the next one, and so on. An element without an end tag reaches to the end of html_source.
+local function add_html_blocks(html_document, html_source, open_html_groups, container_blocks, parsed_document)
+	--: is(html_document, ParsedDocument); is(html_source, String); is(open_html_groups, List(OpenHtmlGroup)); is(container_blocks, List(Block)); is(parsed_document, ParsedDocument)
+	--: returns()
+	local block_places, html_end_byte = html_document.block_places, #html_source
+	local function add_new_blocks(html_blocks, first_index)
+		--: is(html_blocks, List(Block)); is(first_index, Number)
+		--: returns()
+		if #html_blocks < first_index then return end
+		local innermost_group = open_html_groups[#open_html_groups]
+		local blocks_around_group = innermost_group and innermost_group.group_content or container_blocks
+		for i = first_index, #html_blocks do blocks_around_group[#blocks_around_group + 1] = html_blocks[i] end
+		local last_block = html_blocks[#html_blocks]
+		while last_block do
+			local block_place, group_content = block_places[last_block], get_group_content(last_block)
+			if not block_place or not group_content or block_place.source_end_byte < html_end_byte then return end
+			local start_tag_byte, element_name = html_source:match("^%s*()<([^%s/>]+)", block_place.source_start_byte + 1)
+			if not start_tag_byte or not element_name then return end
+			open_html_groups[#open_html_groups + 1] = { open_element_name = element_name, start_tag_byte = start_tag_byte - 1, group_block = last_block, group_content = group_content, html_block_count = #group_content, blocks_around_group = blocks_around_group }
+			last_block, blocks_around_group = group_content[#group_content], group_content
+		end
+	end
+	local function add_blocks_at_depth(html_blocks, depth)
+		--: is(html_blocks, List(Block)); is(depth, Number)
+		--: returns()
+		local open_group, repeated_group = open_html_groups[depth], html_blocks[1]
+		if not open_group or not repeated_group then return add_new_blocks(html_blocks, 1) end
+		add_blocks_at_depth(get_group_content(repeated_group) or {}, depth + 1)
+		local repeated_place = block_places[repeated_group]
+		block_places[repeated_group] = nil
+		if not repeated_place or repeated_place.source_end_byte == html_end_byte then return end
+		while #open_html_groups >= depth do table.remove(open_html_groups) end
+		local group_place = parsed_document.block_places[open_group.group_block]
+		if group_place then group_place.source_end_byte = repeated_place.source_end_byte end
+		add_new_blocks(html_blocks, 2)
+	end
+	add_blocks_at_depth(html_document.blocks, 1)
+end
+
+-- Without an end tag, only the HTML block with the start tag is in the group.
+local function empty_open_html_groups(open_html_groups)
+	--: is(open_html_groups, List(OpenHtmlGroup))
+	--: returns()
+	for depth = #open_html_groups, 1, -1 do
+		local open_group = open_html_groups[depth]
+		if open_group then
+			local group_content, blocks_around_group = open_group.group_content, open_group.blocks_around_group
+			for i = open_group.html_block_count + 1, #group_content do blocks_around_group[#blocks_around_group + 1] = group_content[i] end
+			while #group_content > open_group.html_block_count do table.remove(group_content) end
+		end
+	end
+end
+
 local function parse_html_block(lines, line_number, block_parser)
 	--: is(lines, List(SourceLine)); is(block_parser, BlockParser)
 	--: returns(Optional(Number))
@@ -519,13 +586,31 @@ local function parse_html_block(lines, line_number, block_parser)
 		return last_line_number + 1
 	end
 	local html_document = source_mapped_document.create_parsed_document()
-	html.add_page(html_document, 1, (" "):rep(line.source_start_byte) .. text, false)
-	local parsed_document = block_parser.parsed_document
+	-- The offsets in this text are those in the source. The line break at the end tells elements that end there from those without an end tag.
+	local open_html_groups, text_segments, blank_start_byte = block_parser.open_html_groups, {}, 0
+	--: is(text_segments, List(String))
+	for _, open_group in ipairs(open_html_groups) do
+		text_segments[#text_segments + 1] = (" "):rep(open_group.start_tag_byte - blank_start_byte) .. "<" .. open_group.open_element_name .. ">"
+		blank_start_byte = open_group.start_tag_byte + #open_group.open_element_name + 2
+	end
+	text_segments[#text_segments + 1] = (" "):rep(line.source_start_byte - blank_start_byte) .. text .. "\n"
+	local html_source = table.concat(text_segments)
+	html.add_page(html_document, 1, html_source, false)
+	local parsed_document, html_blocks = block_parser.parsed_document, html_document.blocks
+	local last_block = html_blocks[#html_blocks]
+	local last_place = last_block and get_group_content(last_block) and html_document.block_places[last_block]
+	if #open_html_groups > 0 or last_place and last_place.source_end_byte == #html_source then
+		add_html_blocks(html_document, html_source, open_html_groups, block_parser.container_blocks, parsed_document)
+	elseif #html_blocks == 1 and last_block then block_parser.add_block(last_block, line_number, last_line_number)
+	elseif #html_blocks > 1 then block_parser.add_block({ discriminator = "group", group_role = "HTML", blocks = html_blocks }, line_number, last_line_number) end
+	local separator_start_byte = block_parser.get_separator_start_byte(line_number)
 	for block, text_place in pairs(html_document.text_places) do parsed_document.text_places[block] = text_place end
 	for mark, mark_place in pairs(html_document.mark_places) do parsed_document.mark_places[mark] = mark_place end
-	for block, block_place in pairs(html_document.block_places) do parsed_document.block_places[block] = block_place end
-	if #html_document.blocks == 1 and html_document.blocks[1] then block_parser.add_block(html_document.blocks[1], line_number, last_line_number)
-	elseif #html_document.blocks > 1 then block_parser.add_block({ discriminator = "group", group_role = "HTML", blocks = html_document.blocks }, line_number, last_line_number) end
+	for block, block_place in pairs(html_document.block_places) do
+		if block_place.source_start_byte < separator_start_byte then block_place.source_start_byte, block_place.line_prefix = separator_start_byte, block_parser.line_prefix end
+		block_place.source_end_byte = math.min(block_place.source_end_byte, last_line.source_end_byte)
+		parsed_document.block_places[block] = block_place
+	end
 	return last_line_number + 1
 end
 BLOCK_RULES.html_block = { parse = parse_html_block, ends_paragraph = function(line)
@@ -1313,17 +1398,25 @@ local function create_parse_function(syntax)
 			local blocks = {}
 			--: is(blocks, List(Block))
 			depth = depth + 1
-			local block_parser = { parsed_document = parsed_document, source = text, link_definitions = link_definitions, footnote_definitions = footnote_definitions, line_prefix = line_prefix, ends_paragraph = ends_paragraph, parse_blocks = function(nested_lines, nested_prefix)
+			local open_html_groups = {} --: is(open_html_groups, List(OpenHtmlGroup))
+			local function get_separator_start_byte(first_line_number)
+				--: is(first_line_number, Number)
+				--: returns(Number)
+				local separator_line_number = first_line_number
+				while separator_line_number > 1 and is_blank(block_lines[separator_line_number - 1]) do separator_line_number = separator_line_number - 1 end
+				local first_line, previous_line = block_lines[first_line_number], block_lines[separator_line_number - 1]
+				return previous_line and previous_line.source_end_byte or first_line and first_line.source_start_byte or 0
+			end
+			local block_parser = { container_blocks = blocks, open_html_groups = open_html_groups, get_separator_start_byte = get_separator_start_byte, parsed_document = parsed_document, source = text, link_definitions = link_definitions, footnote_definitions = footnote_definitions, line_prefix = line_prefix, ends_paragraph = ends_paragraph, parse_blocks = function(nested_lines, nested_prefix)
 				local parse_nested_blocks = parse_blocks
 				return parse_nested_blocks(nested_lines, nested_prefix)
 			end, add_block = function(block, first_line_number, last_line_number)
 				--: is(first_line_number, Number); is(last_line_number, Number)
-				blocks[#blocks + 1] = block
-				local first_line, last_line, separator_line_number = block_lines[first_line_number], block_lines[last_line_number], first_line_number
-				if not first_line or not last_line then return end
-				while separator_line_number > 1 and is_blank(block_lines[separator_line_number - 1]) do separator_line_number = separator_line_number - 1 end
-				local previous = block_lines[separator_line_number - 1]
-				if not parsed_document.block_places[block] then parsed_document.block_places[block] = { part_index = 1, source_start_byte = previous and previous.source_end_byte or first_line.source_start_byte, source_end_byte = last_line.source_end_byte, line_prefix = line_prefix } end
+				local innermost_group = open_html_groups[#open_html_groups]
+				local sibling_blocks = innermost_group and innermost_group.group_content or blocks
+				sibling_blocks[#sibling_blocks + 1] = block
+				local last_line = block_lines[last_line_number]
+				if last_line and block_lines[first_line_number] then parsed_document.block_places[block] = { part_index = 1, source_start_byte = get_separator_start_byte(first_line_number), source_end_byte = last_line.source_end_byte, line_prefix = line_prefix } end
 			end, queue_inline_parsing = function() end }
 			--: is(block_parser, BlockParser)
 			block_parser.queue_inline_parsing = function(block, text_lines, syntax_context) inline_parsing_queue[#inline_parsing_queue + 1] = function() parse_inline_text(block, text_lines, syntax_context, block_parser, syntax) end end
@@ -1339,6 +1432,7 @@ local function create_parse_function(syntax)
 					next_line_number = math.max(next_position or 0, next_line_number + 1)
 				end
 			end
+			empty_open_html_groups(open_html_groups)
 			depth = depth - 1
 			return blocks
 		end

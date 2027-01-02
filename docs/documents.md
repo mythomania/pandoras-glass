@@ -15,7 +15,9 @@ has the reasons and limits that the code doesn't show.
 - **Conversion losses are found by reading the result again,** as converters report little: pandoc turns a citation into plain text in docx
   without a warning.
 - Our Markdown reader differs from CommonMark 0.31 on, among others: tabs right after a list or quote marker, rare HTML entity names, link
-  titles over several lines, and HTML interrupted by blank lines.
+  titles over several lines, and HTML interrupted by blank lines. Groups such as `<details>` and block quotes get the blocks between their tags, but
+  cells of an HTML table don't. An end tag only counts in an HTML block, not at the end of a paragraph. Without one, the group only has what is in
+  the HTML block with its start tag, as the rest of the document would otherwise be hidden in a `<details>`.
 - **Every output that is a tree of elements comes from the same conversion,** `documents.document_conversion`: pages, windows, formatted texts
   and the explanations in help popups. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
   (`documents.document_block_converters`). HTML files are text with indentation, so `documents.html` has its own conversion of blocks with the
