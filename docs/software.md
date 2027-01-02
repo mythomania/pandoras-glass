@@ -60,10 +60,15 @@ A standalone home-manager configuration (`~/.config/home-manager`) isn't read. W
 
 ## Design
 
-The user left the design to us ("up to u"). `lua/software/` (done) and `lua/programs/` (not yet) are replaced by `lua/packages/`, with separate interfaces for reading what is installed, finding what can be installed, planning and applying a change, and finding earlier states. Whoever only shows the list can't change anything.
+The user left the design to us ("up to u"). `lua/packages/` replaced `lua/software/`, and will replace `lua/programs/`. Reading what is installed and finding what can be installed have interfaces of their own, so whoever only shows the list can't change anything. Installing, removing, updating and undoing go through [declared state](declared_state.md): each package manager is a `VersionedStateTarget`. The first four are NixOS, apt, Flatpak and winget.
 
 - The list opens with what was requested. Dependencies are shown with the software that needs them.
-- Install is offered in the search window, and Uninstall wherever a program is shown. They ask only if other software would be removed or something can't be undone. Settings stay unless the person chooses to delete them.
+- Install is offered in the search window, and Uninstall wherever a program is shown. They ask only if other software would be removed or something can't be undone. Settings and data stay unless the person chooses to delete them. Then the files are listed first and go to the trash.
+- The permissions of a Flatpak app are shown before installing, and new ones before updating.
+- Undoing restores earlier versions while they can still be obtained. It doesn't undo what a program did to its own files, and says so.
+- A version can be skipped, and a program kept at its version. Release notes are shown where there are any.
+- It is shown if the publisher isn't verified, if the software comes from another source than before, and if it's no longer maintained. The Arch User Repository is searched only after the person turns it on.
+- Searching and updating never block the window.
 - One action updates everything. A package manager that fails doesn't stop the others.
 - The same program from two sources is two results, unless both have the same AppStream ID.
 
@@ -74,6 +79,11 @@ On NixOS there are two actions. Nix profiles aren't used there: "what kind of ni
 - Uninstall removes the entry the same way, or shows the line that brings the program in, such as `programs.firefox.enable`.
 - Undo restores the configuration and the earlier system together, as the next rebuild would otherwise bring the change back.
 - Several changes go into one rebuild. Updates are for the whole system only.
+
+On other systems:
+
+- apt, dnf, zypper and apk show all changes before applying them. Arch always updates the whole system. On Fedora Atomic, Flatpak is offered first. Flatpak and Snap are offered on any Linux that has them.
+- Windows uses winget, which can't say beforehand what an installer does, so the preview says that it's unknown. macOS uses Homebrew; other apps can only be moved to the trash.
 
 ## Installing, removing and updating
 

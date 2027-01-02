@@ -123,7 +123,7 @@ M.history = { id = "history", label = "History", has_folders = false, words_in =
 M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
 	parts = {
 		{ id = "version", name = "version", label = "Installed version", wide = 8, begins_down = false },
-		{ id = "source", name = "source", label = "Package manager", wide = 9.5, begins_down = false },
+		{ id = "source", name = "source", label = "Package manager", wide = 11.5, begins_down = false },
 		{ id = "size_bytes", name = "size_bytes", label = "Installed size", wide = 6.5, begins_down = true },
 		{ id = "installed", name = "installed_unix_seconds", label = "Installation date", wide = 10, begins_down = true },
 		{ id = "installed_as", name = "installed_as", label = "Reason for installation", wide = 11.5, begins_down = false },
