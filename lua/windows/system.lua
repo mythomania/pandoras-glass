@@ -25,6 +25,7 @@ local windows_sandboxed_processes = require("windows.sandboxed_process")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
 --: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local mixed_sound_output = require("audio_io.mixed_sound_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
@@ -93,6 +94,7 @@ end
 return function(options)
 	--: is(options, SystemOptions)
 	--: returns(abilities.Computer)
+	local blend_premultiplied_pixels_source_over = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(options.vector_operation_compiler)
 	local c, memory, log = options.c, options.memory, options.log
 	local now_ms, now_unix_seconds = c.win_now_ms, c.win_unix_time
 	local event_loop, file_access = windows_event_loops(c, log), file_modules(c, memory)
@@ -188,7 +190,7 @@ return function(options)
 	local data_exchange, monitor_list, window_event_dispatcher = data_exchanges(c, memory, log), monitor_lists(c, memory), window_events(c, memory, event_loop, log)
 	local monitor_change_handlers = {}
 	--: is(monitor_change_handlers, Map(windows.Window, Function({}, {})))
-	local window_system = { c = c, memory = memory, event_loop = event_loop, window_events = window_event_dispatcher, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, now_ms = now_ms, log = log }
+	local window_system = { c = c, memory = memory, event_loop = event_loop, window_events = window_event_dispatcher, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, now_ms = now_ms, log = log, blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over }
 	--: is(window_system, native_windows.NativeWindowSystem)
 	local function open_window(window_options, window_role)
 		--: is(window_options, windows.WindowOptions)

@@ -1,16 +1,16 @@
 -- Puts machine code into memory and makes it a function, for lua/vector_operations. Like raw.lua it uses the FFI, isn't
--- type-checked and makes no decisions. Whatever is handed to load_search_code runs with all rights of the process, so only
+-- type-checked and makes no decisions. Whatever is handed to load_pixel_row_code runs with all rights of the process, so only
 -- sse2_vector_operation_compiler.lua gets this.
 --
 -- The memory is never writable and executable at the same time: it's written while it's writable only, and then changed to
 -- executable only, for good.
 --
---   raw_executable_memory(ffi) -> { load_search_code, create_int32_array }
---   load_search_code(machine_code) -> the function in it, int32_t (const uint8_t *, int32_t, const int32_t *), or nil if the
+--   raw_executable_memory(ffi) -> { load_pixel_row_code }
+--   load_pixel_row_code(machine_code) -> the function in it, void (uint32_t *, const uint32_t *, int32_t), or nil if the
 --     system refuses. The memory is freed when the function is no longer referenced.
 return function(ffi)
 	local cast, copy, gc = ffi.cast, ffi.copy, ffi.gc
-	local SEARCH = ffi.typeof("int32_t (*)(const uint8_t *, int32_t, const int32_t *)")
+	local PIXEL_ROW_FUNCTION = ffi.typeof("void (*)(uint32_t *, const uint32_t *, int32_t)")
 
 	local allocate, make_executable
 	if ffi.os == "Windows" then
@@ -52,25 +52,18 @@ return function(ffi)
 		end
 	end
 
-	local function load_search_code(machine_code)
+	local function load_pixel_row_code(machine_code)
 		local size = #machine_code
 		local memory = allocate(size)
 		if not memory then return nil end
 		copy(memory, machine_code, size)
 		if not make_executable(memory, size) then return nil end
-		local search = cast(SEARCH, memory)
-		return function(records_address, record_count, arguments)
+		local run = cast(PIXEL_ROW_FUNCTION, memory)
+		return function(destination_pixels, source_pixels, pixel_count)
 			-- `memory` is an upvalue, so that the code stays as long as this function.
-			if memory then
-				local found = search(records_address, record_count, arguments)
-				return found
-			end
+			if memory then run(destination_pixels, source_pixels, pixel_count) end
 		end
 	end
 
-	local function create_int32_array(count)
-		return ffi.new("int32_t[?]", count + 1)
-	end
-
-	return { load_search_code = load_search_code, create_int32_array = create_int32_array }
+	return { load_pixel_row_code = load_pixel_row_code }
 end

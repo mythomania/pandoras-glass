@@ -1,6 +1,9 @@
 -- What lua/pdog_tests/run.lua hands each test: lua/pdog_tests/support.lua says what is in it.
 --
 --   local support = ... --: is(support, handed.Support)
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
+--: local platform_interface = require("computer.platform_interface")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local fonts = require("text.fonts")
@@ -38,6 +41,10 @@ local windows = require("window.window")
 --:     socket_pair = Function({}, { socket_event_loops.Socket, socket_event_loops.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
 --:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.HarfBuzz,
---:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }) }
+--:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }),
+--:     blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:     vector_operation_compiler = vector_operation_interface.VectorOperationCompiler }
+--: extends(Support, platform_interface.VectorOperationCompilerHolder)
+--: extends(Support, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 
 return {}

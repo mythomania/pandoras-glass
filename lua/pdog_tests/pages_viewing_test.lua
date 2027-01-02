@@ -73,7 +73,7 @@ local function shown(world, source, options)
 	local get_screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end
 	local borrowed = options.engine and engine_element.create(viewing, { engine = options.engine, when = options.when, load_page_resource = nil, runs_scripts = false, get_accessible_name = function() return "Bulbs" end, is_dark = function() return false end, font_size_px = 16, open_link = function() end }) or nil
 	local part = document_element.create(viewing, { engine_element = borrowed, get_accessible_name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", focus_ring_color = 0xFF1A5FB4, get_screen = get_screen })
-	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
+	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
 		create_root_element = function() return part:create_element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
 end
@@ -361,7 +361,7 @@ function CHECKS.searched(world, source, eq)
 	local page = { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = {}, main_element = { discriminator = "group", key = "all", children = {
 		{ discriminator = "document", key = "one", document_name = "bulbs", accessible_name = "Bulbs" }, { discriminator = "document", key = "two", document_name = "long", accessible_name = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
-	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 600, clock = { now_ms = 0 },
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, width = 700, height = 600, clock = { now_ms = 0 },
 		create_root_element = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name) return by_name[name] end }) })
 	local function status()
 		local found = nil
@@ -448,7 +448,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 			names[#names + 1] = name
 			return own.part
 		end })
-		local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 600, height = 260, clock = { now_ms = 0 }, create_root_element = root })
+		local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, width = 600, height = 260, clock = { now_ms = 0 }, create_root_element = root })
 		eq(names[#names], "bulbs")
 		local whole, heading = trial:get_node("document", "Bulbs"), trial:get_node("heading", "Winter storage")
 		eq(whole.width > 500 and whole.width < 600, true, "its bar is beside it")

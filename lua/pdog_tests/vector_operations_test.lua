@@ -1,13 +1,15 @@
--- lua/vector_operations: the plain Lua version and the vector version of an operation give the same results and raise the same
--- errors, the results are right, nothing outside of the records is read, and no memory is writable and executable.
+-- lua/vector_operations: the plain Lua version and the vector version of an operation write the same pixels and raise the same
+-- errors, the pixels are right, nothing outside of the given pixels is read or written, and no memory is writable and
+-- executable.
 local support = ...
 local eq = support.eq
 
-local integer_expressions = require("vector_operations.integer_expressions")
-local closest_palette_color_search = require("image.closest_palette_color_search")
+local bit = require("bit")
+local pixel_expressions = require("vector_operations.pixel_expressions")
+local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local bind = support.bind()
 local memory = bind.memory
-local plain, sse2 = support.vector_operation_compilers(bind.find_byte_memory_address)
+local plain, sse2 = support.vector_operation_compilers(bind.find_uint32_memory_address)
 
 -- The same numbers each run.
 local state = 1
@@ -15,21 +17,34 @@ local function random(least, greatest)
 	state = (state * 48271) % 2147483647
 	return least + state % (greatest - least + 1)
 end
-local function random_text(byte_count, greatest_byte)
-	local bytes = {}
-	for i = 1, byte_count do bytes[i] = string.char(random(0, greatest_byte)) end
-	return table.concat(bytes)
+local function random_word() return (random(0, 65535) * 65536 + random(0, 65535)) end
+local function random_words(count)
+	local words = {}
+	for i = 1, count do
+		local kind = random(1, 6)
+		words[i] = kind == 1 and 0 or kind == 2 and 4294967295 or random_word()
+	end
+	return words
+end
+local function pixels_of(words)
+	local pixels = memory.UInt32s(#words)
+	for i, word in ipairs(words) do pixels:set(i - 1, word) end
+	return pixels
+end
+local function check_pixels(pixels, expected_words, where)
+	for i, word in ipairs(expected_words) do eq(pixels:get(i - 1), word, where .. ", pixel " .. (i - 1)) end
 end
 
--- What the search has to return, written by hand.
-local function closest_color_by_hand(palette, color_count, red, green, blue)
-	local closest_index, closest_distance = 0, math.huge
-	for k = 0, color_count - 1 do
-		local r, g, b = red - palette:byte(3 * k + 1), green - palette:byte(3 * k + 2), blue - palette:byte(3 * k + 3)
-		local distance = 2 * r * r + 4 * g * g + b * b
-		if distance < closest_distance then closest_index, closest_distance = k, distance end
-	end
-	return closest_index
+-- What source over has to write, written by hand: each channel is the source's plus the destination's times
+-- (255 - source alpha) / 255, rounded. As two channels are added in one 32-bit word, a sum above 255, which only a source that
+-- isn't premultiplied gives, carries into the next channel.
+local function composite_by_hand(destination, source)
+	local share = 255 - bit.rshift(source, 24)
+	local function scaled(channel) return math.floor((channel * share + 128 + math.floor((channel * share + 128) / 256)) / 256) end
+	local d0, d1, d2, d3 = destination % 256, math.floor(destination / 256) % 256, math.floor(destination / 65536) % 256, math.floor(destination / 16777216)
+	local red_and_blue = bit.band(source, 0x00ff00ff) % 4294967296 + scaled(d0) + scaled(d2) * 65536
+	local alpha_and_green = bit.band(source, 0xff00ff00) % 4294967296 + scaled(d1) * 256 + scaled(d3) * 16777216
+	return bit.bor(red_and_blue % 4294967296, alpha_and_green % 4294967296) % 4294967296
 end
 
 local function message_of(f, ...)
@@ -38,173 +53,156 @@ local function message_of(f, ...)
 	return (why:gsub("^.-:%d+: ", ""))
 end
 
+local function versions_of(expression)
+	return { plain.compile_pixel_row_operation(expression), sse2 and sse2.compile_pixel_row_operation(expression) }
+end
+local function source_over_versions()
+	local blend = premultiplied_source_over_blending.compile_premultiplied_source_over_blending
+	return { blend(plain), sse2 and blend(sse2) }
+end
+
 local T = {}
 
-function T.closest_color_is_the_same_as_by_hand()
-	local plain_find = plain.compile_smallest_value_record_search(closest_palette_color_search)
-	local sse2_find = sse2 and sse2.compile_smallest_value_record_search(closest_palette_color_search)
-	for color_count = 0, 256 do
-		for trial = 1, 12 do
-			-- Few different bytes make equal distances, where the first color has to be found.
-			local greatest_byte = trial <= 4 and 1 or trial <= 6 and 3 or 255
-			local text = random_text(3 * color_count, greatest_byte)
-			local palette = memory.view(text)
-			local red, green, blue = random(0, 255), random(0, 255), random(0, 255)
-			if trial == 12 then red, green, blue = 255, 255, 255 end
-			local expected = closest_color_by_hand(text, color_count, red, green, blue)
-			eq(plain_find(palette, color_count, red, green, blue), expected, "plain, " .. color_count .. " colors")
-			if sse2_find then eq(sse2_find(palette, color_count, red, green, blue), expected, "SSE2, " .. color_count .. " colors") end
+function T.source_over_writes_what_is_computed_by_hand()
+	local versions = source_over_versions()
+	for trial = 1, 3000 do
+		local count, destination_first, source_first = random(0, 19), random(0, 3), random(0, 3)
+		local destination_words, source_words = random_words(destination_first + count + random(0, 3)), random_words(source_first + count)
+		local expected = { unpack(destination_words) }
+		for i = 1, count do expected[destination_first + i] = composite_by_hand(destination_words[destination_first + i], source_words[source_first + i]) end
+		for version, blend in ipairs(versions) do
+			local destination = pixels_of(destination_words)
+			blend(destination, destination_first, pixels_of(source_words), source_first, count)
+			check_pixels(destination, expected, "version " .. version .. ", trial " .. trial)
 		end
 	end
 end
 
--- An expression of at most `depth` levels, with its range.
-local function random_expression(arguments, record_byte_count, depth)
-	local kind = depth == 0 and random(1, 3) or random(1, 8)
-	if kind == 1 then
-		local choices = { 0, 1, 2, 4, 8, 3, -1, -7, 255, 32767, 32768, -32768, -32769, 65535, 1000000 }
-		local value = choices[random(1, #choices)]
-		return integer_expressions.constant_integer(value), value, value
-	elseif kind == 2 and #arguments > 0 then
-		local argument = arguments[random(1, #arguments)]
-		return argument, argument.argument_least_value, argument.argument_greatest_value
-	elseif kind <= 3 then
-		return integer_expressions.byte_of_record(random(0, record_byte_count - 1)), 0, 255
-	end
-	local left, left_least, left_greatest = random_expression(arguments, record_byte_count, depth - 1)
-	local right, right_least, right_greatest = left, left_least, left_greatest
-	-- Sometimes both operands are the same.
-	if random(1, 5) > 1 then right, right_least, right_greatest = random_expression(arguments, record_byte_count, depth - 1) end
-	local operator = ({ "add", "subtract", "multiply", "multiply", "multiply" })[random(1, 5)]
-	local least, greatest
-	if operator == "add" then least, greatest = left_least + right_least, left_greatest + right_greatest
-	elseif operator == "subtract" then least, greatest = left_least - right_greatest, left_greatest - right_least
+-- An expression of at most `depth` levels, which may use `shared` again.
+local function random_expression(shared, depth)
+	local choice = depth <= 1 and random(1, 4) or random(1, 11)
+	local made
+	if choice == 1 then made = pixel_expressions.destination_pixel()
+	elseif choice == 2 then made = pixel_expressions.source_pixel()
+	elseif choice == 3 then made = pixel_expressions.constant_pixel_word(random_word())
+	elseif choice == 4 then made = shared[random(1, #shared)] or pixel_expressions.source_pixel()
+	elseif choice == 5 then made = pixel_expressions.shift_bits_right(random_expression(shared, depth - 1), random(0, 31))
 	else
-		local a, b, c, d = left_least * right_least, left_least * right_greatest, left_greatest * right_least, left_greatest * right_greatest
-		least, greatest = math.min(a, b, c, d), math.max(a, b, c, d)
+		local left = random_expression(shared, depth - 1)
+		local right = random(1, 5) == 1 and left or random_expression(shared, depth - 1)
+		if choice == 6 then made = pixel_expressions.bitwise_and(left, right)
+		elseif choice == 7 then made = pixel_expressions.bitwise_or(left, right)
+		elseif choice == 8 then made = pixel_expressions.bitwise_exclusive_or(left, right)
+		elseif choice == 9 or choice == 10 then made = pixel_expressions.add_32_bit_words(left, right)
+		else
+			made = pixel_expressions.multiply_16_bit_halves_by_byte(pixel_expressions.bitwise_and(left, pixel_expressions.constant_pixel_word(0x00ff00ff)),
+				pixel_expressions.bitwise_and(right, pixel_expressions.constant_pixel_word(0xff)))
+		end
 	end
-	-- What might not fit into 32 bits is left out.
-	if least < -2 ^ 31 or greatest >= 2 ^ 31 - 1 then return left, left_least, left_greatest end
-	return integer_expressions[operator](left, right), least, greatest
+	shared[#shared + 1] = made
+	return made
 end
 
--- A sum with many values that are all needed at the end, more than there are registers.
-local function expression_with_many_values(record_byte_count)
-	local terms = {}
-	for i = 1, 24 do
-		local byte = integer_expressions.byte_of_record(i % record_byte_count)
-		terms[i] = integer_expressions.multiply(integer_expressions.subtract(byte, integer_expressions.constant_integer(i * 7)), integer_expressions.constant_integer(i - 12))
-	end
-	-- Nested to the right, so that every term is computed before the first one is added.
-	local sum = terms[24]
-	for i = 23, 1, -1 do sum = integer_expressions.add(terms[i], sum) end
-	return integer_expressions.multiply(sum, integer_expressions.subtract(sum, terms[3]))
-end
-
-local function random_search(number)
-	local record_byte_count = random(1, 4)
-	local arguments = {}
-	for i = 1, random(0, 4) do
-		local least = ({ 0, -255, -40000, 100 })[random(1, 4)]
-		arguments[i] = integer_expressions.integer_argument(least, least + ({ 1, 255, 1000, 70000 })[random(1, 4)])
-	end
-	local record_value
-	if number % 10 == 0 then record_value = expression_with_many_values(record_byte_count)
-	else record_value = random_expression(arguments, record_byte_count, random(1, 7)) end
-	return { searched_record_byte_count = record_byte_count, integer_arguments = arguments, compared_value_expression = record_value }
-end
-
-function T.random_operations_give_the_same_results_in_both_versions()
+function T.random_operations_give_the_same_pixels_in_both_versions()
 	if not sse2 then return end
 	local compiled = 0
 	for number = 1, 1500 do
-		local record_search = random_search(number)
-		local is_accepted, plain_find = pcall(plain.compile_smallest_value_record_search, record_search)
-		if is_accepted then
+		local expression = random_expression({}, random(1, 6))
+		local accepted, plain_run = pcall(plain.compile_pixel_row_operation, expression)
+		if accepted then
 			compiled = compiled + 1
-			local sse2_find = sse2.compile_smallest_value_record_search(record_search)
-			for trial = 1, 25 do
-				local record_count = trial <= 10 and trial - 1 or random(0, 70)
-				local records = memory.view(random_text(record_count * record_search.searched_record_byte_count, trial % 3 == 0 and 1 or 255))
-				local values = {}
-				for i, argument in ipairs(record_search.integer_arguments) do values[i] = random(argument.argument_least_value, argument.argument_greatest_value) end
-				eq(sse2_find(records, record_count, unpack(values)), plain_find(records, record_count, unpack(values)), "operation " .. number .. ", " .. record_count .. " records")
-			end
+			local sse2_run = sse2.compile_pixel_row_operation(expression)
+			local count = random(0, 13)
+			local destination_words, source_words = random_words(count), random_words(count)
+			local source = pixels_of(source_words)
+			local by_plain, by_sse2 = pixels_of(destination_words), pixels_of(destination_words)
+			plain_run(by_plain, 0, source, 0, count)
+			sse2_run(by_sse2, 0, source, 0, count)
+			for i = 0, count - 1 do eq(by_sse2:get(i), by_plain:get(i), "operation " .. number .. ", pixel " .. i) end
+		else
+			eq(message_of(sse2.compile_pixel_row_operation, expression), (plain_run:gsub("^.-:%d+: ", "")))
 		end
 	end
-	assert(compiled > 1200, "only " .. compiled .. " operations were compiled")
+	assert(compiled > 1000, compiled)
 end
 
-function T.nothing_outside_of_the_records_is_read()
-	local guarded = support.guarded_bytes()
-	local guarded_plain, guarded_sse2 = support.vector_operation_compilers(guarded.find_byte_memory_address)
-	for record_byte_count = 1, 4 do
-		local argument = integer_expressions.integer_argument(0, 255)
-		local value = integer_expressions.constant_integer(0)
-		for offset = 0, record_byte_count - 1 do value = integer_expressions.add(value, integer_expressions.subtract(argument, integer_expressions.byte_of_record(offset))) end
-		local record_search = { searched_record_byte_count = record_byte_count, integer_arguments = { argument }, compared_value_expression = integer_expressions.multiply(value, value) }
-		local plain_find = guarded_plain.compile_smallest_value_record_search(record_search)
-		local sse2_find = guarded_sse2 and guarded_sse2.compile_smallest_value_record_search(record_search)
-		for record_count = 0, 40 do
-			for _, is_at_end in ipairs({ true, false }) do
-				local records = guarded.place(random_text(record_count * record_byte_count, 255), is_at_end)
-				local wanted = random(0, 255)
-				local expected = plain_find(records, record_count, wanted)
-				if sse2_find then eq(sse2_find(records, record_count, wanted), expected) end
-				-- One record more than there is in the memory is refused.
-				message_of(plain_find, records, record_count + 1, wanted)
-				if sse2_find then message_of(sse2_find, records, record_count + 1, wanted) end
+function T.nothing_outside_of_the_pixels_is_read_or_written()
+	local destinations, sources = support.create_pixels_between_guard_pages(), support.create_pixels_between_guard_pages()
+	local function find(pixels)
+		if pixels.belongs_to == "destination" then return destinations.find_uint32_memory_address(pixels) end
+		return sources.find_uint32_memory_address(pixels)
+	end
+	local guarded_plain, guarded_sse2 = support.vector_operation_compilers(find)
+	for _, compiler in ipairs({ guarded_plain, guarded_sse2 }) do
+		local blend = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(compiler)
+		for count = 0, 17 do
+			for _, is_at_end in ipairs({ false, true }) do
+				local destination = destinations.place_pixels(random_words(count), is_at_end)
+				destination.belongs_to = "destination"
+				local source = sources.place_pixels(random_words(count), is_at_end)
+				blend(destination, 0, source, 0, count)
+				-- One pixel more than there is in either memory is refused.
+				message_of(blend, destination, 0, source, 0, count + 1)
+				message_of(blend, destination, 1, source, 0, count)
+				message_of(blend, destination, 0, source, 1, count)
 			end
 		end
 	end
 end
 
 function T.wrong_calls_are_refused_the_same_way_by_both_versions()
-	local plain_find = plain.compile_smallest_value_record_search(closest_palette_color_search)
-	local sse2_find = sse2 and sse2.compile_smallest_value_record_search(closest_palette_color_search)
-	local palette = memory.Bytes(12)
+	local versions = source_over_versions()
+	local destination, source = memory.UInt32s(8), memory.UInt32s(4)
+	local read_only = bind.memory.Bytes(16)
 	local calls = {
-		{ palette, 5, 0, 0, 0 }, { palette, -1, 0, 0, 0 }, { palette, 1.5, 0, 0, 0 }, { palette, 0 / 0, 0, 0, 0 }, { palette, math.huge, 0, 0, 0 },
-		{ palette, "4", 0, 0, 0 }, { palette, 4, 256, 0, 0 }, { palette, 4, 0, -1, 0 }, { palette, 4, 0, 0, 0.5 }, { palette, 4, 0, 0, 0 / 0 },
-		{ palette, 4, "0", 0, 0 }, { palette, 4, 0, 0 }, { "abc", 1, 0, 0, 0 }, { {}, 1, 0, 0, 0 }, { memory.Int16s(6), 1, 0, 0, 0 }, { false, 0, 0, 0, 0 },
+		{ destination, 0, source, 0, 5 }, { destination, 5, source, 0, 4 }, { destination, -1, source, 0, 1 }, { destination, 0, source, -1, 1 },
+		{ destination, 0.5, source, 0, 1 }, { destination, 0, source, 0, -1 }, { destination, 0, source, 0, 1.5 }, { destination, 0, source, 0, 0 / 0 },
+		{ destination, 0 / 0, source, 0, 1 }, { destination, 0, source, math.huge, 1 }, { destination, 0, source, 0, "1" }, { destination, "0", source, 0, 1 },
+		{ read_only, 0, source, 0, 1 }, { destination, 0, read_only, 0, 1 }, { {}, 0, source, 0, 1 }, { destination, 0, false, 0, 1 },
+		{ memory.Int32s(4), 0, source, 0, 1 }, { destination, 0, destination, 0, 1 }, { destination, 0, destination, 3, 4 }, { destination, 3, destination, 0, 4 },
+		{ destination:subarray(0, 8), 2, destination, 0, 4 },
 	}
-	for _, call in ipairs(calls) do
-		local message = message_of(plain_find, unpack(call, 1, 5))
-		if sse2_find then eq(message_of(sse2_find, unpack(call, 1, 5)), message) end
+	for number, call in ipairs(calls) do
+		local message = message_of(versions[1], unpack(call, 1, 5))
+		if versions[2] then eq(message_of(versions[2], unpack(call, 1, 5)), message, "call " .. number) end
 	end
-	eq(plain_find(palette, 4, 0, 0, 0), 0)
-	eq(plain_find(palette, -0, 0, 0, 0), 0)
+	-- Parts of one memory that don't overlap are fine.
+	for _, blend in ipairs(versions) do
+		blend(destination, 0, destination, 4, 4)
+		blend(destination, 0, source, 0, 0)
+	end
 end
 
-function T.operations_that_could_differ_or_read_elsewhere_are_refused()
-	local byte = integer_expressions.byte_of_record(0)
-	local large = integer_expressions.constant_integer(2 ^ 24)
-	local function refused(text, record_search)
+function T.expressions_that_could_differ_between_the_versions_are_refused()
+	local destination = pixel_expressions.destination_pixel()
+	local constant = pixel_expressions.constant_pixel_word
+	local function refused(text, expression)
 		for _, compiler in ipairs({ plain, sse2 }) do
-			local message = message_of(compiler.compile_smallest_value_record_search, record_search)
+			local message = message_of(compiler.compile_pixel_row_operation, expression)
 			assert(message:find(text, 1, true), "expected: " .. text .. ", got: " .. message)
 		end
 	end
-	local function search_for(record_value, record_byte_count, arguments)
-		return { searched_record_byte_count = record_byte_count or 3, integer_arguments = arguments or {}, compared_value_expression = record_value }
-	end
-	refused("might not fit into 32 bits", search_for(integer_expressions.multiply(byte, large)))
-	refused("has to be below", search_for(integer_expressions.constant_integer(2 ^ 31 - 1)))
-	refused("byte offset", search_for(integer_expressions.byte_of_record(3)))
-	refused("byte offset", search_for(integer_expressions.byte_of_record(-1)))
-	refused("byte offset", search_for(integer_expressions.byte_of_record(0.5)))
-	refused("searched_record_byte_count", search_for(byte, 0))
-	refused("searched_record_byte_count", search_for(byte, 5))
-	refused("a constant", search_for(integer_expressions.constant_integer(0.5)))
-	refused("isn't in integer_arguments", search_for(integer_expressions.integer_argument(0, 1)))
-	local argument = integer_expressions.integer_argument(1, 0)
-	refused("greatest value", search_for(argument, 3, { argument }))
+	refused("bits that aren't allowed", pixel_expressions.multiply_16_bit_halves_by_byte(destination, constant(1)))
+	refused("bits that aren't allowed", pixel_expressions.multiply_16_bit_halves_by_byte(constant(0x00ff00ff), constant(256)))
+	refused("a constant", constant(0.5))
+	refused("a constant", constant(2 ^ 32))
+	refused("a constant", constant(-1))
+	refused("of a shift", pixel_expressions.shift_bits_right(destination, 32))
+	local self_containing = pixel_expressions.bitwise_and(destination, destination)
+	self_containing.left_operand_expression = self_containing
+	refused("part of itself", self_containing)
+	local deep = destination
+	local held = {}
+	for i = 1, 20 do held[i] = pixel_expressions.shift_bits_right(destination, i) end
+	for i = 1, 20 do deep = pixel_expressions.bitwise_or(deep, held[i]) end
+	for i = 1, 20 do deep = pixel_expressions.bitwise_exclusive_or(deep, held[i]) end
+	refused("values at once", deep)
 end
 
 function T.no_memory_is_writable_and_executable()
 	if not sse2 then return end
-	local find = sse2.compile_smallest_value_record_search(closest_palette_color_search)
-	eq(find(memory.Bytes(3), 1, 0, 0, 0), 0)
+	local blend = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(sse2)
+	blend(memory.UInt32s(1), 0, memory.UInt32s(1), 0, 1)
 	local executable = 0
 	for line in support.read("/proc/self/maps"):gmatch("[^\n]+") do
 		local permissions = line:match("^%S+ (%S+)")

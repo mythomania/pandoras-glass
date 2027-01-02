@@ -69,10 +69,10 @@ return function(options)
 		return assert(loadstring(source, "=vector operation"))()
 	end
 	local executable_memory = require("bind.raw_executable_memory")(ffi)
-	local can_run_vector_instructions = jit.arch == "x64" and jit.status() and executable_memory.load_search_code("\195") ~= nil
+	local can_run_vector_instructions = jit.arch == "x64" and jit.status() and executable_memory.load_pixel_row_code("\195") ~= nil
 	system_options.vector_operation_compiler = options.create_vector_operation_compiler(
-		{ find_byte_memory_address = binder.find_byte_memory_address, load_plain_lua_search_function_factory = load_vector_operation_source },
-		can_run_vector_instructions and { find_byte_memory_address = binder.find_byte_memory_address, load_sse2_search_function_factory = load_vector_operation_source,
+		{ find_uint32_memory_address = binder.find_uint32_memory_address, load_plain_lua_row_function_factory = load_vector_operation_source },
+		can_run_vector_instructions and { find_uint32_memory_address = binder.find_uint32_memory_address, load_sse2_row_function_factory = load_vector_operation_source,
 			executable_memory = executable_memory, machine_code_calling_convention = "system_v" } or nil)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls

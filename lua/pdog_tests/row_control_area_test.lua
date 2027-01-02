@@ -55,7 +55,7 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 		row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
 		is_row_order_held = function() return true end, drop_target_of_row_below = drop_target, report_control_drag_in_progress = function(is_in_progress) is_drag_in_progress = is_in_progress end, find_user_interface_control = find_test_button_control })
 	local column_layout = arranges.create_column_layout(3)
-	local window = test_windows.new({ user_preferences = user_preferences, glyphs = support.glyphs(), memory = support.memory, ui_state = persistent_state.new(nil), width = 600, height = 300, clock = { now_ms = 0 }, create_root_element = function()
+	local window = test_windows.new({ user_preferences = user_preferences, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = persistent_state.new(nil), width = 600, height = 300, clock = { now_ms = 0 }, create_root_element = function()
 		row_changes:record_read("row")
 		local arranged_row_element = row.create_control_area_element(row_width_px or 600)
 		if not offered_row then return arranged_row_element end
