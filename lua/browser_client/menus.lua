@@ -19,19 +19,19 @@ local timers = require("ui.timer")
 
 local M = {}
 
---: local Element = browsers.Element
+--: local HTMLElement = browsers.HTMLElement
 --: local Thing = things.PageElement
---: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.ItemQueryQueue, timers = timers.TimerQueue, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
+--: Options = { browser = browsers.Window, matcher = matching.Matcher, root = HTMLElement, signal = browsers.AbortSignal, asking = asking.ItemQueryQueue, timers = timers.TimerQueue, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
 --: is_data_type(Options)
 --: Opened = { menu = menus.Menu, owner = Thing }
---: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.ControlProperties) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
---:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(Element) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
+--: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ HTMLElement }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.ControlProperties) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
+--:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(HTMLElement) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
 -- What opens a menu there. node: what it belongs to. choose(): selects that before.
---: Way = { node = Element, choose = Function({}, {}), open = Function({}, {}) }
+--: Way = { node = HTMLElement, choose = Function({}, {}), open = Function({}, {}) }
 -- The finger that is down, or was a moment ago. held: what it has opened the menu of.
---: Hold = { x = Number, y = Number, held = Optional(Element), timer = Optional(browsers.Timer) }
+--: Hold = { x = Number, y = Number, held = Optional(HTMLElement), timer = Optional(browsers.Timer) }
 -- The item that the pointer is on, and where the pointer was last.
---: Over = { node = Optional(Element), is = Optional(controls.ControlProperties), x = Number, y = Number }
+--: Over = { node = Optional(HTMLElement), is = Optional(controls.ControlProperties), x = Number, y = Number }
 
 -- Safari on iPhones and iPads sends no contextmenu for a long press (bugs.webkit.org/show_bug.cgi?id=213953), so it is noticed here: after the time and within the distance (CSS pixels) of the system itself there, UILongPressGestureRecognizer's.
 -- React Aria waits as long. Elsewhere the browser does it, after the time that the person has set.
@@ -97,7 +97,7 @@ function M.new(o)
 
 	-- Opens its element where the menu says.
 	local function show_popover(node, menu, owner)
-		--: is(node, Element); is(menu, menus.Menu); is(owner, Optional(Element))
+		--: is(node, HTMLElement); is(menu, menus.Menu); is(owner, Optional(HTMLElement))
 		--: returns()
 		local held, active = hold and hold.held, document.activeElement
 		if held then
@@ -142,7 +142,7 @@ function M.new(o)
 		if not is_open then show_popover(node, menu, owner) end
 		local buttons = node.querySelectorAll("button")
 		for _, item in ipairs(menu.items()) do
-			local button = nil --: is(button, Optional(Element))
+			local button = nil --: is(button, Optional(HTMLElement))
 			for i = 0, buttons.length - 1 do
 				local one = buttons.item(i)
 				local own = one and one.closest("menu") == node and item_of(one) or nil
@@ -158,7 +158,7 @@ function M.new(o)
 	end
 
 	local function menu_at(node)
-		--: is(node, Element)
+		--: is(node, HTMLElement)
 		--: returns(Optional(menus.Menu))
 		local parent = node.parentElement
 		local above = parent and parent.closest("menu")

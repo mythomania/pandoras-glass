@@ -20,18 +20,18 @@ local texts = require("unicode.text_operations")
 
 local M = {}
 
---: local Element = browsers.Element
+--: local HTMLElement = browsers.HTMLElement
 --: local PointerEvent = browsers.PointerEvent
---: DrawOver = Function({ Element, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
+--: DrawOver = Function({ HTMLElement, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
 --: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
---: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.GetPictureResource) }
+--: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = HTMLElement, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.GetPictureResource) }
 --: is_data_type(Options)
---: At = { node = Element, el = things.PlaneElement }
---: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ Element, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.PressEvent }, {}), update = Function({}, {}), keep = Function({}, {}) }
+--: At = { node = HTMLElement, el = things.PlaneElement }
+--: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ HTMLElement, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.PressEvent }, {}), update = Function({}, {}), keep = Function({}, {}) }
 -- at: where it was when it was as wide as that. drawn: which version of what lies over it was drawn, and how large. seen: the part that was drawn, of what is drawn only where it's seen.
---: One = { node = Element, reader = changes.ChangeReader, style = String, at = Optional(spots.ScrollAnchor), wide = Number, tiles = Optional(tiles.Shown), drawn = String, seen = Optional(controls.Box) }
+--: One = { node = HTMLElement, reader = changes.ChangeReader, style = String, at = Optional(spots.ScrollAnchor), wide = Number, tiles = Optional(tiles.Shown), drawn = String, seen = Optional(controls.Box) }
 -- The pointer that was put down on one last. is_hand: it's for the tool in use.
---: Held = { node = Element, id = Number, from = PointerEvent, moved = Boolean, up = Boolean, is_hand = Boolean }
+--: Held = { node = HTMLElement, id = Number, from = PointerEvent, moved = Boolean, up = Boolean, is_hand = Boolean }
 -- The press before that, for those that follow at once.
 --: Last = { time = Number, x = Number, y = Number, count = Number }
 -- How far two fingers are apart, and where their middle is.
@@ -53,7 +53,7 @@ end
 
 -- Where a pointer is in what is seen of the plane.
 local function inside(node, x, y)
-	--: is(node, Element); is(x, Number); is(y, Number)
+	--: is(node, HTMLElement); is(x, Number); is(y, Number)
 	--: returns(Number, Number)
 	local box = node.getBoundingClientRect()
 	return x - box.left - node.clientLeft, y - box.top - node.clientTop
@@ -87,18 +87,18 @@ function M.new(o)
 		return nil
 	end
 	local function name_of(node)
-		--: is(node, Element)
+		--: is(node, HTMLElement)
 		--: returns(String)
 		return texts.strip_prefix(node.id, o.prefix) or node.id
 	end
 	local function known_of(node)
-		--: is(node, Element)
+		--: is(node, HTMLElement)
 		--: returns(Optional(One))
 		for _, one in ipairs(all) do if one.node == node then return one end end
 		return nil
 	end
 	local function add(node)
-		--: is(node, Element)
+		--: is(node, HTMLElement)
 		--: returns(One)
 		local one = { node = node, reader = changes.create_change_reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(one, One)
 		all[#all + 1] = one
@@ -106,7 +106,7 @@ function M.new(o)
 	end
 	-- As in a window: where it begins from the top, and from the side where the person begins to read.
 	local function place_of(node, on)
-		--: is(node, Element); is(on, Element)
+		--: is(node, HTMLElement); is(on, HTMLElement)
 		--: returns(spots.ScrollAnchor)
 		local box, around = on.getBoundingClientRect(), node.getBoundingClientRect()
 		local left = around.left + node.clientLeft
@@ -145,7 +145,7 @@ function M.new(o)
 
 	-- is_resized: the browser has scrolled it already, if there is less of it now.
 	local function put(node, is_resized)
-		--: is(node, Element); is(is_resized, Boolean)
+		--: is(node, HTMLElement); is(is_resized, Boolean)
 		--: returns()
 		local at, on, one = plane_at(node), node.firstElementChild, known_of(node)
 		if not at or not on then return end
@@ -225,7 +225,7 @@ function M.new(o)
 		return point ~= nil and point({ discriminator = is, button = button, x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, scroll_dx = 0, scroll_dy = 0, press_count = last.count, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey or e.metaKey, device = e.pointerType })
 	end
 	local function drag(node, e, starts, ends)
-		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
+		--: is(node, HTMLElement); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
 		--: returns()
 		local at = plane_at(node)
 		if not at then return end
@@ -317,7 +317,7 @@ function M.new(o)
 
 	local pinch = nil --: is(pinch, Optional(Pinch))
 	local function between(node, touches)
-		--: is(node, Element); is(touches, browsers.TouchList)
+		--: is(node, HTMLElement); is(touches, browsers.TouchList)
 		--: returns(Optional(Pinch))
 		local a, b = touches.item(0), touches.item(1)
 		if touches.length ~= 2 or not a or not b then return nil end

@@ -51,7 +51,7 @@ local function percent(share)
 end
 
 function M.new(browser, put_there, from)
-	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.DocumentView })); is(from, From)
+	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.HTMLElement }, {}) }, { shown.DocumentView })); is(from, From)
 	--: returns(way.Viewer)
 	local function open(around, told)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
@@ -95,7 +95,7 @@ function M.new(browser, put_there, from)
 		local is_sound = type_:find("^audio/") ~= nil
 		-- place: where the player is. figure: the spectrogram, once it's there. address: of its picture, which is this view's to revoke.
 		local place, figure, address, is_closed = nil, nil, nil, false
-		--: is(place, Optional(browsers.Element)); is(figure, Optional(browsers.Element)); is(address, Optional(String))
+		--: is(place, Optional(browsers.HTMLElement)); is(figure, Optional(browsers.HTMLElement)); is(address, Optional(String))
 		local document = put_there(function(there)
 			place = there
 			there.replaceChildren(node)
@@ -103,7 +103,7 @@ function M.new(browser, put_there, from)
 		end)
 		local function labeled(name, texts)
 			--: is(name, String); is(texts, List(Label))
-			--: returns(browsers.Element)
+			--: returns(browsers.HTMLElement)
 			local list = browser.document.createElement("ol")
 			list.setAttribute("aria-label", name)
 			list.style.cssText = "list-style:none;margin:0;padding:0;"

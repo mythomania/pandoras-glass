@@ -10,12 +10,12 @@ local stepped = require("image.tiled_image")
 
 local M = {}
 
---: local Element = browsers.Element
+--: local HTMLElement = browsers.HTMLElement
 --: local Tile = steps.MipmapTile
 -- Exactly one of the two: tiles: it comes in these. address: the browser has it as one file. part: what is seen of the original; nil: all. changes: "" is written there for anything new to draw.
 --: Large = { width = Number, height = Number, part = Optional(image_orientation.ImageRectangle), changes = changes.ChangeLog, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
---: Shown = { of = Large, draw = Function({ Element }, {}), stop = Function({}, {}) }
---: One = { img = Element, tile = Tile, is_decoded = Boolean }
+--: Shown = { of = Large, draw = Function({ HTMLElement }, {}), stop = Function({}, {}) }
+--: One = { img = HTMLElement, tile = Tile, is_decoded = Boolean }
 
 -- For so long nobody has zoomed when it's fetched what is needed then (ms). What is in between would be paid for, too.
 local RESTS_MS = 100
@@ -25,8 +25,8 @@ local DENSEST = 2
 local floor, max, min = math.floor, math.max, math.min
 
 local function inside_of(node)
-	--: is(node, Element)
-	--: returns(Optional(Element))
+	--: is(node, HTMLElement)
+	--: returns(Optional(HTMLElement))
 	local on = node.firstElementChild
 	local inside = on and on.firstElementChild
 	return inside and inside.localName == "picture" and inside or nil
@@ -40,7 +40,7 @@ end
 
 local function image(browser, address)
 	--: is(browser, browsers.Window); is(address, String)
-	--: returns(Element)
+	--: returns(HTMLElement)
 	local img = browser.document.createElement("img")
 	img.setAttribute("alt", "")
 	img.setAttribute("src", address)
@@ -66,7 +66,7 @@ local function in_tiles(browser, of, part, source, share)
 	--: returns(Shown)
 	local viewer = stepped.create_view({ tiled_image = source, get_pixels_per_screen_pixel = share, is_remote = true }) --: is(viewer, stepped.TiledImageView(String))
 	local all, scale, rests = {}, 0, nil --: is(all, Map(String, One)); is(rests, Optional(browsers.Timer))
-	local draw = function(_) end --: is(draw, Function({ Element }, {}))
+	local draw = function(_) end --: is(draw, Function({ HTMLElement }, {}))
 
 	-- Once all of these can be seen, the others go.
 	local function clear(names)
@@ -85,7 +85,7 @@ local function in_tiles(browser, of, part, source, share)
 		end
 	end
 	local function add(inside, tile, address, decoded)
-		--: is(inside, Element); is(tile, Tile); is(address, String); is(decoded, Function({}, {}))
+		--: is(inside, HTMLElement); is(tile, Tile); is(address, String); is(decoded, Function({}, {}))
 		--: returns()
 		local name = steps.get_tile_key(tile)
 		if all[name] then return end

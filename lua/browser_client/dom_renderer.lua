@@ -34,25 +34,25 @@ local weak = require("web.weak_map")
 
 local M = {}
 
---: local Element = browsers.Element
+--: local HTMLElement = browsers.HTMLElement
 --: local Table = things.TableElement
 --: local Field = fields.Field
---: Written = { node = Element, thing = things.PageElement }
---: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
---:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
+--: Written = { node = HTMLElement, thing = things.PageElement }
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ HTMLElement, HTMLElement, Optional(HTMLElement) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
+--:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ HTMLElement, Field }, {}), note = Function({ HTMLElement, Field }, {}), take_focus = Function({ HTMLElement, Field }, {}), typed = Function({ HTMLElement, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.GetPictureResource), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--: Options = { root = HTMLElement, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.GetPictureResource), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: is_data_type(Options)
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.ChangeReader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
 --: Described = { page = things.Page, pieces = List(markup.HtmlNode) }
---: Row = { node = Element, table = Table, id = String }
+--: Row = { node = HTMLElement, table = Table, id = String }
 -- What was selected and seen in a field for several lines.
 --: Left = { value = String, from = Number, to = Number, direction = String, top = Number, across = Number }
---: Pressed = { node = Element, box = browsers.DOMRect }
+--: Pressed = { node = HTMLElement, box = browsers.DOMRect }
 
 -- What a press on a row can be on without being on something else that is pressed.
 local IN_ROWS = { group = true, heading = true, link = true, picture = true, text = true } --: is(IN_ROWS, Set(String))
@@ -95,7 +95,7 @@ local function is_other_page(was, now)
 end
 
 local function is_text(node)
-	--: is(node, Optional(Element))
+	--: is(node, Optional(HTMLElement))
 	--: returns(Boolean)
 	return node ~= nil and (node.localName == "input" or node.localName == "textarea")
 end
@@ -119,7 +119,7 @@ function M.new(browser, native, o)
 	-- What had the focus when it was kept, until it's there or the person goes elsewhere. A line can take a while to come.
 	local wanted = kept:get_focus() --: is(wanted, Optional(keeping.SavedFocus))
 	-- What had the focus before a field asked for it.
-	local before_field = nil --: is(before_field, Optional(Element))
+	local before_field = nil --: is(before_field, Optional(HTMLElement))
 	local update, settle = function() end, function() end --: is(update, Function({}, {})); is(settle, Function({}, {}))
 	local seen = { capture = true, signal = signal } --: is(seen, browsers.AddEventListenerOptions)
 	local function soon()
@@ -146,7 +146,7 @@ function M.new(browser, native, o)
 		return nil
 	end
 	local function range_of(target)
-		--: is(target, Optional(Element))
+		--: is(target, Optional(HTMLElement))
 		--: returns(Optional(things.SliderElement))
 		local thing = thing_at(target)
 		if thing and thing.discriminator == "range" then return thing end
@@ -161,7 +161,7 @@ function M.new(browser, native, o)
 		return nil
 	end
 	local function each(selector, act)
-		--: is(selector, String); is(act, Function({ Element }, {}))
+		--: is(selector, String); is(act, Function({ HTMLElement }, {}))
 		--: returns()
 		local all = root.querySelectorAll(selector)
 		for i = 0, all.length - 1 do
@@ -197,7 +197,7 @@ function M.new(browser, native, o)
 
 	-- before: what comes before its key in its id. place: where it stood.
 	local function update_table(node, el, before, place)
-		--: is(node, Element); is(el, Table); is(before, String); is(place, Optional(rows.Place))
+		--: is(node, HTMLElement); is(el, Table); is(before, String); is(place, Optional(rows.Place))
 		--: returns()
 		local id = node.id
 		local own = tables[id]
@@ -235,7 +235,7 @@ function M.new(browser, native, o)
 		local is, why = changes.track_reads(own.reader, function() return list:get_grid_control() end)
 		--: is(is, Optional(controls.ControlProperties))
 		if not is then error(why or "", 0) end
-		local active, asked, node = is.active_item_key, is.scroll_request_id or 0, nil --: is(node, Optional(Element))
+		local active, asked, node = is.active_item_key, is.scroll_request_id or 0, nil --: is(node, Optional(HTMLElement))
 		local wants_view = asked ~= own.asked or active ~= own.active
 		if active and wants_view then node = own.rows:reveal(active, own.first) elseif active then node = own.rows:node(active) end
 		-- It's brought into view once it's here.
@@ -247,7 +247,7 @@ function M.new(browser, native, o)
 
 	-- The table that has that in it, or whose menu has it and is closing.
 	local function list_around(node)
-		--: is(node, Optional(Element))
+		--: is(node, Optional(HTMLElement))
 		--: returns(Optional(String))
 		local id = all_menus.left_from(node)
 		if id then return id end
@@ -415,7 +415,7 @@ function M.new(browser, native, o)
 	end
 	-- pressed: the button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
 	local is_closing, pressed = false, nil --: is(pressed, Optional(Pressed))
-	local began_on = nil --: is(began_on, Optional(Element))
+	local began_on = nil --: is(began_on, Optional(HTMLElement))
 	-- What has presses of its own, also in a line of a list.
 	local function is_control(at)
 		--: is(at, matching.Origin)
@@ -527,7 +527,7 @@ function M.new(browser, native, o)
 	end, {})
 	-- Sets what a slider stands for.
 	local function slide(node, is_dragged)
-		--: is(node, Optional(Element)); is(is_dragged, Boolean)
+		--: is(node, Optional(HTMLElement)); is(is_dragged, Boolean)
 		--: returns(Boolean)
 		local range, input = range_of(node), browser.HTMLInputElement.of(node)
 		if range and input then range.set_value(input.valueAsNumber / 100, is_dragged) end
@@ -544,7 +544,7 @@ function M.new(browser, native, o)
 		is_due = true
 		native.typed(node, field)
 	end, {})
-	local left = weak.create() --: is(left, weak.WeakTable(Element, Left))
+	local left = weak.create() --: is(left, weak.WeakTable(HTMLElement, Left))
 	root.listen.focusout(function(e)
 		if is_updating then return end
 		local node, thing = browser.Element.of(e.target), thing_at(e.target) --: is(thing, Optional(things.PageElement))
@@ -659,7 +659,7 @@ function M.new(browser, native, o)
 	end
 	-- Whether it was taken here; and if not, whether nothing around it is asked any more, either.
 	local function press_on(node, thing, before, key)
-		--: is(node, Element); is(thing, things.PageElement); is(before, String); is(key, controls.Key)
+		--: is(node, HTMLElement); is(thing, things.PageElement); is(before, String); is(key, controls.Key)
 		--: returns(Boolean, Boolean)
 		local name = key.key_name or ""
 		if thing.discriminator == "field" then

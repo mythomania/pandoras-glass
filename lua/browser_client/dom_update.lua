@@ -13,21 +13,21 @@ local M = {}
 
 --: local Wanted = markup.Element
 --: local Piece = markup.HtmlNode
---: local Element = browsers.Element
---: Origin = { node = Element, from = markup.ElementOrigin }
+--: local HTMLElement = browsers.HTMLElement
+--: Origin = { node = HTMLElement, from = markup.ElementOrigin }
 -- write(node, text): gives a field another text, which the browser can take back. put(parent, node, before): moves or inserts it, so that what it has loaded stays if the browser can do that.
---: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}) }
---: Matcher = { match = Function({ Element, Wanted }, {}), match_all = Function({ Element, List(Piece), Optional(Element) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ Element }, {}) }
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ HTMLElement, HTMLElement, Optional(HTMLElement) }, {}) }
+--: Matcher = { match = Function({ HTMLElement, Wanted }, {}), match_all = Function({ HTMLElement, List(Piece), Optional(HTMLElement) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ HTMLElement }, {}) }
 
 local SVG = "http://www.w3.org/2000/svg"
 
-local made = weak.create() --: is(made, weak.WeakTable(Element, Wanted))
-M.foreign_elements = weak.create() --: is(M.foreign_elements, weak.WeakTable(Element, Boolean))
+local made = weak.create() --: is(made, weak.WeakTable(HTMLElement, Wanted))
+M.foreign_elements = weak.create() --: is(M.foreign_elements, weak.WeakTable(HTMLElement, Boolean))
 
 -- That one, or the next that isn't a guest.
 local function own(node)
-	--: is(node, Optional(Element))
-	--: returns(Optional(Element))
+	--: is(node, Optional(HTMLElement))
+	--: returns(Optional(HTMLElement))
 	while node and M.foreign_elements.get(node) do node = node.nextElementSibling end
 	return node
 end
@@ -46,7 +46,7 @@ function M.new(browser, native)
 
 	-- What the person can change is said by properties; the attributes are only what it begins with.
 	local function set_state(node, from)
-		--: is(node, Element); is(from, Optional(markup.ElementOrigin))
+		--: is(node, HTMLElement); is(from, Optional(markup.ElementOrigin))
 		--: returns()
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
@@ -79,7 +79,7 @@ function M.new(browser, native)
 	end
 
 	local function set_attributes(node, piece, before)
-		--: is(node, Element); is(piece, Wanted); is(before, Optional(Wanted))
+		--: is(node, HTMLElement); is(piece, Wanted); is(before, Optional(Wanted))
 		--: returns()
 		local wanted = {} --: is(wanted, Map(String, String))
 		for _, one in ipairs(piece.attributes) do wanted[one[1]] = one[2] end
@@ -121,7 +121,7 @@ function M.new(browser, native)
 	end } --: is(matcher, Matcher)
 
 	matcher.match = function(node, piece)
-		--: is(node, Element); is(piece, Wanted)
+		--: is(node, HTMLElement); is(piece, Wanted)
 		--: returns()
 		local before = made.get(node)
 		made.set(node, piece)
@@ -143,13 +143,13 @@ function M.new(browser, native)
 	end
 
 	matcher.match_all = function(parent, pieces, before)
-		--: is(parent, Element); is(pieces, List(Piece)); is(before, Optional(Element))
+		--: is(parent, HTMLElement); is(pieces, List(Piece)); is(before, Optional(HTMLElement))
 		--: returns()
 		local next_one = own(parent.firstElementChild)
 		for _, piece in ipairs(pieces) do
 			if piece.discriminator == "words" then error("a text stands beside elements", 0) end
 			local id = value_of(piece, "id")
-			local known = nil --: is(known, Optional(Element))
+			local known = nil --: is(known, Optional(HTMLElement))
 			if next_one and next_one ~= before and next_one.id == (id or "") then known = next_one elseif id then known = document.getElementById(id) end
 			if known and known.localName ~= piece.tag then known = nil end
 			local node = known or piece.tag == "svg" and document.createElementNS(SVG, "svg") or document.createElement(piece.tag)

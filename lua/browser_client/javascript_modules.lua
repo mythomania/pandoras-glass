@@ -33,7 +33,7 @@ local ways = require("pdog.viewer")
 --: local Thing = thing.Resource
 --: Above = { name = String, to = String }
 -- For what is shown in a part of the window `owner`: `inside` has its place there. close(): closes that window.
---: Docked = { owner = String, inside = browsers.Element, close = Function({}, {}) }
+--: Docked = { owner = String, inside = browsers.HTMLElement, close = Function({}, {}) }
 --: is_data_type(Docked)
 -- Shown: name(named): what the next window that is opened is called, also one that takes another's place in its window (its id stays the window's then). owner_of(node): the id of the window that this element is in, or nil
 --: Named = { docked = Optional(Docked), id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
@@ -41,7 +41,7 @@ local ways = require("pdog.viewer")
 -- tabs_above(): whether the tab strip is above the rest of the bar, and not between it and what the window shows.
 --: Shared = { tabs_above = Function({}, { Boolean }), activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.BindingIndex }
 --: is_data_type(Shared)
---: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.Element }, { Optional(String) }) }
+--: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.HTMLElement }, { Optional(String) }) }
 --: is_data_type(Shown)
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
@@ -49,7 +49,7 @@ local ways = require("pdog.viewer")
 -- What browser_client.presentation needs. native: for browser_client.dom_renderer. document_in: what a view has under that name, as browser_client.dom_renderer takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
 -- show_line: selects that line of a textarea, counted from 1.
 --: Bridge = { picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(pixel_images.PixelImage) }) }, { filling_css.GetPictureResource }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
---:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.FieldElement }, { things.TextElement }), is_read_only = Function({ Optional(browsers.EventTarget) }, { Boolean }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
+--:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.FieldElement }, { things.TextElement }), is_read_only = Function({ Optional(browsers.EventTarget) }, { Boolean }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.HTMLElement, Number }, {}) }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), pictures = pictures.Pictures, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt, file_of = Function({ Thing }, { files.File }) }
@@ -61,7 +61,7 @@ local ways = require("pdog.viewer")
 --: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })
 --: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
 -- The page's only conversion of what browser_client.canvas_document shows into what ui.window_renderer.View has as a document: put(element) once it is there.
---: MakeElementDocumentView = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView })
+--: MakeElementDocumentView = Function({ Function({ browsers.HTMLElement }, {}) }, { documents.DocumentView })
 -- The file at address() in a frame with the browser's PDF viewer. pdf_document_view: the content of its `document` element. reload_pdf_file(): after the file has changed
 --: PdfFrame = { pdf_document_view = documents.DocumentView, reload_pdf_file = Function({}, {}) }
 --: is_data_type(PdfFrame)

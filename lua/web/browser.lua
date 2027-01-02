@@ -53,11 +53,17 @@
 --: DOMRect = { left = Number, top = Number, right = Number, bottom = Number, width = Number, height = Number }
 --: DOMTokenList = { contains = Function({ String }, { Boolean }), toggle = Function({ String, Boolean }, {}) }
 -- Indices count from 0. The list in `children` is updated when the document changes, the result of querySelectorAll isn't.
---: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
+--: NodeList = { length = Number, item = Function({ Number }, { Optional(HTMLElement) }) }
 --: FocusOptions = { preventScroll = Optional(Boolean) }
 --: ScrollIntoViewOptions = { block = Optional(String) }
 --: ScrollToOptions = { left = Optional(Number), top = Optional(Number), behavior = Optional(String) }
---: ShowPopoverOptions = { source = Optional(Element) }
+--: ShowPopoverOptions = { source = Optional(HTMLElement) }
+--: HTMLElement = { role = Optional(String), parentNode = Optional(EventTarget), shadowRoot = Optional(ShadowRoot), attachShadow = Function({ ShadowRootInit }, { ShadowRoot }), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(HTMLElement) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ HTMLElement }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(HTMLElement) }, {}), listen = NodeEvents,
+--:   id = String, className = String, classList = DOMTokenList, style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, parentElement = Optional(HTMLElement), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(HTMLElement) }, { Boolean }), querySelector = Function({ String }, { Optional(HTMLElement) }), querySelectorAll = Function({ String }, { NodeList }),
+--:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(HTMLElement), nextElementSibling = Optional(HTMLElement), previousElementSibling = Optional(HTMLElement), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
+--:   insertBefore = Function({ HTMLElement, Optional(HTMLElement) }, {}), scrollIntoView = Function({ ScrollIntoViewOptions }, {}), scrollTo = Function({ ScrollToOptions }, {}), scrollBy = Function({ ScrollToOptions }, {}), showPopover = Function({ ShowPopoverOptions }, {}), hidePopover = Function({}, {}),
+--:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
+--: extends(HTMLElement, EventTarget)
 --: Element = { role = Optional(String), parentNode = Optional(EventTarget), shadowRoot = Optional(ShadowRoot), attachShadow = Function({ ShadowRootInit }, { ShadowRoot }), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(Element) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
 --:   id = String, className = String, classList = DOMTokenList, style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
 --:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(Element), nextElementSibling = Optional(Element), previousElementSibling = Optional(Element), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
@@ -119,19 +125,19 @@
 --: AudioContexts = { new = Function({}, { AudioContext }) }
 --: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
 --: Selection = { isCollapsed = Boolean, removeAllRanges = Function({}, {}) }
---: ResizeObserverEntry = { target = Element }
---: ResizeObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: ResizeObserverEntry = { target = HTMLElement }
+--: ResizeObserver = { observe = Function({ HTMLElement }, {}), unobserve = Function({ HTMLElement }, {}), disconnect = Function({}, {}) }
 --: ResizeObservers = { new = Function({ Function({ List(ResizeObserverEntry) }, {}) }, { ResizeObserver }) }
 --: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
 --: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
 --: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
 --: ShadowRootInit = { mode = String }
---: ShadowRoot = { adoptedStyleSheets = List(CSSStyleSheet), replaceChildren = Function({ Rest(Element) }, {}) }
+--: ShadowRoot = { adoptedStyleSheets = List(CSSStyleSheet), replaceChildren = Function({ Rest(HTMLElement) }, {}) }
 --: extends(ShadowRoot, EventTarget)
---: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
+--: Elements = { of = Function({ Optional(EventTarget) }, { Optional(HTMLElement) }) }
 --: DocumentEvents = { click = Listen(ClickEvent), mousedown = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), keyup = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), scroll = Listen(Event), selectionchange = Listen(Event), visibilitychange = Listen(Event) }
 --: Documents = { of = Function({ Optional(EventTarget) }, { Optional(Document) }) }
---: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), baseURI = String, listen = DocumentEvents }
+--: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { HTMLElement }), title = String, body = HTMLElement, documentElement = HTMLElement, activeElement = Optional(HTMLElement), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(HTMLElement) }), elementFromPoint = Function({ Number, Number }, { Optional(HTMLElement) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(HTMLElement) }), createElement = Function({ String }, { HTMLElement }), baseURI = String, listen = DocumentEvents }
 
 -- protocol: Includes the colon. host: Includes the port, if any.
 --: Location = { protocol = String, host = String, hostname = String, pathname = String, search = String, replace = Function({ String }, {}) }
@@ -250,9 +256,9 @@
 -- Reports when elements enter and leave the visible area. new(callback, options): callback(entries) receives the changes; the last entry
 -- is the current state.
 -- rootMargin, scrollMargin: By how much the visible area is extended, in the syntax of CSS margins.
---: IntersectionObserverEntry = { target = Element, isIntersecting = Boolean, boundingClientRect = DOMRect }
+--: IntersectionObserverEntry = { target = HTMLElement, isIntersecting = Boolean, boundingClientRect = DOMRect }
 --: IntersectionObserverInit = { rootMargin = Optional(String), scrollMargin = Optional(String) }
---: IntersectionObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: IntersectionObserver = { observe = Function({ HTMLElement }, {}), unobserve = Function({ HTMLElement }, {}), disconnect = Function({}, {}) }
 --: IntersectionObservers = { new = Function({ Function({ List(IntersectionObserverEntry) }, {}), Optional(IntersectionObserverInit) }, { IntersectionObserver }) }
 
 -- getMonth(): Counts from 0.
@@ -289,7 +295,7 @@
 -- key: nil if the storage was cleared.
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(AddEventListenerOptions) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ HTMLElement }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
 --:   AudioContext = AudioContexts,
 --:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, HTMLIFrameElement = IFrames, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
