@@ -68,7 +68,7 @@ function M.parse_gnome_extension_metadata(text)
 	local supported = {} --: is(supported, List(String))
 	if type(versions) == "table" and versions.discriminator == "list" then
 		for _, one in ipairs(versions.items) do if type(one) == "string" then supported[#supported + 1] = one end end
-	end
+	else end
 	local number = fields.version
 	local version = type(number) == "number" and ("%d"):format(number) or line(fields["version-name"])
 	return { extension_uuid = uuid, gnome_extension_name = name, gnome_extension_about = line(fields.description), gnome_extension_version = version, supported_shell_versions = supported,
