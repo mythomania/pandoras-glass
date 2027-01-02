@@ -8,6 +8,7 @@
 -- beyond ASCII aren't always read as CommonMark demands.
 local bit = require("bit")
 local documents = require("documents.document")
+local document_parsing_session = require("documents.document_parsing_session")
 local html = require("documents.html")
 local nested_markup = require("documents.nested_markup")
 local results = require("results")
@@ -1321,12 +1322,13 @@ local function parse_inline_text(block, lines, syntax_context, block_parser, syn
 	block_parser.parsed_document.text_places[block] = text_builder.create_text_place(syntax_context, first_line and first_line.source_start_byte or nil, block_parser.line_prefix)
 end
 
-local function split_lines(text)
-	--: is(text, String)
+local function split_lines(text, pause_if_slice_is_over)
+	--: is(text, String); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(List(SourceLine))
 	local lines, position = {}, 1
 	--: is(lines, List(SourceLine))
 	while position <= #text do
+		if pause_if_slice_is_over then pause_if_slice_is_over() end
 		local newline_start, newline_end = text:find("\r?\n", position)
 		if not newline_start or not newline_end then newline_start, newline_end = #text + 1, #text end
 		lines[#lines + 1] = { text = text:sub(position, newline_start - 1), source_start_byte = position - 1, virtual_space_count = 0, source_end_byte = newline_start - 1 }
@@ -1374,12 +1376,12 @@ end
 
 local function create_parse_function(syntax)
 	--: is(syntax, MarkdownSyntax)
-	--: returns(Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
-	return function(texts)
-		--: is(texts, List(String))
+	--: returns(Function({ List(String), Optional(Function({}, {})) }, { Optional(ParsedDocument), Optional(String) }))
+	return function(texts, pause_if_slice_is_over)
+		--: is(texts, List(String)); is(pause_if_slice_is_over, Optional(Function({}, {})))
 		local text, parsed_document = texts[1] or "", source_mapped_document.create_parsed_document()
 		if text:find("\0", 1, true) then return nil, "it isn't text" end
-		local lines = split_lines(text)
+		local lines = split_lines(text, pause_if_slice_is_over)
 		local first_content_line, content_lines = read_front_matter(lines, parsed_document, syntax.is_front_matter_certain == true), {}
 		--: is(content_lines, List(SourceLine))
 		for i = first_content_line, #lines do content_lines[#content_lines + 1] = lines[i] end
@@ -1423,6 +1425,7 @@ local function create_parse_function(syntax)
 			block_parser.queue_inline_parsing = function(block, text_lines, syntax_context) inline_parsing_queue[#inline_parsing_queue + 1] = function() parse_inline_text(block, text_lines, syntax_context, block_parser, syntax) end end
 			local next_line_number = 1
 			while next_line_number <= #block_lines do
+				if pause_if_slice_is_over then pause_if_slice_is_over() end
 				if is_blank(block_lines[next_line_number]) then next_line_number = next_line_number + 1
 				else
 					local next_position = nil
@@ -1441,6 +1444,7 @@ local function create_parse_function(syntax)
 		local finished_count = 0
 		-- Parsing a footnote adds to the queue.
 		while finished_count < #inline_parsing_queue do
+			if pause_if_slice_is_over then pause_if_slice_is_over() end
 			finished_count = finished_count + 1
 			local parse_queued_text = inline_parsing_queue[finished_count]
 			if parse_queued_text then parse_queued_text() end
@@ -1455,7 +1459,7 @@ end
 -- Returns the function that parses the parts of a document, for callers that don't change the document.
 function M.create_markdown_parse_function(syntax)
 	--: is(syntax, MarkdownSyntax)
-	--: returns(Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
+	--: returns(Function({ List(String), Optional(Function({}, {})) }, { Optional(ParsedDocument), Optional(String) }))
 	return create_parse_function(syntax)
 end
 
@@ -1850,22 +1854,24 @@ function M.create_markdown_parser(markdown_serializer, html_serializer, html_doc
 	--: is(html_document_syntax, source_mapped_document.DocumentSyntax); is(event_loop, results.EventLoop); is(markdown_syntax, MarkdownSyntax)
 	--: returns(markdown_interfaces.MarkdownParser)
 	local document_syntax = create_markdown_document_syntax(markdown_serializer, html_serializer, html_document_syntax, markdown_syntax)
-	return { parse_markdown = function(markdown_text)
-		local parsed_document, error_message = document_syntax.parse({ markdown_text })
+	return { parse_markdown = function(markdown_text, pause_if_slice_is_over)
+		local parsed_document, error_message = document_syntax.parse({ markdown_text }, pause_if_slice_is_over)
 		if not parsed_document then return nil, nil, error_message end
 		return source_mapped_document.create_document(event_loop, M.FORMAT, document_syntax, { content = markdown_text, part_texts = { markdown_text }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function() end, is_text = true }), parsed_document, nil
 	end }
 end
 
-function M.create_reader(markdown_parser, event_loop)
-	--: is(markdown_parser, markdown_interfaces.MarkdownParser); is(event_loop, results.EventLoop)
+function M.create_reader(markdown_parser, run_in_slices)
+	--: is(markdown_parser, markdown_interfaces.MarkdownParser); is(run_in_slices, results.RunInSlices)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document, _, error_message = markdown_parser.parse_markdown(serialized_document.content)
-		if not document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
-		return results.deliver_later(event_loop, callback, results.success_with_data_losses(document, {}))
+		return document_parsing_session.read_document_in_slices(run_in_slices, serialized_document.content, false, function(session, content)
+			local document, _, error_message = markdown_parser.parse_markdown(content, session.pause_if_slice_is_over)
+			if not document then return nil, error_message or "" end
+			return document, nil
+		end, callback)
 	end }
 end
 
