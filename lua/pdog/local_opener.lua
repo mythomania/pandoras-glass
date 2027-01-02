@@ -23,7 +23,7 @@ local function read_only(file)
 	--: is(file, files.File)
 	--: returns(files.File)
 	local own = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version, is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start,
-		data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(own, files.File)
+		data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties, list_conversion_data_losses = file.list_conversion_data_losses } --: is(own, files.File)
 	return own
 end
 

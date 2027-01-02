@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "ad873d70"
+local TYPES_HASH = "17451754"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local FileContentWriter_by_registered_object = weak_maps.create() --: is(FileContentWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.FileContentWriter))
@@ -169,6 +169,12 @@ function M.File(endpoint)
 				return codec.serve_call(list_properties_function, codec.list(property_codec.Property(endpoint), endpoint), result_path, callback)
 			end }
 		end
+		local list_conversion_data_losses_function = value.list_conversion_data_losses
+		if list_conversion_data_losses_function then
+			remote_methods["list_conversion_data_losses"] = { side_effects = "reads", call = function(_, result_path, callback)
+				return codec.serve_call(list_conversion_data_losses_function, codec.list(codec.data_loss, endpoint), result_path, callback)
+			end }
+		end
 		local set_property_function = value.set_property
 		if set_property_function then
 			remote_methods["set_property"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
@@ -221,6 +227,7 @@ function M.File(endpoint)
 			set_changed_at = method_names["set_changed_at"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_changed_at", "can repeat", codec.number.write(argument, ""), M.File(endpoint), callback) end or nil,
 			delete_everywhere = method_names["delete_everywhere"] and function(callback) return codec.call_remote_method(endpoint, address, "delete_everywhere", "can repeat", nil, codec.no_value, callback) end or nil,
 			list_properties = method_names["list_properties"] and function(callback) return codec.call_remote_method(endpoint, address, "list_properties", "reads", nil, codec.list(property_codec.Property(endpoint), endpoint), callback) end or nil,
+			list_conversion_data_losses = method_names["list_conversion_data_losses"] and function(callback) return codec.call_remote_method(endpoint, address, "list_conversion_data_losses", "reads", nil, codec.list(codec.data_loss, endpoint), callback) end or nil,
 			set_property = method_names["set_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
 			add_another_property = method_names["add_another_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_another_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
 			remove_property = method_names["remove_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "remove_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,

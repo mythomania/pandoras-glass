@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "8f3a74cc"
+local TYPES_HASH = "c63c9ef1"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local NewFileWriter_by_registered_object = weak_maps.create() --: is(NewFileWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, folder.NewFileWriter))
@@ -707,6 +707,28 @@ function M.SubfolderOnlyFields(endpoint)
 		} --: is(remote_object, folder.SubfolderOnlyFields)
 		SubfolderOnlyFields_addresses.set(remote_object, address)
 		return remote_object
+	end
+	local function key_from_value()
+		--: returns(Optional(String))
+		return nil
+	end
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
+end
+
+function M.FolderCopyOptions(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(folder.FolderCopyOptions))
+	local function write(value, path)
+		--: is(value, folder.FolderCopyOptions)
+		--: is(path, String)
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "max_total_bytes", json_field_value = codec.optional(codec.number).write(value.max_total_bytes, path .. "/max_total_bytes") }, { json_field_name = "max_concurrent_file_copies", json_field_value = codec.number.write(value.max_concurrent_file_copies, path .. "/max_concurrent_file_copies") }, { json_field_name = "should_skip_unreadable_files", json_field_value = codec.boolean.write(value.should_skip_unreadable_files, path .. "/should_skip_unreadable_files") } })
+	end
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		--: returns(folder.FolderCopyOptions)
+		local fields = json_validation.expect_fields(value)
+		return { max_total_bytes = codec.optional(codec.number).read(fields.max_total_bytes), max_concurrent_file_copies = codec.number.read(fields.max_concurrent_file_copies), should_skip_unreadable_files = codec.boolean.read(fields.should_skip_unreadable_files) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))

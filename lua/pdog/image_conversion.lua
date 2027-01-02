@@ -6,7 +6,7 @@
 --   ConvertingPictures:
 --     start_converting(images, how, from, told): images: those that image.batch_conversion found. from: the window that says how far it is. told: with the change, or nil; what to say to the person; and those that failed
 --     stop_converting(from) -> whether anything was being converted that was started in that window
-local converting = require("image.batch_conversion")
+--: local converting = require("image.batch_conversion")
 local doing = require("pdog.undoable_actions")
 local picture_formats = require("pdog.image_formats")
 local results = require("results")
