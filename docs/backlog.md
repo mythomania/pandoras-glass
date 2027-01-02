@@ -320,8 +320,11 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
 
 ## Notes
 
-Still being discussed ("we're not done"), nothing built.
+No UI is built. "standard notes app for now just not monolithic": the usual layout, made of the pieces in [changeable_ui.md](changeable_ui.md), with the differences below.
 
+- **Our own format is the canonical one.** Obsidian, Logseq, Org, Joplin and Notion are for importing, exporting and working beside those apps. Today `lua/notes/store_notebook.lua` keeps the text of a note in our
+  store as Markdown, with tags and a fixed set of property types. It should keep the document as a typed value, with links to things and not to their names. That needs the design of values about things first
+  ("Things, files and metadata").
 - Notes are "structured data" (list, phone number, sketch, photo, "browser bookmarks... cli commands... software..."): text only while being written ("is as idiotic as saying programming
   languages are text"; "if anything the text is garbage"). Writing is right for "milk, eggs, bread". Not a mode of their own. All notes in one place, including notes stuck to things.
 - Where a note belongs can be set before, during or after, or not at all ("or when youre jotting something down in a rush": then "unsorted notes").
