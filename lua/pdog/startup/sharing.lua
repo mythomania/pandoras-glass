@@ -130,8 +130,6 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 	local tiles = nil --: is(tiles, Optional(tiles_of.ImageTileReader))
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
-	-- Kept between requests, because an opener keeps the listings of the archives that were opened last. By device and what is shared with it.
-	local archive_openers_by_device_and_share = {} --: is(archive_openers_by_device_and_share, Map(String, resource_opener.Opener))
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
 	local model_writer, font_line = nil, nil --: is(model_writer, Optional(written_of.EncodedImageCache)); is(font_line, Optional(serving_fonts.Line))
 	local function open_picture(from, told)
@@ -205,15 +203,13 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		local function create_archive_opener_for_shared_folder(shared)
 			--: is(shared, shared_folder.Shared)
 			--: returns(resource_opener.Opener)
-			local key = device .. "\0" .. gives
-			local opener = archive_openers_by_device_and_share[key] or require("pdog.local_opener")({ at = function(path) return create_folder_found_by_relative_path(shared.folder, path) end,
+			local opener = require("pdog.local_opener")({ at = function(path) return create_folder_found_by_relative_path(shared.folder, path) end,
 				-- Only what is in an archive can be opened: no folder by its path, and no other computer.
 				kind = function() return nil end, home = "/", tools = tools, place = function(_, callback)
 					--: is(callback, results.ResultCallback(folders.Folder))
 					return results.deliver_later(tools, callback, results.failed("Only what is shared can be opened."))
 				end, formats = o.container_formats })
-			archive_openers_by_device_and_share[key] = opener
-			-- The listings are kept between requests, but a Shared only for one, so each request allows what it opens as a source of a copy.
+			-- What is opened can be copied from, into the shared folder.
 			return { open_folder = opener.open_folder, open_place = opener.open_place, open_inside = function(where, told)
 				return opener.open_inside(where, function(result)
 					if result.discriminator ~= "done" then return told(result) end

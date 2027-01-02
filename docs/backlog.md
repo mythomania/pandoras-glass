@@ -590,6 +590,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - The disk-division warning names empty volumes whose format isn't recognized.
 - **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
 - Archives: PDFs and database tables inside show only their name (readers take a path).
+- Archives: “Find and replace in files…” doesn’t search inside them. At an archive’s top folder it shows “No matches · skipped: 1 not readable” (seen with `.tar` and
+  `.rpa`); in a folder inside one nothing happens (seen with `.tar`).
 - `.vroid` files aren't shown (undocumented format; a real file would settle the proposed preview entry in `image/flattened.lua`).
 - VRM expressions, spring bones and look-at aren't animated.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
