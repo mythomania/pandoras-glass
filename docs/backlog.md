@@ -511,7 +511,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **Missing in the page** compared with windows: setting shortcuts, Compare, "Run…", script checks and language help (needs a decision on running this computer's checkers on a device's text),
   back navigation (folders open new windows), "Open as…", conditions as pills, sound views and process and service lists (sharing only covers one folder), history view, trash view, repository
   signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
-- Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
 - **Text behind a dialog shows through it,** so the dialog's own text is hard to read where nothing blurs what is behind: seen with the confirmations of installing and updating extensions, on headless Sway.
 - **Searching for "extension updates" doesn't find the setting** `extensions.check_for_extension_updates_daily`. "Settings…" opens at the appearance section, and the setting has to be found in the file.
