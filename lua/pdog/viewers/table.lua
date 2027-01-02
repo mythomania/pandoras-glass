@@ -651,20 +651,22 @@ return function(o)
 			end
 			-- The window goes on with another file, which has all changes.
 			local is_taken = false
+			local location_parameter = places.create_parameter(function() return around.resource.name end)
 			local function save_as(given, context)
 				--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext)
 				--: returns()
-				local folder, name, invalid_location_reason = places.location_from_json(given.to)
+				local location, invalid_location_reason = places.location_from_json(given.to)
 				local go_on = around.save_as
-				if not folder or not name or not go_on then
+				if not location or not go_on then
 					wrong("Not saved: " .. (invalid_location_reason or "this window can't save a copy."))
 					return context.finish()
 				end
-				content(function(made)
-					if made.discriminator == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
-					wrong("Not saved: " .. results.error_message_from_result(made))
-					context.finish()
-				end)
+				go_on({ location_parameter = location_parameter, action_arguments = given, chosen_location = location, create_new_item_content = function(_, on_created)
+					content(function(made)
+						if made.discriminator == "done" then return on_created(encoding.bytes(made.value), "") end
+						on_created(nil, results.error_message_from_result(made))
+					end)
+				end }, function(now) is_taken = now end, context.finish)
 			end
 			-- Discards all changes.
 			local function drop()
@@ -913,7 +915,7 @@ return function(o)
 					add("take_theirs", function() settle(false) end)
 				elseif unsaved > 0 and not is_saving then add("save", function() save() end) end
 				if kind ~= "sqlite" and around.save_as and not is_saving then
-					out[#out + 1] = { id = "save_as", required_parameters = { places.create_parameter(function() return around.resource.name end) }, run = save_as }
+					out[#out + 1] = { id = "save_as", required_parameters = { location_parameter }, run = save_as }
 				end
 				if kind == "csv" then
 					encoding.actions(add)

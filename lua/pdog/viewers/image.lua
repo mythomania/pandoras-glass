@@ -14,7 +14,7 @@
 --   Again: opened: the new image. gone: why the file can't be read. why: why it can be read but not shown. All nil: the image is unchanged
 --   Showing: solid: image.opaque_region, for an animated image with transparency
 local display_lists = require("draw.display_list")
-local image_orientation = require("image.orientation")
+--: local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
 local picture_formats = require("pdog.image_formats")
@@ -706,26 +706,27 @@ return function(o)
 						local function save_to(given, context, moves)
 							--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext); is(moves, Boolean)
 							--: returns()
-							local folder, written, invalid_location_reason = places.location_from_json(given.to)
-							if not folder or not written then
+							local location, invalid_location_reason = places.location_from_json(given.to)
+							if not location then
 								around.show_message("Not saved: " .. (invalid_location_reason or ""))
 								return context.finish()
 							end
-							local name = written
-							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
-							if not how then name, how = name .. ".png", picture_formats.read("png") end
-							-- Encoding a large picture takes a few seconds.
-							around.show_message("Saving…")
-							picture.crop(part, how, shapes, enlargement(), function(new, why)
-								if not new then
-									around.show_message("Not saved: " .. (why or "the image can't be read") .. ".")
-									return context.finish()
-								end
-								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, context.finish) end
-								if add_to then return add_to(name, new.content, folder, false, function() context.finish() end) end
-								around.show_message("Not saved: this window can't add files to a folder.")
-								context.finish()
-							end)
+							-- Also for a name that is typed after a failed attempt, which can be of another format.
+							local new_item_content_request = { location_parameter = place, action_arguments = given, chosen_location = location, create_new_item_content = function(file_name, on_created)
+								local how = picture_formats.read(given.format) or picture_formats.by_name(file_name, picture.formats()) or picture_formats.read("png")
+								if not how then return on_created(nil, "the format isn't supported.") end
+								-- Encoding a large picture takes a few seconds.
+								around.show_message("Saving…")
+								picture.crop(part, how, shapes, enlargement(), function(new, why)
+									if not new then return on_created(nil, (why or "the image can't be read") .. ".") end
+									on_created(new.content, "")
+								end)
+							end }
+							--: is(new_item_content_request, way.NewItemContentRequest)
+							if moves and save_as then return save_as(new_item_content_request, function(now) is_taken = now end, context.finish) end
+							if add_to then return add_to(new_item_content_request, context.finish) end
+							around.show_message("Not saved: this window can't add files to a folder.")
+							context.finish()
 						end
 						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.
 						if around.is_draft then

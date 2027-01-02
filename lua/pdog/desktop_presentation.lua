@@ -943,6 +943,9 @@ local function open_window(o, options, over, is_added)
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		-- The keys of held bindings that are down in this window.
 		local holding = bindings.create_held_keys()
+		-- A text is asked for before the popup with its field is there. What is pressed until then is for that field, and not for the window's bindings.
+		-- Escape isn't held, so that a text can be given up even if the popup can't be opened.
+		local key_presses_waiting_for_text_field = {} --: is(key_presses_waiting_for_text_field, List(windows.KeyPressEvent))
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
@@ -968,10 +971,15 @@ local function open_window(o, options, over, is_added)
 				if not open_panel:handle_key(key) and name then options.press(name, true, event) end
 				return true
 			end
+			-- The key before this one may have asked for it, so what was listed then is too old.
+			controls_kept = nil
 			local asked = control("typed")
 			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then
 				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif asked and not near and key.key_name ~= "escape" then
+				key_presses_waiting_for_text_field[#key_presses_waiting_for_text_field + 1] = e
+				return true
 			elseif near then
 				if not near:handle_key(key) and name then options.press(name, true, event) end
 				return true
@@ -1172,6 +1180,14 @@ local function open_window(o, options, over, is_added)
 				rests_idle = shown_now.is_hidden_until_pointer_moves
 			end
 			shown_now:show_popups()
+			if #key_presses_waiting_for_text_field > 0 then
+				local near = shown_now:find_attached_popup("typed")
+				if near then
+					local waiting = key_presses_waiting_for_text_field
+					key_presses_waiting_for_text_field = {}
+					for _, press in ipairs(waiting) do key_event(press) end
+				elseif not control("typed") then key_presses_waiting_for_text_field = {} end
+			end
 			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.draw_window_path_popup_if_changed() end
 			show_tip()
 			show_hover()

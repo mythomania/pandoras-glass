@@ -307,7 +307,7 @@ lua/pdog/text_colors.lua: Colors
 lua/pdog/text_files.lua: Form ToRead Read Added Reader Wrong
 lua/pdog/text_helping.lua: Kind NewText Place Change Run Part Choice Problem Choices
 lua/pdog/file_texts.lua: Open Options Told Back Texts One
-lua/pdog/resource_window.lua: Asked Asking Places Origin Look Place Apart Program Lent Typed
+lua/pdog/resource_window.lua: Asked Asking Origin Look Place Apart Program Lent Typed
 lua/pdog/address_resolution.lua: Found Options
 lua/pdog/trash_actions.lua: From Options
 lua/pdog/navigation.lua: Options

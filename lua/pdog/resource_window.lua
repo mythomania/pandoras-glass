@@ -65,8 +65,8 @@ local text_files = require("pdog.text_files")
 local texts = require("unicode.text_operations")
 local thing = require("pdog.resource")
 local placed = require("actions.new_item_location")
-local typed_save_paths = require("pdog.typed_save_path")
-local disk = require("pdog.disk")
+--: local prompts = require("pdog.status_line_text_prompt")
+--: local saving = require("pdog.new_item_saving")
 local kinds = require("files.file_categories")
 local packings = require("files.archive_writer")
 local pressing = require("ui.control")
@@ -87,23 +87,6 @@ M.LOSES = "Your changes will be lost when you restart."
 --: local Thing = thing.Resource
 --: local Change = way.Change
 --: Asked = { from = ResourceWindow, got = Function({ Optional(Json) }, {}) }
--- What was typed into a save prompt and accepted. replaced_file: the person agreed that it goes to the trash, and that the new file gets its name.
---: AcceptedSavePath = { accepted_typed_path = String, accepted_folder_address = String, accepted_file_name = String, replaced_file = Optional(Thing) }
---: is_data_type(AcceptedSavePath)
--- What is shown below the field of a save prompt. previewed_for: the typed text and the shown folder that preview_line was found for.
---: TypedPathPreview = { previewed_for = String, preview_line = String }
---: is_data_type(TypedPathPreview)
--- An accepted save prompt, and the action that asked.
---: AcceptedSavePrompt = { saving_action_id = String, saving_action_arguments = invoking.ActionArguments, saving_action_trigger = invoking.ActionTrigger, accepted_path = AcceptedSavePath }
---: is_data_type(AcceptedSavePrompt)
---: FailedSaveAttempt = { failed_action_id = String, retried_typed_path = String, save_failure_reason = String }
---: is_data_type(FailedSaveAttempt)
--- A place that an action asks for (actions.new_item_location): every folder window shows a field for a name or a path, which is relative to the folder of the window that it's entered in.
--- save_failure_message: why what is in save_failure_typed_text wasn't saved
---: Placing = { label = String, name = String, complete_typed_file_name = Optional(Function({ String }, { String })), save_failure_message = Optional(String), save_failure_typed_text = String, got = Function({ Optional(Json), Optional(AcceptedSavePath) }, {}) }
--- now: what is asked. changed(): it's another. show(at): opens the folder to begin in, for the thing there. add(name, content, folder_at, from, opens, told): as Program.add, and told(whether it's there)
--- opens: it gets a window
--- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
 -- What another program asks about the thing, or shows it for (pdog.external_questions). says: who does, as a line. question: in that program's words
 -- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
 -- is_new: the thing was made for the ask, so that accepting sends it
@@ -118,23 +101,6 @@ function Asking.accept(answering_window)
 end
 function Asking.give_up(answering_window)
 	--: is(answering_window, ResourceWindow)
-	--: returns()
-end
-local Places = {} --: is_interface(Places)
-Places.now = {} --: is_interface_field(Places.now, Optional(Placing))
-function Places.has_unsaved_changes(file_address)
-	--: is(file_address, String)
-	--: returns(Boolean)
-end
-function Places.changed()
-	--: returns()
-end
-function Places.show(folder_address)
-	--: is(folder_address, String)
-	--: returns()
-end
-function Places.add(new_item_name, new_item_content, folder_address, requesting_window, opens_in_window, on_item_added)
-	--: is(new_item_name, String); is(new_item_content, doing.Content); is(folder_address, String); is(requesting_window, Optional(ResourceWindow)); is(opens_in_window, Boolean); is(on_item_added, Function({ Boolean, String }, {}))
 	--: returns()
 end
 -- way(): the id of the Way that shows it.
@@ -406,11 +372,9 @@ end
 --:   open_again = Optional(Function({ Thing, Optional(ResourceWindow), Optional(neighbors.Stepping), Optional(String) }, {})),
 --:   views_of = Optional(Function({ Thing, Function({ List(String), String, Map(String, way.Default) }, {}) }, {})),
 --:   find_default_view_setting = Optional(Function({ String }, { Optional(way.ViewSetting) })),
---:   save_location_prompt = Optional(Places),
---:   adjust_unfinished_accepted_save_count = Function({ Number }, {}),
---:   report_save_failure_of_closed_window = Function({ String }, {}),
---:   typed_save_path_resolver = typed_save_paths.TypedSavePathResolver,
---:   save_as = Optional(Function({ ResourceWindow, String, way.Content, String, Function({ Boolean }, {}), Function({ Optional(String) }, {}) }, {})),
+--:   new_item_saving = saving.NewItemSaving, save_prompt_host = prompts.StatusLinePromptHost, create_save_prompt_view = Function({ prompts.StatusLinePromptViewDependencies }, { prompts.StatusLinePromptView }),
+--:   continue_window_with_saved_file = Optional(Function({ ResourceWindow, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
+--:   finish_adding_saved_file = Optional(Function({ Optional(ResourceWindow), Optional(Change), String }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
 --:   large_selections = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
@@ -950,78 +914,24 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return ask ~= nil and ask(param, asking, got)
 	end
 	--: is(ask_view, invoking.ArgumentRequestHandler)
-	-- The save prompt of this window alone, where there are no folder windows that could ask, as in a web page.
-	local window_only_save_prompt = nil --: is(window_only_save_prompt, Optional(Placing))
-	-- Set from when a save prompt is accepted until the action writes the file.
-	local accepted_save_prompt = nil --: is(accepted_save_prompt, Optional(AcceptedSavePrompt))
 	local is_window_closed = false --: is(is_window_closed, Boolean)
-	-- A save that failed, whose action runs again so that what was typed can be corrected.
-	local failed_save_attempt = nil --: is(failed_save_attempt, Optional(FailedSaveAttempt))
+	local save_prompt_view = program.create_save_prompt_view({ prompt_host = program.save_prompt_host, prompt_clock_ms = program.now_ms, on_view_outdated = function() noted:record_change("typed") end,
+		get_prompt_text_field = function(options) return beside_kept:get_text_field("place", options) end, discard_prompt_text_field = function() beside_kept:discard_state("place") end })
+	local save_requesting_window = { prompt_view = save_prompt_view, saved_item_address = function() return mine.address end, show_save_message = say, record_done_change = add_done, is_window_closed = function() return is_window_closed end,
+		bring_window_to_front = function()
+			local asking_window = own
+			if asking_window then asking_window.bring_to_front() end
+		end } --: is(save_requesting_window, saving.SaveRequestingWindow)
 	local function ask_place(param, asking, got)
 		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
 		if param.value_type ~= placed.VALUE_TYPE then return false end
-		local save_prompts = program.save_location_prompt
-		local person, begins = people[asking.action.id], param.get_initial_text
-		accepted_save_prompt = nil
-		local failed_attempt = failed_save_attempt
-		failed_save_attempt = nil
-		if failed_attempt and failed_attempt.failed_action_id ~= asking.action.id then failed_attempt = nil end
-		if not save_prompts and not thing.split_entry_address(mine.address) then
-			say("Not saved: this file isn't in a folder that a new file could go into.")
-			got(nil)
-			return true
-		end
-		local add_missing_extension = param.add_missing_file_extension
-		local initial_prompt_text = failed_attempt and failed_attempt.retried_typed_path or begins and begins(asking.arguments) or mine.name
-		local save_prompt = { label = param.label or person and (person.asks or person.label) or "", name = initial_prompt_text, complete_typed_file_name = add_missing_extension and function(file_name) return add_missing_extension(file_name, asking.arguments) end or nil,
-			save_failure_message = failed_attempt and "Not saved: " .. failed_attempt.save_failure_reason or nil, save_failure_typed_text = initial_prompt_text, got = function() end } --: is(save_prompt, Placing)
-		local function close_save_prompt()
-			--: returns(Boolean)
-			if save_prompts then
-				if save_prompts.now ~= save_prompt then return false end
-				save_prompts.now = nil
-				save_prompts.changed()
-			else
-				if window_only_save_prompt ~= save_prompt then return false end
-				window_only_save_prompt = nil
-				noted:record_change("typed")
-			end
-			return true
-		end
-		save_prompt.got = function(value, accepted_save_path)
-			if not close_save_prompt() then return end
-			-- Given up in a folder window: back to what asked.
-			local asking_window = own
-			if value == nil and asking_window then asking_window.bring_to_front() end
-			if accepted_save_path then accepted_save_prompt = { saving_action_id = asking.action.id, saving_action_arguments = asking.arguments, saving_action_trigger = asking.trigger, accepted_path = accepted_save_path } end
-			got(value)
-		end
-		asking.cancelable_operation.set_cancel_callback(function() close_save_prompt() end)
-		if save_prompts then
-			save_prompts.now = save_prompt
-			save_prompts.changed()
-			save_prompts.show(mine.address)
-		else
-			window_only_save_prompt = save_prompt
-			noted:record_change("typed")
-		end
+		asking.cancelable_operation.set_cancel_callback(program.new_item_saving.choose_new_item_location(save_requesting_window, param, asking.arguments, got))
 		return true
 	end
 	--: is(ask_place, invoking.ArgumentRequestHandler)
 	local invoke = invoking.create_invoker({ request_argument = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start_operation = work.start_operation })
-	-- The field for the name of what is given a place, and whose it is.
-	local place_field, place_of = nil, nil --: is(place_field, Optional(fields.Field)); is(place_of, Optional(Placing))
-	-- Where what is in that field leads, as shown below it.
-	local typed_path_preview = nil --: is(typed_path_preview, Optional(TypedPathPreview))
-	local function find_open_save_prompt()
-		--: returns(Optional(Placing))
-		local all = program.save_location_prompt
-		if all then return all.now end
-		return window_only_save_prompt
-	end
-
 	-- What can be done --------------------------------------------------------------------------------------
 
 	local function chosen()
@@ -1948,85 +1858,27 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return true
 	end
 
-	-- Writes what an action saves at the accepted location. A file that is replaced goes to the trash first, and comes back if writing fails. write(told): told(why) if nothing was written,
-	-- told(nil) otherwise. After a failure the action runs again, which asks with what was typed and why it failed; finished() is called first.
-	local function write_file_at_accepted_location(file_name, folder_address, write_file_content, on_save_finished)
-		--: is(file_name, String); is(folder_address, String); is(write_file_content, Function({ Function({ Optional(String) }, {}) }, {})); is(on_save_finished, Function({}, {}))
+	-- As pdog.viewer's Around has them.
+	local function save_item_and_continue_window(new_item_content_request, on_changes_taken, on_save_finished)
+		--: is(new_item_content_request, way.NewItemContentRequest); is(on_changes_taken, Function({ Boolean }, {})); is(on_save_finished, Function({}, {}))
 		--: returns()
-		local accepted_prompt = accepted_save_prompt
-		accepted_save_prompt = nil
-		if accepted_prompt and (accepted_prompt.accepted_path.accepted_file_name ~= file_name or accepted_prompt.accepted_path.accepted_folder_address ~= folder_address) then accepted_prompt = nil end
-		if not accepted_prompt then return write_file_content(function() on_save_finished() end) end
-		local answered_prompt = accepted_prompt
-		-- The program doesn't end before the file is written, or the replaced one is back.
-		program.adjust_unfinished_accepted_save_count(1)
-		local function finish_accepted_save()
-			--: returns()
-			program.adjust_unfinished_accepted_save_count(-1)
-			on_save_finished()
-		end
-		local function run_saving_action_again(save_failure_reason)
-			--: is(save_failure_reason, String)
-			--: returns()
-			finish_accepted_save()
-			if is_window_closed then return program.report_save_failure_of_closed_window("Not saved: " .. save_failure_reason) end
-			failed_save_attempt = { failed_action_id = answered_prompt.saving_action_id, retried_typed_path = answered_prompt.accepted_path.accepted_typed_path, save_failure_reason = save_failure_reason }
-			local action_arguments = {} --: is(action_arguments, invoking.ActionArguments)
-			for name, value in pairs(answered_prompt.saving_action_arguments) do
-				if name ~= "to" and name ~= "what" then action_arguments[name] = value end
-			end
-			if not run(answered_prompt.saving_action_id, { mine }, answered_prompt.saving_action_trigger, action_arguments) then
-				failed_save_attempt = nil
-				say("Not saved: " .. save_failure_reason)
-			end
-		end
-		-- The action runs again only when the file is back, as the prompt looks at what the folder holds. The move to the trash is a step that can be undone only if it stays: after the new file is written, or if the old one can't be put back.
-		local function write_content_and_restore_replaced_file_on_failure(trashing_change)
-			--: is(trashing_change, Optional(Change))
-			--: returns()
-			write_file_content(function(save_failure_reason)
-				if not save_failure_reason then
-					if trashing_change then add_done(trashing_change) end
-					return finish_accepted_save()
-				end
-				if not trashing_change then return run_saving_action_again(save_failure_reason) end
-				trashing_change.back(function(restore_failure)
-					if not restore_failure then return run_saving_action_again(save_failure_reason) end
-					add_done(trashing_change)
-					run_saving_action_again(save_failure_reason .. ". “" .. file_name .. "” is still in the trash: " .. restore_failure)
-				end)
-			end)
-		end
-		local replaced_file = accepted_prompt.accepted_path.replaced_file
-		if not replaced_file then return write_content_and_restore_replaced_file_on_failure(nil) end
-		program.undoable_actions.remove({ replaced_file }, function(trashing_change, trashing_error)
-			if trashing_error ~= "" then return run_saving_action_again("“" .. file_name .. "” can't be replaced: " .. trashing_error) end
-			write_content_and_restore_replaced_file_on_failure(trashing_change)
-		end)
-	end
-	-- As pdog.viewer's Around has it.
-	local function own_save_as(name, content, folder_at, taken, on_save_finished)
-		--: is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(on_save_finished, Function({}, {}))
-		--: returns()
-		local go, by = program.save_as, own
-		if not go or not by then
+		local continue_window, asking_window = program.continue_window_with_saved_file, own
+		if not continue_window or not asking_window then
 			say("Not saved: this window can't save a copy.")
 			return on_save_finished()
 		end
-		write_file_at_accepted_location(name, folder_at, function(on_file_added) go(by, name, content, folder_at, taken, on_file_added) end, on_save_finished)
+		program.new_item_saving.save_new_item({ save_requesting_window = save_requesting_window, new_item_content_request = new_item_content_request, on_save_abandoned = on_save_finished,
+			on_file_written = function(saved_address) continue_window(asking_window, saved_address, on_changes_taken, on_save_finished) end })
 	end
-	local function add_file_to_folder(name, content, folder_at, opens, on_file_added)
-		--: is(name, String); is(content, way.Content); is(folder_at, String); is(opens, Boolean); is(on_file_added, Function({ Boolean }, {}))
+	local function save_item_into_folder(new_item_content_request, on_save_finished)
+		--: is(new_item_content_request, way.NewItemContentRequest); is(on_save_finished, Function({}, {}))
 		--: returns()
-		local save_prompts = program.save_location_prompt
-		if not save_prompts then return on_file_added(false) end
-		local is_file_added = false
-		write_file_at_accepted_location(name, folder_at, function(on_content_written)
-			save_prompts.add(name, content, folder_at, own, opens, function(was_added, why)
-				is_file_added = was_added
-				if was_added then on_content_written(nil) else on_content_written(why) end
-			end)
-		end, function() on_file_added(is_file_added) end)
+		program.new_item_saving.save_new_item({ save_requesting_window = save_requesting_window, new_item_content_request = new_item_content_request, on_save_abandoned = on_save_finished,
+			on_file_written = function(_, creation_change)
+				local finish_adding = program.finish_adding_saved_file
+				if finish_adding then finish_adding(own, creation_change, new_item_content_request.chosen_location.new_item_folder_address) end
+				on_save_finished()
+			end })
 	end
 
 	-- The action is already asking for the name, but the folder keeps the keyboard, so that everything else can be done as if it weren't.
@@ -2272,9 +2124,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				program.pending_folder_pick.got(nil)
 				return true
 			end
-			local placing = find_open_save_prompt()
-			if placing then
-				placing.got(nil)
+			local open_save_prompt = program.save_prompt_host.find_open_text_prompt()
+			if open_save_prompt then
+				open_save_prompt.cancel_prompt()
 				return true
 			end
 			local was_cut = program.cut_state.stop()
@@ -2470,89 +2322,15 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if not window.drag(dragged, control_id) then is_dragging_folder_out_of_own_path = false end
 	end
-	-- Enter in a save prompt: saves there, asks about replacing what is there, or says in the prompt why it can't.
-	local function accept_typed_save_path(placing, field, typed_path, shown_folder_address)
-		--: is(placing, Placing); is(field, fields.Field); is(typed_path, String); is(shown_folder_address, String)
-		--: returns()
-		local function is_still_asked()
-			--: returns(Boolean)
-			return find_open_save_prompt() == placing
-		end
-		local function show_why_not_saved(refusal_reason)
-			--: is(refusal_reason, String)
-			--: returns()
-			placing.save_failure_message, placing.save_failure_typed_text = refusal_reason, typed_path
-			field:request_focus()
-			noted:record_change("typed")
-		end
-		program.typed_save_path_resolver.resolve_typed_save_path(typed_path, shown_folder_address, placing.complete_typed_file_name, function(destination, refusal_reason)
-			if not is_still_asked() then return end
-			if not destination then return show_why_not_saved(refusal_reason) end
-			local replaceable_file = destination.replaceable_file
-			local function answer_save_prompt()
-				--: returns()
-				if not is_still_asked() then return end
-				placing.got(placed.json_from_location(destination.destination_folder_address, destination.destination_file_name),
-					{ accepted_typed_path = typed_path, accepted_folder_address = destination.destination_folder_address, accepted_file_name = destination.destination_file_name, replaced_file = replaceable_file })
-			end
-			if not replaceable_file then return answer_save_prompt() end
-			local displayed_destination = destination.displayed_destination_path
-			if (disk.path_from_address(replaceable_file.address) or replaceable_file.address) == (disk.path_from_address(mine.address) or mine.address) then
-				return show_why_not_saved(displayed_destination .. " is the file that is open here. Type another name.")
-			end
-			local save_prompts = program.save_location_prompt
-			if not save_prompts then return show_why_not_saved(displayed_destination .. " already exists. Type another name.") end
-			if save_prompts.has_unsaved_changes(replaceable_file.address) then return show_why_not_saved(displayed_destination .. " has unsaved changes. Type another name.") end
-			program.confirm({ question = "Replace “" .. destination.destination_file_name .. "”?", description = displayed_destination .. " already exists. It is moved to the trash, and the new file gets its name.", yes = "Replace", is_destructive = true, run = answer_save_prompt,
-				closed = function() if is_still_asked() then field:request_focus() end end })
-		end)
-	end
 	local function controls()
 		--: returns(List(presentations.Control))
 		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:record_read(what) end
 		local out, says_place, now = {}, program.says_of(mine.address), typed --: is(out, List(presentations.Control))
-		local placing, folder = find_open_save_prompt(), thing.find_part_of_type(types, mine, KIND)
+		local folder = thing.find_part_of_type(types, mine, KIND)
 		local into = folder and folder.versioned_address
-		-- A prompt of this window alone is shown here, whatever the window is of.
-		if placing and placing == window_only_save_prompt then into = thing.split_entry_address(mine.address) end
-		if not placing then place_field, place_of, typed_path_preview = nil, nil, nil end
-		if placing and not now and type(into) == "string" then
-			local shown_folder_address = into
-			local field = place_field
-			if not field or place_of ~= placing then
-				beside_kept:discard_state("place")
-				local new_prompt_field = beside_kept:get_text_field("place", { text = placing.name, now_ms = program.now_ms, on_text_changed = function() noted:record_change("typed") end })
-				-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
-				new_prompt_field:select(0, texts.utf8_byte_count(placing.name:match("^(.+)%.[^./]+$") or placing.name))
-				new_prompt_field:request_focus()
-				field, place_field, place_of, typed_path_preview = new_prompt_field, new_prompt_field, placing, nil
-			end
-			local shown_field = field --: is(shown_field, fields.Field)
-			local field_text = field:get_text()
-			local previewed_for = field_text .. "\0" .. shown_folder_address
-			local shown_preview = typed_path_preview
-			if not shown_preview or shown_preview.previewed_for ~= previewed_for then
-				local new_preview = { previewed_for = previewed_for, preview_line = "" } --: is(new_preview, TypedPathPreview)
-				shown_preview, typed_path_preview = new_preview, new_preview
-				local is_resolved_immediately = true
-				program.typed_save_path_resolver.resolve_typed_save_path(field_text, shown_folder_address, placing.complete_typed_file_name, function(destination, why)
-					if typed_path_preview ~= new_preview then return end
-					if not destination then new_preview.preview_line = why
-					elseif destination.replaceable_file then new_preview.preview_line = destination.displayed_destination_path .. " already exists. Press Enter to be asked about replacing it."
-					else new_preview.preview_line = "Saves to " .. destination.displayed_destination_path end
-					if not is_resolved_immediately then noted:record_change("typed") end
-				end)
-				is_resolved_immediately = false
-			end
-			local prompt_lines = {} --: is(prompt_lines, List(String))
-			local failure_message = placing.save_failure_message
-			if failure_message and placing.save_failure_typed_text == field_text then prompt_lines[1] = failure_message end
-			if shown_preview.preview_line ~= "" and shown_preview.preview_line ~= failure_message then prompt_lines[#prompt_lines + 1] = shown_preview.preview_line end
-			out[#out + 1] = { id = "typed", label = placing.label, lines = prompt_lines, is_kept = true, is_wide = false, field = field, on_editing_finished = function(typed_path)
-				--: is(typed_path, Optional(String))
-				if not typed_path then return placing.got(nil) end
-				accept_typed_save_path(placing, shown_field, typed_path, shown_folder_address)
-			end }
+		local save_prompt_control = not now and save_prompt_view.build_prompt_control(type(into) == "string" and into or nil) or nil
+		if save_prompt_control then
+			out[#out + 1] = save_prompt_control
 		elseif now then
 			if now.is_offered and said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true } end
 			out[#out + 1] = { id = "typed", offer_ends = now.is_offered and end_offer or nil, label = now.label, lines = {}, is_kept = true, at = now.at, is_wide = now.is_wide, field = now.field, on_editing_finished = function(text)
@@ -3380,7 +3158,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local one = people[id]
 				return one and one.sign
 			end, label = word_action, get_address = function() return mine.address end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.create_file(name, bytes, (thing.split_entry_address(mine.address)), own, said) end,
-			add_to = program.save_location_prompt and add_file_to_folder or nil, save_as = program.save_as and own_save_as or nil,
+			add_to = program.finish_adding_saved_file and save_item_into_folder or nil, save_as = program.continue_window_with_saved_file and save_item_and_continue_window or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
 				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
@@ -3403,5 +3181,5 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	ask_way(1)
 end
 
-M.Asking, M.Places, M.OpenWith, M.Cutting, M.Look, M.Tabbing, M.Trashing, M.Travel = Asking, Places, OpenWith, Cutting, Look, Tabbing, Trashing, Travel
+M.Asking, M.OpenWith, M.Cutting, M.Look, M.Tabbing, M.Trashing, M.Travel = Asking, OpenWith, Cutting, Look, Tabbing, Trashing, Travel
 return M

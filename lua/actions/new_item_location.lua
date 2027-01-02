@@ -9,34 +9,40 @@ local M = {}
 
 M.VALUE_TYPE = "place"
 
--- Returns the argument for the action. folder_address: The address of the folder.
-function M.json_from_location(folder_address, name)
-	--: is(folder_address, String); is(name, String)
+-- new_item_typed_path, new_item_typed_in_folder_address: what a person typed, and the folder that was shown, so that it can be corrected there.
+-- replaced_file_address: the person agreed that this file goes to the trash and that the new item gets its name. nil: nothing is replaced.
+--: NewItemLocation = { new_item_folder_address = String, new_item_file_name = String, new_item_typed_path = Optional(String), new_item_typed_in_folder_address = Optional(String), replaced_file_address = Optional(String) }
+--: is_data_type(NewItemLocation)
+
+-- Returns the argument for the action.
+function M.json_from_location(location)
+	--: is(location, NewItemLocation)
 	--: returns(json.Json)
-	return { discriminator = "object", fields = { folder = folder_address, name = name } }
+	return { discriminator = "object", fields = { folder = location.new_item_folder_address, name = location.new_item_file_name, typed = location.new_item_typed_path, typed_in = location.new_item_typed_in_folder_address, replaced = location.replaced_file_address } }
 end
 
--- Returns the action parameter `to`. get_initial_name(arguments): Returns the name to propose. add_missing_file_extension(name,
--- arguments): Returns the name that the action saves a typed name as, so that the person sees it before confirming; nil: the typed name.
-function M.create_parameter(get_initial_name, add_missing_file_extension)
+-- Returns the action parameter `to`. get_initial_name(arguments): Returns the name to propose. complete_typed_name(name, arguments):
+-- as ActionParameter's complete_typed_text.
+function M.create_parameter(get_initial_name, complete_typed_name)
 	--: is(get_initial_name, Function({ actions.ActionArguments }, { String }))
-	--: is(add_missing_file_extension, Optional(Function({ String, actions.ActionArguments }, { String })))
+	--: is(complete_typed_name, Optional(Function({ String, actions.ActionArguments }, { String })))
 	--: returns(actions.ActionParameter)
-	return { name = "to", value_type = M.VALUE_TYPE, label = "Save as", get_initial_text = get_initial_name, add_missing_file_extension = add_missing_file_extension }
+	return { name = "to", value_type = M.VALUE_TYPE, label = "Save as", get_initial_text = get_initial_name, complete_typed_text = complete_typed_name }
 end
 
--- Returns the folder's address and the name, or why the value isn't valid. The name is never empty and contains no "/".
+-- Returns the location, or nil and why the value isn't valid. The file name is never empty and contains no "/".
 function M.location_from_json(value)
 	--: is(value, Optional(json.Json))
-	--: returns(String, String, Nil)
-	--: returns(Nil, Nil, String)
+	--: returns(NewItemLocation, Nil)
+	--: returns(Nil, String)
 	local is_object, fields = pcall(function() return argument_validation.expect_fields(value) end)
-	if not is_object then return nil, nil, "The location isn't a folder and a name." end
-	local folder_address, name = fields.folder, fields.name
-	if type(folder_address) ~= "string" then return nil, nil, "The location has no folder." end
-	if type(name) ~= "string" or name == "" then return nil, nil, "The location has no file name." end
-	if name:find("/", 1, true) then return nil, nil, "The file name “" .. name .. "” contains “/”." end
-	return folder_address, name, nil
+	if not is_object then return nil, "The location isn't a folder and a name." end
+	local folder_address, name, typed_path, typed_in_folder_address, replaced_file_address = fields.folder, fields.name, fields.typed, fields.typed_in, fields.replaced
+	if type(folder_address) ~= "string" then return nil, "The location has no folder." end
+	if type(name) ~= "string" or name == "" then return nil, "The location has no file name." end
+	if name:find("/", 1, true) then return nil, "The file name “" .. name .. "” contains “/”." end
+	return { new_item_folder_address = folder_address, new_item_file_name = name, new_item_typed_path = type(typed_path) == "string" and typed_path or nil, new_item_typed_in_folder_address = type(typed_in_folder_address) == "string" and typed_in_folder_address or nil,
+		replaced_file_address = type(replaced_file_address) == "string" and replaced_file_address or nil }, nil
 end
 
 return M
