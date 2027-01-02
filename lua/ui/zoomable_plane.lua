@@ -224,24 +224,26 @@ function PlaneView:set_resizable_window(frame)
 	self.resizable_window = frame
 end
 
--- Computes one axis of compute_window_for_zoom(). Returns the start and size of the window, and where the image starts in it.
--- image_start: where the image starts. image_size: the new size of the image. available_start, available_end: the available area.
-local function compute_window_axis(pointer_position, image_start, zoom_factor, image_size, window_size, previous_image_size, available_start, available_end, should_keep_window_size)
-	--: is(pointer_position, Number); is(image_start, Number); is(zoom_factor, Number); is(image_size, Number); is(window_size, Number); is(previous_image_size, Number); is(available_start, Number)
+-- Computes one axis of compute_window_for_zoom(). Returns the size of the window, and where the image starts in it.
+-- pointer_position, image_start: from the window's start. image_size: the new size of the image. available_end: from the window's start to
+-- the end of the available area.
+local function compute_window_axis(pointer_position, image_start, zoom_factor, image_size, window_size, previous_image_size, available_end, should_keep_window_size)
+	--: is(pointer_position, Number); is(image_start, Number); is(zoom_factor, Number); is(image_size, Number); is(window_size, Number); is(previous_image_size, Number)
 	--: is(available_end, Number); is(should_keep_window_size, Boolean)
-	--: returns(Number, Number, Number)
+	--: returns(Number, Number)
 	local zoomed_image_start = pointer_position + (image_start - pointer_position) * zoom_factor
+	-- A window that already extends beyond the available area doesn't get smaller because of that.
+	local largest_window_size_px = max(window_size, available_end)
 	-- If the user has made the window smaller than the image although there was enough space, keep its size until the whole image fits.
-	if should_keep_window_size and previous_image_size > window_size + 1 and window_size < available_end - available_start - EDGE_TOLERANCE_PX then available_start, available_end = 0, window_size end
-	local size = min(image_size, available_end - available_start)
-	local window_start = floor(max(available_start, min(zoomed_image_start, available_end - size)) + 0.5)
-	size = max(MIN_WINDOW_SIZE_PX, floor(size + 0.5))
-	return window_start, size, min(0, max(zoomed_image_start - window_start, size - image_size))
+	if should_keep_window_size and previous_image_size > window_size + 1 and window_size < available_end - EDGE_TOLERANCE_PX then largest_window_size_px = window_size end
+	local size = max(MIN_WINDOW_SIZE_PX, floor(min(image_size, largest_window_size_px) + 0.5))
+	return size, min(0, max(zoomed_image_start, size - image_size))
 end
 
--- Returns the view and the window for a zoom. The window gets the size of the image if that fits in the available area. This way, its size
--- only depends on the scale, and zooming out reverses zooming in. The point under the pointer stays in place unless the edge of the area
--- prevents that. available_area: the available area, relative to the top left corner of the window.
+-- Returns the view and the window for a zoom. The window doesn't move, so that controls beside its top left corner stay under the pointer.
+-- It gets the size of the image if that fits between its top left corner and the end of the available area. This way, its size only depends
+-- on the scale, and zooming out reverses zooming in. Where the window can't grow, the point under the pointer stays in place.
+-- available_area: the available area, relative to the top left corner of the window.
 local function compute_window_for_zoom(self, pending_zoom, available_area)
 	--: is(self, PlaneView); is(pending_zoom, PendingZoom); is(available_area, display_lists.LogicalRect)
 	--: returns(RequestedView, display_lists.LogicalRect)
@@ -249,12 +251,13 @@ local function compute_window_for_zoom(self, pending_zoom, available_area)
 	-- The scale fits a window of whole pixels. If it wasn't replaced by the requested scale, the image would get a little smaller each time
 	-- the user zooms in and out.
 	if abs(self.scale - scale) * min(self.content_width, self.content_height) <= 1 then scale = self.scale end
-	local new_scale = pending_zoom.should_fit_whole_plane and min(1, available_area.width / self.content_width, available_area.height / self.content_height) or max(MIN_SCALE, min(MAX_SCALE, scale * pending_zoom.factor))
+	local available_area_right_edge, available_area_bottom_edge = available_area.x + available_area.width, available_area.y + available_area.height
+	local new_scale = pending_zoom.should_fit_whole_plane and min(1, max(view_size.width, available_area_right_edge) / self.content_width, max(view_size.height, available_area_bottom_edge) / self.content_height) or max(MIN_SCALE, min(MAX_SCALE, scale * pending_zoom.factor))
 	local zoom_factor, width, height = new_scale / scale, self.content_width * new_scale, self.content_height * new_scale
-	local x, window_width, left = compute_window_axis(pending_zoom.x or view_size.width / 2, self.left, zoom_factor, width, view_size.width, self.content_width * scale, available_area.x, available_area.x + available_area.width, not pending_zoom.should_fit_whole_plane)
-	local y, window_height, top = compute_window_axis(pending_zoom.y or view_size.height / 2, self.top, zoom_factor, height, view_size.height, self.content_height * scale, available_area.y, available_area.y + available_area.height, not pending_zoom.should_fit_whole_plane)
+	local window_width, left = compute_window_axis(pending_zoom.x or view_size.width / 2, self.left, zoom_factor, width, view_size.width, self.content_width * scale, available_area_right_edge, not pending_zoom.should_fit_whole_plane)
+	local window_height, top = compute_window_axis(pending_zoom.y or view_size.height / 2, self.top, zoom_factor, height, view_size.height, self.content_height * scale, available_area_bottom_edge, not pending_zoom.should_fit_whole_plane)
 	local requested_view = { scale = new_scale, left = left, top = top, width = window_width, height = window_height, shows_whole_plane = width <= window_width + 1 and height <= window_height + 1 } --: is(requested_view, RequestedView)
-	local box = { x = x, y = y, width = window_width, height = window_height } --: is(box, display_lists.LogicalRect)
+	local box = { x = 0, y = 0, width = window_width, height = window_height } --: is(box, display_lists.LogicalRect)
 	return requested_view, box
 end
 
@@ -274,7 +277,7 @@ function PlaneView:zoom_window(frame)
 		local pending_zoom = take_pending_zoom()
 		if not pending_zoom then return nil end
 		local requested_view, box = compute_window_for_zoom(self, pending_zoom, available_area)
-		if box.x == 0 and box.y == 0 and box.width == self.view_size.width and box.height == self.view_size.height then
+		if box.width == self.view_size.width and box.height == self.view_size.height then
 			self:zoom_without_resizing(pending_zoom)
 			return nil
 		end

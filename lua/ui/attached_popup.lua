@@ -70,12 +70,9 @@ local function create_popup_placement(placement, width, height, trailing_space_p
 	return { reserved_right_device_width = ceil(trailing_space_px), anchor_rect = placement.anchor_rect, device_width = max(1, ceil(width)) + ceil(trailing_space_px), device_height = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, offset_x = placement.offset_x, offset_y = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, can_span_monitors = placement.can_span_monitors, has_grab = false, is_translucent = true }
 end
 
--- Returns nil and an error message if the popup can't be opened.
--- The popup is never larger than get_available_popup_size() of the window. The content is laid out in this width, and clipped where
--- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
-function M.open(options)
+-- The element tree of the content, laid out in its preferred size, which is not larger than get_available_popup_size() of the window.
+local function create_popup_element_tree(options)
 	--: is(options, AttachedPopupOptions)
-	--: returns(Optional(AttachedPopup), Optional(String))
 	local window = options.window
 	local preferred_size = { width = 1, height = 1 }
 	-- fixed_width_px: the width that the popup keeps, in logical pixels, nil if it can change.
@@ -108,15 +105,47 @@ function M.open(options)
 	local ui = element_tree.new({ should_focus_first_element = false, user_preferences = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
 		create_root_element = function() return { discriminator = "group", layout_manager = root_layout, children = { inner } } end })
 	ui:update()
+	return ui, preferred_size, held_width
+end
+
+local function create_popup_input_handler(options, ui)
+	--: is(options, AttachedPopupOptions); is(ui, element_tree.UI)
+	--: returns(input_handlers.Input)
+	local window = options.window
+	return input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(selection_name, callback) window:read_clipboard_text(selection_name, callback) end })
+end
+
+-- Returns nil and an error message if the popup can't be opened.
+-- The popup is never larger than get_available_popup_size() of the window. The content is laid out in this width, and clipped where
+-- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
+function M.open(options)
+	--: is(options, AttachedPopupOptions)
+	--: returns(Optional(AttachedPopup), Optional(String))
+	local window = options.window
+	local ui, preferred_size, held_width = create_popup_element_tree(options)
 	local popup, error_message = window:open_popup(create_popup_placement(options.placement, preferred_size.width * window.scale, preferred_size.height * window.scale, 0))
 	if not popup then
 		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
 		return nil, error_message
 	end
-	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(selection_name, callback) window:read_clipboard_text(selection_name, callback) end })
+	local input = create_popup_input_handler(options, ui)
 	ui:resize(max(1, ceil(preferred_size.width)), max(1, ceil(preferred_size.height)), window.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, window = window, options = options, preferred_size = preferred_size, width = preferred_size.width, height = preferred_size.height, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held_width }, AttachedPopup)
+end
+
+-- Shows other content in a popup that is open, which the compositor keeps as it is: the pointer stays on it, also on a compositor that only
+-- says which surface the pointer is on when the pointer moves. The previous object is closed without closing the popup. Only options.placement
+-- isn't used: the popup stays where it is until set_placement().
+function M.replace_popup_content(previous_popup, options)
+	--: is(previous_popup, AttachedPopup); is(options, AttachedPopupOptions)
+	--: returns(AttachedPopup)
+	previous_popup.is_closed = true
+	previous_popup.input:cancel_gesture()
+	previous_popup.ui:close()
+	local ui, preferred_size, held_width = create_popup_element_tree(options)
+	ui:resize(max(1, ceil(previous_popup.width)), max(1, ceil(previous_popup.height)), options.window.scale)
+	return setmetatable({ ui = ui, input = create_popup_input_handler(options, ui), popup = previous_popup.popup, window = options.window, options = options, preferred_size = preferred_size, width = previous_popup.width, height = previous_popup.height, placement = previous_popup.placement, trailing_space_px = previous_popup.trailing_space_px, placement_requested_at_ms = previous_popup.placement_requested_at_ms, is_closed = false, is_pointer_inside = previous_popup.is_pointer_inside, held_width = held_width }, AttachedPopup)
 end
 
 local function update_cursor(self)

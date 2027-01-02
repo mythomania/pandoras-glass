@@ -25,9 +25,10 @@ local MONITORS = { monitor("a", 0, 0, 1200, 900), monitor("b", 1200, 0, 1200, 90
 local ANCHORS = { top_left = { "top_left", "top_right" }, bottom = { "bottom", "bottom" }, bottom_left = { "bottom_left", "bottom_right" }, top_right = { "top_right", "bottom_right" } }
 
 -- The placements of pdog/desktop_presentation.lua, without those of its other rows.
-local function compute_popup_placement(request)
+local function compute_popup_placement(request, parent_window_anchor_rect_height)
 	local control, before, inner, no_room, past = request.control, request.previous_box, request.inner_row_box, request.has_no_room_beyond_inner_row, request.previous_lines_box
 	local anchor, gravity, dx, dy = ANCHORS[control.placement][1], ANCHORS[control.placement][2], 0, 0
+	local anchor_rect_height = parent_window_anchor_rect_height or HEIGHT
 	if past then
 		if ((gravity:find("top") ~= nil) ~= (inner ~= nil and no_room)) ~= request.is_on_other_side then gravity, dy = gravity:gsub("bottom", "top"), past.y - GAP_PX
 		else gravity, dy = gravity:gsub("top", "bottom"), past.y + past.height + GAP_PX end
@@ -41,7 +42,7 @@ local function compute_popup_placement(request)
 		else dy = inner.y + inner.height - HEIGHT + GAP_PX end
 	elseif control.placement == "top_right" then dx = GAP_PX
 	else dy = gravity:find("top") and -GAP_PX or GAP_PX end
-	return { anchor_rect = { x = 0, y = 0, width = WIDTH, height = HEIGHT }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
+	return { anchor_rect = { x = 0, y = 0, width = WIDTH, height = anchor_rect_height }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 end
 
 local function draw_box(list, w, h) list:fill(0, 0, w, h, 0xff336699) end
@@ -88,12 +89,24 @@ local function create_desktop(x, y, options)
 		control("save", "bottom_left"), control("copy", "bottom_left"), control("name", "bottom_left") }
 	local preferences = user_preferences.new(support.style().fonts, 1, false)
 	local state, now_ms = persistent_state.new(nil), function() return comp.now end
-	local bars = adjacent_controls.new({ gap_px = GAP_PX, list_controls = function() return controls end, compute_popup_placement = compute_popup_placement, now_ms = now_ms,
-		find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
-		open_popup = function(one, placement, on_pointer_event)
-			return attached_popup.open({ window = win, copy_text = function() end, user_preferences = preferences, now_ms = now_ms, ui_state = state:get_scoped_state(one.key), create_content = one.create_content,
-				placement = placement, set_cursor_shape = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end })
-		end })
+	local function popup_options(one, placement, on_pointer_event)
+		return { window = win, copy_text = function() end, user_preferences = preferences, now_ms = now_ms, ui_state = state:get_scoped_state(one.key), create_content = one.create_content,
+			placement = placement, set_cursor_shape = function() end, on_pointer_event = on_pointer_event, get_backdrop_effects = function() return {} end }
+	end
+	local function create_bars(released_adjacent_control_popups)
+		return adjacent_controls.new({ gap_px = GAP_PX, list_controls = function() return controls end, now_ms = now_ms,
+			compute_popup_placement = function(request)
+				return compute_popup_placement(request, desk.parent_window_anchor_rect_height)
+			end,
+			find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
+			find_adjacent_control_line_width_limit_px = function() return desk.adjacent_control_line_width_limit_px end,
+			open_popup = function(one, placement, on_pointer_event) return attached_popup.open(popup_options(one, placement, on_pointer_event)) end,
+			released_adjacent_control_popups = released_adjacent_control_popups,
+			replace_popup_content = function(one, popup, on_pointer_event) return attached_popup.replace_popup_content(popup, popup_options(one, popup.placement, on_pointer_event)) end })
+	end
+	desk.bars = create_bars(nil)
+	-- As when other content takes the place of the window's.
+	function desk.replace_parent_window_content() desk.bars = create_bars(desk.bars:release_popups_for_replacement_window_content()) end
 	-- on_step(): called every 10 ms.
 	function desk.run(ms, on_step)
 		for _ = 1, ms / 10 do
@@ -103,8 +116,8 @@ local function create_desktop(x, y, options)
 				if comp.now >= desk.answers[i].at then table.remove(desk.answers, i).told() end
 			end
 			for _ = 1, 3 do
-				for _, event in ipairs(win:poll(0)) do bars:handle_event(event) end
-				bars:show_popups()
+				for _, event in ipairs(win:poll(0)) do desk.bars:handle_event(event) end
+				desk.bars:show_popups()
 			end
 			comp:frame()
 		end
@@ -121,13 +134,22 @@ local function create_desktop(x, y, options)
 	function desk.describe()
 		local out = {}
 		for i, one in ipairs(controls) do
-			local popup = bars:find_attached_popup(one.key)
+			local popup = desk.bars:find_attached_popup(one.key)
 			local box = popup and popup:get_box()
 			out[i] = one.key .. (box and (" %d %d"):format(box.x, box.y) or " -")
 		end
 		return table.concat(out, ", ")
 	end
-	desk.bars, desk.comp, desk.win = bars, comp, win
+	desk.comp, desk.win = comp, win
+	-- The popups that the compositor has, by control key.
+	function desk.map_control_keys_to_compositor_popups()
+		local popups_by_control_key = {}
+		for _, one in ipairs(controls) do
+			local popup = desk.bars:find_attached_popup(one.key)
+			popups_by_control_key[one.key] = popup and popup.popup
+		end
+		return popups_by_control_key
+	end
 	return desk
 end
 
@@ -234,6 +256,44 @@ function T.a_panel_or_monitor_appears()
 	desk.monitors = { monitor("a", 0, 0, 1200, 1400) }
 	desk.run(1500)
 	eq(desk.describe(), with_space)
+end
+
+function T.controls_whose_anchor_point_stays_are_kept_when_the_window_changes_size()
+	local desk = create_desktop(HOME_X, HOME_Y, { does_tell_positions = true })
+	desk.run(2000)
+	local before = desk.map_control_keys_to_compositor_popups()
+	desk.parent_window_anchor_rect_height = HEIGHT + 50
+	desk.bars:notify_parent_window_size_changed()
+	desk.run(2000)
+	local after = desk.map_control_keys_to_compositor_popups()
+	assert(before.edit and before.copy, desk.describe())
+	eq(after.edit, before.edit, "anchored to the top left corner")
+	assert(after.copy and after.copy ~= before.copy, "anchored to the bottom, which moved")
+end
+
+function T.replacement_window_content_is_shown_in_the_popups_that_are_open()
+	local desk = create_desktop(HOME_X, HOME_Y, { does_tell_positions = true })
+	desk.run(2000)
+	local before, described = desk.map_control_keys_to_compositor_popups(), desk.describe()
+	desk.replace_parent_window_content()
+	desk.run(2000)
+	eq(desk.describe(), described)
+	for key, popup in pairs(before) do eq(desk.map_control_keys_to_compositor_popups()[key], popup, key) end
+end
+
+function T.a_control_beyond_the_line_width_limit_starts_a_line()
+	local desk = create_desktop(HOME_X, HOME_Y, { does_tell_positions = true })
+	desk.run(2000)
+	local function box_of(key) return desk.bars:find_attached_popup(key):get_box() end
+	eq(box_of("sort").y, box_of("edit").y, "in one line")
+	-- Room for "edit", which is 60 wide, and not for "sort" beside it.
+	desk.adjacent_control_line_width_limit_px = 100
+	desk.run(2000)
+	assert(box_of("sort").y < box_of("edit").y, desk.describe())
+	eq(box_of("sort").x, box_of("edit").x)
+	desk.adjacent_control_line_width_limit_px = nil
+	desk.run(2000)
+	eq(box_of("sort").y, box_of("edit").y, "in one line again")
 end
 
 function T.little_is_asked_while_nothing_moves()

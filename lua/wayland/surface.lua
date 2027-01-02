@@ -32,11 +32,12 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 
 -- "scale", "resize": The scale or the size changed.
 -- "frame": can_draw_frame() may have become true.
--- "before_commit", "after_commit": Directly before and after a new frame is committed.
+-- "before_commit", "after_commit": Directly before and after a new frame is committed. "before_commit" comes with the frame's logical size,
+-- which isn't the surface's if that changed while the frame was drawn.
 -- "outputs_changed": It entered or left an output, for example because the workspace changed.
 --: SurfaceEvent = OneOf("scale", "resize", "frame", "before_commit", "after_commit", "outputs_changed")
 -- is_waiting_for_buffer: Whether can_draw_frame() was false because there was no free buffer.
---: FrameEvents = { handler = Function({ SurfaceEvent }, {}), is_waiting_for_buffer = Boolean }
+--: FrameEvents = { handler = Function({ SurfaceEvent, Optional(Number), Optional(Number) }, {}), is_waiting_for_buffer = Boolean }
 
 -- device_width, device_height: The size of the next frame in device pixels.
 -- presented_logical_width, presented_logical_height: The size of the last presented frame, nil before the first.
@@ -49,7 +50,7 @@ local function ignore_event()
 end
 
 function Surface:set_event_handler(handler)
-	--: is(handler, Function({ SurfaceEvent }, {}))
+	--: is(handler, Function({ SurfaceEvent, Optional(Number), Optional(Number) }, {}))
 	--: returns()
 	self.frame_events.handler = handler
 end
@@ -133,7 +134,7 @@ function Surface:present_frame(display_list, changed_rects)
 	self.is_drawing, self.last_display_list = true, display_list
 	self.frame_renderer:draw(display_list, changed_rects, self.device_width, self.device_height, scale, function(buffer_id, rects)
 		self.is_drawing = false
-		self.frame_events.handler("before_commit")
+		self.frame_events.handler("before_commit", width, height)
 		self:attach_buffer(buffer_id, rects, width, height, scale)
 		self.frame_events.handler("after_commit")
 	end)

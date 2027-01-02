@@ -13,6 +13,15 @@
 -- so that what the user is about to press is still there. A control that isn't listed anymore keeps its space. A control whose content
 -- needs another width keeps its own, unless it's the last one. A new control appears only if it comes after all existing ones. None of this
 -- applies while has_open_popup() returns true, because the user is working in that popup and has to see the effects.
+--
+-- When the size of the window changes, controls whose popup is anchored to a point that didn't move stay open, so that the pointer stays on
+-- them. The others are opened again.
+--
+-- When other content replaces that of the window, release_popups_for_replacement_window_content() gives the open popups to the
+-- AdjacentControls of the new content, which shows its controls in them: a popup that the pointer is on isn't opened again.
+--
+-- A control can also have a limit for the width of its line (find_adjacent_control_line_width_limit_px): if it would end
+-- beyond that, it starts a new line.
 local elements = require("ui.elements")
 local controls = require("ui.control")
 local backdrop_renderer = require("backdrop.backdrop_renderer")
@@ -60,20 +69,29 @@ local ROW_RELEASE_DELAY_MS = 400
 -- find_inner_row: returns the name of the row between a control and the window, or nil if there is none.
 -- has_open_popup: returns whether something that was opened from a control is open, such as a menu. All controls stay visible until it's
 -- closed.
+-- find_adjacent_control_line_width_limit_px: in logical pixels from the left edge of the window; nil: no limit. Only for left-aligned rows.
+-- released_adjacent_control_popups: those of the AdjacentControls that these replace. replace_popup_content: as open_popup, in a popup that is open.
 --: AdjacentControlsOptions = {
 --:   gap_px = Number, list_controls = Function({}, { List(AdjacentControl) }), compute_popup_placement = ComputePopupPlacement,
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
+--:   find_adjacent_control_line_width_limit_px = Function({ AdjacentControl }, { Optional(Number) }),
+--:   released_adjacent_control_popups = Optional(ReleasedAdjacentControlPopups), replace_popup_content = Function({ AdjacentControl, attached_popup.AttachedPopup, attached_popup.PointerEventCallback }, { attached_popup.AttachedPopup }),
 --: }
 --: is_data_type(AdjacentControlsOptions)
 -- has_no_room_below: there is no space beyond the row between the control and the window. inner_row_y, inner_row_height: the position of
 -- that row when this was determined.
 -- line_start: set if the control starts a line. "after": beyond the previous controls. "back": on their other side.
 -- is_position_final: the control can be drawn at its position.
+-- popup_anchor_x_device_px, popup_anchor_y_device_px: the point of the window that the popup is anchored to, in device pixels. parent_window_size_change_count: how often the size of the
+-- window had changed when that was last compared. does_adjacent_control_exceed_line_width_limit: it starts a new line because of find_adjacent_control_line_width_limit_px.
+-- shows_replaced_window_content: the popup was released by other AdjacentControls and hasn't been given the content of this one yet.
 --: PlacedPopup = {
 --:   inner_row_y = Optional(Number), inner_row_height = Optional(Number), has_no_room_below = Boolean, line_start = Optional(String), is_position_final = Boolean,
+--:   popup_anchor_x_device_px = Number, popup_anchor_y_device_px = Number, parent_window_size_change_count = Number, does_adjacent_control_exceed_line_width_limit = Boolean, shows_replaced_window_content = Boolean,
 --:   was_drawn = Boolean, popup = attached_popup.AttachedPopup, placement = String, offset_x = Number, offset_y = Number, gravity = String,
 --: }
+--: ReleasedAdjacentControlPopups = { popups_by_control_key = Map(String, PlacedPopup), hovered_control_key = Optional(String), are_controls_visible = Boolean }
 --: PressedControl = { key = String, x = Number, y = Number, is_dragged = Boolean }
 -- The row that contains the pointer. control_keys: its controls in order, including those that aren't listed anymore. last_controls: the
 -- last listed version of each. pointer_left_at_ms: nil while the pointer is in the row.
@@ -162,16 +180,52 @@ local function has_different_placement(placed_popup, placement)
 	return placed_popup.offset_x ~= (placement.offset_x or 0) or placed_popup.offset_y ~= (placement.offset_y or 0) or placed_popup.gravity ~= placement.gravity
 end
 
+-- The point of the window that a popup with this placement is anchored to, in device pixels.
+local function compute_popup_anchor_point(placement)
+	--: is(placement, attached_popup.AttachedPopupPlacement)
+	--: returns(Number, Number)
+	local rect, anchor = placement.anchor_rect, placement.anchor
+	local x = anchor:find("left") and rect.x or anchor:find("right") and rect.x + rect.width or rect.x + rect.width / 2
+	local y = anchor:find("top") and rect.y or anchor:find("bottom") and rect.y + rect.height or rect.y + rect.height / 2
+	return x, y
+end
+
 function M.new(options)
 	--: is(options, AdjacentControlsOptions)
 	--: returns(AdjacentControls)
-	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
+	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_hidden = false, pressed_control = nil, are_controls_visible = false, parent_window_size_change_count = 0, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
 	-- row_boxes, undrawn_rows: the row_boxes and undrawn_rows of the last update().
 	--: is(self.row_boxes, Map(String, popups.DeviceRect)); is(self.undrawn_rows, Set(String))
 	--: is(self.controls, List(AdjacentControl)); is(self.placed_controls, List(AdjacentControl)); is(self.frozen_row, Optional(FrozenRow)); is(self.next_refresh_at_ms, Number)
 	--: is(self.popups_by_key, Map(String, PlacedPopup)); is(self.hovered_control_key, Optional(String)); is(self.pointer_changed_at_ms, Number)
 	--: is(self.pressed_control, Optional(PressedControl))
+	local released_popups = options.released_adjacent_control_popups
+	if released_popups then
+		self.popups_by_key, self.hovered_control_key, self.are_controls_visible = released_popups.popups_by_control_key, released_popups.hovered_control_key, released_popups.are_controls_visible
+		self.pointer_changed_at_ms = options.now_ms()
+	end
 	return self
+end
+
+-- Returns the open popups for the AdjacentControls of the content that replaces this one's in the same window. These have none afterwards.
+function AdjacentControls:release_popups_for_replacement_window_content()
+	--: returns(ReleasedAdjacentControlPopups)
+	local released_popups = { popups_by_control_key = self.popups_by_key, hovered_control_key = self.hovered_control_key, are_controls_visible = self.are_controls_visible } --: is(released_popups, ReleasedAdjacentControlPopups)
+	for _, placed_popup in pairs(self.popups_by_key) do
+		placed_popup.popup:hold_width(false)
+		placed_popup.shows_replaced_window_content, placed_popup.is_position_final = true, false
+		-- Its anchor point is compared with the new window's.
+		placed_popup.parent_window_size_change_count = -1
+	end
+	self.popups_by_key, self.hovered_control_key, self.frozen_row = {}, nil, nil
+	return released_popups
+end
+
+-- For released popups that no other AdjacentControls will get.
+function M.close_released_adjacent_control_popups(released_popups)
+	--: is(released_popups, ReleasedAdjacentControlPopups)
+	--: returns()
+	for _, placed_popup in pairs(released_popups.popups_by_control_key) do placed_popup.popup:close() end
 end
 
 -- Controls with an anchor_box don't depend on the rows of the window.
@@ -360,7 +414,12 @@ local function report_pointer_left_closed_popup(self, key)
 	self.options.on_pointer_event("leave", key, 0, 0)
 end
 
--- Must be called when the size of the window has changed. update() opens them again.
+-- Must be called when the size of the window has changed.
+function AdjacentControls:notify_parent_window_size_changed()
+	--: returns()
+	self.parent_window_size_change_count = self.parent_window_size_change_count + 1
+end
+
 function AdjacentControls:close_all_popups()
 	--: returns()
 	for key, placed_popup in pairs(self.popups_by_key) do
@@ -401,6 +460,10 @@ function AdjacentControls:update()
 		if self.are_controls_visible or control.is_always_visible or frozen and frozen.row_key == get_row_key(control) then
 			is_control_shown[control.key] = true
 			local existing_popup = self.popups_by_key[control.key]
+			if existing_popup and existing_popup.shows_replaced_window_content then
+				existing_popup.popup = self.options.replace_popup_content(control, existing_popup.popup, create_pointer_callback(self, control.key))
+				existing_popup.shows_replaced_window_content = false
+			end
 			if existing_popup and (existing_popup.placement ~= control.placement or existing_popup.popup.is_closed) then
 				existing_popup.popup:close()
 				report_pointer_left_closed_popup(self, control.key)
@@ -461,7 +524,26 @@ function AdjacentControls:update()
 			if existing_popup then line_start, has_no_room_below = existing_popup.line_start, existing_popup.has_no_room_below end
 			-- A control that follows another one in its line is on the same side of the rows in between.
 			if previous_popup and not anchor_box and not line_start then has_no_room_below = previous_popup.has_no_room_below end
+			local adjacent_control_line_width_limit_px = previous_box and not anchor_box and LEFT_ALIGNED_PLACEMENTS[control.placement] and self.options.find_adjacent_control_line_width_limit_px(control) or nil
+			local does_adjacent_control_exceed_line_width_limit = false
+			-- From the sizes, and not from where the popup is, which only the desktop may know.
+			if existing_popup and previous_box and not is_line_kept then
+				local scale = existing_popup.popup.window.scale
+				does_adjacent_control_exceed_line_width_limit = adjacent_control_line_width_limit_px ~= nil and previous_box.x + previous_box.width + (self.options.gap_px + existing_popup.popup.width) * scale > adjacent_control_line_width_limit_px * scale + 1
+				if does_adjacent_control_exceed_line_width_limit then line_start = line_start or "after"
+				elseif existing_popup.does_adjacent_control_exceed_line_width_limit then line_start = nil end
+				existing_popup.does_adjacent_control_exceed_line_width_limit, existing_popup.line_start = does_adjacent_control_exceed_line_width_limit, line_start
+			elseif existing_popup then does_adjacent_control_exceed_line_width_limit = existing_popup.does_adjacent_control_exceed_line_width_limit end
 			local placement = compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below)
+			if existing_popup and existing_popup.parent_window_size_change_count ~= self.parent_window_size_change_count then
+				local popup_anchor_x_device_px, popup_anchor_y_device_px = compute_popup_anchor_point(placement)
+				if popup_anchor_x_device_px == existing_popup.popup_anchor_x_device_px and popup_anchor_y_device_px == existing_popup.popup_anchor_y_device_px then existing_popup.parent_window_size_change_count = self.parent_window_size_change_count
+				else
+					existing_popup.popup:close()
+					self.popups_by_key[control.key], existing_popup = nil, nil
+					report_pointer_left_closed_popup(self, control.key)
+				end
+			end
 			local must_move = existing_popup ~= nil and has_different_placement(existing_popup, placement)
 			if existing_popup and anchor_box then existing_popup.is_position_final = true
 			elseif existing_popup and not must_move and not is_row_moving[row] and existing_popup.popup:is_placement_confirmed() then
@@ -491,7 +573,8 @@ function AdjacentControls:update()
 				local open_popup = self.options.open_popup(control, placement, create_pointer_callback(self, control.key))
 				if open_popup then
 					has_new_popup[row] = true
-					local placed_popup = { inner_row_y = inner_row_box and inner_row_box.y, inner_row_height = inner_row_box and inner_row_box.height, has_no_room_below = has_no_room_below, line_start = line_start, is_position_final = false, was_drawn = false, popup = open_popup, placement = control.placement, offset_x = placement.offset_x or 0, offset_y = placement.offset_y or 0, gravity = placement.gravity } --: is(placed_popup, PlacedPopup)
+					local popup_anchor_x_device_px, popup_anchor_y_device_px = compute_popup_anchor_point(placement)
+					local placed_popup = { shows_replaced_window_content = false, popup_anchor_x_device_px = popup_anchor_x_device_px, popup_anchor_y_device_px = popup_anchor_y_device_px, parent_window_size_change_count = self.parent_window_size_change_count, does_adjacent_control_exceed_line_width_limit = does_adjacent_control_exceed_line_width_limit, inner_row_y = inner_row_box and inner_row_box.y, inner_row_height = inner_row_box and inner_row_box.height, has_no_room_below = has_no_room_below, line_start = line_start, is_position_final = false, was_drawn = false, popup = open_popup, placement = control.placement, offset_x = placement.offset_x or 0, offset_y = placement.offset_y or 0, gravity = placement.gravity } --: is(placed_popup, PlacedPopup)
 					existing_popup = placed_popup
 					self.popups_by_key[control.key] = existing_popup
 				end
@@ -544,8 +627,11 @@ function AdjacentControls:show_popups()
 	self:update()
 	for _, placed_popup in pairs(self.popups_by_key) do
 		if placed_popup.is_position_final then
+			-- Asked before it draws: afterwards it can't until the compositor says that the frame was shown, and that may be the last event, on
+			-- which update() has to see that it's drawn to place the controls that follow it.
+			local could_draw_frame = placed_popup.popup:get_box() ~= nil
 			placed_popup.popup:draw_if_changed()
-			if not placed_popup.was_drawn and placed_popup.popup:get_box() then placed_popup.was_drawn = true end
+			if could_draw_frame then placed_popup.was_drawn = true end
 		end
 	end
 end
