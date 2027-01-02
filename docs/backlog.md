@@ -567,7 +567,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
   they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
-- **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).
 
 ## Smaller items and known gaps
 
