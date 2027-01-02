@@ -20,6 +20,7 @@ local M = {}
 --: FilteredFolder = { get_rules_text = GetIgnoreRulesText, folder = folders.Folder, get_entry_skip_reasons = Function({ folders.Entry }, { String }), invalidate_rules = Function({}, {}) }
 -- private_file_rules: The names of files that usually contain passwords or keys.
 --: FilteredFolderOptions = { event_loop = results.EventLoop, get_folder = GetFolder, root_folder_path = String, private_file_rules = gitignore.Rules }
+--: is_data_type(FilteredFolderOptions)
 
 -- Larger files are ignored.
 local MAX_GITIGNORE_BYTES = 2 ^ 20

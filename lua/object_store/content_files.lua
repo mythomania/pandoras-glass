@@ -21,6 +21,7 @@ local MAX_FILES_PER_STEP = 100
 
 -- directory: is created when it is first needed
 --: ContentFilesOptions = { files = file_system.FileSystem, memory = memories.Memory, directory = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(ContentFilesOptions)
 -- Does a small part of the work. Returns whether storing has ended, and then the content hash and the size in bytes, or nil, nil and an
 -- error message. The last step waits for the disk.
 --: StoreContentStep = Function({}, { Boolean, Optional(String), Optional(Number), Optional(String) })

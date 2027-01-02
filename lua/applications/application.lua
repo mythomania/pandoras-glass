@@ -6,6 +6,8 @@
 local results = require("results")
 
 --: Application = { key = results.Key(String), name = String, description = String, keywords = List(String), start = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
---: Applications = { list = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Application))) }, { results.Operation })) }
+--: is_data_type(Application)
+local Applications = {} --: is_interface(Applications)
+Applications.list = {} --: is_interface_field(Applications.list, results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Application))) }, { results.Operation })))
 
-return {}
+return { Applications = Applications }

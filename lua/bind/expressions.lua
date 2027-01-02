@@ -30,8 +30,23 @@ local tokens = require("bind.tokens")
 --: Record = { tag = String, is_union = Boolean, is_complete = Boolean, fields = List(Field), size = Number, align = Number,
 --:     pack = Number, is_packed = Boolean, demanded = Number, at = Number, is_enum = Boolean, constants = List(String), trouble = Optional(String) }
 --   constants: the names of an enum's. is_packed, demanded: from attributes; the alignment, or 0
---: Types = { read = Function({ Cursor }, { Optional(Type) }), size = Function({ Type }, { Optional(Number) }),
---:     align = Function({ Type }, { Optional(Number) }), constant = Function({ String }, { Optional(Value) }) }
+local Types = {} --: is_interface(Types)
+function Types.read(cursor)
+	--: is(cursor, Cursor)
+	--: returns(Optional(Type))
+end
+function Types.size(c_type)
+	--: is(c_type, Type)
+	--: returns(Optional(Number))
+end
+function Types.align(c_type)
+	--: is(c_type, Type)
+	--: returns(Optional(Number))
+end
+function Types.constant(constant_name)
+	--: is(constant_name, String)
+	--: returns(Optional(Value))
+end
 local expressions = {}
 
 local SIGN, HALF = 2 ^ 31, 2 ^ 32
@@ -512,4 +527,5 @@ function expressions.evaluate(cursor, types)
 	return value
 end
 
+expressions.Types = Types
 return expressions

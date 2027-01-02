@@ -18,6 +18,7 @@ local M = {}
 -- on_engine_message(message): called for each message that isn't a response.
 -- on_ended(error_message): called when the process has exited, also after stop().
 --: PipeCallbacks = { on_engine_message = Function({ Json }, {}), on_ended = Function({ String }, {}) }
+--: is_data_type(PipeCallbacks)
 -- send_engine_request(method, params, other_fields, callback): other_fields are added to the message beside `params`. The callback isn't called if
 -- the process exits before it responds.
 --: JsonPipe = { send_engine_request = Function({ String, Fields, Fields, EngineResponseCallback }, {}), stop = Function({}, {}) }

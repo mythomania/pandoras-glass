@@ -25,6 +25,7 @@ local tokens = require("bind.tokens")
 --   expand(name): the tokens of a macro without parameters after full expansion
 --: Options = { read = Function({ String }, { Optional(String) }), directories = List(String), main = List(String),
 --:     defines = Map(String, String), evaluate = Function({ List(Token) }, { Optional(Boolean), Optional(String) }) }
+--: is_data_type(Options)
 --: Frame = { items = List(Token), index = Number, macro = Optional(Macro) }
 --: Condition = { is_active = Boolean, was_active = Boolean, was_else = Boolean }
 

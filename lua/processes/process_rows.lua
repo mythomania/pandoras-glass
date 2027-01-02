@@ -24,6 +24,7 @@ local running = require("processes.running_program")
 --:   user_name = Function({ Number }, { Optional(String) }),
 --:   interval_ms = Function({}, { Number }),
 --: }
+--: is_data_type(Options)
 -- began, ticks: as /proc/PID/stat has starttime and utime + stime. kernel_name: as it has the name, from which `name` and `command` were made. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
 --: Known = {
 --:   pid = Number,

@@ -30,6 +30,7 @@ local disk_usage = require("disks.disk_usage")
 -- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't
 --   supported.
 --: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.FileStatus }, {})), is_low_priority = Optional(Boolean), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch_folder = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
+--: is_data_type(DiskFoldersOptions)
 --: local Operation = results.Operation
 -- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
 -- changed_at_unix_seconds_by_index: Only for files and folders.
@@ -57,7 +58,15 @@ local PROGRESS_INTERVAL_MS = 400
 local NONE = process_protocol.NONE
 
 -- The part of DiskFolders that copies and moves entries.
---: EntryTransfers = { copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }), move_entry_by_copying = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }) }
+local EntryTransfers = {} --: is_interface(EntryTransfers)
+function EntryTransfers.copy_entry(entry, destination, on_copied)
+	--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination); is(on_copied, results.ResultCallback(results.WithDataLosses(results.NoValue)))
+	--: returns(Optional(results.Operation))
+end
+function EntryTransfers.move_entry_by_copying(entry, destination, on_moved)
+	--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination); is(on_moved, results.ResultCallback(results.WithDataLosses(results.NoValue)))
+	--: returns(Optional(results.Operation))
+end
 
 -- copy_entry(entry, destination, callback): Copies a file or folder with all metadata and links, in a separate process. Returns nil if
 --   the entry or the destination isn't from these DiskFolders. The copy is called "NAME.part" until it's complete. If copying a folder
@@ -70,16 +79,32 @@ local NONE = process_protocol.NONE
 -- measure_disk_usage(path, min_share, max_depth, callback): Measures as disks.disk_usage does, but in the process for disk access. Calls
 --   back repeatedly until State.is_finished. Returns a function that stops it.
 --: extends(DiskFolders, EntryTransfers)
---: DiskFolders = {
---:   get_folder = Function({ String }, { folders.Folder }),
---:   copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
---:   move_entry_by_copying = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
---:   move_entries = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
---:   read_compact_listing = Function({ String, Function({ Optional(CompactListing), String }, {}) }, {}),
---:   read_folder_summary = Function({ String, Number, Function({ Optional(FolderSummary), String }, {}) }, {}),
---:   measure_disk_usage = Function({ String, Number, Number, Function({ disk_usage.DiskUsageMeasurement }, {}) }, { Function({}, {}) }),
---:   close = Function({}, {}),
---: }
+local DiskFolders = {} --: is_interface(DiskFolders)
+function DiskFolders.get_folder(folder_path)
+	--: is(folder_path, String)
+	--: returns(folders.Folder)
+end
+DiskFolders.copy_entry = EntryTransfers.copy_entry
+DiskFolders.move_entry_by_copying = EntryTransfers.move_entry_by_copying
+function DiskFolders.move_entries(source_folder_path, destination_folder_path, move_requests, on_moved)
+	--: is(source_folder_path, String); is(destination_folder_path, String); is(move_requests, List(folders.EntryMoveRequest)); is(on_moved, Function({ List(folders.MovedEntry), String }, {}))
+	--: returns()
+end
+function DiskFolders.read_compact_listing(folder_path, on_listing_read)
+	--: is(folder_path, String); is(on_listing_read, Function({ Optional(CompactListing), String }, {}))
+	--: returns()
+end
+function DiskFolders.read_folder_summary(folder_path, max_name_count, on_summary_read)
+	--: is(folder_path, String); is(max_name_count, Number); is(on_summary_read, Function({ Optional(FolderSummary), String }, {}))
+	--: returns()
+end
+function DiskFolders.measure_disk_usage(folder_path, min_share, max_depth, on_measurement)
+	--: is(folder_path, String); is(min_share, Number); is(max_depth, Number); is(on_measurement, Function({ disk_usage.DiskUsageMeasurement }, {}))
+	--: returns(Function({}, {}))
+end
+function DiskFolders.close()
+	--: returns()
+end
 
 return function(options)
 	--: is(options, DiskFoldersOptions)

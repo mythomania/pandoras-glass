@@ -42,6 +42,7 @@ local M = {}
 -- is_object_accessible(object_number): Whether anything may be revealed about the object, whether it matches or not.
 --: ObjectQuery = { object_type_name = Optional(String), sort_field = Optional(String), links = List(LinkCondition), includes_parts = Boolean, indexed_conditions = List(IndexedCondition), has_unindexed_conditions = Boolean, root_object_id = Optional(String),
 --:     create_match_step_function = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { MatchStepFunction }), object_meets_requirement = Function({ Number, Number, Optional(Number) }, { Boolean }), is_object_accessible = Function({ Number }, { Boolean }) }
+--: is_data_type(ObjectQuery)
 --: local Sorted = store_database.SortedPosition
 --: ObjectNumberList = { object_numbers = memories.UInt32s, count = Number }
 -- step(): Does one piece of work. Returns whether the list is complete.

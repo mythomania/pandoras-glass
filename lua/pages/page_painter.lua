@@ -27,6 +27,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 -- to be sorted and must not overlap. element_without_background: the one whose background is painted on the canvas.
 --: TextColorRange = { start_byte = Number, end_byte = Number, color = Number }
 --: Options = { get_image = Function({ Element }, { Optional(pixel_images.PixelImage) }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }), get_highlights = Function({ Number }, { List(Highlight) }), get_text_colors = Optional(Function({ Number }, { Optional(List(TextColorRange)) })), text_halo = Optional(display_lists.Halo), element_without_background = Optional(Element) }
+--: is_data_type(Options)
 
 local function get_alpha(color) return floor(color / 0x1000000) end
 

@@ -12,6 +12,7 @@ local results = require("results")
 local socket_event_loops = require("linux.socket_event_loop")
 
 --: ResourceAvailabilityDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: is_data_type(ResourceAvailabilityDependencies)
 --: ResourceAvailability = {
 --:   find_power_supply = Function({}, { power_supply.PowerSupply }),
 --:   find_free_disk_bytes = Function({ String }, { Optional(Number) }),

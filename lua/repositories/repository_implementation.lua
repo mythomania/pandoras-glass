@@ -38,16 +38,116 @@ local running = require("repositories.command_queue")
 --: Part = { path = String, content = Optional(String) }
 --: Became = OneOf("nothing new", "merged", "conflicted")
 --: FoundName = { name = String, found = Found }
---: Names = { list = Function({ Steps, Function({ results.ErrorResult }, {}), Function({ List(FoundName) }, {}) }, {}), add = Function({ Steps, String, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), remove = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}) }
+local Names = {} --: is_interface(Names)
+function Names.list(operation_sequence, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(FoundName) }, {}))
+	--: returns()
+end
+function Names.add(operation_sequence, version_id, new_name, on_failed, on_added)
+	--: is(operation_sequence, Steps); is(version_id, String); is(new_name, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_added, Function({}, {}))
+	--: returns()
+end
+function Names.remove(operation_sequence, removed_name, on_failed, on_removed)
+	--: is(operation_sequence, Steps); is(removed_name, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_removed, Function({}, {}))
+	--: returns()
+end
 --: FoundBranch = { name = String, newest = Optional(String), is_current = Boolean, is_own = Boolean }
 --: Side = { id = Optional(String), path = String }
 --: OpenConflict = { path = String, before = Optional(Side), ours = Optional(Side), theirs = Optional(Side) }
 --: OpenMerge = { conflicts = List(OpenConflict), can_give_up = Boolean }
---: Branches = { list = Function({ Steps, Function({ results.ErrorResult }, {}), Function({ List(FoundBranch) }, {}) }, {}), add = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), switch = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), remove = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), merge = Function({ Steps, FoundBranch, String, Function({ results.ErrorResult }, {}), Function({ Became }, {}) }, {}) }
---: Merges = { open = Function({ Steps, Function({ results.ErrorResult }, {}), Function({ Optional(OpenMerge) }, {}) }, {}), settle = Function({ Steps, String, Optional(String), Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), finish = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), give_up = Function({ Steps, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}) }
+local Branches = {} --: is_interface(Branches)
+function Branches.list(operation_sequence, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(FoundBranch) }, {}))
+	--: returns()
+end
+function Branches.add(operation_sequence, branch_name, on_failed, on_added)
+	--: is(operation_sequence, Steps); is(branch_name, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_added, Function({}, {}))
+	--: returns()
+end
+function Branches.switch(operation_sequence, branch_name, on_failed, on_switched)
+	--: is(operation_sequence, Steps); is(branch_name, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_switched, Function({}, {}))
+	--: returns()
+end
+function Branches.remove(operation_sequence, branch_name, on_failed, on_removed)
+	--: is(operation_sequence, Steps); is(branch_name, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_removed, Function({}, {}))
+	--: returns()
+end
+function Branches.merge(operation_sequence, merged_branch, merge_description, on_failed, on_merged)
+	--: is(operation_sequence, Steps); is(merged_branch, FoundBranch); is(merge_description, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_merged, Function({ Became }, {}))
+	--: returns()
+end
+local Merges = {} --: is_interface(Merges)
+function Merges.open(operation_sequence, on_failed, on_read)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_read, Function({ Optional(OpenMerge) }, {}))
+	--: returns()
+end
+function Merges.settle(operation_sequence, file_path, file_content, on_failed, on_settled)
+	--: is(operation_sequence, Steps); is(file_path, String); is(file_content, Optional(String)); is(on_failed, Function({ results.ErrorResult }, {})); is(on_settled, Function({}, {}))
+	--: returns()
+end
+function Merges.finish(operation_sequence, merge_description, on_failed, on_finished)
+	--: is(operation_sequence, Steps); is(merge_description, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_finished, Function({}, {}))
+	--: returns()
+end
+function Merges.give_up(operation_sequence, on_failed, on_given_up)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_given_up, Function({}, {}))
+	--: returns()
+end
 --: local Address = repositories.NewSource
---: Sources = { list = Function({ Steps, Function({ results.ErrorResult }, {}), Function({ List(Address) }, {}) }, {}), add = Optional(Function({ Steps, Address, Function({ results.ErrorResult }, {}), Function({ Address }, {}) }, {})), remove = Optional(Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})), get = Function({ Steps, Address, Optional(results.Credentials), Function({ results.ErrorResult }, {}), Function({ Optional(String) }, {}) }, {}), send = Function({ Steps, Address, Optional(results.Credentials), Function({ results.ErrorResult }, {}), Function({ Optional(String) }, {}) }, {}) }
---: Program = { log = Function({ Steps, Optional(String), Number, Function({ results.ErrorResult }, {}), Function({ List(Found) }, {}) }, {}), unsaved = Function({ Steps, Function({ results.ErrorResult }, {}), Function({ List(Differing) }, {}) }, {}), files = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({ List(String) }, {}) }, {}), content = Function({ Steps, String, String, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}), differing = Function({ Steps, String, String, Function({ results.ErrorResult }, {}), Function({ List(Differing) }, {}) }, {}), check = Optional(Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})), restore = Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), save = Function({ Steps, String, Optional(List(String)), Function({ results.ErrorResult }, {}), Function({}, {}) }, {}), save_parts = Optional(Function({ Steps, String, List(Part), Function({ results.ErrorResult }, {}), Function({}, {}) }, {})), has_lines = Optional(Function({ String }, { Boolean })), lines = Optional(Function({ Steps, String, String, Function({ results.ErrorResult }, {}), Function({ List(repositories.Line) }, {}) }, {})), take_in = Optional(Function({ Steps, Function({ results.ErrorResult }, {}), Function({ Became }, {}) }, {})), undo = Optional(Function({ Steps, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})), names = Optional(Names), branches = Optional(Branches), merges = Optional(Merges), sources = Optional(Sources) }
+local Sources = {} --: is_interface(Sources)
+function Sources.list(operation_sequence, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(Address) }, {}))
+	--: returns()
+end
+Sources.add = {} --: is_interface_field(Sources.add, Optional(Function({ Steps, Address, Function({ results.ErrorResult }, {}), Function({ Address }, {}) }, {})))
+Sources.remove = {} --: is_interface_field(Sources.remove, Optional(Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})))
+function Sources.get(operation_sequence, source_address, credentials, on_failed, on_received)
+	--: is(operation_sequence, Steps); is(source_address, Address); is(credentials, Optional(results.Credentials)); is(on_failed, Function({ results.ErrorResult }, {})); is(on_received, Function({ Optional(String) }, {}))
+	--: returns()
+end
+function Sources.send(operation_sequence, source_address, credentials, on_failed, on_sent)
+	--: is(operation_sequence, Steps); is(source_address, Address); is(credentials, Optional(results.Credentials)); is(on_failed, Function({ results.ErrorResult }, {})); is(on_sent, Function({ Optional(String) }, {}))
+	--: returns()
+end
+local Program = {} --: is_interface(Program)
+function Program.log(operation_sequence, file_path, version_count, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(file_path, Optional(String)); is(version_count, Number); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(Found) }, {}))
+	--: returns()
+end
+function Program.unsaved(operation_sequence, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(Differing) }, {}))
+	--: returns()
+end
+function Program.files(operation_sequence, version_id, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(version_id, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(String) }, {}))
+	--: returns()
+end
+function Program.content(operation_sequence, version_id, file_path, on_failed, on_read)
+	--: is(operation_sequence, Steps); is(version_id, String); is(file_path, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_read, Function({ String }, {}))
+	--: returns()
+end
+function Program.differing(operation_sequence, first_version_id, second_version_id, on_failed, on_listed)
+	--: is(operation_sequence, Steps); is(first_version_id, String); is(second_version_id, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_listed, Function({ List(Differing) }, {}))
+	--: returns()
+end
+Program.check = {} --: is_interface_field(Program.check, Optional(Function({ Steps, String, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})))
+function Program.restore(operation_sequence, version_id, on_failed, on_restored)
+	--: is(operation_sequence, Steps); is(version_id, String); is(on_failed, Function({ results.ErrorResult }, {})); is(on_restored, Function({}, {}))
+	--: returns()
+end
+function Program.save(operation_sequence, version_description, saved_paths, on_failed, on_saved)
+	--: is(operation_sequence, Steps); is(version_description, String); is(saved_paths, Optional(List(String))); is(on_failed, Function({ results.ErrorResult }, {})); is(on_saved, Function({}, {}))
+	--: returns()
+end
+Program.save_parts = {} --: is_interface_field(Program.save_parts, Optional(Function({ Steps, String, List(Part), Function({ results.ErrorResult }, {}), Function({}, {}) }, {})))
+Program.has_lines = {} --: is_interface_field(Program.has_lines, Optional(Function({ String }, { Boolean })))
+Program.lines = {} --: is_interface_field(Program.lines, Optional(Function({ Steps, String, String, Function({ results.ErrorResult }, {}), Function({ List(repositories.Line) }, {}) }, {})))
+Program.take_in = {} --: is_interface_field(Program.take_in, Optional(Function({ Steps, Function({ results.ErrorResult }, {}), Function({ Became }, {}) }, {})))
+Program.undo = {} --: is_interface_field(Program.undo, Optional(Function({ Steps, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})))
+Program.names = {} --: is_interface_field(Program.names, Optional(Names))
+Program.branches = {} --: is_interface_field(Program.branches, Optional(Branches))
+Program.merges = {} --: is_interface_field(Program.merges, Optional(Merges))
+Program.sources = {} --: is_interface_field(Program.sources, Optional(Sources))
 --: Options = { runner = running.Runner, folder = folders.Folder, is_seen_by_others = Boolean }
 
 -- How many versions are told at a time.

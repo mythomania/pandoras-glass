@@ -27,6 +27,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- browsers.
 -- is_image_missing: Whether the image of an element can't be loaded, as opposed to not having arrived yet.
 --: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, scales_limited_images = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), is_image_missing = Function({ Element }, { Boolean }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
+--: is_data_type(Options)
 -- A box around leaves. space_before_first_leaf: from the box's top edge to the leaf's. space_after_last_leaf: from the leaf's bottom edge
 -- to the box's.
 --: Container = { style = Style, element = Optional(Element), has_own_style = Boolean, x = Number, width = Number, space_before_first_leaf = Number, space_after_last_leaf = Number, first_leaf_index = Number, last_leaf_index = Number }

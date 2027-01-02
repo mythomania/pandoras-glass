@@ -3,7 +3,15 @@ local M = {}
 
 -- directory_path: Doesn't contain links.
 --: PathEntry = { directory_path = String, base_name = String }
---: LinkReader = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }) }
+local LinkReader = {} --: is_interface(LinkReader)
+function LinkReader.is_link(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function LinkReader.read_link(link_path)
+	--: is(link_path, String)
+	--: returns(Optional(String), Optional(String))
+end
 
 -- As on Linux. Without a limit, a link to itself would never end.
 local MAX_LINKS = 40
@@ -45,7 +53,17 @@ end
 --: WatchLocation = { directory_path = String, base_name = String, is_ancestor = Boolean }
 -- is_ancestor: The entry is a directory above one of those that list_links_and_target returns.
 --: extends(WatchLocation, PathEntry)
---: WatchPathInspector = { is_link = Function({ String }, { Boolean }), read_link = Function({ String }, { Optional(String), Optional(String) }), can_write = Function({ String }, { Boolean }), find_file_type = Function({ String }, { Optional(String) }) }
+local WatchPathInspector = {} --: is_interface(WatchPathInspector)
+WatchPathInspector.is_link = LinkReader.is_link
+WatchPathInspector.read_link = LinkReader.read_link
+function WatchPathInspector.can_write(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function WatchPathInspector.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
 --: extends(WatchPathInspector, LinkReader)
 
 function M.list_watch_locations(files, path)
@@ -78,4 +96,6 @@ function M.list_watch_locations(files, path)
 	return watch_locations
 end
 
+M.LinkReader = LinkReader
+M.WatchPathInspector = WatchPathInspector
 return M

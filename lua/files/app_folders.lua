@@ -33,7 +33,25 @@ local fallback_folders = require("files.fallback_folders")
 -- get_base_directory(kind): Returns the directory that all apps share, such as XDG_STATE_HOME.
 -- remove_fallback_cache_folder(): For the end of the app. Does nothing if another instance uses the folder.
 -- release_app_folders(): This instance doesn't use any of the folders any more.
---: AppFolders = { resolve_app_folder = Function({ AppFolderKind }, { Optional(AppFolder), Optional(String) }), choose_state_folder = Function({ String }, { AppFolder }), get_base_directory = Function({ AppFolderKind }, { String }), remove_fallback_cache_folder = Function({}, {}), release_app_folders = Function({}, {}) }
+local AppFolders = {} --: is_interface(AppFolders)
+function AppFolders.resolve_app_folder(folder_kind)
+	--: is(folder_kind, AppFolderKind)
+	--: returns(Optional(AppFolder), Optional(String))
+end
+function AppFolders.choose_state_folder(folder_path)
+	--: is(folder_path, String)
+	--: returns(AppFolder)
+end
+function AppFolders.get_base_directory(folder_kind)
+	--: is(folder_kind, AppFolderKind)
+	--: returns(String)
+end
+function AppFolders.remove_fallback_cache_folder()
+	--: returns()
+end
+function AppFolders.release_app_folders()
+	--: returns()
+end
 
 -- On a full disk, creating a file often still works, and only writing to it fails.
 local TRIAL_CONTENT = ("\0"):rep(4096)
@@ -156,4 +174,5 @@ function M.create_app_folder_chooser(files, random, view, find_memory_folder)
 	return choose_app_folder
 end
 
+M.AppFolders = AppFolders
 return M

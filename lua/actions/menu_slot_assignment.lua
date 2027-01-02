@@ -12,6 +12,7 @@ local M = {}
 -- find_group(id): Returns the action's group. Actions of the same group share one slot, which shows one that is available.
 -- slots_by_context: The saved state, initially {}. It's modified in place. on_slots_changed(): Called when it has to be saved.
 --: SlotAssignmentOptions = { is_manual_placement_only = Function({ String }, { Boolean }), find_group = Function({ String }, { Optional(String) }), slot_count = Number, usage_tracker = usage_trackers.UsageTracker, slots_by_context = SlotsByContext, on_slots_changed = Function({}, {}) }
+--: is_data_type(SlotAssignmentOptions)
 -- assign_slots(contexts, available, initial_action_ids): Returns the action ids by slot, from 1. contexts: As in actions.usage_tracker; the
 --   slots belong to the first one. The slot of an action that isn't available stays empty, unless another one of its group is. If
 --   initial_action_ids differs from the last call, the context starts again from it, unless the user has placed an action there.

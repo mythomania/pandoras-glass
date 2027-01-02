@@ -22,7 +22,11 @@ local M = {}
 --: Progress = { completed_count = Number, total_count = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
 -- cancel(): Requests an end. The ResultCallback is still called, usually with "stopped", but any result is possible.
 -- subscribe_to_progress(callback): Reports progress from then on. nil if no progress is known.
---: Operation = { cancel = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
+local Operation = {} --: is_interface(Operation)
+function Operation.cancel()
+	--: returns()
+end
+Operation.subscribe_to_progress = {} --: is_interface_field(Operation.subscribe_to_progress, Optional(Function({ Function({ Progress }, {}) }, {})))
 -- Something that a successful operation couldn't keep or read.
 -- content: User-written text that identifies it. It must not be repeated in lost_item_description or reason, so that logs can omit it.
 -- changes_missing_since_unix_seconds: Only changes since then can be missing.
@@ -69,14 +73,42 @@ local M = {}
 --: function EventListener(T) return { on_event = Function({ T }, {}), on_interrupted = Function({ String }, {}), on_started = Function({ SubscriptionStart }, {}) } end
 -- The value of an operation that succeeds without a result.
 --: NoValue = {}
---: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+local EventLoop = {} --: is_interface(EventLoop)
+function EventLoop.now_ms()
+	--: returns(Number)
+end
+function EventLoop.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
 -- random_bytes(count): From a source that can't be predicted.
---: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
+local EventLoopWithRandom = {} --: is_interface(EventLoopWithRandom)
+EventLoopWithRandom.now_ms = EventLoop.now_ms
+EventLoopWithRandom.schedule = EventLoop.schedule
+function EventLoopWithRandom.random_bytes(byte_count)
+	--: is(byte_count, Number)
+	--: returns(String)
+end
 --: extends(EventLoopWithRandom, EventLoop)
 -- Several operations, one after another, as one Operation.
 -- set_current_operation(operation): Sets the one that cancel() reaches. Cancels it at once if the sequence was canceled before.
---: OperationSequence = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_canceled = Function({}, { Boolean }) }
---: OperationSequenceWithProgress = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_canceled = Function({}, { Boolean }), report_progress = Function({ Progress }, {}) }
+local OperationSequence = {} --: is_interface(OperationSequence)
+function OperationSequence.set_current_operation(current_operation)
+	--: is(current_operation, Operation)
+	--: returns()
+end
+OperationSequence.operation = {} --: is_interface_field(OperationSequence.operation, Operation)
+function OperationSequence.is_canceled()
+	--: returns(Boolean)
+end
+local OperationSequenceWithProgress = {} --: is_interface(OperationSequenceWithProgress)
+OperationSequenceWithProgress.set_current_operation = OperationSequence.set_current_operation
+OperationSequenceWithProgress.operation = OperationSequence.operation
+OperationSequenceWithProgress.is_canceled = OperationSequence.is_canceled
+function OperationSequenceWithProgress.report_progress(progress)
+	--: is(progress, Progress)
+	--: returns()
+end
 --: extends(OperationSequenceWithProgress, OperationSequence)
 
 M.success_without_value = { discriminator = "done", value = {} } --: is(M.success_without_value, Success(NoValue))
@@ -194,4 +226,9 @@ function M.create_order_enforcing_listener(listener)
 	end }
 end
 
+M.Operation = Operation
+M.EventLoop = EventLoop
+M.EventLoopWithRandom = EventLoopWithRandom
+M.OperationSequence = OperationSequence
+M.OperationSequenceWithProgress = OperationSequenceWithProgress
 return M

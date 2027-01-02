@@ -16,7 +16,17 @@ local M = {}
 
 --: local Operation = results.Operation
 -- now_unix_seconds(): Returns the current time in Unix seconds.
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+local EventLoopWithUnixTime = {} --: is_interface(EventLoopWithUnixTime)
+function EventLoopWithUnixTime.now_ms()
+	--: returns(Number)
+end
+function EventLoopWithUnixTime.now_unix_seconds()
+	--: returns(Number)
+end
+function EventLoopWithUnixTime.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 --: extends(IndexStateWithDataLosses, IndexState)
 -- get_storage_properties(path, index_directory, permanent_drives): Compares the disk of the path with the disk of the directory where the
@@ -35,7 +45,29 @@ local M = {}
 --: IndexStateWithDataLosses = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String), data_losses = List(results.DataLoss) }
 -- Keeps the index of the same source and file up to date in another process (search.index_maintenance).
 -- request_pending_keys(max_count, callback): As IndexedSource.list_pending_keys. The other functions are those of IndexedSource.
---: RemoteIndexer = { get_index_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
+local RemoteIndexer = {} --: is_interface(RemoteIndexer)
+function RemoteIndexer.get_index_state_with_data_losses()
+	--: returns(IndexStateWithDataLosses)
+end
+function RemoteIndexer.request_pending_keys(max_key_count, on_keys_listed)
+	--: is(max_key_count, Number); is(on_keys_listed, results.ResultCallback(List(String)))
+	--: returns(Operation)
+end
+function RemoteIndexer.queue_keys(item_keys)
+	--: is(item_keys, List(String))
+	--: returns()
+end
+function RemoteIndexer.refresh(on_refreshed)
+	--: is(on_refreshed, results.ResultCallback(results.NoValue))
+	--: returns(Operation)
+end
+function RemoteIndexer.set_indexing_paused(is_paused)
+	--: is(is_paused, Boolean)
+	--: returns()
+end
+function RemoteIndexer.close()
+	--: returns()
+end
 -- remote_indexer: If set, this IndexedSource only searches, and passes everything that concerns indexing on to it. nil: this one does the
 --   indexing.
 -- on_state_changed(): Called when the state may have changed. log(line): The line never has any content of items.
@@ -630,4 +662,6 @@ function M.create_indexed_source(options)
 	end }, nil
 end
 
+M.EventLoopWithUnixTime = EventLoopWithUnixTime
+M.RemoteIndexer = RemoteIndexer
 return M

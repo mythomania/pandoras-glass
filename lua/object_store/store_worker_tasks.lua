@@ -20,6 +20,7 @@ local CONTENT_STEP_MS = 20
 --   (object_store.length_prefixed_messages), or nil once the other process is gone.
 --: StoreWorkerTaskOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, contents = content_files.ContentFiles, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), wait_for_messages = Function({ Number }, { Optional(List(String)) }), send_message = Function({ String }, {}) }
+--: is_data_type(StoreWorkerTaskOptions)
 
 -- Returns once wait_for_messages returns nil.
 function M.run_until_closed(options)

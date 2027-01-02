@@ -12,6 +12,7 @@ local system_fonts = require("text.system_fonts")
 -- getenv: Called for HOME and the variables that fontconfig reads.
 -- cache_file_path: Of the file with the properties of the installed fonts. nil: each start reads all font files.
 --: SystemFontDependencies = { c = libc.Library, harfbuzz_library = c_harfbuzz.Library, memory = memories.Memory, locale = String, getenv = Function({ String }, { Optional(String) }), cache_file_path = Optional(String), log = Function({ String }, {}) }
+--: is_data_type(SystemFontDependencies)
 --: extends(linux_files.File, font_file.FontFile)
 
 local M = {}

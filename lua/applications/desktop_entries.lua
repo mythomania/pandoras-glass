@@ -16,6 +16,7 @@ local results = require("results")
 --: Start = { key = String, path = String, words = List(String), directory = Optional(String) }
 --: Place = { folder = folders.Folder, path = String }
 --: Options = { tools = results.EventLoop, folders = List(Place), languages = List(String), desktops = List(String), find_program = Function({ String }, { Optional(String) }), start = Function({ Start }, { Optional(Boolean), Optional(String) }) }
+--: is_data_type(Options)
 
 local function has_any(list, names)
 	--: is(list, Optional(String)); is(names, List(String))

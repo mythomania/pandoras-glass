@@ -21,6 +21,7 @@ local termination_signals = require("linux.termination_signals")
 -- environment: The variables that every program gets, each as "NAME=value". sandbox: nil: programs can do everything that the user can.
 -- watch_process: That of linux.watcher. nil: running programs are polled.
 --: CommandRunnerDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), environment = List(String), sandbox = Optional(BubblewrapSandbox), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
+--: is_data_type(CommandRunnerDependencies)
 --: FileVersion = { size = Number, mtime = Number, mtime_nsec = Number }
 --: FileSnapshot = { file_versions = Map(String, FileVersion), is_complete = Boolean }
 

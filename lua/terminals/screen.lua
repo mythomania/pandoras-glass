@@ -35,6 +35,7 @@ local byte, char, floor, max, min = string.byte, string.char, math.floor, math.m
 --: Event = OneOf({ discriminator = "rang" }, { discriminator = "wants to copy", text = String, is_selection = Boolean }, { discriminator = "notifies", title = String, text = String }, { discriminator = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { discriminator = "waits for a command" }, { discriminator = "command begins" }, { discriminator = "command ended", exit_code = Optional(Number) })
 --: Colors = { text = Number, back = Number, cursor = Number, palette = Map(Number, Number), is_dark = Boolean }
 --: Options = { columns = Number, rows = Number, history_bytes = Number, answer = Function({ String }, {}), tell = Function({ Event }, {}), decompress = Optional(Function({ String }, { Optional(String) })), has_screen_reading = Optional(Boolean) }
+--: is_data_type(Options)
 --: local CursorShape = terminal.CursorShape
 --: local Cursor = terminal.Cursor
 --: PointerWish = OneOf("none", "presses", "presses and releases", "drags", "moves")

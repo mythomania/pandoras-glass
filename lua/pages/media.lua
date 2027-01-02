@@ -9,6 +9,7 @@ local M = {}
 -- prefers.
 -- get_zero_width_ratio: returns the advance of "0" in the font for these families, divided by the font size.
 --: MediaEnvironment = { viewport_width = Number, viewport_height = Number, screen_width = Number, screen_height = Number, device_pixel_ratio = Number, prefers_dark = Boolean, default_font_size = Number, get_zero_width_ratio = Function({ List(String) }, { Number }) }
+--: is_data_type(MediaEnvironment)
 -- The result of a media query or a condition of @supports: "unknown" if it uses a feature that we don't know.
 --: ConditionResult = OneOf("yes", "no", "unknown")
 

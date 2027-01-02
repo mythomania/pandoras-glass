@@ -16,6 +16,7 @@ local drive_rows = require("disks.drive_rows")
 --:   drive_check_interval_ms = Number,
 --:   show_message = Function({ String }, {}),
 --: }
+--: is_data_type(DriveListDependencies)
 -- row_fingerprint: Changes if the properties or the available functions of the row change.
 -- is_announced: Whether the user wants to know when this volume is connected.
 --: ListedVolume = {

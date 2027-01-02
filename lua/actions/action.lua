@@ -17,11 +17,14 @@ local M = {}
 -- resolve_with_arguments(arguments): Returns the parameter to use after these arguments were given, for one whose choices depend on them.
 --   Returns nil to use this one unchanged.
 --: ActionParameter = { label = Optional(String), get_initial_text = Optional(Function({ ActionArguments }, { String })), name = String, value_type = String, choices = Optional(List(ParameterChoice)), list_choices_for_input = Optional(Function({ String }, { List(ParameterChoice) })), resolve_with_arguments = Optional(Function({ ActionArguments }, { Optional(ActionParameter) })) }
+--: is_data_type(ActionParameter)
 -- How the action was invoked. position_px: The position in the window, if there was one.
 --: ActionTrigger = { input_surface = String, position_px = Optional({ x = Number, y = Number }) }
 -- trigger: Only for handlers of argument requests. finish(): Must be called when the action has ended.
 --: ActionContext = { trigger = ActionTrigger, cancelable_operation = cancelable_operations.CancelableOperation, finish = Function({}, {}) }
+--: is_data_type(ActionContext)
 --: Action = { id = String, required_parameters = List(ActionParameter), run = Function({ ActionArguments, ActionContext }, {}) }
+--: is_data_type(Action)
 --: ArgumentRequest = { action = Action, arguments = ActionArguments, trigger = ActionTrigger, cancelable_operation = cancelable_operations.CancelableOperation }
 --: ArgumentRequestHandler = Function({ ActionParameter, ArgumentRequest, Function({ Optional(json.Json) }, {}) }, { Boolean })
 --: Invoke = Function({ Action, ActionArguments, ActionTrigger }, {})
@@ -29,6 +32,7 @@ local M = {}
 --   immediately or later, or callback(nil) if the user canceled.
 -- start_operation(): As in actions.cancelable_operations.
 --: ActionInvokerDependencies = { request_argument = ArgumentRequestHandler, start_operation = Function({}, { cancelable_operations.CancelableOperation }) }
+--: is_data_type(ActionInvokerDependencies)
 
 -- Returns invoke(action, arguments, trigger), which requests the missing arguments in order and then runs the action. The action doesn't
 -- run if the user cancels, if the operation is canceled, or if no handler accepts a parameter.

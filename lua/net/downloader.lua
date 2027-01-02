@@ -8,6 +8,7 @@ local url_fetcher = require("net.url_fetcher")
 -- Whether to connect to an address that a host name resolved to.
 --: AddressFilter = Optional(Function({ String }, { Boolean }))
 --: DownloaderOptions = { create_tcp_connector = Function({ String, Number, AddressFilter }, { streams.Connector }), create_tls_connector = Function({ String, Number, AddressFilter }, { Optional(streams.Connector), Optional(String) }), dependencies = url_fetcher.UrlFetcherDependencies, max_content_bytes = Number }
+--: is_data_type(DownloaderOptions)
 -- Gets the content with its final URL after redirects, or nil and an error message. It isn't called after canceling.
 --: DownloadCallback = Function({ Optional(url_fetcher.FetchedContent), Optional(String) }, {})
 

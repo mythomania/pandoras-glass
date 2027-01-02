@@ -14,6 +14,7 @@ local termination_signals = require("linux.termination_signals")
 --: local TerminalProcessListener = starting.TerminalProcessListener
 -- watch_process: That of linux.watcher. Programs whose end it can't notify of are polled.
 --: TerminalProcessDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), watch_process = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
+--: is_data_type(TerminalProcessDependencies)
 
 local READ_BUFFER_BYTES = 65536
 -- If the program doesn't read, write returns false once this much input is waiting.

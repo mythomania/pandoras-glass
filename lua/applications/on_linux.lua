@@ -13,6 +13,7 @@ local folders = require("folders.folder")
 local results = require("results")
 
 --: Options = { event_loop = results.EventLoop, spawn = apart.StartDetachedProcess, getenv = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), get_folder = Function({ String }, { folders.Folder }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

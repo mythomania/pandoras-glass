@@ -16,6 +16,7 @@ local M = {}
 --: local Terminal = terminal.Terminal
 --: local Started = programs.TerminalProcess
 --: Options = { start = Function({ programs.Command, programs.Size, programs.TerminalProcessListener }, { Optional(Started), Optional(String) }), event_loop = results.EventLoop, environment = List(String), history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), on_terminal_count_changed = Optional(Function({ Number }, {})) }
+--: is_data_type(Options)
 
 local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "pdog" }
 --: is(OWN, Map(String, String))

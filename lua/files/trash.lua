@@ -31,15 +31,29 @@ local results = require("results")
 -- find_trash_info(path): Returns what was recorded about the item at this path in the trash, or nil if the path isn't an item itself, such
 --   as one in a trashed folder.
 -- list_trash_folders(): Returns the folders that directly contain the items, to subscribe to their changes.
---: Trash = {
---:   move_path_to_trash = Function({ String, Optional(String), TrashedPathCallback, Optional(TrashInfo) }, {}),
---:   restore_from_trash = Function({ String, String, Optional(String), TrashCompletionCallback }, {}),
---:   add_file_content = Function({ String, String, TrashedPathCallback }, {}),
---:   delete_permanently = Function({ String, String, TrashCompletionCallback }, { results.Operation }),
---:   is_in_trash = Function({ String }, { Boolean }),
---:   list_trash_items = Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})),
---:   find_trash_info = Optional(Function({ String }, { Optional(TrashInfo) })),
---:   list_trash_folders = Optional(Function({}, { List(String) })),
---: }
+local Trash = {} --: is_interface(Trash)
+function Trash.move_path_to_trash(item_path, expected_entity_tag, on_trashed, recorded_trash_info)
+	--: is(item_path, String); is(expected_entity_tag, Optional(String)); is(on_trashed, TrashedPathCallback); is(recorded_trash_info, Optional(TrashInfo))
+	--: returns()
+end
+function Trash.restore_from_trash(trashed_path, destination_path, expected_entity_tag, on_restored)
+	--: is(trashed_path, String); is(destination_path, String); is(expected_entity_tag, Optional(String)); is(on_restored, TrashCompletionCallback)
+	--: returns()
+end
+function Trash.add_file_content(file_path, file_content, on_trashed)
+	--: is(file_path, String); is(file_content, String); is(on_trashed, TrashedPathCallback)
+	--: returns()
+end
+function Trash.delete_permanently(trashed_path, expected_entity_tag, on_deleted)
+	--: is(trashed_path, String); is(expected_entity_tag, String); is(on_deleted, TrashCompletionCallback)
+	--: returns(results.Operation)
+end
+function Trash.is_in_trash(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+Trash.list_trash_items = {} --: is_interface_field(Trash.list_trash_items, Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})))
+Trash.find_trash_info = {} --: is_interface_field(Trash.find_trash_info, Optional(Function({ String }, { Optional(TrashInfo) })))
+Trash.list_trash_folders = {} --: is_interface_field(Trash.list_trash_folders, Optional(Function({}, { List(String) })))
 
-return {}
+return { Trash = Trash }

@@ -17,10 +17,12 @@ local M = {}
 -- on_head: Called at most once. on_body_bytes: Called for each piece. on_ended: Called exactly once, unless the request was stopped.
 -- on_upload_progress(sent_bytes, total_bytes): About the request body.
 --: ResponseHandlers = { on_head = Function({ ResponseHead }, {}), on_body_bytes = Function({ String }, {}), on_ended = Function({ RequestEnding }, {}), on_upload_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: is_data_type(ResponseHandlers)
 -- Decompresses gzip and deflate. push calls its callback with the decompressed bytes. Both functions return true, or nil and an error
 -- message.
 --: ContentDecoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }), finish = Method({}, { Optional(Boolean), Optional(String) }) }
 --: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { ContentDecoder }) }
+--: is_data_type(HttpClientDependencies)
 
 local DEFAULT_IDLE_TIMEOUT_MS = 60000
 -- The maximum size of a response head, and of a line in a chunked body.

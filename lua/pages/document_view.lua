@@ -39,7 +39,15 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: LoadImage = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 -- request_highlighting: called when a code block is drawn for the first time. Calls its callback once or never.
 -- get_color: returns the color of a range with this name, or nil for the color of the text.
---: SyntaxHighlighting = { request_highlighting = Function({ documents.CodeBlock, Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, {}), get_color = Function({ String }, { Optional(Number) }) }
+local SyntaxHighlighting = {} --: is_interface(SyntaxHighlighting)
+function SyntaxHighlighting.request_highlighting(code_block, on_highlighted)
+	--: is(code_block, documents.CodeBlock); is(on_highlighted, Function({ List(syntax_highlighter.HighlightedRange) }, {}))
+	--: returns()
+end
+function SyntaxHighlighting.get_color(range_name)
+	--: is(range_name, String)
+	--: returns(Optional(Number))
+end
 --: Heading = { level = Number, text = String, id = String }
 -- load_resource: loads what a page asks for. Without it, nothing is loaded. It's never asked for scripts, frames, audio or video.
 -- decode_image: decodes the bytes of an image. Without it, no image is drawn.
@@ -49,6 +57,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
 -- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
 --: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
+--: is_data_type(Options)
 -- text_block_index: index in BoxTree.text_blocks.
 --: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
 -- A link, or the <summary> of a <details>, which has is_expanded instead of url. rectangles: relative to the leaf.
@@ -1194,4 +1203,5 @@ end
 
 M.ViewedDocument = ViewedDocument
 
+M.SyntaxHighlighting = SyntaxHighlighting
 return M

@@ -20,6 +20,7 @@ local save_worker_tasks = require("files.save_worker_tasks")
 -- wait(timeout_ms): Waits for the next event and handles it, like linux.socket_event_loop.
 -- on_write_failure_changed(path, is_failing): Called when a file couldn't be written, and when it could be written again or was removed.
 --: SaveQueueOptions = { start = worker_processes.StartWorkerProcess, files = file_system.FileSystem, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+--: is_data_type(SaveQueueOptions)
 -- replace(path, bytes, callback): Replaces the file atomically, also if the power fails. Calls back once the disk has it, or when it
 --   failed. This can happen before replace returns.
 -- create_file_writer(path, on_failed): Creates an empty file that only this user can access, and removes an existing one. Calls

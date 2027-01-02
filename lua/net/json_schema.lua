@@ -13,6 +13,7 @@ local M = {}
 --: Gap = { schema_path = String, problem = String }
 --: Fields = Map(String, Json)
 --: JsonSchemaDocuments = { document_url = String, find_document = Function({ String }, { Optional(Json) }), unchecked_keywords = Set(String) }
+--: is_data_type(JsonSchemaDocuments)
 --: JsonSchemaReader = { referenced_types = types.NamedTypes, read_type = Function({ Json, String }, { Type }),
 --:     read_referenced_types = Function({}, {}), resolve_reference = Function({ Json }, { Optional(Json) }) }
 

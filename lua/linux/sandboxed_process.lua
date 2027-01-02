@@ -11,6 +11,7 @@ local socket_event_loops = require("linux.socket_event_loop")
 local CLOCK_TICK_MS = 10
 
 --: LinuxSandboxedProcessDependencies = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = socket_event_loops.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
+--: is_data_type(LinuxSandboxedProcessDependencies)
 --: extends(LinuxSandboxedProcessDependencies, luajit_processes.LuajitProcessDependencies)
 
 local M = {}

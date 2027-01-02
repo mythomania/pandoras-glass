@@ -23,6 +23,7 @@ local MAX_USER_AGENT_BYTES = 400
 -- initial_devices: What on_devices_changed received last.
 -- on_devices_changed(devices): Called immediately with all devices when one was added or removed. Invitations aren't included.
 --: DeviceRegistryOptions = { random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
+--: is_data_type(DeviceRegistryOptions)
 
 local DeviceRegistry = {}
 DeviceRegistry.__index = DeviceRegistry

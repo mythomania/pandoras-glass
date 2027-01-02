@@ -14,6 +14,7 @@ local single_file_compression = require("files.single_file_compression")
 local decompressed_random_access = require("files.decompressed_random_access")
 
 --: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
+--: is_data_type(GzipFormatDependencies)
 --: extends(GzipFormatDependencies, decompressed_random_access.InflateDependencies)
 --: extends(GzipFormatDependencies, results.EventLoop)
 --: extends(GzipFormatDependencies, gzip_packer.GzipCompressorDependencies)

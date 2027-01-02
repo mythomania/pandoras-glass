@@ -13,10 +13,18 @@ local proc_and_sys = require("linux.proc_and_sys")
 local results = require("results")
 local running = require("processes.running_program")
 
---: Machine = { processes = Function({}, { List(Number) }), process = Function({ Number }, { Optional(proc_and_sys.Process), Optional(String) }) }
+local Machine = {} --: is_interface(Machine)
+function Machine.processes()
+	--: returns(List(Number))
+end
+function Machine.process(process_id)
+	--: is(process_id, Number)
+	--: returns(Optional(proc_and_sys.Process), Optional(String))
+end
 --: Signal = OneOf("stop", "continue", "terminate", "kill")
 --: Options = { event_loop = results.EventLoop, machine = Machine, read_file = Function({ String }, { Optional(String) }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:     signal = Function({ Number, Signal }, { Boolean, Optional(String) }), user_id = Optional(Number), ancestor_pid = Optional(Number) }
+--: is_data_type(Options)
 --: Known = { pid = Number, began = Number }
 
 -- include/asm-generic/param.h: USER_HZ, in which /proc counts time on every architecture that this runs on.

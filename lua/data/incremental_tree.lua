@@ -20,6 +20,7 @@ local M = {}
 -- has_sections: what stands above the first line in brackets is in the record itself, and what stands below one is in that.
 -- is_alone(text): whether what a part says never depends on others, even if something is wrong in it.
 --: Options = { cut = Function({ String, language.Pause }, { Optional(cuts.Held) }), form = Function({ String, String }, { Optional(String), Optional(Number), Optional(List(String)) }), has_sections = Boolean, is_alone = Function({ String }, { Boolean }) }
+--: is_data_type(Options)
 -- One text, which can be a part of several documents, as those before a change have most of it, too. doc: while it's read. insides: of the parts that it is, in the places of the whole.
 --: Core = { text = String, doc = Optional(Doc), mistakes = Optional(List(Mistake)), insides = Map(Part, Map(Number, Inside)) }
 -- entries, items: how many are in it, once that is known. entries_before, items_before: in the parts above of the same list or record. inner: of one that is cut itself.

@@ -15,14 +15,24 @@ local M = {}
 -- query_from_sql(sql): Returns a query of the current connection. get_name_id(name, is_new): Returns the ID of a property name. If there is
 --   none, creates one if is_new is true, otherwise returns nil. list_name_ids(): Returns the IDs of all property names.
 --: PropertyIndexOptions = { query_from_sql = Function({ String }, { sqlite_database.PreparedStatement }), get_name_id = Function({ String, Boolean }, { Optional(Number) }), list_name_ids = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
+--: is_data_type(PropertyIndexOptions)
 -- find_next_item_ids(max_count, max_ms): Returns the next matches in no particular order, and whether these were the last. Returns fewer
 --   than max_count after max_ms.
 --: PropertySearch = { find_next_item_ids = Function({ Number, Number }, { List(Number), Boolean }) }
 -- Limits a search to some of the items. scope_cursor: Returns all of them, in any order.
---: SearchScope = { scope_cursor = CandidateCursor, contains_item = Function({ Number }, { Boolean }) }
+local SearchScope = {} --: is_interface(SearchScope)
+SearchScope.scope_cursor = {} --: is_interface_field(SearchScope.scope_cursor, CandidateCursor)
+function SearchScope.contains_item(item_id)
+	--: is(item_id, Number)
+	--: returns(Boolean)
+end
 -- read_next_candidates(max_count): Returns the IDs of items that may match, possibly with repetitions; whether these were the last; and
 --   whether all of them are certain to match.
---: CandidateCursor = { read_next_candidates = Function({ Number }, { List(Number), Boolean, Boolean }) }
+local CandidateCursor = {} --: is_interface(CandidateCursor)
+function CandidateCursor.read_next_candidates(max_candidate_count)
+	--: is(max_candidate_count, Number)
+	--: returns(List(Number), Boolean, Boolean)
+end
 -- A row of the table `has`, `texts` or `amounts`, without the item.
 --: IndexRow = { index_table_name = String, name_id = Number, text_prefix = String, amount_type = Number, amount = Number }
 --: IndexedUnits = { unit_texts = List(String), name_ids_by_unit = Map(String, List(Number)) }
@@ -680,4 +690,6 @@ function PropertyIndex:count_true_values(name_id)
 end
 
 
+M.SearchScope = SearchScope
+M.CandidateCursor = CandidateCursor
 return M

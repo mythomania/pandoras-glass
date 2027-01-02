@@ -38,6 +38,7 @@ local HASH_DIGITS = 12
 -- create_change_key: Returns a new key each time, also after a restart of the program. If nil, the device can only read, and objects only
 --   list the methods that read.
 --: ResourceServerOptions = { root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
+--: is_data_type(ResourceServerOptions)
 -- includes_change_time: values_hash depends on the time of the last change.
 --: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
 --: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }

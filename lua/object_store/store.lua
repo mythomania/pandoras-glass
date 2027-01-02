@@ -144,12 +144,29 @@ local M = {}
 --:     erase_objects = Function({ List(StoredObject), List(DescriptionPart), Optional(CompletionCallback) }, { Boolean }), get_pending_change_count = Function({}, { Number, Optional(Number), Optional(Number) }), sync = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
 --: StoreOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
 --:     content_files = Optional(content_files.ContentFiles), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Optional(Function({}, {})), store_worker = Optional(StoreWorker) }
+--: is_data_type(StoreOptions)
 -- A worker process that does what takes long. notify_pending_work: There may be work. sync: Calls back with true once everything written
 -- until now is on the disk. is_running: False once it has ended; then this process does the work, and unanswered calls get false.
 -- store_content(name, path, callback): Runs the store step of content_files there. The callback gets true, the digest, the size and an
 -- error message.
---: StoreWorker = { store_content = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
---:     notify_pending_work = Function({}, {}), sync = Function({ Function({ Boolean }, {}) }, {}), is_running = Function({}, { Boolean }), close = Function({}, {}) }
+local StoreWorker = {} --: is_interface(StoreWorker)
+function StoreWorker.store_content(content_name, source_path, on_stored)
+	--: is(content_name, String); is(source_path, Optional(String)); is(on_stored, Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}))
+	--: returns()
+end
+function StoreWorker.notify_pending_work()
+	--: returns()
+end
+function StoreWorker.sync(on_synced)
+	--: is(on_synced, Function({ Boolean }, {}))
+	--: returns()
+end
+function StoreWorker.is_running()
+	--: returns(Boolean)
+end
+function StoreWorker.close()
+	--: returns()
+end
 -- run(has_waited, max_run_ms): Returns whether the change is complete. After max_run_ms, it's suspended.
 --: QueuedChange = { run = Function({ Boolean, Number }, { Boolean }), on_complete = CompletionCallback }
 -- What all records of one manager share. queued_changes: Oldest first. notify_database_work: Something was written that has to be indexed,
@@ -1603,4 +1620,5 @@ function M.open(options)
 	}
 end
 
+M.StoreWorker = StoreWorker
 return M

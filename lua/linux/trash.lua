@@ -26,6 +26,7 @@ local time_zones = require("times.time_zones")
 --:   now_unix_seconds = Function({}, { Number }),
 --:   schedule = Optional(Function({ Function({}, {}) }, {})),
 --: }
+--: is_data_type(TrashOptions)
 -- A "trash directory" of the specification, with its two subdirectories.
 -- top_path: The "top directory". Relative paths in the info files begin there. "" for absolute ones.
 --: TrashDirectory = { files_path = String, info_path = String, top_path = String }
