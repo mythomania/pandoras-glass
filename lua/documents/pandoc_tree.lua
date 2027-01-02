@@ -11,6 +11,8 @@ local M = {}
 --: local TextBlock = documents.TextBlock
 --: local Mark = documents.InlineMark
 --: local Json = json.Json
+-- serialize_pandoc_document(blocks, title, report_data_loss): Returns the document as the JSON that pandoc reads.
+--: PandocDocumentSerializer = Function({ List(Block), Optional(String), nested_markup.DataLossCallback }, { String })
 --: PandocDocument = { blocks = List(Block), title = Optional(String), author_names = List(String) }
 --: TextWithMarks = { text = String, marks = List(Mark) }
 
@@ -332,8 +334,8 @@ local function serialize_plain_text(text)
 	return table.concat(serialized_nodes)
 end
 
-function M.serialize(create_nested_markup_writer, blocks, title, report_data_loss)
-	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
+local function serialize_pandoc_document(serialize_text_with_marks, blocks, title, report_data_loss)
+	--: is(serialize_text_with_marks, nested_markup.TextWithMarksSerializer(Mark))
 	--: is(blocks, List(Block)); is(title, Optional(String)); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
 	local comment_count, serialize_blocks = 0, nil
@@ -361,7 +363,7 @@ function M.serialize(create_nested_markup_writer, blocks, title, report_data_los
 	local function serialize_inlines(block)
 		--: is(block, TextBlock)
 		--: returns(String)
-		local text = nested_markup.serialize_nested_marks(create_nested_markup_writer, block.text, block.marks, serialize_plain_text, function(mark, marked_text)
+		local text = serialize_text_with_marks(block.text, block.marks, serialize_plain_text, function(mark, marked_text)
 			if mark.discriminator == "style" and mark.text_style == "highlighted" then return create_node_markup("Span", serialize_attributes("", "mark"))
 			elseif mark.discriminator == "style" then return create_node_markup(NODE_TYPE_BY_STYLE[mark.text_style] or "Emph")
 			elseif mark.discriminator == "code" then return { opening = "", closing = "", replacement = serialize_node("Code", "[" .. serialize_attributes("") .. "," .. json.serialize_text(marked_text) .. "]") }
@@ -484,6 +486,12 @@ function M.serialize(create_nested_markup_writer, blocks, title, report_data_los
 	local metadata = title and '{"title":{"t":"MetaString","c":' .. json.serialize_text(title) .. "}}" or "{}"
 	local serialized_content = serialize_array(serialize_child_blocks(blocks))
 	return '{"pandoc-api-version":[1,23,1],"meta":' .. metadata .. ',"blocks":' .. serialized_content .. "}"
+end
+
+function M.create_pandoc_document_serializer(serialize_text_with_marks)
+	--: is(serialize_text_with_marks, nested_markup.TextWithMarksSerializer(Mark))
+	--: returns(PandocDocumentSerializer)
+	return function(blocks, title, report_data_loss) return serialize_pandoc_document(serialize_text_with_marks, blocks, title, report_data_loss) end
 end
 
 return M

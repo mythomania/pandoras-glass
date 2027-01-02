@@ -6,15 +6,11 @@
 --   note_files.title(folder, path, content): path: from the folder. content: nil if the file wasn't read. Only Org says a title in the file
 --     Folder.days: how a graph of Logseq calls the pages of days: the formats of their titles and files, as its settings have them (notes.logseq's settings), and their folder, "" if that is the folder itself. nil: a page is called as its file
 --   note_files.reads_title(kind): whether `title` needs the content
---   note_files.tasks(create_nested_markup_writer, html_serializer, tools, clock, boards) -> tasks_of(kind, path, content) -> the title of the note and its tasks; nil if it can't be read as a note
+--   note_files.tasks(create_notebook_notation) -> tasks_of(kind, path, content) -> the title of the note and its tasks; nil if it can't be read as a note
 --     What the notebook's own settings say isn't asked: in Obsidian and Logseq they're about links, days and new notes, not about what a task is
 local day_names = require("notes.day_names")
-local html_serializers = require("documents.html_serializer")
---: local nested_markup = require("documents.nested_markup")
 local known_names = require("pdog.file_name_cache")
 local keepings = require("notes.notebook_backend")
-local readers = require("boards.reader")
-local results = require("results")
 
 local M = {}
 
@@ -84,17 +80,16 @@ function M.titled(folder)
 	else return nil end
 end
 
-function M.tasks(create_nested_markup_writer, html_serializer, tools, clock, boards)
-	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor); is(html_serializer, html_serializers.HtmlSerializer); is(tools, results.EventLoop); is(clock, day_names.Clock); is(boards, readers.BoardCodec)
+-- create_notebook_notation: Called for a kind when its first note is read.
+function M.tasks(create_notebook_notation)
+	--: is(create_notebook_notation, Function({ Kind }, { keepings.Notation }))
 	--: returns(TasksOf)
 	local notations = {} --: is(notations, Map(String, keepings.Notation))
 	local function tasks_of(kind, path, content)
 		--: is(kind, Kind); is(path, String); is(content, String)
 		local notation = notations[kind]
 		if not notation then
-			if kind == "logseq" then notation = require("notes.logseq").notation({ create_nested_markup_writer = create_nested_markup_writer, html_serializer = html_serializer, event_loop = tools, clock = clock, settings = "" })
-			elseif kind == "org" then notation = require("notes.org").notation({ create_nested_markup_writer = create_nested_markup_writer, event_loop = tools, clock = clock, file_conventions = nil })
-			else notation = require("notes.obsidian").notation({ create_nested_markup_writer = create_nested_markup_writer, html_serializer = html_serializer, event_loop = tools, clock = clock, settings = {}, boards = boards }) end
+			notation = create_notebook_notation(kind)
 			notations[kind] = notation
 		end
 		local read = notation.read(path, content)

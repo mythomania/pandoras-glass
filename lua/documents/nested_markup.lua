@@ -1,10 +1,8 @@
 -- Writes text with marks for formats that nest markup, such as Markdown and HTML. Marks can overlap in a Document, but not in these
 -- formats, so an overlapping mark is closed and opened again.
-local document_content_kinds = require("documents.document_content_kinds")
 local documents = require("documents.document")
 local nested_text_marks = require("documents.nested_text_marks")
 
---: local Mark = documents.InlineMark
 -- What to write for a mark.
 -- replacement: What to write in place of the marked text, or nil to write the text itself.
 --: MarkMarkup = { opening = String, closing = String, replacement = Optional(String) }
@@ -12,9 +10,9 @@ local nested_text_marks = require("documents.nested_text_marks")
 --: extends(MarkupRange, documents.MarkedTextRange)
 -- Creates a handler that writes to the list. The function escapes a text without marks.
 --: NestedMarkupWriterConstructor = Function({ List(String), Function({ String }, { String }) }, { nested_text_marks.MarkedTextHandler(MarkupRange) })
--- For options of constructors that use it.
---: NestedMarkupWriterDependency = { create_nested_markup_writer = NestedMarkupWriterConstructor }
---: is_data_type(NestedMarkupWriterDependency)
+-- Writes a text with marks of this type as markup: serialize_text_with_marks(text, marks, escape_text, create_mark_markup).
+-- create_mark_markup(mark, marked_text): Returns nil to write the text without the mark.
+--: function TextWithMarksSerializer(K) return Function({ String, List(K), Function({ String }, { String }), Function({ K, String }, { Optional(MarkMarkup) }) }, { String }) end
 -- Reports what a format can't express: the description of the lost item, the reason and optionally its content, as in results.DataLoss.
 --: DataLossCallback = Function({ String, String, Optional(String) }, {})
 
@@ -32,9 +30,9 @@ local function is_text_of_markup_replaced(markup_range)
 	return markup_range.mark_markup.replacement ~= nil
 end
 
--- Supports marks of kinds that a library user has added.
+-- K: The type of the marks, which can have kinds that a library user has added.
 -- create_mark_markup(mark, marked_text): Returns nil to write the text without the mark.
-function M.serialize_nested_marks_of_any_kind(create_nested_markup_writer, text, marks, get_marked_text_range, escape_text, create_mark_markup)
+function M.serialize_nested_marks(create_nested_markup_writer, text, marks, get_marked_text_range, escape_text, create_mark_markup)
 	--: is(create_nested_markup_writer, NestedMarkupWriterConstructor)
 	--: is(text, String); is(marks, List(K)); is(get_marked_text_range, Function({ K }, { documents.MarkedTextRange })); is(escape_text, Function({ String }, { String })); is(create_mark_markup, Function({ K, String }, { Optional(MarkMarkup) }))
 	--: returns(String)
@@ -66,14 +64,6 @@ function M.serialize_nested_marks_of_any_kind(create_nested_markup_writer, text,
 	local markup_segments = {} --: is(markup_segments, List(String))
 	nested_text_marks.nest_marks(text, markup_ranges, get_range_of_markup, is_text_of_markup_replaced, create_nested_markup_writer(markup_segments, escape_text))
 	return table.concat(markup_segments)
-end
-
--- create_mark_markup(mark, marked_text): Returns nil to write the text without the mark.
-function M.serialize_nested_marks(create_nested_markup_writer, text, marks, escape_text, create_mark_markup)
-	--: is(create_nested_markup_writer, NestedMarkupWriterConstructor)
-	--: is(text, String); is(marks, List(Mark)); is(escape_text, Function({ String }, { String })); is(create_mark_markup, Function({ Mark, String }, { Optional(MarkMarkup) }))
-	--: returns(String)
-	return M.serialize_nested_marks_of_any_kind(create_nested_markup_writer, text, marks, document_content_kinds.get_built_in_marked_text_range, escape_text, create_mark_markup)
 end
 
 return M

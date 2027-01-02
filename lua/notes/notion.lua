@@ -1,6 +1,6 @@
 -- The pages of one data source of Notion (https://developers.notion.com, data/net/notion.json), as notes: Notion has no smaller whole of which a list can be had. It's on Notion's servers, so without a network everything is "not now".
 --
---   notion.open({ tools, clock, name, connection, data_source_id, poll_ms, unfinished }, told): tells the notebook.Notebook
+--   notion.open({ markdown_parser, markdown_serializer, tools, clock, name, connection, data_source_id, poll_ms, unfinished }, told): tells the notebook.Notebook
 --     connection: with notion.sign(secret) as net.routes' sign, and notion.HEADERS. unfinished: as in notes.notebook_implementation
 --
 -- A page has exactly the properties that the data source has columns for, by their names; a column "Tags" with several values is "tag". Texts, numbers, boxes, dates, choices and addresses can be read and changed. What people, files,
@@ -8,8 +8,7 @@
 -- A change of the text replaces the text that was read, which Notion itself looks for: if somebody changed something in it meanwhile, nothing happens, and what they added before or after it stays. Of the properties only those are sent that change, but nothing keeps somebody else from changing the same one between looking and writing.
 -- Links lead to pages. Notion's Markdown doesn't say which heading is which, so a link to one is told as lost, and can't be made. Not built: files, comments, more than one data source.
 -- Nothing of this was tried with Notion itself, only with a stand-in made from its description.
-local html_serializers = require("documents.html_serializer")
---: local nested_markup = require("documents.nested_markup")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local by_id = require("notes.id_linked_notes")
 local dates = require("documents.timestamps")
 local day_names = require("notes.day_names")
@@ -36,8 +35,9 @@ local M = {}
 --: local Running = results.Operation
 --: local Json = json.Json
 --: local Write = keepings.Write
---: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, data_source_id = String, poll_ms = Number, unfinished = Optional(kept.Unfinished) }
---: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency)
+-- markdown_parser, markdown_serializer: For the syntax M.NOTION_MARKDOWN_SYNTAX.
+--: Options = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, data_source_id = String, poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: extends(Options, markdown_interfaces.MarkdownParserAndSerializer)
 -- By name: what kind of column it is.
 --: Columns = Map(String, String)
 
@@ -233,7 +233,7 @@ end, ends_paragraph = function() return false end } --: is(page_inside, markdown
 local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("%[%^", "\\[^"))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
-local PARTS = noted.create_syntax_rules({ page_inside }, { tag }, OWN, true)
+M.NOTION_MARKDOWN_SYNTAX = noted.create_syntax_rules({ page_inside }, { tag }, OWN, true)
 
 function M.open(options, told)
 	--: is(options, Options); is(told, results.ResultCallback(notebooks.Notebook))
@@ -411,7 +411,7 @@ function M.open(options, told)
 			return { cancel = function() is_over = true end }
 		end } --: is(keeping, keepings.Keeping)
 		local scheme = { written = function(key) return "https://www.notion.so/" .. key end, read = key_in, nothing = nil, title_in = nil } --: is(scheme, by_id.Scheme)
-		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ create_nested_markup_writer = options.create_nested_markup_writer, html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = nil, has_parts = false, can_have = function(one)
+		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ markdown_parser = options.markdown_parser, markdown_serializer = options.markdown_serializer, clock = options.clock, scheme = scheme, take_tag = nil, headings = nil, has_parts = false, can_have = function(one)
 			local column = column_of[one.name]
 			local kind = column and KINDS[columns[column] or ""]
 			if not column or not kind then return "these pages don't have the column " .. one.name end

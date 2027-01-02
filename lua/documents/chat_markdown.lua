@@ -11,8 +11,6 @@ local documents = require("documents.document")
 local markdown = require("documents.markdown")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
-local html_serializers = require("documents.html_serializer")
-local nested_markup = require("documents.nested_markup")
 
 local M = {}
 
@@ -118,7 +116,8 @@ local function parse_details(lines, line_number, block_parser)
 	return last_line_number + 1
 end
 
-local function create_chat_syntax()
+-- Returns the syntax of the parser behind create_reader's markdown_reader.
+function M.create_chat_markdown_syntax()
 	--: returns(markdown.MarkdownSyntax)
 	local default_syntax, block_rules = markdown.default_syntax, markdown.block_rules
 	local chat_block_rules = { { parse = parse_details, ends_paragraph = function(line) return line.text:find("^ ? ? ?</?details>") ~= nil end } } --: is(chat_block_rules, List(markdown.BlockRule))
@@ -174,11 +173,10 @@ local function add_spoken_marks(block)
 end
 
 -- The documents can't be changed.
-function M.create_reader(create_nested_markup_writer, html_serializer, event_loop)
-	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
-	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
+-- markdown_reader: Reads Markdown with the syntax of create_chat_markdown_syntax.
+function M.create_reader(markdown_reader)
+	--: is(markdown_reader, documents.DocumentReader)
 	--: returns(documents.DocumentReader)
-	local markdown_reader = markdown.create_reader(create_nested_markup_writer, html_serializer, event_loop, create_chat_syntax())
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument); is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		return markdown_reader.read_document(serialized_document, function(result)

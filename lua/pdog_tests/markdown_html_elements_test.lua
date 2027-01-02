@@ -1,14 +1,14 @@
 -- HTML elements in Markdown whose content is Markdown (lua/documents/markdown.lua). An empty line ends an HTML block, so the tags are in separate
 -- blocks.
 local markdown = require("documents.markdown")
-local nested_markup_writer = require("documents.nested_markup_writer")
+local markup_parsers_and_serializers = require("pdog.startup.markup_parsers_and_serializers")
 local neighbors = require("pdog_tests.neighbors")
 local chosen_html_serializer = require("pdog.startup.html_serializer")
 local support = ...
 local eq = support.eq
 
 local function open(world, content)
-	local reader = markdown.create_reader(nested_markup_writer.create_nested_markup_writer, chosen_html_serializer.create_html_serializer(), world.tools)
+	local reader = markdown.create_reader(markup_parsers_and_serializers.create_markdown_parser(chosen_html_serializer.create_html_serializer(), world.tools, markdown.default_syntax), world.tools)
 	return world.value(function(told) return reader.read_document({ content = content, format = reader.supported_formats[1] }, told) end).value
 end
 

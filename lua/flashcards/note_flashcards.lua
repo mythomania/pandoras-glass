@@ -1,6 +1,6 @@
 -- Cards that are written in notes, as the plugin Spaced Repetition of Obsidian reads them (https://github.com/st3v3nmw/obsidian-spaced-repetition). Any notes.notebook does, if its notes are Markdown.
 --
---   in_notes.open({ tools, clock, notebook, tag, rules }) -> a deck.Deck
+--   in_notes.open({ markdown_parser, markdown_serializer, tools, clock, notebook, tag, rules }) -> a deck.Deck
 --     tag: the notes that have it, or one below it such as "flashcards/french", have cards; "flashcards" is what the plugin looks for. New cards are written into the note that is called as it
 --     rules: in_notes.RULES are those that the plugin has at first
 --
@@ -11,8 +11,7 @@
 -- When they come back stands in a comment behind it, one part for each of its cards: <!--SR:!2026-12-28,3,250-->. That is a day, how many days it was since the last time, and how easy it is.
 -- How long it takes is what the plugin's own rule says (its "SM-2-OSR"), but for the days that it moves a card so that not too many come at once, and how easy others in the same note are.
 -- Cards that the plugin keeps by its other rule, "FSRS", and those that are put aside are told, but can't be graded. Not known: other signs than these, which one can choose there, and marks with hints.
-local html_serializers = require("documents.html_serializer")
---: local nested_markup = require("documents.nested_markup")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local decks = require("flashcards.deck")
@@ -29,8 +28,9 @@ local M = {}
 --: local Running = results.Operation
 --: local Card = decks.Card
 --: Rules = { ease_of_new_percent = Number, easy_bonus_factor = Number, forgetting_factor = Number, longest_days = Number }
---: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
---: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency)
+-- markdown_parser, markdown_serializer: For the syntax M.FLASHCARD_MARKDOWN_SYNTAX.
+--: Options = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, tools = results.EventLoop, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
+--: extends(Options, markdown_interfaces.MarkdownParserAndSerializer)
 -- day: nil: it was never asked. why_not: why it can't be graded here
 --: Schedule = { written = String, day = Optional(days.Day), length_days = Number, ease_percent = Number, why_not = Optional(String) }
 --: Side = { question = String, answer = String }
@@ -42,7 +42,7 @@ M.RULES = { ease_of_new_percent = 250, easy_bonus_factor = 1.3, forgetting_facto
 local NEW = "2000-01-01"
 local LOWEST_EASE = 130
 local CHANGED = "it has changed since it was loaded"
-local PARTS = noted.create_syntax_rules({}, { noted.wikilink, noted.highlight("==") }, obsidian.OWN, false)
+M.FLASHCARD_MARKDOWN_SYNTAX = noted.create_syntax_rules({}, { noted.wikilink, noted.highlight("==") }, obsidian.OWN, false)
 
 local function schedules_in(comment)
 	--: is(comment, String)
@@ -193,7 +193,7 @@ function M.open(options)
 	local function blocks_of(text)
 		--: is(text, String)
 		--: returns(List(documents.DocumentBlock))
-		local document = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, text, PARTS)
+		local document = options.markdown_parser.parse_markdown(text)
 		return document and document.blocks or {}
 	end
 	local function day_written(day)
@@ -230,7 +230,7 @@ function M.open(options)
 	local function rewrite(steps, page, content, told, next_)
 		--: is(steps, results.OperationSequence); is(page, notebooks.Page); is(content, String); is(told, results.ResultCallback(T)); is(next_, Function({ notebooks.Note }, {}))
 		--: returns()
-		local document, _, why = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, content, PARTS)
+		local document, _, why = options.markdown_parser.parse_markdown(content)
 		if not document then return told(results.failed(why or "it can't be read any more")) end
 		steps.set_current_operation(notebook.change({ { discriminator = "new content", page = page, document = document, should_merge = true } }, function(changed)
 			if changed.discriminator ~= "done" then return told(changed) end
@@ -355,7 +355,7 @@ function M.open(options)
 		--: returns(String, Optional(String))
 		local why = nil
 		--: is(why, Optional(String))
-		local text = markdown.serialize(options.create_nested_markup_writer, options.html_serializer, blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
+		local text = options.markdown_serializer.serialize_blocks_as_markdown(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1):gsub("^%s+", ""):gsub("%s+$", "")
 		if text == "" then why = why or "it's empty" end
 		if text:find("\n%s*\n") then why = why or "a card in a note can't contain an empty line" end
 		return text, why

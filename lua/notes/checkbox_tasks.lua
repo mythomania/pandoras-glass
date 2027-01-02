@@ -1,17 +1,15 @@
 -- Tasks that are items with a box in Markdown, "- [ ] water it #garden ⏫ 📅 2026-12-26", with signs for dates and the like as the plugin Tasks of Obsidian has them (https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format).
 -- Whoever doesn't know the signs sees them in the text.
 --
---   boxes.read(box, parts, take_tag) -> a RawTask of notes.notebook_backend. box: of notes.markdown's tasks. take_tag(text, at) -> the tag that begins there, and what comes after it
---   boxes.changed(content, task, doing, own, take_tag, clock) -> the content, or nil and why
+--   boxes.read(markdown_parser, box, take_tag) -> a RawTask of notes.notebook_backend. box: of notes.markdown's tasks. take_tag(text, at) -> the tag that begins there, and what comes after it
+--   boxes.apply_task_change(markdown_serializer, content, task, doing, take_tag, clock) -> the content, or nil and why
 -- One that comes back can't be finished here: the plugin then makes the next one, by rules of its own.
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local keepings = require("notes.notebook_backend")
-local markdown = require("documents.markdown")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local noted = require("notes.markdown")
 local tasks = require("tasks.task")
-local html_serializers = require("documents.html_serializer")
-local nested_markup = require("documents.nested_markup")
 
 local M = {}
 
@@ -50,8 +48,8 @@ local function take_date(text, name)
 	return found, text
 end
 
-function M.read(box, parts, take_tag)
-	--: is(box, noted.Box); is(parts, markdown.MarkdownSyntax); is(take_tag, Take)
+function M.read(markdown_parser, box, take_tag)
+	--: is(markdown_parser, markdown_interfaces.MarkdownParser); is(box, noted.Box); is(take_tag, Take)
 	--: returns(keepings.RawTask)
 	local due, rest = take_date(box.text, "due")
 	local done, again = nil, rest:find(AGAIN, 1, true) ~= nil
@@ -77,14 +75,13 @@ function M.read(box, parts, take_tag)
 		labels[#labels + 1] = taken
 		return tostring(name):sub(ends) == "" and "" or gap .. tostring(name):sub(ends)
 	end)
-	return { block = box.block, title = noted.plain_text_from_line(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { discriminator = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
+	return { block = box.block, title = noted.plain_text_from_line(markdown_parser, rest:gsub("%s+", " "):match("^ ?(.-) ?$") or ""), due = due and { discriminator = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
 		done_at_unix_seconds = done and days.day_number_from_day(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
 
-function M.apply_task_change(create_nested_markup_writer, html_serializer, content, task, doing, own, take_tag, clock)
-	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
-	--: is(html_serializer, html_serializers.HtmlSerializer)
-	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(own, markdown.MarkdownSerializerExtension); is(take_tag, Take); is(clock, day_names.Clock)
+function M.apply_task_change(markdown_serializer, content, task, doing, take_tag, clock)
+	--: is(markdown_serializer, markdown_interfaces.MarkdownSerializer)
+	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(take_tag, Take); is(clock, day_names.Clock)
 	--: returns(Optional(String), Optional(String))
 	local line = content:sub(task.from_source + 1, task.to_source)
 	local before, text = line:match("^(.-%[)[ xX]%][ \t]+(.*)$")
@@ -127,7 +124,7 @@ function M.apply_task_change(create_nested_markup_writer, html_serializer, conte
 		end
 		if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 		if title or labels then
-			head = title and noted.markdown_from_plain_text(create_nested_markup_writer, html_serializer, title, own) or noted.markdown_from_plain_text(create_nested_markup_writer, html_serializer, task.title, own)
+			head = noted.markdown_from_plain_text(markdown_serializer, title or task.title)
 			for _, one in ipairs(labels or task.labels) do head = head .. " #" .. one end
 		end
 		if priority or changes.is_without_priority then

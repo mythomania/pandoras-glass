@@ -6,6 +6,7 @@ local formatted_text_markup = require("ui.formatted_text_markup")
 local from_document = require("pages.from_document")
 local html = require("documents.html")
 local markup = require("ui.markup")
+local nested_markup = require("documents.nested_markup")
 local nested_markup_writer = require("documents.nested_markup_writer")
 local nested_text_marks = require("documents.nested_text_marks")
 local page_html = require("pages.html")
@@ -73,7 +74,8 @@ return {
 	added_kind_in_an_html_file = function()
 		local block_converters, mark_converters = html.create_html_block_converters(none), html.create_html_mark_converters(none)
 		eq(html.serialize_blocks_as_html(PRESSED_KEY_BLOCKS, {
-			get_marked_text_range = function(mark) return mark end, create_nested_markup_writer = nested_markup_writer.create_nested_markup_writer, footnote_serializers = html.create_html_footnote_serializers(),
+			serialize_text_with_marks = function(text, marks, escape_text, create_mark_markup) return nested_markup.serialize_nested_marks(nested_markup_writer.create_nested_markup_writer, text, marks, function(mark) return mark end, escape_text, create_mark_markup) end,
+			footnote_serializers = html.create_html_footnote_serializers(),
 			serialize_html_block = function(block, context) return document_block_converters.convert_document_block(block, block_converters, context) end,
 			create_html_mark_markup = function(mark, context)
 				if mark.discriminator == "pressed key" then return { opening = "<kbd>", closing = "</kbd>" } end

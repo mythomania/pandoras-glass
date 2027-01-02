@@ -26,6 +26,10 @@ has the reasons and limits that the code doesn't show.
   `MarkedTextHandler`, as SAX does to its ContentHandler. Pages and formatted texts create their nodes from that, and the writers of HTML,
   Markdown, Org and pandoc's format write strings (`documents.nested_markup_writer`). With a tree in between, converting a paragraph with
   formatting takes about twice as long.
+- **Code that reads or writes Markdown or Org gets a finished parser or serializer** (`documents.markdown_interfaces`,
+  `documents.org_interfaces`). A module for notes with their own syntax, such as `notes.obsidian`, exports a `MarkdownSyntax`.
+  `pdog.startup.markup_parsers_and_serializers` creates the parser and the serializer for it. The type checker can't notice if they are for
+  the syntax of another app.
 - **Other code can add kinds of blocks and marks.** The types have parameters for the blocks and marks inside, so a `OneOf` can combine the
   built-in kinds with others:
 
