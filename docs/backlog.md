@@ -205,11 +205,9 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   same" type system as all code and things; "files should not be specialcased". Anyone can define such types. What belongs together is one value (a size, not a width and a height). This
   replaces `search.property`, its fixed kinds of values, `set_property` and extended attributes. Also for our own code (typed, a weak table keyed by the function, "should be an
   implementation detail"; `shows_danger` moves there first).
-  - Proposed: the relational model, with a repository for each type; folder columns, sorting and filters are functions from a thing to a value; a browser gets columns and editors as
-    interfaces and knows nothing of the types. Parts of a picture as in W3C Web Annotation. A list of columns for values of different types needs a type for "some `T`", which the checker doesn't have.
+  - The design and the order of work are in [stored_values.md](stored_values.md). Parts of a picture as in W3C Web Annotation.
   - "who the fuck says fs is authoritative": a picture is an object of pdog's, and a file is a place where its content is stored. Whether a copy is the same thing "depends on semantics":
     the types say it (an invoice has a number), and so do different actions (a backup, a new invoice from an old one), each recording what it did.
-  - Open: changing a type that has stored values; which object changes when a value shown for a copy came from the original.
 - **Templates from copy-and-edit** ("we should be able to extract templates from copy-and-edit"): what differs between the examples becomes the parameters of a function (anti-unification).
   Proposed: when an invoice is copied again, mark what was changed the previous times and not yet this time. Related to repeating what was done to one file for others.
 - **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". One way to say what is shown, and anything typed can be kept, with name, color, arrangement, settings; it
