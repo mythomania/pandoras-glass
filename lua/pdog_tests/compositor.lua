@@ -12,6 +12,7 @@
 --     touch, window_role, and any of the window's read_keymap, load_cursor_image,
 --     create_input_method, can_read_toplevel_tags, keyboard_focus_mode_watch and
 --     should_request_close_on_press_outside_window }
+--   comp:connect() -> a wayland.connection to it, without a window
 --   comp.requests: { { interface, id, opcode, payload } }, all it got
 --   comp:find(interface, opcode) -> the last such request, or nil
 --   comp:id(interface) -> the newest object of interface; comp.surface: the
@@ -69,6 +70,7 @@ local MAKES = {
 	zwp_text_input_manager_v3 = { { "zwp_text_input_v3", 0 } },
 	zwlr_layer_shell_v1 = { [0] = { "zwlr_layer_surface_v1", 0 } },
 	hyprland_focus_grab_manager_v1 = { [0] = { "hyprland_focus_grab_v1", 0 } },
+	zcosmic_toplevel_info_v1 = { { "zcosmic_toplevel_handle_v1", 0 } },
 }
 local DESTROYS = {
 	wl_shm_pool = 1, wl_buffer = 0, wl_pointer = 1, wl_keyboard = 0, wl_output = 0, wl_data_source = 1, wl_data_offer = 2,
@@ -338,6 +340,9 @@ local function socket(self)
 		close = function() self.closed = true end,
 	}
 end
+
+-- A new connection to it, without a window.
+function Compositor:connect() return connections(socket(self), function() end) end
 
 function Compositor:open(opts)
 	opts = opts or {}

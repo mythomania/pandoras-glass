@@ -536,7 +536,11 @@ client?": what is open is kept on the computer and can be listed and brought bac
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
 - **SQLite-style bindings** can't yet express memory C allocates and Lua frees, or a pointer C reads and advances.
 - Windows: `event_loop.lua` scans every watch and timer on each wait (use `scheduled_calls.lua`); nothing replaces folders that can't be written; no `disks.disk` implementation.
-- **A new window on labwc, niri, river, COSMIC and Windows can't be hidden** by "Hide all windows".
+- **"Hide all windows" doesn't work on niri and river**, which say "not supported on this desktop": niri has no way to minimize or hide a window
+  (it ignores the request), and river leaves hiding to its window manager (river-classic has no request for it at all).
+- **"Hide all windows" on Windows** is written (`windows/window_hiding.lua`) but not connected: `win.dll` has to be rebuilt first
+  ([windows.md](windows.md)). Tried in Wine with a DLL built for the test, never on Windows.
+- **"Hide all windows" on COSMIC** was never tried on COSMIC, only against the tests' own compositor.
 
 ## Download, readme and website
 

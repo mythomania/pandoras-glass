@@ -74,6 +74,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --:   app_id = String, connection = Connection, hyprland = Optional(hyprland_ipc.HyprlandClient),
 --:   desktop_adapter = Optional(window_positions.DesktopAdapter), can_attach_popups = Function({}, { Boolean }),
 --:   keyboard_focus_mode_watch = Optional(desktop_keyboard_focus_mode.KeyboardFocusModeWatch),
+--:   should_open_windows_minimized = Optional(Function({}, { Boolean })),
 --:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.DescriptorFunctions, memory = memory.Memory,
 --:   now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
@@ -604,6 +605,11 @@ function Window:create_toplevel(pinned_window)
 			if opcode == 0 then self:set_client_side_decorations(read_u32(payload, 0) == 1) end -- configure
 		end)
 		self.decoration_id = decoration_id
+	end
+	-- The window for searching, which can show hidden windows again, is never minimized.
+	local should_minimize = self.system.should_open_windows_minimized
+	if not pinned_window and not options.should_request_close_on_press_outside_window and should_minimize and should_minimize() then
+		connection:send(toplevel_id, 13) -- set_minimized
 	end
 	self.popups:set_parent_surface(surface, xdg_surface_id, nil)
 	surface:commit()
