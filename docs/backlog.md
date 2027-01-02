@@ -326,7 +326,6 @@ Still being discussed ("we're not done"), nothing built.
 
 ## Windows and desktop
 
-- **A list whose first item has height 0 hangs the program** (`lines` in `lua/ui/layout_functions.lua`).
 - **Blending in:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". Order: app settings, portal, GTK settings, `kdeglobals`. Missing: GTK and KDE
   for light/dark and animations, a `reduced_animations` setting (`"system"`), fewer animations on Windows, desktop double-click time (fixed 400 ms), icon theme, accent color; fonts, cursor,
   scroll speed not looked at.
