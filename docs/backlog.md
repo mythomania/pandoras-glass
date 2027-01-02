@@ -345,6 +345,10 @@ Still being discussed ("we're not done"), nothing built.
   their purpose (`content_tags` or similar); others' tags stay under a plain name.
 - "Unsorted notes" and "Not written yet" are saved views. **Every way of looking at notes** ("we need to support everything"): link graph, folder tree, canvas, daily notes.
 - A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
+- **Serving folders** ("static http server when btw"; the least it has to do: the user's ~/git/lua/cli/http_static.lua, and "copyparty as other floor", https://github.com/9001/copyparty). One feature: a
+  folder from any storage, what each visitor may do with it, and the protocols it's served over. What a visitor may do is the object that the server is handed (read, only known addresses, only upload,
+  change), not a check in the server. First: everyone may read, over HTTP, at an origin of its own, because scripts in the served pages must not act as pdog's page.
+  Later, from copyparty: accounts, links that expire, uploads that resume, folders as ZIP, WebDAV, SFTP and FTP, finding it in the local network, HTTPS of its own. Screens wait for the UI design.
 - **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
   somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
   follows. The store must give access to a group without linked titles outside it.
@@ -362,10 +366,10 @@ Still being discussed ("we're not done"), nothing built.
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
-- **Open immediately** ("the take a screenshot action is way too slow"; today a PNG is encoded in Lua first, blocking). Show captured pixels from shared memory (also combine screens there);
-  another process stores the unsaved screenshot as QOI (raw 33 MB at 4K is "too big"). PNG only when saved, pasted or dragged out ("shouldnt we encode only at the end", "png is too slow"),
-  with a faster encoder (row differences, previous-pixel matches, one Huffman table). Standard QOI ("idk if it's worth violating spec"). Measured, one core, 4K: app window PNG 0.91 s, fast
-  PNG 0.35 s, QOI 0.06 s; photo 4.66, 1.42, 0.15 s.
+- **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
+  into creating the draft file, opening the window and starting the image decoder.
+- **Copies with unsaved changes** ([program.md](program.md)): left: a file picked again in the clipboard history's own window is copied without them, and so is a file that is copied
+  in a web page.
 - Capture and portal work still open is in [capture.md](capture.md).
 
 ## Windows and desktop
@@ -428,6 +432,9 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   - rescribe: PowerPoint, then RTF, LaTeX and others, with its sample files. unshape: color adjustments, removing objects, simplifying lines. normalize: finding duplicated code, syntax queries. tiltshift: a view
     for unknown files. interface: one id for a thing known to several services, picture operations whose loops always end. scribble: editing code as a structure. crescent (`master`): editing together, formulas.
     step-experiments: the grammar of names, stopping jobs. composer: ways to check the type checker. fractal and server-less: command line and MCP server from function descriptions.
+- **Declared state** ([declared_state.md](declared_state.md)): the engine and configuration files are built, but nothing uses them yet. Missing: screens, creating the engine at startup, package
+  managers and NixOS as targets, finding out which programs overwrite their file and whether they are running. Not tried with running programs. On file systems that can't exchange two names in one
+  step, such as NFS, what another program writes right before the file is replaced is lost: the preview has to say so, as settled.md requires.
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
@@ -559,6 +566,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
 - Sound connections: window titles in the list update only with the next sound server change.
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
+- **Documents don't say what of them isn't shown.** The readers report it for every format, docx included, but no view shows it, which settled.md requires ("Graceful degradation"). Needs the place for a
+  window's notices from the UI design. Also: lists numbered with letters or Roman numerals show ordinary numbers in RTF, reStructuredText and AsciiDoc, and a file of several megabytes in one line blocks
+  the window for up to 0.7 s.
 - Not asked for: a place in the info panel for a window's notices and their details (which textures, which items); a help page or expandable part for the sharing window's five paragraphs; a
   progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
 - History has no times for typing from before the last start.

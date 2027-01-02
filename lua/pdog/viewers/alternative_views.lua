@@ -238,11 +238,23 @@ function M.new(inner, o)
 				return out
 			end } --: is(view, way.View)
 			take_tools = function() view.tools = now.tools end
+			-- A view made from the file, such as a rendered document, hides changes that another view has: a copy still contains them.
+			local function tell_shown_or_unsaved_content()
+				--: returns(Optional(way.Given))
+				local tell_shown = now.given
+				local shown_content = tell_shown and tell_shown()
+				if shown_content then return shown_content end
+				for _, one in ipairs(all()) do
+					local tell_unsaved = one.given
+					if unsaved_of(one) and tell_unsaved then return tell_unsaved() end
+				end
+				return nil
+			end
 			local function put(new)
 				--: is(new, way.View)
 				--: returns()
 				now = new
-				view.about, view.zoom, view.get_status_message, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.get_status_message, new.notes, new.choosers, new.shape, new.given, new.behind
+				view.about, view.zoom, view.get_status_message, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.get_status_message, new.notes, new.choosers, new.shape, tell_shown_or_unsaved_content, new.behind
 				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
 				view.things, view.is_place, view.places, view.find_in_files, view.point = new.things, new.is_place, new.places, new.find_in_files, new.point
 				view.history, view.is_shared, view.cancel, view.label, view.toolbars, view.hold, view.set_automatic_movement_paused = new.history, new.is_shared, new.cancel, new.label, new.toolbars, new.hold, new.set_automatic_movement_paused

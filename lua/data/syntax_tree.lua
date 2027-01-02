@@ -386,10 +386,10 @@ function M.language(spec)
 					if over.node_type == "record" then
 						if not name then return nil, "Items here need a key." end
 						local own, n = name, 2
-						while names[own] do own, n = name .. " " .. n, n + 1 end
+						while names[own] and not one.allows_repeated_name do own, n = name .. " " .. n, n + 1 end
 						names[own], name = true, own
 					else name = nil end
-					all[i] = { name = name, source = one.source }
+					all[i] = { name = name, source = one.source, allows_repeated_name = one.allows_repeated_name }
 				end
 				local own_made, really, why = spec.add(text, over, after, all)
 				if not own_made then return nil, why end

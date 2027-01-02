@@ -1,4 +1,5 @@
 -- The part that all archive formats share: presents an archive file as a folder. Each change writes the whole archive anew.
+local folder_error_messages = require("folders.error_messages")
 local files = require("files.file")
 local folders = require("folders.folder")
 local container_formats = require("files.container_formats")
@@ -629,7 +630,7 @@ local function create_folder_content(options, archive_file, listing)
 			--: is(item, Optional(ArchiveItem)); is(change_error, Optional(String))
 			if not is_folder then item, change_error = find_unchanged_item(path, item_version) end
 			if change_error then return nil, nil, change_error end
-			if is_folder and target_path:sub(1, #path + 1) == path .. "/" then return nil, nil, get_base_name(path) .. " can't be moved into itself" end
+			if is_folder and target_path:sub(1, #path + 1) == path .. "/" then return nil, nil, folder_error_messages.FOLDER_MOVED_INTO_ITSELF end
 			local kept_items = list_kept_items(nil)
 			for _, kept_item in ipairs(kept_items) do
 				local item_path = M.normalize_path(kept_item.item.path)

@@ -140,7 +140,12 @@ function M.create_view(image_source, timer_queue)
 		end
 		local first_tile = visible_tiles[1]
 		if first_tile then large_image.frame_durations_seconds = first_tile.image.frame_durations_seconds end
-		if is_complete then large_image:schedule_next_frame() end
+		if is_complete then
+			-- One as large as the image, such as the pixels of a new screenshot, takes long to draw, and all that it stands in for is there.
+			local placeholder = shared_tiles.placeholder_image
+			if placeholder and placeholder.width == uncropped_source.width then shared_tiles.placeholder_image = nil end
+			large_image:schedule_next_frame()
+		end
 		return tile_images, is_complete
 	end }
 	--: is(image_pyramid, resampled_image.ImagePyramid)

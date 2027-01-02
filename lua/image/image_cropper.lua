@@ -61,7 +61,7 @@ local ENCODING_EFFORT = 5
 -- quality: nil: Copy the blocks of a JPEG where possible, and use the default quality for other formats.
 -- should_remove_hidden_data: Leave out all metadata, and all pixels that aren't visible.
 -- render_overlay: Drawn over the image, or nil.
---: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_orientation.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, render_overlay = Optional(image_reader.RenderOverlay) }
+--: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_orientation.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, uses_fast_png_compression = Optional(Boolean), render_overlay = Optional(image_reader.RenderOverlay) }
 --: is_data_type(CropRequest)
 -- parsed_jpeg: nil if the file isn't a JPEG whose blocks can be copied, or if the part is resized.
 -- resized_part: Encoded instead of the source image if the size changes. The crop_rectangle of the request then covers all of it. Otherwise
@@ -75,7 +75,26 @@ local ENCODING_EFFORT = 5
 -- copied, and nothing outside of the area gets into the file. The edges of the image are always possible as well.
 -- list_additional_formats(): Returns which of "webp", "avif" and "gif" can be written now.
 -- crop_image(request, callback): Calls callback(file) or callback(nil, error_message). Doesn't block.
---: ImageCropper = { parse_croppable_jpeg = Function({ String }, { Optional(jpeg_crop.ParsedJpeg) }), get_lossless_crop_grid = Function({ image_reader.OpenImage, jpeg_crop.ParsedJpeg }, { image_orientation.BlockGridAxis, image_orientation.BlockGridAxis }), is_jpeg = Function({ String }, { Boolean }), list_additional_formats = Function({}, { List(String) }), crop_image = Function({ CropRequest, CroppedImageCallback }, {}) }
+local ImageCropper = {} --: is_interface(ImageCropper)
+function ImageCropper.parse_croppable_jpeg(bytes)
+	--: is(bytes, String)
+	--: returns(Optional(jpeg_crop.ParsedJpeg))
+end
+function ImageCropper.get_lossless_crop_grid(source_image, parsed_jpeg)
+	--: is(source_image, image_reader.OpenImage); is(parsed_jpeg, jpeg_crop.ParsedJpeg)
+	--: returns(image_orientation.BlockGridAxis, image_orientation.BlockGridAxis)
+end
+function ImageCropper.is_jpeg(bytes)
+	--: is(bytes, String)
+	--: returns(Boolean)
+end
+function ImageCropper.list_additional_formats()
+	--: returns(List(String))
+end
+function ImageCropper.crop_image(crop_request, callback)
+	--: is(crop_request, CropRequest); is(callback, CroppedImageCallback)
+	--: returns()
+end
 
 -- blend_alpha(under_alpha, alpha): Returns the resulting alpha, and the weight of the upper color in the result. For colors that aren't
 -- premultiplied.
@@ -248,6 +267,7 @@ function M.create_image_cropper(options)
 			--: returns()
 			local row_encoder = png_row_encoder.create_row_encoder({
 				width = rectangle.width, height = rectangle.height, output_bits_per_channel = has_16_bit_channels and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks,
+				is_fast_compression = job.crop_request.uses_fast_png_compression == true,
 			})
 			local next_row, blend_pixel = 0, create_pixel_blender(color_conversion)
 			read_bands(job, rectangle, has_16_bit_channels, function(image, pause)
@@ -290,7 +310,11 @@ function M.create_image_cropper(options)
 				row_encoder.encode_rows(read_blended_row, image.height, pause)
 			end, function(error_message)
 				if error_message then return callback(nil, error_message) end
-				callback({ bytes = row_encoder.finish_file(), format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
+				local file_bytes = "" --: is(file_bytes, String)
+				run_in_slices(function(pause) file_bytes = row_encoder.finish_file(pause) end, function(finishing_error_message)
+					if finishing_error_message then return callback(nil, finishing_error_message) end
+					callback({ bytes = file_bytes, format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
+				end)
 			end)
 		end
 		if not source_image.has_alpha then return encode_rows(false) end
@@ -636,7 +660,7 @@ function M.create_image_cropper(options)
 		local resizing_dependencies = { pixel_memory = options.memory, run_in_slices = run_in_slices } --: is(resizing_dependencies, resized_image.ResizingDependencies)
 		local render_resized_overlay = nil --: is(render_resized_overlay, Optional(image_reader.RenderOverlay))
 		if render_overlay then render_resized_overlay = resized_image.resize_overlay(resizing_dependencies, render_overlay, rectangle, resize_plan) end
-		local resized_request = { part_dimensions = nil, source_image = source_image, source_bytes = crop_request.source_bytes, crop_rectangle = { x = 0, y = 0, width = resize_plan.result_width, height = resize_plan.result_height }, output_format = job.encoded_format,
+		local resized_request = { part_dimensions = nil, source_image = source_image, source_bytes = crop_request.source_bytes, uses_fast_png_compression = crop_request.uses_fast_png_compression, crop_rectangle = { x = 0, y = 0, width = resize_plan.result_width, height = resize_plan.result_height }, output_format = job.encoded_format,
 			quality = crop_request.quality, should_remove_hidden_data = crop_request.should_remove_hidden_data, render_overlay = render_resized_overlay } --: is(resized_request, CropRequest)
 		local resized_job = { crop_request = resized_request, encoded_format = job.encoded_format, parsed_jpeg = nil, resized_part = resized_image.create_resized_image(resizing_dependencies, source_image, rectangle, resize_plan) } --: is(resized_job, CropJob)
 		-- Add the message here, because encoding only gets the resized pixels.
@@ -683,5 +707,7 @@ function M.create_image_cropper(options)
 	end
 	return { parse_croppable_jpeg = jpeg_cropper.parse_croppable_jpeg, get_lossless_crop_grid = get_lossless_crop_grid, is_jpeg = is_jpeg, list_additional_formats = list_additional_formats, crop_image = crop_image }
 end
+
+M.ImageCropper = ImageCropper
 
 return M

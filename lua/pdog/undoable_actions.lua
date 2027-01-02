@@ -3,6 +3,7 @@
 --   doing.new(options) -> Doing. options:
 --     is_wanted(name): whether this function of an interface is offered to users
 --     many, move_all: for many things that a list stands for (pdog.large_selection). move_all(from_at, to_at, items, told): folders.disk_folder's; nil: things are only moved one by one
+--     find_item_containing_folder: what can't be moved into a folder (pdog.find_item_containing_folder)
 --     files: what depends on where the files are. pdog.local_file_operations on the computer that has them, pdog.remote_file_operations for a page
 --     moved(from, to, name): a thing has a new address. changed(folder_at): the content of a folder has changed. another(at): the thing there isn't the one that was displayed, so views have to check again
 --   Doing: each function calls told once: told(change), or told(nil, why). If only some of several things could be changed, told(change, why) gets the change for those
@@ -32,6 +33,7 @@
 --   edited or saved by replacing it since; a folder or link there has to be the same one. In the trash nothing is saved, and names are given again, so there it always has to be the same item.
 --   Undoing an addition also fails if the item was changed since.
 --   Nothing is overwritten: if a name is taken, a number is added. Removed things go to the system's trash.
+--: local containing_folders = require("pdog.find_item_containing_folder")
 local text_operations = require("unicode.text_operations")
 local described = require("web.type_descriptions")
 local folders = require("folders.folder")
@@ -109,8 +111,8 @@ Files.pack = {} --: is_interface_field(Files.pack, Optional(Function({ List(Thin
 --: Added = Function({ Optional(Change), String, String }, {})
 --: local json_codec_types = require("web.json_codec_types")
 --: local folders = require("folders.folder")
---: Options = { folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs, files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
---: extends(Options, json_codec_types.FolderChangeJsonCodecsNeed)
+--: Options = { find_item_containing_folder = containing_folders.FindItemContainingFolder, folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs, files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: extends(Options, json_codec_types.FolderChangeJsonCodecsNeed); extends(Options, containing_folders.FindItemContainingFolderDependency)
 --: is_data_type(Options)
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
 local UndoableActions = {} --: is_interface(UndoableActions)
@@ -665,6 +667,11 @@ function M.new(o)
 		--: is(all, List(Thing)); is(to_folder_at, String); is(verb, String)
 		--: is(told, Done)
 		--: returns(results.Operation)
+		local containing_folder_name = o.find_item_containing_folder(all, to_folder_at)
+		if containing_folder_name then
+			told(nil, "“" .. containing_folder_name .. "” can't be moved into itself or into a folder inside it.")
+			return results.create_operation_sequence().operation
+		end
 		local many = o.many and o.many.of(all)
 		if many then return move_many(all, many, to_folder_at, verb, told) end
 		local steps, moved, to_place, running, notes = {}, {}, thing.strip_version(to_folder_at), results.create_operation_sequence_with_progress(), {}

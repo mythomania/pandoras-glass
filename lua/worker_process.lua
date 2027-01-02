@@ -21,11 +21,13 @@ function DiskFolders.close()
 end
 -- What platform.lua returns for companion_of in a worker process, or nil if the process that started it has already ended.
 -- create_disk_folders(is_low_priority): As in linux.system, but without copy. Starts processes of its own, which end with this one.
+-- continue_after_parent_ends(): from then on, the worker process isn't ended with the process that started it, and has to end by
+-- itself. Does nothing where unsupported.
 -- lower_priority(): Gives other processes precedence on the processor and the disk. Can't be undone. Does nothing where unsupported.
 -- random(count): Returns random bytes that can't be predicted.
 -- open_worker_database(path): as Computer.open_database (computer.platform_interface). nil where the system can't.
 -- parent: Stream to the process that started this one. The worker process has to end once it is closed.
---: WorkerContext = { create_disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = file_system.FileSystem, random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent_stream = streams.Stream, open_worker_database = Optional(Function({ String }, { sqlite.DatabaseClient })) }
+--: WorkerContext = { create_disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), continue_after_parent_ends = Function({}, {}), memory = memories.Memory, files = file_system.FileSystem, random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent_stream = streams.Stream, open_worker_database = Optional(Function({ String }, { sqlite.DatabaseClient })) }
 --: is_data_type(WorkerContext)
 
 return { DiskFolders = DiskFolders }

@@ -38,7 +38,7 @@ function MetadataReader.read_metadata(image_file_bytes, on_metadata_read)
 end
 
 -- Change this whenever property_reader returns different properties for the same file.
-local VERSION = "image metadata 4"
+local VERSION = "image metadata 5"
 
 function M.create_metadata_reader(options)
 	--: is(options, ImageMetadataReaderOptions)

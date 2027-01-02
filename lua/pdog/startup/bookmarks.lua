@@ -14,7 +14,7 @@ local chromium = require("bookmarks.chromium")
 local firefox = require("bookmarks.firefox")
 local importing = require("bookmarks.bookmark_import")
 local on_disk = require("files.file_system")
-local path = require("path")
+local private_database_copies = require("pdog.startup.private_database_copies")
 local results = require("results")
 local set_properties = require("pdog.set_properties")
 local settable_in_store = require("search.stored_editable_properties")
@@ -24,9 +24,8 @@ local stores = require("object_store.store")
 
 --: Options = {
 --:   files = on_disk.FileSystem,
---:   random_bytes = Function({ Number }, { String }),
 --:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
---:   cache = Optional(String),
+--:   database_file_copier = Optional(private_database_copies.DatabaseFileCopier),
 --:   home = String,
 --:   config = Optional(String),
 --:   tools = results.EventLoop,
@@ -37,10 +36,6 @@ local stores = require("object_store.store")
 --: }
 --: is_data_type(Options)
 
--- A file that is larger isn't copied, as the copy is in memory once.
-local MOST_BYTES = 1024 * 1024 * 1024
--- How often the copy is taken again when the browser wrote meanwhile.
-local TRIES = 3
 -- Chromium's own name for a profile's folder: "Default", "Profile 1".
 local function is_chromium_profile(name)
 	--: is(name, String)
@@ -50,13 +45,6 @@ end
 -- Those built on Chromium: the action's id, the name, and the folder below the one for settings.
 local CHROMIUMS = { { "chromium", "Chromium", "chromium" }, { "chrome", "Google Chrome", "google-chrome" }, { "brave", "Brave", "BraveSoftware/Brave-Browser" }, { "vivaldi", "Vivaldi", "vivaldi" },
 	{ "edge", "Microsoft Edge", "microsoft-edge" } } --: is(CHROMIUMS, List(List(String)))
-
-local function is_same(one, other)
-	--: is(one, Optional(path.Stat)); is(other, Optional(path.Stat))
-	--: returns(Boolean)
-	if not one or not other then return one == other end
-	return one.size == other.size and one.mtime == other.mtime and one.mtime_nsec == other.mtime_nsec
-end
 
 return function(o)
 	--: is(o, Options)
@@ -100,54 +88,18 @@ return function(o)
 		return all
 	end
 
-	-- The file and its log as they were together: neither changed while both were read. The third is why there are none.
-	local function bytes_of(p)
-		--: is(p, String)
-		--: returns(Optional(String), Optional(String), Optional(String))
-		for _ = 1, TRIES do
-			local before, why = files.stat(p)
-			if not before then return nil, nil, why end
-			if before.size > MOST_BYTES then return nil, nil, "it is larger than 1 GiB" end
-			local log_before = files.stat(p .. "-wal")
-			if log_before and log_before.size > MOST_BYTES then return nil, nil, "its log is larger than 1 GiB" end
-			local has_log = log_before ~= nil and log_before.size > 0
-			local bytes, trouble = files.read_file(p)
-			if not bytes then return nil, nil, trouble end
-			local log = has_log and files.read_file(p .. "-wal") or nil
-			if is_same(before, (files.stat(p))) and is_same(log_before, (files.stat(p .. "-wal"))) and (log or not has_log) then return bytes, log, nil end
-		end
-		return nil, nil, "the browser kept writing to it"
-	end
 	local function read_firefox(profile, told)
 		--: is(profile, bookmark_import.Profile); is(told, results.ResultCallback(List(sources.Bookmark)))
 		--: returns(results.Operation)
-		local own, open = o.cache, o.open_database
-		if not own or not open then return results.deliver_later(tools, told, results.failed("there is no folder for a copy")) end
-		local bytes, log, why = bytes_of(profile.reads)
-		if not bytes then return results.deliver_later(tools, told, results.failed(why or "it can't be read")) end
-		local folder = own .. "/bookmark import " .. o.random_bytes(8):gsub(".", function(one)
-			--: is(one, String)
-			return ("%02x"):format(one:byte() or 0)
-		end)
-		local copy = folder .. "/places.sqlite"
-		local function remove()
-			files.remove_file_or_link(copy)
-			files.remove_file_or_link(copy .. "-wal")
-			files.remove_empty_directory(folder)
-		end
-		local made, trouble = files.create_private_directories(folder)
-		if made then made, trouble = files.replace_file_without_sync(copy, bytes) end
-		if made and log then made, trouble = files.replace_file_without_sync(copy .. "-wal", log) end
-		if not made then
-			remove()
-			return results.deliver_later(tools, told, results.failed(trouble or "the copy can't be written"))
-		end
-		return firefox.read(open(copy), function(read)
-			remove()
+		local copier, open = o.database_file_copier, o.open_database
+		if not copier or not open then return results.deliver_later(tools, told, results.failed("there is no folder for a copy")) end
+		local copy, why = copier.copy_database_file(profile.reads)
+		if not copy then return results.deliver_later(tools, told, results.failed(why or "it can't be read")) end
+		return firefox.read(open(copy.private_database_path), function(read)
+			copy.remove_private_database_copy()
 			told(read)
 		end)
 	end
-
 	local function chromium_profiles(root)
 		--: is(root, String)
 		--: returns(List(bookmark_import.Profile))
@@ -171,7 +123,7 @@ return function(o)
 	-- Firefox keeps profiles below XDG_CONFIG_HOME if the older folder isn't there (from memory of its release notes for version 147, not checked).
 	local firefox_roots = { home .. "/.mozilla/firefox", config .. "/mozilla/firefox" }
 	local browsers = {} --: is(browsers, List(bookmark_import.Browser))
-	if o.open_database and o.cache then
+	if o.open_database and o.database_file_copier then
 		browsers[1] = { id = "firefox", label = "Firefox", looked_in = shown(home .. "/.mozilla/firefox") .. " and " .. shown(config .. "/mozilla/firefox"), profiles = function() return firefox_profiles(firefox_roots) end, read = read_firefox }
 	end
 	for _, one in ipairs(CHROMIUMS) do
