@@ -346,7 +346,8 @@ function M.new(o)
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
-		end, apply_edits = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open_item = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
+		end, apply_edits = edit, on_displayed_board_changed = changed, -- Shift+drag pans other things but selects on a board, so "pan view" doesn't count for it here.
+			find_drag_binding_id = function(input) return around.drag_of(input, input == "content:shift+drag" and { "select area" } or DRAGS) end, open_item = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
 			measure_text = function(words, size) return painter.measure(words, size) end, initial_color = INK, initial_line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask_for_text = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:get_scale()
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, width = max(120, area.width * scale), height = max(24, area.height * scale) } or nil, got) end

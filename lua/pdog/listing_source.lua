@@ -73,7 +73,7 @@ function M.new(o)
 				if not part or one.name ~= id then continue end
 				local value = nil --: is(value, Optional(OneOf(String, Number)))
 				if one.discriminator == "text" then value = one.text elseif one.discriminator == "number" then value = one.number else value = nil end
-				if value ~= nil then parts[#parts + 1] = part.label .. " " .. (o.written(part.name, value) or tostring(value)) end
+				if value ~= nil then parts[#parts + 1] = part.label .. " " .. (arranging.find_choice_label(o.kind, id, value) or o.written(part.name, value) or tostring(value)) end
 			end
 		end
 		return table.concat(parts, " · ")

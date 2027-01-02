@@ -626,6 +626,19 @@ function T.items_that_are_not_here_yet()
 	eq(seen and seen.first_index, index)
 end
 
+function T.a_list_whose_first_items_have_no_height_is_placed()
+	--: returns()
+	local kept = keeping.new(nil)
+	local made = boxes(3, kept)
+	made.set("b1", 0)
+	local t = start(made.root, kept)
+	local second = t.ui.tree_state.nodes_by_path["/v/b2"]
+	eq(second and second.y, 0)
+	made.set("b2", 0) made.set("b3", 0)
+	t:process_pending_changes()
+	t:scroll_wheel(100, 100, 100)
+end
+
 function T.sizes_that_come_later_move_nothing_that_is_seen()
 	--: returns()
 	local kept = keeping.new(nil)

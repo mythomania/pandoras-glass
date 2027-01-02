@@ -179,7 +179,6 @@ lua/pdog/startup/schemas.lua: return
 lua/pdog/startup/script_runner.lua: return
 lua/pdog/startup/search_sources.lua: return
 lua/pdog/startup/sharing.lua: return
-lua/pdog/startup/software.lua: return
 lua/pdog/startup/sound_connections.lua: create_sound_connection_roots
 lua/pdog/startup/ssh_askpass.lua: return
 lua/pdog/startup/text_assistance.lua: return
@@ -201,7 +200,7 @@ lua/pdog/viewers/link.lua: return
 lua/pdog/viewers/list.lua: return
 lua/pdog/viewers/list_row.lua: return
 lua/pdog/viewers/metadata.lua: return
-lua/pdog/viewers/software.lua: return
+lua/pdog/viewers/installed_software.lua: return
 lua/pdog/viewers/sound_connections.lua: return
 lua/pdog/viewers/spectrogram.lua: return
 lua/pdog/viewers/table.lua: return
@@ -267,12 +266,6 @@ lua/settings/git.lua: return
 lua/settings/gsettings.lua: return
 lua/settings/sysctl.lua: return
 lua/settings/sysfs_values.lua: return
-lua/software/apk.lua: return
-lua/software/dpkg.lua: return
-lua/software/flatpak.lua: return
-lua/software/nix.lua: return
-lua/software/pacman.lua: return
-lua/software/unmanaged_apps.lua: return
 lua/terminals/cell_rows.lua: M.packer
 lua/terminals/client.lua: return
 lua/terminals/history.lua: History.whole History.has_open History.forget_oldest History.clear

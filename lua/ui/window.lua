@@ -654,6 +654,8 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			local field = input:get_focused_text_field()
 			if field then
 				text_field_renderer.get_editor(field):handle_input_method_update(event)
+				local committed, preedit = event.committed_text, event.preedit
+				if committed and committed ~= "" and (not preedit or preedit.text == "") then field:apply_typed_text_replacers() end
 				field:record_change()
 			end
 		else

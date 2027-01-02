@@ -9,6 +9,9 @@ local asks = require("pdog.open_requests")
 local libc = require("c.libc")
 local files_on_disk
  = require("files.file_system")
+--: local libraries = require("library_process.libraries")
+--: local sqlite = require("tables.sqlite")
+--: local worker_processes = require("worker_process")
 local memories = require("bind.memory")
 
 --: extends(files_on_disk.FileSystem, asks.Tools)
@@ -26,7 +29,10 @@ local memories = require("bind.memory")
 --:   read_input = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --:   write_error = Function({ String }, {}),
+--:   open_worker_context = Optional(Function({ String, String, Function({ libraries.LibraryStarterOptions }, { Function({ String }, { sqlite.DatabaseClient }) }) }, { Optional(worker_processes.WorkerContext) })),
 --: }
+-- open_worker_context(parent_process_id, process_name, create_database_opener): for a module that start.lua started by name as a worker process: its context
+--   (worker_process.lua), or nil if the process that started it has already ended
 -- log(message): to the standard error. source: where this version was copied from (bin/pdog), or where it is: the command that people know, and the one that is updated
 -- state: the folder that `state=` named. web: what `web=` or `change=` named; can_change: with the latter. dropped: what was dropped on another program; is_handed: it came through the input
 -- named: the paths, as they were written. action, arguments: of `do`. is_passed: the program that runs has been given it already, but didn't answer

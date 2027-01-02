@@ -194,8 +194,9 @@ function M.create_text_field_control(options)
 			elseif not type_text_from_key(edited_text, key_event) then return false end
 			local typed = key_event.text
 			if typed then text_commands.format_on_type(text_editor, text_field, typed) end
+			local is_replaced = typed ~= nil and text_field:apply_typed_text_replacers()
 			text_field:record_change()
-			if help and typed then help:handle_typed_text(typed) end
+			if help and typed and not is_replaced then help:handle_typed_text(typed) end
 			return true
 		end,
 		list_inner_controls = (text_field.comparison or text_field.folding) and function() return field_accessibility.list_inner_controls(text_editor, text_editor.width or 0) end or nil,

@@ -198,7 +198,7 @@ function M.open(o)
 	-- What replaces a piece of the typed text, once the palette is there.
 	local typed = nil --: is(typed, Optional(Typed))
 	local title = list and list.title or wants_folder and "Choose a folder" or o.selects and "Go to location" or "Search files and actions"
-	local palette = palettes.new({ ui_state = kept, now_ms = o.now_ms, accessible_name = title, help_text = list and list.help or o.selects and "Path" or (wants_folder and "Folder name" or o.complete and "Name, text, action, camera:, taken: or prompt:" or "Name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), get_style_sheet = function() return o.get_theme().palette end, empty_image = o.blank, add_shortcut_label = "Add shortcut", find_shortcut_action = function(item)
+	local palette = palettes.new({ ui_state = kept, now_ms = o.now_ms, accessible_name = title, help_text = list and list.help or o.selects and "Path" or wants_folder and "Folder name" .. (o.complete and ", or a path such as ~/Documents" or "") or "Search files and actions", get_style_sheet = function() return o.get_theme().palette end, empty_image = o.blank, add_shortcut_label = "Add shortcut", find_shortcut_action = function(item)
 		if not o.keys or not action_of(item) then return nil end
 		return function() begin_listening(item) end
 	end, find_hint = function(item)

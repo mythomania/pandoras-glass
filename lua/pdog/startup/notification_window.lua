@@ -53,9 +53,13 @@ function M.create_pinned_notification_window(dependencies, description)
 	local is_pinned = app_windows:find_window_role_error(pinned_role) == nil
 	local window_role = is_pinned and pinned_role or window_roles.ORDINARY --: is(window_role, window_roles.WindowRole)
 	local ui_state = persistent_states.new(nil)
+	local screen_height_for_notification_windows_px = nil --: is(screen_height_for_notification_windows_px, Optional(Number))
 	local window_handle, window_error = app_windows:open_window({
 		title = description.notification_window_title, user_preferences = dependencies.notification_user_preferences, ui_state = ui_state, is_undecorated = true, prefers_floating = true,
-		compute_size = function() return width, height end, min_width = width, min_height = height,
+		compute_size = function(_, available_screen_height_px)
+			screen_height_for_notification_windows_px = available_screen_height_px or screen_height_for_notification_windows_px
+			return width, height
+		end, min_width = width, min_height = height,
 		wrap_in_border = window_borders.create_border_wrapper(function()
 			local theme = dependencies.get_notification_theme()
 			return theme.line, theme.corner_radii_px.window
@@ -73,6 +77,7 @@ function M.create_pinned_notification_window(dependencies, description)
 	if not window_handle then return nil, window_error or "the window can't be opened" end
 	return {
 		move_notification_window = function(top_px) if is_pinned then window_handle.set_window_role(create_pinned_role(top_px)) end end,
+		find_screen_height_for_notification_windows_px = function() return is_pinned and screen_height_for_notification_windows_px or nil end,
 		close_notification_window = window_handle.close,
 	}, nil
 end

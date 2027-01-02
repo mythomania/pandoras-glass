@@ -75,6 +75,10 @@ local function extended()
 		for option_name, option_value in pairs(computer_options) do computer_options_with_event_loop_constructor[option_name] = option_value end
 		return computer(computer_options_with_event_loop_constructor)
 	end
+	-- For a worker process that a module started by name is: its WorkerContext (worker_process.lua), or nil.
+	outside.open_worker_context = function(parent_process_id, process_name, create_database_opener)
+		return outside.computer({ root = root, companion_of = parent_process_id, process_name = process_name, create_database_opener = create_database_opener })
+	end
 	outside.guarded = guarded
 	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.list_provided_names, arg[-1]
 	outside.clock, outside.unix_time, outside.collectgarbage = os.clock, os.time, collectgarbage

@@ -398,7 +398,7 @@ lua/character_cards/card.lua Text: id label text
 lua/character_cards/card.lua Message: text
 lua/character_cards/card.lua Card: version name tags texts
 lua/chat_logs/sillytavern.lua Header: user
-lua/chat_logs/sillytavern.lua Message: name is_system text
+lua/chat_logs/sillytavern.lua Message: name text
 lua/chats/chat.lua Quoted: sender_name text
 lua/chats/chat.lua SentFile: name content_type size_bytes read
 lua/chats/chat.lua NewFile: name content_type content text
@@ -940,7 +940,7 @@ lua/pdog/permanent_deletion.lua Now: from running
 lua/pdog/permanent_deletion.lua -: path folder on
 lua/pdog/desktop_palette.lua Options: windows person bindings blurs log
 lua/pdog/desktop_presentation.lua Tool: id run
-lua/pdog/desktop_presentation.lua Options: states tabs_above windows person bindings beside tools blurs picture_of now_ms log
+lua/pdog/desktop_presentation.lua Options: tabs_above windows person bindings beside tools blurs picture_of now_ms log
 lua/pdog/desktop_presentation.lua Fitting: sign count
 lua/pdog/desktop_presentation.lua Stand: raw make
 lua/pdog/device_helpers.lua Options: settings list kept
@@ -1248,7 +1248,7 @@ lua/pdog/rendered_texts.lua Beginning: format file
 lua/pdog/rendered_texts.lua Rendered: html css next
 lua/pdog/rendered_texts.lua Block: format text number
 lua/pdog/rendered_texts.lua Picture: format file address is_once
-lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning
+lua/pdog/rendered_texts.lua RenderedTexts: read
 lua/pdog/rendering_texts.lua Web: may get allow
 lua/pdog/rendering_texts.lua Held: format file changed size document
 lua/pdog/rendering_texts.lua Options: tools path_of web can_change
@@ -1305,7 +1305,7 @@ lua/pdog/sharing.lua Sharing: settings change handing problem bases stop changes
 lua/pdog/sharing.lua Options: settings prepare serve addresses log
 lua/pdog/sharing_window.lua Options: sharing shown is_folder open_settings memory seen bindings windows person log
 lua/pdog/shelf.lua Options: history folder reach things place_of kind size read_file is_in_trash copies offered_of file_with offer say later keep
-lua/pdog/shelf.lua OnShelf: holds real can_cut offered take add actions_of stays moved
+lua/pdog/shelf.lua OnShelf: holds can_cut offered take add actions_of stays moved
 lua/pdog/shelf.lua Left: copy now is_back
 lua/pdog/shelf_folder.lua Item: copy name path at written
 lua/pdog/shelf_folder.lua Options: history folder_at path_of now find tools
@@ -1402,8 +1402,8 @@ lua/pdog/startup/search_sources.lua Options: sys zone
 lua/pdog/startup/search_sources.lua SearchSources: notes
 lua/pdog/startup/search_sources.lua NoteOptions: folders look has_texts path_of read open
 lua/pdog/startup/sharing.lua Options: sys character_names log state source home saving settings look reach types disk trash models ways coloring schemas sources notebook_folders index_of
-lua/pdog/startup/software.lua Software: running_at listed
-lua/pdog/startup/software.lua Options: sys home
+lua/pdog/startup/installed_software.lua Software: running_at listed
+lua/pdog/startup/installed_software.lua Options: sys home
 lua/pdog/startup/sound_connections.lua Sounds: listing
 lua/pdog/startup/sound_connections.lua Options: sys open saving state log
 lua/pdog/startup/thumbnails.lua Options: sys settings log path_of ways
@@ -1573,7 +1573,7 @@ lua/pdog/viewers/image.lua Options: checkers opener draw
 lua/pdog/viewers/list_row.lua Of: id shows kind gone data leaves_out parent
 lua/pdog/viewers/list_row.lua Parent: property label opens
 lua/pdog/viewers/script.lua Options: tools terminals installed path_of
-lua/pdog/viewers/software.lua Of: id shows kind document running_at open at_of_path
+lua/pdog/viewers/installed_software.lua Of: id shows kind document running_at open at_of_path
 lua/pdog/viewers/sound_connections.lua Held: discriminator key x y is_moved over
 lua/pdog/viewers/sound_connections.lua Ends: from to to_name
 lua/pdog/viewers/sound_connections.lua Step: text cut made remembered
@@ -1930,7 +1930,7 @@ lua/games/game.lua GameMetadata: title description tags size_bytes
 lua/games/game.lua Mod: name description is_on turn_off
 lua/games/game.lua Language: choose
 lua/games/game.lua LaunchOption: name is_chosen choose
-lua/games/game.lua LibraryEntry: key metadata install language
+lua/games/game.lua LibraryEntry: key metadata language
 lua/games/game.lua Library: name
 lua/games/itch.lua ItchOptions: event_loop connect
 lua/games/minesweeper.lua ClosedField: discriminator
@@ -2983,7 +2983,7 @@ lua/pages/styles.lua FontFace: family
 lua/pages/styles.lua StyleSheets: page rules unsupported_features is_quirks_mode
 lua/pages/styles.lua ComputedStyle: id style unsupported_features
 lua/pages/styles.lua Styling: environment
-lua/pages/styles.lua MatchedDeclaration: priority order declaration match_result unknown_condition
+lua/pages/styles.lua MatchedDeclaration: priority order match_result unknown_condition
 lua/pages/styles.lua ActiveRule: rule unknown_condition
 lua/pages/styles.lua RuleMatch: match_result
 lua/pages/tables.lua TableLayout: measure layout
@@ -3141,7 +3141,6 @@ lua/image/image_reader.lua ImageReadOptions: frame_number crop_rectangle max_out
 lua/image/image_reader.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
 lua/image/image_reader.lua Image: frame_number image_info
 lua/image/image_reader.lua ImageReadJob: request max_output_size
-lua/image/tiled_image.lua CachedTile: is_requested
 lua/image/tiled_image.lua TileSource: width height frame_count has_alpha finest_mipmap_level
 lua/image/tiled_image.lua TiledImageOptions: source
 lua/image/tiled_image.lua TileEntry: image
@@ -3209,7 +3208,7 @@ lua/printers/printer.lua Pdf: title content copies sides pages
 lua/printers/printer.lua Job: title owner_name state cancel
 lua/printers/printer.lua Printer: list_problems
 lua/programs/apk.lua Options: tools program place environment root repositories settings
-lua/programs/apk.lua Package: name version about file_bytes needed_by
+lua/programs/apk.lua Package: name version about file_bytes
 lua/programs/apk.lua Planned: changes printed download_bytes
 lua/programs/desktop_entry.lua Given: files name icon location
 lua/programs/nix_profile.lua Options: tools nix nix_env place environment profile
@@ -3424,31 +3423,12 @@ lua/settings/sysctl.lua Directory: name folder can_change
 lua/settings/sysctl.lua Options: tools kernel prefix places
 lua/settings/sysctl.lua Line: pattern is_exact content
 lua/settings/sysctl.lua Read: name file directory text lines
-lua/software/apk.lua Options: event_loop disk root database
-lua/software/dpkg.lua Options: event_loop disk root states
-lua/software/flatpak.lua Options: event_loop disk id name home_folder_path is_system
-lua/software/flatpak.lua Deployed: origin size_bytes named
-lua/software/installed_software.lua Process: key name program
-lua/software/installed_software.lua Options: event_loop sources disk icon
-lua/software/installed_software.lua Member: source
-lua/software/installed_software.lua Joined: key name members ids shown icon about needs needed_by is_requested
-lua/software/installed_software.lua InstalledSoftwareList: listing
-lua/software/unmanaged_apps.lua Options: event_loop disk folders home_folder_path find_program
-lua/software/nix.lua Options: event_loop disk ask id name root store top environment named origin install remove update
-lua/software/nix.lua Path: path size
-lua/software/nixos_configuration.lua Options: disk root
-lua/software/nixos_configuration.lua Names: system files
-lua/software/nixos_configuration.lua Token: discriminator text
-lua/software/nixos_configuration.lua Frame: sign prefix
-lua/software/nixos_configuration.lua Binding: path
-lua/software/pacman.lua Options: event_loop disk root database
-lua/software/software_rows.lua Changes: changed_rows removed_keys
-lua/software/software_rows.lua Listing: list find_row_by_key subscribe_to_changes
-lua/software/software_source.lua Package: key name version about size_bytes is_requested origin folders settings needs program entry
-lua/software/software_source.lua ChangeRequirements: declaration restart
-lua/software/software_source.lua Update: key version
-lua/software/software_source.lua Source: id name list install remove update
-lua/software/software_source.lua Disk: read_file read_beginning list find_file_type size real origin
+lua/packages/installed_software_rows.lua InstalledSoftwareChanges: changed_rows removed_keys
+lua/packages/installed_software_rows.lua InstalledSoftwareListing: list find_row_by_key subscribe_to_changes
+lua/packages/nixos_configuration_package_names.lua Names: system files
+lua/packages/nixos_configuration_package_names.lua Token: discriminator text
+lua/packages/nixos_configuration_package_names.lua Frame: sign prefix
+lua/packages/nixos_configuration_package_names.lua Binding: path
 lua/audio_analysis/spectrogram.lua SpectrogramStrip: column_count levels is_complete
 lua/audio_analysis/spectrogram_images.lua SpectrogramImages: read_info read_image
 lua/audio_analysis/spectrogram_images.lua SpectrogramInfo: width_px height_px duration_seconds samples_per_second
@@ -4745,3 +4725,16 @@ lua/persistent_processes/persistent_process.lua KeptProgram: kept_id program_kin
 lua/schedules/service_rows.lua Row: key name properties
 lua/persistent_processes/persistent_process.lua ProgramAbout: kept_id program_kind program_note runs_in_directory
 lua/search/searchable.lua SearchableSource: find_items
+lua/files/restricted_file_reader.lua PathNotFound: discriminator
+lua/cancellation_signal.lua TaskCanceled: discriminator
+lua/declared_state/declared_state_target.lua DeclaredInteger: discriminator
+lua/declared_state/declared_state_target.lua DeclaredDateTime: discriminator
+lua/declared_state/declared_state_target.lua DeclaredList: discriminator
+lua/declared_state/declared_state_target.lua DeclaredRecord: discriminator
+lua/declared_state/declared_state_target.lua TargetEntriesUpgrade: discriminator
+lua/declared_state/declared_state_target.lua TargetVersionRestoration: discriminator
+lua/declared_state/declared_state_target.lua TargetStateOutdated: discriminator
+lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminator
+lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
+lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
+lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator

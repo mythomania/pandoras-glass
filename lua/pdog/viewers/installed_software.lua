@@ -1,7 +1,7 @@
--- Shows one row of the list of installed software (software.software_rows) as a page: what it is, what its source says of it, and links to where its files and
+-- Shows one row of the list of installed software (packages.installed_software_rows) as a page: what it is, what its package manager says of it, and links to where its files and
 -- settings are, to its running processes and to the software that needs it. The row becomes Markdown, which the Way for documents displays, as a character card does.
 --
---   software(of) -> a Way. of: id: of the Way. shows: the type of the rows. kind: the list's (pdog.list_sorting), for the labels of its parts
+--   installed_software(of) -> a Way. of: id: of the Way. shows: the type of the rows. kind: the list's (pdog.list_sorting), for the labels of its parts
 --     document: pdog.viewers.document's Way. running_at: the address of the list of running programs
 --     open(at, name): shows what is at an address. at_of_path(path) -> the address of a file or folder of this computer
 --     read_icon(path, side, told): told(the picture of an icon's file, at most `side` pixels), or told(nil)
@@ -33,7 +33,6 @@ local PATH, ROW = "?path=", "?row="
 local GONE = "no longer installed"
 -- The parts of the first table, in this order; the others have sections of their own.
 local FACTS = { "version", "source", "package", "size_bytes", "installed", "installed_as", "origin" } --: is(FACTS, List(String))
-local AS = { requested = "Requested", dependency = "Dependency" } --: is(AS, Map(String, String))
 local RESTARTS = { program = "a restart of the app", session = "a new login", computer = "a restart of the computer" } --: is(RESTARTS, Map(String, String))
 
 -- The values of a row's properties by name, texts as they are; a name that comes several times has its values joined by ", ", the last first (a row names its
@@ -69,18 +68,29 @@ local function link(label, kind, to)
 	return "[" .. plain(label) .. "](" .. kind .. to:gsub("[^%w/._~-]", function(one) return ("%%%02X"):format(one:byte() or 0) end) .. ")"
 end
 
-local function need(label, said)
-	--: is(label, String); is(said, Optional(OneOf(String, Number)))
-	--: returns(Optional(String))
-	if type(said) ~= "string" then return nil end
-	if said == "no" then return "- " .. label .. ": not through this source" end
-	local parts = {} --: is(parts, List(String))
-	for word in said:gmatch("[^\t]+") do
-		local declaration, restart = word:match("^declaration=(.+)$"), word:match("^restart=(.+)$")
-		if word == "privileges" then parts[#parts + 1] = "administrator rights"
-		elseif declaration then parts[#parts + 1] = "an edit of " .. plain(declaration)
-		elseif restart then parts[#parts + 1] = RESTARTS[restart] or restart end
+-- The texts of each record of a list field of a row.
+local function records_of(row_fields, field_name)
+	--: is(row_fields, Map(String, Json)); is(field_name, String)
+	--: returns(List(Map(String, Json)))
+	local records = {} --: is(records, List(Map(String, Json)))
+	local list = row_fields[field_name]
+	for _, one in ipairs(values.is_list(list) and values.expect_items(list) or {}) do
+		if type(one) == "table" and one.discriminator == "object" then records[#records + 1] = one.fields else error("not a record of " .. field_name, 0) end
 	end
+	return records
+end
+
+local function describe_change(label, requirements, field_name)
+	--: is(label, String); is(requirements, Map(String, Json)); is(field_name, String)
+	--: returns(String)
+	local requirement = requirements[field_name]
+	if type(requirement) ~= "table" or requirement.discriminator ~= "object" then return "- " .. label .. ": not through this package manager" end
+	local fields = requirement.fields
+	local parts = {} --: is(parts, List(String))
+	local declaration, restart = fields.edited_declaration_name, fields.needed_restart
+	if fields.needs_administrator_rights == true then parts[#parts + 1] = "administrator rights" end
+	if type(declaration) == "string" then parts[#parts + 1] = "an edit of " .. plain(declaration) end
+	if type(restart) == "string" then parts[#parts + 1] = RESTARTS[restart] or restart end
 	return "- " .. label .. ": " .. (#parts > 0 and "needs " .. table.concat(parts, ", ") or "needs nothing")
 end
 
@@ -98,7 +108,7 @@ local function write(of, written, name, row, list_at)
 	for _, id in ipairs(FACTS) do
 		local part, value = parts[id], named[id]
 		if not part or value == nil then continue end
-		local said = id == "installed_as" and (AS[tostring(value)] or tostring(value)) .. (named.installed_as_guessed == "yes" and " (a guess)" or "") or written and written(times[id] and part.name or id, value) or tostring(value)
+		local said = arranging.find_choice_label(of.kind, id, value) or written and written(times[id] and part.name or id, value) or tostring(value)
 		out[#out + 1] = "| " .. part.label .. " | " .. plain(said) .. " |"
 	end
 	local function section(title, lines)
@@ -108,32 +118,38 @@ local function write(of, written, name, row, list_at)
 		out[#out + 1], out[#out + 2], out[#out + 3] = "", "## " .. title, ""
 		for _, line in ipairs(lines) do out[#out + 1] = line end
 	end
-	local function rows_of(said, at)
-		--: is(said, Optional(OneOf(String, Number))); is(at, String)
+	local row_fields = type(row) == "table" and row.discriminator == "object" and row.fields or {} --: is(row_fields, Map(String, Json))
+	local function link_rows(field_name, key_name, name_name, at)
+		--: is(field_name, String); is(key_name, String); is(name_name, String); is(at, String)
 		--: returns(List(String))
 		local lines = {} --: is(lines, List(String))
-		for line in (type(said) == "string" and said or ""):gmatch("[^\n]+") do
-			local key, called = line:match("^([^\t]*)\t(.*)$")
-			if key and called then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.encode_resource_address_part(key)) end
+		for _, record in ipairs(records_of(row_fields, field_name)) do
+			local key, called = record[key_name], record[name_name]
+			if type(key) == "string" and type(called) == "string" then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.encode_resource_address_part(key)) end
 		end
 		return lines
 	end
 	local files, settings = {}, {} --: is(files, List(String)); is(settings, List(String))
-	local paths, kept = named.files, named.settings
-	for path in (type(paths) == "string" and paths or ""):gmatch("[^\n]+") do files[#files + 1] = "- " .. link(path, PATH, path) end
-	if type(kept) == "string" then settings[1] = "- " .. link(kept, PATH, kept) .. (named.settings_guessed == "yes" and " (found by name)" or "") end
+	local paths, kept = row_fields.installed_file_paths, named.settings
+	for _, path in ipairs(values.is_list(paths) and values.expect_items(paths) or {}) do
+		if type(path) == "string" then files[#files + 1] = "- " .. link(path, PATH, path) end
+	end
+	if type(kept) == "string" then settings[1] = "- " .. link(kept, PATH, kept) .. (named.settings_guessed == "yes" and " (guessed from its name)" or "") end
 	section("Files", files)
 	section("Settings", settings)
-	section("Running", rows_of(named.running, of.running_at))
-	section("Needed by", rows_of(named.needed_by, list_at))
-	section("Needs", rows_of(named.needs, list_at))
+	section("Running", link_rows("running_processes", "process_row_key", "running_process_name", of.running_at))
+	section("Needed by", link_rows("dependent_software", "software_row_key", "software_name", list_at))
+	section("Needs", link_rows("required_software", "software_row_key", "software_name", list_at))
 	local changes = {} --: is(changes, List(String))
-	for _, one in ipairs({ { "Install", named.install }, { "Update", named.update }, { "Remove", named.remove } }) do
-		local label, said = one[1], one[2]
-		local line = type(label) == "string" and need(label, said) or nil
-		if line then changes[#changes + 1] = line end
+	local requirements = row_fields.software_change_requirements
+	if type(requirements) == "table" and requirements.discriminator == "object" then
+		changes = { describe_change("Update", requirements.fields, "update_requirement"),
+			describe_change("Remove", requirements.fields, "removal_requirement") }
+	else
+		-- A row of a list, or a package manager that says nothing.
+		changes = {}
 	end
-	section("Changes", changes)
+	section("Requirements for changes", changes)
 	return table.concat(out, "\n") .. "\n"
 end
 

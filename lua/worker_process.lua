@@ -3,6 +3,7 @@
 local folders = require("folders.folder")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
+--: local sqlite = require("tables.sqlite")
 local streams = require("net.streams")
 
 -- Starts a file of lua/ in a new process. Returns a stream to it, or nil and the error. The process has to end when the
@@ -22,8 +23,9 @@ end
 -- create_disk_folders(is_low_priority): As in linux.system, but without copy. Starts processes of its own, which end with this one.
 -- lower_priority(): Gives other processes precedence on the processor and the disk. Can't be undone. Does nothing where unsupported.
 -- random(count): Returns random bytes that can't be predicted.
+-- open_worker_database(path): as Computer.open_database (computer.platform_interface). nil where the system can't.
 -- parent: Stream to the process that started this one. The worker process has to end once it is closed.
---: WorkerContext = { create_disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = file_system.FileSystem, random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent_stream = streams.Stream }
+--: WorkerContext = { create_disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = file_system.FileSystem, random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent_stream = streams.Stream, open_worker_database = Optional(Function({ String }, { sqlite.DatabaseClient })) }
 --: is_data_type(WorkerContext)
 
 return { DiskFolders = DiskFolders }

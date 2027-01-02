@@ -1,8 +1,17 @@
 # Installed software
 
-"Installed software" (`pdog do installed_software`) is one list of what is installed, from every source that can be read. It is read-only: nothing installs, removes or updates. It runs no package manager and doesn't use the network, so no source can list available updates.
+"Installed software" (`pdog do installed_software`) is one list of what is installed, from every package manager that can be read. It is read-only: nothing installs, removes or updates. It runs no package manager and doesn't use the network, so it can't list available updates.
 
-Code: `lua/software/` (`software_source.lua` is the interface, `installed_software.lua` joins the sources), `lua/pdog/startup/software.lua`, `lua/pdog/viewers/software.lua`.
+It opens with what was requested and what no package manager records either way; taking the filter off shows the dependencies too. It follows installs, removals and updates. A row's page lists what the software needs and what needs it (directly, not what those need in turn).
+
+Code, in `lua/packages/`:
+
+- `installed_package_reader.lua` is the interface of one package manager's reader, implemented by the `*_installed_package_reader.lua` files. Each is given a `files.restricted_file_reader` for its own directories.
+- `installed_software_listing.lua` joins them into the rows of `installed_software_rows.lua`.
+- `pdog/startup/installed_software_worker.lua` is a process that does all the reading, so that the window isn't blocked; `installed_software_listing_server.lua` and `remote_installed_software_listing.lua` carry the rows to the app. A worker process gets no environment, so the app passes the variables it needs as arguments.
+- `pdog/viewers/installed_software.lua` is a row's page.
+
+A change is noticed by looking at the modification times of the package managers' records every 2 s while something follows the list.
 
 ## Trying it
 
@@ -16,11 +25,11 @@ Code: `lua/software/` (`software_source.lua` is the interface, `installed_softwa
 - Only against made-up data: system Flatpak, dpkg, pacman, apk. The same author wrote that data and the readers, from memory of the formats, so their agreement shows nothing about real systems.
 - Never run: NixOS user packages (the made-up system has none), `nix-env` profiles (`manifest.nix`), the configuration copy in `/run/current-system`, real NixOS configurations, reading a Nix database while it's being written.
 - Flatpak's `deploy` file is decoded as the GVariant type `(ssasta{sv})`. The output was plausible but not compared with `flatpak list`.
-- In a window, only the made-up system was tried. Not tried there: the settings link, the tiles view, sorting by another column, "Always open … with this filter" (labeled "Always open this folder with this filter", which is wrong for this list), opening a row whose software is gone, thousands of rows.
+- In a window, only the made-up system was tried, in a headless sway: the list with its default filter, a row's page with its needs, files and running process, and the list following an added dpkg package and a removed Flatpak runtime. Not tried there: "Needed by", the settings link, taking the filter off, the tiles view, sorting by another column, "Always open … with this filter", opening a row whose software is gone, thousands of rows.
 
 ## Joining rows
 
-The rules are at the top of `installed_software.lua`. What follows from them:
+The rules are at the top of `installed_software_listing.lua`. What follows from them:
 
 - One program installed through two sources (a Flatpak and a system package) is two rows on purpose: they are two installations.
 - Showing a process at the requested package that wraps its package (`firefox` running from `firefox-unwrapped`) is a guess. It's wrong when that package only uses a shared program.
@@ -30,7 +39,7 @@ The rules are at the top of `installed_software.lua`. What follows from them:
 
 The user, asked whether the app may read the NixOS configuration to know what was asked for: "sure".
 
-`nixos_configuration.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly stays "requested (a guess)" when:
+`nixos_configuration_package_names.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly is shown as "Probably requested" when:
 
 - its entry isn't a plain name (an override, a call, a flake input, a variable);
 - the configured name differs from the store's (`python3Packages.requests` is `python3.12-requests`, `nodejs_22` is `nodejs`);
@@ -45,10 +54,36 @@ A standalone home-manager configuration (`~/.config/home-manager`) isn't read. W
 ## Not built
 
 - Installing, removing, updating; listing available updates.
-- Following changes: sources are read only when the list is opened or reloaded.
 - Searching by package name or description (only row names match, as in every list).
 - One search result for an application, its installed software and its running process.
 - Sources for rpm, Snap, Homebrew, winget, MSI, game stores, pipx, cargo, npm; anything outside Linux. For rpm: since 4.16 the database is SQLite (`/var/lib/rpm/rpmdb.sqlite` or `/usr/lib/sysimage/rpm/`) with one binary header per package in the table `Packages`, and older ones are Berkeley DB or ndb; there was no real one to try against. Snap's state (`/var/lib/snapd/state.json`) is readable by root only. Both from memory. Installed Steam games are already read by `lua/games/steam.lua`.
+
+## Design
+
+The user left the design to us ("up to u"). `lua/packages/` replaced `lua/software/`, and will replace `lua/programs/`. Reading what is installed and finding what can be installed have interfaces of their own, so whoever only shows the list can't change anything. Installing, removing, updating and undoing go through [declared state](declared_state.md): each package manager is a `VersionedStateTarget`. The first four are NixOS, apt, Flatpak and winget.
+
+- The list opens with what was requested. Dependencies are shown with the software that needs them.
+- Install is offered in the search window, and Uninstall wherever a program is shown. They ask only if other software would be removed or something can't be undone. Settings and data stay unless the person chooses to delete them. Then the files are listed first and go to the trash.
+- The permissions of a Flatpak app are shown before installing, and new ones before updating.
+- Undoing restores earlier versions while they can still be obtained. It doesn't undo what a program did to its own files, and says so.
+- A version can be skipped, and a program kept at its version. Release notes are shown where there are any.
+- It is shown if the publisher isn't verified, if the software comes from another source than before, and if it's no longer maintained. The Arch User Repository is searched only after the person turns it on.
+- Searching and updating never block the window.
+- One action updates everything. A package manager that fails doesn't stop the others.
+- The same program from two sources is two results, unless both have the same AppStream ID.
+
+On NixOS there are two actions. Nix profiles aren't used there: "what kind of nixos user uses profile".
+
+- **Try without installing** runs the program as `nix run` does.
+- **Install** adds the package to a list in the configuration, such as `environment.systemPackages` or `home.packages`. If there are several, the person chooses one, and it's remembered. The edit is made in a copy and built first. The configuration is written and the system switched only if the build has the package and the person confirms the changed line and what the new system adds, removes and updates. Without a plain list, the configuration is opened instead.
+- Uninstall removes the entry the same way, or shows the line that brings the program in, such as `programs.firefox.enable`.
+- Undo restores the configuration and the earlier system together, as the next rebuild would otherwise bring the change back.
+- Several changes go into one rebuild. Updates are for the whole system only.
+
+On other systems:
+
+- apt, dnf, zypper and apk show all changes before applying them. Arch always updates the whole system. On Fedora Atomic, Flatpak is offered first. Flatpak and Snap are offered on any Linux that has them.
+- Windows uses winget, which can't say beforehand what an installer does, so the preview says that it's unknown. macOS uses Homebrew; other apps can only be moved to the trash.
 
 ## Installing, removing and updating
 

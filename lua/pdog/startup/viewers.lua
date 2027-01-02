@@ -5,7 +5,7 @@
 --     things: pdog.address_resolution's. where_is(at) -> what a list says of where a thing is that is in no folder
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); pdog.startup.main makes those tiles again when it changes
 --     saving: a files.save_queue. letters(size): how text in a picture is written
---     repositories: of pdog.startup.repositories, or nil. text_help: of pdog.startup.text_checkers, or nil. run_way: of pdog.startup.script_runner, or nil. schemas, loading: of pdog.startup.schemas. families: of pdog.startup.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as pdog.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil
+--     repositories: of pdog.startup.repositories, or nil. text_help: of pdog.startup.text_assistance, or nil. run_way: of pdog.startup.script_runner, or nil. schemas, loading: of pdog.startup.schemas. families: of pdog.startup.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as pdog.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil
 local image_orientation = require("image.orientation")
 local abilities = require("computer.platform_interface")
 local also = require("pdog.viewers.alternative_views")
@@ -370,8 +370,8 @@ return function(o)
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "pdog.history_rows.Listing", row = "pdog.history_rows.Row", kind = require("pdog.list_types").history, labels = shipped.list_labels.history or {} }),
 		require("pdog.viewers.list_row")({ id = "history_step", shows = "pdog.history_rows.Row", kind = require("pdog.list_types").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
-		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
-		require("pdog.viewers.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("pdog.list_types").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
+		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "packages.installed_software_rows.InstalledSoftwareListing", row = "packages.installed_software_rows.InstalledSoftwareRow", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
+		require("pdog.viewers.installed_software")({ id = "software_row", shows = "packages.installed_software_rows.InstalledSoftwareRow", kind = require("pdog.list_types").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
 			read_icon = function(path, side, told) sys.read_image({ path = path }, { max_output_size = { width = side, height = side } }, function(image) told(image) end) end }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (pdog.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.

@@ -16,7 +16,7 @@ local wire = require("wayland.wire_format")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
-local u32 = wire.u32
+local u32, eq = wire.u32, support.eq
 
 -- Shows a notification, does one step per frame, and returns what became of it: the response, or nil if it's still shown after the last step.
 -- create_steps(press, expire, remove) -> the steps
@@ -118,7 +118,7 @@ function T.the_windows_below_a_closed_one_move_up()
 	local display = notification_window_display.create_notification_window_display({ create_notification_window = function(description)
 			local opened_window = { opened_window_description = description, opened_window_top_px = description.notification_window_top_px }
 			opened_windows[#opened_windows + 1] = opened_window
-			return { move_notification_window = function(top_px) opened_window.opened_window_top_px = top_px end, close_notification_window = function() end }, nil
+			return { move_notification_window = function(top_px) opened_window.opened_window_top_px = top_px end, find_screen_height_for_notification_windows_px = function() return nil end, close_notification_window = function() end }, nil
 		end, create_condition_variable = coroutine_condition_variable.create_condition_variable, log_notification_display_error = function() end,
 		delay_timer = { wait_for_duration = function() return true, nil end } })
 	local function show_notification(body)
@@ -136,6 +136,39 @@ function T.the_windows_below_a_closed_one_move_up()
 	assert(third.opened_window_top_px == first_top_px)
 	show_notification("Four")
 	assert(assert(opened_windows[4]).opened_window_top_px > third.opened_window_top_px)
+end
+
+function T.those_that_dont_fit_on_the_screen_wait_and_their_time_begins_when_they_open()
+	local opened_descriptions = {} --: is(opened_descriptions, List(notification_windows.NotificationWindowDescription))
+	local begun_waits = {} --: is(begun_waits, List(Number))
+	local display = notification_window_display.create_notification_window_display({ create_notification_window = function(description)
+			opened_descriptions[#opened_descriptions + 1] = description
+			return { move_notification_window = function() end, find_screen_height_for_notification_windows_px = function() return 400 end, close_notification_window = function() end }, nil
+		end, create_condition_variable = coroutine_condition_variable.create_condition_variable, log_notification_display_error = function() end,
+		delay_timer = { wait_for_duration = function(ms)
+			begun_waits[#begun_waits + 1] = ms
+			return coroutine_tasks.await(function() end), nil
+		end } })
+	local function show_notification(title)
+		--: is(title, String)
+		return display.display_notification({ notification_sender_name = "Mail", notification_title = title, notification_body = "", notification_urgency = "normal", notification_action_labels = {},
+			notification_display_duration = 5000 })
+	end
+	local function dismiss(number)
+		--: is(number, Number)
+		assert(opened_descriptions[number]).on_notification_window_dismissed()
+	end
+	-- Two windows without a body fit above 400.
+	show_notification("One") show_notification("Two")
+	local third = assert(show_notification("Three"))
+	show_notification("Four")
+	eq(#opened_descriptions, 2) eq(#begun_waits, 2)
+	display.remove_displayed_notification(third)
+	eq(#opened_descriptions, 2, "nothing opens without space")
+	dismiss(1)
+	eq(#opened_descriptions, 3) eq(#begun_waits, 3)
+	eq(assert(opened_descriptions[3]).notification_window_title, "Four")
+	eq(assert(opened_descriptions[3]).notification_window_top_px, assert(opened_descriptions[2]).notification_window_top_px)
 end
 
 function T.it_can_be_removed()

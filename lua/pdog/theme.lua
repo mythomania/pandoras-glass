@@ -28,7 +28,7 @@ local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
 
 -- As ui.field_help has it, which isn't for pages.
---: TextAssistanceSettings = { problems = Boolean, completion = Boolean, explanations = Boolean }
+--: TextAssistanceSettings = { problems = Boolean, completion = Boolean, explanations = Boolean, replace_text_while_typing = Boolean }
 -- What is done to what lies behind each surface; empty where nothing of it is seen.
 --: Backdrop = { window = List(kinds.Effect), finder = List(kinds.Effect), menu = List(kinds.Effect), marking = List(kinds.Effect), panel = List(kinds.Effect) }
 -- What is behind a transparent picture, if that is another one. file: its path as in the settings. mode: of ui.object_fit. insets: top, right, bottom, left
@@ -485,7 +485,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			says = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.625 } }, buttons = { layout = { discriminator = "across", gap_rem = 0.375 } } })) } --: is(document, Document)
 	return {
 		readable = is_readable, fade_below = look.stacking.fade_below.value, edit_on_open = look.edit_on_open.value, document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
-		lists = arranged(look), font = font, code_font = code_font, editor = look.text_editor, hides = hidden_by(look.window_controls), button_content = look.button_content.value, model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
+		lists = arranged(look), font = font, code_font = code_font, editor = look.text_editor, hides = hidden_by(look.window_controls), button_content = look.button_content.value, model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value, replace_text_while_typing = look.typing_help.replace_text_while_typing.value },
 		font_file = looks.create_style_sheet({ page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters }, top = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.25 } }, heading = { font_size_rem = 1.25 }, about = { element_kind = "text", text_color = palest, font_size_rem = 0.875 },
 			buttons = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }, choice = { element_kind = "button", background_color = pressed.fill, border_color = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { is_hovered = true, background_color = soft }, { is_focused = true, outline_color = accented } } },
 			field = { background_color = color("field", thin(paper, 0.5)), border_color = lined, padding_inline_rem = 0.5, padding_block_rem = 0.3125, corner_radius_rem = 0.375 * round, selected_text_background_color = selected_at(window_clear), selected_text_outline_color = window_clear and selected_line or nil } }),
