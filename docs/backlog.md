@@ -432,6 +432,9 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   - rescribe: PowerPoint, then RTF, LaTeX and others, with its sample files. unshape: color adjustments, removing objects, simplifying lines. normalize: finding duplicated code, syntax queries. tiltshift: a view
     for unknown files. interface: one id for a thing known to several services, picture operations whose loops always end. scribble: editing code as a structure. crescent (`master`): editing together, formulas.
     step-experiments: the grammar of names, stopping jobs. composer: ways to check the type checker. fractal and server-less: command line and MCP server from function descriptions.
+- **Declared state** ([declared_state.md](declared_state.md)): the engine and configuration files are built, but nothing uses them yet. Missing: screens, creating the engine at startup, package
+  managers and NixOS as targets, finding out which programs overwrite their file and whether they are running. Not tried with running programs. On file systems that can't exchange two names in one
+  step, such as NFS, what another program writes right before the file is replaced is lost: the preview has to say so, as settled.md requires.
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
