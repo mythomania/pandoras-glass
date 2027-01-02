@@ -164,7 +164,7 @@ function M.new(browser, bridge, shared)
 			chooser = which
 			local button = nil --: is(button, Optional(browsers.HTMLElement))
 			-- As ui.markup writes the key into an id.
-			if which then button = root.querySelector('[id$="/' .. ("chooser " .. which):gsub(" ", "+") .. '"]') end
+			if which then button = browser.HTMLElement.of(root.querySelector('[id$="/' .. ("chooser " .. which):gsub(" ", "+") .. '"]')) end
 			if button then
 				local box = button.getBoundingClientRect()
 				root.style.setProperty("--panel-x", pixels(box.left))
@@ -245,7 +245,7 @@ function M.new(browser, bridge, shared)
 				if field:is_multiline() then difference = bridge.difference(field) end
 				if difference then
 					side = bars.changes(difference, function(line)
-						local node = root.querySelector("main > textarea, section > textarea")
+						local node = browser.HTMLElement.of(root.querySelector("main > textarea, section > textarea"))
 						if node then bridge.show_line(node, line) end
 					end, rule)
 				end
@@ -264,7 +264,7 @@ function M.new(browser, bridge, shared)
 			if not row then return end
 			local all, width = {}, row.clientWidth --: is(all, List(browsers.HTMLElement))
 			for i = 0, row.children.length - 1 do
-				local one = row.children.item(i)
+				local one = browser.HTMLElement.of(row.children.item(i))
 				if one then all[#all + 1] = one end
 			end
 			local function state()

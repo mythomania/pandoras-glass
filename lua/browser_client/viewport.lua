@@ -13,7 +13,7 @@ local browsers = require("web.browser")
 
 local M = {}
 
---: Port = { node = Function({}, { browsers.HTMLElement }), top = Function({}, { Number }), bottom = Function({}, { Number }), below_header = Function({}, { Number }), y = Function({}, { Number }), to = Function({ Number }, {}), by = Function({ Number }, {}), uncover = Function({ browsers.HTMLElement }, {}), hold_still = Function({ Boolean }, { Function({}, {}) }) }
+--: Port = { node = Function({}, { browsers.HTMLElement }), top = Function({}, { Number }), bottom = Function({}, { Number }), below_header = Function({}, { Number }), y = Function({}, { Number }), to = Function({ Number }, {}), by = Function({ Number }, {}), uncover = Function({ browsers.Element }, {}), hold_still = Function({ Boolean }, { Function({}, {}) }) }
 
 -- How long nobody scrolls before the room above goes, as the page is scrolled for that (ms).
 local RESTS = 150
@@ -52,7 +52,7 @@ function M.new(browser, root, signal)
 		local header = root.querySelector(":scope > header")
 		return header and header.getBoundingClientRect().height or 0
 	end
-	local function main_part() return root.querySelector(":scope > :is(main, section)") end
+	local function main_part() return browser.HTMLElement.of(root.querySelector(":scope > :is(main, section)")) end
 	local function set_room(main, before, after)
 		--: is(main, browsers.HTMLElement); is(before, Number); is(after, Number)
 		--: returns()

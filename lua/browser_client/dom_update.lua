@@ -14,20 +14,20 @@ local M = {}
 --: local Wanted = markup.Element
 --: local Piece = markup.HtmlNode
 --: local HTMLElement = browsers.HTMLElement
---: Origin = { node = HTMLElement, from = markup.ElementOrigin }
+--: Origin = { node = browsers.Element, from = markup.ElementOrigin }
 -- write(node, text): gives a field another text, which the browser can take back. put(parent, node, before): moves or inserts it, so that what it has loaded stays if the browser can do that.
---: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ HTMLElement, HTMLElement, Optional(HTMLElement) }, {}) }
---: Matcher = { match = Function({ HTMLElement, Wanted }, {}), match_all = Function({ HTMLElement, List(Piece), Optional(HTMLElement) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ HTMLElement }, {}) }
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}) }
+--: Matcher = { match = Function({ browsers.Element, Wanted }, {}), match_all = Function({ browsers.Element, List(Piece), Optional(browsers.Element) }, {}), origin = Function({ Optional(browsers.EventTarget) }, { Optional(Origin) }), leave = Function({ browsers.Element }, {}) }
 
 local SVG = "http://www.w3.org/2000/svg"
 
-local made = weak.create() --: is(made, weak.WeakTable(HTMLElement, Wanted))
-M.foreign_elements = weak.create() --: is(M.foreign_elements, weak.WeakTable(HTMLElement, Boolean))
+local made = weak.create() --: is(made, weak.WeakTable(browsers.Element, Wanted))
+M.foreign_elements = weak.create() --: is(M.foreign_elements, weak.WeakTable(browsers.Element, Boolean))
 
 -- That one, or the next that isn't a guest.
 local function own(node)
-	--: is(node, Optional(HTMLElement))
-	--: returns(Optional(HTMLElement))
+	--: is(node, Optional(browsers.Element))
+	--: returns(Optional(browsers.Element))
 	while node and M.foreign_elements.get(node) do node = node.nextElementSibling end
 	return node
 end
@@ -46,7 +46,7 @@ function M.new(browser, native)
 
 	-- What the person can change is said by properties; the attributes are only what it begins with.
 	local function set_state(node, from)
-		--: is(node, HTMLElement); is(from, Optional(markup.ElementOrigin))
+		--: is(node, browsers.Element); is(from, Optional(markup.ElementOrigin))
 		--: returns()
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
@@ -61,8 +61,11 @@ function M.new(browser, native)
 			if area then now = area.value end
 			if now and now ~= text then
 				-- It would get the focus right after this.
-				if thing.text_field.is_focus_requested then node.focus({ preventScroll = true }) end
-				native.write(node, text)
+				local html_field_element = browser.HTMLElement.of(node)
+				if html_field_element then
+					if thing.text_field.is_focus_requested then html_field_element.focus({ preventScroll = true }) end
+					native.write(html_field_element, text)
+				end
 			end
 		elseif thing.discriminator == "check" then
 			if input then
@@ -79,7 +82,7 @@ function M.new(browser, native)
 	end
 
 	local function set_attributes(node, piece, before)
-		--: is(node, HTMLElement); is(piece, Wanted); is(before, Optional(Wanted))
+		--: is(node, browsers.Element); is(piece, Wanted); is(before, Optional(Wanted))
 		--: returns()
 		local wanted = {} --: is(wanted, Map(String, String))
 		for _, one in ipairs(piece.attributes) do wanted[one[1]] = one[2] end
@@ -100,7 +103,8 @@ function M.new(browser, native)
 		for name, value in pairs(wanted) do
 			if node.getAttribute(name) ~= value and not is_own(name) then
 				-- A page can forbid the attribute (CSP), but not this; and the browser writes it in a way of its own.
-				if name ~= "style" then node.setAttribute(name, value) elseif value_of(before, name) ~= value then node.style.cssText = value end
+				local html_element = browser.HTMLElement.of(node)
+				if name ~= "style" or not html_element then node.setAttribute(name, value) elseif value_of(before, name) ~= value then html_element.style.cssText = value end
 			end
 		end
 	end
@@ -121,7 +125,7 @@ function M.new(browser, native)
 	end } --: is(matcher, Matcher)
 
 	matcher.match = function(node, piece)
-		--: is(node, HTMLElement); is(piece, Wanted)
+		--: is(node, browsers.Element); is(piece, Wanted)
 		--: returns()
 		local before = made.get(node)
 		made.set(node, piece)
@@ -143,13 +147,13 @@ function M.new(browser, native)
 	end
 
 	matcher.match_all = function(parent, pieces, before)
-		--: is(parent, HTMLElement); is(pieces, List(Piece)); is(before, Optional(HTMLElement))
+		--: is(parent, browsers.Element); is(pieces, List(Piece)); is(before, Optional(browsers.Element))
 		--: returns()
 		local next_one = own(parent.firstElementChild)
 		for _, piece in ipairs(pieces) do
 			if piece.discriminator == "words" then error("a text stands beside elements", 0) end
 			local id = value_of(piece, "id")
-			local known = nil --: is(known, Optional(HTMLElement))
+			local known = nil --: is(known, Optional(browsers.Element))
 			if next_one and next_one ~= before and next_one.id == (id or "") then known = next_one elseif id then known = document.getElementById(id) end
 			if known and known.localName ~= piece.tag then known = nil end
 			local node = known or piece.tag == "svg" and document.createElementNS(SVG, "svg") or document.createElement(piece.tag)

@@ -24,12 +24,12 @@ local DENSEST = 2
 
 local floor, max, min = math.floor, math.max, math.min
 
-local function inside_of(node)
-	--: is(node, HTMLElement)
+local function inside_of(browser, node)
+	--: is(browser, browsers.Window); is(node, browsers.Element)
 	--: returns(Optional(HTMLElement))
 	local on = node.firstElementChild
 	local inside = on and on.firstElementChild
-	return inside and inside.localName == "picture" and inside or nil
+	return inside and inside.localName == "picture" and browser.HTMLElement.of(inside) or nil
 end
 
 local function placed(x, y, w, h)
@@ -52,7 +52,7 @@ local function of_file(browser, of, part, address)
 	--: returns(Shown)
 	local img = image(browser, address)
 	return { of = of, draw = function(node)
-		local inside = inside_of(node)
+		local inside = inside_of(browser, node)
 		if not inside then return end
 		if img.parentElement ~= inside then inside.append(img) end
 		local by = inside.getBoundingClientRect().width / part.width
@@ -110,7 +110,7 @@ local function in_tiles(browser, of, part, source, share)
 	end
 
 	draw = function(node)
-		local inside = inside_of(node)
+		local inside = inside_of(browser, node)
 		if not inside then return end
 		local box, around = inside.getBoundingClientRect(), node.getBoundingClientRect()
 		if box.width == 0 or node.clientWidth == 0 then return end

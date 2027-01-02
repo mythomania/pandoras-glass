@@ -311,7 +311,7 @@ function M.new(o)
 	end
 	local there = node.querySelectorAll("tbody")
 	for i = 0, there.length - 1 do
-		local one = there.item(i)
+		local one = browser.HTMLElement.of(there.item(i))
 		if one then add(self, one) end
 	end
 	-- Whoever scrolls by hand doesn't want to go anywhere else any more.
@@ -353,7 +353,7 @@ function Rows:node(id)
 	--: returns(Optional(HTMLElement))
 	local line = self.lines[id]
 	local group = line and group_at(self, line.index)
-	return line and group and group.node.children.item((line.index - 1) % self.size) or nil
+	return line and group and self.browser.HTMLElement.of(group.node.children.item((line.index - 1) % self.size)) or nil
 end
 
 function Rows:forget_heights()

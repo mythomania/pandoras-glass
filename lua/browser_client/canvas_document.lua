@@ -166,7 +166,7 @@ function M.new(o)
 		end
 		local nodes = root.querySelectorAll("canvas, div[role=document]")
 		for i = 0, nodes.length - 1 do
-			local node = nodes.item(i)
+			local node = browser.HTMLElement.of(nodes.item(i))
 			local origin = node and o.matcher.origin(node)
 			local from = origin and origin.from
 			local surface = nil --: is(surface, Optional(Surface))

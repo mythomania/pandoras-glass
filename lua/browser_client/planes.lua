@@ -22,7 +22,7 @@ local M = {}
 
 --: local HTMLElement = browsers.HTMLElement
 --: local PointerEvent = browsers.PointerEvent
---: DrawOver = Function({ HTMLElement, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
+--: DrawOver = Function({ browsers.Element, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
 --: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
 --: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = HTMLElement, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.GetPictureResource) }
 --: is_data_type(Options)
@@ -64,7 +64,8 @@ local function stand(at)
 	--: is(at, At)
 	--: returns()
 	local node = at.node
-	local around, all = node.getBoundingClientRect(), (node.firstElementChild or node).getBoundingClientRect()
+	local content_element_or_figure = node.firstElementChild or node --: is(content_element_or_figure, browsers.Element)
+	local around, all = node.getBoundingClientRect(), content_element_or_figure.getBoundingClientRect()
 	at.el.plane_view:set_position(all.left - around.left - node.clientLeft, all.top - around.top - node.clientTop)
 end
 
@@ -78,7 +79,7 @@ function M.new(o)
 		--: is(target, Optional(browsers.EventTarget))
 		--: returns(Optional(At))
 		local one = browser.Element.of(target)
-		local node = one and one.closest("figure")
+		local node = browser.HTMLElement.of(one and one.closest("figure"))
 		local origin = node and o.matcher.origin(node)
 		local from = origin and origin.from
 		if not node or not from or from.discriminator ~= "thing" then return nil end
@@ -106,7 +107,7 @@ function M.new(o)
 	end
 	-- As in a window: where it begins from the top, and from the side where the person begins to read.
 	local function place_of(node, on)
-		--: is(node, HTMLElement); is(on, HTMLElement)
+		--: is(node, HTMLElement); is(on, browsers.Element)
 		--: returns(spots.ScrollAnchor)
 		local box, around = on.getBoundingClientRect(), node.getBoundingClientRect()
 		local left = around.left + node.clientLeft
@@ -196,11 +197,14 @@ function M.new(o)
 	end
 
 	local sizes = browser.ResizeObserver.new(function(entries)
-		for _, entry in ipairs(entries) do if entry.target.isConnected then put(entry.target, true) end end
+		for _, entry in ipairs(entries) do
+			local node = browser.HTMLElement.of(entry.target)
+			if node and node.isConnected then put(node, true) end
+		end
 	end)
 	signal.listen.abort(function() sizes.disconnect() end)
 	root.listen.scroll(function(e)
-		local node = browser.Element.of(e.target)
+		local node = browser.HTMLElement.of(e.target)
 		local one, on = node and known_of(node), node and node.firstElementChild
 		if not node or not one then return end
 		if on and abs(on.getBoundingClientRect().width - one.wide) < 0.5 then one.at = place_of(node, on) end
@@ -380,7 +384,7 @@ function M.new(o)
 		end
 		local nodes = root.querySelectorAll("figure")
 		for i = 0, nodes.length - 1 do
-			local node = nodes.item(i)
+			local node = browser.HTMLElement.of(nodes.item(i))
 			local at, one = node and plane_at(node), node and known_of(node)
 			if node and at then
 				if not one or one.reader.is_invalidated or one.style ~= markup.format_plane_style(at.el, o.pictures) then

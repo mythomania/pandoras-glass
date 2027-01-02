@@ -38,7 +38,7 @@ local M = {}
 --: local Table = things.TableElement
 --: local Field = fields.Field
 --: Written = { node = HTMLElement, thing = things.PageElement }
---: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ HTMLElement, HTMLElement, Optional(HTMLElement) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
+--: Native = { write = Function({ HTMLElement, String }, {}), put = Function({ browsers.Element, browsers.Element, Optional(browsers.Element) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ HTMLElement, Field }, {}), note = Function({ HTMLElement, Field }, {}), take_focus = Function({ HTMLElement, Field }, {}), typed = Function({ HTMLElement, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
@@ -95,7 +95,7 @@ local function is_other_page(was, now)
 end
 
 local function is_text(node)
-	--: is(node, Optional(HTMLElement))
+	--: is(node, Optional(browsers.Element))
 	--: returns(Boolean)
 	return node ~= nil and (node.localName == "input" or node.localName == "textarea")
 end
@@ -146,7 +146,7 @@ function M.new(browser, native, o)
 		return nil
 	end
 	local function range_of(target)
-		--: is(target, Optional(HTMLElement))
+		--: is(target, Optional(browsers.EventTarget))
 		--: returns(Optional(things.SliderElement))
 		local thing = thing_at(target)
 		if thing and thing.discriminator == "range" then return thing end
@@ -165,7 +165,7 @@ function M.new(browser, native, o)
 		--: returns()
 		local all = root.querySelectorAll(selector)
 		for i = 0, all.length - 1 do
-			local node = all.item(i)
+			local node = browser.HTMLElement.of(all.item(i))
 			if node then act(node) end
 		end
 	end
@@ -327,7 +327,7 @@ function M.new(browser, native, o)
 			native.select_again(node, field)
 			if not field.is_focus_requested then return end
 			field.is_focus_requested = false
-			if document.activeElement ~= node then before_field = document.activeElement end
+			if document.activeElement ~= node then before_field = browser.HTMLElement.of(document.activeElement) end
 			native.take_focus(node, field)
 		end)
 		update_texts(written)
@@ -346,7 +346,7 @@ function M.new(browser, native, o)
 		if signal.aborted then return end
 		is_updating = true
 		local focused = document.activeElement
-		local list_with_focus = list_around(focused)
+		local list_with_focus = list_around(browser.HTMLElement.of(focused))
 		if not now or reader.is_invalidated then describe() end
 		all_planes.update()
 		update_drawn()
@@ -407,7 +407,10 @@ function M.new(browser, native, o)
 		local at = origin(target)
 		while at do
 			local from = at.from
-			if from.discriminator == "row" then return { node = at.node, table = from.table, id = from.id } end
+			if from.discriminator == "row" then
+				local html_row_node = browser.HTMLElement.of(at.node)
+				return html_row_node and { node = html_row_node, table = from.table, id = from.id } or nil
+			end
 			if from.discriminator ~= "thing" or not IN_ROWS[from.page_element.discriminator] then return nil end
 			at = origin(at.node.parentElement)
 		end
@@ -415,7 +418,7 @@ function M.new(browser, native, o)
 	end
 	-- pressed: the button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
 	local is_closing, pressed = false, nil --: is(pressed, Optional(Pressed))
-	local began_on = nil --: is(began_on, Optional(HTMLElement))
+	local began_on = nil --: is(began_on, Optional(browsers.Element))
 	-- What has presses of its own, also in a line of a list.
 	local function is_control(at)
 		--: is(at, matching.Origin)
@@ -428,7 +431,7 @@ function M.new(browser, native, o)
 		is_by_key, is_down = false, true
 		local node = browser.Element.of(e.target)
 		began_on = node
-		local button = node and node.closest("button")
+		local button = browser.HTMLElement.of(node and node.closest("button"))
 		pressed = button and { node = button, box = button.getBoundingClientRect() } or nil
 		is_closing = all_menus.pressed(e)
 		settle()
@@ -527,14 +530,14 @@ function M.new(browser, native, o)
 	end, {})
 	-- Sets what a slider stands for.
 	local function slide(node, is_dragged)
-		--: is(node, Optional(HTMLElement)); is(is_dragged, Boolean)
+		--: is(node, Optional(browsers.EventTarget)); is(is_dragged, Boolean)
 		--: returns(Boolean)
 		local range, input = range_of(node), browser.HTMLInputElement.of(node)
 		if range and input then range.set_value(input.valueAsNumber / 100, is_dragged) end
 		return range ~= nil
 	end
 	root.listen.input(function(e)
-		local node = browser.Element.of(e.target)
+		local node = browser.HTMLElement.of(e.target)
 		if slide(node, true) then return settle() end
 		local field = field_of(node)
 		if not node or not field or not is_text(node) then return end
@@ -544,7 +547,7 @@ function M.new(browser, native, o)
 		is_due = true
 		native.typed(node, field)
 	end, {})
-	local left = weak.create() --: is(left, weak.WeakTable(HTMLElement, Left))
+	local left = weak.create() --: is(left, weak.WeakTable(browsers.Element, Left))
 	root.listen.focusout(function(e)
 		if is_updating then return end
 		local node, thing = browser.Element.of(e.target), thing_at(e.target) --: is(thing, Optional(things.PageElement))
@@ -697,7 +700,8 @@ function M.new(browser, native, o)
 		--: is(key, controls.Key)
 		--: returns(Boolean)
 		local name, is_known = (key.is_ctrl_pressed and "ctrl+" or "") .. (key.is_alt_pressed and "alt+" or "") .. (key.is_shift_pressed and "shift+" or "") .. (key.is_super_pressed and "super+" or "") .. (key.key_name or ""), false
-		local all = (root.querySelector("dialog:modal") or root).querySelectorAll("[aria-keyshortcuts]")
+		local modal_dialog_or_root = root.querySelector("dialog:modal") or root --: is(modal_dialog_or_root, browsers.Element)
+		local all = modal_dialog_or_root.querySelectorAll("[aria-keyshortcuts]")
 		for i = 0, all.length - 1 do
 			local thing = thing_at(all.item(i)) --: is(thing, Optional(things.PageElement))
 			if thing and thing.discriminator == "button" then
@@ -727,8 +731,11 @@ function M.new(browser, native, o)
 		while at do
 			local from = at.from
 			if from.discriminator == "thing" then
-				local takes, ends = press_on(at.node, from.page_element, from.id_prefix, key)
-				if takes or ends then return takes end
+				local html_node = browser.HTMLElement.of(at.node)
+				if html_node then
+					local takes, ends = press_on(html_node, from.page_element, from.id_prefix, key)
+					if takes or ends then return takes end
+				end
 			else end
 			at = origin(at.node.parentElement)
 		end

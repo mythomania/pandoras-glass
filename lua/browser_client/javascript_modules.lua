@@ -41,7 +41,7 @@ local ways = require("pdog.viewer")
 -- tabs_above(): whether the tab strip is above the rest of the bar, and not between it and what the window shows.
 --: Shared = { tabs_above = Function({}, { Boolean }), activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.BindingIndex }
 --: is_data_type(Shared)
---: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.HTMLElement }, { Optional(String) }) }
+--: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.Element }, { Optional(String) }) }
 --: is_data_type(Shown)
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
