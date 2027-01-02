@@ -8,23 +8,19 @@
 --     revoke_access(): Revokes the access to the object, and that of its implementations to their dependencies. So what they have returned before can't do
 --       anything any more either. To revoke the access of one user only, create an object for each user.
 --
--- A dependency that is a proxy is passed as a proxy of its own for each object. All others are data, and are passed as they are.
+-- Dependencies pass through a membrane of their own for each object: functions and objects are wrapped, and data is passed as it is.
 local proxies = require("revocable_replaceable_proxy")
 
 return function(create_implementation, access_revoked_failure)
 	return function(dependencies)
 		local revoke_functions, is_access_revoked = {}, false
 		local function create_with_own_proxies(create_any_implementation, shared_dependencies)
+			local dependency_access, _, revoke_dependency_access = proxies.create_revocable_replaceable_proxy({
+				get_dependency = function(dependency_name) return shared_dependencies[dependency_name] end,
+			}, access_revoked_failure)
+			revoke_functions[#revoke_functions + 1] = revoke_dependency_access
 			local own_dependencies = {}
-			for dependency_name, dependency in pairs(shared_dependencies) do
-				if proxies.is_revocable_replaceable_proxy(dependency) then
-					local own_proxy, _, revoke_dependency_access = proxies.create_revocable_replaceable_proxy(dependency, access_revoked_failure)
-					own_dependencies[dependency_name] = own_proxy
-					revoke_functions[#revoke_functions + 1] = revoke_dependency_access
-				else
-					own_dependencies[dependency_name] = dependency
-				end
-			end
+			for dependency_name in pairs(shared_dependencies) do own_dependencies[dependency_name] = dependency_access.get_dependency(dependency_name) end
 			return create_any_implementation(own_dependencies)
 		end
 
