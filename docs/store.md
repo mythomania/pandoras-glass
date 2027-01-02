@@ -94,7 +94,7 @@ Large contents are files in `<store>-contents/`, named by their SHA-256; the dat
 
 No store operation should block a window.
 
-- Structured data is encoded, and written whole, at once. With formatted text of 270 KB a save after typing takes 3.6 ms (median; longest of 200: 19 ms). With 1.4 MB it takes 27 ms (median), 39 ms for 99 of 100, and single saves of 1,100 took 150 to 430 ms, with the disk shared with other work. Indexing takes 50 ms and 0.3 s in the background, during which changes wait. A save adds about 8 bytes to the history, and one in 1,000 a whole copy.
+- Structured data is encoded, and written whole, at once. With formatted text of 270 KB a save after typing takes 3.6 ms (median; longest of 200: 19 ms). With 1.4 MB it takes 27 ms (median), 99 of 100 saves take under 60 ms, and single saves of 1,100 took 100 to 430 ms, with the disk shared with other work. Indexing takes 50 ms and 0.3 s in the background, during which changes wait. A save adds about 8 bytes to the history, and one in 1,000 a whole copy.
 - Large lists fill over time until `is_done`; after large changes the old list stays until the new one is ready. Poll every 20 ms. While a list is sorted by a field for the first time, it is ordered by title.
 - While another process writes, a change is tried for 50 ms and then queued. `close` waits until 5 seconds pass without progress; what is still queued then is lost and reported. Killing the program loses the queue.
 - Very large changes run in slices of about 30 ms and remain one change. Readers see the earlier state until it's done, other changes wait, and a failure leaves nothing changed.
