@@ -256,8 +256,9 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 - Proposed, not decided: symbols with short names (HTML's, in `data/net/html-entities.txt`) in the same suggestions, after the emoji, and a search for all Unicode characters by name.
 - **Input method for all apps** ("we'd need that as part of the 'everything' support eventually"): shortcodes, compose sequences and text replacement in every app. One interface, with an
   implementation for each system: `zwp_input_method_v2` (Hyprland, Sway, niri), `zwp_input_method_v1` (KDE), IBus (GNOME), IBus or XIM (X11), and those of Windows and macOS. With v2 only one can run
-  at a time, so for people who use Fcitx or IBus it can only replace those once it can also do their input, such as Chinese and Japanese. It sees what is typed in other apps, so what it may do with that
-  has to be limited.
+  at a time. So that people keep Fcitx or IBus with their languages and dictionaries, pdog passes keys on to those ("fcitx/ibus proxy /j") and shows what they answer. Fcitx's D-Bus interface has that:
+  `ProcessKeyEvent`, `CommitString`, and the list of candidates in `UpdateClientSideUI`. IBus: keys and text yes, the list not confirmed. To solve: Fcitx must leave the v2 place to pdog, and apps that
+  talk to Fcitx or IBus directly bypass pdog. An input method sees what is typed in other apps, so what it may do with that has to be limited.
 - Hints of buttons in the main row cover the editing tools above it in small windows. They should appear where there are no controls.
 - **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
   `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
