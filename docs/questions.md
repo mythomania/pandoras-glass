@@ -320,7 +320,9 @@ Design: [boards.md](boards.md).
 - A pasted file becomes an embedded image (up to 16 MB), a linked rectangle, or a canvas file node. Over an image, only items and text paste.
 - Excalidraw's drawings are shown with clean lines. The stored background color is shown (inverted in dark mode) at the window's opacity.
 - At most 12 files are live (2 films, 2 models). Web addresses are cards, loaded on click.
-- tldraw: reading only, later.
+- A tldraw file of version 1 becomes one of the current version when a change is saved, as in tldraw. The app doesn't say so before saving. Should it ask?
+- Pages of a tldraw file are chosen with a button above the window. They can't be created, renamed or deleted.
+- What a tldraw file contains but isn't shown, such as an image on the web, always stands beside the file's name. What only looks different, such as fonts, is listed where the name is shown in full.
 - A Markdown file on a board shows formatted (or as text at once?); Escape ends editing, then leaves; controls show only with focus, so unsaved changes have no sign otherwise; small zoom shows the
   preview; double click goes into it instead of opening a window; closing keeps unsaved text without asking.
 - A crash within a second of a huge edit (over 500 items) loses that step; the alternative is a stutter.

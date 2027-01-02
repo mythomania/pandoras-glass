@@ -541,7 +541,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 ## Smaller items and known gaps
 
-- **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
   - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
   - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.

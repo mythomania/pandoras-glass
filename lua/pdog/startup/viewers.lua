@@ -347,8 +347,8 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 	local opening_boards = require("pdog.opening_boards")
 	table.insert(ways, 5, require("pdog.viewers.board").new({ text = text_way, find_default_view = view_of, find_parent_folder_address = o.above, opener = opening_boards.new(disk_addresses, {
 		tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms },
-		random_bytes = generate_random_bytes, palette = shipped.palette,
-		readers = opening_boards.readers({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }),
+		random_bytes = generate_random_bytes, palette = shipped.palette, palettes_by_board_format = { tldraw = require("boards.tldraw.tldraw_line_colors").TLDRAW_LINE_COLORS },
+		readers = require("pdog.startup.board_codecs")({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }),
 		font = letters, kind = function(path) return file_system.find_file_type(path) end, read_file = function(path) return (file_system.read_file(path)) end,
 		read_picture = function(bytes, side, done) read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image, why) done(image, why) end) end,
 		picture_of = o.picture_of, things = o.things,
