@@ -107,32 +107,35 @@ function M.create_page_loader(options)
 			on_session_id(answer.value.sessionId)
 		end))
 	end
-	local function run_script(operation_sequence, session_id, script_text, arguments, on_error, on_result)
+	-- is_part_of_form_submission: a lost answer then leaves it unknown what became of the submission. Otherwise the page is only read.
+	local function run_script(operation_sequence, session_id, is_part_of_form_submission, script_text, arguments, on_error, on_result)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(session_id, String)
+		--: is(is_part_of_form_submission, Boolean)
 		--: is(script_text, String)
 		--: is(arguments, List(json.Json))
 		--: is(on_error, OnError)
 		--: is(on_result, Function({ String }, {}))
 		--: returns()
 		operation_sequence.set_current_operation(webdriver.executeScript(connection, { session = session_id, body = { script = script_text, args = arguments } }, function(answer, outcome)
-			if not answer then return on_error(results_from_responses.error_result_from_outcome(outcome, true)) end
+			if not answer then return on_error(results_from_responses.error_result_from_outcome(outcome, is_part_of_form_submission)) end
 			on_result(schema.text_from_json(answer.value) or "")
 		end))
 	end
 
 	local open_url, create_page
 	-- Calls back with the page once it hasn't changed for stable_ms.
-	local function wait_until_stable(operation_sequence, session_id, callback)
+	local function wait_until_stable(operation_sequence, session_id, is_part_of_form_submission, callback)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(session_id, String)
+		--: is(is_part_of_form_submission, Boolean)
 		--: is(callback, PageCallback)
 		--: returns()
 		local last_state, unchanged_since_ms, started_ms = "", event_loop.now_ms(), event_loop.now_ms()
 		local function check_state()
 			--: returns()
 			if operation_sequence.is_canceled() then return end
-			run_script(operation_sequence, session_id, PAGE_STATE_SCRIPT, {}, callback, function(state)
+			run_script(operation_sequence, session_id, is_part_of_form_submission, PAGE_STATE_SCRIPT, {}, callback, function(state)
 				local now_ms = event_loop.now_ms()
 				if state ~= last_state then last_state, unchanged_since_ms = state, now_ms end
 				if not (state:find("^complete ") and now_ms - unchanged_since_ms >= options.stable_ms) and now_ms - started_ms < 10 * options.stable_ms then return event_loop.schedule(check_state, now_ms + options.stable_ms / 5) end
@@ -167,9 +170,9 @@ function M.create_page_loader(options)
 				return run_in_turn(callback, function(operation_sequence, finish)
 					with_session_id(operation_sequence, finish, function(session_id)
 						local function submit_form()
-							run_script(operation_sequence, session_id, SUBMIT_FORM_SCRIPT, { extracted_form.form_number, { discriminator = "list", items = json_entries } }, finish, function(script_error)
+							run_script(operation_sequence, session_id, true, SUBMIT_FORM_SCRIPT, { extracted_form.form_number, { discriminator = "list", items = json_entries } }, finish, function(script_error)
 								if script_error ~= "" then return finish(results.failed(script_error)) end
-								wait_until_stable(operation_sequence, session_id, finish)
+								wait_until_stable(operation_sequence, session_id, true, finish)
 							end)
 						end
 						if page_number == own_page_number then return submit_form() end
@@ -190,13 +193,13 @@ function M.create_page_loader(options)
 			with_session_id(operation_sequence, finish, function(session_id)
 				operation_sequence.set_current_operation(webdriver.navigateTo(connection, { session = session_id, body = { url = urls.serialize_url(url) } }, function(_, outcome)
 					if outcome.discriminator ~= "answer" then return finish(results_from_responses.error_result_from_outcome(outcome, false)) end
-					run_script(operation_sequence, session_id, "return String((performance.getEntriesByType('navigation')[0] || {}).responseStatus || '')", {}, finish, function(status)
+					run_script(operation_sequence, session_id, false, "return String((performance.getEntriesByType('navigation')[0] || {}).responseStatus || '')", {}, finish, function(status)
 						local status_code = tonumber(status) or 200
 						if status_code >= 400 then
 							page_number = page_number + 1
 							return finish((status_code == 503 or status_code == 429) and { discriminator = "not now", error_message = status } or results.failed(status))
 						end
-						wait_until_stable(operation_sequence, session_id, finish)
+						wait_until_stable(operation_sequence, session_id, false, finish)
 					end)
 				end))
 			end)

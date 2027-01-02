@@ -20,6 +20,14 @@ in [settled.md](settled.md). What is wanted but not built is in [backlog.md](bac
 - How far does "everything has to be semantic" go?
 - Typing help (errors, completion, explanations) can be turned off for everything, a type or a file, not for one place in a text.
 
+## How operations end
+
+- What was done but failed afterwards (renamed, but it can't be found; written, but it can't be read back; deleted, but its tags stay) still ends with "unclear".
+  It happened, so it isn't "failed" either, which leaves "done". What does "done" give where its value is the new object and that can't be had? And how is what
+  went wrong afterwards told, as "done" has no place for it?
+- Reading no longer ends with "unclear", but its type still says that it can. Should the types say it too? Every function that reads would take another kind of
+  callback.
+
 ## Files, folders and windows
 
 - A saved edited JPEG loses a little quality each time, unannounced; quality follows the file unless `edited_jpeg_quality` is set.
