@@ -25,7 +25,7 @@ local rewrite = require("annotated_lua.form.rewrite")
 local syntax = require("annotated_lua.syntax")
 local children = syntax.children
 
-local CHANGE_FIELDS = { asked = "string", modules = "table", handed = "table", steps = "table" }
+local CHANGE_FIELDS = { asked = "string", modules = "table", handed = "table", steps = "table", moved_files_and_folders = "table", moved_declarations = "table" }
 local STEP_FIELDS = { find = "string", where = "string", write = "string", with = "table", same_program = "boolean" }
 
 return function(meaning, world)
@@ -70,6 +70,13 @@ return function(meaning, world)
 			end
 		end
 		has_right_fields(record, CHANGE_FIELDS, "a change", label)
+		if record.moved_files_and_folders or record.moved_declarations then
+			if record.steps or record.handed or record.moved_files_and_folders and record.moved_declarations then
+				add("a change has either 'steps', 'moved_files_and_folders' or 'moved_declarations', as each refers to the code as it is before")
+			end
+			if problems[1] then return nil, problems end
+			return { asked = record.asked, steps = {}, symbols = {}, modules = {}, old_names = {}, moved_files_and_folders = record.moved_files_and_folders, moved_declarations = record.moved_declarations }
+		end
 		if type(record.steps) ~= "table" or not record.steps[1] then add("'steps' is a list of { find, where, write }, and there is none") end
 		if problems[1] then return nil, problems end
 
@@ -203,7 +210,26 @@ return function(meaning, world)
 			end
 			if problems[1] then return nil, problems end
 			step.plan = write and rewrite.plan(write, find, names_of_modules, computed, change.handed)
-			step.gone_of = old_names.of_step(step, names_of_modules, function(name, status) change.old_names[name] = old_names.stronger(change.old_names[name], status) end)
+			-- A step that puts a name in the place of a name can rename a local, and then each local is renamed with all that refers to it, or not at all.
+			step.writes_single_name = write ~= nil and (one.write:find("^[%a_][%w_]*$") or one.write:find("^%$[%a_][%w_]*$")) ~= nil
+			-- One that only renames locals does away with their names only where they are in scope, which the places tell.
+			local renames_only_locals = false
+			if step.writes_single_name and step.where_node then
+				local function visit(inner)
+					if inner.type == "Paren" then return visit(inner.expr) end
+					if inner.type == "Binary" and inner.op == "and" then
+						visit(inner.left)
+						visit(inner.right)
+					elseif inner.type == "Binary" and inner.op == "==" and inner.left.type == "Call" and inner.left.callee.name == "role" and inner.right.type == "String" and inner.right.value == "local" then
+						renames_only_locals = true
+					end
+				end
+				visit(step.where_node)
+			end
+			step.gone_of = old_names.of_step(step, names_of_modules, function(name, status)
+				if not renames_only_locals then change.old_names[name] = old_names.stronger(change.old_names[name], status) end
+			end)
+			if renames_only_locals then step.gone_of = function() end end
 			change.steps[#change.steps + 1] = step
 		end
 		if problems[1] then return nil, problems end
@@ -427,6 +453,29 @@ return function(meaning, world)
 		end
 	end
 	M.new_mover = new_mover
+
+	-- The Id that declares the local variable which the place renames, or nil
+	local function local_renamed_by_place(file, place)
+		local node = place.step and place.step.writes_single_name and place.node
+		if not node then return nil end
+		local declaration = node.type == "Id" and node or node.type == "Name" and file.names.declarations[node]
+		return type(declaration) == "table" and declaration.type == "Id" and declaration or nil
+	end
+	-- The bytes in which a local variable can be named: the innermost function that declares it, with the comments above that, or the whole file
+	function M.scope_of_local(file, declaration)
+		local from, to = 1, #file.source
+		patterns.walk(file.chunk, function(node)
+			if node.type == "Function" and node.from <= declaration.from and declaration.to <= node.to and node.to - node.from < to - from then from, to = node.from, node.to end
+		end)
+		local function line_start(at)
+			while at > 1 and file.source:byte(at - 1) ~= 10 do at = at - 1 end
+			return at
+		end
+		from = line_start(from)
+		while from > 1 and file.source:sub(line_start(from - 1), from - 1):find("^%s*%-%-") do from = line_start(from - 1) end
+		return from, to
+	end
+	M.local_renamed_by_place = local_renamed_by_place
 
 	-- What is thrown for a place whose needs carry.lua can't fill
 	local WAITS = {}
@@ -680,12 +729,34 @@ return function(meaning, world)
 			left = different
 		end
 		-- The most of `list` that works, by halves
+		-- The places that rename the same local variable only work together, so each group of them is one item of the list.
+		local groups, group_of = {}, {}
+		for _, place in ipairs(left) do
+			local declaration = local_renamed_by_place(file, place)
+			local group = declaration and group_of[declaration]
+			if not group then
+				group = {}
+				groups[#groups + 1] = group
+				if declaration then group_of[declaration] = group end
+			end
+			group[#group + 1] = place
+		end
+		local function places_in_groups(list)
+			local all = {}
+			for _, group in ipairs(list) do
+				for _, place in ipairs(group) do all[#all + 1] = place end
+			end
+			return all
+		end
+		local function refuse_groups(list, reason)
+			for _, place in ipairs(places_in_groups(list)) do refuse(place, reason) end
+		end
 		local function most_of(list)
 			if #list == 0 then return {} end
-			local result, reason = attempt(change, file, list)
+			local result, reason = attempt(change, file, places_in_groups(list))
 			if result then return list, result end
 			if #list == 1 then
-				refuse(list[1], reason)
+				refuse_groups(list, reason)
 				return {}
 			end
 			local middle = math.floor(#list / 2)
@@ -695,15 +766,16 @@ return function(meaning, world)
 			for _, one in ipairs(second) do both[#both + 1] = one end
 			if #both == #list or #both == 0 then
 				-- Each half works, but not both.
-				if #both == #list then for _, one in ipairs(list) do refuse(one, reason) end end
+				if #both == #list then refuse_groups(list, reason) end
 				return {}
 			end
-			local joined, why = attempt(change, file, both)
+			local joined, why = attempt(change, file, places_in_groups(both))
 			if joined then return both, joined end
-			for _, one in ipairs(both) do refuse(one, why) end
+			refuse_groups(both, why)
 			return {}
 		end
-		local kept, result = most_of(left)
+		local kept_groups, result = most_of(groups)
+		local kept = places_in_groups(kept_groups)
 		if not kept[1] then return file.source, { { old_from = 1, old_to = #file.source, new_from = 1 } }, refused, {} end
 		local written = {}
 		for _, place in ipairs(kept) do
