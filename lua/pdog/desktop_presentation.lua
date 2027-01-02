@@ -60,7 +60,7 @@ local windows = require("window.window")
 --: is_data_type(Tool)
 -- What the controls beside a window continue from when other content replaces theirs in the same window, as "next" does: the pointer may be on
 -- a button, whose popup then stays open. control_rows_width_limit_px: the width that the rows of buttons were wrapped at.
---: AdjacentControlsStateBeforeContentReplacement = { popups_released_for_replacement_content = Optional(besides.ReleasedAdjacentControlPopups), is_pointer_over_control_rows = Boolean, control_rows_width_limit_px = Optional(Number) }
+--: AdjacentControlsStateBeforeContentReplacement = { popups_released_for_replacement_content = Optional(besides.ReleasedAdjacentControlPopups), is_pointer_over_control_rows = Boolean, control_rows_width_limit_px = Optional(Number), dismissed_button_hint_text = Optional(String) }
 --: is_data_type(AdjacentControlsStateBeforeContentReplacement)
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
 --:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
@@ -377,6 +377,16 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		noted:record_change("open")
 	end
 	local chooser_nears = {} --: is(chooser_nears, Map(String, Function({ String }, { elements.Element })))
+	-- One table, as the function that uses these is at LuaJIT's limit of 60 upvalues.
+	-- control_rows_width_limit_px: the width that the rows of buttons were last wrapped at. It's kept while the pointer is on them, so that a change of the window's size, as by zooming, doesn't move a button.
+	-- hovered_button_hint_text, dismissed_button_hint_text: the hint of the button that the pointer is on, and the hint that a click has ended. An ended one
+	-- doesn't come back until the pointer has left the button, as the button reports its hint again with each movement of the pointer, and Hyprland 0.57.2
+	-- sends one after a click.
+	local adjacent_control_interaction = { hovered_button_hint_text = nil, dismissed_button_hint_text = state_before_content_replacement and state_before_content_replacement.dismissed_button_hint_text, is_pointer_over_control_rows = state_before_content_replacement ~= nil and state_before_content_replacement.is_pointer_over_control_rows, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new(),
+		editing_control_keys = { tools = true, stroke_color = true, fill_color = true, stroke_size = true },
+		control_rows_line_width_limit_px = nil, control_rows_width_limit_px = state_before_content_replacement and state_before_content_replacement.control_rows_width_limit_px, released_adjacent_control_popups = state_before_content_replacement and state_before_content_replacement.popups_released_for_replacement_content }
+	--: is(adjacent_control_interaction.control_rows_width_limit_px, Optional(Number)); is(adjacent_control_interaction.control_rows_line_width_limit_px, Optional(Number))
+	--: is(adjacent_control_interaction.hovered_button_hint_text, Optional(String)); is(adjacent_control_interaction.dismissed_button_hint_text, Optional(String))
 	-- tip_on: the control that the tip belongs to
 	local tip_on = nil --: is(tip_on, Optional(String))
 	-- tip_ms: when it may appear.
@@ -388,6 +398,8 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		--: returns(Function({ Optional(String) }, {}))
 		return function(hint)
 			--: is(hint, Optional(String))
+			if hint and hint == adjacent_control_interaction.dismissed_button_hint_text then return end
+			adjacent_control_interaction.hovered_button_hint_text, adjacent_control_interaction.dismissed_button_hint_text = hint, nil
 			tip_of, tip_on, tip_ms = hint and function() return { text = hint, image = nil } end or nil, id, o.now_ms() + HINT_MS
 			noted:record_change("tip")
 		end
@@ -502,12 +514,6 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	end
 	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
 	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
-	-- One table, as the function that uses these is at LuaJIT's limit of 60 upvalues.
-	-- control_rows_width_limit_px: the width that the rows of buttons were last wrapped at. It's kept while the pointer is on them, so that a change of the window's size, as by zooming, doesn't move a button.
-	local adjacent_control_interaction = { is_pointer_over_control_rows = state_before_content_replacement ~= nil and state_before_content_replacement.is_pointer_over_control_rows, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new(),
-		editing_control_keys = { tools = true, stroke_color = true, fill_color = true, stroke_size = true },
-		control_rows_line_width_limit_px = nil, control_rows_width_limit_px = state_before_content_replacement and state_before_content_replacement.control_rows_width_limit_px, released_adjacent_control_popups = state_before_content_replacement and state_before_content_replacement.popups_released_for_replacement_content }
-	--: is(adjacent_control_interaction.control_rows_width_limit_px, Optional(Number)); is(adjacent_control_interaction.control_rows_line_width_limit_px, Optional(Number))
 	local function report_control_drag_in_progress(is_in_progress)
 		--: is(is_in_progress, Boolean)
 		--: returns()
@@ -1160,6 +1166,11 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		local function handle_popup_event(e)
 			--: is(e, windows.WindowEvent)
 			--: returns(Boolean)
+			-- A click ends the hint of the button, which would cover what the click brings up.
+			if e.discriminator == "pointer_button" and e.is_pressed and tip_of then
+				tip_of, adjacent_control_interaction.dismissed_button_hint_text = nil, adjacent_control_interaction.hovered_button_hint_text
+				noted:record_change("tip")
+			else end
 			if popups_of_this_window.window_path_popup and popups_of_this_window.window_path_popup.handle_window_path_popup_event(e) then return true end
 			local near = marks.attached_popup
 			if near and near:handle_event(e) then
@@ -1411,7 +1422,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	end, replace = function(new)
 		local adjacent_controls = popups_of_this_window.adjacent_controls
 		local released_adjacent_control_popups = adjacent_controls and adjacent_controls:release_popups_for_replacement_window_content() or nil
-		local replacement, why_not = open_window(o, new, under, false, { popups_released_for_replacement_content = released_adjacent_control_popups, is_pointer_over_control_rows = adjacent_control_interaction.is_pointer_over_control_rows, control_rows_width_limit_px = adjacent_control_interaction.control_rows_width_limit_px })
+		local replacement, why_not = open_window(o, new, under, false, { popups_released_for_replacement_content = released_adjacent_control_popups, is_pointer_over_control_rows = adjacent_control_interaction.is_pointer_over_control_rows, control_rows_width_limit_px = adjacent_control_interaction.control_rows_width_limit_px, dismissed_button_hint_text = adjacent_control_interaction.dismissed_button_hint_text })
 		if not replacement and released_adjacent_control_popups then besides.close_released_adjacent_control_popups(released_adjacent_control_popups) end
 		return replacement, why_not
 	end, open_tab = function(new) return open_window(o, new, under, true, nil) end, come = window.show_content, is_active_tab = window.is_content_shown, close = window.close, forget = window.discard_saved_position, switch_to_window = window.switch_to_window, request_activation = window.request_activation, set_title = window.set_title, size = window.get_size, move_and_resize = window.move_and_resize, copy = window.set_clipboard, read_clipboard = window.read_clipboard,

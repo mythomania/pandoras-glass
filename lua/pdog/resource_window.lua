@@ -2310,7 +2310,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local own_control_rows = find_own_control_rows()
 		if own_control_rows then
 			-- The button that opens everything, those of the tools, and those that viewers add for an action.
-			local has_other_button_by_action_id = { all_actions = true } --: is(has_other_button_by_action_id, Map(String, Boolean))
+			-- "Done editing" ("apply") is with the tools, and only there in edit mode.
+			local has_other_button_by_action_id = { all_actions = true, apply = true } --: is(has_other_button_by_action_id, Map(String, Boolean))
 			if now_view and editing then for _, tool in ipairs(now_view.tools or {}) do has_other_button_by_action_id[tool.id] = true end end
 			for _, by in ipairs(program.viewers or {}) do
 				local asked = by.on_demand_options
@@ -2502,6 +2503,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local tabs = tabbing and own and tabbing.list(own)
 		if tabs then out[#out + 1] = { id = "tabs", label = "Tabs", lines = {}, is_kept = true, tabs = tabs } end
 		add_buttons(out)
+		-- In edit mode, all of them stay wherever the pointer is: one that went away would move others.
+		if view and editing then for _, one in ipairs(out) do one.is_kept = true end end
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
 		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "loses" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left

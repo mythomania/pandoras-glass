@@ -4384,6 +4384,7 @@ lua/window/window.lua TouchUpEvent: discriminator id x y time_ms is_shift_presse
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
 lua/window/window.lua TouchCancelEvent: discriminator id popup
 lua/window/window.lua WindowResizeEvent: discriminator device_width device_height popup
+lua/window/window.lua WindowOriginMovedEvent: discriminator
 lua/window/window.lua ScaleChangeEvent: discriminator scale popup
 lua/window/window.lua FrameEvent: discriminator popup
 lua/window/window.lua PopupClosedEvent: discriminator popup
