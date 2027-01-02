@@ -27,7 +27,7 @@ function M.decide_target_entry(situation)
 	if is_equal(declared_state, target_state) then return "already in agreement" end
 	if not agreed_state then
 		-- Only setting what isn't set overwrites nothing.
-		return target_state.discriminator == "entry is absent" and "write to target" or "conflict"
+		return target_state.expected_entry_value == nil and "write to target" or "conflict"
 	end
 	if is_equal(target_state, agreed_state) then return "write to target" end
 	if is_equal(declared_state, agreed_state) then return "declare target state" end

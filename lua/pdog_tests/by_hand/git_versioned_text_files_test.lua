@@ -40,7 +40,9 @@ local function create_repository(world)
 end
 
 local function save(files, expected_version_id, replaced, removed, joined_version_id, description)
-	return files.local_versioned_text_files.save_text_file_version({ expected_newest_version_id = expected_version_id, replaced_text_files = replaced, removed_text_file_paths = removed or {}, requested_version_description = description or "change", joined_version_id = joined_version_id })
+	local outcome, save_error = files.local_versioned_text_files.save_text_file_version({ expected_newest_version_id = expected_version_id, replaced_text_files = replaced, removed_text_file_paths = removed or {}, requested_version_description = description or "change", joined_version_id = joined_version_id })
+	if not outcome then return nil, save_error.discriminator end
+	return outcome.saved_text_file_version_id, not outcome.saved_text_file_version_id and "outdated" or nil
 end
 
 local function in_world(body)
@@ -77,7 +79,7 @@ T.what_is_refused = in_world(function(world)
 	local files, directory_path = create_repository(world)
 	local first = assert(save(files, "", { a = "1" }))
 	local _, outdated = save(files, "", { a = "2" })
-	eq(outdated.discriminator, "newest text file version outdated")
+	eq(outdated, "outdated")
 	for _, bad_path in ipairs({ "../a", "/a", "a//b", ".git/config", "a/", "" }) do eq((save(files, first, { [bad_path] = "x" })), nil, bad_path) end
 	-- Of two that save at the same time, one gets through.
 	local outcomes = {}
@@ -85,7 +87,7 @@ T.what_is_refused = in_world(function(world)
 	for i, one in ipairs({ files, other_files }) do
 		coroutine_tasks.start_task(function()
 			local version_id, save_error = save(one, first, { a = "from " .. i })
-			outcomes[#outcomes + 1] = version_id and "saved" or save_error.discriminator
+			outcomes[#outcomes + 1] = version_id and "saved" or save_error
 		end)
 	end
 	coroutine_tasks.await(function(continue)
@@ -93,7 +95,7 @@ T.what_is_refused = in_world(function(world)
 		look()
 	end)
 	table.sort(outcomes)
-	eq(table.concat(outcomes, ", "), "newest text file version outdated, saved")
+	eq(table.concat(outcomes, ", "), "outdated, saved")
 end)
 
 T.a_branch_that_is_checked_out_stays = in_world(function(world)
@@ -120,8 +122,7 @@ T.exchanging_with_another_computer = in_world(function(world)
 	assert(b.advance_to_text_file_version("", first))
 	local from_a, from_b = assert(save(files_a, first, { a = "2" })), assert(save(files_b, first, { b = "2" }))
 	assert(a.send_newest_version_to_copy("shared"))
-	local _, send_error = b.send_newest_version_to_copy("shared")
-	eq(send_error.discriminator, "newest text file version outdated")
+	eq(assert(b.send_newest_version_to_copy("shared")), "newest version outdated")
 	eq(assert(b.fetch_newest_version_of_copy("shared")), from_a)
 	local common = assert(b.list_newest_common_version_ids(from_a, from_b))
 	eq(#common, 1) eq(common[1], first)

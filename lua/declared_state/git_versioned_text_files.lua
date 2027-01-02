@@ -164,8 +164,8 @@ function M.create_git_versioned_text_files(dependencies)
 
 	local function move_branch(old_version_id, new_version_id)
 		--: is(old_version_id, String); is(new_version_id, String)
-		--: returns(True, Nil)
-		--: returns(Nil, versioned_text_files.TextFileSaveError)
+		--: returns(versioned_text_files.NewestVersionReplacementOutcome, Nil)
+		--: returns(Nil, StorageError)
 		local output, git_error = run_git(git.for_each_ref.call({ git.for_each_ref.format("%(refname) %(worktreepath)"), git.for_each_ref.text(branch_ref) }), READ_ONLY_GIT_COMMAND)
 		if not output then return nil, git_error end
 		for name, working_tree_path in output:gmatch("(%S+) ([^\n]*)\n") do
@@ -178,10 +178,10 @@ function M.create_git_versioned_text_files(dependencies)
 		end
 		-- An empty old ID means that the branch must not exist yet: git-update-ref(1).
 		local moved, move_error = run_git(git.update_ref.call({ git.update_ref.text(branch_ref), git.update_ref.text(new_version_id), git.update_ref.text(old_version_id) }), { git_input_text = nil, may_change_repository = true, needs_network = false })
-		if moved then return true, nil end
+		if moved then return "newest version replaced", nil end
 		local newest_version_id = find_ref_version_id(branch_ref)
-		if newest_version_id == new_version_id then return true, nil end
-		if newest_version_id and newest_version_id ~= old_version_id then return nil, versioned_text_files.newest_text_file_version_outdated end
+		if newest_version_id == new_version_id then return "newest version replaced", nil end
+		if newest_version_id and newest_version_id ~= old_version_id then return "newest version outdated", nil end
 		return nil, move_error
 	end
 
@@ -236,7 +236,7 @@ function M.create_git_versioned_text_files(dependencies)
 			local old_version_id, object_ids_by_path = request.expected_newest_version_id, {} --: is(object_ids_by_path, Map(String, String))
 			local newest_version_id, find_error = find_newest_version_id()
 			if not newest_version_id then return nil, find_error end
-			if newest_version_id ~= old_version_id then return nil, versioned_text_files.newest_text_file_version_outdated end
+			if newest_version_id ~= old_version_id then return { saved_text_file_version_id = nil }, nil end
 			for _, removed_path in ipairs(request.removed_text_file_paths) do object_ids_by_path[removed_path] = "" end
 			for file_path, content in pairs(request.replaced_text_files) do
 				if not is_valid_text_file_path(file_path) then return nil, reject_request("not a path for a text file: " .. file_path) end
@@ -264,9 +264,9 @@ function M.create_git_versioned_text_files(dependencies)
 			local commit_output, commit_error = run_git(git.commit_tree.call(arguments), { git_input_text = request.requested_version_description, may_change_repository = false, needs_network = false })
 			if not commit_output then return nil, commit_error end
 			local new_version_id = commit_output:gsub("%s+$", "")
-			local is_moved, move_error = move_branch(old_version_id, new_version_id)
-			if not is_moved then return nil, move_error end
-			return new_version_id, nil
+			local move_outcome, move_error = move_branch(old_version_id, new_version_id)
+			if not move_outcome then return nil, move_error end
+			return { saved_text_file_version_id = move_outcome == "newest version replaced" and new_version_id or nil }, nil
 		end,
 	} --: is(local_files, versioned_text_files.VersionedTextFiles)
 
@@ -295,10 +295,10 @@ function M.create_git_versioned_text_files(dependencies)
 			if name_error then return nil, name_error end
 			local newest_version_id, find_error = find_newest_version_id()
 			if not newest_version_id then return nil, find_error end
-			if newest_version_id == "" then return true, nil end
+			if newest_version_id == "" then return "newest version replaced", nil end
 			local sent, send_error = run_git(git.push.call({ git.push.raw("--quiet"), git.push.raw("--no-follow-tags"), git.push.text(copy_name), git.push.raw(newest_version_id .. ":" .. branch_ref) }), { git_input_text = nil, may_change_repository = true, needs_network = true })
-			if sent then return true, nil end
-			if send_error.discriminator == "request rejected" and send_error.rejection_message:find("[rejected]", 1, true) then return nil, versioned_text_files.newest_text_file_version_outdated end
+			if sent then return "newest version replaced", nil end
+			if send_error.discriminator == "request rejected" and send_error.rejection_message:find("[rejected]", 1, true) then return "newest version outdated", nil end
 			return nil, send_error
 		end,
 		list_newest_common_version_ids = function(first_version_id, second_version_id)

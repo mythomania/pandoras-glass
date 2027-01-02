@@ -17,10 +17,13 @@ The engine and configuration files as its first target are built. No screen uses
 | `declared_state_engine.lua` | interface: what screens use. Plans changes, lists them, undoes them |
 | `versioned_text_files.lua` | interface: text files that are saved together as versions, and exchanged with other computers |
 | `merging_declared_state_engine.lua` | the engine. It knows only the interfaces |
-| `target_entry_decision.lua` | what happens to one entry |
+| `target_comparison.lua`, `target_entry_decision.lua`, `target_state_by_entry.lua` | comparing a target with what is declared, and what happens to one entry |
+| `declared_value_merge.lua` | merging two changes of one value, item by item in lists |
 | `declaration_layers.lua`, `declaration_version_merge.lua`, `declared_entry_document.lua` | the files that say what is declared, and merging two versions of them |
 | `git_versioned_text_files.lua` | the files in git |
 | `configuration_file_target.lua`, `data_file_entries.lua` | configuration files: the target, and single entries of a data file. It can only reach its own file, through `lua/files/replaceable_text_file.lua` |
+
+Hyprland's format is in `lua/data/hyprland_configuration.lua`. It isn't one of the formats in `lua/data/languages.lua`, so the composition root has to create it.
 
 ## What is declared
 
@@ -36,11 +39,18 @@ layers/<layer>/<target>.toml    [entries]
                                 theme = "dark"
                                 [absent]
                                 font = true
+                                [json]
+                                proxy = 'null'
+                                [undecided]
+                                size = [{ value = 2 }, { value = 3 }]
 ```
 
-- **An entry is in one of three states:** it has a value, it is absent, or nothing is declared about it. Only the first two change a target.
+- **An entry is in one of four states:** it has a value, it is absent, it is undecided between several states, or nothing is declared about it. Only the first two change a target.
+- **A table is declared as its single entries,** so that each can be merged and overridden by itself. Declaring a table replaces all entries in it.
+- **`[json]` has the values that TOML can't say,** as JSON in a text: null, and lists and tables with null in them.
+- **`[undecided]` has the entries that two computers changed differently.** Each alternative has a `value`, `json`, `absent = true` or `undeclared = true`. Whoever declares a state for the entry decides it, in the app or by hand.
 - **The layer with the highest priority decides,** among those that apply to the computer. Without `computers`, a layer applies to all.
-- **If the list of layers can't be read, or a file belongs to no layer, nothing is planned.** Otherwise a typing mistake would look like everything had been withdrawn. An entry that can't be read only blocks itself.
+- **What can't be read blocks only what it could change.** Otherwise a typing mistake would look like everything had been withdrawn. An entry that can't be read blocks itself, and a file or a layer that can't be read blocks the entries that it could decide. Only if the whole list of layers can't be read is nothing planned.
 - **The repository has no working tree.** One would be out of date after each change, and committing it by hand would revert that change. Who wants to edit by hand clones it and pushes.
 
 A second repository belongs to one computer and is never sent anywhere. It has the state that both sides last agreed on, what the target had before an entry was first declared, and what each change did to each target. These can be values that the person never declared.
@@ -52,7 +62,7 @@ A second repository belongs to one computer and is never sent anywhere. It has t
 | as agreed | changed | The layer that decides gets the target's state. |
 | changed | as agreed | The target gets the declared state. |
 | both the same | | They agree from now on. |
-| changed | changed | Conflict. Both stay until the person decides. |
+| changed | changed | Lists are merged by item. Anything else is a conflict, and both stay until the person decides. |
 | a value, never agreed | nothing | The target gets the value. |
 | anything else, never agreed | different | Conflict. |
 | withdrawn | as agreed | The target gets back what it had before the entry was declared. |
@@ -60,7 +70,11 @@ A second repository belongs to one computer and is never sent anywhere. It has t
 | nothing | anything | It stays, and is only listed. |
 | anything | unknown | Nothing happens, and the reason is listed. |
 
+**Lists are merged like texts,** with the list that both last agreed on as the common version. Items that one side added, removed or replaced are changed on the other side too, and the order stays. If both added different items at the same place, both are kept, in an order that doesn't depend on the computer. If both replaced the same item differently, only that item is in conflict: everything else is merged at once.
+
 An entry is also left alone if one side has a value where the other has a table. When the person requests something, they have seen the target's state, so it counts as agreed. That's how conflicts are decided.
+
+**What can't be done holds back only itself.** If a target can't make a change, or needs to know where to put the entry, the entry stays declared and is listed with the reason, and the target gets the other changes. The next synchronization tries it again. The same goes for a state of the target that no file can say, such as a list with both null and a date: the target keeps it.
 
 ## Changes
 
@@ -75,7 +89,7 @@ After a crash, the next plan finishes the record from what the targets have, and
 
 **Undoing** merges the version before the change into the present one, with the version after it as the common one. An entry that was changed again later stays and is listed. The target gets back what it had before the change if it still has what the change wrote. So undoing the decision of a conflict opens the conflict again. A layer stays as long as something is declared in it. Undoing is a change like any other, so it can be undone. Versions, such as those of packages, can only be restored on the computer where they changed. The merge of two computers can't be undone as a whole, only the changes in it.
 
-**Merging with another computer** compares entry by entry with every newest common version. A commit is only made once all conflicts are decided. Until then, the changes of the other computer that don't conflict wait too.
+**Merging with another computer** compares entry by entry, and lists item by item, with the newest common version. It always succeeds: an entry that both changed differently becomes undecided, with the states of both, and everything else is merged. Every computer keeps what it has for that entry until somebody decides it on one of them. The result doesn't depend on which computer merges. If there are several newest common versions, because both merged at the same time, these are merged first. If one computer declares a value where the other one declares a table, that path becomes undecided between the value and the whole table. An entry that only one version can't read stays in the text as it is, and the others are merged. Only if nothing in a file can be read, or the other version changed exactly the entry that can't be read, does the file get both texts with the marks that git uses, and block its entries until somebody edits it.
 
 ## Configuration files
 
@@ -84,9 +98,10 @@ After a crash, the next plan finishes the record from what the targets have, and
 - File systems that can't exchange names, such as NFS, get an ordinary replacement directly after a last check. What a program writes in between is lost there.
 - A symbolic link stays one. Permissions and the extended attributes that programs set are kept, access control lists aren't. Read-only files and files with several hard links are refused.
 - If the program is known to overwrite its file while it runs, nothing is written until it has ended. If it's unknown whether it runs, it counts as running.
-- These can't be declared, so they are listed as unknown and never changed: null, a name that occurs several times (`ExecStart` in systemd, `bind` in Hyprland), and anything that follows a syntax error.
-- A list is one value, so two changes of the same list conflict.
-- If one entry can't be changed, the other changes to that file wait too, as a plan is applied completely or not at all.
+- **A name that occurs several times is a list,** such as `ExecStart` in systemd and `bind` in Hyprland. One with a single item is the same as the name once, and an empty one is the same as no name. Only the lines of the items that change are edited. Sections with the same name, such as `[Peer]` in WireGuard's files, are a list of tables, so a single one of their entries can't be declared. In JSON, TOML and YAML the same name twice is a mistake, and the entry is unknown.
+- Where a name stands among other names isn't declared. New ones come after the others of the same name, or last in their section.
+- These are listed as unknown and never changed: anything that follows a syntax error, and lines between `# hyprlang if` and `# hyprlang endif`.
+- Hyprland since 0.57 reads `hyprland.lua`. That's a program, so its entries can't be declared.
 - A crash between exchanging the names and deleting the old file leaves a hidden file named `.NAME.1.pdog-new`. It isn't deleted later, as it could have the only copy of something.
 - Undoing the creation of a file leaves it empty.
 

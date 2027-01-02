@@ -3,7 +3,9 @@ local configuration_file_target = require("declared_state.configuration_file_tar
 local coroutine_tasks = require("coroutine_tasks")
 local data_file_entries = require("declared_state.data_file_entries")
 local file_system_replaceable_text_file = require("files.file_system_replaceable_text_file")
+local hyprland_configuration = require("data.hyprland_configuration")
 local languages = require("data.languages")
+local syntax_tree = require("data.syntax_tree")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -12,11 +14,18 @@ local files = support.files.get_file_system()
 local progress_reporter, never_canceled = { report_task_progress = function() end }, { is_cancellation_requested = function() return false end, await_cancellation_request = function() end }
 
 -- file_functions: replace those of the real file system.
-local function open_target(path, program, file_functions)
+local function find_format(path)
+	if path:find("%.conf$") then
+		local language = hyprland_configuration.create_hyprland_configuration_language({ create_syntax_node = syntax_tree.new, finish_syntax_tree = syntax_tree.finish, create_language_from_specification = syntax_tree.language })
+		return assert(data_file_entries.find_data_file_format("hyprland", language))
+	end
 	local found = assert(languages.find_format_by_file_name(path))
+	return assert(data_file_entries.find_data_file_format(found.id, found.language))
+end
+local function open_target(path, program, file_functions)
 	return configuration_file_target.create_configuration_file_target({
 		configuration_file = file_system_replaceable_text_file.create_file_system_replaceable_text_file({ replaceable_text_file_system = setmetatable(file_functions or {}, { __index = files }), replaceable_text_file_path = path }),
-		configuration_file_format = assert(data_file_entries.find_data_file_format(found.id, found.language)),
+		configuration_file_format = find_format(path),
 		hash_file_content = function(content) return "hash of " .. content end, configured_program = program, delay_timer = { wait_for_duration = function() return true end },
 	})
 end
@@ -96,6 +105,36 @@ T.broken_files_are_unknown = in_directory(function(directory)
 	eq(#snapshot.unreadable_snapshot_entries[1].unreadable_entry_path, 0)
 	local _, planning_error = plan(open_target(directory .. "/a.toml"), { "a" }, "y")
 	eq(planning_error.discriminator, "target change impossible")
+end)
+
+local function plan_changes(target, changes) return target.plan_target_entry_changes(assert(target.read_target_snapshot()).target_state_id, changes, progress_reporter, never_canceled) end
+local function list(...) return { discriminator = "declared list", declared_list_items = { ... } } end
+
+T.repeated_names_are_lists = in_directory(function(directory)
+	local path = directory .. "/hyprland.conf"
+	assert(files.replace_file(path, "# mine\nbind = SUPER, Q, killactive\nbind = SUPER, T, exec, kitty # terminal\n\ngeneral {\n    gaps_in = 5\n}\n"))
+	local target = open_target(path)
+	eq(assert(target.read_target_snapshot()).writes_lists_as_repeated_names, true)
+	local change = assert(plan(target, { "bind" }, list("SUPER, Q, killactive", "SUPER, F, fullscreen", "SUPER, T, exec, kitty")))
+	eq(change.target_change_preview.previewed_target_effects[1].effect_value_before, "[SUPER, Q, killactive; SUPER, T, exec, kitty]")
+	assert(change.apply_target_change({}, progress_reporter, never_canceled))
+	eq(files.read_file(path), "# mine\nbind = SUPER, Q, killactive\nbind = SUPER, F, fullscreen\nbind = SUPER, T, exec, kitty # terminal\n\ngeneral {\n    gaps_in = 5\n}\n")
+	path = directory .. "/a.service"
+	assert(files.replace_file(path, "[Service]\nExecStart=/bin/a\n"))
+	assert(apply(open_target(path), { "Service", "ExecStart" }, list("", "/bin/b", "/bin/c")))
+	eq(files.read_file(path), "[Service]\nExecStart=\nExecStart=/bin/b\nExecStart=/bin/c\n")
+end)
+
+T.what_is_impossible_is_named = in_directory(function(directory)
+	local path = directory .. "/a.toml"
+	assert(files.replace_file(path, "a = 'x'\nb = 'x'\n"))
+	local target = open_target(path)
+	local _, planning_error = plan_changes(target, { { changed_entry_path = { "a" }, requested_entry_value = "y" }, { changed_entry_path = { "b" }, requested_entry_value = { discriminator = "null" } } })
+	eq(planning_error.discriminator, "target change impossible") eq(#planning_error.impossible_entry_changes, 1) eq(planning_error.impossible_entry_changes[1].impossible_entry_path[1], "b")
+	path = directory .. "/a.json"
+	assert(files.replace_file(path, '{ "a": 1, "b": 2 }\n'))
+	assert(apply(open_target(path), { "b" }, { discriminator = "null" }))
+	eq(files.read_file(path), '{ "a": 1, "b": null }\n')
 end)
 
 T.a_running_program_would_overwrite_it = in_directory(function(directory)

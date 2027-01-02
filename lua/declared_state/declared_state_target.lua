@@ -2,6 +2,7 @@
 -- A target only knows its own state. Comparing it with what is declared, and deciding what to change, is up to whoever uses it.
 local cancellation_signals = require("cancellation_signal")
 local failures = require("failures")
+local json = require("web.json")
 local progress_reporters = require("progress_reporter")
 local results = require("results")
 
@@ -12,7 +13,8 @@ local M = {}
 --: DeclaredDateTime = { discriminator = "date time", declared_date_time_text = String }
 --: DeclaredList = { discriminator = "declared list", declared_list_items = List(DeclaredValue) }
 --: DeclaredRecord = { discriminator = "declared record", declared_record_fields = Map(String, DeclaredValue) }
---: DeclaredValue = OneOf(String, Number, Boolean, DeclaredInteger, DeclaredDateTime, DeclaredList, DeclaredRecord)
+-- JsonNull: the entry is set, but to nothing, as null in JSON and YAML, or a name without a value in an INI file. That differs from an entry that isn't there.
+--: DeclaredValue = OneOf(String, Number, Boolean, json.JsonNull, DeclaredInteger, DeclaredDateTime, DeclaredList, DeclaredRecord)
 
 -- target_entry_path: such as { "decoration", "blur", "size" }, or { "firefox" }.
 -- is_entry_chosen_by_person: nil if the target can't tell, as when it doesn't record which packages are only dependencies.
@@ -24,7 +26,11 @@ local M = {}
 --: UnreadableTargetEntry = { unreadable_entry_path = List(String), unreadable_entry_reason = String }
 -- target_state_id: differs from that of another snapshot if anything has changed in between, also whether a program that would overwrite a change is running.
 -- snapshot_entries: only what is set. What is missing has its default, unless it's in unreadable_snapshot_entries.
---: TargetSnapshot = { target_state_id = String, snapshot_entries = List(TargetEntry), unreadable_snapshot_entries = List(UnreadableTargetEntry) }
+-- writes_lists_as_repeated_names: whether the target has lists only as names that occur several times, as INI files do. A list with one item can't be told from that item then, so the snapshot has
+--   the item: a value, or the entries of a record.
+--: TargetSnapshot = {
+--:   target_state_id = String, snapshot_entries = List(TargetEntry), unreadable_snapshot_entries = List(UnreadableTargetEntry), writes_lists_as_repeated_names = Boolean,
+--: }
 
 -- requested_entry_value: nil removes the entry, so that its default applies.
 -- requested_placement_id: nil leaves an entry where it is. A new one needs it if the target has several places.
@@ -66,11 +72,14 @@ local M = {}
 -- The target has changed since the snapshot or plan, so nothing was done.
 --: TargetStateOutdated = { discriminator = "target state outdated" }
 M.target_state_outdated = { discriminator = "target state outdated" } --: is(M.target_state_outdated, TargetStateOutdated)
+-- impossible_entry_reason: for display.
+--: ImpossibleEntryChange = { impossible_entry_path = List(String), impossible_entry_reason = String }
 -- The change can't be made, as when two packages exclude each other, or a configuration doesn't build. change_rejection_reasons: for display.
---: TargetChangeImpossible = { discriminator = "target change impossible", change_rejection_reasons = List(String) }
--- The person has to choose a place for a new entry. placement_label: for display.
+-- impossible_entry_changes: the requested changes to leave out, so that the others can be planned again without them. {} if none of them is possible, or it can't be told which one isn't.
+--: TargetChangeImpossible = { discriminator = "target change impossible", change_rejection_reasons = List(String), impossible_entry_changes = List(ImpossibleEntryChange) }
+-- The person has to choose a place for a new entry. target_placement_label: for display. The other changes can be planned without it.
 --: TargetPlacement = { target_placement_id = String, target_placement_label = String }
---: TargetPlacementRequired = { discriminator = "target placement required", possible_target_placements = List(TargetPlacement) }
+--: TargetPlacementRequired = { discriminator = "target placement required", unplaced_entry_path = List(String), possible_target_placements = List(TargetPlacement) }
 --: UserAgreementMissing = { discriminator = "user agreement missing" }
 M.user_agreement_missing = { discriminator = "user agreement missing" } --: is(M.user_agreement_missing, UserAgreementMissing)
 -- Applying stopped halfway. The target has to be read again to know its state.

@@ -1,5 +1,4 @@
 -- The engine for declared state (declared_state.merging_declared_state_engine), with storage and targets in memory.
-local cancellation_signals = require("cancellation_signal")
 local coroutine_condition_variable = require("coroutine_condition_variable")
 local coroutine_tasks = require("coroutine_tasks")
 local data_file_entries = require("declared_state.data_file_entries")
@@ -7,7 +6,6 @@ local entry_states = require("declared_state.declared_entry_state")
 local languages = require("data.languages")
 local merging_declared_state_engine = require("declared_state.merging_declared_state_engine")
 local targets = require("declared_state.declared_state_target")
-local versioned_text_files = require("declared_state.versioned_text_files")
 local support = ...
 -- Describes a value with everything in it, so that two tables can be compared.
 local function describe(compared_value)
@@ -20,7 +18,11 @@ end
 local function eq(got, want, what) support.eq(describe(got), describe(want), what) end
 local T = {}
 
-local TOML_FORMAT = assert(data_file_entries.find_data_file_format("toml", assert(languages.find_format_by_file_name("a.toml")).language))
+local function find_format(file_name)
+	local found = assert(languages.find_format_by_file_name(file_name))
+	return assert(data_file_entries.find_data_file_format(found.id, found.language))
+end
+local DOCUMENT_FORMATS = { toml_document_format = find_format("a.toml"), json_document_format = find_format("a.json") }
 local absent, value = entry_states.entry_is_absent, entry_states.create_value_state
 local next_number = 0
 
@@ -76,23 +78,29 @@ local function create_memory_files(shared_versions, steps)
 		save_text_file_version = function(request)
 			pass_step(steps)
 			if files.failure then return nil, files.failure end
-			if request.expected_newest_version_id ~= files.newest then return nil, versioned_text_files.newest_text_file_version_outdated end
+			if request.expected_newest_version_id ~= files.newest then return {} end
 			local texts = files.newest == "" and {} or copy(shared_versions[files.newest].texts)
 			for path, text in pairs(request.replaced_text_files) do texts[path] = text end
 			for _, path in ipairs(request.removed_text_file_paths) do texts[path] = nil end
-			return save({ files.newest ~= "" and files.newest or nil, request.joined_version_id }, texts, request.requested_version_description)
+			local parents = {}
+			for _, parent in ipairs({ files.newest, request.joined_version_id or "" }) do if parent ~= "" then parents[#parents + 1] = parent end end
+			return { saved_text_file_version_id = save(parents, texts, request.requested_version_description) }
 		end,
 	}
 	files.exchange = {
 		list_newest_common_version_ids = function(first, second)
-			local first_ancestors, second_ancestors, newest = list_ancestors(first), list_ancestors(second), nil
-			for id in pairs(first_ancestors) do if second_ancestors[id] and (not newest or id > newest) then newest = id end end
-			return { newest }
+			local first_ancestors, second_ancestors, common_ids, older_ids = list_ancestors(first), list_ancestors(second), {}, {}
+			for id in pairs(first_ancestors) do
+				if second_ancestors[id] then for _, parent in ipairs(shared_versions[id].parent_text_file_version_ids) do for older_id in pairs(list_ancestors(parent)) do older_ids[older_id] = true end end end
+			end
+			for id in pairs(first_ancestors) do if second_ancestors[id] and not older_ids[id] then common_ids[#common_ids + 1] = id end end
+			table.sort(common_ids)
+			return common_ids
 		end,
 		advance_to_text_file_version = function(expected, id)
-			if files.newest ~= expected then return nil, versioned_text_files.newest_text_file_version_outdated end
+			if files.newest ~= expected then return "newest version outdated" end
 			files.newest = id
-			return true
+			return "newest version replaced"
 		end,
 	}
 	function files.text(path) return files.newest ~= "" and shared_versions[files.newest].texts[path] or nil end
@@ -104,7 +112,13 @@ local function create_memory_files(shared_versions, steps)
 	return files
 end
 
--- entries: values by name. versions: nil for a target without versions.
+-- entries: values by name, where "a/b" is the entry b of the record a. versions: nil for a target without versions.
+local function name_from_path(entry_path) return table.concat(entry_path, "/") end
+local function path_from_name(name)
+	local path = {}
+	for part in name:gmatch("[^/]+") do path[#path + 1] = part end
+	return path
+end
 local function create_memory_target(steps, entries, versions)
 	local target = { entries = entries, versions = versions, unreadable = {}, effects_removed = false }
 	local function get_state_id()
@@ -113,15 +127,23 @@ local function create_memory_target(steps, entries, versions)
 			local names = {}
 			for name in pairs(map) do names[#names + 1] = name end
 			table.sort(names)
-			for _, name in ipairs(names) do parts[#parts + 1] = name .. "=" .. tostring(map[name]) end
+			for _, name in ipairs(names) do parts[#parts + 1] = name .. "=" .. describe(map[name]) end
 		end
 		return table.concat(parts, "\n")
 	end
 	local function plan(state_id, changes, version_change)
 		if target.planning_error then return nil, target.planning_error end
 		if state_id ~= get_state_id() then return nil, targets.target_state_outdated end
+		local impossible, unplaced_name = {}, nil
+		for _, change in ipairs(changes) do
+			local name = name_from_path(change.changed_entry_path)
+			if target.impossible and target.impossible[name] then impossible[#impossible + 1] = { impossible_entry_path = change.changed_entry_path, impossible_entry_reason = target.impossible[name] } end
+			if target.placements and target.placements[name] and not change.requested_placement_id then unplaced_name = name end
+		end
+		if #impossible > 0 then return nil, { discriminator = "target change impossible", change_rejection_reasons = {}, impossible_entry_changes = impossible } end
+		if unplaced_name then return nil, { discriminator = "target placement required", unplaced_entry_path = path_from_name(unplaced_name), possible_target_placements = target.placements[unplaced_name] } end
 		local effects = {}
-		for i, change in ipairs(changes) do effects[i] = { affected_item_name = change.changed_entry_path[1], target_effect_kind = change.requested_entry_value == nil and "removed" or target.entries[change.changed_entry_path[1]] == nil and "added" or "changed", is_effect_requested = true } end
+		for i, change in ipairs(changes) do effects[i] = { affected_item_name = name_from_path(change.changed_entry_path), target_effect_kind = change.requested_entry_value == nil and "removed" or target.entries[name_from_path(change.changed_entry_path)] == nil and "added" or "changed", is_effect_requested = true } end
 		return {
 			target_change_preview = {
 				previewed_target_effects = effects, previewed_file_edits = {}, irreversible_effect_descriptions = {}, unknown_effect_descriptions = {}, newly_granted_permission_descriptions = {},
@@ -133,7 +155,7 @@ local function create_memory_target(steps, entries, versions)
 				local application_results = {}
 				for i, change in ipairs(changes) do
 					pass_step(steps)
-					local name = change.changed_entry_path[1]
+					local name = name_from_path(change.changed_entry_path)
 					if not target.is_postponed then
 						target.entries[name] = change.requested_entry_value
 						if target.versions then target.versions[name] = change.requested_entry_value ~= nil and "1" or nil end
@@ -152,8 +174,8 @@ local function create_memory_target(steps, entries, versions)
 		read_target_snapshot = function()
 			if target.read_error then return nil, target.read_error end
 			local snapshot_entries = {}
-			for name, entry_value in pairs(target.entries) do snapshot_entries[#snapshot_entries + 1] = { target_entry_path = { name }, target_entry_value = entry_value, is_entry_chosen_by_person = target.chosen and target.chosen[name] } end
-			return { target_state_id = get_state_id(), snapshot_entries = snapshot_entries, unreadable_snapshot_entries = target.unreadable }
+			for name, entry_value in pairs(target.entries) do snapshot_entries[#snapshot_entries + 1] = { target_entry_path = path_from_name(name), target_entry_value = entry_value, is_entry_chosen_by_person = target.chosen and target.chosen[name] } end
+			return { target_state_id = get_state_id(), snapshot_entries = snapshot_entries, unreadable_snapshot_entries = target.unreadable, writes_lists_as_repeated_names = target.writes_lists_as_repeated_names or false }
 		end,
 		plan_target_entry_changes = function(state_id, changes) return plan(state_id, changes, nil) end,
 	}
@@ -186,7 +208,7 @@ local function create_computer(name, entries, versions, shared_versions)
 		computer.engine = merging_declared_state_engine.create_merging_declared_state_engine({
 			engine_targets = { { engine_target_key = "app", state_of_engine_target = computer.target.state, versions_of_engine_target = versions and computer.target.versioned_state or nil } },
 			declaration_files = computer.declarations.versions, declaration_version_exchange = computer.declarations.exchange, this_computer_files = computer.records.versions, this_computer_id = name,
-			toml_format_of_declarations = TOML_FORMAT, create_condition_variable = coroutine_condition_variable.create_condition_variable,
+			declaration_document_formats = DOCUMENT_FORMATS, create_condition_variable = coroutine_condition_variable.create_condition_variable,
 			create_unique_change_id_suffix = function()
 				next_number = next_number + 1
 				return ("%032x"):format(next_number)
@@ -215,10 +237,10 @@ local function create_computer(name, entries, versions, shared_versions)
 		local plan = assert(run(function() return computer.engine.plan_change_reversal(change_id, create_context("undo")) end))
 		return assert(computer.apply(plan)).applied_declared_state_change_id, plan.declared_state_change_preview
 	end
-	function computer.pull(other, decisions)
-		local plan = assert(run(function() return computer.engine.plan_declaration_merge(other.declarations.newest, decisions or {}, create_context("merge")) end))
-		local applied, apply_error = computer.apply(plan)
-		return plan.declared_state_change_preview, applied, apply_error
+	function computer.pull(other)
+		local plan = assert(run(function() return computer.engine.plan_declaration_merge(other.declarations.newest, create_context("merge")) end))
+		assert(computer.apply(plan))
+		return plan.declared_state_change_preview
 	end
 	return computer
 end
@@ -358,10 +380,10 @@ function T.what_is_unknown_stays()
 	-- A broken list of layers says nothing, rather than that nothing is declared.
 	computer.declarations.replace_text("layers.toml", "[everywhere\n")
 	local _, planning_error = computer.plan_sync()
-	eq(planning_error.discriminator, "declarations unreadable")
+	eq(planning_error.declared_state_error_cause, "layer list unreadable")
 	computer.declarations.replace_text("layers.toml", "")
-	_, planning_error = computer.plan_sync()
-	eq(planning_error.discriminator, "declarations unreadable")
+	preview = computer.sync()
+	eq({ #preview.previewed_target_changes, preview.blocked_declared_entries[1].entry_block_cause, #preview.blocked_declared_entries }, { 0, "declaration unreadable", 2 })
 	computer.declarations.replace_text("layers.toml", "[everywhere]\npriority = 0\n")
 	computer.declarations.replace_text("layers/everywhere/app.toml", "[entries]\nb = \n")
 	eq(#computer.sync().previewed_target_changes, 0)
@@ -392,20 +414,29 @@ function T.two_computers()
 	eq(second.target.entries, { theme = "mine", font = "Sans", size = "1" })
 	first.declare({ font = value("Serif"), size = value("2") })
 	second.declare({ theme = value("dark"), size = value("3") })
-	local preview, applied, apply_error = second.pull(first)
+	local preview = second.pull(first)
 	eq(#preview.declaration_version_conflicts, 1)
-	eq(applied, nil)
-	eq(apply_error.discriminator, "declaration merge undecided")
-	local conflict = preview.declaration_version_conflicts[1]
-	eq(conflict.conflicting_file_entry_path, { "size" })
-	preview, applied = second.pull(first, { { merged_declaration_file_path = conflict.conflicting_declaration_file_path, merged_declaration_entry_path = { "size" }, kept_declaration_version = "other version" } })
-	assert(applied)
-	eq(#preview.declaration_version_conflicts, 0)
-	second.sync()
-	eq(second.target.entries, { theme = "dark", font = "Serif", size = "2" })
+	eq(preview.declaration_version_conflicts[1].conflicting_file_entry_path, { "size" })
+	eq(second.declarations.text("layers/everywhere/app.toml"):match("%[undecided%].*"), '[undecided]\nsize = [{ value = "2" }, { value = "3" }]\n')
+	-- The undecided entry stays as it is on both, and everything else goes on.
+	preview = second.sync()
+	eq(second.target.entries, { theme = "dark", font = "Serif", size = "3" })
+	local blocked = preview.blocked_declared_entries[1]
+	eq({ #preview.blocked_declared_entries, blocked.entry_block_cause, blocked.blocked_entry_path, blocked.blocking_layer_name }, { 1, "declaration undecided", { "size" }, "everywhere" })
+	eq(blocked.undecided_entry_states, { { alternative_entry_state = value("2") }, { alternative_entry_state = value("3") } })
 	first.pull(second)
-	first.sync()
-	eq(first.target.entries, second.target.entries)
+	preview = first.sync()
+	eq(first.target.entries, { theme = "dark", font = "Serif", size = "2" })
+	eq(#preview.blocked_declared_entries, 1)
+	first.declare({ font = value("Mono") })
+	eq(first.target.entries, { theme = "dark", font = "Mono", size = "2" })
+	-- One decides, and the other gets the decision.
+	first.declare({ size = value("2") })
+	eq(first.declarations.text("layers/everywhere/app.toml"):find("undecided", 1, true), nil)
+	second.pull(first)
+	preview = second.sync()
+	eq(second.target.entries, { theme = "dark", font = "Mono", size = "2" })
+	eq({ #preview.blocked_declared_entries, #preview.target_entry_conflicts }, { 0, 0 })
 	eq(first.declarations.newest, second.declarations.newest)
 	-- Undoing on one computer reaches the other, which gets back what it had.
 	local withdrawal = first.declare({ theme = false })
@@ -439,16 +470,16 @@ function T.nothing_is_done_with_an_outdated_plan()
 	local plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
 	computer.target.entries.theme = "blue"
 	local _, apply_error = computer.apply(plan)
-	eq(apply_error.discriminator, "declared state outdated")
+	eq(apply_error.declared_state_error_cause, "declared state outdated")
 	eq({ computer.target.entries.theme, computer.declarations.newest }, { "blue", "" })
 	plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
 	computer.declarations.replace_text("note.txt", "")
 	_, apply_error = computer.apply(plan)
-	eq(apply_error.discriminator, "declared state outdated")
+	eq(apply_error.declared_state_error_cause, "declared state outdated")
 	plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
 	assert(computer.apply(plan))
 	_, apply_error = computer.apply(plan)
-	eq(apply_error.discriminator, "declared state outdated")
+	eq(apply_error.declared_state_error_cause, "declared state outdated")
 end
 
 function T.a_license_has_to_be_accepted()
@@ -456,7 +487,7 @@ function T.a_license_has_to_be_accepted()
 	computer.target.agreements = { { user_agreement_id = "l", user_agreement_title = "License", user_agreement_text = "" } }
 	local plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
 	local _, apply_error = computer.apply(plan)
-	eq({ apply_error.discriminator, computer.declarations.newest }, { "user agreement missing", "" })
+	eq({ apply_error.declared_state_error_cause, computer.declarations.newest }, { "user agreement missing", "" })
 	eq(plan.declared_state_change_preview.has_only_requested_reversible_effects, false)
 	assert(run(function() return plan.apply_declared_state_change({ app = { "l" } }, progress_reporter, never_canceled) end))
 	eq(computer.target.entries, { theme = "dark" })
@@ -464,12 +495,13 @@ end
 
 function T.failures_and_postponement()
 	local computer = create_computer("a", { theme = "light" })
-	computer.target.planning_error = { discriminator = "target change impossible", change_rejection_reasons = { "no" } }
-	local _, planning_error = computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE)
-	eq({ planning_error.discriminator, computer.declarations.newest }, { "requested target plan failed", "" })
+	-- A target that can't do anything now: what is declared stays, and is tried again.
+	computer.target.planning_error = { discriminator = "service unavailable" }
+	local _, preview = computer.declare({ theme = value("dark") }, nil, EVERYWHERE)
+	eq({ #preview.failed_target_plans, #preview.previewed_target_changes, computer.target.entries.theme }, { 1, 0, "light" })
 	computer.target.planning_error = nil
 	computer.target.application_error = { discriminator = "target change incomplete", incomplete_change_reason = "no" }
-	local plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
+	local plan = assert(computer.plan_sync())
 	eq(assert(computer.apply(plan)).target_application_outcomes[1].target_application_error.discriminator, "target change incomplete")
 	eq(computer.target.entries, { theme = "light" })
 	computer.target.application_error = nil
@@ -481,8 +513,232 @@ function T.failures_and_postponement()
 	eq(computer.target.entries, { theme = "dark" })
 	computer.declarations.failure = { discriminator = "request rejected", rejection_message = "disk full" }
 	plan = assert(computer.plan_declare({ theme = value("blue") }))
-	_, planning_error = computer.apply(plan)
-	eq({ planning_error.discriminator, computer.target.entries.theme }, { "request rejected", "dark" })
+	local _, apply_error = computer.apply(plan)
+	eq({ apply_error.declared_state_error_cause, apply_error.declared_state_error_description, computer.target.entries.theme }, { "storage failed", "disk full", "dark" })
+end
+
+local function list(...) return { discriminator = "declared list", declared_list_items = { ... } } end
+local function record(fields) return { discriminator = "declared record", declared_record_fields = fields } end
+local null = { discriminator = "null" }
+local APP_FILE = "layers/everywhere/app.toml"
+
+function T.both_sides_change_a_list()
+	local computer = create_computer("a", {})
+	computer.declare({ keys = value(list("a", "b", "c", "d")) }, nil, EVERYWHERE)
+	computer.target.entries.keys = list("a", "b", "c", "D", "e")
+	computer.declarations.replace_text(APP_FILE, '[entries]\nkeys = ["x", "a", "b", "d"] # mine\n')
+	local preview = computer.sync()
+	eq(#preview.target_entry_conflicts, 0)
+	eq(computer.target.entries.keys, list("x", "a", "b", "D", "e"))
+	eq(computer.declarations.text(APP_FILE), '[entries]\nkeys = ["x", "a", "b", "D", "e"] # mine\n')
+	eq(#computer.sync().previewed_target_changes, 0)
+	-- One item is in conflict. The others are merged, and it waits.
+	computer.target.entries.keys = list("x", "a", "b", "program", "e", "f")
+	computer.declarations.replace_text(APP_FILE, '[entries]\nkeys = ["a", "b", "mine", "e"]\n')
+	preview = computer.sync()
+	eq(#preview.target_entry_conflicts, 1)
+	eq(computer.target.entries.keys, list("a", "b", "program", "e", "f"))
+	eq(computer.declarations.text(APP_FILE), '[entries]\nkeys = ["a", "b", "mine", "e", "f"]\n')
+	preview = computer.sync()
+	eq({ #preview.target_entry_conflicts, #preview.previewed_target_changes, #preview.previewed_declaration_effects }, { 1, 0, 0 })
+	computer.declare({ keys = value(list("a", "b", "mine", "e", "f")) })
+	eq(computer.target.entries.keys, list("a", "b", "mine", "e", "f"))
+	eq(#computer.sync().target_entry_conflicts, 0)
+end
+
+function T.undoing_a_merged_list_keeps_later_items()
+	local computer = create_computer("a", {})
+	computer.declare({ keys = value(list("a", "b")) }, nil, EVERYWHERE)
+	local change = computer.declare({ keys = value(list("a", "b", "c")) })
+	computer.target.entries.keys = list("z", "a", "b", "c")
+	computer.sync()
+	local _, preview = computer.undo(change)
+	eq({ #preview.declaration_version_conflicts, #preview.target_entry_conflicts }, { 0, 0 })
+	eq(computer.target.entries.keys, list("z", "a", "b"))
+end
+
+function T.null_is_a_value()
+	local computer = create_computer("a", { font = null })
+	computer.declare({ theme = value(null) }, nil, EVERYWHERE)
+	eq(computer.target.entries, { theme = null, font = null })
+	computer.target.entries.theme = list("a", null)
+	computer.sync()
+	eq(computer.declarations.text(APP_FILE):find("null", 1, true) ~= nil, true)
+	eq(#computer.sync().previewed_declaration_effects, 0)
+	computer.declare({ font = value("Sans") })
+	computer.declare({ font = false, theme = absent })
+	eq(computer.target.entries, { font = null })
+end
+
+function T.repeated_names()
+	local computer = create_computer("a", { bind = "first" })
+	computer.target.writes_lists_as_repeated_names = true
+	computer.declare({ bind = value(list("first")) }, nil, EVERYWHERE)
+	eq(#computer.sync().previewed_target_changes, 0)
+	computer.declare({ bind = value(list("first", "second")) })
+	computer.target.entries.bind = list("zero", "first", "second")
+	computer.declarations.replace_text(APP_FILE, '[entries]\nbind = ["first"]\n')
+	eq(#computer.sync().target_entry_conflicts, 0)
+	eq(computer.target.entries.bind, list("zero", "first"))
+	-- Without any item left, the name isn't there.
+	computer.declare({ bind = value(list()) })
+	eq(computer.target.entries, {})
+	eq({ #computer.sync().previewed_target_changes, #computer.sync().previewed_declaration_effects }, { 0, 0 })
+	-- Sections with the same name.
+	local one, two = record({ Name = "a" }), record({ Name = "b" })
+	computer.declare({ Peer = value(list(one, two)) })
+	eq(#computer.sync().previewed_target_changes, 0)
+	computer.target.entries.Peer = list(one)
+	computer.sync()
+	eq(#computer.sync().previewed_target_changes, 0)
+	eq(computer.declarations.text(APP_FILE):find('"b"', 1, true), nil)
+end
+
+function T.an_impossible_entry_holds_back_only_itself()
+	local computer = create_computer("a", { c = "0" })
+	computer.target.impossible = { a = "no" }
+	computer.target.placements = { b = { { target_placement_id = "left", target_placement_name = "Left" } } }
+	local _, preview = computer.declare({ a = value("1"), b = value("1"), c = value("1") }, nil, EVERYWHERE)
+	eq(computer.target.entries, { c = "1" })
+	local cause_by_name = {}
+	for _, blocked in ipairs(preview.blocked_declared_entries) do cause_by_name[blocked.blocked_entry_path[1]] = blocked.entry_block_cause end
+	eq(cause_by_name, { a = "target can't make change", b = "target placement required" })
+	eq(#preview.failed_target_plans, 0)
+	-- They stay declared, and are tried again.
+	eq(#computer.sync().blocked_declared_entries, 2)
+	computer.target.impossible, computer.target.placements = nil, nil
+	eq(#computer.sync().blocked_declared_entries, 0)
+	eq(computer.target.entries, { a = "1", b = "1", c = "1" })
+end
+
+-- What no file can say isn't overwritten and doesn't stop the rest.
+function T.a_value_that_cannot_be_declared()
+	local computer = create_computer("a", {})
+	computer.declare({ a = value("1"), b = value("1") }, nil, EVERYWHERE)
+	local strange = list(null, { discriminator = "date time", declared_date_time_text = "2026-01-01" })
+	computer.target.entries.a, computer.target.entries.b = strange, "2"
+	local preview = computer.sync()
+	eq(preview.blocked_declared_entries[1].entry_block_cause, "declaration can't have the value")
+	eq(computer.target.entries, { a = strange, b = "2" })
+	eq(computer.declarations.text(APP_FILE), '[entries]\na = "1"\nb = "2"\n')
+	local _, declare_preview = computer.declare({ a = value(strange), b = value("3") })
+	eq(declare_preview.blocked_declared_entries[1].entry_block_cause, "declaration can't have the value")
+	eq(computer.target.entries, { a = strange, b = "3" })
+end
+
+function T.an_undecided_layer_holds_back_only_what_it_could_change()
+	local computer = create_computer("a", {})
+	computer.declare({ a = value("1"), b = value("1") }, nil, { EVERYWHERE[1], { declaration_layer_name = "second", declaration_layer_priority = 1 } })
+	computer.declare({ a = value("2") }, "second")
+	computer.declarations.replace_text("layers.toml", "[everywhere]\npriority = 0\n\n[second]\npriority = [{ value = 1 }, { value = -1 }]\n")
+	computer.declarations.replace_text(APP_FILE, '[entries]\na = "5"\nb = "5"\n')
+	local preview = computer.sync()
+	eq(computer.target.entries, { a = "2", b = "5" })
+	assert(#preview.blocked_declared_entries > 0)
+	-- Defining the layer again decides it.
+	computer.declare({}, nil, { { declaration_layer_name = "second", declaration_layer_priority = -1 } })
+	computer.sync()
+	eq(computer.target.entries, { a = "5", b = "5" })
+end
+
+-- One computer declares a value where another one declares a table. Choosing the table declares its entries, and the target gets them.
+function T.deciding_for_a_record()
+	local computer = create_computer("a", {})
+	computer.declarations.replace_text("layers.toml", "[everywhere]\npriority = 0\n")
+	computer.declarations.replace_text(APP_FILE, '[undecided]\nwindow = [{ value = "small" }, { value = { width = "1", height = "2" } }]\n')
+	eq(computer.sync().blocked_declared_entries[1].entry_block_cause, "declaration undecided")
+	computer.target.entries["window/width"] = "9"
+	local _, preview = computer.declare({ window = value(record({ width = "1", height = "2" })) })
+	eq({ #preview.target_entry_conflicts, #preview.blocked_declared_entries }, { 0, 0 })
+	eq(computer.target.entries, { ["window/width"] = "1", ["window/height"] = "2" })
+end
+
+-- Both merge the other's version at the same time, so that there are two newest common versions afterwards.
+function T.two_computers_merge_at_the_same_time()
+	local shared_versions = {}
+	local first, second = create_computer("a", {}, nil, shared_versions), create_computer("b", {}, nil, shared_versions)
+	first.declare({ keys = value(list("a", "b", "c")), size = value("1") }, nil, EVERYWHERE)
+	second.pull(first)
+	second.sync()
+	first.declare({ keys = value(list("A", "b", "c")), size = value("2") })
+	second.declare({ keys = value(list("a", "b", "c", "d")), size = value("3") })
+	local first_id, second_id = first.declarations.newest, second.declarations.newest
+	first.pull({ declarations = { newest = second_id } })
+	second.pull({ declarations = { newest = first_id } })
+	eq(first.declarations.text(APP_FILE), second.declarations.text(APP_FILE))
+	first.declare({ size = value("4") })
+	second.declare({ keys = value(list("A", "b", "c", "d", "e")) })
+	first.pull(second)
+	second.pull(first)
+	first.sync() second.sync()
+	eq(first.target.entries, { keys = list("A", "b", "c", "d", "e"), size = "4" })
+	eq(second.target.entries, first.target.entries)
+	eq(#second.sync().blocked_declared_entries, 0)
+end
+
+-- Programs and people change lists and values on three computers in any order. In the end all declare the same, and no item that somebody added is lost.
+function T.computers_agree_in_the_end()
+	local seed = 7
+	local function random(count)
+		seed = (seed * 16807) % 2147483647
+		return seed % count + 1
+	end
+	for _ = 1, 25 do
+		local shared_versions, computers, added = {}, {}, {}
+		for i = 1, 3 do computers[i] = create_computer("c" .. i, {}, nil, shared_versions) end
+		computers[1].declare({ keys = value(list("a", "b", "c")), size = value("0") }, nil, EVERYWHERE)
+		for i = 2, 3 do computers[i].pull(computers[1]) computers[i].sync() end
+		for step = 1, 12 do
+			local computer, action = computers[random(3)], random(4)
+			if action == 1 then
+				local other = computers[random(3)]
+				if other ~= computer then computer.pull(other) end
+			elseif action == 2 then computer.sync()
+			elseif action == 3 then computer.target.entries.size = tostring(step)
+			else
+				local keys = computer.target.entries.keys
+				local items = { unpack(keys.declared_list_items) }
+				added[#added + 1] = "item " .. step
+				table.insert(items, random(#items + 1), added[#added])
+				computer.target.entries.keys = list(unpack(items))
+			end
+		end
+		for _ = 1, 3 do
+			for i = 1, 3 do computers[i].sync() end
+			for i = 1, 3 do computers[i].pull(computers[i % 3 + 1]) end
+		end
+		for i = 1, 3 do
+			computers[i].pull(computers[1])
+			eq(computers[i].declarations.text("layers.toml"), computers[1].declarations.text("layers.toml"))
+			eq(computers[i].declarations.text(APP_FILE), computers[1].declarations.text(APP_FILE))
+		end
+		local text = computers[1].declarations.text(APP_FILE)
+		for _, item in ipairs(added) do assert(text:find('"' .. item .. '"', 1, true), item .. " is missing in " .. text) end
+	end
+end
+
+function T.a_crash_while_merging_a_list()
+	local stopped_count = 0
+	for step = 1, 20 do
+		local computer = create_computer("a", {})
+		computer.declare({ keys = value(list("a", "b", "c")), size = value("1") }, nil, EVERYWHERE)
+		computer.target.entries.keys = list("a", "b", "c", "program")
+		computer.declarations.replace_text(APP_FILE, '[entries]\nkeys = ["mine", "a", "b", "c"]\nsize = "2"\n')
+		local plan = assert(computer.plan_sync())
+		computer.steps.count, computer.steps.stop_before_step = 0, step
+		local is_finished = false
+		coroutine_tasks.start_task(function()
+			assert(plan.apply_declared_state_change({}, progress_reporter, never_canceled))
+			is_finished = true
+		end)
+		if is_finished then break end
+		stopped_count = stopped_count + 1
+		computer.restart()
+		eq(#computer.sync().target_entry_conflicts, 0, "step " .. step)
+		eq(computer.target.entries, { keys = list("mine", "a", "b", "c", "program"), size = "2" }, "step " .. step)
+		eq(#computer.sync().previewed_declaration_effects, 0)
+	end
+	assert(stopped_count > 4, stopped_count)
 end
 
 -- Stops for good before every step of a change, starts again, and synchronizes. The change has happened completely then, or not at all, and an undo gives back what was there.
@@ -549,7 +805,7 @@ function T.canceling()
 	local computer = create_computer("a", {})
 	local plan = assert(computer.plan_declare({ theme = value("dark") }, nil, EVERYWHERE))
 	local _, apply_error = run(function() return plan.apply_declared_state_change({}, progress_reporter, { is_cancellation_requested = function() return true end }) end)
-	eq(apply_error, cancellation_signals.task_canceled)
+	eq(apply_error.declared_state_error_cause, "canceled")
 	eq({ computer.declarations.newest, next(computer.target.entries) }, { "" })
 end
 

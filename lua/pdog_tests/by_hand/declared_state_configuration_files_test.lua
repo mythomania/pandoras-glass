@@ -52,7 +52,7 @@ local function create_computer(world, name, shared_path)
 		computer.exchange = declarations.text_file_version_exchange
 		return merging_declared_state_engine.create_merging_declared_state_engine({
 			engine_targets = engine_targets, declaration_files = declarations.local_versioned_text_files, declaration_version_exchange = declarations.text_file_version_exchange,
-			this_computer_files = records.local_versioned_text_files, this_computer_id = name, toml_format_of_declarations = find_format("a.toml"),
+			this_computer_files = records.local_versioned_text_files, this_computer_id = name, declaration_document_formats = { toml_document_format = find_format("a.toml"), json_document_format = find_format("a.json") },
 			create_condition_variable = coroutine_condition_variable.create_condition_variable,
 			create_unique_change_id_suffix = function()
 				unique_number = unique_number + 1
@@ -64,9 +64,9 @@ local function create_computer(world, name, shared_path)
 	function computer.context(description) return { planned_change_description = description, planned_change_progress_reporter = progress_reporter, planned_change_cancellation_signal = never_canceled } end
 	-- Takes what a planning function returns.
 	function computer.apply(plan, planning_error)
-		if not plan then error("planning: " .. planning_error.discriminator .. " " .. tostring(planning_error.rejected_declaration_reason or planning_error.rejection_message)) end
+		if not plan then error("planning: " .. planning_error.declared_state_error_cause .. ": " .. planning_error.declared_state_error_description) end
 		local applied, apply_error = plan.apply_declared_state_change({}, progress_reporter, never_canceled)
-		if not applied then error("applying: " .. apply_error.discriminator) end
+		if not applied then error("applying: " .. apply_error.declared_state_error_cause .. ": " .. apply_error.declared_state_error_description) end
 		for _, outcome in ipairs(applied.target_application_outcomes) do assert(outcome.applied_target_change, outcome.applied_target_key) end
 		return applied.applied_declared_state_change_id, plan.declared_state_change_preview
 	end
@@ -76,8 +76,8 @@ local function create_computer(world, name, shared_path)
 	function computer.synchronize() return computer.apply(computer.engine.plan_synchronization(computer.context("synchronize"))) end
 	function computer.exchange_with_shared_copy()
 		local newest = assert(computer.exchange.fetch_newest_version_of_copy("shared"))
-		if newest ~= "" then computer.apply(computer.engine.plan_declaration_merge(newest, {}, computer.context("merge"))) end
-		assert(computer.exchange.send_newest_version_to_copy("shared"))
+		if newest ~= "" then computer.apply(computer.engine.plan_declaration_merge(newest, computer.context("merge"))) end
+		eq(assert(computer.exchange.send_newest_version_to_copy("shared")), "newest version replaced")
 	end
 	function computer.read(file_name) return files.read_file(computer.directory .. "/" .. file_name) end
 	function computer.write(file_name, text) assert(files.replace_file(computer.directory .. "/" .. file_name, text)) end

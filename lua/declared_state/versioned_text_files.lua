@@ -13,11 +13,10 @@ local M = {}
 -- joined_version_id: another version that this one is made from too.
 --: TextFileVersionRequest = { expected_newest_version_id = String, replaced_text_files = TextFileByPath, removed_text_file_paths = List(String), requested_version_description = String, joined_version_id = Optional(String) }
 
--- Nothing was saved, because another version has become the newest one.
---: NewestTextFileVersionOutdated = { discriminator = "newest text file version outdated" }
-M.newest_text_file_version_outdated = { discriminator = "newest text file version outdated" } --: is(M.newest_text_file_version_outdated, NewestTextFileVersionOutdated)
 --: TextFileStorageError = OneOf(failures.AccessRevoked, failures.ServiceUnavailable, failures.OutcomeUnknown, failures.PermissionDenied, failures.RequestRejected)
---: TextFileSaveError = OneOf(TextFileStorageError, NewestTextFileVersionOutdated)
+-- saved_text_file_version_id: nil if nothing was saved, because another version than the expected one is the newest.
+--: TextFileVersionSaveOutcome = { saved_text_file_version_id = Optional(String) }
+--: NewestVersionReplacementOutcome = OneOf("newest version replaced", "newest version outdated")
 
 local VersionedTextFiles = {} --: is_interface(VersionedTextFiles)
 -- Returns "" if there is no version yet.
@@ -37,11 +36,11 @@ function VersionedTextFiles.list_text_file_versions(first_listed_version_id, max
 	--: returns(List(TextFileVersion), Nil)
 	--: returns(Nil, TextFileStorageError)
 end
--- Saves all changes as one version or none, and returns once a power cut can't undo it. Returns the ID of the version.
+-- Saves all changes as one version or none, and returns once a power cut can't undo it.
 function VersionedTextFiles.save_text_file_version(text_file_version_request)
 	--: is(text_file_version_request, TextFileVersionRequest)
-	--: returns(String, Nil)
-	--: returns(Nil, TextFileSaveError)
+	--: returns(TextFileVersionSaveOutcome, Nil)
+	--: returns(Nil, TextFileStorageError)
 end
 
 -- Exchanges versions with copies of the same files elsewhere, such as on another computer. remote_copy_name: of a copy that was set up before.
@@ -52,11 +51,11 @@ function TextFileVersionExchange.fetch_newest_version_of_copy(fetched_remote_cop
 	--: returns(String, Nil)
 	--: returns(Nil, TextFileStorageError)
 end
--- Makes the newest version here the newest one of the copy. Fails as outdated if that has a version which the newest one here wasn't made from.
+-- Makes the newest version here the newest one of the copy. "newest version outdated": nothing was sent, because the copy has a version which the newest one here wasn't made from.
 function TextFileVersionExchange.send_newest_version_to_copy(updated_remote_copy_name)
 	--: is(updated_remote_copy_name, String)
-	--: returns(True, Nil)
-	--: returns(Nil, TextFileSaveError)
+	--: returns(NewestVersionReplacementOutcome, Nil)
+	--: returns(Nil, TextFileStorageError)
 end
 -- The newest versions that both were made from. There can be several, and none if the two began separately.
 function TextFileVersionExchange.list_newest_common_version_ids(first_compared_version_id, second_compared_version_id)
@@ -64,11 +63,11 @@ function TextFileVersionExchange.list_newest_common_version_ids(first_compared_v
 	--: returns(List(String), Nil)
 	--: returns(Nil, TextFileStorageError)
 end
--- Makes a version that was made from the newest one the newest one.
+-- Makes a version that was made from the newest one the newest one. "newest version outdated": nothing has changed, because version_id_before_advance isn't the newest one.
 function TextFileVersionExchange.advance_to_text_file_version(version_id_before_advance, advanced_version_id)
 	--: is(version_id_before_advance, String); is(advanced_version_id, String)
-	--: returns(True, Nil)
-	--: returns(Nil, TextFileSaveError)
+	--: returns(NewestVersionReplacementOutcome, Nil)
+	--: returns(Nil, TextFileStorageError)
 end
 
 M.VersionedTextFiles, M.TextFileVersionExchange = VersionedTextFiles, TextFileVersionExchange

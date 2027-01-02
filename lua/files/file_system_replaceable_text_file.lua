@@ -72,14 +72,14 @@ function M.create_file_system_replaceable_text_file(dependencies)
 
 	local function replace_content(expected_state, new_content)
 		--: is(expected_state, replaceable_text_files.TextFileState); is(new_content, String)
-		--: returns(True, Nil)
-		--: returns(Nil, replaceable_text_files.TextFileReplacementError)
+		--: returns(replaceable_text_files.TextFileReplacement, Nil)
+		--: returns(Nil, replaceable_text_files.TextFileReadError)
 		local can_replace, check_error = check_replacement()
 		if not can_replace then return nil, check_error end
 		local current_state, state_error = read_state()
 		if not current_state then return nil, state_error end
 		local replaced_path, expected_content = expected_state.resolved_text_file_path, expected_state.text_file_content
-		if current_state.resolved_text_file_path ~= replaced_path or current_state.text_file_content ~= expected_content then return nil, replaceable_text_files.text_file_state_outdated end
+		if current_state.resolved_text_file_path ~= replaced_path or current_state.text_file_content ~= expected_content then return { text_file_replacement_outcome = "text file outdated" }, nil end
 		local directory_path, file_name = replaced_path:match("^(.*)/([^/]+)$")
 		if type(directory_path) ~= "string" or type(file_name) ~= "string" then return nil, create_rejection("not a path of a file") end
 		if not expected_content and directory_path ~= "" then
@@ -106,11 +106,11 @@ function M.create_file_system_replaceable_text_file(dependencies)
 			local is_named, name_error = files.rename_without_replacing(new_path, replaced_path)
 			if not is_named then
 				files.remove_file_or_link(new_path)
-				if not files.is_path_free(replaced_path) then return nil, replaceable_text_files.text_file_state_outdated end
+				if not files.is_path_free(replaced_path) then return { text_file_replacement_outcome = "text file outdated" }, nil end
 				return nil, create_rejection(name_error)
 			end
 			sync_names()
-			return true, nil
+			return { text_file_replacement_outcome = "text file replaced" }, nil
 		end
 
 		local status, status_error = files.status(replaced_path)
@@ -128,24 +128,24 @@ function M.create_file_system_replaceable_text_file(dependencies)
 			-- This file system can't exchange names. What another program writes between this check and the next step is lost.
 			if files.read_file(replaced_path) ~= expected_content then
 				files.remove_file_or_link(new_path)
-				return nil, replaceable_text_files.text_file_state_outdated
+				return { text_file_replacement_outcome = "text file outdated" }, nil
 			end
 			local is_replaced, replace_error = files.rename_and_replace(new_path, replaced_path)
 			if not is_replaced then return give_up(replace_error) end
 			sync_names()
-			return true, nil
+			return { text_file_replacement_outcome = "text file replaced" }, nil
 		end
 		sync_names()
 		if files.read_file(new_path) == expected_content then
 			files.remove_file_or_link(new_path)
-			return true, nil
+			return { text_file_replacement_outcome = "text file replaced" }, nil
 		end
 		if files.exchange_names(new_path, replaced_path) and files.read_file(new_path) == new_content then
 			sync_names()
 			files.remove_file_or_link(new_path)
-			return nil, replaceable_text_files.text_file_state_outdated
+			return { text_file_replacement_outcome = "text file outdated" }, nil
 		end
-		return nil, { discriminator = "text file replacement interrupted", kept_text_file_path = new_path }
+		return { text_file_replacement_outcome = "text file replacement interrupted", kept_text_file_path = new_path }, nil
 	end
 
 	return { read_text_file_state = read_state, check_text_file_replacement = check_replacement, replace_text_file_content = replace_content }
