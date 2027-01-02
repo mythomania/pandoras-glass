@@ -5,6 +5,7 @@
 --   To the process:
 --     "find_images", FORMAT, "subfolders" or "", PATH...
 --     "convert", FORMAT, PARTIAL_FILE_NAME, PATH, FOLDER, NAME
+--     "convert_content", FORMAT, CONTENT
 --     "cancel"
 --   From the process:
 --     "convertible_image", PATH, FOLDER, NAME, "numbered" or "", PIXELS or "", WIDTH or "", HEIGHT or "", "has_format" or ""
@@ -15,13 +16,16 @@
 --     "search_ended", ERROR or ""
 --     "converted", NAME, BYTE_COUNT, DATA_LOSS or ""
 --     "failed", ERROR, "folder" or ""
+--     "converted_content", CONTENT, then for each data loss its DESCRIPTION, REASON
+--     "content_failed", ERROR
 --     "canceled"
 -- FORMAT is an ImageFormatOptions of pdog.image_formats as JSON.
-local batch_conversion = require("image.batch_conversion")
+--: local batch_conversion = require("image.batch_conversion")
 local json = require("web.json")
 local image_formats = require("pdog.image_formats")
 local streams = require("net.streams")
 local message_protocol = require("search.index_protocol")
+local results = require("results")
 
 local M = {}
 
@@ -38,6 +42,7 @@ function M.create_conversion_client(open_stream)
 	--: returns(Optional(batch_conversion.ImageConverter), Optional(String))
 	local stream, error_message = open_stream()
 	if not stream then return nil, error_message end
+	local converted_content_callback = nil --: is(converted_content_callback, Optional(results.ResultCallback(results.WithDataLosses(String))))
 	local find_callbacks, converted_callback, canceled_callback = nil, nil, nil --: is(find_callbacks, Optional(batch_conversion.ImageSearchCallbacks)); is(converted_callback, Optional(Function({ batch_conversion.ConvertedCopy }, {}))); is(canceled_callback, Optional(Function({}, {})))
 	local link, is_closed, decode_messages = nil, false, message_protocol.create_decoder() --: is(link, Optional(streams.Link))
 	local function send(words)
@@ -58,9 +63,18 @@ function M.create_conversion_client(open_stream)
 		local message_type, first, second, third = message[1], message[2] or "", message[3] or "", message[4] or ""
 		if message_type == "converted" then return report_converted({ final_name = first, copy_byte_count = tonumber(second), data_loss_message = nil_if_empty(third), error_message = nil, is_folder_unwritable = false }) end
 		if message_type == "failed" then return report_converted({ final_name = nil, copy_byte_count = nil, data_loss_message = nil, error_message = first, is_folder_unwritable = second == "folder" }) end
+		if message_type == "converted_content" or message_type == "content_failed" then
+			local callback = converted_content_callback
+			converted_content_callback = nil
+			if not callback then return end
+			if message_type == "content_failed" then return callback(results.failed(first)) end
+			local data_losses = {} --: is(data_losses, List(results.DataLoss))
+			for i = 3, #message, 2 do data_losses[#data_losses + 1] = { lost_item_description = message[i] or "", reason = message[i + 1] or "" } end
+			return callback(results.success_with_data_losses(first, data_losses))
+		end
 		if message_type == "canceled" then
 			local callback = canceled_callback
-			canceled_callback, converted_callback = nil, nil
+			canceled_callback, converted_callback, converted_content_callback = nil, nil, nil
 			if callback then callback() end
 			return
 		end
@@ -84,6 +98,9 @@ function M.create_conversion_client(open_stream)
 	end, convert_image = function(image, format_options, partial_file_name, callback)
 		converted_callback = callback
 		send({ "convert", json.serialize(image_formats.json_from_options(format_options)), partial_file_name, image.original_path, image.copy_folder, image.copy_name })
+	end, convert_image_content = function(image_bytes, format_options, callback)
+		converted_content_callback = callback
+		send({ "convert_content", json.serialize(image_formats.json_from_options(format_options)), image_bytes })
 	end, cancel_conversion = function(callback)
 		canceled_callback = callback
 		send({ "cancel" })
@@ -134,6 +151,13 @@ function M.serve_conversions(stream, converter)
 				on_subfolder_images_counted = function(count, folders) send({ "subfolder_images", text_from_integer(count), text_from_integer(folders) }) end,
 				on_search_ended = function(error_message) send({ "search_ended", error_message or "" }) end,
 			})
+		elseif message_type == "convert_content" then
+			converter.convert_image_content(message[3] or "", format_options, function(result)
+				if result.discriminator ~= "done" then return send({ "content_failed", results.error_message_from_result(result) }) end
+				local words = { "converted_content", result.value.value } --: is(words, List(String))
+				for _, data_loss in ipairs(result.value.data_losses) do words[#words + 1], words[#words + 2] = data_loss.lost_item_description, data_loss.reason end
+				send(words)
+			end)
 		elseif message_type == "convert" then
 			converter.convert_image({ original_path = message[4] or "", copy_folder = message[5] or "", copy_name = message[6] or "", is_copy_name_numbered = false, max_pixel_count = nil, original_width = nil, original_height = nil, has_requested_format = false }, format_options, message[3] or "", function(converted_copy)
 				if converted_copy.error_message then send({ "failed", converted_copy.error_message, converted_copy.is_folder_unwritable and "folder" or "" }) else send({ "converted", converted_copy.final_name or "", text_from_integer(converted_copy.copy_byte_count or 0), converted_copy.data_loss_message or "" }) end

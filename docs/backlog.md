@@ -501,7 +501,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
-  links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
+  links to things, joined doc comments. Navigation from a list, page descriptions and writing a folder are done: `documents.website_files` ([converting.md](converting.md)). The home page text is undecided.
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
   i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
