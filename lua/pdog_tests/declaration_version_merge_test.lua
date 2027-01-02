@@ -67,7 +67,7 @@ function T.the_same_entry_changed_twice()
 	eq(text, "[entries]\na = 2\nb = 3\n")
 	eq(conflicts, "/a")
 	-- Changed, and declared as absent or not declared any more.
-	_, conflicts = merge_both_ways(common, current, "[absent]\na = true\n\n[entries]\nb = 1\n")
+	conflicts = select(2, merge_both_ways(common, current, "[absent]\na = true\n\n[entries]\nb = 1\n"))
 	eq(conflicts, "/a")
 	text, conflicts = merge_both_ways(common, current, "[entries]\nb = 1\n")
 	eq(conflicts, "/a")
@@ -75,7 +75,7 @@ function T.the_same_entry_changed_twice()
 	eq(read_statements((merge_both_ways(common, text, common))), read_statements(text))
 	local decided_text, decided_conflicts = merge(text, text, "[entries]\na = 9\nb = 1\n")
 	eq(decided_text, "[entries]\na = 9\nb = 1\n") eq(decided_conflicts, "")
-	_, conflicts = merge_both_ways(common, text, "[entries]\na = 7\nb = 1\n")
+	conflicts = select(2, merge_both_ways(common, text, "[entries]\na = 7\nb = 1\n"))
 	eq(conflicts, "/a")
 end
 

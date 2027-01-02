@@ -6,9 +6,11 @@ local data_file_entries = require("declared_state.data_file_entries")
 local entry_states = require("declared_state.declared_entry_state")
 local file_system_replaceable_text_file = require("files.file_system_replaceable_text_file")
 local git_versioned_text_files = require("declared_state.git_versioned_text_files")
+local hyprland_configuration = require("data.hyprland_configuration")
 local languages = require("data.languages")
 local merging_declared_state_engine = require("declared_state.merging_declared_state_engine")
 local neighbors = require("pdog_tests.neighbors")
+local syntax_tree = require("data.syntax_tree")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -20,6 +22,10 @@ local EVERYWHERE = { { declaration_layer_name = "everywhere", declaration_layer_
 local unique_number = 0
 
 local function find_format(file_name)
+	if file_name == "hyprland.conf" then
+		local language = hyprland_configuration.create_hyprland_configuration_language({ create_syntax_node = syntax_tree.new, finish_syntax_tree = syntax_tree.finish, create_language_from_specification = syntax_tree.language })
+		return assert(data_file_entries.find_data_file_format("hyprland", language))
+	end
 	local found = assert(languages.find_format_by_file_name(file_name))
 	return assert(data_file_entries.find_data_file_format(found.id, found.language))
 end
@@ -42,7 +48,7 @@ local function create_computer(world, name, shared_path)
 	assert(support.run(5, support.program("GIT", "git"), "-C", computer.declarations_path, "remote", "add", "shared", shared_path))
 	function computer.open(git_program)
 		local declarations, records, engine_targets = open_repository(world, computer.declarations_path, git_program), open_repository(world, computer.records_path, git_program), {}
-		for i, file_name in ipairs({ "app.toml", "tool.ini" }) do
+		for i, file_name in ipairs({ "app.toml", "tool.ini", "hyprland.conf", "tool.service" }) do
 			engine_targets[i] = { engine_target_key = file_name, state_of_engine_target = configuration_file_target.create_configuration_file_target({
 				configuration_file = file_system_replaceable_text_file.create_file_system_replaceable_text_file({ replaceable_text_file_system = files, replaceable_text_file_path = computer.directory .. "/" .. file_name }),
 				configuration_file_format = find_format(file_name), hash_file_content = function(content) return content end,
@@ -137,6 +143,50 @@ T.two_computers = in_world(function(world)
 	assert(b.read("tool.ini"):find("extra = 1", 1, true))
 	-- Three declarations, what the program changed on the other computer, the merge, the synchronization of this computer, and the undo.
 	eq(#assert(a.engine.list_declared_state_changes(100)), 7)
+end)
+
+local function list(...) return value({ discriminator = "declared list", declared_list_items = { ... } }) end
+
+-- Key bindings of Hyprland and commands of a service are changed on both computers, in the files and as declarations.
+T.names_that_occur_several_times = in_world(function(world)
+	local shared_path = create_repository(world)
+	local a, b = create_computer(world, "a", shared_path), create_computer(world, "b", shared_path)
+	a.write("hyprland.conf", "# Mine\nmonitor = , preferred, auto, 1\n\nbind = SUPER, Q, killactive # close\nbind = SUPER, T, exec, kitty\n\ngeneral {\n    gaps_in = 5\n}\n")
+	a.write("tool.service", "[Service]\nExecStart=/bin/first\nExecStart=/bin/second\nRestart=no\n")
+	a.declare("hyprland.conf", { "bind" }, list("SUPER, Q, killactive", "SUPER, T, exec, kitty"), EVERYWHERE)
+	a.declare("hyprland.conf", { "general", "gaps_in" }, value("5"))
+	a.declare("tool.service", { "Service", "ExecStart" }, list("/bin/first", "/bin/second"))
+	a.declare("tool.service", { "Service", "Restart" }, value("no"))
+	a.exchange_with_shared_copy()
+	b.exchange_with_shared_copy()
+	b.synchronize()
+	eq(b.read("hyprland.conf"):gsub("%s*=%s*", "="):match("bind=.-kitty\n"), "bind=SUPER, Q, killactive\nbind=SUPER, T, exec, kitty\n")
+	-- A person edits the file on one computer, and declares something on the other one.
+	a.write("hyprland.conf", (a.read("hyprland.conf"):gsub("bind = SUPER, Q", "bind = SUPER, F, fullscreen\nbind = SUPER, Q")))
+	a.synchronize()
+	b.declare("hyprland.conf", { "bind" }, list("SUPER, Q, killactive", "SUPER, T, exec, foot", "SUPER, M, exit"))
+	-- The same command is replaced differently on both, and something else changes on each.
+	a.declare("tool.service", { "Service", "ExecStart" }, list("/bin/a", "/bin/second"))
+	b.declare("tool.service", { "Service", "ExecStart" }, list("/bin/b", "/bin/second"))
+	b.declare("tool.service", { "Service", "Restart" }, value("always"))
+	a.exchange_with_shared_copy()
+	b.exchange_with_shared_copy()
+	a.exchange_with_shared_copy()
+	local _, preview = a.synchronize()
+	b.synchronize()
+	eq(a.read("hyprland.conf"), "# Mine\nmonitor = , preferred, auto, 1\n\nbind = SUPER, F, fullscreen\nbind = SUPER, Q, killactive # close\nbind = SUPER, T, exec, foot\nbind = SUPER, M, exit\n\ngeneral {\n    gaps_in = 5\n}\n")
+	assert(b.read("hyprland.conf"):gsub("%s*=%s*", "="):find("bind=SUPER, F, fullscreen\nbind=SUPER, Q, killactive\nbind=SUPER, T, exec, foot\nbind=SUPER, M, exit\n", 1, true), b.read("hyprland.conf"))
+	eq(#preview.blocked_declared_entries, 1)
+	eq(preview.blocked_declared_entries[1].entry_block_cause, "declaration undecided")
+	eq(a.read("tool.service"), "[Service]\nExecStart=/bin/a\nExecStart=/bin/second\nRestart=always\n")
+	assert(b.read("tool.service"):find("/bin/b", 1, true))
+	b.declare("tool.service", { "Service", "ExecStart" }, list("/bin/a", "/bin/b", "/bin/second"))
+	b.exchange_with_shared_copy()
+	a.exchange_with_shared_copy()
+	_, preview = a.synchronize()
+	eq(#preview.blocked_declared_entries, 0)
+	eq(#preview.target_entry_conflicts, 0)
+	eq(a.read("tool.service"), "[Service]\nExecStart=/bin/a\nExecStart=/bin/b\nExecStart=/bin/second\nRestart=always\n")
 end)
 
 -- A process is killed while the git command with this number runs, and the app ends there. What was declared is then there completely or not at all, and the next synchronization completes the rest.

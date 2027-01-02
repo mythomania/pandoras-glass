@@ -362,24 +362,24 @@ end
 local EDIT_FAILED = "the file's format doesn't allow this change"
 
 -- Changes single items of lists and fields of records, each in the text as the change before left it.
---: DataFileEditor = { edited_format = DataFileFormat, edited_text = String, edited_doc = Doc }
+--: DataFileEditor = { edited_format = DataFileFormat, data_file_text_with_edits = String, edited_doc = Doc }
 --: NodeLocator = Function({}, { Optional(DataFileNode) })
 
 local function create_editor(format, file_text)
 	--: is(format, DataFileFormat); is(file_text, String)
 	--: returns(DataFileEditor)
-	return { edited_format = format, edited_text = file_text, edited_doc = data_languages.read_text(format.data_file_language, file_text) }
+	return { edited_format = format, data_file_text_with_edits = file_text, edited_doc = data_languages.read_text(format.data_file_language, file_text) }
 end
 local function set_editor_text(editor, file_text)
 	--: is(editor, DataFileEditor); is(file_text, String)
 	--: returns()
-	editor.edited_text, editor.edited_doc = file_text, data_languages.read_text(editor.edited_format.data_file_language, file_text)
+	editor.data_file_text_with_edits, editor.edited_doc = file_text, data_languages.read_text(editor.edited_format.data_file_language, file_text)
 end
 local function apply_editor_edit(editor, edit, edit_error)
 	--: is(editor, DataFileEditor); is(edit, Optional(data_languages.Edit)); is(edit_error, Optional(String))
 	--: returns(True, Nil)
 	--: returns(Nil, String)
-	local new_text = edit and apply_edit(editor.edited_text, edit)
+	local new_text = edit and apply_edit(editor.data_file_text_with_edits, edit)
 	if not new_text then return nil, edit_error or EDIT_FAILED end
 	set_editor_text(editor, new_text)
 	return true, nil
@@ -403,7 +403,7 @@ local function change_value(editor, locate_node, old_value, new_value)
 	--: returns(True, Nil)
 	--: returns(Nil, String)
 	if canonical_text_from_optional_value(old_value) == canonical_text_from_optional_value(new_value) then return true, nil end
-	local text_before = editor.edited_text
+	local text_before = editor.data_file_text_with_edits
 	if type(old_value) == "table" and type(new_value) == "table" then
 		local is_changed = nil --: is(is_changed, Optional(True))
 		if old_value.discriminator == "declared list" and new_value.discriminator == "declared list" and not editor.edited_format.has_only_text_values then
@@ -524,7 +524,7 @@ local function change_named_value(editor, locate_record, name, old_value, new_va
 	--: is(editor, DataFileEditor); is(locate_record, NodeLocator); is(name, String); is(old_value, Optional(DeclaredValue)); is(new_value, Optional(DeclaredValue))
 	--: returns(True, Nil)
 	--: returns(Nil, String)
-	local old_items, new_items, text_before = list_occurrences(old_value), list_occurrences(new_value), editor.edited_text
+	local old_items, new_items, text_before = list_occurrences(old_value), list_occurrences(new_value), editor.data_file_text_with_edits
 	if new_value ~= nil and #new_items == 0 then return nil, "this format can't tell an empty list from an entry that isn't there" end
 	local is_changed = change_items(editor, locate_record, name, old_items, new_items)
 	if is_changed then return true, nil end
@@ -644,7 +644,7 @@ local function change_entries_of_text_format(format, file_text, entry_changes)
 			if not is_removed then return nil, remove_error end
 		end
 	end
-	return editor.edited_text, nil
+	return editor.data_file_text_with_edits, nil
 end
 
 -- Makes the changes in a format that tells types apart. Each of them changes something.
@@ -690,7 +690,7 @@ local function change_entries_of_typed_format(format, file_text, parsed_file, re
 			end, found.located_node_value, new_value)
 			if not is_changed then return nil, change_error end
 		end
-		text = editor.edited_text
+		text = editor.data_file_text_with_edits
 		file = parse_data_file(format, text)
 	end
 

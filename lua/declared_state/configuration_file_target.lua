@@ -23,7 +23,7 @@ local M = {}
 --: is_data_type(ConfigurationFileTargetDependencies)
 --: ConfigurationFileState = { configuration_text_file_state = replaceable_text_files.TextFileState, is_configuration_write_postponed = Boolean, configuration_file_state_id = String }
 
---: EditedConfigurationText = { edited_configuration_text = String, impossible_entry_changes = List(targets.ImpossibleEntryChange) }
+--: EditedConfigurationText = { edited_configuration_text = String, rejected_configuration_entry_changes = List(targets.ImpossibleEntryChange) }
 
 local POLLING_INTERVAL_MS = 2000
 
@@ -95,13 +95,13 @@ function M.create_configuration_file_target(dependencies)
 		local changes = { unpack(removals) } --: is(changes, List(data_file_entries.DataFileEntryChange))
 		for _, change in ipairs(others) do changes[#changes + 1] = change end
 		local new_text = data_file_entries.edit_data_file_entries(file_format, old_text, changes)
-		if new_text then return { edited_configuration_text = new_text, impossible_entry_changes = {} } end
+		if new_text then return { edited_configuration_text = new_text, rejected_configuration_entry_changes = {} } end
 		local text, impossible_changes = old_text, {} --: is(impossible_changes, List(targets.ImpossibleEntryChange))
 		for _, change in ipairs(changes) do
 			local next_text, edit_error = data_file_entries.edit_data_file_entries(file_format, text, { change })
 			if next_text then text = next_text else impossible_changes[#impossible_changes + 1] = { impossible_entry_path = change.edited_entry_path, impossible_entry_reason = edit_error } end
 		end
-		return { edited_configuration_text = text, impossible_entry_changes = impossible_changes }
+		return { edited_configuration_text = text, rejected_configuration_entry_changes = impossible_changes }
 	end
 
 	local function create_plan(state, entry_changes, new_text)
@@ -181,10 +181,10 @@ function M.create_configuration_file_target(dependencies)
 			local can_replace, check_error = configuration_file.check_text_file_replacement()
 			if not can_replace then return nil, check_error end
 			local edited = edit_text(state.configuration_text_file_state.text_file_content or "", entry_changes)
-			if #edited.impossible_entry_changes > 0 then
+			if #edited.rejected_configuration_entry_changes > 0 then
 				local reasons = {} --: is(reasons, List(String))
-				for i, impossible in ipairs(edited.impossible_entry_changes) do reasons[i] = impossible.impossible_entry_reason end
-				return nil, { discriminator = "target change impossible", change_rejection_reasons = reasons, impossible_entry_changes = edited.impossible_entry_changes }
+				for i, impossible in ipairs(edited.rejected_configuration_entry_changes) do reasons[i] = impossible.impossible_entry_reason end
+				return nil, { discriminator = "target change impossible", change_rejection_reasons = reasons, impossible_entry_changes = edited.rejected_configuration_entry_changes }
 			end
 			return create_plan(state, entry_changes, edited.edited_configuration_text), nil
 		end,

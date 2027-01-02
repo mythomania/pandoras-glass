@@ -14,7 +14,7 @@ local M = {}
 -- changed_item: nil if the item was removed.
 --: ListItemChange = { changed_item = Optional(DeclaredValue) }
 -- What one side did to the common list. inserted_items_by_gap: in front of the common item with this index, or behind the last one.
---: ListChanges = { change_by_common_index = Map(Number, ListItemChange), inserted_items_by_gap = Map(Number, List(DeclaredValue)) }
+--: DeclaredListChangesSinceCommonValue = { change_by_common_index = Map(Number, ListItemChange), inserted_items_by_gap = Map(Number, List(DeclaredValue)) }
 
 local function canonical_text(value)
 	--: is(value, Optional(DeclaredValue))
@@ -52,9 +52,9 @@ end
 
 local function find_list_changes(common_items, changed_items)
 	--: is(common_items, List(DeclaredValue)); is(changed_items, List(DeclaredValue))
-	--: returns(ListChanges)
+	--: returns(DeclaredListChangesSinceCommonValue)
 	local changed_index_by_common_index = document_diff.map_unchanged_items(list_canonical_texts(common_items), list_canonical_texts(changed_items))
-	local changes = { change_by_common_index = {}, inserted_items_by_gap = {} } --: is(changes, ListChanges)
+	local changes = { change_by_common_index = {}, inserted_items_by_gap = {} } --: is(changes, DeclaredListChangesSinceCommonValue)
 	local common_index, changed_index = 1, 1
 	for common_end = 1, #common_items + 1 do
 		local changed_end = common_end == #common_items + 1 and #changed_items + 1 or changed_index_by_common_index[common_end]
