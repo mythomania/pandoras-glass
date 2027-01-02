@@ -70,7 +70,7 @@ local function share_as_the_app_does(world, disk, grants)
 	end }
 	local tools = world.tools
 	local options = { character_names = nothing, log = nothing, state = program_folder.path, source = support.root, home = world.home, saving = { read = nothing, replace = nothing },
-		settings = { follow = nothing, fields = none }, settings_for_everything = settings_without_values, device_settings = { get_settings_of_device = function() return settings_without_values end }, look = { get_theme = none }, reach = resource_addresses, types = {}, disk = disk, trash = {}, models = {},
+		settings = { follow = nothing, fields = none }, settings_for_everything = settings_without_values, list_settings_documents_of_computer = function() return {} end, device_settings = { get_settings_of_device = function() return settings_without_values end, get_settings_of_this_device = function() return settings_without_values end }, look = { get_theme = none }, reach = resource_addresses, types = {}, disk = disk, trash = {}, models = {},
 		ways = { metadata = { property_reader = {} }, cropping = {}, pixels_of = nothing, peaks_of = nothing, spectrograms = {} },
 		coloring = { colorer = {}, outliner = {} }, schemas = {}, sources = { readings = none, notes = none }, notebook_folders = none, index_of = nothing,
 		browser_origin_ports = { claim_port = nothing }, container_formats = formats_of_app(world) }
