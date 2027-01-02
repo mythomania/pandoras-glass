@@ -347,6 +347,8 @@ end
 -- Windows also switches to the virtual desktop of the window.
 function Window:switch_to_window()
 	--: returns()
+	-- Taking the keyboard doesn't bring back a window that "Hide all windows" hid.
+	if self.is_hidden_by_hide_all then self:set_hidden_by_hide_all(false) end
 	local native_window = self.native_window
 	if native_window then self.system.c.win_window_take_keyboard(native_window.win_window) end
 end

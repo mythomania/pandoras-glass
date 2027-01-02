@@ -7,6 +7,10 @@
 --     linux.socket_event_loop's. app_id: of this program's windows, which is how they are told from those of other programs.
 --   set_windows_hidden_by_minimizing(should_hide, report_result): report_result(true), or report_result(false, failure_reason).
 --     failure_reason: for a person; nil: unknown.
+--   show_window_hidden_by_minimizing(title_marker, set_title_marker): shows one window while the windows are hidden, and gives it the
+--     keyboard. The others stay hidden. As all windows have the same app_id, the window is found in the list by its title:
+--     set_title_marker(title_marker) makes the title end with it, and set_title_marker(nil) removes it again. Does nothing while the
+--     windows aren't hidden.
 --
 -- Windows of the layer shell, such as the search window and notifications, aren't listed by these protocols, so they stay. Only the
 -- windows that hiding minimized are shown again: one that was minimized before stays minimized, and one that opens while the others are
@@ -36,11 +40,15 @@ local MINIMIZED_STATE, ACTIVATED_STATE = 1, 2
 -- A window of any program, as the compositor lists it.
 -- is_toplevel_state_known: Whether is_toplevel_minimized and is_toplevel_activated are known.
 --: ListedToplevel = {
---:   toplevel_app_id = Optional(String), is_toplevel_state_known = Boolean, is_toplevel_minimized = Boolean, is_toplevel_activated = Boolean, is_toplevel_closed = Boolean,
+--:   toplevel_app_id = Optional(String), toplevel_title = Optional(String), is_toplevel_state_known = Boolean, is_toplevel_minimized = Boolean, is_toplevel_activated = Boolean, is_toplevel_closed = Boolean,
 --:   set_toplevel_minimized = Function({ Boolean }, {}), activate_toplevel = Function({}, {}),
 --: }
 
---: WindowHidingByMinimizing = { set_windows_hidden_by_minimizing = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
+--: SingleWindowShowRequest = { title_marker = String, set_title_marker = Function({ Optional(String) }, {}) }
+--: WindowHidingByMinimizing = {
+--:   set_windows_hidden_by_minimizing = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}),
+--:   show_window_hidden_by_minimizing = Function({ String, Function({ Optional(String) }, {}) }, {}),
+--: }
 local function has_state_value(payload, wanted)
 	--: is(payload, String); is(wanted, Number)
 	--: returns(Boolean)
@@ -52,7 +60,7 @@ end
 
 local function create_listed_toplevel()
 	--: returns(ListedToplevel)
-	return { toplevel_app_id = nil, is_toplevel_state_known = false, is_toplevel_minimized = false, is_toplevel_activated = false, is_toplevel_closed = false,
+	return { toplevel_app_id = nil, toplevel_title = nil, is_toplevel_state_known = false, is_toplevel_minimized = false, is_toplevel_activated = false, is_toplevel_closed = false,
 		set_toplevel_minimized = function() end, activate_toplevel = function() end }
 end
 
@@ -75,7 +83,9 @@ local function list_wlr_toplevels(connection, manager_global, seat_id, add_liste
 		-- The state is complete with the event "done".
 		local is_toplevel_minimized, is_toplevel_activated = false, false
 		connection:set_event_handler(toplevel_handle_id, function(opcode, payload)
-			if opcode == 1 then -- app_id
+			if opcode == 0 then -- title
+				toplevel.toplevel_title = read_string(payload, 0)
+			elseif opcode == 1 then -- app_id
 				toplevel.toplevel_app_id = read_string(payload, 0)
 			elseif opcode == 4 then -- state
 				is_toplevel_minimized, is_toplevel_activated = has_state_value(payload, MINIMIZED_STATE), has_state_value(payload, ACTIVATED_STATE)
@@ -118,7 +128,10 @@ local function list_cosmic_toplevels(connection, toplevel_list_global, cosmic_in
 			handle_toplevel_change()
 		end)
 		connection:set_event_handler(toplevel_handle_id, function(opcode, payload)
-			if opcode == 3 then -- app_id
+			if opcode == 2 then -- title
+				toplevel.toplevel_title = read_string(payload, 0)
+				handle_toplevel_change()
+			elseif opcode == 3 then -- app_id
 				toplevel.toplevel_app_id = read_string(payload, 0)
 				handle_toplevel_change()
 			elseif opcode == 0 then -- closed
@@ -147,6 +160,9 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 	-- The callbacks of the calls that arrived while hiding or showing.
 	local callbacks_during_hiding_or_showing = nil --: is(callbacks_during_hiding_or_showing, Optional(List(Function({ Boolean, Optional(String) }, {}))))
 
+	-- The windows that are to be shown one at a time, by the markers that their titles end with.
+	local pending_single_window_show_requests = {} --: is(pending_single_window_show_requests, List(SingleWindowShowRequest))
+
 	local function list_own_toplevels()
 		--: returns(List(ListedToplevel))
 		local own_toplevels = {} --: is(own_toplevels, List(ListedToplevel))
@@ -156,8 +172,30 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		return own_toplevels
 	end
 
+	local function show_toplevels_of_pending_requests()
+		--: returns()
+		for index = #pending_single_window_show_requests, 1, -1 do
+			local show_request = pending_single_window_show_requests[index]
+			for _, toplevel in ipairs(list_own_toplevels()) do
+				local title = toplevel.toplevel_title
+				if show_request and title and title:sub(-#show_request.title_marker) == show_request.title_marker then
+					table.remove(pending_single_window_show_requests, index)
+					-- It's no longer one of those that hiding minimized: if the user minimizes it again, showing the others leaves it.
+					for hidden_index = #toplevels_minimized_by_hiding, 1, -1 do
+						if toplevels_minimized_by_hiding[hidden_index] == toplevel then table.remove(toplevels_minimized_by_hiding, hidden_index) end
+					end
+					toplevel.set_toplevel_minimized(false)
+					toplevel.activate_toplevel()
+					show_request.set_title_marker(nil)
+					show_request = nil
+				end
+			end
+		end
+	end
+
 	local function handle_toplevel_change()
 		--: returns()
+		show_toplevels_of_pending_requests()
 		local check_answer = check_awaited_answer
 		if check_answer then check_answer() end
 	end
@@ -190,6 +228,8 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		local old_connection = connection
 		connection, listed_toplevels, are_windows_hidden_now, check_awaited_answer = nil, {}, false, nil
 		toplevels_minimized_by_hiding, toplevel_active_before_hiding = {}, nil
+		for _, show_request in ipairs(pending_single_window_show_requests) do show_request.set_title_marker(nil) end
+		pending_single_window_show_requests = {}
 		-- This can run while the connection dispatches an event, so it's closed afterwards, as no longer needed.
 		if old_connection then schedule(function() old_connection:dispatch_while_kept_open() end, now_ms()) end
 	end
@@ -327,7 +367,25 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		if should_hide then hide_windows(report_result) else show_windows(report_result) end
 	end
 
-	return { set_windows_hidden_by_minimizing = set_windows_hidden }
+	local function show_one_hidden_window(title_marker, set_title_marker)
+		--: is(title_marker, String); is(set_title_marker, Function({ Optional(String) }, {}))
+		--: returns()
+		local current_connection = connection
+		if not are_windows_hidden_now or not current_connection or current_connection.disconnect_reason then return end
+		local show_request = { title_marker = title_marker, set_title_marker = set_title_marker } --: is(show_request, SingleWindowShowRequest)
+		pending_single_window_show_requests[#pending_single_window_show_requests + 1] = show_request
+		schedule(function()
+			for index, pending_request in ipairs(pending_single_window_show_requests) do
+				if pending_request == show_request then
+					table.remove(pending_single_window_show_requests, index)
+					return set_title_marker(nil)
+				end
+			end
+		end, now_ms() + COMPOSITOR_ANSWER_TIMEOUT_MS)
+		set_title_marker(title_marker)
+	end
+
+	return { set_windows_hidden_by_minimizing = set_windows_hidden, show_window_hidden_by_minimizing = show_one_hidden_window }
 end
 
 return M

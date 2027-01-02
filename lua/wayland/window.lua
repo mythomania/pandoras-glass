@@ -74,6 +74,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --:   app_id = String, connection = Connection, hyprland = Optional(hyprland_ipc.HyprlandClient),
 --:   desktop_adapter = Optional(window_positions.DesktopAdapter), can_attach_popups = Function({}, { Boolean }),
 --:   keyboard_focus_mode_watch = Optional(desktop_keyboard_focus_mode.KeyboardFocusModeWatch),
+--:   show_window_hidden_by_minimizing = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.DescriptorFunctions, memory = memory.Memory,
 --:   now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
@@ -979,6 +980,16 @@ end
 function Window:switch_to_window()
 	--: returns()
 	if self.window_positioner then self.window_positioner.switch_to_window() end
+	-- Compositors where "Hide all windows" minimizes have no positioner.
+	local show_hidden_window = self.system.show_window_hidden_by_minimizing
+	if show_hidden_window and self.window_role.discriminator == "ordinary" then
+		last_window_number = last_window_number + 1
+		show_hidden_window(window_positions.create_title_marker(last_window_number), function(title_marker)
+			--: is(title_marker, Optional(String))
+			self.title_marker = title_marker
+			self:set_title(self.title)
+		end)
+	end
 end
 
 -- Popups and controls beside the window

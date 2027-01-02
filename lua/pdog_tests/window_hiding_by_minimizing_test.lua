@@ -50,6 +50,7 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 		window.id = last_server_id
 		comp:add_server_object(window.id, protocol == "wlr" and "zwlr_foreign_toplevel_handle_v1" or "ext_foreign_toplevel_handle_v1")
 		comp:event(listing_object_id, 0, u32(window.id))
+		comp:event(window.id, protocol == "wlr" and 0 or 2, wire.string(window.name))
 		comp:event(window.id, protocol == "wlr" and 1 or 3, wire.string(window.app_id))
 		if protocol == "wlr" then
 			by_handle[window.id] = window
@@ -133,7 +134,16 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 		return outcome
 	end
 
-	return { open_toplevel = open_toplevel, set_windows_hidden_and_wait = set_windows_hidden_and_wait, deliver_messages = deliver_messages, activated = activated, 
+	local function show_hidden_toplevel(window)
+		hiding.show_window_hidden_by_minimizing(" #" .. window.name, function(title_marker)
+			window.title_marker = title_marker
+			comp:event(window.id, protocol == "wlr" and 0 or 2, wire.string(window.name .. (title_marker or "")))
+			if protocol == "wlr" then send_state(window) end
+		end)
+		deliver_messages()
+	end
+
+	return { show_hidden_toplevel = show_hidden_toplevel, open_toplevel = open_toplevel, set_windows_hidden_and_wait = set_windows_hidden_and_wait, deliver_messages = deliver_messages, activated = activated, 
 		is_connection_closed = function() return comp:is_connection_closed() end }
 end
 
@@ -159,6 +169,31 @@ local function hides_and_shows(protocol)
 	eq(compositor.is_connection_closed(), true)
 end
 
+local function shows_one_hidden_window(protocol)
+	local compositor = create_toplevel_compositor(protocol)
+	local front = compositor.open_toplevel("front", { is_activated = true })
+	local back = compositor.open_toplevel("back")
+	eq(compositor.set_windows_hidden_and_wait(true).has_succeeded, true)
+
+	compositor.show_hidden_toplevel(back)
+	eq(join_as_text(back.is_minimized, front.is_minimized, back.title_marker), "false true nil")
+	eq(table.concat(compositor.activated, ", "), "back")
+
+	-- Minimized again by the user, it stays so when the others are shown.
+	back.is_minimized = true
+	eq(compositor.set_windows_hidden_and_wait(false).has_succeeded, true)
+	eq(join_as_text(front.is_minimized, back.is_minimized), "false true")
+end
+
+local function shows_the_rest_after_every_window_was_shown_one_at_a_time()
+	local compositor = create_toplevel_compositor("wlr")
+	local window = compositor.open_toplevel("only")
+	eq(compositor.set_windows_hidden_and_wait(true).has_succeeded, true)
+	compositor.show_hidden_toplevel(window)
+	eq(compositor.set_windows_hidden_and_wait(false).has_succeeded, true)
+	eq(window.is_minimized, false)
+end
+
 local function fails_as_unsupported(protocol, ignores_minimize)
 	local compositor = create_toplevel_compositor(protocol, ignores_minimize)
 	compositor.open_toplevel("front", { is_activated = true })
@@ -169,6 +204,9 @@ end
 return {
 	["hides and shows with wlr-foreign-toplevel-management"] = function() hides_and_shows("wlr") end,
 	["hides and shows with COSMIC's protocols"] = function() hides_and_shows("cosmic") end,
+	["shows one hidden window with wlr-foreign-toplevel-management"] = function() shows_one_hidden_window("wlr") end,
+	["shows one hidden window with COSMIC's protocols"] = function() shows_one_hidden_window("cosmic") end,
+	["succeeds in showing the rest when none is still hidden"] = shows_the_rest_after_every_window_was_shown_one_at_a_time,
 	["fails where minimizing is ignored"] = function() fails_as_unsupported("wlr", true) end,
 	["fails without a protocol for it"] = function() fails_as_unsupported("none") end,
 }
