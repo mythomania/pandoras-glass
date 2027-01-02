@@ -24,6 +24,7 @@ local M = {}
 --: local Own = thing_windows.ResourceWindow
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
 --: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.SearchableList), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)

@@ -35,6 +35,7 @@ local M = {}
 --: local Point = boards.Point
 --: local Edit = boards.Edit
 --: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.PlaneView, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), on_display_changed = Function({}, {}), find_drag_action = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
+--: is_data_type(Options)
 --: Selecting = {
 --:   hand = planes.PlaneTool,
 --:   key = Function({ String }, { Boolean }),

@@ -40,6 +40,7 @@ local LABEL = "position:absolute;font:11px/1 system-ui,sans-serif;color:#fff;tex
 --:   file_of = Function({ thing.Resource }, { files.File }),
 --:   bytes = asking.Bytes,
 --: }
+--: is_data_type(From)
 
 -- A share from 0 to 1 as CSS, to a hundredth of a percent.
 local function percent(share)

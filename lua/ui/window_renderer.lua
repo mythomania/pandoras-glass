@@ -59,6 +59,7 @@ local max, min, huge = math.max, math.min, math.huge
 --:   get_page = Function({}, { page_descriptions.Page }), find_picture = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --:   get_document_view = Optional(Function({ String }, { DocumentView })), open_link = Optional(Function({ String }, {})),
 --: }
+--: is_data_type(WindowRendererOptions)
 
 --: local InheritedTextStyle = window_styles.InheritedTextStyle
 --: local StyleContext = window_styles.StyleContext

@@ -27,6 +27,7 @@ local max = math.max
 --:   hovered_tab_index = Optional(Number),
 --:   on_hovered_tab_changed = Function({ Optional(Number) }, {}),
 --: }
+--: is_data_type(TabStripOptions)
 
 -- In logical pixels, except for MAX_LABEL_BYTES, the maximum length of a label.
 local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, CLOSE_BUTTON_SIZE_PX, GAP_PX, MAX_LABEL_BYTES = 14, 10, 16, 3, 40

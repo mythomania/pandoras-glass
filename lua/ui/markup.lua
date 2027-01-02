@@ -47,6 +47,7 @@ local M = {}
 --:   is_script_document = Optional(Function({ String }, { Boolean })), get_visible_rows = Function({ page_description.TableElement }, { Number, Number }),
 --:   is_unseen = Optional(Boolean),
 --: }
+--: is_data_type(MarkupOptions)
 
 -- Encodes a key as part of an id. The result is unique and contains no spaces, which ids don't support. Most keys stay the same. "\0" is
 -- kept because HTML can't contain it anyway.

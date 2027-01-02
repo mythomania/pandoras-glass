@@ -20,6 +20,7 @@ local M = {}
 --: EditEntry = { label = Optional(String), edit_parts = List(EditPart) }
 --: ContentValidator = Function({ Number, String }, { Optional(String) })
 --: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), validate_content = Optional(ContentValidator) }
+--: is_data_type(EditSet)
 --: SelectedEntryIndices = Set(Number)
 --: OrderedEditPart = { part = EditPart, order = Number }
 

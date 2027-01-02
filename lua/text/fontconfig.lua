@@ -627,7 +627,27 @@ local IS_BINDING = { weak = true, strong = true, same = true }
 local IS_TARGET = { pattern = true, font = true, scan = true }
 
 -- As in linux.files.
---: FileAccess = { read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
+local FileAccess = {} --: is_interface(FileAccess)
+function FileAccess.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileAccess.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(path.DirectoryEntry)), Optional(String))
+end
+function FileAccess.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function FileAccess.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileAccess.is_link(file_path)
+	--: is(file_path, String)
+	--: returns(Boolean)
+end
 
 local Config = {}
 Config.__index = Config
@@ -1411,6 +1431,7 @@ end
 --   warnings: Invalid elements, which are ignored as in fontconfig.
 function M.load_configuration(options)
 	--: Options = { getenv = Function({ String }, { Optional(String) }), files = FileAccess, cwd = Optional(String), default_directory = String }
+	--: is_data_type(Options)
 	--: is(options, Options)
 	--: returns(Config, Nil)
 	--: returns(Nil, String)
@@ -1434,5 +1455,7 @@ function M.load_configuration(options)
 	loader:load_configuration("", true)
 	return configuration
 end
+
+M.FileAccess = FileAccess
 
 return M

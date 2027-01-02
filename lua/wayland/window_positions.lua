@@ -43,17 +43,25 @@ local M = {}
 -- read_state(callback): callback receives nil if the state can't be read.
 -- focus_window(window_id): Also switches to its workspace.
 -- read_focused_program(callback): callback receives the app id of the focused window, or nil.
---: DesktopAdapter = {
---:   name = String,
---:   has_press_relative_pointer_positions = Boolean,
---:   has_popups_above_pinned_windows = Boolean,
---:   has_popups_above_all_windows = Boolean,
---:   read_state = Function({ Function({ Optional(DesktopState) }, {}) }, {}),
---:   change_window = Function({ DesktopWindowState, WindowChange, Function({}, {}) }, {}),
---:   focus_window = Function({ String }, {}),
---:   read_focused_program = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
---:   set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})),
---: }
+local DesktopAdapter = {} --: is_interface(DesktopAdapter)
+DesktopAdapter.name = {} --: is_interface_field(DesktopAdapter.name, String)
+DesktopAdapter.has_press_relative_pointer_positions = {} --: is_interface_field(DesktopAdapter.has_press_relative_pointer_positions, Boolean)
+DesktopAdapter.has_popups_above_pinned_windows = {} --: is_interface_field(DesktopAdapter.has_popups_above_pinned_windows, Boolean)
+DesktopAdapter.has_popups_above_all_windows = {} --: is_interface_field(DesktopAdapter.has_popups_above_all_windows, Boolean)
+function DesktopAdapter.read_state(on_state)
+	--: is(on_state, Function({ Optional(DesktopState) }, {}))
+	--: returns()
+end
+function DesktopAdapter.change_window(window_state, window_change, on_done)
+	--: is(window_state, DesktopWindowState); is(window_change, WindowChange); is(on_done, Function({}, {}))
+	--: returns()
+end
+function DesktopAdapter.focus_window(window_id)
+	--: is(window_id, String)
+	--: returns()
+end
+DesktopAdapter.read_focused_program = {} --: is_interface_field(DesktopAdapter.read_focused_program, Optional(Function({ Function({ Optional(String) }, {}) }, {})))
+DesktopAdapter.set_windows_hidden = {} --: is_interface_field(DesktopAdapter.set_windows_hidden, Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})))
 -- Reads and changes the position of one window.
 -- read_placement(callback): callback receives nil if it can't be read, or if the window is maximized or fullscreen.
 -- set_target_placement(placement): Call this before the window is shown.
@@ -273,5 +281,7 @@ function M.create_window_positioner(desktop_adapter, title_marker, on_identified
 			target_placement = saved_positions.adapt_to_desktop(placement, desktop_adapter.name)
 		end, end_resizing = function() end, switch_to_window = switch_to_window, read_covered_work_areas = read_covered_work_areas }
 end
+
+M.DesktopAdapter = DesktopAdapter
 
 return M

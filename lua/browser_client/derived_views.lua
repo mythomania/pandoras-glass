@@ -14,7 +14,9 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: Options = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), after = Function({ Number, Function({}, {}) }, {}) }
+--: is_data_type(Options)
 --: Derived = { format = String, as = String, action = String, endings = Set(String), cant = String, open = Function({ way.ViewerContext, Function({ Optional(way.View) }, {}) }, {}), first = Function({}, { Boolean }) }
+--: is_data_type(Derived)
 --: Asked = { answer = Optional(Boolean), hear = Optional(Function({ Boolean }, {})) }
 --: DerivedViews = { other = Function({ Derived }, { also.AlternativeView }), ahead = Function({ way.Viewer, Set(String) }, { way.Viewer }) }
 

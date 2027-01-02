@@ -25,6 +25,7 @@ local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 local ADDRESS_FILTER_UNSUPPORTED_MESSAGE = "on Windows, the app can't check yet whether this leads into the local network, so it doesn't connect"
 
 --: Options = { c = win.Library, memory = memories.Memory, event_loop = turns_of.WindowsEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: local Tools = networks.NetworkClientDependencies
 --: extends(streams_of.Stream, web.Connection)
 --: extends(Tools, routes.HttpServiceDependencies)

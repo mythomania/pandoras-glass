@@ -15,6 +15,7 @@ local POLL_INTERVAL_MS = 10
 
 -- container_records_path: The folder where containers are recorded, so that windows.system can remove them after a crash.
 --: SandboxedProcessDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, root = String, random_bytes = Function({ Number }, { String }), container_records_path = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(SandboxedProcessDependencies)
 
 return function(dependencies)
 	--: is(dependencies, SandboxedProcessDependencies)

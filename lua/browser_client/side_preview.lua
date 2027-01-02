@@ -15,6 +15,7 @@ local thing = require("pdog.resource")
 --:   owner = Function({}, { Function({}, { String }) }),
 --:   open = Function({ parts.Named, presentations.WindowOptions }, { Optional(presentations.Window), Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 -- What is chosen has to stay so for this long until it's opened (ms), so that moving through a folder with the arrow keys asks the computer for nothing on the way.
 local SETTLED_MS = 150

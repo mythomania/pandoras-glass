@@ -21,6 +21,7 @@ M.BASE_CSS, M.create_css = style_sheet_css.BASE_CSS, style_sheet_css.create_css
 --:   initial_data_json = Optional(String), script_urls = Optional(List(String)), get_picture_resource = Optional(object_fit_css.GetPictureResource),
 --:   get_document_url = Optional(Function({ String }, { String })),
 --: }
+--: is_data_type(HtmlPageOptions)
 
 local function escape_text(text)
 	--: is(text, String)

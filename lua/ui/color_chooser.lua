@@ -15,6 +15,7 @@ local M = {}
 -- list_other_choices: returns the choices before the colors, such as "None".
 --: ColorChooserOptions = { id = String, label = String, get_color = Function({}, { Optional(Number) }), set_color = Function({ Number }, {}), list_other_choices = Function({}, { List(choosers.ChooserChoice) }), select_other_choice = Function({ String }, {}), palette = List(NamedColor),
 --:   prompt_for_text = Function({ String, String, Function({ Optional(String) }, {}), Function({ String }, {}) }, {}), open_color_dialog = Optional(ColorDialog), pick_screen_color = Optional(ScreenColorPicker), preview_color = Optional(ColorPreviewCallback), show_message = Function({ String }, {}) }
+--: is_data_type(ColorChooserOptions)
 
 function M.create_color_chooser(options)
 	--: is(options, ColorChooserOptions)

@@ -38,6 +38,7 @@ local M = {}
 -- For a binding with is_active_while_pressed, the result for the press means whether the command uses the key, and only then is it called
 -- for the release. The result for the release means whether it has used the hold. This only matters if another command waits for the key.
 --: Command = { run = Function({ CommandEvent }, { Boolean }), is_available = Optional(Function({}, { Boolean })) }
+--: is_data_type(Command)
 -- The pressed keys in one window that commands hold. The caller creates it with create_held_keys(), passes it in every event, and calls
 -- release_keys().
 -- deferred_presses: by key, what runs the press that waits for the release. replayed_key: the key whose press is being run after its

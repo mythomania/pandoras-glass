@@ -24,6 +24,7 @@ local M = {}
 --: State = { is_stopped = Boolean }
 --: Running = { from = Own, state = State }
 --: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.ResourceClient, doing = doings.UndoableActions, now_ms = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Uploading = { add_from = Function({ selections.DataOffer, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 
 -- Bytes. The computer takes 32 MB with a request, and a text can be longer in it than here.

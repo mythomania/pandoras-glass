@@ -15,6 +15,7 @@ local huge = math.huge
 --:   is_disabled = Optional(Function({}, { Boolean })), name = String, item_source = controls.ItemSource, source_queries = item_queries.ItemQueries,
 --:   get_selected_key = Function({}, { Optional(String) }), on_key_selected = Function({ String }, {}),
 --: }
+--: is_data_type(SelectOptions)
 
 local Select = {}
 Select.__index = Select

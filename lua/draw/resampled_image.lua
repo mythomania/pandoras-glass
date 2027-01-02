@@ -26,7 +26,20 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 --: TileImage = { tile = mipmap_tiles.MipmapTile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = image_orientation.ImageRectangle }
 -- An image that is available in several sizes, split into tiles.
 -- is_animated: it's soon replaced by the next frame. Showing an approximation first would flicker, so it's never done for these.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, coarsest_level = Number, changes = change_tracking.ChangeLog, request_visible_tiles = Function({ image_orientation.ImageRectangle, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.MipmapTile }, { Optional(pixel_images.PixelImage) }) }
+local ImagePyramid = {} --: is_interface(ImagePyramid)
+ImagePyramid.is_animated = {} --: is_interface_field(ImagePyramid.is_animated, Boolean)
+ImagePyramid.width = {} --: is_interface_field(ImagePyramid.width, Number)
+ImagePyramid.height = {} --: is_interface_field(ImagePyramid.height, Number)
+ImagePyramid.coarsest_level = {} --: is_interface_field(ImagePyramid.coarsest_level, Number)
+ImagePyramid.changes = {} --: is_interface_field(ImagePyramid.changes, change_tracking.ChangeLog)
+function ImagePyramid.request_visible_tiles(visible_box, scale, frame_number, is_moving)
+	--: is(visible_box, image_orientation.ImageRectangle); is(scale, Number); is(frame_number, Number); is(is_moving, Boolean)
+	--: returns(List(TileImage), Boolean)
+end
+function ImagePyramid.tile(mipmap_tile)
+	--: is(mipmap_tile, mipmap_tiles.MipmapTile)
+	--: returns(Optional(pixel_images.PixelImage))
+end
 -- x, y, width, height: the box of the whole image. displayed_frame_number: from 0. Images that aren't animated have only this one.
 -- visible_source_box: the part that can become visible by moving, in pixels of the image. nil: all of it.
 -- The needed tiles are only determined when it's drawn, so zooming doesn't need a new list.
@@ -41,6 +54,7 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 --: extends(pixel_images.PixelImage, CellSource); extends(ImagePyramid, CellSource)
 -- Slow work that can be done after drawing an approximation. The box has to be drawn again after `run`.
 --: DeferredRenderTask = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, run = Function({}, {}) }
+--: is_data_type(DeferredRenderTask)
 -- x0, y0, x1, y1: the clip, in device pixels. Only rows and pixels within it can be requested.
 -- left, top, right, bottom: the visible part of the target, in device pixels.
 -- deferred_render_tasks: where slow work is added. nil: everything is calculated immediately.
@@ -794,5 +808,7 @@ function ScaledImageRenderer:create_rows(paint, from_device, region)
 	if preview_scaling and self:count_uncached_pixels(source, plan, region) < MIN_PIXELS_FOR_PREVIEW then preview_scaling = nil end
 	return self:create_cached_rows(source, plan, region.deferred_render_tasks, preview_scaling)
 end
+
+M.ImagePyramid = ImagePyramid
 
 return M

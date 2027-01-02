@@ -21,6 +21,7 @@ local M = {}
 -- viewport_size: What percentages refer to. find_shaped_text(shaping_request): Returns nil if the text hasn't been shaped yet.
 -- find_text_path(href): Returns the path of the element that a <textPath> refers to.
 --: TextLayoutContext = { viewport_size = UserSpaceSize, default_language = String, get_font_size_px = Function({ Style }, { Number }), compute_child_style = Function({ Element, Optional(Style) }, { Style }), find_shaped_text = Function({ String }, { Optional(ShapedSvgText) }), find_text_path = Function({ Optional(String) }, { Optional(Path) }) }
+--: is_data_type(TextLayoutContext)
 
 local cos, max, min, sin, sqrt = math.cos, math.max, math.min, math.sin, math.sqrt
 local FIELD_SEPARATOR = "\31"

@@ -71,6 +71,7 @@ local INVALID_ANSWER = "its reader answered wrongly"
 --:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   now_ms = Function({}, { Number }),
 --: }
+--: is_data_type(FontReaderOptions)
 
 local function hex(text)
 	--: is(text, String)

@@ -25,6 +25,7 @@ local M = {}
 --: DrawOver = Function({ Element, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
 --: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
 --: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.GetPictureResource) }
+--: is_data_type(Options)
 --: At = { node = Element, el = things.PlaneElement }
 --: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ Element, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.PressEvent }, {}), update = Function({}, {}), keep = Function({}, {}) }
 -- at: where it was when it was as wide as that. drawn: which version of what lies over it was drawn, and how large. seen: the part that was drawn, of what is drawn only where it's seen.

@@ -13,6 +13,7 @@ local M = {}
 
 --: local Fields = declared.Fields
 --: Options = { browser = browsers.Window, look = look_layers.AppearanceLayers, computer = Fields, share = String, changed = Function({}, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Look = { changes = look_changes.AppearanceEditor, reset = Function({}, {}), has_any = Function({}, { Boolean }) }
 
 -- What is about single things is kept as this and the name of the share.

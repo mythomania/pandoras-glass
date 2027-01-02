@@ -31,6 +31,7 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 --:   open_cell = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_thumbnail = Optional(Boolean),
 --:   read_only_message = Optional(String), show_message = Optional(Function({ String }, {})), saved_state = Optional(json.Json),
 --: }
+--: is_data_type(GridOptions)
 -- A loaded row.
 -- first_value_column: the column of the row's first value.
 -- frozen_row: the values of the frozen columns, if `row` doesn't contain them.

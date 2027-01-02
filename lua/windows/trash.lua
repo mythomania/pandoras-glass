@@ -11,6 +11,7 @@ local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
 --: TrashDependencies = { get_folder = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = file_system.FileSystem }
+--: is_data_type(TrashDependencies)
 
 local function create_trash(dependencies)
 	--: is(dependencies, TrashDependencies)

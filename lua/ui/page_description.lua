@@ -43,6 +43,7 @@ local M = {}
 --:   is_disabled = Optional(Boolean), checked_state = Optional(controls.CheckedState), has_separator_above = Optional(Boolean),
 --:   list_submenu_items = Optional(Function({}, { List(MenuItem) })), opened_dialog_key = Optional(String),
 --: }
+--: is_data_type(MenuItem)
 -- accessible_name: nil if it's the same as the text. shortcuts: such as "ctrl+shift+z". They work regardless of the focus, unless a text
 -- field uses them.
 -- list_menu_items: the button opens a menu instead of calling `press`.
@@ -53,6 +54,7 @@ local M = {}
 --:   accessible_name = Optional(String), picture_name = Optional(String), press = Optional(Function({}, {})), is_disabled = Optional(Boolean),
 --:   shortcuts = Optional(List(String)), list_menu_items = Optional(Function({}, { List(MenuItem) })), opened_dialog_key = Optional(String), closed_dialog_key = Optional(String),
 --: }
+--: is_data_type(ButtonElement)
 -- on_editing_ended(how): "enter" (only for a single-line field), "escape", or "left" when the focus moves elsewhere.
 -- font_family: "fixed", or the name of a font family. nil: the font of the other elements. tab_width: the maximum width of a tab in spaces,
 -- 8 by default. should_indent_wrapped_lines: indent them like the start of the line. highlight_colors: for the syntax highlighting, those
@@ -63,18 +65,21 @@ local M = {}
 --:   has_line_numbers = Optional(Boolean), display_options = Optional(elements.TextFieldDisplayOptions), highlight_colors = Optional(Map(String, Number)),
 --:   is_search_field = Optional(Boolean), on_editing_ended = Optional(Function({ text_fields.EditingEndReason }, {})),
 --: }
+--: is_data_type(FieldElement)
 -- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.
 -- accessible_name: nil if it's the same as the text.
 --: CheckboxElement = {
 --:   discriminator = "check", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), text = String,
 --:   accessible_name = Optional(String), checked_state = controls.CheckedState, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean),
 --: }
+--: is_data_type(CheckboxElement)
 -- Selects one of several items. It's a dropdown list, or with should_show_all_options in its style rule, a group of radio buttons, which
 -- are styled as checkboxes with the state "one".
 --: SingleChoiceElement = {
 --:   discriminator = "one_of", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), accessible_name = String,
 --:   item_source = controls.ItemSource, selected_key = Optional(String), set_selected_key = Function({ String }, {}), is_disabled = Optional(Boolean),
 --: }
+--: is_data_type(SingleChoiceElement)
 -- A slider for a value from 0 to 1. value_text: the value in words, such as "1:02 of 3:40". set_value(value, is_dragging): called during a
 -- drag with true, and at its end with false.
 -- waveform: displayed in a window if the slider is long enough. get_live_value: as in toolbar.ToolbarSlider. Windows show it instead of
@@ -84,6 +89,7 @@ local M = {}
 --:   value = Number, value_text = String, set_value = Function({ Number, Boolean }, {}), is_disabled = Optional(Boolean), waveform = Optional(toolbar.Waveform),
 --:   get_live_value = Optional(Function({}, { Number })),
 --: }
+--: is_data_type(SliderElement)
 -- Shows a value from 0 to 1 as a bar, such as how full a disk is (`meter` in ARIA). value_text: the value in words, such as "62%".
 --: MeterElement = {
 --:   discriminator = "meter", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), accessible_name = String,
@@ -94,6 +100,7 @@ local M = {}
 --:   discriminator = "unfold", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), text = String,
 --:   is_open = Boolean, set_open = Function({ Boolean }, {}), content = PageElement,
 --: }
+--: is_data_type(DisclosureElement)
 -- is_navigation: contains links to other places, which screen readers list as a landmark. list_menu_items: a context menu. It makes the
 -- group focusable, so that the menu can be opened with the keyboard.
 --: GroupElement = {
@@ -101,6 +108,7 @@ local M = {}
 --:   state_names = Optional(List(String)), accessible_name = Optional(String), children = List(PageElement),
 --:   list_menu_items = Optional(Function({}, { List(MenuItem) })),
 --: }
+--: is_data_type(GroupElement)
 
 -- A cell with a text or any element except another table. The name of style_rule is that of the cell's area in the layout of the row.
 --: TableCell = { style_rule = style_sheets.StyleRule, state_names = Optional(List(String)), text = Optional(String), page_element = Optional(PageElement) }
@@ -121,6 +129,7 @@ local M = {}
 --:   get_row_state_names = Optional(Function({ String }, { List(String) })), list_box = Optional(list_boxes.ListBox), shortcuts = Optional(List(String)),
 --:   list_menu_items = Optional(Function({}, { List(MenuItem) })),
 --: }
+--: is_data_type(TableElement)
 -- A surface that can be zoomed and scrolls in both directions (ui.zoomable_plane). Its style rule can't have padding.
 -- content_width, content_height: its size in whole units. At 100 %, a unit is a logical pixel. picture_name: stretched over the whole
 -- plane. plane_view: from ui.persistent_state.
@@ -137,6 +146,7 @@ local M = {}
 --:   overlay = Optional(zoomable_planes.PlaneOverlay), placed_elements = Optional(List(zoomable_planes.PlacedElement)),
 --:   marks = Optional(List(zoomable_planes.PlaneMark)), list_box = Optional(list_boxes.ListBox), on_press = Optional(Function({ controls.PressEvent }, {})),
 --: }
+--: is_data_type(PlaneElement)
 --: extends(PlaneElement, zoomable_planes.PlaneContent)
 -- A document with its own styles and scrolling, such as an HTML file. As the main element, it fills the page. Otherwise, it's as high as
 -- its content, up to 20 times the text height.
@@ -153,6 +163,7 @@ local M = {}
 --:   discriminator = "dialog", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), accessible_name = String,
 --:   is_open = Boolean, close = Function({}, {}), children = List(PageElement),
 --: }
+--: is_data_type(DialogElement)
 
 -- header_elements: always visible. main_element: scrolls if it's higher than the page. A multiline field, a plane or a document fills the
 -- page.
@@ -163,6 +174,7 @@ local M = {}
 --:   list_menu_items = Optional(Function({}, { List(MenuItem) })), title = String, style_sheet = style_sheets.StyleSheet, header_elements = List(PageElement), main_element = PageElement,
 --:   sidebar = Optional(GroupElement), dialogs = Optional(List(DialogElement)),
 --: }
+--: is_data_type(Page)
 
 
 -- Returns page.sidebar. Raises an error if the main element doesn't support one.

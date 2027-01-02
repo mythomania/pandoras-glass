@@ -24,6 +24,7 @@ local M = {}
 --:   id = String, label = Optional(String), default_key_inputs = List(String), requires_editable_text = Boolean, only_moves_caret = Optional(Boolean), requires_multiline_text = Boolean,
 --:   requires_code = Boolean, requires_comparison = Boolean, requires_swappable_comparison = Boolean, required_help_feature = Optional(field_help.HelpFeature), run = RunCommandFunction,
 --: }
+--: is_data_type(Command)
 --: CommandRequirements = {
 --:   requires_editable_text = Optional(Boolean), only_moves_caret = Optional(Boolean), requires_multiline_text = Optional(Boolean), requires_code = Optional(Boolean),
 --:   requires_comparison = Optional(Boolean), requires_swappable_comparison = Optional(Boolean), required_help_feature = Optional(field_help.HelpFeature),

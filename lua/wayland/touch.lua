@@ -22,6 +22,7 @@ local read_u32, read_i32, read_fixed = wire.read_u32, wire.read_i32, wire.read_f
 --:   find_surface = Function({ Number }, { Optional(surfaces.Surface), Optional(popups.Popup) }),
 --:   get_pressed_modifiers = Function({}, { data_exchange.PressedModifiers }), emit = Function({ TouchEvent }, {}),
 --: }
+--: is_data_type(TouchHandlerOptions)
 
 local TouchHandler = {}
 TouchHandler.__index = TouchHandler

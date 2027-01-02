@@ -44,6 +44,7 @@ local M = {}
 --:   read_pasted_items = Optional(ReadPastedItems),
 --:   find_board_address = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
 --: }
+--: is_data_type(DrawingClipboardOptions)
 -- copy_selection() and cut_selection() return whether something was selected.
 --: DrawingClipboard = { copy_selection = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}) }
 

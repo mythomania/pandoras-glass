@@ -17,6 +17,7 @@ local windows = require("window.window")
 -- What all windows of this program share.
 -- monitor_change_handlers: For each open window of this program a function that is called after monitors or app bars have changed.
 --: NativeWindowSystem = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, window_events = window_event_dispatchers.WindowEventDispatcher, monitors = monitor_lists.MonitorList, data_exchange = data_exchanges.DataExchange, glyph_images = glyph_modules.GlyphImages, monitor_change_handlers = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(NativeWindowSystem)
 
 --: ShowState = OneOf("normal", "minimized", "maximized")
 

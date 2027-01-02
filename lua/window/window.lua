@@ -27,6 +27,7 @@ local text_input = require("window.text_input")
 --:   on_session_id_received = Function({ String }, {}), saved_placement = Optional(saved_position.WindowPlacement),
 --:   on_placement_changed = Function({ saved_position.WindowPlacement }, {}), on_placement_restored = Function({ Optional(String) }, {}),
 --: }
+--: is_data_type(WindowSession)
 -- All sizes are in logical pixels.
 -- compute_initial_size(available_width, available_height): Returns the initial width and height, instead of `width` and `height`. The
 --   parameters are the results of get_available_size().
@@ -44,6 +45,7 @@ local text_input = require("window.text_input")
 --:   should_report_touch_events = Optional(Boolean), is_undecorated_and_transparent = Optional(Boolean),
 --:   prefers_floating = Optional(Boolean),
 --: }
+--: is_data_type(WindowOptions)
 --: TextFieldPurpose = OneOf("normal", "password")
 -- text: The whole text, or the part around the caret. cursor_byte, anchor_byte: Byte offsets in it.
 -- caret_rect: In device pixels, relative to the window or `popup`.

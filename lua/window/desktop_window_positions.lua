@@ -20,6 +20,20 @@
 -- has_popups_above_pinned_windows: The popups of windows are above windows that are pinned "above all".
 -- animates_gap_changes: Changing the gaps of a pinned window is animated, and pointer positions are relative to its position during the
 --   animation.
---: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), read_pointer_position = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus_window = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, has_popups_above_pinned_windows = Boolean, animates_gap_changes = Boolean }
+local DesktopWindowService = {} --: is_interface(DesktopWindowService)
+DesktopWindowService.subscribe_to_window_changes = {} --: is_interface_field(DesktopWindowService.subscribe_to_window_changes, Optional(Function({ Function({}, {}) }, {})))
+DesktopWindowService.set_windows_hidden = {} --: is_interface_field(DesktopWindowService.set_windows_hidden, Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})))
+DesktopWindowService.read_pointer_position = {} --: is_interface_field(DesktopWindowService.read_pointer_position, Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})))
+function DesktopWindowService.read_desktop_snapshot(on_snapshot)
+	--: is(on_snapshot, Function({ Optional(DesktopSnapshot) }, {}))
+	--: returns()
+end
+function DesktopWindowService.focus_window(window_tag, pointer_x, pointer_y)
+	--: is(window_tag, String); is(pointer_x, Number); is(pointer_y, Number)
+	--: returns()
+end
+DesktopWindowService.has_press_relative_pointer_positions = {} --: is_interface_field(DesktopWindowService.has_press_relative_pointer_positions, Boolean)
+DesktopWindowService.has_popups_above_pinned_windows = {} --: is_interface_field(DesktopWindowService.has_popups_above_pinned_windows, Boolean)
+DesktopWindowService.animates_gap_changes = {} --: is_interface_field(DesktopWindowService.animates_gap_changes, Boolean)
 
-return {}
+return { DesktopWindowService = DesktopWindowService }

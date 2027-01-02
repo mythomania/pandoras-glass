@@ -15,6 +15,7 @@ local M = {}
 -- callback(nil, error_message).
 --: ReadFontMetadata = Function({ String, Function({ Optional(List(Entry)), Optional(String) }, {}) }, {})
 --: FontMetadataOptions = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), get_character_names = Function({}, { names.CharacterNames }) }
+--: is_data_type(FontMetadataOptions)
 
 -- Objects with the same fields, which are shown as a table.
 local function rows(name, groups)

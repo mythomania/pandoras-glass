@@ -68,6 +68,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --:   load_cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }),
 --:   create_input_method = Function({ input_method_clients.InputMethodCallbacks }, { input_method_clients.InputMethodClient }),
 --: }
+--: is_data_type(WaylandWindowSystem)
 -- What the next poll() returns and calls.
 --: EventQueue = { events = List(WindowEvent), callbacks = List(Function({}, {})) }
 --: Seat = {

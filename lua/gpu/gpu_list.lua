@@ -9,7 +9,15 @@
 -- https://docs.kernel.org/driver-api/driver-model/overview.html
 local paths = require("path")
 
---: Files = { list_directory = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+local Files = {} --: is_interface(Files)
+function Files.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(paths.DirectoryEntry)), Optional(String))
+end
+function Files.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
 -- id: "vendor:device" of PCI in lowercase, or "" if it's built in differently. driver: the kernel's. nodes: { major, minor } of its files in
 -- /dev/dri; paths: these files. is_showing: whether a screen is connected to it
 --: Card = { id = String, driver = String, nodes = List(List(Number)), paths = List(String), is_showing = Boolean }
@@ -86,5 +94,7 @@ function M.drivers(card, libraries)
 	end
 	return fitting
 end
+
+M.Files = Files
 
 return M

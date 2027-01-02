@@ -43,12 +43,20 @@ local one_line = edits.collapse_line_breaks
 -- About how many bytes of text around the caret input methods get.
 local MAX_SURROUNDING_BYTES = 4000
 
---: SearchMatchProvider = { list_matches_in_range = Function({ Number, Number }, { List(regular_expressions.Match) }) }
+local SearchMatchProvider = {} --: is_interface(SearchMatchProvider)
+function SearchMatchProvider.list_matches_in_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(List(regular_expressions.Match))
+end
 --: ProblemProvider = { list_problems_in_range = Method({ Number, Number }, { List(assisted_texts.LocatedProblem) }) }
 -- A part of the text that is displayed as one unit, such as a name with its value in a search. It is still edited character by character.
 -- name_end_byte: After its name.
 --: TextToken = { start_byte = Number, name_end_byte = Number, end_byte = Number }
---: TokenProvider = { list_tokens_in_range = Function({ Number, Number }, { List(TextToken) }) }
+local TokenProvider = {} --: is_interface(TokenProvider)
+function TokenProvider.list_tokens_in_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(List(TextToken))
+end
 
 -- What a layout has to provide, with positions in the edited text.
 --: DisplayedText = { get_line_at_y = Method({ Number }, { layouts.Line }), get_line_at = Method({ Number, Optional(String) }, { layouts.Line }), get_line_direction = Method({ layouts.Line }, { String }), get_caret_rectangle = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), find_caret_position = Method({ Number, Number }, { Number, String }), find_caret_position_in_line = Method({ layouts.Line, Number }, { Number, String }), get_line_relative_to = Method({ Number, String, Number }, { Optional(layouts.Line) }), list_selection_rectangles = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layouts.LineRectangle) }), find_next_grapheme_offset = Method({ Number, Number }, { Number }), find_visually_adjacent_position = Method({ Number, String, Number }, { Number, String }), find_word_boundary = Method({ Number, Number, String }, { Number }), get_line_bounds = Method({ Number, String }, { Number, String, Number, String }), get_word_range = Method({ Number }, { Number, Number }), get_paragraph_content_range = Method({ Number }, { Number, Number }), replace_text_range = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
@@ -1615,5 +1623,8 @@ function TextEditor:handle_input_method_update(update)
 		self.displayed_text:replace_text_range(self.edited_text.caret, self.edited_text.caret, displayed_preedit)
 	end
 end
+
+M.SearchMatchProvider = SearchMatchProvider
+M.TokenProvider = TokenProvider
 
 return M

@@ -31,6 +31,7 @@ local MAX_LINE_BYTES, MAX_BYTES_BEFORE_EDIT = 200, 60
 --:   create_highlighting_session = Function({ Number, Function({}, { String }) }, { Optional(syntax_highlighter.HighlightingSession) }),
 --:   get_code_options = Function({ Number }, { Optional(text_fields.CodeOptions) }), is_proposal = Optional(Boolean), open_entry = Optional(Function({ Number }, {})),
 --: }
+--: is_data_type(EditReviewOptions)
 -- entry_index: nil for the row of the text itself. edit_part: the first part of the entry in this text.
 --: ReviewRow = { text_index = Number, entry_index = Optional(Number), edit_part = Optional(edit_sets.EditPart), sibling_index = Number, sibling_count = Number }
 

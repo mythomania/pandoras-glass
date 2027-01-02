@@ -13,6 +13,7 @@ local stores = require("object_store.store")
 --: local Ended = shelves.Ended
 --: extends(shelves.Ended, stores.CompletionCallback)
 --: Options = { store_manager = stores.StoreManager, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 
 -- A hidden copy has another kind, so that nothing else has to be told to leave it out.
 local KIND, HIDDEN = "copy", "deleted copy"

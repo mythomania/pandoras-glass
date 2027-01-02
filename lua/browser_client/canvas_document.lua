@@ -13,6 +13,7 @@ local M = {}
 --: local PointerEvent = browsers.PointerEvent
 --: Surface = { is = Function({}, { controls.ControlProperties }), put = Function({ Element }, {}), wants = Function({ Number, Number }, {}) }
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, find = Function({ String }, { Optional(Surface) }), settle = Function({}, {}), signal = browsers.AbortSignal }
+--: is_data_type(Options)
 --: One = { node = Element, surface = Surface, is_canvas = Boolean }
 --: Held = { one = One, x = Number, y = Number }
 -- How far two fingers are apart, and where their middle is.

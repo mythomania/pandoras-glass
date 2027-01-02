@@ -37,6 +37,7 @@ local MAX_WORD_BYTES = 200
 --:   review_multi_file_changes = Optional(Function({ List(language_assistant.FileEdit) }, {})),
 --:   visit_locations = Optional(Function({ List(TextLocation), String }, {})),
 --: }
+--: is_data_type(FieldHelpOptions)
 -- spot_path: the path of the file, nil for this text.
 --: TextLocation = { spot_path = Optional(String), spot_place = language_assistant.FileTextRange }
 -- problem_kind: nil if it isn't about a problem.
