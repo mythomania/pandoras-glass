@@ -42,6 +42,7 @@ function M.convert_document_blocks(blocks, document_conversion)
 	local function convert_marked_text(text, marks, convert_unmarked_piece)
 		--: is(text, String); is(marks, List(K)); is(convert_unmarked_piece, Function({ nested_text_marks.UnmarkedTextPiece }, { List(R) }))
 		--: returns(List(R))
+		if #marks == 0 then return text ~= "" and convert_unmarked_piece({ discriminator = "text", piece_start_byte = 0, piece_text = text }) or {} end
 		local pieces = nested_text_marks.nest_marks(text, nested_text_marks.sort_marks_outermost_first(marks, kinds.get_marked_text_range), kinds.get_marked_text_range, kinds.is_marked_text_replaced)
 		return nested_text_marks.convert_pieces(nested_text_marks.drop_empty_pieces(pieces, kinds.get_marked_text_range, kinds.is_marked_text_replaced), convert_unmarked_piece, function(piece, convert_piece_content)
 			local marked_range = kinds.get_marked_text_range(piece.piece_mark)
