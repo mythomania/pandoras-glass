@@ -81,6 +81,11 @@ function EventLoop.schedule(handler, time_ms)
 	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
 	--: returns()
 end
+-- Runs calculate(yield) without blocking the event loop. calculate calls yield() at least every few milliseconds. If it raises an error, the
+-- operation fails.
+--: RunInSlices = Function({ Function({ Function({}, {}) }, {}), ResultCallback(NoValue) }, { Operation })
+--: SlicedComputationDependency = { run_computation_in_slices = RunInSlices }
+--: is_data_type(SlicedComputationDependency)
 -- random_bytes(count): From a source that can't be predicted.
 local EventLoopWithRandom = {} --: is_interface(EventLoopWithRandom)
 EventLoopWithRandom.now_ms = EventLoop.now_ms

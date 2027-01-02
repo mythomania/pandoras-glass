@@ -29,6 +29,7 @@ local chosen_document_page_converter = require("pdog.startup.document_page_conve
 local chosen_html_serializer = require("pdog.startup.html_serializer")
 local declared_settings = require("pdog.settings_schema")
 local document_readers = require("pdog.startup.document_readers")
+local sliced_computations = require("pdog.startup.sliced_computations")
 local display = require("draw.display_list")
 local document_ways = require("pdog.viewers.data")
 local drawn_document = require("pdog.drawn_document")
@@ -184,7 +185,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, memory = memory_allocator, now_unix_seconds = get_current_unix_seconds } --: is(document_tools, zip_format.ZipFormatDependencies)
-	local document_drawing = require("pdog.drawn_document")({ document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, colorer = coloring.colorer, languages = function() return syntax_languages end,
+	local document_drawing = require("pdog.drawn_document")({ run_computation_in_slices = sliced_computations.create_run_in_slices(event_loop), document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, colorer = coloring.colorer, languages = function() return syntax_languages end,
 		path_of = on_disk.path_of, screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = file_system.status(path)
