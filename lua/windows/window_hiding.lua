@@ -1,6 +1,5 @@
--- "Hide all windows" on Windows: takes the program's windows off the screen and out of the task bar, and shows them again. An ordinary
--- window that opens meanwhile is hidden too. The search window is never hidden, as the windows can be shown again from it. Pinned
--- windows that open meanwhile, such as notifications, aren't hidden either.
+-- "Hide all windows" on Windows: takes the program's windows off the screen and out of the task bar, and shows them again. A window that
+-- opens while the others are hidden is shown as usual. The search window is never hidden, as the windows can be shown again from it.
 --
 --   create_windows_os_window_hiding() -> WindowsOsWindowHiding
 
@@ -10,7 +9,7 @@
 -- set_all_windows_hidden(is_hidden, done): As computer.platform_interface's set_windows_hidden.
 --: WindowsOsWindowHiding = {
 --:   add_hideable_window = Function({ WindowsOsHideableWindow }, {}), remove_hideable_window = Function({ WindowsOsHideableWindow }, {}),
---:   note_focused_window = Function({ WindowsOsHideableWindow }, {}), are_new_windows_hidden = Function({}, { Boolean }),
+--:   note_focused_window = Function({ WindowsOsHideableWindow }, {}),
 --:   set_all_windows_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}),
 --: }
 
@@ -32,7 +31,6 @@ function M.create_windows_os_window_hiding()
 			if window_focused_before_hiding == window then window_focused_before_hiding = nil end
 		end,
 		note_focused_window = function(window) last_focused_window = window end,
-		are_new_windows_hidden = function() return are_windows_hidden end,
 		set_all_windows_hidden = function(is_hidden, done)
 			if is_hidden == are_windows_hidden then return done(true) end
 			are_windows_hidden = is_hidden

@@ -123,8 +123,7 @@ Design: [launcher.md](launcher.md).
 - It hides and restores every window; nothing closes. Ctrl+Alt+H, also the proposed global key (off until enabled).
 - Sound keeps playing (`sound.while_windows_hidden = "play"`). Right default, and should video differ from audio?
 - KDE: hidden windows stay in the task bar and switcher; remove them too?
-- A window opened meanwhile is shown on Hyprland, sway, KDE, GNOME and X11. On labwc, COSMIC and Windows it's hidden too and comes back with
-  the others. Should the first ones hide it as well? Quit shows the windows first.
+- A window opened meanwhile is shown. Quit shows the windows first.
 - labwc and COSMIC hide by minimizing: windows that were minimized before stay so, and notifications stay on screen. On labwc, showing can
   switch to the workspace of a window that it brings back (from labwc's source, not tried).
 

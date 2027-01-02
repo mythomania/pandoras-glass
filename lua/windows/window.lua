@@ -142,8 +142,7 @@ function M.open(system, options, requested_role)
 	-- last_monitor: The monitor that a pinned window was on last.
 	local self = setmetatable({ system = system, options = options, queue = queue, schedule = schedule, touch_flags = touch_flags, cursor_codes = create_cursor_codes(system.c), window_role = window_role, title = options.title, native_window = nil, popups = popup_group,
 		device_width = options.width, device_height = options.height, scale = 1, logical_width = options.width, logical_height = options.height, uses_client_side_decorations = options.is_undecorated_and_transparent or false, needs_client_side_resize_edges = false, lacks_key_release_events = true, is_size_determined_by_desktop = false, can_blur = false, is_maximized = false, placement = options.session and options.session.saved_placement, pending_desktop = nil, check_position = nil, is_waiting_for_screen = false, disconnect_reason = nil, cursor_code = system.c.WIN_POINTER_ARROW,
-		is_focused = false, focused_window_number = nil, focused_text_field = nil, is_composing = false, icon_window = nil, applied_monitor_layout = nil, last_monitor = nil, input_region = nil, has_initial_size = false, is_aspect_ratio_locked = false, is_closed = false, tag = nil, pending_gaps = nil, pointer_origin = nil, hideable_window = nil,
-		is_hidden_by_hide_all = window_role.discriminator == "ordinary" and not options.should_request_close_on_press_outside_window and system.window_hiding.are_new_windows_hidden() }, Window)
+		is_focused = false, focused_window_number = nil, focused_text_field = nil, is_composing = false, icon_window = nil, applied_monitor_layout = nil, last_monitor = nil, input_region = nil, has_initial_size = false, is_aspect_ratio_locked = false, is_closed = false, tag = nil, pending_gaps = nil, pointer_origin = nil, hideable_window = nil, is_hidden_by_hide_all = false }, Window)
 	--: is(self.hideable_window, Optional(windows_os_window_hiding.WindowsOsHideableWindow))
 	--: is(self.tag, Optional(String)); is(self.pending_gaps, Optional(windows.PinnedWindowOrigin)); is(self.pointer_origin, Optional(windows.PinnedWindowOrigin))
 	--: is(self.native_window, Optional(NativeWindow)); is(self.focused_window_number, Optional(Number)); is(self.focused_text_field, Optional(FocusedTextField)); is(self.icon_window, Optional(NativeWindow)); is(self.disconnect_reason, Optional(String))
@@ -200,7 +199,7 @@ function Window:create_role_window()
 	local native_window, error_message = native_windows(system, window_flags, nil, self.title)
 	if not native_window then return error_message or "no window" end
 	self.native_window, self.popups.root_window, self.applied_monitor_layout = native_window, native_window, nil
-	-- Before the first picture, so that it isn't seen at all.
+	-- A hidden window that gets a new native window stays hidden.
 	if self.is_hidden_by_hide_all then c.win_window_set_hidden_by_program(native_window.win_window, 1) end
 	self.tag = window_role.discriminator == "ordinary" and tostring(native_window.window_number) or nil
 	system.window_events.set_event_handler(native_window.window_number, function(event) self:handle_native_event(event, native_window, nil) end)
@@ -355,6 +354,8 @@ end
 function Window:set_hidden_by_hide_all(is_hidden)
 	--: is(is_hidden, Boolean)
 	--: returns()
+	-- Showing leaves alone a window that opened while the others were hidden.
+	if is_hidden == self.is_hidden_by_hide_all then return end
 	self.is_hidden_by_hide_all = is_hidden
 	local native_window = self.native_window
 	if not native_window then return end

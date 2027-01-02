@@ -440,7 +440,7 @@ function M.create_computer(options)
 		if window_options.should_request_close_on_press_outside_window then keyboard_focus_mode_watch.start_watching_keyboard_focus_mode() end
 		return window.open_window({
 			keyboard_focus_mode_watch = keyboard_focus_mode_watch,
-			app_id = options.app_id, should_open_windows_minimized = window_hiding.are_windows_hidden_by_minimizing, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
+			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
 			glyph_images = glyph_cache, card = get_window_gpu_process(), create_gpu_image_buffers = options.create_wayland_gpu_image_buffers, pixel_row_blender = options.pixel_row_blender,
 			read_keymap = read_keymap,
 			load_cursor_image = cursor_theme.create_cursor_loader(create_variable_reader(cursor_variables), read_file),

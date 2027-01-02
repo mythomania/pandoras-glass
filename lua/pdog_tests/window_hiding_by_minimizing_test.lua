@@ -133,7 +133,7 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 		return outcome
 	end
 
-	return { open_toplevel = open_toplevel, set_windows_hidden_and_wait = set_windows_hidden_and_wait, deliver_messages = deliver_messages, activated = activated, are_windows_hidden_by_minimizing = hiding.are_windows_hidden_by_minimizing,
+	return { open_toplevel = open_toplevel, set_windows_hidden_and_wait = set_windows_hidden_and_wait, deliver_messages = deliver_messages, activated = activated, 
 		is_connection_closed = function() return comp:is_connection_closed() end }
 end
 
@@ -147,16 +147,15 @@ local function hides_and_shows(protocol)
 	eq(compositor.set_windows_hidden_and_wait(true).has_succeeded, true)
 	eq(join_as_text(front.is_minimized, back.is_minimized, other_program.is_minimized), "true true false")
 	eq(join_as_text(#minimized_before.asked, #other_program.asked), "0 0")
-	eq(compositor.are_windows_hidden_by_minimizing(), true)
 
 	local opened_meanwhile = compositor.open_toplevel("opened meanwhile")
 	compositor.deliver_messages()
-	eq(opened_meanwhile.is_minimized, true)
+	eq(join_as_text(opened_meanwhile.is_minimized, #opened_meanwhile.asked), "false 0")
 
 	eq(compositor.set_windows_hidden_and_wait(false).has_succeeded, true)
-	eq(join_as_text(front.is_minimized, back.is_minimized, opened_meanwhile.is_minimized, minimized_before.is_minimized), "false false false true")
+	eq(join_as_text(front.is_minimized, back.is_minimized, minimized_before.is_minimized), "false false true")
+	eq(#opened_meanwhile.asked, 0)
 	eq(table.concat(compositor.activated, ", "), "front")
-	eq(compositor.are_windows_hidden_by_minimizing(), false)
 	eq(compositor.is_connection_closed(), true)
 end
 
@@ -165,7 +164,6 @@ local function fails_as_unsupported(protocol, ignores_minimize)
 	compositor.open_toplevel("front", { is_activated = true })
 	local outcome = compositor.set_windows_hidden_and_wait(true)
 	eq(join_as_text(outcome.has_succeeded, outcome.failure_reason), "false not supported on this desktop")
-	eq(compositor.are_windows_hidden_by_minimizing(), false)
 end
 
 return {

@@ -7,11 +7,10 @@
 --     linux.socket_event_loop's. app_id: of this program's windows, which is how they are told from those of other programs.
 --   set_windows_hidden_by_minimizing(should_hide, report_result): report_result(true), or report_result(false, failure_reason).
 --     failure_reason: for a person; nil: unknown.
---   are_windows_hidden_by_minimizing(): Whether a window that opens now is to open minimized (xdg_toplevel.set_toplevel_minimized). One that the compositor
---     shows anyway is minimized once the compositor lists it.
 --
--- Windows of the layer shell, such as the search window and notifications, aren't listed by these protocols, so they stay. A window that
--- was minimized before stays minimized.
+-- Windows of the layer shell, such as the search window and notifications, aren't listed by these protocols, so they stay. Only the
+-- windows that hiding minimized are shown again: one that was minimized before stays minimized, and one that opens while the others are
+-- hidden is shown as usual.
 --
 -- niri and river list windows with wlr-foreign-toplevel-management but ignore its requests to minimize, so hiding fails there.
 local connections = require("wayland.connection")
@@ -41,7 +40,7 @@ local MINIMIZED_STATE, ACTIVATED_STATE = 1, 2
 --:   set_toplevel_minimized = Function({ Boolean }, {}), activate_toplevel = Function({}, {}),
 --: }
 
---: WindowHidingByMinimizing = { set_windows_hidden_by_minimizing = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}), are_windows_hidden_by_minimizing = Function({}, { Boolean }) }
+--: WindowHidingByMinimizing = { set_windows_hidden_by_minimizing = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 local function has_state_value(payload, wanted)
 	--: is(payload, String); is(wanted, Number)
 	--: returns(Boolean)
@@ -140,11 +139,9 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 	local connection = nil --: is(connection, Optional(connections.Connection))
 	local listed_toplevels = {} --: is(listed_toplevels, List(ListedToplevel))
 	local are_windows_hidden_now = false
-	-- The windows that were minimized before hiding, which stay so, and the one that was toplevel_to_activate then.
-	local toplevels_minimized_before_hiding = {} --: is(toplevels_minimized_before_hiding, Set(ListedToplevel))
+	-- The windows that hiding minimized, in that order, and the one of them that was active, which is the last.
+	local toplevels_minimized_by_hiding = {} --: is(toplevels_minimized_by_hiding, List(ListedToplevel))
 	local toplevel_active_before_hiding = nil --: is(toplevel_active_before_hiding, Optional(ListedToplevel))
-	-- The windows that were asked to minimize. Each is asked once, so that one that the user brings back stays.
-	local toplevels_asked_to_minimize = {} --: is(toplevels_asked_to_minimize, Set(ListedToplevel))
 	-- Evaluates what is waited for, after each change.
 	local check_awaited_answer = nil --: is(check_awaited_answer, Optional(Function({}, {})))
 	-- The callbacks of the calls that arrived while hiding or showing.
@@ -161,14 +158,6 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 
 	local function handle_toplevel_change()
 		--: returns()
-		if are_windows_hidden_now then
-			for _, toplevel in ipairs(list_own_toplevels()) do
-				if toplevel.is_toplevel_state_known and not toplevels_asked_to_minimize[toplevel] then
-					toplevels_asked_to_minimize[toplevel] = true
-					if not toplevel.is_toplevel_minimized then toplevel.set_toplevel_minimized(true) end
-				end
-			end
-		end
 		local check_answer = check_awaited_answer
 		if check_answer then check_answer() end
 	end
@@ -200,7 +189,7 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		--: returns()
 		local old_connection = connection
 		connection, listed_toplevels, are_windows_hidden_now, check_awaited_answer = nil, {}, false, nil
-		toplevels_minimized_before_hiding, toplevel_active_before_hiding, toplevels_asked_to_minimize = {}, nil, {}
+		toplevels_minimized_by_hiding, toplevel_active_before_hiding = {}, nil
 		-- This can run while the connection dispatches an event, so it's closed afterwards, as no longer needed.
 		if old_connection then schedule(function() old_connection:dispatch_while_kept_open() end, now_ms()) end
 	end
@@ -219,13 +208,12 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		--: returns()
 		local toplevels_to_change = {} --: is(toplevels_to_change, List(ListedToplevel))
 		for _, toplevel in ipairs(list_own_toplevels()) do
-			toplevels_asked_to_minimize[toplevel] = true
-			if toplevel.is_toplevel_minimized then
-				toplevels_minimized_before_hiding[toplevel] = true
-			elseif toplevel.is_toplevel_activated then
-				toplevel_active_before_hiding = toplevel
-			else
-				toplevels_to_change[#toplevels_to_change + 1] = toplevel
+			if not toplevel.is_toplevel_minimized then
+				if toplevel.is_toplevel_activated then
+					toplevel_active_before_hiding = toplevel
+				else
+					toplevels_to_change[#toplevels_to_change + 1] = toplevel
+				end
 			end
 		end
 		-- Last, so that the compositor doesn't activate another of them meanwhile.
@@ -238,8 +226,7 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 			return true
 		end, function(are_all_minimized)
 			if are_all_minimized then
-				are_windows_hidden_now = true
-				handle_toplevel_change()
+				are_windows_hidden_now, toplevels_minimized_by_hiding = true, toplevels_to_change
 				return report_to_all_callers(report_result, true)
 			end
 			local is_any_minimized = false
@@ -302,12 +289,10 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		--: is(report_result, Function({ Boolean, Optional(String) }, {}))
 		--: returns()
 		local toplevels_to_change, toplevel_to_activate = {}, toplevel_active_before_hiding --: is(toplevels_to_change, List(ListedToplevel))
-		for _, toplevel in ipairs(list_own_toplevels()) do
-			if toplevel.is_toplevel_minimized and not toplevels_minimized_before_hiding[toplevel] and toplevel ~= toplevel_to_activate then toplevels_to_change[#toplevels_to_change + 1] = toplevel end
+		-- The order stays, so the one that was active is the last: labwc raises and focuses each window that it brings back.
+		for _, toplevel in ipairs(toplevels_minimized_by_hiding) do
+			if toplevel.is_toplevel_minimized and not toplevel.is_toplevel_closed then toplevels_to_change[#toplevels_to_change + 1] = toplevel end
 		end
-		-- Last, so that it ends up in front: labwc raises and focuses each window that it brings back.
-		if toplevel_to_activate and not toplevel_to_activate.is_toplevel_closed then toplevels_to_change[#toplevels_to_change + 1] = toplevel_to_activate end
-		-- Nothing is to be minimized from here on.
 		are_windows_hidden_now = false
 		for _, toplevel in ipairs(toplevels_to_change) do toplevel.set_toplevel_minimized(false) end
 		if toplevel_to_activate and not toplevel_to_activate.is_toplevel_closed then toplevel_to_activate.activate_toplevel() end
@@ -342,10 +327,7 @@ function M.create_window_hiding_by_minimizing(connect_to_wayland, app_id, schedu
 		if should_hide then hide_windows(report_result) else show_windows(report_result) end
 	end
 
-	return { set_windows_hidden_by_minimizing = set_windows_hidden, are_windows_hidden_by_minimizing = function()
-		local current_connection = connection
-		return are_windows_hidden_now and current_connection ~= nil and not current_connection.disconnect_reason
-	end }
+	return { set_windows_hidden_by_minimizing = set_windows_hidden }
 end
 
 return M
