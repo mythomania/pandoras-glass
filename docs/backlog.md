@@ -471,7 +471,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
-  - Shift+drag is bound to "pan view", but on an empty part of a board it selects an area. Boards should keep the selecting and lose that binding.
   - A click beside the search window probably doesn't close it: `on_focus_lost` in `lua/pdog/desktop_palette.lua` does nothing. Not tried.
   - The filter of the installed software is labeled "Always open this folder with this filter".
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
