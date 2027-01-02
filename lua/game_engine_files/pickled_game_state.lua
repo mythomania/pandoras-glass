@@ -21,7 +21,9 @@ local MAX_LISTED_ENTRIES = 2 ^ 22
 --: PickledEntry = { pickled_entry_name = Optional(String), key_value = Optional(Number), value_use_number = Number, use_numbers = List(Number), is_pair = Boolean, is_pickled_entry_replaceable = Boolean, is_pickled_entry_removable = Boolean }
 -- entries_container: The value that entries are added to, or nil if they can't be. Its entries are `pickled_entries`, in this order, from first_own_entry_index on.
 --   entry_shape: what each of them is there.
---: PickledContents = { pickled_entries = List(PickledEntry), entries_container = Optional(Number), first_own_entry_index = Number, entry_shape = OneOf("element", "key and value", "tuple of key and value", "key and true") }
+-- attribute_entry_count: How many of the first entries are attributes of an object. are_items_unknown: The object has no items, and nothing says whether it's a
+--   list, a dictionary or neither.
+--: PickledContents = { attribute_entry_count = Number, are_items_unknown = Boolean, pickled_entries = List(PickledEntry), entries_container = Optional(Number), first_own_entry_index = Number, entry_shape = OneOf("element", "key and value", "tuple of key and value", "key and true") }
 
 -- earlier_contents: By the value of a container, the values that describe what it goes back to, in the order in which they are applied.
 -- restored_variables: By name in the log's stores, such as "store.money", the use of the value that the variable goes back to.
@@ -301,10 +303,10 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 			return true
 		end)
 	end
-	local function create_contents(entries, entries_container, first_own_entry_index, entry_shape)
-		--: is(entries, List(PickledEntry)); is(entries_container, Optional(Number)); is(first_own_entry_index, Number); is(entry_shape, OneOf("element", "key and value", "tuple of key and value", "key and true"))
+	local function create_contents(entries, entries_container, attribute_entry_count, entry_shape)
+		--: is(entries, List(PickledEntry)); is(entries_container, Optional(Number)); is(attribute_entry_count, Number); is(entry_shape, OneOf("element", "key and value", "tuple of key and value", "key and true"))
 		--: returns(PickledContents)
-		return { pickled_entries = entries, entries_container = entries_container, first_own_entry_index = first_own_entry_index, entry_shape = entry_shape }
+		return { pickled_entries = entries, entries_container = entries_container, first_own_entry_index = attribute_entry_count + 1, entry_shape = entry_shape, attribute_entry_count = attribute_entry_count, are_items_unknown = false }
 	end
 
 	local function get_saved_contents(container)
@@ -314,17 +316,17 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 		--: is(entries, List(PickledEntry))
 		if category == "dictionary" then
 			add_dictionary_items(entries, container, true)
-			return create_contents(entries, container, 1, "key and value")
+			return create_contents(entries, container, 0, "key and value")
 		end
 		if category ~= "object" then
 			local is_changeable = category == "list" or category == "set"
 			add_elements(entries, container, is_changeable)
-			return create_contents(entries, is_changeable and container or nil, 1, "element")
+			return create_contents(entries, is_changeable and container or nil, 0, "element")
 		end
 		local set_items = find_revertable_set_items(pickle, container)
 		if set_items then
 			add_keys(entries, set_items)
-			return create_contents(entries, set_items, 1, "key and true")
+			return create_contents(entries, set_items, 0, "key and true")
 		end
 		local attributes = find_attributes(pickle, container)
 		if attributes then add_dictionary_items(entries, attributes, true) end
@@ -337,10 +339,13 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 		end)
 		local attribute_count = #entries
 		add_elements(entries, container, true)
-		if #entries > attribute_count or has_class_name(pickle, container, "RevertableList") then return create_contents(entries, container, attribute_count + 1, "element") end
+		if #entries > attribute_count or has_class_name(pickle, container, "RevertableList") then return create_contents(entries, container, attribute_count, "element") end
 		add_dictionary_items(entries, container, true)
-		if #entries > attribute_count or has_class_name(pickle, container, "RevertableDict") then return create_contents(entries, container, attribute_count + 1, "key and value") end
-		return create_contents(entries, attributes, 1, "key and value")
+		if #entries > attribute_count or has_class_name(pickle, container, "RevertableDict") then return create_contents(entries, container, attribute_count, "key and value") end
+		-- New entries are attributes.
+		local contents = create_contents(entries, attributes, 0, "key and value")
+		contents.attribute_entry_count, contents.are_items_unknown = attribute_count, true
+		return contents
 	end
 
 	-- What these earlier contents say of a container that had these contents afterwards, or nil if they have an unknown structure. See _clean, _compress and
@@ -350,31 +355,40 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 		--: returns(Optional(PickledContents))
 		local entries, earlier_category = {}, pickle.get_category(earlier)
 		--: is(entries, List(PickledEntry))
+		if earlier_category == "dictionary" then
+			add_dictionary_items(entries, earlier, true)
+			return create_contents(entries, earlier, 0, "key and value")
+		end
+		-- The attributes of an object that is a list, dictionary or set stay as they are.
+		local attribute_count, is_list = later_contents.attribute_entry_count, earlier_category == "list" or earlier_category == "object" and has_class_name(pickle, earlier, "RevertableList")
+		for index = 1, attribute_count do entries[index] = later_contents.pickled_entries[index] end
 		if earlier_category == "object" and has_class_name(pickle, earlier, "CompressedList") then
 			local elements_before, elements_behind = find_attribute(pickle, earlier, "pre"), find_attribute(pickle, earlier, "post")
 			local start_value, end_value = find_attribute(pickle, earlier, "start"), find_attribute(pickle, earlier, "end")
 			local start_index, end_index = tonumber(start_value and pickle.find_decimal_digits(start_value)), tonumber(end_value and pickle.find_decimal_digits(end_value))
 			if not elements_before or not elements_behind or not start_index or not end_index or start_index < 0 then return nil end
 			add_elements(entries, elements_before, false)
-			for index = start_index + 1, math.min(end_index, #later_contents.pickled_entries) do
+			for index = attribute_count + start_index + 1, math.min(attribute_count + end_index, #later_contents.pickled_entries) do
 				local entry = later_contents.pickled_entries[index]
 				count_listed_entry()
 				if entry then entries[#entries + 1] = { pickled_entry_name = nil, key_value = nil, value_use_number = entry.value_use_number, use_numbers = entry.use_numbers, is_pair = false, is_pickled_entry_replaceable = true, is_pickled_entry_removable = false } end
 			end
 			add_elements(entries, elements_behind, false)
-			return create_contents(entries, nil, 1, "element")
+			return create_contents(entries, nil, attribute_count, "element")
+		end
+		if later_contents.are_items_unknown then
+			if not is_list then return nil end
+			-- If it's a dictionary, each of these is a tuple of a key and a value, and their values can be replaced there. A new element could break it.
+			add_elements(entries, earlier, true)
+			return create_contents(entries, nil, attribute_count, "element")
 		end
 		if later_contents.entry_shape == "element" or later_contents.entry_shape == "key and true" then
-			if earlier_category ~= "list" and not (earlier_category == "object" and has_class_name(pickle, earlier, "RevertableList")) then return nil end
+			if not is_list then return nil end
 			add_elements(entries, earlier, true)
-			return create_contents(entries, earlier, 1, "element")
-		end
-		if earlier_category == "dictionary" then
-			add_dictionary_items(entries, earlier, true)
-			return create_contents(entries, earlier, 1, "key and value")
+			return create_contents(entries, earlier, attribute_count, "element")
 		end
 		-- A dictionary goes back to a list of tuples of a key and a value.
-		if earlier_category ~= "list" and not (earlier_category == "object" and has_class_name(pickle, earlier, "RevertableList")) then return nil end
+		if not is_list then return nil end
 		local is_understood = true
 		for_each_use(pickle, earlier, function(use, use_number)
 			if use.pickle_use_role ~= "element" then return true end
@@ -389,7 +403,7 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 			entries[#entries + 1] = { pickled_entry_name = create_key_name(pickle, key_value, 0), key_value = key_value, value_use_number = value_use_number, use_numbers = { use_number }, is_pair = true, is_pickled_entry_replaceable = true, is_pickled_entry_removable = true }
 			return true
 		end)
-		return is_understood and create_contents(entries, earlier, 1, "tuple of key and value") or nil
+		return is_understood and create_contents(entries, earlier, attribute_count, "tuple of key and value") or nil
 	end
 
 	-- Without "store.", which is the store that scripts use unless they name another one.
@@ -423,7 +437,7 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 			local use_number = effects.restored_variables[key]
 			if use_number then add_variable(key, use_number) end
 		end
-		return create_contents(entries, nil, 1, "key and value")
+		return create_contents(entries, nil, 0, "key and value")
 	end
 
 	local contents_by_container = {} --: is(contents_by_container, Map(Number, PickledContents))
@@ -445,7 +459,7 @@ function M.create_pickled_game_state(pickle, variables, rollback_log, encode_val
 			local earlier_contents = apply_earlier_contents(value, contents, earlier)
 			if not earlier_contents then
 				-- It can only be read.
-				contents = create_contents(contents.pickled_entries, nil, 1, contents.entry_shape)
+				contents = create_contents(contents.pickled_entries, nil, 0, contents.entry_shape)
 				for _, entry in ipairs(contents.pickled_entries) do entry.is_pickled_entry_replaceable, entry.is_pickled_entry_removable = false, false end
 				break
 			end
