@@ -79,6 +79,9 @@ return function(outside)
 	function raw.clear(memory, count)
 		ffi.fill(memory.p, count)
 	end
+	function raw.set_pointer_field(memory, field_name, address)
+		memory.p[0][field_name] = address
+	end
 	-- Reads a field of the struct at an address.
 	function raw.field(layout, address, name)
 		return tonumber(cast(layout.pointer, address)[name])
@@ -100,6 +103,19 @@ return function(outside)
 		if address ~= nil then
 			return C_string(address)
 		end
+	end
+
+	-- The same for a string that C created for the caller. release: the Ending for it
+	function tools.string_at_and_release(address, release)
+		if address == nil then
+			return nil
+		end
+		local is_copied, text_or_error = pcall(C_string, address)
+		release.call(tools.unconst(address))
+		if not is_copied then
+			error(text_or_error, 0)
+		end
+		return text_or_error
 	end
 
 	-- `count` bytes from C as a String.
@@ -486,6 +502,15 @@ return function(outside)
 		layout.array = function(size)
 			return ffi.new("uint64_t[?]", words(size))
 		end
+	end
+
+	-- The address and size of a memory of UInt32s, and whether it may be written, for code that accesses it without a wrapper
+	-- of C: lua/vector_operations. nil for anything else.
+	function raw.find_uint32_memory_address(value)
+		if type(value) == "table" and value.layout == raw.plain.UInt32s then
+			return value.p, value.length, value.store.count == 0
+		end
+		return nil, nil, nil
 	end
 
 	-- The methods of all layouts.

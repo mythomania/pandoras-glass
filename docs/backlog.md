@@ -172,7 +172,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   `dofile` (`index_start`, `disk_worker_start`, `save_worker_start`, `index_process_start`, `daemon_start`, `store_worker_start`, `grammar_unpacking_process_start`); `sandbox.lua`;
   `script_host.lua`. Then the tools and tests (`outside` in `conventions.lua`).
 - `lua/writing/language_server_start.lua` goes once the user has reinstalled the VS Code extension.
-- **The other C** becomes Lua: `tls.c`, `colors.c`, `write.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
+- **The other C** becomes Lua: `tls.c`, `colors.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
 - **Split the files that are one huge function,** once annotations are written by the tool.
 - **Generating code:** "in general we should codegen whenever possible?" Generators concatenate text today and most output isn't compared with them. A generator only knows a syntax
   interface ("doesnt DIP make tree vs streaming a non-choice": tree, direct text or comparison behind it). Variables only come from declarations, not names (leaving it to the checker is a
@@ -306,6 +306,13 @@ changes the Lua (a file format of its own would also be code: "what's the differ
     %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc". (A counter depends on group order; a date must say which date; programs can also start by time or file arrival.)
   - Order: after cleanup and on-screen Lua (first picture controls), separate image, sound and format types and `ConvertFrom`, then drag onto a conversion and split by size with preview before
     Ctrl+S; the user tries it before loops, batch names and schedules ("not sure/doubt it'll be 100% correct but feels somewhat correct").
+- **Many ways to make a function,** with renaming many files as the first example: every way of input gives the same kind of value, a function from the selected files to their names, and they can be
+  mixed. From the user: "find and replace can be a function, select and toolbar, etc etc etc", "replace with", "optionally dragging fields from a palette, among other input options". Also editing one
+  name directly, typing a field's name, and Lua. Nothing is specific to names: find and replace takes a text and returns one, so it also works on a title or a document.
+  - Direct edits and selections are ambiguous: "minimal friction, sensible defaults, dwim". Proposed: the likeliest meaning is applied to all names at once without asking; correcting another name
+    picks a meaning that fits both edits; the other meanings, with "only this file", are in a small menu. The default depends on all selected files: it fits as many as possible, never gives two the
+    same name, and removes nothing from other names that wasn't removed in the edited one. To test on many sets of names before a screen is built.
+  - Each input adds a step that works on the previous result; steps stay visible and can be changed. All new names are shown while editing, and files are renamed on Ctrl+S.
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
 - **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
   and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
@@ -315,7 +322,7 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   - Files: also JPEG XL, APNG, MNG, HEIC, camera raw, ICO and cursors, Lottie, Aseprite, sprite sheets, tracing to SVG, PDF pages, subtitles, stickers, QR codes, repairing GIFs, removing metadata.
 - **Comparing pictures:** "various ways to compare before/after, slider, toggle, pixel deltas etc". Proposed: each way is a view of two or more pictures and doesn't know where they come from, so it also works for
   unsaved changes, two files and earlier versions. Today "Compare" doesn't take images.
-- **Every major image format in a fresh download:** WebP, AVIF, GIF writing needs a library each person builds.
+- **Every major image format in a fresh download:** WebP and AVIF writing need libraries that each person builds.
 - **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands",
   "intuitive for llms". Today `pdog/startup/single_instance.lua` matches options by hand. Generate commands, help and errors from the descriptions in `web/resource_server.lua`; say what
   happened and which command does the other likely thing (`--new-window`). Missing: what an action applies to is decided in window code, and actions have no results.
@@ -414,6 +421,13 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   separate then it just is separate"). Callers say what, not where from; origin and license stay with it; ask before downloading unless a setting allows; projects can pin versions.
 - **Settings of every program:** ~/git/rhizone/settings becomes part of the app, "folding their entire domain in": find, read, write, merge, version, sync, with a generated UI (ours too:
   "Settings…" opens our file as a tree). One interface for data and Lua descriptions; GSettings, JSON Schema, NixOS options first. Installing, updating, removing software is "yes, big gap".
+- **The user's other projects in ~/git/rhizone** ("how much of rhizone could/should we fold in"; "obviously DIP not straight port"). Their code was read, not run (reports a1f1a7518b1b67a87, a21c97cfdfeeb8d9f,
+  aabaa3543f992e4ed). Nothing is taken over whole: pdog's own interfaces come first. Worth rebuilding behind them:
+  - settings: the merge with the last agreed state, layers, "unknown", reloading programs, generating descriptions. run-game: recognizing engines, runtimes, save formats, translation, in pdog itself and not by
+    starting run-game. reincarnate: reading GameMaker files, later the translator ("why would reincarnate be external").
+  - rescribe: PowerPoint, then RTF, LaTeX and others, with its sample files. unshape: color adjustments, removing objects, simplifying lines. normalize: finding duplicated code, syntax queries. tiltshift: a view
+    for unknown files. interface: one id for a thing known to several services, picture operations whose loops always end. scribble: editing code as a structure. crescent (`master`): editing together, formulas.
+    step-experiments: the grammar of names, stopping jobs. composer: ways to check the type checker. fractal and server-less: command line and MCP server from function descriptions.
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
@@ -506,7 +520,14 @@ client?": what is open is kept on the computer and can be listed and brought bac
   random programs. Unboxed 64-bit integers in tables and out of traces.
 - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit" (later than the December 29 plan of compiler vectors), "for all vector ops obviously we'd need vanilla as
   fallback": describe each operation once, generate plain Lua and vector versions with equal results, choose at startup. For image encoding, resizing, checksums, and drawing on the CPU (soft
-  picture at 1080p: 4.9 ms now, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  picture at 1080p: 4.9 ms in Lua without vectors, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  `lua/vector_operations/` has the first part: operations on rows of 32-bit pixels, with SSE2 on x86-64, used for drawing pictures with transparent parts on the processor. Not built:
+  other drawing on the processor (groups with opacity, coverage of one color, filters, distortion), operations with several inputs per pixel or other element types, AVX2, NEON, and a
+  compiler in worker and sandboxed processes.
+- **pdog doesn't run where the system refuses executable memory to the whole process** (Linux: `PR_SET_MDWE`), seen in January 2027, also before vector operations existed. With
+  the compiler of LuaJIT on, LuaJIT ends the process ("runtime code generation failed, restricted kernel?"). Started with `-joff`, which the processes that pdog starts don't get,
+  the process for disk access ends, and pdog crashes with a core dump before it shows the picture that it was started with. Vector operations themselves use plain Lua when
+  they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
 - **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).

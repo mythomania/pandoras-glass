@@ -1,0 +1,589 @@
+-- Claims about libwebp.so: libwebp's encoder with its muxer, built by lua/built_from_source/native.lua.
+
+-- The tables of function pointers are filled by the functions that use them.
+--: needs_no_start()
+--:  documented("webp 1.6.0", "data/c/webp/webp/mux.h:412")
+--  WebPAnimEncoderOptionsInit(&enc_options);
+--:  seen_in_code("webp 1.6.0", "src/dsp/cpu.h:223")
+--  #define WEBP_DSP_INIT_FUNC(name)                                            \
+
+-- Both functions that encode call WebPValidateConfig first, which refuses every whole number that is out of range.
+--: takes_any(WebPConfig)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:342")
+--  if (!WebPValidateConfig(config)) {
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1399")
+--  if (!WebPValidateConfig(encoder_config)) {
+-- Its comparisons are false for NaN, so it doesn't refuse that.
+--: is_between(WebPConfig.quality, 0, 100)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:99")
+--  float quality;          // between 0 and 100. For lossy, 0 gives the smallest
+--:  seen_in_code("webp 1.6.0", "src/enc/config_enc.c:102")
+--  if (config->quality < 0 || config->quality > 100) return 0;
+--: is_one_of(WebPConfig.target_PSNR, 0)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:110")
+--  float target_PSNR;      // if non-zero, specifies the minimal distortion to
+--:  seen_in_code("webp 1.6.0", "src/enc/config_enc.c:104")
+--  if (config->target_PSNR < 0) return 0;
+
+-- Only adding frames is unsafe after WebPAnimEncoderAssemble, which is said there.
+--: takes_any_order(WebPAnimEncoder)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1546")
+--  if (enc->in_frame_count == 0) {
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1562")
+--  enc->flush_count = enc->count;
+
+-- The pixels are memory that Lua assigns to argb, as an application may. Lua can't assign y, u, v and a, so a picture never has other
+-- pixels. WebPEncode changes argb if config.exact is 0.
+--: has_length_times(WebPPicture.argb, WebPPicture.argb_stride, WebPPicture.height, 0)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:303")
+--  // (use_argb, y/u/v, argb, ...) point to user-owned data, even if
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:326")
+--  int argb_stride;           // This is stride in pixels units, not bytes.
+--: is_between(WebPPicture.argb_stride, 0, 2147483647)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:326")
+--  int argb_stride;           // This is stride in pixels units, not bytes.
+-- The encoders that have the picture's address, and WebPAnimEncoder's reference to it, end before the function returns.
+--: keeps_nothing(WebPPicture.argb)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:399")
+--  ok &= DeleteVP8Encoder(enc);  // must always be called, even if !ok
+--:  seen_in_code("webp 1.6.0", "src/enc/vp8l_enc.c:1841")
+--  VP8LEncoderDelete(enc_main);
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1418")
+--  enc->curr_canvas = NULL;
+--: takes_any(WebPPicture.width)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:53")
+--  if (picture->width <= 0 || picture->height <= 0) {
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:346")
+--  if (pic->width > WEBP_MAX_DIMENSION || pic->height > WEBP_MAX_DIMENSION) {
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1380")
+--  if (frame->width != enc->canvas_width ||
+--: takes_any(WebPPicture.height)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:53")
+--  if (picture->width <= 0 || picture->height <= 0) {
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:346")
+--  if (pic->width > WEBP_MAX_DIMENSION || pic->height > WEBP_MAX_DIMENSION) {
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1381")
+--  frame->height != enc->canvas_height) {
+--: is_boolean(WebPPicture.use_argb)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:309")
+--  // Main flag for encoder selecting between ARGB or YUV input.
+
+-- Every function that reads the bytes checks for NULL, and copies them by this length.
+--: is_length_of(WebPData.size, WebPData.bytes)
+--:  documented("webp 1.6.0", "data/c/webp/webp/mux_types.h:90")
+--  memcpy((void*)dst->bytes, src->bytes, src->size);
+--:  seen_in_code("webp 1.6.0", "src/mux/muxread.c:208")
+--  size = bitstream->size;
+--: may_be_null(WebPData.bytes)
+--:  seen_in_code("webp 1.6.0", "src/mux/muxread.c:210")
+--  if (data == NULL) return NULL;
+--:  seen_in_code("webp 1.6.0", "src/mux/muxedit.c:194")
+--  chunk_data->bytes == NULL || chunk_data->size > MAX_CHUNK_PAYLOAD) {
+
+-- It only passes its arguments on to WebPMuxSetChunk.
+--: function c.WebPAnimEncoderSetChunk(enc, fourcc, chunk_data, copy_data)
+--:   keeps_nothing(enc)
+--:     seen_in_code("webp 1.6.0", "every field of type WebPAnimEncoder *")
+--:   has_length(fourcc, 4)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:556")
+--    WebPAnimEncoder* enc, const char fourcc[4], const WebPData* chunk_data,
+--:   takes_any(fourcc)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:89")
+--    return MKFOURCC(fourcc[0], fourcc[1], fourcc[2], fourcc[3]);
+--:   keeps_nothing(fourcc)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:89")
+--    return MKFOURCC(fourcc[0], fourcc[1], fourcc[2], fourcc[3]);
+--:   is_one(chunk_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:194")
+--    chunk_data->bytes == NULL || chunk_data->size > MAX_CHUNK_PAYLOAD) {
+--:   keeps_nothing(chunk_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:135")
+--    if (!WebPDataCopy(data, &chunk->data)) return WEBP_MUX_MEMORY_ERROR;
+--:   takes_any(chunk_data.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux_types.h:90")
+--    memcpy((void*)dst->bytes, src->bytes, src->size);
+--:   keeps_nothing(chunk_data.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:547")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the enc
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:135")
+--    if (!WebPDataCopy(data, &chunk->data)) return WEBP_MUX_MEMORY_ERROR;
+--:   is_one_of(copy_data, 1)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:547")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the enc
+--: end
+
+-- Only the library sets these, and nothing reads them while the address they belong to is NULL.
+--: is_set_by_library(WebPPicture.colorspace)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:492")
+--  picture->colorspace = has_alpha ? WEBP_YUV420A : WEBP_YUV420;
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:275")
+--  WEBP_YUV420  = 0,        // 4:2:0
+--: is_set_by_library(WebPPicture.y_stride)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:146")
+--  picture->y_stride  = y_stride;
+--: is_set_by_library(WebPPicture.uv_stride)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:147")
+--  picture->uv_stride = uv_stride;
+--: is_set_by_library(WebPPicture.a_stride)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:148")
+--  picture->a_stride  = a_stride;
+--: is_set_by_library(WebPPicture.extra_info_type)
+--:  seen_in_code("webp 1.6.0", "src/enc/frame_enc.c:508")
+--  if (pic->extra_info != NULL) {
+--: is_set_by_library(WebPPicture.error_code)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:338")
+--  pic->error_code = VP8_ENC_OK;  // all ok so far
+--: is_set_by_library(WebPPicture.pad1)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:322")
+--  uint32_t pad1[2];          // padding for later use
+--: is_set_by_library(WebPPicture.pad2)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:327")
+--  uint32_t pad2[3];          // padding for later use
+--: is_set_by_library(WebPPicture.pad3)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:359")
+--  uint32_t pad3[3];       // padding for later use
+--: is_set_by_library(WebPPicture.pad6)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:363")
+--  uint32_t pad6[8];       // padding for later use
+--: is_set_by_library(WebPPicture.pad7)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:369")
+--  void* pad7[2];          // padding for later use
+
+-- Before each call, those that Lua can't assign are NULL.
+--: may_be_null(WebPPicture.y)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:355")
+--  if (pic->use_argb || pic->y == NULL || pic->u == NULL || pic->v == NULL) {
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:674")
+--  if (picture->y == NULL || picture->u == NULL || picture->v == NULL) {
+--: may_be_null(WebPPicture.u)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:355")
+--  if (pic->use_argb || pic->y == NULL || pic->u == NULL || pic->v == NULL) {
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:674")
+--  if (picture->y == NULL || picture->u == NULL || picture->v == NULL) {
+--: may_be_null(WebPPicture.v)
+--:  seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:355")
+--  if (pic->use_argb || pic->y == NULL || pic->u == NULL || pic->v == NULL) {
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:674")
+--  if (picture->y == NULL || picture->u == NULL || picture->v == NULL) {
+--: may_be_null(WebPPicture.a)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:75")
+--  picture->y = picture->u = picture->v = picture->a = NULL;
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:677")
+--  if ((picture->colorspace & WEBP_CSP_ALPHA_BIT) && picture->a == NULL) {
+-- WebPEncode is given one, and WebPAnimEncoder encodes its own pictures with this one.
+--: may_be_null(WebPPicture.writer)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:772")
+--  pic->writer = WebPMemoryWrite;
+--: may_be_null(WebPPicture.custom_ptr)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:333")
+--  void* custom_ptr;           // can be used by the writer.
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:773")
+--  pic->custom_ptr = memory;
+--: may_be_null(WebPPicture.extra_info)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:340")
+--  uint8_t* extra_info;    // if not NULL, points to an array of size
+--: may_be_null(WebPPicture.stats)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:347")
+--  // Pointer to side statistics (updated only if not NULL)
+--: may_be_null(WebPPicture.progress_hook)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:353")
+--  // If not NULL, report progress during encoding.
+--: may_be_null(WebPPicture.user_data)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:356")
+--  void* user_data;        // this field is free to be set to any value and
+--: may_be_null(WebPPicture.pad4)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:361")
+--  // Unused for now
+--: may_be_null(WebPPicture.pad5)
+--:  documented("webp 1.6.0", "data/c/webp/webp/encode.h:361")
+--  // Unused for now
+--: may_be_null(WebPPicture.memory_)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:74")
+--  picture->memory_ = NULL;
+--: may_be_null(WebPPicture.memory_argb_)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:68")
+--  picture->memory_argb_ = NULL;
+
+-- The pixels that the library converts a picture's to. WebPFree calls WebPSafeFree.
+--: is_released_by(WebPPicture.memory_, WebPFree)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:182")
+--  WebPSafeFree(picture->memory_);
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:145")
+--  picture->memory_ = (void*)mem;
+--:  seen_in_code("webp 1.6.0", "src/utils/utils.c:231")
+--  WebPSafeFree(ptr);
+--: is_released_by(WebPPicture.memory_argb_, WebPFree)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:183")
+--  WebPSafeFree(picture->memory_argb_);
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:101")
+--  picture->memory_argb_ = memory;
+--:  seen_in_code("webp 1.6.0", "src/utils/utils.c:231")
+--  WebPSafeFree(ptr);
+
+-- Lua only sets anim_params.loop_count. The others are zeros until WebPAnimEncoderOptionsInitInternal sets them, which are valid too.
+--: is_set_by_library(WebPAnimEncoderOptions.anim_params.bgcolor)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:179")
+--  enc_options->anim_params.bgcolor = 0xffffffff;  // White.
+--: is_set_by_library(WebPAnimEncoderOptions.minimize_size)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:180")
+--  enc_options->minimize_size = 0;
+--: is_set_by_library(WebPAnimEncoderOptions.kmin)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:123")
+--  enc_options->kmin = enc_options->kmax - 1;
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:139")
+--  } else if (enc_options->kmax <= 0) {
+--: is_set_by_library(WebPAnimEncoderOptions.kmax)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:122")
+--  enc_options->kmax = INT_MAX;
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:139")
+--  } else if (enc_options->kmax <= 0) {
+--: is_set_by_library(WebPAnimEncoderOptions.allow_mixed)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:182")
+--  enc_options->allow_mixed = 0;
+--: is_set_by_library(WebPAnimEncoderOptions.verbose)
+--:  seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:183")
+--  enc_options->verbose = 0;
+--: is_set_by_library(WebPAnimEncoderOptions.padding)
+--:  documented("webp 1.6.0", "data/c/webp/webp/mux.h:451")
+--  uint32_t padding[4];  // Padding for later use.
+-- How often an animation plays; the encoder's muxer refuses more than it can store.
+--: takes_any(WebPAnimEncoderOptions.anim_params.loop_count)
+--:  seen_in_code("webp 1.6.0", "src/mux/muxedit.c:343")
+--  if (params->loop_count < 0 || params->loop_count >= MAX_LOOP_COUNT) {
+
+--: function c.WebPConfigInitInternal(_1, _2, _3, _4)
+--:   is_one(_1)
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:34")
+--    config->quality = quality;
+--:   only_writes(_1)
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:34")
+--    config->quality = quality;
+--:   keeps_nothing(_1)
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:97")
+--    return WebPValidateConfig(config);
+--:   is_one_of(_2, WEBP_PRESET_DEFAULT)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:177")
+--    return WebPConfigInitInternal(config, WEBP_PRESET_DEFAULT, 75.f,
+--:   is_between(_3, 0, 100)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:99")
+--    float quality;          // between 0 and 100. For lossy, 0 gives the smallest
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:34")
+--    config->quality = quality;
+--:   is_one_of(_4, WEBP_ENCODER_ABI_VERSION)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:178")
+--    WEBP_ENCODER_ABI_VERSION);
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:173")
+--    // modification. Returns false in case of version mismatch. WebPConfigInit()
+--: end
+
+-- It compares each field with its limits, and does nothing else.
+--: function c.WebPValidateConfig(config)
+--:   is_one(config)
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:100")
+--    int WebPValidateConfig(const WebPConfig* config) {
+--:   keeps_nothing(config)
+--:    seen_in_code("webp 1.6.0", "src/enc/config_enc.c:100")
+--    int WebPValidateConfig(const WebPConfig* config) {
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:201")
+--    // Returns true if 'config' is non-NULL and all configuration parameters are
+--: end
+
+--: function c.WebPAnimEncoderOptionsInitInternal(_1, _2)
+--:   is_one(_1)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:192")
+--    DefaultEncoderOptions(enc_options);
+--:   only_writes(_1)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:192")
+--    DefaultEncoderOptions(enc_options);
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:178")
+--    enc_options->anim_params.loop_count = 0;
+--:   keeps_nothing(_1)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:192")
+--    DefaultEncoderOptions(enc_options);
+--:   is_one_of(_2, WEBP_MUX_ABI_VERSION)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:464")
+--    return WebPAnimEncoderOptionsInitInternal(enc_options, WEBP_MUX_ABI_VERSION);
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:459")
+--    // structure before modification. Returns false in case of version mismatch.
+--: end
+
+--: function c.WebPAnimEncoderNewInternal(width, height, enc_options, _4)
+--:   takes_any(width)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:249")
+--    (width * (uint64_t)height) >= MAX_IMAGE_AREA) {
+--:   takes_any(height)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:249")
+--    (width * (uint64_t)height) >= MAX_IMAGE_AREA) {
+--:   is_one(enc_options)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:261")
+--    *(WebPAnimEncoderOptions*)&enc->options = *enc_options;
+--:   keeps_nothing(enc_options)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:261")
+--    *(WebPAnimEncoderOptions*)&enc->options = *enc_options;
+--:   is_one_of(_4, WEBP_MUX_ABI_VERSION)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:481")
+--    return WebPAnimEncoderNewInternal(width, height, enc_options,
+--:   is_new(result)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:253")
+--    enc = (WebPAnimEncoder*)WebPSafeCalloc(1, sizeof(*enc));
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:305")
+--    return enc;  // All OK.
+--:   is_released_by(result, WebPAnimEncoderDelete)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:529")
+--    // Deletes the WebPAnimEncoder object.
+--:   is_failure(NULL)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:478")
+--    //   Or NULL in case of memory error.
+--: end
+
+-- What WebPMemoryWrite has written. lua/bind zeroes the struct before each call, as WebPMemoryWriterInit does.
+--: is_size_of(WebPMemoryWriter.size, WebPMemoryWriter.mem)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:223")
+--  memcpy(w->mem + w->size, data, data_size);
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:224")
+--  w->size += data_size;
+--: may_be_null(WebPMemoryWriter.mem)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:192")
+--  writer->mem = NULL;
+--: keeps_nothing(WebPMemoryWriter.mem)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:199")
+--  WebPMemoryWriter* const w = (WebPMemoryWriter*)picture->custom_ptr;
+-- WebPFree calls WebPSafeFree.
+--: is_released_by(WebPMemoryWriter.mem, WebPFree)
+--:  seen_in_code("webp 1.6.0", "src/enc/picture_enc.c:231")
+--  WebPSafeFree(writer->mem);
+--:  seen_in_code("webp 1.6.0", "src/utils/utils.c:231")
+--  WebPSafeFree(ptr);
+
+--: function c.WebPEncode(config, picture)
+--:   is_one(config)
+--:    seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:342")
+--    if (!WebPValidateConfig(config)) {
+--:   keeps_nothing(config)
+--:    seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:399")
+--    ok &= DeleteVP8Encoder(enc);  // must always be called, even if !ok
+--:    seen_in_code("webp 1.6.0", "src/enc/vp8l_enc.c:1841")
+--    VP8LEncoderDelete(enc_main);
+--:   is_one(picture)
+--:    seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:345")
+--    if (!WebPValidatePicture(pic)) return 0;
+--:   keeps_nothing(picture)
+--:    seen_in_code("webp 1.6.0", "src/enc/webp_enc.c:399")
+--    ok &= DeleteVP8Encoder(enc);  // must always be called, even if !ok
+--:    seen_in_code("webp 1.6.0", "src/enc/vp8l_enc.c:1841")
+--    VP8LEncoderDelete(enc_main);
+-- A lossy call converts the pixels and sets it to 0, so it has to be set again before the next one.
+--:   is_true(picture.use_argb)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:547")
+--    // on the value of 'picture->use_argb'. It is highly recommended to use
+--:    seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:493")
+--    picture->use_argb = 0;
+--:   is_at_most(picture.width, picture.argb_stride)
+--:    seen_in_code("webp 1.6.0", "src/enc/picture_csp_enc.c:647")
+--    return ImportYUVAFromRGBA(r, g, b, a, 4, 4 * picture->argb_stride,
+--:    seen_in_code("webp 1.6.0", "src/enc/picture_tools_enc.c:99")
+--    argb += pic->argb_stride;
+--:   takes_any(picture.argb)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:325")
+--    uint32_t* argb;            // Pointer to argb (32 bit) plane.
+--:   writes_output_through(picture.writer, WebPMemoryWrite, picture.custom_ptr, WebPMemoryWriter)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:261")
+--    // The custom writer to be used with WebPMemoryWriter as custom_ptr. Upon
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:544")
+--    // Returns false in case of error, true otherwise.
+--: end
+
+-- WebPMuxCreateInternal only returns a mux that is valid. Setting a chunk replaces a whole list, and each list may be empty.
+--: takes_any_order(WebPMux)
+--:  seen_in_code("webp 1.6.0", "src/mux/muxread.c:304")
+--  if (MuxValidate(mux) != WEBP_MUX_OK) goto Err;
+--:  seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:211")
+--  while (chunk_list != NULL) {
+
+--: function c.WebPMuxCreateInternal(_1, _2, _3)
+--:   is_one(_1)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxread.c:207")
+--    data = bitstream->bytes;
+--:   keeps_nothing(_1)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxread.c:207")
+--    data = bitstream->bytes;
+--:   takes_any(_1.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:139")
+--    //   NULL - In case of invalid data or memory error.
+--:   keeps_nothing(_1.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:133")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the mux
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:135")
+--    if (!WebPDataCopy(data, &chunk->data)) return WEBP_MUX_MEMORY_ERROR;
+--:   is_one_of(_2, 1)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:133")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the mux
+--:   is_one_of(_3, WEBP_MUX_ABI_VERSION)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:142")
+--    return WebPMuxCreateInternal(bitstream, copy_data, WEBP_MUX_ABI_VERSION);
+--:   is_new(result)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxread.c:217")
+--    mux = WebPMuxNew();
+--:    seen_in_code("webp 1.6.0", "src/mux/muxread.c:307")
+--    return mux;  // All OK;
+--:   is_released_by(result, WebPMuxDelete)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:118")
+--    // Deletes the mux object.
+--:   is_failure(NULL)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:139")
+--    //   NULL - In case of invalid data or memory error.
+--: end
+
+--: function c.WebPMuxSetChunk(mux, fourcc, chunk_data, copy_data)
+-- WebPAnimEncoder's is one that it makes itself.
+--:   keeps_nothing(mux)
+--:     seen_in_code("webp 1.6.0", "every field of type WebPMux *")
+--:   has_length(fourcc, 4)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:170")
+--    WebPMux* mux, const char fourcc[4], const WebPData* chunk_data,
+--:   takes_any(fourcc)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:89")
+--    return MKFOURCC(fourcc[0], fourcc[1], fourcc[2], fourcc[3]);
+--:   keeps_nothing(fourcc)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:89")
+--    return MKFOURCC(fourcc[0], fourcc[1], fourcc[2], fourcc[3]);
+--:   is_one(chunk_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:194")
+--    chunk_data->bytes == NULL || chunk_data->size > MAX_CHUNK_PAYLOAD) {
+--:   keeps_nothing(chunk_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:135")
+--    if (!WebPDataCopy(data, &chunk->data)) return WEBP_MUX_MEMORY_ERROR;
+--:   takes_any(chunk_data.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux_types.h:90")
+--    memcpy((void*)dst->bytes, src->bytes, src->size);
+--:   keeps_nothing(chunk_data.bytes)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:160")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the mux
+--:    seen_in_code("webp 1.6.0", "src/mux/muxinternal.c:135")
+--    if (!WebPDataCopy(data, &chunk->data)) return WEBP_MUX_MEMORY_ERROR;
+--:   is_one_of(copy_data, 1)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:160")
+--    //   copy_data - (in) value 1 indicates given data WILL be copied to the mux
+--: end
+
+-- WEBP_MUX_OK is 1, and the errors are 0 and less.
+--: function c.WebPMuxAssemble(mux, assembled_data)
+--:   keeps_nothing(mux)
+--:     seen_in_code("webp 1.6.0", "every field of type WebPMux *")
+--:   is_one(assembled_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:620")
+--    memset(assembled_data, 0, sizeof(*assembled_data));
+--:   only_writes(assembled_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:620")
+--    memset(assembled_data, 0, sizeof(*assembled_data));
+--:   keeps_nothing(assembled_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:661")
+--    assembled_data->bytes = data;
+--:   keeps_nothing(assembled_data.bytes)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:638")
+--    data = (uint8_t*)WebPSafeMalloc(1ULL, size);
+--:   takes_any(assembled_data.bytes)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:620")
+--    memset(assembled_data, 0, sizeof(*assembled_data));
+--:   is_released_by(assembled_data.bytes, WebPFree)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux_types.h:76")
+--    WebPFree((void*)webp_data->bytes);
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:638")
+--    data = (uint8_t*)WebPSafeMalloc(1ULL, size);
+--:   is_failure_below(1)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:400")
+--    //   WEBP_MUX_OK - on success.
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:75")
+--    WEBP_MUX_OK                 =  1,
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:76")
+--    WEBP_MUX_NOT_FOUND          =  0,
+--: end
+
+--: function c.WebPMuxDelete(mux)
+--:   releases(mux)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:118")
+--    // Deletes the mux object.
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:68")
+--    WebPSafeFree(mux);
+--: end
+
+--: function c.WebPAnimEncoderAdd(enc, frame, timestamp_ms, config)
+--:   keeps_nothing(enc)
+--:     seen_in_code("webp 1.6.0", "every field of type WebPAnimEncoder *")
+-- Flushing the frames advances enc->start, and nothing sets it back when none is left.
+--:   is_never_after(enc, WebPAnimEncoderAssemble)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:345")
+--    return &enc->encoded_frames[enc->start + position];
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1325")
+--    if (enc->count == 1 && enc->start != 0) {
+--:   is_one(frame)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1412")
+--    enc->curr_canvas = frame;  // Store reference.
+--:   keeps_nothing(frame)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1418")
+--    enc->curr_canvas = NULL;
+--:   may_be_null(frame)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1374")
+--    if (frame == NULL) {  // Special: last call.
+--:   is_at_most(frame.width, frame.argb_stride)
+--:    seen_in_code("webp 1.6.0", "src/utils/utils.c:252")
+--    4 * dst->argb_stride, 4 * src->width, src->height);
+--:   takes_any(frame.argb)
+--:    documented("webp 1.6.0", "data/c/webp/webp/encode.h:325")
+--    uint32_t* argb;            // Pointer to argb (32 bit) plane.
+--:   takes_any(timestamp_ms)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1351")
+--    // Make sure timestamps are non-decreasing (integer wrap-around is OK).
+--:   is_one(config)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1403")
+--    config = *encoder_config;
+--:   keeps_nothing(config)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1403")
+--    config = *encoder_config;
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:501")
+--    //   On error, returns false and frame->error_code is set appropriately.
+--: end
+
+-- If it fails after WebPMuxAssemble has succeeded, webp_data has that result.
+--: function c.WebPAnimEncoderAssemble(enc, webp_data)
+--:   keeps_nothing(enc)
+--:     seen_in_code("webp 1.6.0", "every field of type WebPAnimEncoder *")
+--:   is_one(webp_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1576")
+--    err = WebPMuxAssemble(mux, webp_data);
+--:   only_writes(webp_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1576")
+--    err = WebPMuxAssemble(mux, webp_data);
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:620")
+--    memset(assembled_data, 0, sizeof(*assembled_data));
+--:   keeps_nothing(webp_data)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1527")
+--    WebPMuxDelete(mux);
+--:   keeps_nothing(webp_data.bytes)
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:1527")
+--    WebPMuxDelete(mux);
+--:   takes_any(webp_data.bytes)
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:620")
+--    memset(assembled_data, 0, sizeof(*assembled_data));
+--:   is_released_by(webp_data.bytes, WebPFree)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux_types.h:76")
+--    WebPFree((void*)webp_data->bytes);
+--:    seen_in_code("webp 1.6.0", "src/mux/muxedit.c:638")
+--    data = (uint8_t*)WebPSafeMalloc(1ULL, size);
+--:   is_failure(0)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:515")
+--    //   True on success.
+--: end
+
+--: function c.WebPAnimEncoderDelete(enc)
+--:   releases(enc)
+--:    documented("webp 1.6.0", "data/c/webp/webp/mux.h:529")
+--    // Deletes the WebPAnimEncoder object.
+--:    seen_in_code("webp 1.6.0", "src/mux/anim_encode.c:334")
+--    WebPSafeFree(enc);
+--: end

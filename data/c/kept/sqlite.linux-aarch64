@@ -13,27 +13,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input bcd605cca060384f lua/bind/call_plan.lua
-input 94bc6d50b1937a14 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input 88b74f46bacd413a lua/bind/core.lua
+input 625c9e0d6e3340c3 lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
-input 0ee91a2d8a77670d lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input 35535b9d5b49c119 lua/bind/lifetimes.lua
+input c1ad5f7105e289a0 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 1e7e87d83badca2d lua/bind/raw.lua
+input 303c244911673201 lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 80154a6c0798274d lua/bind/wrappers.lua
+input 367fbc78cf390d5b lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -65,28 +65,28 @@ needs sqlite3_prepare_v3	declare release_sqlite3_finalize;declare sqlite3_prepar
 needs sqlite3_reset	declare sqlite3_reset;kind sqlite3_stmt;
 needs sqlite3_reset_auto_extension	declare sqlite3_reset_auto_extension;
 needs sqlite3_step	declare sqlite3_step;kind sqlite3_stmt;
-call sqlite3_bind_blob	0 884
-call sqlite3_bind_double	885 695
-call sqlite3_bind_int64	1581 704
-call sqlite3_bind_null	2286 613
-call sqlite3_bind_text	2900 884
-call sqlite3_close_v2	3785 514
-call sqlite3_column_blob	4300 688
-call sqlite3_column_bytes	4989 497
-call sqlite3_column_count	5487 430
-call sqlite3_column_double	5918 501
-call sqlite3_column_text	6420 688
-call sqlite3_column_type	7109 493
-call sqlite3_db_config.SQLITE_DBCONFIG_DEFENSIVE	7603 731
-call sqlite3_errmsg	8335 395
-call sqlite3_exec	8731 512
-call sqlite3_finalize	9244 531
-call sqlite3_libversion	9776 300
-call sqlite3_open_v2	10077 964
-call sqlite3_prepare_v3	11042 1381
-call sqlite3_reset	12424 409
-call sqlite3_reset_auto_extension	12834 259
-call sqlite3_step	13094 388
+call sqlite3_bind_blob	0 898
+call sqlite3_bind_double	899 709
+call sqlite3_bind_int64	1609 718
+call sqlite3_bind_null	2328 627
+call sqlite3_bind_text	2956 898
+call sqlite3_close_v2	3855 528
+call sqlite3_column_blob	4384 702
+call sqlite3_column_bytes	5087 511
+call sqlite3_column_count	5599 444
+call sqlite3_column_double	6044 515
+call sqlite3_column_text	6560 702
+call sqlite3_column_type	7263 507
+call sqlite3_db_config.SQLITE_DBCONFIG_DEFENSIVE	7771 745
+call sqlite3_errmsg	8517 409
+call sqlite3_exec	8927 526
+call sqlite3_finalize	9454 545
+call sqlite3_libversion	10000 314
+call sqlite3_open_v2	10315 964
+call sqlite3_prepare_v3	11280 1381
+call sqlite3_reset	12662 423
+call sqlite3_reset_auto_extension	13086 273
+call sqlite3_step	13360 402
 declare ask_sqlite3_column_bytes	int32_t @ask_sqlite3_column_bytes(void *, int32_t) __asm__("sqlite3_column_bytes");
 declare release_sqlite3_close_v2	void @release_sqlite3_close_v2(void *) __asm__("sqlite3_close_v2");
 declare release_sqlite3_finalize	void @release_sqlite3_finalize(void *) __asm__("sqlite3_finalize");
@@ -116,13 +116,14 @@ kind sqlite3	address
 kind sqlite3_stmt	address
 release sqlite3_close_v2	release_sqlite3_close_v2
 release sqlite3_finalize	release_sqlite3_finalize
-values 13483
+values 13763
 
 -- sqlite3_bind_blob
 local core, library = ...
 local C = library.find("sqlite3_bind_blob")
 
 return function(p1, p2, p3)
+	core.sweep()
 	core.handle("sqlite3_bind_blob, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_bind_blob, p2", p2, -2147483648, 2147483647)
 	core.bytes("sqlite3_bind_blob, p3", p3, 0)
@@ -152,6 +153,7 @@ local core, library = ...
 local C = library.find("sqlite3_bind_double")
 
 return function(p1, p2, p3)
+	core.sweep()
 	core.handle("sqlite3_bind_double, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_bind_double, p2", p2, -2147483648, 2147483647)
 	core.float("sqlite3_bind_double, p3", p3, -math.huge, math.huge)
@@ -173,6 +175,7 @@ local core, library = ...
 local C = library.find("sqlite3_bind_int64")
 
 return function(p1, p2, p3)
+	core.sweep()
 	core.handle("sqlite3_bind_int64, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_bind_int64, p2", p2, -2147483648, 2147483647)
 	core.whole("sqlite3_bind_int64, p3", p3, -9007199254740991, 9007199254740991)
@@ -194,6 +197,7 @@ local core, library = ...
 local C = library.find("sqlite3_bind_null")
 
 return function(p1, p2)
+	core.sweep()
 	core.handle("sqlite3_bind_null, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_bind_null, p2", p2, -2147483648, 2147483647)
 	local call = C
@@ -214,6 +218,7 @@ local core, library = ...
 local C = library.find("sqlite3_bind_text")
 
 return function(p1, p2, p3)
+	core.sweep()
 	core.handle("sqlite3_bind_text, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_bind_text, p2", p2, -2147483648, 2147483647)
 	core.bytes("sqlite3_bind_text, p3", p3, 0)
@@ -243,6 +248,7 @@ local core, library = ...
 local C = library.find("sqlite3_close_v2")
 
 return function(p1)
+	core.sweep()
 	core.handle("sqlite3_close_v2, p1", library.kinds.sqlite3, p1)
 	local cell = core.ending("sqlite3_close_v2", p1, "sqlite3_close_v2", false)
 	if not cell then return end
@@ -261,6 +267,7 @@ local C = library.find("sqlite3_column_blob")
 local ask_sqlite3_column_bytes = library.find("ask_sqlite3_column_bytes")
 
 return function(p1, iCol)
+	core.sweep()
 	core.handle("sqlite3_column_blob, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_column_blob, iCol", iCol, -2147483648, 2147483647)
 	local call = C
@@ -280,6 +287,7 @@ local core, library = ...
 local C = library.find("sqlite3_column_bytes")
 
 return function(p1, iCol)
+	core.sweep()
 	core.handle("sqlite3_column_bytes, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_column_bytes, iCol", iCol, -2147483648, 2147483647)
 	local call = C
@@ -295,6 +303,7 @@ local core, library = ...
 local C = library.find("sqlite3_column_count")
 
 return function(pStmt)
+	core.sweep()
 	core.handle("sqlite3_column_count, pStmt", library.kinds.sqlite3_stmt, pStmt)
 	local call = C
 	if library.callback_count > 0 or pStmt.cell.leads_back then call = core.calling(library, C, core.list(pStmt)) end
@@ -309,6 +318,7 @@ local core, library = ...
 local C = library.find("sqlite3_column_double")
 
 return function(p1, iCol)
+	core.sweep()
 	core.handle("sqlite3_column_double, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_column_double, iCol", iCol, -2147483648, 2147483647)
 	local call = C
@@ -325,6 +335,7 @@ local C = library.find("sqlite3_column_text")
 local ask_sqlite3_column_bytes = library.find("ask_sqlite3_column_bytes")
 
 return function(p1, iCol)
+	core.sweep()
 	core.handle("sqlite3_column_text, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_column_text, iCol", iCol, -2147483648, 2147483647)
 	local call = C
@@ -344,6 +355,7 @@ local core, library = ...
 local C = library.find("sqlite3_column_type")
 
 return function(p1, iCol)
+	core.sweep()
 	core.handle("sqlite3_column_type, p1", library.kinds.sqlite3_stmt, p1)
 	core.whole("sqlite3_column_type, iCol", iCol, -2147483648, 2147483647)
 	local call = C
@@ -360,6 +372,7 @@ local C = library.find("sqlite3_db_config_SQLITE_DBCONFIG_DEFENSIVE")
 local onoff_values = { [0] = true, [1] = true }
 
 return function(p1, onoff)
+	core.sweep()
 	core.handle("sqlite3_db_config.SQLITE_DBCONFIG_DEFENSIVE, p1", library.kinds.sqlite3, p1)
 	core.choice("sqlite3_db_config.SQLITE_DBCONFIG_DEFENSIVE, onoff", onoff, onoff_values)
 	local call = C
@@ -379,6 +392,7 @@ local core, library = ...
 local C = library.find("sqlite3_errmsg")
 
 return function(p1)
+	core.sweep()
 	core.handle("sqlite3_errmsg, p1", library.kinds.sqlite3, p1)
 	local call = C
 	if library.callback_count > 0 or p1.cell.leads_back then call = core.calling(library, C, core.list(p1)) end
@@ -393,6 +407,7 @@ local core, library = ...
 local C = library.find("sqlite3_exec")
 
 return function(p1, sql)
+	core.sweep()
 	core.handle("sqlite3_exec, p1", library.kinds.sqlite3, p1)
 	core.text("sqlite3_exec, sql", sql)
 	local call = C
@@ -412,6 +427,7 @@ local core, library = ...
 local C = library.find("sqlite3_finalize")
 
 return function(pStmt)
+	core.sweep()
 	core.handle("sqlite3_finalize, pStmt", library.kinds.sqlite3_stmt, pStmt)
 	local cell = core.ending("sqlite3_finalize", pStmt, "sqlite3_finalize", false)
 	if not cell then return end
@@ -429,6 +445,7 @@ local core, library = ...
 local C = library.find("sqlite3_libversion")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
@@ -457,9 +474,9 @@ return function(filename, flags)
 		core.raise()
 		return false, nil, tonumber(result)
 	end
-	local o1 = true
 	local o2 = nil
 	if ppDb_place[0] ~= nil then o2 = core.object(library.kinds.sqlite3, ppDb_place[0], library.endings.sqlite3_close_v2, true, core.none, core.none) end
+	local o1 = true
 	core.raise()
 	return o1, o2
 end
@@ -489,9 +506,9 @@ return function(db, zSql, nByte, prepFlags)
 		core.raise()
 		return false, nil, nil, tonumber(result)
 	end
-	local o1 = true
 	local o2 = nil
 	if ppStmt_place[0] ~= nil then o2 = core.object(library.kinds.sqlite3_stmt, ppStmt_place[0], library.endings.sqlite3_finalize, true, core.none, core.list(db.cell)) end
+	local o1 = true
 	local o3 = core.offset_in("sqlite3_prepare_v3, pzTail", pzTail_place[0], zSql, #zSql)
 	core.raise()
 	return o1, o2, o3
@@ -502,6 +519,7 @@ local core, library = ...
 local C = library.find("sqlite3_reset")
 
 return function(pStmt)
+	core.sweep()
 	core.handle("sqlite3_reset, pStmt", library.kinds.sqlite3_stmt, pStmt)
 	local call = C
 	if library.callback_count > 0 or pStmt.cell.leads_back then call = core.calling(library, C, core.list(pStmt)) end
@@ -516,6 +534,7 @@ local core, library = ...
 local C = library.find("sqlite3_reset_auto_extension")
 
 return function()
+	core.sweep()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
@@ -527,6 +546,7 @@ local core, library = ...
 local C = library.find("sqlite3_step")
 
 return function(p1)
+	core.sweep()
 	core.handle("sqlite3_step, p1", library.kinds.sqlite3_stmt, p1)
 	local call = C
 	if library.callback_count > 0 or p1.cell.leads_back then call = core.calling(library, C, core.list(p1)) end
