@@ -21,6 +21,10 @@ local remote_places = require("pdog.remote_locations")
 local remotes = require("folders.remote_folders")
 local results = require("results")
 local sftp = require("net.sftp")
+local codec = require("web.codec")
+local disk_module = require("pdog.disk")
+local resource_opener_codec = require("pdog.resource_opener_codec")
+local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 -- What isn't for a program that the app starts, or is set anew here.
 local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, PDOG_ASKPASS_SOCKET = true, PDOG_ASKPASS_TOKEN = true }
@@ -108,7 +112,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local places = remote_places({ remote = made, saved = saved, again = o.again,
+	local places = remote_places(disk_addresses, { remote = made, saved = saved, again = o.again,
 		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.get_table(name).address.create_change(address) }) end,
 		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.create_remove_change(name) }) end })
 	local made = { place = made.open_remote_folder, remote = made, places = places, saved = saved, close = function()

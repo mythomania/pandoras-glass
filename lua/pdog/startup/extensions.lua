@@ -31,6 +31,9 @@ local relatives = require("extensions.vscode_relatives")
 local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
+local codec = require("web.codec")
+local resource_opener_codec = require("pdog.resource_opener_codec")
+local disk_addresses = disk.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 local M = {}
 
@@ -173,7 +176,7 @@ function M.start(o, file_system, event_loop, find_app_folder_path, get_environme
 
 	local here = { found_programs = programs, known_extensions = known, changes_extensions = changes, open_package = function(at, told)
 		local steps = results.create_operation_sequence()
-		local path, inside = disk.path_from_address(at), disk.inside_of(at)
+		local path, inside = disk_addresses.path_from_address(at), disk_addresses.inside_of(at)
 		local within = {} --: is(within, List(String))
 		local function hear_file(from)
 			--: is(from, results.Result(files.File))

@@ -14,7 +14,9 @@ local M = {}
 -- read(address, callback): Describes the first font of a file and lists the names of the others. Calls callback(entries), or
 -- callback(nil, error_message).
 --: ReadFontMetadata = Function({ String, Function({ Optional(List(Entry)), Optional(String) }, {}) }, {})
+--: local disk = require("pdog.disk")
 --: FontMetadataOptions = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), get_character_names = Function({}, { names.CharacterNames }) }
+--: extends(FontMetadataOptions, disk.DiskPathFromAddressNeed)
 --: is_data_type(FontMetadataOptions)
 
 -- Objects with the same fields, which are shown as a table.

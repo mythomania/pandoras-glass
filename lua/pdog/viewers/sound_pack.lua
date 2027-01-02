@@ -1,7 +1,7 @@
 -- Viewer for Mechvibes sound packs (docs/key_sounds.md): a page with a keyboard that plays the sounds when keys are pressed or clicked. A sound pack is a folder that contains its config.json, or a ZIP with
 -- that file at the top level or in the only top-level folder. Sound packs have no file extension, so every folder and every ZIP that is opened is checked for a config.json.
 --
---   sound_pack.new(dependencies) -> { pack_folder_viewer, pack_file_viewer, alternative_folder_view }
+--   sound_pack.new(disk_addresses, dependencies) -> { pack_folder_viewer, pack_file_viewer, alternative_folder_view }
 --     dependencies: SoundPackDependencies:
 --       sound_output: audio_io.sound_output.SoundOutput. pack_sound_decoder: decoded_sounds.SoundDecoder
 --       decode_pack_icon(bytes, max_size_px, callback): calls back with the image, or nil if it can't be decoded
@@ -13,7 +13,6 @@
 local also = require("pdog.viewers.alternative_views")
 local changes = require("object_store.change_tracking")
 local decoded_sounds = require("key_sounds.decoded_sounds")
-local disk = require("pdog.disk")
 local key_places = require("key_sounds.key_places")
 local looks = require("ui.style_sheets")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
@@ -29,6 +28,7 @@ local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local zip_beginning = require("key_sounds.zip_beginning")
 local json = require("web.json")
+--: local disk = require("pdog.disk")
 
 local M = {}
 
@@ -136,8 +136,8 @@ local function layout_keys(pack)
 	return drawn_keys, (has_extra_keys and y + KEY_UNIT or VERTICAL_MARGIN + key_places.KEYBOARD_HEIGHT * KEY_UNIT) + VERTICAL_MARGIN
 end
 
-function M.new(dependencies)
-	--: is(dependencies, SoundPackDependencies)
+function M.new(disk_addresses, dependencies)
+	--: is(disk_addresses, disk.DiskAddresses); is(dependencies, SoundPackDependencies)
 	--: returns(SoundPackViewers)
 	local sound_output, open_view_count = dependencies.sound_output, 0
 	local function random_integer(count)
@@ -411,7 +411,7 @@ function M.new(dependencies)
 	end } --: is(pack_folder_viewer, way.Viewer)
 	local pack_file_viewer = { id = "sound_pack_file", supported_type_name = FILE_TYPE, open = function(context, callback)
 		context.begins(function(result)
-			local archive_address = result.discriminator == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk.inside_at_of(context.resource_client, thing.strip_version(context.resource.address)) or nil
+			local archive_address = result.discriminator == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk_addresses.inside_at_of(context.resource_client, thing.strip_version(context.resource.address)) or nil
 			if not archive_address then return callback(nil) end
 			show(context, archive_address, "as_archive", function(view)
 				if view then return callback(view) end

@@ -63,6 +63,9 @@ local weights = require("model_weights.model_weights")
 local web_loading = require("pdog.web_loading")
 local codec = require("web.codec")
 local file_codec = require("files.file_codec")
+local disk_module = require("pdog.disk")
+local resource_opener_codec = require("pdog.resource_opener_codec")
+local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 --: extends(drawn_document.Fit, pictures.ImageSize)
 
@@ -235,7 +238,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		local grid = require("ui.grid").new({ event_loop = event_loop, table = first, is_thumbnail = true })
 		return require("ui.grid_view").new(grid, { user_preferences = small.person, ui_state = small.kept, accessible_name = small.key, thumbnail_options = { text_size_px = small.size, height_px = small.height_px, corner_radius_px = small.get_theme().corner_radii_px.control * 0.5 }, get_colors = function() return small.get_theme().cells end })
 	end }, sound_voices, stage, o.repositories, properties_set and require("pdog.property_columns").create_property_columns_provider({ names = properties_set.names, kind_of = properties_set.kind_of, of = properties_set.of, follow = properties_set.follow, key_of = properties_set.key_of, suggest = properties_set.suggest(false, nil).suggest }))
-	local archive_way = require("pdog.viewers.archive")({ folder = folder_way })
+	local archive_way = require("pdog.viewers.archive")({ disk_addresses = disk_addresses, folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("image.flattened")
 	local LAYERED = { id = "layered_image", value = "archive", label = "layered image" } --: is(LAYERED, also.Kind)
@@ -248,10 +251,10 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		return require("files.file_categories").file_extension_from_name(around.resource.name) == "svg" and SVG or nil
 	end
 	local font_folder = user_font_folder_path
-	local sound_packs = require("pdog.viewers.sound_pack").new({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), sound_output = sound_output_device, pack_sound_decoder = { open_sound_file = open_video, allocate_floats = memory_allocator.Floats }, generate_random_bytes = generate_random_bytes, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
+	local sound_packs = require("pdog.viewers.sound_pack").new(disk_addresses, { file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), sound_output = sound_output_device, pack_sound_decoder = { open_sound_file = open_video, allocate_floats = memory_allocator.Floats }, generate_random_bytes = generate_random_bytes, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
 		read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end })
-	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("pdog.startup.extensions").AT)
+	local extension_views = extension_ways.new(disk_addresses, o.shown_extensions, document_way, require("pdog.startup.extensions").AT)
 	local ways = {
 		-- A folder that is a sound pack is still a folder as well.
 		also.new(sound_packs.pack_folder_viewer, { alternative_views = { sound_packs.alternative_folder_view }, return_action_id = "as_sound_pack" }),
@@ -290,11 +293,11 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 			return key and require("pdog.sound_stream_list").thing_key(key) or nil
 		end }),
 		-- The trash: its items are files and folders, so they open by the Ways above.
-		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
+		require("pdog.viewers.trash")(disk_addresses, { blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		-- What a saved search finds, by the same Way: files and folders where they are, anything else as what is at its address.
-		require("pdog.viewers.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "saved_search", shows = "pdog.search_rows.Listing", kind = require("pdog.list_types").saved_search, labels = shipped.list_labels.saved_search or {}, elsewhere = { things = o.things, where = o.where_is },
+		require("pdog.viewers.trash")(disk_addresses, { blank = blank, search = nil, draw_table = nil }, { id = "saved_search", shows = "pdog.search_rows.Listing", kind = require("pdog.list_types").saved_search, labels = shipped.list_labels.saved_search or {}, elsewhere = { things = o.things, where = o.where_is },
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "pdog.history_rows.Listing", row = "pdog.history_rows.Row", kind = require("pdog.list_types").history, labels = shipped.list_labels.history or {} }),
 		require("pdog.viewers.list_row")({ id = "history_step", shows = "pdog.history_rows.Row", kind = require("pdog.list_types").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
@@ -317,7 +320,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 	table.insert(ways, #ways, executable_ways.shown)
 	-- Before the Way for data, which would show them as JSON.
 	local opening_boards = require("pdog.opening_boards")
-	table.insert(ways, 5, require("pdog.viewers.board").new({ text = text_way, find_default_view = view_of, find_parent_folder_address = o.above, opener = opening_boards.new({
+	table.insert(ways, 5, require("pdog.viewers.board").new({ text = text_way, find_default_view = view_of, find_parent_folder_address = o.above, opener = opening_boards.new(disk_addresses, {
 		tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms },
 		random_bytes = generate_random_bytes, palette = shipped.palette,
 		readers = opening_boards.readers({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }),

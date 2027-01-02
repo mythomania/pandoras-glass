@@ -12,6 +12,9 @@ local kept_on_disk = require("pdog.disk_references")
 local disk = require("pdog.disk")
 local reaching = require("pdog.resource_client")
 local savings = require("files.save_queue")
+local codec = require("web.codec")
+local resource_opener_codec = require("pdog.resource_opener_codec")
+local disk_addresses = disk.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 
 local M = {}
 
@@ -36,12 +39,12 @@ function M.new(o, file_system, event_loop, get_current_unix_seconds, generate_ra
 	local function follow(folder, name, hear)
 		--: is(folder, String); is(name, String); is(hear, following.Hear)
 		--: returns(Function({}, {}))
-		return o.follow(disk.folder_address_from_path(o.reach, folder), name, hear, nil)
+		return o.follow(disk_addresses.folder_address_from_path(o.reach, folder), name, hear, nil)
 	end
 	local own = kept_on_disk.new({ status = file_system.status, volume = file_system.find_volume_id, list_directory = file_system.list_directory, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
 	end, random_bytes = generate_random_bytes, follow = follow, is_in_trash = o.is_in_trash, now_ms = event_loop.now_ms, wake = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, log = o.log })
-	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_from_address, function(at) return disk.entry_address_from_path(o.reach, at) end) }) } --: is(made, Kept)
+	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk_addresses.path_from_address, function(at) return disk_addresses.entry_address_from_path(o.reach, at) end) }) } --: is(made, Kept)
 	return made
 end
 
