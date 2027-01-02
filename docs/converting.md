@@ -60,13 +60,19 @@ for dimensions nor applies them.
 
 ## Image, audio and video encoders
 
-Our FFmpeg builds only decode, on purpose ([media.md](media.md)). WebP, AVIF and GIF are written by a separate library that
-`lua/built_from_source/image_encoder_build.lua` builds on the person's computer (x86_64 Linux only; libwebp, libavif with libaom, our GIF encoder;
-all BSD-style) and that only a sandboxed process loads. At the effort used, AVIF takes seconds for 12 megapixels; higher efforts took minutes and
-gave larger files.
+Our FFmpeg builds only decode, on purpose ([media.md](media.md)). The app writes WebP, AVIF and GIF itself, each format with an
+implementation of its own behind `image.image_encoder`, which `lua/pdog/startup/image_encoders.lua` chooses. Each runs in a sandboxed
+process.
 
-`lua/bind/from_headers/write_bindings.lua` stops at this library because it expects every library in `native/`; the bindings were generated with
-a driver that calls its `make`.
+| Format | Written by | Needs |
+|---|---|---|
+| GIF | `lua/image/gif_writer.lua` | nothing |
+| WebP | libwebp, called from `lua/image/sandboxed_webp_encoder.lua` | `libwebp.so` |
+| AVIF | libavif with libaom, called from `lua/image/sandboxed_avif_encoder.lua` | `libavif.so` |
+
+The libraries aren't in the repository. `lua/built_from_source/image_encoder_build.lua` builds them on the person's computer (x86_64 Linux
+only; all BSD-style). A missing library only affects its own format. At the effort used, AVIF takes seconds for 12 megapixels; higher efforts
+took minutes and gave larger files.
 
 Installed programs stay possible implementations. The user: "proprietary formats we should eventually support if theres external software that
 users could run for it right". That covers formats we won't write ourselves (PSD, HEIC).

@@ -6,6 +6,7 @@
 --
 -- What each part needs of the computer is said by computer.platform_interface; pdog.start is what makes `outside`.
 local abilities = require("computer.platform_interface")
+--: local file_system = require("files.file_system")
 local answers_of = require("pdog.startup.action_results")
 local around = require("pdog.window_layout")
 local arranging = require("pdog.list_sorting")
@@ -58,6 +59,8 @@ local coroutine_condition_variable = require("coroutine_condition_variable")
 local coroutine_tasks = require("coroutine_tasks")
 local app_external_question_source = require("pdog.app_external_question_source")
 local starting_tray = require("pdog.startup.tray")
+local image_encoder = require("image.image_encoder")
+--: local sandboxed_process = require("sandboxed_process.process")
 local switches = require("pdog.toggles")
 local trays = require("tray.tray")
 local thing_windows = require("pdog.resource_window")
@@ -76,9 +79,10 @@ local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_c
 --: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String,
 --:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
 --:   create_polled_dbus_connector = Function({ polled_connections.PolledConnectionOptions }, { polled_connections.PolledConnector }),
---:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }) }
+--:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }),
+--:   create_image_encoder = Function({ file_system.FileSystem, memories.Memory, String, Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), String, Optional(String) }, { image_encoder.ImageEncoder }) }
 --: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency); extends(ComputerOptions, polled_connections.PolledDbusConnectorConstructorDependency)
---: extends(ComputerOptions, socket_event_loops.SocketEventLoopConstructorDependency)
+--: extends(ComputerOptions, socket_event_loops.SocketEventLoopConstructorDependency); extends(ComputerOptions, image_encoder.ImageEncoderConstructorDependency)
 --: Outside = {
 --:   root = String,
 --:   is_linux = Boolean,
@@ -100,7 +104,9 @@ return function(outside, start)
 	--: is(outside, Outside); is(start, passing.Start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
 	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start"), create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus,
-		create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop })
+		create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop,
+		create_image_encoder = require("pdog.startup.image_encoders").create_image_encoder })
+	local blend_premultiplied_pixels_source_over = require("draw.premultiplied_source_over_blending").compile_premultiplied_source_over_blending(sys.vector_operation_compiler)
 	local home = sys.home_folder_path
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.app_folders). Everything below is handed the path and works the same in either.
 	local function place_for(which)
@@ -500,7 +506,7 @@ return function(outside, start)
 	local function picture_of(list, w, h, scale)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
 		--: returns(drawing.Surface)
-		local surface = drawing.create_surface(sys.memory, w, h)
+		local surface = drawing.create_surface(sys.memory, w, h, blend_premultiplied_pixels_source_over)
 		list:draw_on_surface(surface, 0, 0, scale, sys.glyphs)
 		return surface
 	end
@@ -558,7 +564,7 @@ return function(outside, start)
 	local media_playback = require("pdog.startup.media_playback")(settings, disk_addresses.path_from_address, log,
 		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.find_app_folder_path, sys.get_storage_properties, sys.connect_dbus, sys.open_video, sys.play_video, sys.sound_output_device)
 	local sound_connection_view_options = require("pdog.startup.sound_connections").create_viewer_options(sys.files, sys.getenv, sys.read_image, sys.list_desktop_windows)
-	local ways = require("pdog.startup.viewers")(disk_addresses, { things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
+	local ways = require("pdog.startup.viewers")(disk_addresses, { blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over, things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return disk_addresses.entry_address_from_path(reach, path) end,
 		index_of = find_index_of_path, wave_color = function() return look.get_theme(nil, nil).colors.secondary_text_color end, log = log,
 		run_way = require("pdog.startup.script_runner")(sys.create_terminal_process_starter, sys.installed_programs, sys.list_environment, sys.files, tools_, disk_addresses.path_from_address),

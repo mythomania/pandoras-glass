@@ -207,3 +207,36 @@ v_parcel_t *v_parcel_new(void);
 void v_parcel_end(v_parcel_t *parcel);
 /* Frees what was in it. */
 void v_parcel_fill(v_parcel_t *parcel, int kind);
+
+/* A locker has a drawer, which belongs to it. Each can only be emptied once, and isn't looked at after that. */
+typedef struct v_locker v_locker_t;
+typedef struct v_drawer v_drawer_t;
+v_locker_t *v_locker_create(void);
+void v_locker_destroy(v_locker_t *locker);
+/* `destruction_callback` is called by v_locker_destroy. */
+void v_locker_set_destruction_callback(v_locker_t *locker, void (*destruction_callback)(void));
+v_drawer_t *v_locker_drawer(v_locker_t *locker);
+int v_drawer_look(v_drawer_t *drawer);
+void v_drawer_empty(v_drawer_t *drawer);
+int v_locker_look(v_locker_t *locker);
+void v_empty_two_lockers(v_box_t *unrelated_box, v_locker_t *first, v_locker_t *second);
+
+/* `row_bytes` are `byte_count` bytes, which are at least `row_count` rows of 4096 bytes. */
+typedef struct { unsigned long long row_count, byte_count; const unsigned char *row_bytes; } v_row_buffer_t;
+/* The sum of the first byte of each row. `before_row_is_read` is called before each row, and the rows mustn't change until the end. */
+int v_sum_first_bytes_of_rows(const v_row_buffer_t *rows, int (*before_row_is_read)(int row));
+
+/* The caller releases `cell_bytes`, which are `raster_width * raster_height` bytes, and `unmeasured_memory`, also after an error. */
+typedef enum { V_RASTER_RESULT_MADE, V_RASTER_RESULT_FAILED } v_raster_result_t;
+typedef struct { unsigned char *cell_bytes, *unmeasured_memory; unsigned raster_width, raster_height; } v_raster_t;
+v_raster_result_t v_raster_make(v_raster_t *raster, v_bool_t returns_failure, v_bool_t is_too_large_to_copy);
+
+/* A report is written with `writer_function`, which gets the report and finds its output in `writer_data`. */
+typedef struct v_report_t v_report_t;
+struct v_report_t { int report_number; int (*writer_function)(const unsigned char *written_bytes, unsigned long written_size, const v_report_t *report); void *writer_data; };
+/* The caller releases `output_bytes` with v_text_free. */
+typedef struct { unsigned char *output_bytes; unsigned long output_size; } v_report_output_t;
+int v_append_to_report_output(const unsigned char *written_bytes, unsigned long written_size, const v_report_t *report);
+/* Calls `before_writing` first. Returns 0 if nothing could be written. */
+int v_report_write(const v_report_t *report, int (*before_writing)(void));
+int v_report_get_number(const v_report_t *report);

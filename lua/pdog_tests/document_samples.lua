@@ -1,5 +1,8 @@
 -- The same document in each format whose parts can be changed, made up here, and what tests need to look into archives.
+local html = require("documents.html")
+local markdown = require("documents.markdown")
 local chosen_html_serializer = require("pdog.startup.html_serializer")
+local markup_parsers_and_serializers = require("pdog.startup.markup_parsers_and_serializers")
 return function(support)
 local M = { FORMATS = {} }
 
@@ -28,7 +31,7 @@ function M.changed_files(world, before, after)
 end
 
 M.FORMATS.markdown = function(world)
-	return { reader = require("documents.markdown").create_reader(chosen_html_serializer.create_html_serializer(), world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
+	return { reader = markdown.create_reader(markup_parsers_and_serializers.create_markdown_parser(chosen_html_serializer.create_html_serializer(), world.tools, markdown.default_syntax), world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
 ---
 title: Made up
 ---
@@ -76,7 +79,7 @@ As somebody wrote <span class="citation" data-cites="doe99">(Doe 1999, p. 3)</sp
 <p   class='odd'>Last words &amp; more.</p>
 ]]
 M.FORMATS.html = function(world)
-	return { reader = require("documents.html").create_reader(chosen_html_serializer.create_html_serializer(), world.tools), format = "HTML", is_text = true, has_suggestions = true, content = '<!DOCTYPE html>\n<html><head><title>Made up</title><script>if (a < b) {}</script></head><body>\n' .. HTML_BODY .. "</body></html>\n" }
+	return { reader = html.create_reader(html.create_html_document_syntax(chosen_html_serializer.create_html_serializer()), world.tools), format = "HTML", is_text = true, has_suggestions = true, content = '<!DOCTYPE html>\n<html><head><title>Made up</title><script>if (a < b) {}</script></head><body>\n' .. HTML_BODY .. "</body></html>\n" }
 end
 
 M.FORMATS.epub = function(world)
@@ -85,7 +88,7 @@ M.FORMATS.epub = function(world)
 	local first, second = HTML_BODY:sub(1, cut - 1), HTML_BODY:sub(cut)
 	local note = second:match("<aside.-</aside>\n")
 	second = second:gsub("<aside.-</aside>\n", "")
-	return { reader = require("documents.epub").create_reader(chosen_html_serializer.create_html_serializer(), M.archive_tools(world)), format = "EPUB", has_suggestions = true, note_is_early = true, content = M.archived(world, { mimetype = "application/epub+zip",
+	return { reader = require("documents.epub").create_reader(html.create_html_document_syntax(chosen_html_serializer.create_html_serializer()), M.archive_tools(world)), format = "EPUB", has_suggestions = true, note_is_early = true, content = M.archived(world, { mimetype = "application/epub+zip",
 		["META-INF/container.xml"] = '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
 		["OPS/package.opf"] = '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Made up</dc:title><dc:language>en</dc:language></metadata>' ..
 			'<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="a" href="text/one.xhtml" media-type="application/xhtml+xml"/><item id="b" href="text/two%20.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',

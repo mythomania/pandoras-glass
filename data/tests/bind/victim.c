@@ -837,3 +837,93 @@ void v_parcel_fill(v_parcel_t *parcel, int kind)
 	}
 }
 int v_film_long(const long long lengths[2]) { return lengths[0] * 2 + lengths[1]; }
+
+struct v_drawer { v_bool_t is_empty; };
+struct v_locker { unsigned mark; v_bool_t is_empty; v_drawer_t drawer; void (*destruction_callback)(void); };
+static v_locker_t *check_locker(v_locker_t *locker)
+{
+	if (!locker || locker->mark != BOX) fail("no locker, or one that was freed");
+	if (locker->is_empty) fail("a locker that was emptied");
+	return locker;
+}
+static v_drawer_t *check_drawer(v_drawer_t *drawer)
+{
+	if (drawer->is_empty) fail("a drawer that was emptied");
+	return drawer;
+}
+v_locker_t *v_locker_create(void)
+{
+	v_locker_t *locker = malloc(sizeof *locker);
+	*locker = (v_locker_t) { BOX };
+	alive++;
+	return locker;
+}
+void v_locker_destroy(v_locker_t *locker)
+{
+	if (locker->mark != BOX) fail("no locker, or one that was freed");
+	if (locker->destruction_callback) locker->destruction_callback();
+	locker->mark = DEAD;
+	alive--;
+#ifdef REUSE
+	free(locker);
+#endif
+}
+void v_locker_set_destruction_callback(v_locker_t *locker, void (*destruction_callback)(void)) { locker->destruction_callback = destruction_callback; }
+v_drawer_t *v_locker_drawer(v_locker_t *locker) { return &locker->drawer; }
+int v_drawer_look(v_drawer_t *drawer) { return check_drawer(drawer)->is_empty; }
+void v_drawer_empty(v_drawer_t *drawer) { check_drawer(drawer)->is_empty = 1; }
+int v_locker_look(v_locker_t *locker) { return check_locker(locker)->is_empty; }
+void v_empty_two_lockers(v_box_t *unrelated_box, v_locker_t *first, v_locker_t *second)
+{
+	check_box(unrelated_box);
+	check_locker(first)->is_empty = 1;
+	check_locker(second)->is_empty = 1;
+}
+
+int v_sum_first_bytes_of_rows(const v_row_buffer_t *rows, int (*before_row_is_read)(int row))
+{
+	v_row_buffer_t before = *rows;
+	unsigned sum_before = sum(rows->row_bytes, rows->byte_count);
+	int total = 0;
+	if (rows->row_count > rows->byte_count / 4096) fail("more rows than there is memory for");
+	for (unsigned long long i = 0; i < before.row_count; i++) {
+		before_row_is_read(i);
+		if (rows->row_count != before.row_count || rows->byte_count != before.byte_count || rows->row_bytes != before.row_bytes) fail("the rows were replaced");
+		total += rows->row_bytes[i * 4096];
+	}
+	if (sum(rows->row_bytes, rows->byte_count) != sum_before) fail("the rows changed");
+	return total;
+}
+
+v_raster_result_t v_raster_make(v_raster_t *raster, v_bool_t returns_failure, v_bool_t is_too_large_to_copy)
+{
+	if (raster->cell_bytes || raster->unmeasured_memory) fail("a raster that still has memory");
+	/* Lua can't copy 2 GiB. Nothing writes to them, so they take up no memory. */
+	raster->raster_width = is_too_large_to_copy ? 65536 : 3;
+	raster->raster_height = is_too_large_to_copy ? 32768 : 4;
+	if (!(raster->cell_bytes = malloc((unsigned long) raster->raster_width * raster->raster_height))) fail("no memory for a raster");
+	raster->unmeasured_memory = malloc(1);
+	alive += 2;
+	if (returns_failure) return V_RASTER_RESULT_FAILED;
+	for (unsigned i = 0; !is_too_large_to_copy && i < 12; i++) raster->cell_bytes[i] = 'g';
+	return V_RASTER_RESULT_MADE;
+}
+
+int v_append_to_report_output(const unsigned char *written_bytes, unsigned long written_size, const v_report_t *report)
+{
+	v_report_output_t *output = report->writer_data;
+	if (output->output_bytes) fail("the output of a report was written before");
+	output->output_bytes = malloc(written_size);
+	output->output_size = written_size;
+	for (unsigned long i = 0; i < written_size; i++) output->output_bytes[i] = written_bytes[i];
+	alive++;
+	return 1;
+}
+int v_report_write(const v_report_t *report, int (*before_writing)(void))
+{
+	v_report_t before = *report;
+	before_writing();
+	if (report->report_number != before.report_number || report->writer_function != before.writer_function || report->writer_data != before.writer_data) fail("a report changed while it was written");
+	return report->writer_function((const unsigned char *) "report", 6, report);
+}
+int v_report_get_number(const v_report_t *report) { return report->report_number; }

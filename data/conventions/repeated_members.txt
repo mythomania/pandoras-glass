@@ -713,8 +713,6 @@ lua/documents/lua_syntax.lua ParsedNode: type from to name nodes
 lua/documents/lua_syntax.lua ParseError: message from to
 lua/documents/lua_syntax.lua LuaToken: kind from to
 lua/documents/lua_syntax.lua LuaParser: read
-lua/documents/nested_text_marks.lua UnmarkedTextPiece: discriminator
-lua/documents/nested_text_marks.lua MarkedTextPiece: discriminator
 lua/documents/markdown.lua SourceLine: text source_start_byte source_end_byte
 lua/documents/markdown.lua LinkDefinition: destination title
 lua/documents/markdown.lua FootnoteDefinition: lines source_start_byte source_end_byte is_used
@@ -2679,7 +2677,7 @@ lua/networks/network_manager.lua Said: state reason
 lua/networks/network_manager.lua Found: name protection key strength point device profiles
 lua/networks/network_manager.lua Way: profile device point name key
 lua/notes/id_linked_notes.lua Scheme: written read nothing
-lua/notes/id_linked_notes.lua Options: tools clock scheme parts own take_tag headings has_days
+lua/notes/id_linked_notes.lua Options: clock scheme headings has_days
 lua/notes/id_linked_notes.lua Called: name block
 lua/notes/day_names.lua Clock: now_unix_seconds
 lua/notes/day_names.lua Names: write read
@@ -2719,7 +2717,7 @@ lua/notes/notebook_implementation.lua Seen: version head
 lua/notes/notebook_implementation.lua Item: was key content read is_gone renamed
 lua/notes/notebook_implementation.lua -: item content read
 lua/notes/logseq.lua Settings: pages is_now
-lua/notes/logseq.lua Options: event_loop clock settings
+lua/notes/logseq.lua Options: clock settings
 lua/notes/logseq.lua Line: name value from_source to_source value_from
 lua/notes/logseq.lua Outlined: block from_source text_to to_source lines
 lua/notes/logseq.lua ValueThere: value from_byte to_byte
@@ -2766,9 +2764,9 @@ lua/notes/notebook.lua NoteRemoved: discriminator note
 lua/notes/notebook.lua Notebook: find_one name change add_file subscribe_to_changes find_items
 lua/notes/notion.lua Options: tools clock name connection poll_ms unfinished
 lua/notes/obsidian.lua HeadingThere: level text block
-lua/notes/obsidian.lua Options: event_loop clock settings boards
+lua/notes/obsidian.lua Options: clock settings boards
 lua/notes/obsidian.lua Vault: tools clock name folder boards unfinished
-lua/notes/org.lua Options: event_loop clock
+lua/notes/org.lua Options: clock
 lua/notes/org.lua Line: name value from_source to_source value_from
 lua/notes/org.lua Drawer: lines from_source to_source
 lua/failures.lua AccessRevoked: discriminator
@@ -2788,7 +2786,6 @@ lua/notes/org.lua Headed: block level raw look from_source text_to put_at drawer
 lua/notes/org.lua Top: drawer put_at keywords
 lua/notes/org.lua Files: tools clock name folder unfinished
 lua/notes/store_notebook.lua Options: tools clock name store
-lua/notes/store_notebook.lua Texts: parts own take_tag
 lua/pages/json_pipe.lua PipeOptions: program data_folder environment
 lua/pages/json_pipe.lua PipeCallbacks: on_ended
 lua/pages/json_pipe.lua JsonPipe: stop
@@ -3147,7 +3144,6 @@ lua/image/sandboxed_image_decoder.lua OpenedImageFile: source alpha width height
 lua/image/sandboxed_image_decoder.lua PendingTile: track_index codec_context
 lua/image/sandboxed_image_decoder.lua ImagePart: frame_number x y width height should_keep_stored_colors should_average_pixels should_read_16_bit_channels
 lua/image/sandboxed_image_encoder.lua Libraries: write
-lua/image/image_encoder.lua ImageEncoderOptions: files memory root start_process
 lua/image/image_encoder.lua ImageEncodingRequest: format width height quality effort icc_profile
 lua/image/image_encoder.lua ImageEncoding: finish discard
 lua/image/encoded_image_cache.lua EncodedImageCacheOptions: event_loop

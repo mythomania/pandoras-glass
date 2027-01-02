@@ -70,16 +70,16 @@ end
 
 -- Marks --------------------------------------------------------------------------------
 
--- get_link_url: returns the value of href.
+-- The converters return an element without the marked text, except where something replaces that text. get_link_url: returns the value of href.
 function M.create_dom_mark_converters(get_link_url, get_image_replacement)
 	--: is(get_link_url, Function({ documents.LinkMarkWithDestination(D) }, { String })); is(get_image_replacement, Optional(document_page_converter.GetImageReplacement))
-	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkPieceConversionContext(B, dom_tree.Node), dom_tree.Node))
+	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkConversionContext(B, dom_tree.Node), Element))
 	return {
-		convert_style_mark = function(mark, context) return create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", mark.text_style == "spoken" and { class = "spoken" } or {}, context.convert_piece_content()) end,
-		convert_code_mark = function(_, context) return create_element("code", {}, context.convert_piece_content()) end,
-		convert_link_mark = function(mark, context) return create_element("a", { href = get_link_url(mark), title = mark.title }, context.convert_piece_content()) end,
+		convert_style_mark = function(mark, context) return create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", mark.text_style == "spoken" and { class = "spoken" } or {}, {}) end,
+		convert_code_mark = function(_, context) return create_element("code", {}, {}) end,
+		convert_link_mark = function(mark, context) return create_element("a", { href = get_link_url(mark), title = mark.title }, {}) end,
 		convert_image_mark = function(mark, context)
-			local text = context.get_marked_text()
+			local text = context.get_marked_text(mark)
 			local replacement = get_image_replacement and get_image_replacement(mark.destination)
 			if not replacement then return create_element("img", { src = mark.destination, alt = text, title = mark.title, width = mark.html_width, height = mark.html_height }, {}) end
 			local target_url = replacement.target_url
@@ -100,32 +100,58 @@ function M.create_dom_mark_converters(get_link_url, get_image_replacement)
 			end
 			return create_element("span", { class = "said" }, { dom_tree.create_text("[" .. table.concat(citation_texts, "; ") .. "]") })
 		end,
-		convert_insertion_mark = function(_, context) return create_element("ins", {}, context.convert_piece_content()) end,
-		convert_deletion_mark = function(_, context) return create_element("del", {}, context.convert_piece_content()) end,
-		convert_comment_mark = function(mark, context) return create_element("span", { class = "comment-on", title = mark.text }, context.convert_piece_content()) end,
-		convert_tag_mark = function(mark, context) return create_element("span", { class = "said", title = mark.name }, context.convert_piece_content()) end,
-		convert_embed_mark = function(mark, context) return create_element("span", { class = "said", title = mark.destination }, context.convert_piece_content()) end,
+		convert_insertion_mark = function(_, context) return create_element("ins", {}, {}) end,
+		convert_deletion_mark = function(_, context) return create_element("del", {}, {}) end,
+		convert_comment_mark = function(mark, context) return create_element("span", { class = "comment-on", title = mark.text }, {}) end,
+		convert_tag_mark = function(mark, context) return create_element("span", { class = "said", title = mark.name }, {}) end,
+		convert_embed_mark = function(mark, context) return create_element("span", { class = "said", title = mark.destination }, {}) end,
 		-- data-written: pages.document_view and page/pdog/drawing_documents.js copy this text instead of the element's text.
-		convert_placeholder_mark = function(mark, context) return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }, context.convert_piece_content()) end,
-		convert_unknown_mark = function(mark, context) return create_element("span", { class = "said", title = mark.description }, context.convert_piece_content()) end,
+		convert_placeholder_mark = function(mark, context) return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }, {}) end,
+		convert_unknown_mark = function(mark, context) return create_element("span", { class = "said", title = mark.description }, {}) end,
+	}
+end
+
+-- Adds the nodes of a marked text to the list. create_mark_element: called for each piece of a mark.
+function M.create_dom_marked_text_handler(text_nodes, convert_text_segment, create_mark_element)
+	--: is(text_nodes, List(dom_tree.Node)); is(convert_text_segment, Function({ String, Number }, { List(dom_tree.Node) })); is(create_mark_element, Function({ K }, { Element }))
+	--: returns(nested_text_marks.MarkedTextHandler(K))
+	local innermost_element = nil --: is(innermost_element, Optional(Element))
+	return {
+		start_inline_mark_piece = function(mark)
+			local element = create_mark_element(mark)
+			if innermost_element then dom_tree.append_child(innermost_element, element) else text_nodes[#text_nodes + 1] = element end
+			innermost_element = element
+		end,
+		add_text_segment = function(segment_text, segment_start_byte)
+			for _, node in ipairs(convert_text_segment(segment_text, segment_start_byte)) do
+				if innermost_element then dom_tree.append_child(innermost_element, node) else text_nodes[#text_nodes + 1] = node end
+			end
+		end,
+		end_inline_mark_piece = function(_, is_first_piece_of_mark)
+			local element = innermost_element
+			if not element then return end
+			innermost_element = element.parent
+			if is_first_piece_of_mark or #element.child_nodes > 0 then return end
+			if innermost_element then dom_tree.remove_node(element) else text_nodes[#text_nodes] = nil end
+		end,
 	}
 end
 
 -- Blocks -------------------------------------------------------------------------------
 
-local function create_plain_text_nodes(unmarked_piece)
-	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece)
+local function create_plain_text_nodes(text)
+	--: is(text, String)
 	--: returns(List(dom_tree.Node))
-	return { dom_tree.create_text(unmarked_piece.piece_text) }
+	return { dom_tree.create_text(text) }
 end
 
 -- Line breaks in the text of a paragraph are forced line breaks.
-local function create_text_nodes_with_line_breaks(unmarked_piece)
-	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece)
+local function create_text_nodes_with_line_breaks(text)
+	--: is(text, String)
 	--: returns(List(dom_tree.Node))
 	local nodes = {}
 	--: is(nodes, List(dom_tree.Node))
-	for line, line_break in unmarked_piece.piece_text:gmatch("([^\n]*)(\n?)") do
+	for line, line_break in text:gmatch("([^\n]*)(\n?)") do
 		if line ~= "" then nodes[#nodes + 1] = dom_tree.create_text(line) end
 		if line_break ~= "" then nodes[#nodes + 1] = create_element("br", {}, {}) end
 	end

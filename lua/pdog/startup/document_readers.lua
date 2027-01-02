@@ -8,6 +8,7 @@ local epub = require("documents.epub")
 local html = require("documents.html")
 local html_serializers = require("documents.html_serializer")
 local markdown = require("documents.markdown")
+local markup_parsers_and_serializers = require("pdog.startup.markup_parsers_and_serializers")
 local markdown_from_card = require("character_cards.markdown_from_card")
 local odt = require("documents.odt")
 local org = require("documents.org")
@@ -31,11 +32,16 @@ end
 function M.create_document_readers(html_serializer, zip_dependencies)
 	--: is(html_serializer, html_serializers.HtmlSerializer); is(zip_dependencies, zip_format.ZipFormatDependencies)
 	--: returns(Map(String, document_formats.DocumentReaderWithFormat))
-	local chat_markdown_reader = chat_markdown.create_reader(html_serializer, zip_dependencies)
+	local function create_markdown_reader(markdown_syntax)
+		--: is(markdown_syntax, markdown.MarkdownSyntax)
+		--: returns(documents.DocumentReader)
+		return markdown.create_reader(markup_parsers_and_serializers.create_markdown_parser(html_serializer, zip_dependencies, markdown_syntax), zip_dependencies)
+	end
+	local html_document_syntax, chat_markdown_reader = html.create_html_document_syntax(html_serializer), chat_markdown.create_reader(create_markdown_reader(chat_markdown.create_chat_markdown_syntax()))
 	local readers_by_format_id = {
-		markdown = { reader_for_document_format = markdown.create_reader(html_serializer, zip_dependencies, nil), document_format = markdown.FORMAT }, html = { reader_for_document_format = html.create_reader(html_serializer, zip_dependencies), document_format = html.FORMAT },
-		org = { reader_for_document_format = org.create_reader(zip_dependencies), document_format = org.FORMAT }, docx = { reader_for_document_format = docx.create_reader(zip_dependencies), document_format = docx.FORMAT },
-		epub = { reader_for_document_format = epub.create_reader(html_serializer, zip_dependencies), document_format = epub.FORMAT }, odt = { reader_for_document_format = odt.create_reader(zip_dependencies), document_format = odt.FORMAT },
+		markdown = { reader_for_document_format = create_markdown_reader(markdown.default_syntax), document_format = markdown.FORMAT }, html = { reader_for_document_format = html.create_reader(html_document_syntax, zip_dependencies), document_format = html.FORMAT },
+		org = { reader_for_document_format = org.create_reader(markup_parsers_and_serializers.create_org_parser(zip_dependencies), zip_dependencies), document_format = org.FORMAT }, docx = { reader_for_document_format = docx.create_reader(zip_dependencies), document_format = docx.FORMAT },
+		epub = { reader_for_document_format = epub.create_reader(html_document_syntax, zip_dependencies), document_format = epub.FORMAT }, odt = { reader_for_document_format = odt.create_reader(zip_dependencies), document_format = odt.FORMAT },
 		chat_markdown = { reader_for_document_format = chat_markdown_reader, document_format = chat_markdown.FORMAT },
 		character_card = { reader_for_document_format = create_character_card_reader(zip_dependencies, chat_markdown_reader), document_format = chat_markdown.FORMAT },
 	}

@@ -106,8 +106,8 @@ local floor = math.floor
 --: Maker = Function({ Number }, { Memory })
 -- raw.lua, which documents its functions. core: the functions of this file that it calls
 --: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
---:     number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
---:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), copy = Function({ Memory, Address, Number }, {}),
+--:     number_of = Function({ Optional(Address) }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
+--:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), set_pointer_field = Function({ Memory, String, Optional(Address) }, {}), copy = Function({ Memory, Address, Number }, {}),
 --:     copy_out = Function({ Address, Memory, Number }, {}), start = Function({ Function({ Address }, {}) }, {}),
 --:     clear = Function({ Memory, Number }, {}), field = Function({ Layout, Address, String }, { Number }),
 --:     string_of = Function({ Address, Number }, { String }), place = Function({ Memory, Number, Number }, { Address }),
@@ -128,6 +128,7 @@ local floor = math.floor
 --:     wrapper = Function({ String, String, Loaded, Function({}, {}), Map(String, Callable) }, { Callable }),
 --:     id_kind = Function({ Loaded, PlanId, Function({ Address }, {}) }, { IdKind }), text_address = Function({ String }, { Address }),
 --:     attempt = Function({ Function({}, {}), Function({}, {}) }, {}),
+--:     find_uint32_memory_address = memories.FindUInt32MemoryAddress,
 --:     number_at = Function({ Memory, Number, Optional(String) }, { Number }),
 --:     is_null = Function({ Address }, { Boolean }), string_at = Function({ Address }, { String }), ending_at = Function({ Function({ Address }, {}) }, { Function({ Address }, {}) }),
 --:     result_of = Function({ Callable }, { Optional(String) }),
@@ -136,11 +137,13 @@ local floor = math.floor
 --:         { Callable }),
 --:     memories = Function({ Function({ Layout, Number }, { Memory }), Function({ String }, { Memory }) }, { memories.Memory }) }
 
+--: extends(Raw, memories.UInt32MemoryAddressFinder); extends(Core, memories.UInt32MemoryAddressFinder)
+
 --: Outside = { ffi = Address, uncompiled = Address, compile = Address,
 --:     require = Function({ String }, { Function({ Outside }, { Raw }) }) }
 
 --: State = { is_in_use = Boolean }
---: Core = { state = State, digest = Function({ String }, { String }), count = Function({}, { Number }),
+--: Core = { find_uint32_memory_address = memories.FindUInt32MemoryAddress, state = State, digest = Function({ String }, { String }), count = Function({}, { Number }),
 --:     open = Function({ String, String }, { Optional(File) }),
 --:     load = Function({ Description, Optional(File), String, Optional(Function({ Number }, { Boolean })) }, { Loaded_ }),
 --:     libc_build = Function({}, { String }), view = Function({ String }, { Memory }), memory = memories.Memory,
@@ -189,7 +192,7 @@ return function(outside)
 	--: is(objects, Map(Number, Cell))
 	local cells = make_cells({ number_of = raw.number_of, guard = raw.guard, unguard = raw.unguard, handles = raw.handles })
 	raw.uncompiled(cells.drop)
-	local ids = ids_(cells.drop)
+	local ids = ids_(cells.drop_later)
 	-- The `core` argument of generated wrappers, together with functions of raw.lua.
 	local tools = {}
 
@@ -351,10 +354,11 @@ return function(outside)
 		--: is(layout, Layout); is(address, Address); is(size, Number); is(owner, Cell)
 		--: returns(Memory)
 		local store = cells.new(address)
+		store.is_writable_mapping = true
 		cells.keep(store, owner)
 		return raw.memory_at(layout, address, size, raw.guard(function()
-			-- As if a handle was collected.
-			store.count, store.is_held = 1, true
+			-- As if a handle was collected. A running call can count, too.
+			store.count, store.is_held, store.is_writable_mapping = store.count + 1, true, nil
 			cells.note_gone(store)
 		end), store)
 	end
@@ -536,13 +540,68 @@ return function(outside)
 					links_of(memory, index).texts[link.name] = raw.string_at(address)
 				elseif link.how == "memory" and length then
 					local layout = layout_of(library, link.memory)
-					local copy = tools.copied(layout, address, length(memory.p, index) / link.scale)
+					local copy = tools.copied(layout, address, length(memory.p, index) * link.per / link.scale)
 					fetch(copy, library)
 					links_of(memory, index).memories[link.name] = copy
 				end
 				link.write(memory.p, index, nil, 0)
 			end
 		end
+	end
+
+	-- For writes_output_through: during one call, a struct has a function of the library and the address of the struct that it writes to.
+	function tools.lend_output_writer(struct_memory, function_field_name, data_field_name, writer_function, writer_memory)
+		--: is(struct_memory, Memory); is(function_field_name, String); is(data_field_name, String); is(writer_function, Address); is(writer_memory, Memory)
+		--: returns()
+		raw.clear(writer_memory, writer_memory.layout.size)
+		raw.set_pointer_field(struct_memory, function_field_name, writer_function)
+		raw.set_pointer_field(struct_memory, data_field_name, writer_memory.p)
+	end
+	function tools.take_back_output_writer(struct_memory, function_field_name, data_field_name)
+		--: is(struct_memory, Memory); is(function_field_name, String); is(data_field_name, String)
+		--: returns()
+		raw.set_pointer_field(struct_memory, function_field_name, nil)
+		raw.set_pointer_field(struct_memory, data_field_name, nil)
+	end
+
+	function tools.clear_address_written_by_c(memory, field_name)
+		--: is(memory, Optional(Memory)); is(field_name, String)
+		--: returns()
+		if not memory then return end
+		for _, own in pairs(memory.links) do own.memories[field_name] = nil end
+	end
+
+	-- Releases the memory whose addresses C has written into fields, and sets these to NULL. Those with gives_lua_a_copy get a copy
+	-- before, unless the call failed, after which the memory can be incomplete. Returns the error if a copy can't be made. The caller raises
+	-- it after it has recorded what else C did.
+	--: WrittenAddress = { struct_memory = Optional(Memory), address_field_name = String, address_release = Ending, gives_lua_a_copy = Boolean }
+	function tools.release_addresses_written_by_c(library, has_worked, written_addresses)
+		--: is(library, Loaded); is(has_worked, Boolean); is(written_addresses, List(WrittenAddress))
+		--: returns(Optional(String))
+		local first_error = nil --: is(first_error, Optional(String))
+		for _, written in ipairs(written_addresses) do
+			local memory, field_name = written.struct_memory, written.address_field_name
+			for index = 0, memory and memory.length - 1 or -1 do
+				for _, link in ipairs(memory and memory.layout.links or {}) do
+					local address, length = memory and link.name == field_name and link.read(memory.p, index) or nil, link.length
+					if memory and address ~= nil and not raw.is_null(address) then
+						local kept_length = 0
+						local is_copied, copy_error = pcall(function()
+							if has_worked and written.gives_lua_a_copy and length then
+								local length_from_c = length(memory.p, index)
+								links_of(memory, index).memories[link.name] = tools.copied(layout_of(library, link.memory), address, length_from_c * link.per / link.scale)
+								kept_length = length_from_c
+							end
+						end)
+						first_error = first_error or not is_copied and tostring(copy_error) or nil
+						written.address_release.call(address)
+						-- The length stays, so that Lua can read it.
+						link.write(memory.p, index, nil, kept_length)
+					end
+				end
+			end
+		end
+		return first_error
 	end
 
 	-- The previous values of callback fields, to restore after the call.
@@ -602,6 +661,17 @@ return function(outside)
 		end
 	end
 
+	-- C can already have the struct, if the call only reads it. It isn't changed then, and has to have this address and length already.
+	local function write_or_verify_struct_address(memory, index, link, address, size)
+		--: is(memory, Memory); is(index, Number); is(link, Link); is(address, Optional(Address)); is(size, Number)
+		--: returns()
+		if memory.store.count == 0 then
+			link.write(memory.p, index, address, size)
+		elseif raw.number_of(link.read(memory.p, index)) ~= raw.number_of(address) or link.length_of ~= "" and link.length and link.length(memory.p, index) ~= size then
+			tools.writable(memory)
+		end
+	end
+
 	-- Writes addresses and lengths into a struct, immediately before the call. All checks must be repeated here, because the
 	-- content can have changed since it was assigned. is_read: whether C reads it. reads: paths of what C only reads. before: the path to the struct
 	local function connect(label, memory, is_read, reads, library, before)
@@ -621,22 +691,23 @@ return function(outside)
 				local text, f = own and own.texts[link.name], own and own.functions[link.name]
 				if link.how == "callback" then
 					if f then
+						tools.writable(memory)
 						lend(label .. "." .. path, memory, index, link, f, library)
 					elseif not link.starts then
 						if not link.nullable then
 							error(label .. ": " .. path .. " has to be set", 3)
 						end
-						link.write(p, index, nil, 0)
+						write_or_verify_struct_address(memory, index, link, nil, 0)
 					end
 				elseif text then
-					link.write(p, index, raw.text_address(text), 0)
+					write_or_verify_struct_address(memory, index, link, raw.text_address(text), 0)
 				elseif handle then
 					cells.handle(label .. "." .. path, kind_of(library, link.kind), handle)
 					local cell = handle.cell
-					link.write(p, index, cell and cell.pointer, 0)
+					write_or_verify_struct_address(memory, index, link, cell and cell.pointer, 0)
 				elseif value then
 					local only_reads = link.reads or reads[path] == true
-					if not only_reads or value.layout.links then
+					if not only_reads or value.layout.carrier then
 						tools.writable(value)
 					end
 					local size, carrier = value.length * link.scale / link.per, value.layout.carrier
@@ -659,9 +730,9 @@ return function(outside)
 					if needed ~= size then
 						error(label .. ": " .. path .. (" needs %d elements, and has %d"):format(needed, size), 3)
 					end
-					link.write(p, index, value.p, size)
+					write_or_verify_struct_address(memory, index, link, value.p, size)
 				elseif link.nullable then
-					link.write(p, index, nil, 0)
+					write_or_verify_struct_address(memory, index, link, nil, 0)
 				else
 					error(label .. ": " .. path .. " has to be set", 3)
 				end
@@ -719,7 +790,7 @@ return function(outside)
 	-- The running calls, the innermost last.
 	local running = {}
 	--: is(running, List(Running))
-	-- An error in a callback that C called outside of any call, for example while freeing something.
+	-- The first error in a callback that C called outside of any call, for example while freeing something.
 	local stray = nil
 	--: is(stray, Optional(Running))
 	-- The last finished call, if a callback failed in it. Its wrapper raises the error, after it has recorded what C did.
@@ -773,12 +844,6 @@ return function(outside)
 			error("too many calls of C inside of callbacks", 4)
 		end
 		make_room(40)
-		cells.sweep()
-		library.rounds = library.rounds + 1
-		if library.rounds % 64 == 0 then
-			ids.purge(library)
-		end
-		failed = nil
 		for _, handle in ipairs(handles) do
 			add_handle(used, handle)
 		end
@@ -788,8 +853,16 @@ return function(outside)
 		for callback in pairs(library.callbacks) do
 			used[#used + 1] = callback
 		end
-		-- Objects that C passes to a callback can depend on any argument, or on anything connected to a callback.
-		local call = new_running(cells.enter(used), given, library)
+		-- Objects that C passes to a callback can depend on any argument, or on anything connected to a callback. The wrapper called
+		-- `sweep` before it checked the arguments: not here, because that can run callbacks, which can change them. Without it, an object
+		-- from an earlier callback would be marked as used, and a new one with the same address would be taken for it.
+		local entered = cells.enter(used)
+		library.rounds = library.rounds + 1
+		if library.rounds % 64 == 0 then
+			ids.purge(library)
+		end
+		failed = nil
+		local call = new_running(entered, given, library)
 		running[#running + 1] = call
 		library.busy = library.busy + 1
 		return call
@@ -811,7 +884,6 @@ return function(outside)
 		local call = running[#running]
 		if not call then
 			call = new_running(NOTHING, nil)
-			stray = stray or call
 		end
 		if call.failed then
 			return nil, nil
@@ -826,6 +898,7 @@ return function(outside)
 		cells.hide(shown.list)
 		if has_failed then
 			call.failed, call.message = true, message
+			if #running == 0 then stray = stray or call end
 		end
 	end
 
@@ -903,6 +976,24 @@ return function(outside)
 		--: returns()
 		local called = calls_for(library, id)
 		called[name] = (called[name] or 0) + 1
+	end
+	function tools.remember_for_object(cell, name)
+		--: is(cell, Cell); is(name, String)
+		--: returns()
+		local counts = cell.object_call_counts or {}
+		counts[name] = (counts[name] or 0) + 1
+		cell.object_call_counts = counts
+	end
+	-- Whether no one but Lua can have the object, so that its cell exists until the object ends.
+	function tools.is_created_and_owned_by_lua(cell)
+		--: is(cell, Cell)
+		--: returns(Boolean)
+		return cell.is_new == true and cell.ending ~= nil
+	end
+	function tools.was_called_for_object(cell, name)
+		--: is(cell, Cell); is(name, String)
+		--: returns(Boolean)
+		return cell.object_call_counts ~= nil and cell.object_call_counts[name] ~= nil
 	end
 	function tools.was_called(id, name)
 		--: is(id, IdValue); is(name, String)
@@ -1268,7 +1359,8 @@ return function(outside)
 	end
 	local core = { load = load, view = view, count = count, open = raw.open, digest = raw.digest,
 		libc_build = libc_build, memory = raw.memories(allocate, view), state = state, result_of = raw.result_of,
-		channel_test = raw.channel_test, share = share, all = raw.all, tools = raw.tools }
+		channel_test = raw.channel_test, share = share, all = raw.all, tools = raw.tools,
+		find_uint32_memory_address = raw.find_uint32_memory_address }
 	--: is(core, Core)
 	return core
 end
