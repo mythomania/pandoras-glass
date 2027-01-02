@@ -511,8 +511,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
   your computer -"; "i dont want it to sound like aislop". A list of features "misrepresents it", "no number of examples can depict that accurately". Limitations are "poisoning": "for linux and
   windows", "needs wayland for now". Shortcuts and settings path are "worrying", `git clone` "too difficult", license a "nothingburger", the made-up garden screenshot "ew?". "readme is ux
   design".
-- **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository. "idk if our docs are what we wanna release on our site. any user facing docs should be in the desktop app anyway": `docs` is not for the site, and the site gets no docs of its own. Reference
-  "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
+- **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository. "idk if our docs are what we wanna release on our site. any user facing docs should be in the desktop app anyway": `docs` is not for the site, and the site gets no docs of its own. Reference "(mostly)" from doc comments,
+  "only in the app for now. if we need online docs then weve failed". "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
   links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); that of the public website is in the repository `pandoras-glass-website`, without documents or a design yet. The home page text is undecided.
