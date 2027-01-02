@@ -36,7 +36,7 @@ local M = {}
 -- A file that isn't on the disk as a whole yet. before: the number of the one that it replaces, which applies until then.
 --: Fresh = { before = Optional(Number) }
 -- A text that was edited since the program started. is_text_of_closed_window: its window is closed, and it's only kept in case it has to be written again. waiting: the part of its last step that isn't written yet. since: when that began.
---: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number, text_field = Optional(fields.Field), is_text_of_closed_window = Boolean }
+--: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number, last_edited_text_field = Optional(fields.Field), is_text_of_closed_window = Boolean }
 --: Options = { journal = journals.Journal, saved = Optional(Json), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
 --: is_data_type(Options)
 local Written_ = {} --: is_interface(Written_)
@@ -314,7 +314,7 @@ function M.new(o)
 			return found
 		end,
 		adopt = function(key, name, saved)
-			local one = { key = key, name = name, number = nil, waiting = nil, since = 0, text_field = nil, is_text_of_closed_window = false } --: is(one, Live)
+			local one = { key = key, name = name, number = nil, waiting = nil, since = 0, last_edited_text_field = nil, is_text_of_closed_window = false } --: is(one, Live)
 			live[key .. "\n" .. name] = one
 			begin(one, { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack })
 		end,
@@ -323,11 +323,11 @@ function M.new(o)
 			local one = live[place]
 			-- After its window was closed, a text is written into a new file.
 			if not one or one.is_text_of_closed_window then
-				local new = { key = key, name = name, number = nil, waiting = nil, since = 0, text_field = nil, is_text_of_closed_window = false } --: is(new, Live)
+				local new = { key = key, name = name, number = nil, waiting = nil, since = 0, last_edited_text_field = nil, is_text_of_closed_window = false } --: is(new, Live)
 				live[place] = new
 				one = live[place]
 			end
-			one.text_field = field
+			one.last_edited_text_field = field
 			if how == "anew" then
 				one.waiting = nil
 				local state = field.edited_text:create_saved_state()
@@ -404,8 +404,8 @@ function M.new(o)
 		end,
 		rewrite_texts_typed_since_start = function()
 			for _, one in pairs(live) do
-				local entry, text_field = all[one.key], one.text_field
-				local saved_text_state = entry and text_field and text_field.edited_text:create_saved_state()
+				local entry, last_edited_text_field = all[one.key], one.last_edited_text_field
+				local saved_text_state = entry and last_edited_text_field and last_edited_text_field.edited_text:create_saved_state()
 				if entry and saved_text_state then
 					-- The saved text state includes the step that waits.
 					one.waiting = nil

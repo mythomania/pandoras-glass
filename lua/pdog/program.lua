@@ -358,7 +358,7 @@ end
 --:   quit = Function({}, {}),
 --:   is_ending = Function({}, { Boolean }),
 --:   finish = Function({}, {}),
---:   rewrite_texts_typed_since_start = Function({}, {}),
+--:   rewrite_all_typed_texts = Function({}, {}),
 --:   open_list = Function({ finders.SearchableList }, { Optional(finders.Finder) }),
 --:   open = Function({ String, String }, {}),
 --:   front = Function({}, { Optional(String) }),
@@ -3203,7 +3203,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		local out = {} --: is(out, List(String))
 		for i, root in ipairs(roots()) do out[i] = root.path end
 		return out
-	end, confirm = confirm, rewrite_texts_typed_since_start = done_in.rewrite_texts_typed_since_start, finish = function()
+	end, confirm = confirm, rewrite_all_typed_texts = done_in.rewrite_texts_typed_since_start, finish = function()
 		-- Whoever asked hears that nobody answers any more, so nothing waits for the person.
 		done_in.settle()
 		keep(nothing)

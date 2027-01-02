@@ -972,7 +972,7 @@ return function(outside, start)
 				state = currently_chosen_state_folder.path
 				log("The state is kept in memory: " .. (currently_chosen_state_folder.fallback_reason or ""))
 			end
-			made_program.rewrite_texts_typed_since_start()
+			made_program.rewrite_all_typed_texts()
 			-- The session names a new file of a text only once it is written.
 			saving.finish()
 			made_program.finish()
