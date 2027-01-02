@@ -1,4 +1,5 @@
--- Creates a page from a document, so that the same code shows documents and HTML.
+-- Converters from the blocks and marks of a document to the elements of a page, for documents.document_conversion, so that the same code
+-- shows documents and HTML.
 -- The text of a document becomes text nodes and is never parsed as HTML.
 local document_block_converters = require("documents.document_block_converters")
 local document_content_kinds = require("documents.document_content_kinds")
@@ -10,30 +11,17 @@ local results = require("results")
 local syntax = require("documents.syntax")
 local dom_tree = require("pages.dom_tree")
 local unique_names = require("documents.unique_names")
+--: local document_page_converter = require("pages.document_page_converter")
 
 local M = {}
 
 --: local Element = dom_tree.Element
 --: local Block = documents.DocumentBlock
--- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
--- get_image_replacement: without it, all images are shown.
---: Options = { get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), get_image_replacement = Optional(GetImageReplacement) }
---: is_data_type(Options)
--- Gets the address of an image. Returns what to show instead of it, or nil to show the image.
---: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
--- label: comes after the text alternative of the image. target_url: without it, the replacement is plain text.
---: ImageReplacementLink = { label = String, target_url = Optional(String) }
--- Colors as CSS colors, font families as CSS font-family values.
--- is_embedded: the document is shown inside something else, such as a table cell, which has its own padding.
--- speech_color: for spoken text. Without it, spoken text has the accent color.
--- code_font_size_ratio: size of code relative to the text around it. Without it, 0.9.
---: DocumentStyle = { is_embedded = Optional(Boolean), speech_color = Optional(String), code_font_size_ratio = Optional(Number), text_color = String, secondary_text_color = String, background_color = String, raised_background_color = String, border_color = String, accent_color = String, font_size_px = Number, font_families = String, monospace_font_families = String, string_color = String, number_color = String, comment_color = String, name_color = String, insertion_color = String, deletion_color = String, comment_highlight_color = String }
-
 local ELEMENTS_BY_TEXT_STYLE = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(ELEMENTS_BY_TEXT_STYLE, Map(String, String))
 
 function M.create_style_sheet(document_style)
-	--: is(document_style, DocumentStyle)
+	--: is(document_style, document_page_converter.DocumentStyle)
 	--: returns(String)
 	return (([[
 html { color: TEXT; background: BACK; font: SIZEpx/1.5 FAMILIES }
@@ -84,7 +72,7 @@ end
 
 -- get_link_url: returns the value of href.
 function M.create_dom_mark_converters(get_link_url, get_image_replacement)
-	--: is(get_link_url, Function({ documents.LinkMarkWithDestination(D) }, { String })); is(get_image_replacement, Optional(GetImageReplacement))
+	--: is(get_link_url, Function({ documents.LinkMarkWithDestination(D) }, { String })); is(get_image_replacement, Optional(document_page_converter.GetImageReplacement))
 	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkPieceConversionContext(B, dom_tree.Node), dom_tree.Node))
 	return {
 		convert_style_mark = function(mark, context) return create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", mark.text_style == "spoken" and { class = "spoken" } or {}, context.convert_piece_content()) end,
@@ -318,33 +306,6 @@ function M.create_document_links(link_targets)
 	end, set_target_ids = function(blocks_by_element)
 		for element, block in pairs(blocks_by_element) do element.attributes.id = element.attributes.id or ids_by_block[block] end
 	end }
-end
-
--- Also returns the block that each element was created from.
-function M.create_page(document, options)
-	--: is(document, documents.Document); is(options, Options)
-	--: returns(dom_tree.Page, Map(Element, Block))
-	local document_links = M.create_document_links(document.link_targets or {})
-	local blocks_by_element = {}
-	--: is(blocks_by_element, Map(Element, Block))
-	local function record_source_block(element, block)
-		--: is(element, Element); is(block, Block)
-		--: returns()
-		blocks_by_element[element] = block
-	end
-	local block_converters, mark_converters = M.create_dom_block_converters(document_links.get_block_id, options.get_syntax_tree, record_source_block), M.create_dom_mark_converters(document_links.get_document_link_url, options.get_image_replacement)
-	local nodes = document_conversion.convert_document_blocks(document.blocks, {
-		document_content_kinds = document_content_kinds.built_in,
-		convert_block = function(block, context)
-			local element = document_block_converters.convert_document_block(block, block_converters, context)
-			record_source_block(element, block)
-			return { element }
-		end,
-		convert_mark_piece = function(mark, context) return { document_block_converters.convert_inline_mark(mark, mark_converters, context) } end,
-		convert_footnotes = M.create_dom_footnote_nodes,
-	})
-	document_links.set_target_ids(blocks_by_element)
-	return M.create_page_from_nodes(nodes), blocks_by_element
 end
 
 return M

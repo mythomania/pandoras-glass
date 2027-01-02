@@ -545,7 +545,7 @@ end
 
 function M.create_syntax()
 	--: returns(source_mapped_document.DocumentSyntax)
-	local html_syntax, markdown_syntax = html.create_syntax(function() return nil, nil end), markdown.create_syntax(ORG_SYNTAX)
+	local parse_with_org_rules = markdown.create_markdown_parser(ORG_SYNTAX)
 	local function serialize_new_text(text, place, segment_context)
 		--: is(text, String); is(place, source_mapped_document.TextPlace); is(segment_context, String)
 		--: returns(Optional(String), Optional(String))
@@ -578,7 +578,7 @@ function M.create_syntax()
 		return text, nil
 	end
 	return { parse = function(texts)
-		local parsed_document, error_message = markdown_syntax.parse(texts)
+		local parsed_document, error_message = parse_with_org_rules(texts)
 		if parsed_document then
 			for name, value in ("\n" .. (texts[1] or "")):gmatch("\n#%+(%a+):[ \t]*([^\r\n]*)") do
 				if name:lower() == "title" and not parsed_document.title then parsed_document.title = value elseif name:lower() == "author" and value ~= "" then parsed_document.author_names[#parsed_document.author_names + 1] = value end
@@ -594,7 +594,7 @@ function M.create_syntax()
 		local replacement = mark_markup.replacement
 		if replacement then return source_mapped_document.create_replacing_edits(texts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing) end
 		return source_mapped_document.create_wrapping_edits(texts, block, place, mark, parsed_document, mark_markup.opening, mark_markup.closing)
-	end, create_unmark_edits = function(texts, block, place, mark, parsed_document, keeps_text) return html_syntax.create_unmark_edits(texts, block, place, mark, parsed_document, keeps_text) end, serialize_blocks = function(_, blocks, previous_block_place)
+	end, create_unmark_edits = function(texts, block, place, mark, parsed_document, keeps_text) return html.create_unmark_edits(texts, block, place, mark, parsed_document, keeps_text) end, serialize_blocks = function(_, blocks, previous_block_place)
 		local text, error_message = serialize_without_losses(blocks)
 		if not text then return nil, error_message end
 		if not previous_block_place then return text .. "\n\n", nil end

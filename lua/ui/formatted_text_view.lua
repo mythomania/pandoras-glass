@@ -36,6 +36,9 @@ end
 --: }
 --: is_data_type(FormattedTextPlacement)
 --: CreateFormattedTextView = Function({ FormattedTextPlacement }, { FormattedTextView })
+-- For options of constructors that create windows.
+--: FormattedTextViewDependency = { formatted_text_view_constructor = CreateFormattedTextView }
+--: is_data_type(FormattedTextViewDependency)
 
 M.FormattedTextView = FormattedTextView
 

@@ -12,6 +12,7 @@ local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
 local source_mapped_xml = require("documents.source_mapped_xml")
 local timestamps = require("documents.timestamps")
+local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -450,7 +451,7 @@ end
 -- Everything that depends on the kinds of blocks and marks in the document.
 -- create_html_mark_markup: returns nil to write the text without the mark.
 --: function HtmlBlockSerialization(B, K) return { get_marked_text_range = Function({ K }, { documents.MarkedTextRange }), serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), footnote_serializers = HtmlFootnoteSerializers(B) } end
---: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K))
+--: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K)); is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
 --: function NumberedHtmlFootnote(B) return { footnote_number = Number, footnote_mark = documents.FootnoteMarkWithBlocks(B) } end
 
 local function create_element_markup(name, attributes)
@@ -634,27 +635,6 @@ function M.serialize_blocks_as_html(blocks, html_block_serialization, first_foot
 	return serialize_inner_blocks(blocks, "")
 end
 
--- Returns the markup around the text of a mark, or nil if HTML has none. Calls report_data_loss if something is lost. Footnotes aren't
--- supported here, because their text goes elsewhere.
-function M.serialize_mark(mark, marked_text, report_data_loss)
-	--: is(mark, Mark); is(marked_text, String); is(report_data_loss, nested_markup.DataLossCallback)
-	--: returns(Optional(nested_markup.MarkMarkup))
-	return document_block_converters.convert_inline_mark(mark, M.create_html_mark_converters(report_data_loss), { marked_text = marked_text, get_footnote_markup = function() return nil end })
-end
-
--- Returns the blocks as HTML. Footnotes are numbered from first_footnote_number.
-function M.serialize(blocks, report_data_loss, first_footnote_number)
-	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback); is(first_footnote_number, Number)
-	--: returns(String)
-	local block_converters, mark_converters = M.create_html_block_converters(report_data_loss), M.create_html_mark_converters(report_data_loss)
-	return M.serialize_blocks_as_html(blocks, {
-		get_marked_text_range = document_content_kinds.get_built_in_marked_text_range,
-		serialize_html_block = function(block, context) return document_block_converters.convert_document_block(block, block_converters, context) end,
-		create_html_mark_markup = function(mark, context) return document_block_converters.convert_inline_mark(mark, mark_converters, context) end,
-		footnote_serializers = M.create_html_footnote_serializers(),
-	}, first_footnote_number)
-end
-
 local function find_free_footnote_number(parts)
 	--: is(parts, List(String))
 	--: returns(Number)
@@ -691,8 +671,21 @@ function M.create_suggestion_edits(place, change, suggestion, escaped_text)
 	return edits, nil
 end
 
+-- Creates the edits that remove a mark. Markdown and Org use it too. keeps_text: as in source_mapped_document.DocumentSyntax.
+function M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps_text)
+	--: is(parts, List(String)); is(block, documents.TextBlock); is(place, source_mapped_document.TextPlace); is(mark, Mark); is(parsed_document, ParsedDocument); is(keeps_text, Boolean)
+	--: returns(Optional(List(source_mapped_document.SourceEdit)), Optional(String))
+	local mark_place = parsed_document.mark_places[mark]
+	if mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
+		-- The text is from an attribute, or was made from the content.
+		return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text_in_place(block.text:sub(mark.start_byte + 1, mark.end_byte), place) } }, nil
+	end
+	return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
+end
+
 -- Creates the DocumentSyntax for HTML. parse: Parses the parts of the document, because EPUB has several.
-function M.create_syntax(parse)
+function M.create_syntax(html_serializer, parse)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(parse, Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
 	--: returns(source_mapped_document.DocumentSyntax)
 	local function serialize_without_losses(blocks, first_footnote_number)
@@ -700,7 +693,7 @@ function M.create_syntax(parse)
 		--: returns(Optional(String), Optional(String))
 		local data_loss_message = nil
 		--: is(data_loss_message, Optional(String))
-		local text = M.serialize(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number)
+		local text = html_serializer.serialize_document_blocks_as_html(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
@@ -734,20 +727,13 @@ function M.create_syntax(parse)
 			local data_loss_message = nil
 			--: is(data_loss_message, Optional(String))
 			local marked_text = block.text:sub(mark.start_byte + 1, mark.end_byte)
-			local mark_markup = M.serialize_mark(mark, marked_text, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
+			local mark_markup = html_serializer.serialize_inline_mark_as_html(mark, marked_text, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
 			if not mark_markup or data_loss_message then return nil, data_loss_message or "HTML has nothing for this" end
 			local replacement = mark_markup.replacement
 			if not replacement then return source_mapped_document.create_wrapping_edits(parts, block, place, mark, parsed_document, mark_markup.opening, mark_markup.closing) end
 			return source_mapped_document.create_replacing_edits(parts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing)
 		end,
-		create_unmark_edits = function(parts, block, place, mark, parsed_document, keeps_text)
-			local mark_place = parsed_document.mark_places[mark]
-			if mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
-				-- The text is from an attribute, or was made from the content.
-				return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text_in_place(block.text:sub(mark.start_byte + 1, mark.end_byte), place) } }, nil
-			end
-			return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
-		end,
+		create_unmark_edits = function(parts, block, place, mark, parsed_document, keeps_text) return M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps_text) end,
 		serialize_blocks = function(parts, blocks, block_place)
 			local text, error_message = serialize_without_losses(blocks, find_free_footnote_number(parts))
 			if not text then return nil, error_message end
@@ -769,13 +755,13 @@ local function parse(parts)
 	return parsed_document, nil
 end
 
-function M.create_reader(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_reader(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local syntax, data_losses = M.create_syntax(parse), {}
+		local syntax, data_losses = M.create_syntax(html_serializer, parse), {}
 		--: is(data_losses, List(results.DataLoss))
 		local parsed_document, error_message = syntax.parse({ serialized_document.content })
 		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -783,15 +769,15 @@ function M.create_reader(event_loop)
 	end }
 end
 
-function M.create_writer(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_writer(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
 	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
 		--: is(new_document, documents.NewDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(String)))
 		local data_losses = {}
 		--: is(data_losses, List(results.DataLoss))
-		local text = M.serialize(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
+		local text = html_serializer.serialize_document_blocks_as_html(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. source_mapped_xml.escape_text(new_document.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", data_losses))
 	end }
 end

@@ -10,6 +10,7 @@ local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
 local source_mapped_xml = require("documents.source_mapped_xml")
 local zip_format = require("files.formats.zip")
+local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -37,8 +38,8 @@ local function parse_root_element(text)
 	return document_node and list_child_elements(document_node, nil)[1]
 end
 
-function M.create_reader(dependencies)
-	--: is(dependencies, zip_format.ZipFormatDependencies)
+function M.create_reader(html_serializer, dependencies)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(dependencies, zip_format.ZipFormatDependencies)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
@@ -62,7 +63,7 @@ function M.create_reader(dependencies)
 					end
 					return parsed_document, nil
 				end
-				local syntax, data_losses = html.create_syntax(parse_chapters), {}
+				local syntax, data_losses = html.create_syntax(html_serializer, parse_chapters), {}
 				--: is(data_losses, List(results.DataLoss))
 				local initial_parsed_document, error_message = syntax.parse(chapter_texts)
 				if not initial_parsed_document then return callback(results.failed(error_message or "")) end

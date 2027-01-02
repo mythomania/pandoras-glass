@@ -174,8 +174,8 @@ function M.create_formatted_text_view(dependencies)
 	local user_preferences, formatted_text_path = placement.window_user_preferences, placement.formatted_text_path
 	local images_by_name, shown_highlighting, shown_html_nodes, shown_base_css, shown_link_css, shown_blocks = {}, {}, {}, "", "", nil
 	--: is(images_by_name, Map(String, pixel_images.PixelImage)); is(shown_highlighting, List(ShownHighlighting)); is(shown_html_nodes, List(markup.HtmlNode)); is(shown_blocks, Optional(List(documents.DocumentBlock)))
-	local viewed_document = dependencies.create_viewed_document({ fonts = create_window_fonts(user_preferences), math_font_families = {}, get_document_style = function() error("a formatted text has the style of its page", 0) end,
-		is_dark = function() return user_preferences.prefers_dark_colors or false end, get_syntax_tree = function() return nil end, get_loaded_image = function(picture_name) return images_by_name[picture_name] end, has_transparent_canvas = true, open_link = placement.open_link_url })
+	local viewed_document = dependencies.create_viewed_document({ fonts = create_window_fonts(user_preferences), math_font_families = {},
+		is_dark = function() return user_preferences.prefers_dark_colors or false end, get_loaded_image = function(picture_name) return images_by_name[picture_name] end, has_transparent_canvas = true, open_link = placement.open_link_url })
 	local scrollable_document_options = { get_accessible_name = function() return "" end, ui_state = placement.window_ui_state, scroll_position_key = formatted_text_path, focus_ring_color = 0, get_screen = function() return { width = 0, height = 0, device_pixel_ratio = 1 } end,
 		scroll_to_leaf_in_outer_view = function(leaf_key, must_be_at_top) placement.window_ui_state:get_interaction_state():request_scroll_into_view(formatted_text_path .. "/pieces/" .. leaf_key, must_be_at_top) end }
 	--: is(scrollable_document_options, document_element.Options)

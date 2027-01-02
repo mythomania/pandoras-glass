@@ -71,7 +71,7 @@ function T.a_window_shows_the_highlighting_when_it_arrives()
 	local code, highlighter_requests, run_scheduled_callbacks = create_highlighted_code_with_manual_highlighter()
 	local page = create_page_with_code("lua", RED_KEYWORD_RULE)
 	local test_window = test_windows.new({ user_preferences = preferences, glyphs = support.glyphs(), memory = support.memory, ui_state = ui_state, width = 300, height = 100, clock = { now_ms = 0 },
-		create_root_element = window_renderer.new({ user_preferences = preferences, ui_state = ui_state, get_page = function() return page end, create_formatted_text_view = formatted_text_views.create_formatted_text_view_constructor(code.get_arrived_highlighted_ranges) }) })
+		create_root_element = window_renderer.new({ user_preferences = preferences, ui_state = ui_state, get_page = function() return page end, create_formatted_text_view = function(formatted_text_placement) return formatted_text_views.create_formatted_text_view(formatted_text_placement, code.get_arrived_highlighted_ranges) end }) })
 	local function count_red_pixels()
 		local surface, count = test_window.surface, 0
 		for i = 0, surface.stride * surface.height - 1 do

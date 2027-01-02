@@ -948,7 +948,6 @@ lua/pdog/desktop_presentation.lua Stand: raw make
 lua/pdog/device_helpers.lua Options: settings list kept
 lua/pdog/disk.lua Inside: path within names
 lua/pdog/disk.lua Place: address names
-lua/pdog/document_formats.lua Reading: reader format
 lua/pdog/undoable_actions.lua BackPlace: thing folder_at name
 lua/pdog/undoable_actions.lua Files: trashed key is_in_trash put_in_trash put_back copy pack
 lua/pdog/undoable_actions.lua NewItem: name is_folder write
@@ -2879,9 +2878,8 @@ lua/pages/formulas/tex.lua Parser: source position nesting_depth error_message
 lua/pages/formulas/tex.lua Column: css
 lua/pages/formulas/tex.lua Table: attributes get_column
 lua/pages/formulas/tex.lua Environment: get_column math_style
-lua/pages/from_document.lua Options: get_syntax_tree get_image_replacement
-lua/pages/from_document.lua ImageReplacementLink: label target_url
-lua/pages/from_document.lua DocumentStyle: background_color is_embedded text_color border_color accent_color font_families secondary_text_color font_size_px
+lua/pages/document_page_converter.lua ImageReplacementLink: label target_url
+lua/pages/document_page_converter.lua DocumentStyle: background_color is_embedded text_color border_color accent_color font_families secondary_text_color font_size_px
 lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/inline_formatting.lua AtomicInlineSize: width height baseline
 lua/pages/inline_formatting.lua AtomicInline: measure layout
@@ -3001,7 +2999,7 @@ lua/pages/document_view.lua DocumentSource: discriminator document
 lua/pages/document_view.lua DomPageSource: discriminator
 lua/pages/document_view.lua SyntaxHighlighting: get_color
 lua/pages/document_view.lua Heading: level id text
-lua/pages/document_view.lua Options: fonts is_dark get_syntax_tree open_link get_image_replacement
+lua/pages/document_view.lua Options: fonts is_dark open_link
 lua/pages/document_view.lua Activatable: element url accessible_name rectangles is_expanded
 lua/pages/document_view.lua Accessibility: role name
 lua/pages/document_view.lua LeafLayout: height fragment first_text_block_index last_text_block_index space_above

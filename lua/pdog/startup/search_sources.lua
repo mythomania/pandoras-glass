@@ -42,7 +42,7 @@ return function(o_)
 		local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule, random_bytes = sys.random_bytes } --: is(out, List(searched.Source)); is(tools, boards.BoardReaderDependencies)
 		if notes then out[#out + 1] = notes_source.new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
 		if tasks then
-			local tasks_of = note_files.tasks(tools, require("notes.day_names").clock(sys.now_unix_seconds, zone.get_offset_seconds), require("boards.canvas").reader(tools))
+			local tasks_of = note_files.tasks(require("pdog.startup.html_serializer").create_html_serializer(), tools, require("notes.day_names").clock(sys.now_unix_seconds, zone.get_offset_seconds), require("boards.canvas").reader(tools))
 			out[#out + 1] = require("pdog.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = o.folders, look = o.look, path_of = o.path_of, read = o.read, open = o.open, tasks_of = tasks_of })
 		end
 		return out

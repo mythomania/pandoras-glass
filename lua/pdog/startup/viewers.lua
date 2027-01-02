@@ -11,7 +11,10 @@ local abilities = require("computer.platform_interface")
 local also = require("pdog.viewers.alternative_views")
 local boards = require("boards.board")
 local crop_files = require("image.image_cropper")
+local chosen_document_page_converter = require("pdog.startup.document_page_converter")
+local chosen_html_serializer = require("pdog.startup.html_serializer")
 local declared_settings = require("pdog.settings_schema")
+local document_readers = require("pdog.startup.document_readers")
 local display = require("draw.display_list")
 local document_ways = require("pdog.viewers.data")
 local drawn_document = require("pdog.drawn_document")
@@ -47,6 +50,7 @@ local way = require("pdog.viewer")
 local vrm = require("model_3d.vrm")
 local weights = require("model_weights.model_weights")
 local web_loading = require("pdog.web_loading")
+local zip_format = require("files.formats.zip")
 
 --: extends(drawn_document.Fit, pictures.ImageSize)
 
@@ -253,7 +257,8 @@ return function(o)
 		return require("drawings.drawing_pixels").render_drawing_pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, width = area.width, height = area.height }, by, letters)
 	end
 	local pdf_fonts = require("pdf.fonts")()
-	local document_drawing = require("pdog.drawn_document")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds }, colorer = coloring.colorer, languages = function() return sys.syntax_languages end,
+	local document_tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds } --: is(document_tools, zip_format.ZipFormatDependencies)
+	local document_drawing = require("pdog.drawn_document")({ document_readers_by_format_id = document_readers.create_document_readers(chosen_html_serializer.create_html_serializer(), document_tools), document_page_converter = chosen_document_page_converter.create_document_page_converter(), tools = document_tools, colorer = coloring.colorer, languages = function() return sys.syntax_languages end,
 		path_of = on_disk.path_of, screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)

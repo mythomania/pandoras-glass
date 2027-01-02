@@ -16,8 +16,8 @@ has the reasons and limits that the code doesn't show.
   without a warning.
 - Our Markdown reader differs from CommonMark 0.31 on, among others: tabs right after a list or quote marker, rare HTML entity names, link
   titles over several lines, and HTML interrupted by blank lines.
-- **Every output that is a tree of elements comes from the same conversion,** `documents.document_conversion`: pages, windows and formatted
-  texts. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
+- **Every output that is a tree of elements comes from the same conversion,** `documents.document_conversion`: pages, windows, formatted texts
+  and the explanations in help popups. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
   (`documents.document_block_converters`). HTML files are text with indentation, so `documents.html` has its own conversion of blocks with the
   same kinds of converters. `lua/pdog/startup/` chooses the converters. The type checker reports a missing one.
 - **Other code can add kinds of blocks and marks.** The types have parameters for the blocks and marks inside, so a `OneOf` can combine the

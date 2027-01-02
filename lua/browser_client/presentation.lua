@@ -330,7 +330,7 @@ function M.new(browser, bridge, shared)
 				end
 			end
 		end, { capture = true, signal = signal })
-		local shown = showing.new(browser, bridge.native, { root = root, prefix = prefix, signal = signal, kept = options.ui_state, page = page, wear = function(now)
+		local shown = showing.new(browser, bridge.native, { create_formatted_text_nodes = bridge.formatted_text_converter, root = root, prefix = prefix, signal = signal, kept = options.ui_state, page = page, wear = function(now)
 			local seen, is_paper, style = options.get_theme(), view.is_paper == true, root.style
 			fonts.apply_font_styles(style, seen.font, seen.code_font)
 			style.setProperty("--edge", is_paper and looks.format_hex_color(seen.line) or "transparent")
