@@ -335,8 +335,13 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				local text = on:get_text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
+		local column = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } --: is(column, List(elements.Element))
+		-- What is said about what is typed, such as where it will be saved.
+		for _, line in ipairs(now.lines) do
+			column[#column + 1] = { discriminator = "group", layout_manager = WRAPPED, control = { role = "status", name = line }, children = { { discriminator = "text", text = line, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo } } }
+		end
 		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } } } } } }
+			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = column } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
@@ -1073,6 +1078,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		-- The keys of held bindings that are down in this window.
 		local holding = bindings.create_held_keys()
+		-- A text is asked for before the popup with its field is there. What is pressed until then is for that field, and not for the window's bindings.
+		-- Escape isn't held, so that a text can be given up even if the popup can't be opened.
+		local key_presses_waiting_for_text_field = {} --: is(key_presses_waiting_for_text_field, List(windows.KeyPressEvent))
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
@@ -1102,6 +1110,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then
 				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif asked and not near and key.key_name ~= "escape" then
+				key_presses_waiting_for_text_field[#key_presses_waiting_for_text_field + 1] = e
+				return true
 			elseif near then
 				if not near:handle_key(key) and name then options.press(name, true, event) end
 				return true
@@ -1313,6 +1324,14 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				rests_idle = shown_now.is_hidden_until_pointer_moves
 			end
 			shown_now:show_popups()
+			if #key_presses_waiting_for_text_field > 0 then
+				local near = shown_now:find_attached_popup("typed")
+				if near then
+					local waiting = key_presses_waiting_for_text_field
+					key_presses_waiting_for_text_field = {}
+					for _, press in ipairs(waiting) do key_event(press) end
+				elseif not control("typed") then key_presses_waiting_for_text_field = {} end
+			end
 			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.draw_window_path_popup_if_changed() end
 			show_tip()
 			show_hover()

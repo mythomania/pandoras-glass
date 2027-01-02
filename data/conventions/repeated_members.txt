@@ -1433,9 +1433,7 @@ lua/pdog/file_texts.lua Texts: changed unsaved save apply
 lua/pdog/file_texts.lua One: path on field
 lua/pdog/resource.lua Resource: address type_name name value can
 lua/pdog/resource_window.lua Asked: from got
-lua/pdog/resource_window.lua Placing: label name got
 lua/pdog/resource_window.lua Asking: says question is_new accept give_up
-lua/pdog/resource_window.lua Places: now changed show add
 lua/pdog/resource_window.lua PlaceAction: id run
 lua/pdog/resource_window.lua ResourceWindow: visits steps hand select against write_out is_shared through find_in_files size is_over text go_to_text is_unsaved save way id requested_viewer_id resource renamed check_for_changes go_to serialize_state view close actions folder
 lua/pdog/resource_window.lua OpenWith: is_on set
@@ -1449,7 +1447,7 @@ lua/pdog/resource_window.lua Trashing: at title is_in holds put_back empty
 lua/pdog/resource_window.lua Travel: again
 lua/pdog/resource_window.lua Apart: saved_state opened
 lua/pdog/resource_window.lua ViewRequest: view views
-lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare save_as is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
+lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
 lua/pdog/resource_window.lua Offered: id what
 lua/pdog/resource_window.lua Lent: content make
 lua/pdog/resource_window.lua Typed: at is_wide label field got
@@ -1486,7 +1484,7 @@ lua/pdog/viewer.lua Nest: element has_focus enter close
 lua/pdog/viewer.lua Against: name follow
 lua/pdog/viewer.lua ViewSetting: value set
 lua/pdog/viewer.lua Default: label is_now set
-lua/pdog/viewer.lua ViewerContext: against knows save_as is_draft is_missing follow_link color_dialog pick_color kept_view keep_view confirm change_files version is_still press refuse is_derived format timers files list measure is_cut sample arrange steps_in arrange_all clock written opens link_to frame nest goes_on applied resource viewed_part saved_state resource_client types person kept now_ms log show_message begins read read_again replace note label key sign follow add put_in_trash get_theme small did on_state_changed copy copied edited run
+lua/pdog/viewer.lua ViewerContext: against knows is_draft is_missing follow_link color_dialog pick_color kept_view keep_view confirm change_files version is_still press refuse is_derived format timers files list measure is_cut sample arrange steps_in arrange_all clock written opens link_to frame nest goes_on applied resource viewed_part saved_state resource_client types person kept now_ms log show_message begins read read_again replace note label key sign follow add put_in_trash get_theme small did on_state_changed copy copied edited run
 lua/pdog/viewer.lua IndexInfo: said is_done
 lua/pdog/viewer.lua Indexing: can_add add info open
 lua/pdog/viewer.lua Files: path texts open
