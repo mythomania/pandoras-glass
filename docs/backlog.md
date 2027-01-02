@@ -510,6 +510,10 @@ client?": what is open is kept on the computer and can be listed and brought bac
   `lua/vector_operations/` has the first part: operations on rows of 32-bit pixels, with SSE2 on x86-64, used for drawing pictures with transparent parts on the processor. Not built:
   other drawing on the processor (groups with opacity, coverage of one color, filters, distortion), operations with several inputs per pixel or other element types, AVX2, NEON, and a
   compiler in worker and sandboxed processes.
+- **pdog doesn't run where the system refuses executable memory to the whole process** (Linux: `PR_SET_MDWE`), seen in January 2027, also before vector operations existed. With
+  the compiler of LuaJIT on, LuaJIT ends the process ("runtime code generation failed, restricted kernel?"). Started with `-joff`, which the processes that pdog starts don't get,
+  the process for disk access ends, and pdog crashes with a core dump before it shows the picture that it was started with. Vector operations themselves use plain Lua when
+  they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
 - **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).
