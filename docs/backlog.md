@@ -435,12 +435,19 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - **Declared state** ([declared_state.md](declared_state.md)): the engine and configuration files are built, but nothing uses them yet. Missing: screens, creating the engine at startup, package
   managers and NixOS as targets, finding out which programs overwrite their file and whether they are running. Not tried with running programs. On file systems that can't exchange two names in one
   step, such as NFS, what another program writes right before the file is replaced is lost: the preview has to say so, as settled.md requires.
+- **System tools** ("df -h, lsusb, du -sh, gparted, etc etc etc: any equivalent? otherwise we're strictly worse"). "Drives" shows free, used and total space, but only of drives, not of
+  other file systems such as tmpfs or network folders. Folder sizes add up the files' own sizes, not the space taken on the drive, which differs with compression, shared data and hard links.
+  Missing: both of these, and a list of connected devices (lsusb, lspci). Partitioning can be planned in code (`lua/disks/partitioning.lua`) but has no screen; it waits for the UI design and has
+  to show what will happen before anything is written. Similar tools to compare with: lsblk, sensors, ss, smartctl.
+- **A whole desktop:** "DE when? idk. i guess less 'DE' and more 'everything' (settings, desktop, start menu, etc", "possible should wait for the non-monolithic ui re design".
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
 - **A small boot system,** "huge impact", "pretty big", "but not necessarily high prio": "being able to, for any distro, add a boot entry with a minimal immutable ish version where
   `everything` can run to undo an update from inside the mini version". Uses nothing of the installed system; needs something to roll back to; in the way: encryption, Secure Boot, small boot
   partitions, no desktop for windows. Also helps with full disks, forgotten passwords, rescue.
+- **`bin/pdog` deletes the program copies of other versions** from the cache when it starts. A start of another version at the same moment probably failed from that ("there's no file dirent.h to
+  include"); the cause isn't confirmed.
 - **Rolling back the app:** `bin/pdog` deletes older copies, so only git is left after a broken update.
 - **Who gets which version:** "phased rollouts should just be compositions", "same with perhaps a/b testing, feature flags etc"; the parts are functions ("we can run arbitrary code so").
 - **Separate instances that can be locked down:** "if you need private stuff for work just. make another instance", bonus "fully lock down work stuff like enterprise grade", "we want the
