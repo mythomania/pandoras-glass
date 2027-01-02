@@ -113,7 +113,7 @@ To check when building: whether `lua/web/codecs_from_annotations` generates for 
 
 ## As built: installed software
 
-"Installed software" (`pdog do installed_software`) is one list of what is installed from every source that can be read: [software.md](software.md) has the sources, what each reads, how one program known from several sides becomes one row, and what installing, removing and updating would take. Ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages". Nothing is installed, removed or updated.
+"Installed software" (`pdog do installed_software`) is one list of what is installed from every source that can be read: [software.md](software.md) has the sources, how one program known from several sides becomes one row, and what installing, removing and updating would take. Ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages". Nothing is installed, removed or updated.
 
 - **Rows:** `lua/software/software_rows.lua` has the row; `lua/software/installed_software.lua` joins the sources (`lua/software/software_source.lua`, one module per source beside it); `lua/pdog/startup/software.lua` gives them the files and the Nix database of this computer.
 - **Columns:** Version, Source (one word, such as "NixOS" or "Flatpak-user"; a row that two sources have shows the first, and the filter counts it there), Size, Installed, "Installed as" (requested, dependency, or empty where the source doesn't say), Guessed ("Yes" where "requested" is only what the source takes to be likely); Package, Description and From are there and hidden. Sorted by name; filter groups for the source and for "Installed as". The icon is the desktop entry's.
@@ -199,7 +199,7 @@ The app's rules, applied:
 
 1. **A function marked `Destructive` asks first,** like "Delete permanently" (`pdog/confirmation_dialog.lua`): what goes, counted; Cancel has the focus; a held key asks once; not in the marking menu or the buttons, last in the search. `end_now` is marked so. The question says what ends with it: "End “firefox” and the 12 processes it started now? Unsaved work in them is lost."
 2. **Everything else doesn't ask** (program.md: no confirmation where things can be undone), says what it did, and offers Undo where there is one.
-3. **Undo is `take_back`, returned by the change** (program.md, "Planned"; today only `lua/chats` has it). This is the feature that needs it built: the field in `results.lua`, the logging that the composition root wraps around constructors, and `doing` turning it into a `way.Change`. What has one: `pause` (go on), `go_on` (pause), a service's `stop` (start, if it ran), `start` (stop, if it didn't), enabling and disabling at start. What has none: `ask_to_end`, `end_now`, `restart`. The notice then says so: "Asked “firefox” to end. This can't be undone."
+3. **Undo is `take_back`, returned by the change** (today only `lua/chats` has it). This is the feature that needs it built: the field in `results.lua`, the logging that the composition root wraps around constructors, and `doing` turning it into a `way.Change`. What has one: `pause` (go on), `go_on` (pause), a service's `stop` (start, if it ran), `start` (stop, if it didn't), enabling and disabling at start. What has none: `ask_to_end`, `end_now`, `restart`. The notice then says so: "Asked “firefox” to end. This can't be undone."
 4. **What the system refuses is said, not worked around.** A signal to another user's process fails with the kernel's reason. A system service asks through polkit, by the desktop's own dialog (the D-Bus call allows interactive authorization). The app has no way to become root.
 5. **Many selected:** one question, with the count. A partial failure is `told(change, why)`, as for files.
 
@@ -207,7 +207,7 @@ The app's rules, applied:
 
 The page runs the same view code (javascript.md), so nothing is designed twice.
 
-- **The table is real elements,** in `tbody` groups of 100, up to 30,000 rows, and names only beyond that (`page/rows.js`, measured in web.md). Lists of processes and services are far below that.
+- **The table is real elements,** in `tbody` groups of 100, up to 30,000 rows, and names only beyond that (`lua/browser_client/table_rows.lua`, measured in web.md). Lists of processes and services are far below that.
 - **A change is one message on the page's WebSocket** with the changed rows; followers already travel there. Per changed row the page sets the text of its cells; a row that moves is one `insertBefore`. Group sizes drift from 100 and are evened out when the browser is idle.
 - **Bandwidth:** only changed rows are sent. A tick of processes is the rows whose numbers changed.
 - **A page in the background** stops following (`visibilitychange`), and lists again when it's back.
@@ -279,7 +279,7 @@ Not a list of its own and not in `begins`: it's a folder the user has opened, se
 - `lua/tasks`, `lua/people`, `lua/games`, `lua/feeds`, `lua/money`, `lua/agent_sessions`: these already have a `sources.listed` record, so the same record is their listing.
 - `lua/marks`: bookmarks (`netscape.lua` reads the browsers' export format) and tags.
 
-Each of those still needs its own access handed in `start.lua` (a bus name, a server, a file), which for accounts with a password is the open question 6 of program.md, not this design.
+Each of those still needs its own access handed in `start.lua` (a bus name, a server, a file), which for accounts with a password is an open question in questions.md, not this design.
 
 **Don't follow from this:**
 

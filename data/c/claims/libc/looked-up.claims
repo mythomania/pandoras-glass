@@ -1,5 +1,5 @@
 -- Claims about the C library that were looked up, since no program reads them. Each names its place, and the line below it
--- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
+-- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, "Writing claims"
 
 -- The process starts it, before anything else runs.
 --: needs_no_start()

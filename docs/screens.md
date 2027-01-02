@@ -139,7 +139,7 @@ I tried one effect only, and only operations that everyone rounds nearly alike. 
 
 ### What the window draws today
 
-A look (`web.md`, "Looks") can say many things. In `draw/display_list.lua` all of them come from two operations, which came to the
+A look can say many things. In `draw/display_list.lua` all of them come from two operations, which came to the
 existing ones (fill, round rectangle, stroke, text, image) without changing those by a pixel.
 
 | Operation | What it is |

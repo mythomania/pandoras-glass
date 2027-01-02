@@ -207,7 +207,7 @@ What an implementation for Linux has to do, as the others do it [S]:
 - `Terminal=true`: the specification names no terminal, and every launcher has a setting for one. This is question 5.
 - Start it in a unit of its own, `app-<id>-<random>.scope` in `app.slice`, as KDE (since Plasma 5.19) and GNOME do, so that it doesn't end with the app and is accounted separately. Without systemd, as a detached process.
 - Pass an activation token (`xdg-activation-v1`, in `XDG_ACTIVATION_TOKEN`) so that its window may take the focus. The compositor may refuse.
-- `start` is `unclear` when nothing shows whether it started, as for games (interfaces.md).
+- `start` is `unclear` when nothing shows whether it started, as for games (`lua/games/game.lua`).
 
 For Windows: the Start Menu folders of the user and of all users, `App Paths` in the registry, and packaged apps from `shell:AppsFolder`, started with `IApplicationActivationManager::ActivateApplication`. That's what PowerToys Run's Program plugin does [S].
 
@@ -299,7 +299,7 @@ Starting programs: [Desktop Entry Specification](http://specifications.freedeskt
 
 On branch `launcher`, December 27, 2026. Tried once each with made-up files: in a private headless sway 1.12 with software rendering, the page in headless Chromium 158 in a network of its own, and the portal key in a private Hyprland 0.57.2 on the built-in graphics. Nothing was tried on the user's desktop, on GNOME or KDE, or on Windows.
 
-**The list of sources** (`lua/pdog/palette_sources.lua`). The search window (`pdog/command_palette.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `pdog/program.lua`, where the window is opened; calculator, units and applications come from `pdog/startup/main.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has actions, recent things, files and its open windows itself (`page/pdog/start.js`), and asks the computer for calculator, units, notes and tasks (web.md, "Search").
+**The list of sources** (`lua/pdog/palette_sources.lua`). The search window (`pdog/command_palette.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `pdog/program.lua`, where the window is opened; calculator, units and applications come from `pdog/startup/main.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has actions, recent things, files and its open windows itself (`page/pdog/start.js`), and asks the computer for calculator, units, notes and tasks.
 
 | Design | Built | Differs |
 |---|---|---|

@@ -108,7 +108,7 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 2. **Does a key suffice for opening it during a drag, or should an edge of the screen do it too?** Taken: the key. Which one is open as well; proposed is Ctrl+Alt+S, changeable.
 3. **Should a file that was dragged from another program be moved when it leaves the shelf?** Taken: yes, if that program allowed it, since the shelf is meant to replace Ctrl+X and Ctrl+V.
 4. **Does an entry stay after it was copied somewhere?** Taken: yes. Yoink removes it.
-5. **Ctrl and Shift for copying and moving, in every drag of ours?** Taken: yes, built for every drag (program.md).
+5. **Ctrl and Shift for copying and moving, in every drag of ours?** Taken: yes, built for every drag (`lua/pdog/drop_actions.lua`).
 
 ## Still to do
 

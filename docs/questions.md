@@ -65,7 +65,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **How smooth a model's edges are** is `supersampling_per_axis` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
 
 ## Settings
-- **Names and tables of `settings.toml`:** the list is in [settings.md](settings.md). Taken: `appearance` with `default`, `light`, `dark`, `by_type` and `by_path`, and the names there.
+- **Names and tables of `settings.toml`:** the list is in `lua/pdog/settings_schema.lua`. Taken: `appearance` with `default`, `light`, `dark`, `by_type` and `by_path`, and the names there.
 - **One value for everything** (the user: "cascade? hierarchy? general settings should maybe still exist"). Taken: `default` in tables such as `opacity` counts for each line that isn't there. What a later layer says with `default` counts more than a single line of an earlier one: an `opacity.default` for pictures more than an `opacity.window` for everything. Is that the order you expect, and is the name `default` right, as `appearance.default` has it, too?
 - **"Make window more transparent"** writes `window`, `search_window` and `menu`, as it did, and leaves `default` alone. Taken: yes.
 - **The clipboard's usual rules** aren't in the file until someone writes `rules`, which then replace all of them. Taken: this, so that better ones arrive with an update.
@@ -602,7 +602,7 @@ The list (lists.md, "As built: installed software"; software.md) was ordered by 
 - **In the search, an application, its installed software and its running program are three results.** Open: whether they should be one result with three things to do.
 - **`PDOG_SYSTEM_ROOT`** stands before the system's paths, for trials. Open: whether another system's root (a mounted disk, a container) should be a place to open instead of a variable.
 - **Updates:** no source says what can be updated, as that needs its tool or the network. Open: whether the app may run a source's own tool to ask (`flatpak remote-ls --updates`, `apt list --upgradable`), and whether it may fetch.
-- **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
+- **The mapping of one project across sources** (software.md, "Matching packages across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
 
 ## Drives (December 27, 2026)
 "Drives" (lists.md, "As built: drives") was ordered by the coordinator, not by the user, whose words near it are "task manager, disk usage, io usage?" as ideas for lists and that the same tab is for "folders and folder-like things". How it's tried was left to the coordinator ("up to u"), who decided: nobody calls the real disk service. **Pressed in the box** against a stand-in for that service on a private bus (a stick with a plain and a locked volume, a card that is plugged in, image files; "mounting" makes a folder): the list, a card appearing while it's open and its notice clicked, opening a volume in the same window and Back, Mount, Unmount, Eject, Eject while a program has a file open, the passphrase asked, wrong and right, "Mount" on an image file, the search source. **Never in the app:** real disks, a real encrypted volume, a disc, the system's password dialog. Earlier, scripts without windows ran the same code against the real UDisks with a made-up 8 MB image. Picked by the agent without asking, each one line to change:
@@ -625,7 +625,7 @@ The list (lists.md, "As built: installed software"; software.md) was ordered by 
 
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
-- **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
+- **Which actions have a sign** is in `lua/pdog/default_configuration.lua` (`sign`), and the reasons in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
 - **Close is an X in the row beside a window,** next to the trash of "Move to trash". Both are what everybody knows, but side by side the X could be read as "delete". Taken: both signs; the name is under the pointer.
 - **"Squares"** has a sign (one large and two small rectangles) so that the three layouts are one control; alone it could be read as a side panel. Taken: the sign, with its name under the pointer.
 - **Copy and "Copy path"** look alike: the control below a window that copies its path draws two sheets, as the sign of Copy does.
@@ -671,7 +671,7 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **Taking a jump back** is "Go to this step" on the row marked "Current state before the last jump"; a jump isn't a step of its own. A jump is as many Undos or Redos as it spans, in the step's own window: each is said there, and one that fails ends the jump and is marked "failed" with the reason.
 - **No preview** of what a step looked like. The rows say which steps are done and undone; nothing shows the content at a step. A cheap one would be the comparison view on a text's earlier state.
 - **Typing from before the last start has no time,** and sorts before everything of this run. A text's edits keep a clock of their own that says nothing after a restart.
-- **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned") rather than this list.
+- **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned: the log") rather than this list.
 - **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
 - **Not in the page.**
 ## The trash as a place (December 27, 2026)

@@ -56,7 +56,7 @@ are details.
 ### A thing without a place
 
 Today every window shows something with an address, and unsaved edits are kept under that address [C]. Content pasted without a target is the one exception in spirit, and it's
-solved by writing a file at once: into `$XDG_DATA_HOME/pdog/things` (`program.lua:544`, `docs/program.md`).
+solved by writing a file at once: into `$XDG_DATA_HOME/pdog/things` (`program.lua:544`).
 
 For a capture there are two candidates, and which one is the user's (question 1):
 

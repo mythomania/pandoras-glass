@@ -1,5 +1,5 @@
--- Lets pages call functions of objects on the computer over a WebSocket. docs/javascript.md describes the messages ("Messages") and what
--- the functions can be ("The line"); page/line.js is the other end. web.server provides the connections.
+-- Lets pages call functions of objects on the computer over a WebSocket. docs/javascript.md describes the messages ("WebSocket messages") and what
+-- the functions can be ("WebSocket protocol for calling shared objects"); page/line.js is the other end. web.server provides the connections.
 -- lua/annotated_lua/javascript/handed.lua generates the function that makes SharedObjects of a program's own objects.
 --
 -- An invalid message closes the connection of its page. An error in a called function doesn't: it is logged, and the page only learns that
