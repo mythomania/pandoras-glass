@@ -49,7 +49,7 @@ function M.start_showing_received_notifications(dependencies)
 		local body = receive_failure.discriminator == "other receiver exists" and "Another app receives them already." or receive_failure.discriminator == "permission denied" and "It isn't allowed." or "The server refuses it."
 		coroutine_tasks.start_task(function()
 			notifier.show_notification({ notification_sender_name = dependencies.receiving_program_name, notification_title = "Can't receive_until_failure notifications", notification_body = body,
-				notification_urgency = "normal", notification_action_labels = {}, display_duration_ms = nil })
+				notification_urgency = "normal", notification_action_labels = {}, notification_display_duration = "decided by notifier" })
 		end)
 	end
 	coroutine_tasks.start_task(function()

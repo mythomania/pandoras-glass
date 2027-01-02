@@ -10,11 +10,13 @@ local M = {}
 
 -- "low": can be left out. "critical": stays until the person has seen it, even if they don't want to be disturbed.
 --: NotificationUrgency = OneOf("low", "normal", "critical")
+-- "until closed": it doesn't expire, and stays until the person closes it or it's withdrawn. Number: in ms
+--: NotificationDisplayDuration = OneOf("decided by notifier", "until closed", Number)
 -- notification_sender_name: the program that it's from, for display. notification_body: "" for none.
--- notification_action_labels: what the person can choose, for display. display_duration_ms: nil: the notifier decides.
+-- notification_action_labels: what the person can choose, for display.
 --: Notification = {
 --:   notification_sender_name = String, notification_title = results.Content(String), notification_body = results.Content(String),
---:   notification_urgency = NotificationUrgency, notification_action_labels = List(String), display_duration_ms = Optional(Number),
+--:   notification_urgency = NotificationUrgency, notification_action_labels = List(String), notification_display_duration = NotificationDisplayDuration,
 --: }
 
 -- What became of a notification.

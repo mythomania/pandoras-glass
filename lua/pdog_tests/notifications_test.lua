@@ -1,7 +1,7 @@
 -- The notifications as the app constructs them (pdog.startup.notifications), with a made-up ntfy server, a made-up desktop and made-up windows.
 local support = ...
 local coroutine_tasks = require("coroutine_tasks")
-local condition_variables = require("condition_variable")
+local coroutine_condition_variable = require("coroutine_condition_variable")
 local failures = require("failures")
 local notifiers = require("notifications.notifier")
 local starting_notifications = require("pdog.startup.notifications")
@@ -10,7 +10,7 @@ local eq = support.eq
 local TOPIC = { phone_server_url = "https://ntfy.example", phone_topic_name = "topic" }
 
 local function create_display()
-	local display, entries, change = {}, {}, condition_variables.create_condition_variable()
+	local display, entries, change = {}, {}, coroutine_condition_variable.create_condition_variable()
 	local entry_by_displayed = {}
 	local function respond(entry, response)
 		entry.response = entry.response or response
@@ -40,8 +40,8 @@ end
 
 -- requests: "METHOD URL" of each but the streams, without the server. stream_count: how many are open. is_slow: requests wait until finish_requests().
 local function create_phone_server()
-	local server, answers = { requests = {}, bodies = {}, stream_count = 0, is_slow = false }, condition_variables.create_condition_variable()
-	local streams, change = {}, condition_variables.create_condition_variable()
+	local server, answers = { requests = {}, bodies = {}, stream_count = 0, is_slow = false }, coroutine_condition_variable.create_condition_variable()
+	local streams, change = {}, coroutine_condition_variable.create_condition_variable()
 	server.client = {
 		find_url_problem = function() return "", nil end,
 		send_http_request = function(request)
@@ -79,7 +79,7 @@ end
 
 -- desktop_server: the notifications that other programs send to the app as the desktop's service. responses: what these programs were told
 local function create_desktop_server()
-	local desktop_server, unread, change, is_receiving = { responses = {} }, {}, condition_variables.create_condition_variable(), false
+	local desktop_server, unread, change, is_receiving = { responses = {} }, {}, coroutine_condition_variable.create_condition_variable(), false
 	local is_gone = {}
 	desktop_server.server = {
 		start_receiving_desktop_notifications = function() is_receiving = true return true, nil end,
@@ -98,7 +98,8 @@ local function create_desktop_server()
 		stop_receiving_desktop_notifications = function() is_receiving = false change.resume_waiting_tasks() return true, nil end,
 	}
 	function desktop_server.send(title)
-		unread[#unread + 1] = { desktop_sender_notification = { notification_sender_name = "Mail", notification_title = title, notification_body = "", notification_urgency = "normal", notification_action_labels = {} } }
+		unread[#unread + 1] = { desktop_sender_notification = { notification_sender_name = "Mail", notification_title = title, notification_body = "", notification_urgency = "normal", notification_action_labels = {},
+			notification_display_duration = "decided by notifier" } }
 		change.resume_waiting_tasks()
 	end
 	function desktop_server.is_receiving() return is_receiving end
@@ -107,7 +108,7 @@ end
 
 local function create_app()
 	local app = { window = create_display(), desktop = create_display(), phone = create_phone_server(), other_programs = create_desktop_server(), opened = {} }
-	local list, change = { question_list_version = 0, listed_external_questions = {} }, condition_variables.create_condition_variable()
+	local list, change = { question_list_version = 0, listed_external_questions = {} }, coroutine_condition_variable.create_condition_variable()
 	local notifications = starting_notifications.start_notifications({
 		notifying_app_name = "App", sent_ntfy_message_id_prefix = "run-", notification_window_display = app.window.display, desktop_notification_display = app.desktop.display,
 		other_programs_notification_server = app.other_programs.server, phone_http_client = app.phone.client, delay_timer = { wait_for_duration = function(duration_ms)

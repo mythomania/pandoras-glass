@@ -5,12 +5,13 @@
 -- source are closed before.
 local combined_notifier = require("notifications.combined_notifier")
 local coroutine_tasks = require("coroutine_tasks")
-local condition_variables = require("condition_variable")
+local coroutine_condition_variable = require("coroutine_condition_variable")
 local delay_timers = require("timers.delay_timer")
 local desktop_notification_servers = require("notifications.desktop_notification_server")
 local desktop_notification_source = require("notifications.desktop_notification_source")
 local display_notifier = require("notifications.display_notifier")
 local external_question_notifications = require("pdog.external_question_notifications")
+local external_question_sources = require("pdog.external_question_source")
 local failures = require("failures")
 local http_clients = require("net.http_client")
 local notification_displays = require("notifications.notification_display")
@@ -18,7 +19,8 @@ local notification_sources = require("notifications.notification_source")
 local notifiers = require("notifications.notifier")
 local ntfy_notification_display = require("notifications.ntfy_notification_display")
 local ntfy_source = require("notifications.ntfy_source")
-local ntfy_topic_client = require("notifications.ntfy_topic_client")
+local http_ntfy_topic_client = require("notifications.http_ntfy_topic_client")
+local ntfy_topic_clients = require("notifications.ntfy_topic_client")
 local received_notifications = require("notifications.received_notifications")
 local revocable_access = require("revocable_access")
 
@@ -30,12 +32,12 @@ local M = {}
 -- sent_ntfy_message_id_prefix: begins the IDs of this run's messages to the phone, so it has to be a new one in each run.
 --: StartedNotificationsDependencies = {
 --:   notifying_app_name = String, sent_ntfy_message_id_prefix = String, delay_timer = delay_timers.DelayTimer,
---:   external_question_source = external_question_notifications.ExternalQuestionSource,
+--:   external_question_source = external_question_sources.ExternalQuestionSource,
 --:   notification_window_display = notification_displays.NotificationDisplay, desktop_notification_display = Optional(notification_displays.NotificationDisplay),
 --:   other_programs_notification_server = Optional(desktop_notification_servers.DesktopNotificationServer), phone_http_client = Optional(http_clients.HttpClient),
 --: }
 --: extends(StartedNotificationsDependencies, delay_timers.DelayTimerDependency)
---: extends(StartedNotificationsDependencies, external_question_notifications.ExternalQuestionSourceDependency)
+--: extends(StartedNotificationsDependencies, external_question_sources.ExternalQuestionSourceDependency)
 --: PhoneNotificationTopic = { phone_server_url = String, phone_topic_name = String, phone_access_token = Optional(String) }
 -- phone_notification_topic: nil if the phone isn't set up.
 --: NotificationsSetup = {
@@ -66,13 +68,13 @@ end
 function M.start_notifications(dependencies)
 	--: is(dependencies, StartedNotificationsDependencies)
 	--: returns(StartedNotifications)
-	local unfinished_closing_count, closing_change, are_notifications_closed, phone_notifier_count = 0, condition_variables.create_condition_variable(), false, 0
+	local unfinished_closing_count, closing_change, are_notifications_closed, phone_notifier_count = 0, coroutine_condition_variable.create_condition_variable(), false, 0
 
 	local function create_display_notifier(notifier_access, notification_display)
 		--: is(notifier_access, revocable_access.RevocableAccess); is(notification_display, notification_displays.NotificationDisplay)
 		--: returns(notifiers.ClosableNotifier)
 		return revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, display_notifier.create_display_notifier)({
-			notification_display = notification_display, create_condition_variable = condition_variables.create_condition_variable,
+			notification_display = notification_display, create_condition_variable = coroutine_condition_variable.create_condition_variable,
 			create_shown_notification_on_display = revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, display_notifier.create_shown_notification_on_display),
 		})
 	end
@@ -80,14 +82,14 @@ function M.start_notifications(dependencies)
 		--: is(notifier_access, revocable_access.RevocableAccess); is(place_notifiers, List(notifiers.Notifier))
 		--: returns(notifiers.Notifier)
 		return revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, combined_notifier.create_combined_notifier)({
-			place_notifiers = place_notifiers, create_condition_variable = condition_variables.create_condition_variable,
+			place_notifiers = place_notifiers, create_condition_variable = coroutine_condition_variable.create_condition_variable,
 			create_combined_shown_notification = revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, combined_notifier.create_combined_shown_notification),
 		})
 	end
 	local function create_topic_client(notifier_access, http_client, phone_topic)
 		--: is(notifier_access, revocable_access.RevocableAccess); is(http_client, http_clients.HttpClient); is(phone_topic, PhoneNotificationTopic)
-		--: returns(ntfy_topic_client.NtfyTopicClient)
-		return revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, ntfy_topic_client.create_ntfy_topic_client)({
+		--: returns(ntfy_topic_clients.NtfyTopicClient)
+		return revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, http_ntfy_topic_client.create_http_ntfy_topic_client)({
 			http_client = revocable_access.create_revocable_proxy(notifier_access, http_client), ntfy_server_url = phone_topic.phone_server_url,
 			ntfy_topic_name = phone_topic.phone_topic_name, ntfy_access_token = phone_topic.phone_access_token,
 		})
@@ -178,7 +180,7 @@ function M.start_notifications(dependencies)
 		--: returns(notification_sources.NotificationSource)
 		return revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, ntfy_source.create_ntfy_source)({
 			ntfy_topic_client = create_topic_client(notifier_access, http_client, phone_topic), ntfy_sender_name = phone_topic.phone_topic_name, own_ntfy_message_id_prefix = dependencies.sent_ntfy_message_id_prefix,
-			create_condition_variable = condition_variables.create_condition_variable,
+			create_condition_variable = coroutine_condition_variable.create_condition_variable,
 			create_received_ntfy_notification = revocable_access.wrap_constructor_with_revocable_proxy(notifier_access, ntfy_source.create_received_ntfy_notification),
 		})
 	end

@@ -30,8 +30,8 @@ local OBJECT_PATH = "/org/freedesktop/Notifications"
 local URGENCY_LEVELS = { low = 0, normal = 1, critical = 2 } --: is(URGENCY_LEVELS, Map(String, Number))
 -- The specification's name for the action of clicking the notification itself.
 local DEFAULT_ACTION_KEY = "default"
--- Lets the service decide how long the notification is shown.
-local DEFAULT_EXPIRE_TIMEOUT = -1
+-- Values of expire_timeout: the service decides how long the notification is shown, and it never expires.
+local EXPIRE_TIMEOUT_DECIDED_BY_SERVICE, EXPIRE_TIMEOUT_NEVER = -1, 0
 -- The reasons of the signal NotificationClosed.
 local RESPONSES_BY_REASON = { notifiers.expired, notifiers.dismissed, notifiers.withdrawn } --: is(RESPONSES_BY_REASON, List(notifiers.NotificationResponse))
 local ENTITIES_BY_CHARACTER = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
@@ -46,6 +46,14 @@ local function notification_error_from_problem(problem)
 	if problem.execution_status == "unknown" and kind ~= "failed" then return failures.outcome_unknown end
 	local rejected = { discriminator = "request rejected", rejection_message = problem.name or problem.text } --: is(rejected, failures.RequestRejected)
 	return rejected
+end
+
+local function expire_timeout_from_display_duration(display_duration)
+	--: is(display_duration, notifiers.NotificationDisplayDuration)
+	--: returns(Number)
+	if display_duration == "decided by notifier" then return EXPIRE_TIMEOUT_DECIDED_BY_SERVICE end
+	if type(display_duration) == "number" then return math.max(1, math.floor(display_duration)) end
+	return EXPIRE_TIMEOUT_NEVER
 end
 
 -- start_call(callback): as the functions in dbus/made start a call.
@@ -140,7 +148,7 @@ function M.create_desktop_notification_display(dependencies)
 		local hints = { urgency = variant_values.variant("y", variant_values.number(URGENCY_LEVELS[notification.notification_urgency] or 1)) }
 		local desktop_call_outcome = await_desktop_call(function(callback)
 			return notifications_bus.call.Notify(service_object, notification.notification_sender_name, 0, "", notification.notification_title, notification_markup, action_keys_and_labels, hints,
-				math.floor(notification.display_duration_ms or DEFAULT_EXPIRE_TIMEOUT), call_options, callback)
+				expire_timeout_from_display_duration(notification.notification_display_duration), call_options, callback)
 		end)
 		local desktop_call_answer = desktop_call_outcome.desktop_call_answer
 		if not desktop_call_answer then

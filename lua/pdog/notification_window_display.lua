@@ -1,42 +1,26 @@
--- Shows each notification in a small window of its own, at the top right of the screen if the desktop allows windows to be pinned there. The
--- windows of all users share that place, so this exists once and only returns data.
-local bindings = require("ui.input_bindings")
-local coroutine_tasks = require("coroutine_tasks")
+-- Shows each notification in a small window of its own, one below the other. The windows of all users share that place, so this exists once and
+-- only returns data.
 local condition_variables = require("condition_variable")
+local coroutine_tasks = require("coroutine_tasks")
 local delay_timers = require("timers.delay_timer")
-local elements = require("ui.elements")
 local failures = require("failures")
 local notification_displays = require("notifications.notification_display")
+local notification_windows = require("pdog.notification_window")
 local notifiers = require("notifications.notifier")
 local page_descriptions = require("ui.page_description")
-local persistent_states = require("ui.persistent_state")
-local themes = require("pdog.theme")
-local ui_windows = require("ui.window")
-local window_borders = require("ui.window_border")
-local window_renderer = require("ui.window_renderer")
-local window_roles = require("window.window_role")
 
 local M = {}
 
--- get_notification_theme(): Returns the theme to draw with now. log_window_error(message): receives errors.
--- The other functions are constructors: as in ui.persistent_state, ui.window_renderer, ui.window_border and below.
+-- log_notification_display_error(message): receives errors.
 --: NotificationWindowDisplayDependencies = {
---:   get_notification_theme = Function({}, { themes.Theme }), notification_windows = ui_windows.Windows,
---:   notification_user_preferences = elements.UserPreferences, delay_timer = delay_timers.DelayTimer, log_window_error = Function({ String }, {}),
---:   create_notification_window_ui_state = Function({ Optional(persistent_states.SavedUiState) }, { persistent_states.UiState }),
---:   create_notification_window_renderer = Function({ window_renderer.WindowRendererOptions }, { Function({ String }, { elements.Element }) }),
---:   create_notification_window_border_wrapper = Function({ window_borders.GetBorderFunction }, { window_borders.WrapInBorderFunction }),
---:   create_notification_window_key_handler = Function({ Function({}, {}) }, { ui_windows.WindowExtension }),
---:   create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
+--:   create_notification_window = notification_windows.CreateNotificationWindow, delay_timer = delay_timers.DelayTimer,
+--:   log_notification_display_error = Function({ String }, {}), create_condition_variable = Function({}, { condition_variables.ConditionVariable }),
 --: }
 --: extends(NotificationWindowDisplayDependencies, delay_timers.DelayTimerDependency); extends(NotificationWindowDisplayDependencies, condition_variables.ConditionVariableDependency)
--- dismiss_notification(): is called when the person presses a key that closes things.
---: NotificationWindowKeyHandlerDependencies = { notification_key_bindings = bindings.BindingIndex, dismiss_notification = Function({}, {}) }
--- In logical pixels from the top of the screen
---: OccupiedScreenArea = { area_top_px = Number, area_bottom_px = Number }
+-- notification_window: nil while it's being opened
 --: NotificationWindowState = {
---:   notification_window_response = Optional(notifiers.NotificationResponse), notification_window_handle = Optional(ui_windows.WindowContentHandle),
---:   notification_window_area = OccupiedScreenArea, notification_window_change = condition_variables.ConditionVariable,
+--:   notification_window_response = Optional(notifiers.NotificationResponse), notification_window = Optional(notification_windows.NotificationWindow),
+--:   stacked_window_height_px = Number, notification_window_change = condition_variables.ConditionVariable,
 --: }
 
 -- In logical pixels
@@ -53,126 +37,101 @@ local function estimate_height(text)
 	return math.max(MIN_HEIGHT, math.min(MAX_HEIGHT, FIXED_HEIGHT + line_count * LINE_HEIGHT))
 end
 
--- The extension of a notification's window that closes it by key.
-function M.create_notification_window_key_handler(dependencies)
-	--: is(dependencies, NotificationWindowKeyHandlerDependencies)
-	--: returns(ui_windows.WindowExtension)
-	return {
-		handle_event = function(event)
-			if event.discriminator ~= "key" then return false end
-			local input = bindings.input_from_key_event({ key_name = event.key_name, text = event.text, is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed,
-				is_super_pressed = event.is_super_pressed, is_repeat = event.is_repeat or false, time_ms = event.time_ms })
-			return input ~= nil and bindings.run_bound_command(dependencies.notification_key_bindings, { ["palette close"] = bindings.command_from_function(dependencies.dismiss_notification) }, "palette", input, true,
-				{ pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
-		end,
-		on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end,
-		get_focused_text_field = function() return nil, 0, 0, nil end,
-	}
+-- respond(response): is called when the person presses one of the buttons.
+local function create_notification_content(notification, respond)
+	--: is(notification, notifiers.Notification); is(respond, Function({ notifiers.NotificationResponse }, {}))
+	--: returns(page_descriptions.PageElement)
+	local buttons = {} --: is(buttons, List(page_descriptions.PageElement))
+	for index, label in ipairs(notification.notification_action_labels) do
+		buttons[index] = { discriminator = "button", key = "action " .. index, text = label, press = function()
+			local chosen = { discriminator = "action chosen", chosen_action_index = index } --: is(chosen, notifiers.NotificationActionChosen)
+			respond(chosen)
+		end }
+	end
+	buttons[#buttons + 1] = { discriminator = "button", key = "close", text = "Close", press = function() respond(notifiers.dismissed) end }
+	local title, body = notification.notification_title, notification.notification_body
+	local content_elements = {
+		{ discriminator = "text", key = "sender", text = notification.notification_sender_name },
+		-- Pressing it is what other desktops have for a click on the notification itself.
+		{ discriminator = "button", key = "open", text = body ~= "" and title .. "\n" .. body or title, press = function() respond(notifiers.activated) end },
+		{ discriminator = "group", key = "buttons", style_rule = { layout = { discriminator = "across", gap_rem = 0.5 } }, children = buttons },
+	} --: is(content_elements, List(page_descriptions.PageElement))
+	return { discriminator = "group", key = "all", style_rule = { padding_inline_rem = 0.75, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.5 } }, children = content_elements }
+end
+
+-- Returns nil if the notification stays until the person closes it.
+local function find_expiry_delay_ms(notification)
+	--: is(notification, notifiers.Notification)
+	--: returns(Optional(Number))
+	local display_duration = notification.notification_display_duration
+	if notification.notification_urgency == "critical" then return nil end
+	if type(display_duration) == "number" then return display_duration end
+	if display_duration == "decided by notifier" then return DEFAULT_DISPLAY_DURATION_MS end
+	return nil
 end
 
 function M.create_notification_window_display(dependencies)
 	--: is(dependencies, NotificationWindowDisplayDependencies)
 	--: returns(notification_displays.NotificationDisplay)
-	local windows, user_preferences = dependencies.notification_windows, dependencies.notification_user_preferences
-	local occupied_areas, last_number = {}, 0 --: is(occupied_areas, List(OccupiedScreenArea))
+	local stacked_window_states, last_notification_number = {}, 0 --: is(stacked_window_states, List(NotificationWindowState))
 	local state_by_displayed = weak_map() --: is(state_by_displayed, Map(notification_displays.DisplayedNotification, NotificationWindowState))
 
-	local function occupy_screen_area(height)
-		--: is(height, Number)
-		--: returns(OccupiedScreenArea)
-		local top, index = MARGIN, 1
-		for _, occupied_area in ipairs(occupied_areas) do
-			if occupied_area.area_top_px - top >= height + MARGIN then break end
-			top, index = occupied_area.area_bottom_px + MARGIN, index + 1
-		end
-		local screen_area = { area_top_px = top, area_bottom_px = top + height } --: is(screen_area, OccupiedScreenArea)
-		table.insert(occupied_areas, index, screen_area)
-		return screen_area
-	end
-	local function release_screen_area(screen_area)
-		--: is(screen_area, OccupiedScreenArea)
+	-- The windows below move up. Otherwise, those that don't fit on the screen could never be seen.
+	local function remove_from_stack(removed_window_state)
+		--: is(removed_window_state, NotificationWindowState)
 		--: returns()
-		for index, occupied_area in ipairs(occupied_areas) do
-			if occupied_area == screen_area then
-				table.remove(occupied_areas, index)
-				return
+		local remaining_window_states, top_px, has_moved = {}, MARGIN, false --: is(remaining_window_states, List(NotificationWindowState))
+		for _, notification_window_state in ipairs(stacked_window_states) do
+			if notification_window_state == removed_window_state then
+				has_moved = true
+			else
+				local notification_window = notification_window_state.notification_window
+				if has_moved and notification_window then notification_window.move_notification_window(top_px) end
+				remaining_window_states[#remaining_window_states + 1] = notification_window_state
+				top_px = top_px + notification_window_state.stacked_window_height_px + MARGIN
 			end
 		end
+		stacked_window_states = remaining_window_states
 	end
 	local function end_window_notification(notification_window_state, notification_response)
 		--: is(notification_window_state, NotificationWindowState); is(notification_response, notifiers.NotificationResponse)
 		--: returns()
 		if notification_window_state.notification_window_response then return end
 		notification_window_state.notification_window_response = notification_response
-		release_screen_area(notification_window_state.notification_window_area)
-		local window = notification_window_state.notification_window_handle
-		if window then window.close() end
+		local notification_window = notification_window_state.notification_window
+		if notification_window then notification_window.close_notification_window() end
+		remove_from_stack(notification_window_state)
 		notification_window_state.notification_window_change.resume_waiting_tasks()
-	end
-
-	local function create_notification_page(notification, notification_window_state)
-		--: is(notification, notifiers.Notification); is(notification_window_state, NotificationWindowState)
-		--: returns(page_descriptions.Page)
-		local buttons = {} --: is(buttons, List(page_descriptions.PageElement))
-		for index, label in ipairs(notification.notification_action_labels) do
-			buttons[index] = { discriminator = "button", key = "action " .. index, text = label, press = function()
-				local chosen = { discriminator = "action chosen", chosen_action_index = index } --: is(chosen, notifiers.NotificationActionChosen)
-				end_window_notification(notification_window_state, chosen)
-			end }
-		end
-		buttons[#buttons + 1] = { discriminator = "button", key = "close", text = "Close", press = function() end_window_notification(notification_window_state, notifiers.dismissed) end }
-		local title, body = notification.notification_title, notification.notification_body
-		local children = {
-			{ discriminator = "text", key = "sender", text = notification.notification_sender_name },
-			-- Pressing it is what other desktops have for a click on the notification itself.
-			{ discriminator = "button", key = "open", text = body ~= "" and title .. "\n" .. body or title, press = function() end_window_notification(notification_window_state, notifiers.activated) end },
-			{ discriminator = "group", key = "buttons", style_rule = { layout = { discriminator = "across", gap_rem = 0.5 } }, children = buttons },
-		} --: is(children, List(page_descriptions.PageElement))
-		return { title = title, style_sheet = dependencies.get_notification_theme().table(1), header_elements = {}, main_element = { discriminator = "group", key = "all",
-			style_rule = { padding_inline_rem = 0.75, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.5 } }, children = children } }
-	end
-
-	local function open_notification_window(notification, notification_window_state)
-		--: is(notification, notifiers.Notification); is(notification_window_state, NotificationWindowState)
-		--: returns(Optional(ui_windows.WindowContentHandle), Optional(String))
-		local screen_area = notification_window_state.notification_window_area
-		local height = screen_area.area_bottom_px - screen_area.area_top_px
-		local function dismiss() end_window_notification(notification_window_state, notifiers.dismissed) end
-		local pinned = { discriminator = "pinned", level = "above all", edges = { top = true, right = true, bottom = false, left = false }, gaps = { top = screen_area.area_top_px, right = MARGIN, bottom = 0, left = 0 },
-			width = WIDTH, height = height, reserved_space_mode = { discriminator = "stays out" }, screen = nil, keyboard_focus_mode = "when clicked" } --: is(pinned, window_roles.PinnedWindow)
-		local role = windows:find_window_role_error(pinned) and window_roles.ORDINARY or pinned --: is(role, window_roles.WindowRole)
-		local ui_state = dependencies.create_notification_window_ui_state(nil)
-		return windows:open_window({ title = notification.notification_title, user_preferences = user_preferences, ui_state = ui_state, is_undecorated = true, prefers_floating = true,
-			compute_size = function() return WIDTH, height end, min_width = WIDTH, min_height = MIN_HEIGHT,
-			wrap_in_border = dependencies.create_notification_window_border_wrapper(function()
-				local theme = dependencies.get_notification_theme()
-				return theme.line, theme.corner_radii_px.window
-			end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = dependencies.log_window_error,
-			create_root_element = dependencies.create_notification_window_renderer({ user_preferences = user_preferences, ui_state = ui_state, get_page = function() return create_notification_page(notification, notification_window_state) end, find_picture = function() return nil end }),
-			create_extension = function() return dependencies.create_notification_window_key_handler(dismiss) end, on_closed = dismiss }, role)
 	end
 
 	return {
 		find_notification_display_capabilities = function() return { shows_notification_actions = true }, nil end,
 		display_notification = function(notification)
-			local notification_window_state = { notification_window_response = nil, notification_window_handle = nil, notification_window_area = occupy_screen_area(estimate_height(notification.notification_body)),
+			local top_px = MARGIN
+			for _, stacked_window_state in ipairs(stacked_window_states) do top_px = top_px + stacked_window_state.stacked_window_height_px + MARGIN end
+			local notification_window_state = { notification_window_response = nil, notification_window = nil, stacked_window_height_px = estimate_height(notification.notification_body),
 				notification_window_change = dependencies.create_condition_variable() } --: is(notification_window_state, NotificationWindowState)
-			local window, window_error = open_notification_window(notification, notification_window_state)
-			if not window then
-				release_screen_area(notification_window_state.notification_window_area)
-				dependencies.log_window_error("Can't show a notification: " .. (window_error or "there is no window"))
+			local notification_window, window_error = dependencies.create_notification_window({
+				notification_window_title = notification.notification_title, notification_window_top_px = top_px, notification_window_width_px = WIDTH,
+				notification_window_height_px = notification_window_state.stacked_window_height_px,
+				notification_window_content = create_notification_content(notification, function(notification_response) end_window_notification(notification_window_state, notification_response) end),
+				on_notification_window_dismissed = function() end_window_notification(notification_window_state, notifiers.dismissed) end,
+			})
+			if not notification_window then
+				dependencies.log_notification_display_error("Can't show a notification: " .. window_error)
 				return nil, failures.service_unavailable
 			end
-			notification_window_state.notification_window_handle = window
-			local stays_until_seen = notification.notification_urgency == "critical"
-			if not stays_until_seen then
+			notification_window_state.notification_window = notification_window
+			if not notification_window_state.notification_window_response then stacked_window_states[#stacked_window_states + 1] = notification_window_state end
+			local expiry_delay_ms = find_expiry_delay_ms(notification)
+			if expiry_delay_ms then
 				coroutine_tasks.start_task(function()
-					dependencies.delay_timer.wait_for_duration(notification.display_duration_ms or DEFAULT_DISPLAY_DURATION_MS)
+					dependencies.delay_timer.wait_for_duration(expiry_delay_ms)
 					end_window_notification(notification_window_state, notifiers.expired)
 				end)
 			end
-			last_number = last_number + 1
-			local displayed_notification = { displayed_notification_id = tostring(last_number) } --: is(displayed_notification, notification_displays.DisplayedNotification)
+			last_notification_number = last_notification_number + 1
+			local displayed_notification = { displayed_notification_id = tostring(last_notification_number) } --: is(displayed_notification, notification_displays.DisplayedNotification)
 			state_by_displayed[displayed_notification] = notification_window_state
 			return displayed_notification, nil
 		end,

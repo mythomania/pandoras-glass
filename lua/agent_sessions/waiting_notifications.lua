@@ -58,7 +58,7 @@ function M.notify(options)
 			local action_labels = {} --: is(action_labels, List(String))
 			if capabilities and capabilities.shows_notification_actions then action_labels = answers end
 			local shown_now = notifier.show_notification({ notification_sender_name = session.about.program_name, notification_title = title, notification_body = text, notification_urgency = "normal",
-				notification_action_labels = action_labels, display_duration_ms = nil })
+				notification_action_labels = action_labels, notification_display_duration = "decided by notifier" })
 			if not shown_now then
 				if not is_gone then options.hear_trouble("the notification couldn't be shown") end
 				return

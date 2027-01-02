@@ -33,7 +33,6 @@
 local offered = require("pdog.available_actions")
 local arranging = require("pdog.list_sorting")
 local asking = require("pdog.external_questions")
-local external_question_notifications = require("pdog.external_question_notifications")
 local external_question_sources = require("pdog.external_question_source")
 local pixel_images = require("draw.pixel_image")
 local switches = require("pdog.toggles")
@@ -168,7 +167,7 @@ local M = {}
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
--- create_external_question_source(question_access): as in pdog.external_question_source
+-- create_external_question_source(question_access): Also returns a function to call when the questions, or what is known about them, may have changed.
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: pdog.download_origin'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
 -- is_gone(at): pdog.address_resolution's: nothing was at this address when it was looked for last; nil: nobody looks
@@ -182,7 +181,7 @@ local M = {}
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
---:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_notifications.ExternalQuestionSource, Function({}, {}) }),
+--:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
@@ -274,7 +273,7 @@ local M = {}
 --:   start = Function({}, {}),
 --:   say = Function({ String }, {}),
 --:   key_binding_index = bindings.BindingIndex,
---:   external_question_source = external_question_notifications.ExternalQuestionSource,
+--:   external_question_source = external_question_sources.ExternalQuestionSource,
 --:   notify = Function({ String, Function({}, {}) }, {}),
 --:   asked = Function({ List(String), Optional(String) }, {}),
 --:   show_shelf = Function({ Optional(String) }, {}),
@@ -291,7 +290,7 @@ local M = {}
 --:   search = looking.Look,
 --:   searched_folders = Function({}, { List(String) }),
 --: }
---: extends(Program, external_question_notifications.ExternalQuestionSourceDependency)
+--: extends(Program, external_question_sources.ExternalQuestionSourceDependency)
 -- key: pdog.persistent_references's, of the file or folder.
 --: Recent = { key = String, is_folder = Boolean }
 --: OfferedAction = { offered_id = String, offered_label = String }
@@ -1578,7 +1577,21 @@ function M.new(o)
 		return out
 	end
 	local show_waiting = function() end --: is(show_waiting, Function({}, {}))
-	local external_question_source, signal_question_change = o.create_external_question_source({ list_open_questions = asked_now.list, describe_question_asker = asked_now.says, bring_question_to_front = go_to_ask })
+	local question_ids_by_ask, last_question_number = weak_map(), 0 --: is(question_ids_by_ask, Map(asking.Ask, external_question_sources.ExternalQuestionId))
+	local external_question_source, signal_question_change = o.create_external_question_source({ list_open_external_questions = function()
+		local open_questions = {} --: is(open_questions, List(external_question_sources.ListedExternalQuestion))
+		for index, ask in ipairs(asked_now.list()) do
+			local question_id = question_ids_by_ask[ask]
+			if not question_id then
+				last_question_number = last_question_number + 1
+				local new_question_id = { external_question_number = last_question_number } --: is(new_question_id, external_question_sources.ExternalQuestionId)
+				question_id, question_ids_by_ask[ask] = new_question_id, new_question_id
+			end
+			open_questions[index] = { external_question_id = question_id, asker_description = asked_now.says(ask), question_text = ask.how.question, questioned_thing_name = ask.name,
+				was_question_window_in_front = ask.was_seen, only_shows_thing = ask.how.shows }
+		end
+		return open_questions
+	end, bring_external_question_to_front = function(question_id) for _, ask in ipairs(asked_now.list()) do if question_ids_by_ask[ask] == question_id then go_to_ask(ask) end end end })
 	on_external_questions_changed = signal_question_change
 	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
 	local function capture_screen(done, hear)

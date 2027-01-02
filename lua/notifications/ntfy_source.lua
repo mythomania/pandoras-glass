@@ -83,7 +83,7 @@ function M.create_ntfy_source(dependencies)
 		local title, text = schema.text_from_json(fields.title), schema.text_from_json(fields.message) or ""
 		arrived_notifications[#arrived_notifications + 1] = dependencies.create_received_ntfy_notification({ ntfy_topic_client = topic_client, received_ntfy_message_id = message_id, received_ntfy_message_state = message_state, notification_from_ntfy = {
 			notification_sender_name = dependencies.ntfy_sender_name, notification_title = title or text, notification_body = title and text or "",
-			notification_urgency = URGENCY_BY_PRIORITY[schema.number_from_json(fields.priority) or NORMAL_PRIORITY] or "normal", notification_action_labels = {}, display_duration_ms = nil,
+			notification_urgency = URGENCY_BY_PRIORITY[schema.number_from_json(fields.priority) or NORMAL_PRIORITY] or "normal", notification_action_labels = {}, notification_display_duration = "decided by notifier",
 		} })
 	end
 

@@ -42,17 +42,15 @@ local shipped = require("pdog.default_configuration")
 local starting_kept = require("pdog.startup.persistent_references")
 local starting_remote = require("pdog.startup.remote")
 local desktop_notification_display = require("notifications.desktop_notification_display")
-local desktop_notification_server = require("notifications.desktop_notification_server")
+local dbus_desktop_notification_server = require("notifications.dbus_desktop_notification_server")
 local event_loop_delay_timer = require("timers.event_loop_delay_timer")
-local http_clients = require("net.http_client")
+local network_http_client = require("net.network_http_client")
 local notification_window_display = require("pdog.notification_window_display")
-local persistent_states = require("ui.persistent_state")
-local window_borders = require("ui.window_border")
-local window_renderer = require("ui.window_renderer")
+local pinned_notification_window = require("pdog.startup.notification_window")
 local starting_notifications = require("pdog.startup.notifications")
-local condition_variables = require("condition_variable")
+local coroutine_condition_variable = require("coroutine_condition_variable")
 local coroutine_tasks = require("coroutine_tasks")
-local external_question_sources = require("pdog.external_question_source")
+local app_external_question_source = require("pdog.app_external_question_source")
 local starting_tray = require("pdog.startup.tray")
 local switches = require("pdog.toggles")
 local trays = require("tray.tray")
@@ -744,7 +742,7 @@ return function(outside, start)
 			return not ok and (why or "it can't be written") or nil
 		end,
 		create_external_question_source = function(question_access)
-			return external_question_sources.create_external_question_source({ external_question_access = question_access, create_condition_variable = condition_variables.create_condition_variable })
+			return app_external_question_source.create_app_external_question_source({ external_question_access = question_access, create_condition_variable = coroutine_condition_variable.create_condition_variable })
 		end,
 		shipped = {
 			anywhere = shipped.default_global_shortcuts,
@@ -786,20 +784,21 @@ return function(outside, start)
 	program = made_program
 	-- What of the notifications exists once. pdog.startup.notifications constructs everything else for each user.
 	local delay_timer = event_loop_delay_timer.create_event_loop_delay_timer({ program_event_loop = tools_ })
-	local http_client = sys.network and http_clients.create_http_client({ computer_network = sys.network, create_condition_variable = condition_variables.create_condition_variable }) or nil
+	local http_client = sys.network and network_http_client.create_network_http_client({ computer_network = sys.network, create_condition_variable = coroutine_condition_variable.create_condition_variable }) or nil
 	local notifications = starting_notifications.start_notifications({
 		notifying_app_name = APP_NAME, delay_timer = delay_timer, external_question_source = made_program.external_question_source, phone_http_client = http_client,
 		sent_ntfy_message_id_prefix = "pdog-" .. sys.random_bytes(8):gsub(".", function(character) return ("%02x"):format(character:byte() or 0) end) .. "-",
-		notification_window_display = notification_window_display.create_notification_window_display({ get_notification_theme = function() return look.get_theme(nil, nil) end,
-			notification_windows = windows, notification_user_preferences = person, delay_timer = delay_timer, log_window_error = log,
-			create_notification_window_ui_state = persistent_states.new, create_notification_window_renderer = window_renderer.new, create_notification_window_border_wrapper = window_borders.create_border_wrapper,
-			create_notification_window_key_handler = function(dismiss_notification)
-				return notification_window_display.create_notification_window_key_handler({ notification_key_bindings = made_program.key_binding_index, dismiss_notification = dismiss_notification })
-			end, create_condition_variable = condition_variables.create_condition_variable }),
-		desktop_notification_display = bus_of and desktop_notification_display.create_desktop_notification_display({ desktop_notification_service = bus_of("session").service(desktop_notification_server.BUS_NAME),
-			notification_service_timeout_ms = NOTIFICATION_SERVICE_TIMEOUT_MS, create_condition_variable = condition_variables.create_condition_variable }) or nil,
-		other_programs_notification_server = bus_of and desktop_notification_server.create_desktop_notification_server({ connect_to_desktop_bus = function() return bus_of("session") end, notification_server_name = APP_NAME,
-			create_condition_variable = condition_variables.create_condition_variable }) or nil,
+		notification_window_display = notification_window_display.create_notification_window_display({
+			create_notification_window = function(description)
+				return pinned_notification_window.create_pinned_notification_window({ app_windows = windows, notification_user_preferences = person, notification_key_bindings = made_program.key_binding_index,
+					get_notification_theme = function() return look.get_theme(nil, nil) end, log_notification_window_error = log }, description)
+			end,
+			delay_timer = delay_timer, log_notification_display_error = log, create_condition_variable = coroutine_condition_variable.create_condition_variable,
+		}),
+		desktop_notification_display = bus_of and desktop_notification_display.create_desktop_notification_display({ desktop_notification_service = bus_of("session").service(dbus_desktop_notification_server.BUS_NAME),
+			notification_service_timeout_ms = NOTIFICATION_SERVICE_TIMEOUT_MS, create_condition_variable = coroutine_condition_variable.create_condition_variable }) or nil,
+		other_programs_notification_server = bus_of and dbus_desktop_notification_server.create_dbus_desktop_notification_server({ connect_to_desktop_bus = function() return bus_of("session") end, notification_server_name = APP_NAME,
+			create_condition_variable = coroutine_condition_variable.create_condition_variable }) or nil,
 	})
 	-- Returns the topic in the settings, or nil if there is none, and why it can't be used, for people.
 	local function find_phone_topic(notification_settings)
