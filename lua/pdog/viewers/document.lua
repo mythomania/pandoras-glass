@@ -39,6 +39,7 @@ local M = {}
 --: Heading = { level = Number, name = String, id = String }
 local Drawn = {} --: is_interface(Drawn)
 Drawn.shown = {} --: is_interface_field(Drawn.shown, shown.DocumentView)
+-- on_document_shown: Gets the reason if the document can't be shown. Isn't called if another one is shown before this one is ready.
 function Drawn.show(document_text, format_id, on_document_shown)
 	--: is(document_text, String); is(format_id, String); is(on_document_shown, Ready)
 	--: returns()

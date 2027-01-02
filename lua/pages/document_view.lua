@@ -384,7 +384,8 @@ local function start_reflow_in_slices(self, layout_state, run_in_slices)
 			if result.discriminator == "done" and flow then layout_state.layout, layout_state.flow, layout_state.width, self.leaf_layouts = layout, flow, viewport.width, {}
 			else self.layout_state = nil end
 		end
-		self.changes:record_change("")
+		-- A leaf whose size stays the same is drawn again only if its version changes.
+		record_new_version(self)
 	end)
 	running_reflow = { reflow_operation = operation }
 	self.running_reflow = running_reflow
@@ -706,6 +707,14 @@ local function get_readable_text(self, text_block_index, start_byte, end_byte, i
 	end))
 end
 
+-- In whole pixels, so that a leaf looks the same at every scroll position. Includes space_above.
+local function get_leaf_height(flow, leaf_index, leaf)
+	--: is(flow, page_layout.Flow); is(leaf_index, Number); is(leaf, page_layout.Leaf)
+	--: returns(Number)
+	local fragment = leaf.layout()
+	return max(0, floor(leaf.space_above + fragment.y + fragment.height + (leaf_index == #flow.leaves and flow.space_below or 0) + 0.5))
+end
+
 -- Returns the height of the content at this width, or max_height if it's higher than that. The viewport and the layout stay as they are.
 function ViewedDocument:measure_content_height(width, max_height)
 	--: is(width, Number); is(max_height, Number)
@@ -717,10 +726,9 @@ function ViewedDocument:measure_content_height(width, max_height)
 	local layout, last_measurement = layout_state.layout, layout_state.last_content_height_measurement
 	if last_measurement and last_measurement.measured_page_layout == layout and last_measurement.measured_content_width == width and last_measurement.max_measured_content_height == max_height then return last_measurement.measured_content_height end
 	local flow = layout_state.width == width and layout_state.flow or layout.layout_flow(width, self.viewport.height)
-	local height = flow.space_below
-	for _, leaf in ipairs(flow.leaves) do
-		local fragment = leaf.layout()
-		height = height + leaf.space_above + fragment.y + fragment.height
+	local height = 0
+	for leaf_index, leaf in ipairs(flow.leaves) do
+		height = height + get_leaf_height(flow, leaf_index, leaf)
 		if height >= max_height then break end
 	end
 	height = math.min(height, max_height)
@@ -740,7 +748,6 @@ function ViewedDocument:get_leaf_layout(key)
 	local leaf = layout_state.flow.leaves[leaf_index]
 	if not leaf then return nil end
 	local fragment = leaf.layout()
-	local height = leaf.space_above + fragment.y + fragment.height + (leaf_index == #layout_state.flow.leaves and layout_state.flow.space_below or 0)
 	local placed_texts, activatables, activatables_by_element = {}, {}, {}
 	--: is(placed_texts, List(PlacedText)); is(activatables, List(Activatable)); is(activatables_by_element, Map(Element, Activatable))
 	collect_placed_texts(fragment, 0, leaf.space_above, placed_texts, false)
@@ -801,9 +808,7 @@ function ViewedDocument:get_leaf_layout(key)
 	end
 	local accessibility = { role = role, name = table.concat(readable_texts, "\n") }
 	--: is(accessibility, Accessibility)
-	-- Whole pixels, so that a leaf looks the same at every scroll position.
-	height = max(0, floor(height + 0.5))
-	local leaf_layout = { height = height, scrollable_width = get_scrollable_right(fragment, 0), space_above = leaf.space_above, fragment = fragment, container_fragments = page_layout.layout_container_backgrounds(layout_state.flow, leaf_index, fragment.y + fragment.height), leaf_index = leaf_index, activatables = activatables, accessibility = accessibility, first_text_block_index = leaf.first_text_block_index, last_text_block_index = leaf.last_text_block_index }
+	local leaf_layout = { height = get_leaf_height(layout_state.flow, leaf_index, leaf), scrollable_width = get_scrollable_right(fragment, 0), space_above = leaf.space_above, fragment = fragment, container_fragments = page_layout.layout_container_backgrounds(layout_state.flow, leaf_index, fragment.y + fragment.height), leaf_index = leaf_index, activatables = activatables, accessibility = accessibility, first_text_block_index = leaf.first_text_block_index, last_text_block_index = leaf.last_text_block_index }
 	--: is(leaf_layout, LeafLayout)
 	self.leaf_layouts[key] = leaf_layout
 	return leaf_layout
