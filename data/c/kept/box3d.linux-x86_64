@@ -40,27 +40,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -942,485 +942,485 @@ call b3DefaultWeldJointDef	110082 343
 call b3DefaultWheelJointDef	110426 346
 call b3DefaultWorldDef	110773 331
 call b3DestroyBody	111105 311
-call b3DestroyCompound	111417 494
-call b3DestroyHeightField	111912 524
-call b3DestroyHull	112437 454
-call b3DestroyJoint	112892 407
-call b3DestroyMesh	113300 454
-call b3DestroyRecording	113755 500
-call b3DestroyShape	114256 415
-call b3DestroyWorld	114672 319
-call b3DistanceJoint_EnableLimit	114992 713
-call b3DistanceJoint_EnableMotor	115706 713
-call b3DistanceJoint_EnableSpring	116420 722
-call b3DistanceJoint_GetCurrentLength	117143 691
-call b3DistanceJoint_GetLength	117835 663
-call b3DistanceJoint_GetMaxLength	118499 675
-call b3DistanceJoint_GetMaxMotorForce	119175 691
-call b3DistanceJoint_GetMinLength	119867 675
-call b3DistanceJoint_GetMotorForce	120543 679
-call b3DistanceJoint_GetMotorSpeed	121223 679
-call b3DistanceJoint_GetSpringDampingRatio	121903 711
-call b3DistanceJoint_GetSpringForceRange	122615 1003
-call b3DistanceJoint_GetSpringHertz	123619 683
-call b3DistanceJoint_IsLimitEnabled	124303 698
-call b3DistanceJoint_IsMotorEnabled	125002 698
-call b3DistanceJoint_IsSpringEnabled	125701 702
-call b3DistanceJoint_SetLength	126404 730
-call b3DistanceJoint_SetLengthRange	127135 906
-call b3DistanceJoint_SetMaxMotorForce	128042 761
-call b3DistanceJoint_SetMotorSpeed	128804 766
-call b3DistanceJoint_SetSpringDampingRatio	129571 814
-call b3DistanceJoint_SetSpringForceRange	130386 1071
-call b3DistanceJoint_SetSpringHertz	131458 751
-call b3DumpHeightData	132210 857
-call b3DynamicTree.freeList	133068 431
-call b3DynamicTree.nodeCapacity	133500 439
-call b3DynamicTree.nodeCount	133940 433
-call b3DynamicTree.proxyCount	134374 435
-call b3DynamicTree.rebuildCapacity	134810 445
-call b3DynamicTree.root	135256 423
-call b3DynamicTree.version	135680 429
-call b3DynamicTree_BoxCast	136110 1628
-call b3DynamicTree_Create	137739 563
-call b3DynamicTree_CreateProxy	138303 1234
-call b3DynamicTree_Destroy	139538 497
-call b3DynamicTree_GetAreaRatio	140036 443
-call b3DynamicTree_GetByteCount	140480 443
-call b3DynamicTree_GetHeight	140924 434
-call b3DynamicTree_GetProxyCount	141359 446
-call b3DynamicTree_GetRootBounds	141806 481
-call b3DynamicTree_Query	142288 1495
-call b3DynamicTree_QueryClosest	143784 1975
-call b3DynamicTree_RayCast	145760 1628
-call b3DynamicTree_Rebuild	147389 511
-call b3DynamicTree_Save	147901 447
-call b3DynamicTree_Validate	148349 376
-call b3DynamicTree_ValidateNoEnlarged	148726 406
-call b3GetByteCount	149133 286
-call b3GetGraphColor	149420 350
-call b3GetHeight	149771 395
-call b3GetLengthUnitsPerMeter	150167 306
-call b3GetMaxWorldCount	150474 294
-call b3GetMilliseconds	150769 478
-call b3GetStallThreshold	151248 296
-call b3GetSweepTransform	151545 599
-call b3GetTicks	152145 282
-call b3GetVersion	152428 320
-call b3GetWorldCount	152749 288
-call b3Hash	153038 541
-call b3HeightFieldData.aabb.lowerBound.x	153580 459
-call b3HeightFieldData.aabb.lowerBound.y	154040 459
-call b3HeightFieldData.aabb.lowerBound.z	154500 459
-call b3HeightFieldData.aabb.upperBound.x	154960 459
-call b3HeightFieldData.aabb.upperBound.y	155420 459
-call b3HeightFieldData.aabb.upperBound.z	155880 459
-call b3HeightFieldData.byteCount	156340 444
-call b3HeightFieldData.clockwise	156785 460
-call b3HeightFieldData.columnCount	157246 449
-call b3HeightFieldData.flagsOffset	157696 449
-call b3HeightFieldData.hash	158146 436
-call b3HeightFieldData.heightScale	158583 447
-call b3HeightFieldData.heightsOffset	159031 453
-call b3HeightFieldData.materialOffset	159485 455
-call b3HeightFieldData.maxHeight	159941 443
-call b3HeightFieldData.minHeight	160385 443
-call b3HeightFieldData.padding	160829 518
-call b3HeightFieldData.rowCount	161348 443
-call b3HeightFieldData.scale.x	161792 439
-call b3HeightFieldData.scale.y	162232 439
-call b3HeightFieldData.scale.z	162672 439
-call b3HeightFieldData.version	163112 441
-call b3HullData.aabb.lowerBound.x	163554 438
-call b3HullData.aabb.lowerBound.y	163993 438
-call b3HullData.aabb.lowerBound.z	164432 438
-call b3HullData.aabb.upperBound.x	164871 438
-call b3HullData.aabb.upperBound.y	165310 438
-call b3HullData.aabb.upperBound.z	165749 438
-call b3HullData.byteCount	166188 423
-call b3HullData.center.x	166612 420
-call b3HullData.center.y	167033 420
-call b3HullData.center.z	167454 420
-call b3HullData.centralInertia.cx.x	167875 442
-call b3HullData.centralInertia.cx.y	168318 442
-call b3HullData.centralInertia.cx.z	168761 442
-call b3HullData.centralInertia.cy.x	169204 442
-call b3HullData.centralInertia.cy.y	169647 442
-call b3HullData.centralInertia.cy.z	170090 442
-call b3HullData.centralInertia.cz.x	170533 442
-call b3HullData.centralInertia.cz.y	170976 442
-call b3HullData.centralInertia.cz.z	171419 442
-call b3HullData.edgeCount	171862 425
-call b3HullData.edgeOffset	172288 427
-call b3HullData.faceCount	172716 425
-call b3HullData.faceOffset	173142 427
-call b3HullData.hash	173570 415
-call b3HullData.innerRadius	173986 426
-call b3HullData.padding	174413 421
-call b3HullData.planeOffset	174835 429
-call b3HullData.pointOffset	175265 429
-call b3HullData.surfaceArea	175695 426
-call b3HullData.version	176122 420
-call b3HullData.vertexCount	176543 429
-call b3HullData.vertexOffset	176973 431
-call b3HullData.volume	177405 416
-call b3IsBoundedAABB	177822 463
-call b3IsDoublePrecision	178286 311
-call b3IsSaneAABB	178598 451
-call b3IsValidAABB	179050 455
-call b3IsValidFloat	179506 388
-call b3IsValidMatrix3	179895 470
-call b3IsValidPlane	180366 460
-call b3IsValidPosition	180827 471
-call b3IsValidQuat	181299 455
-call b3IsValidRay	181755 488
-call b3IsValidTransform	182244 480
-call b3IsValidVec3	182725 455
-call b3IsValidWorldTransform	183181 500
-call b3Joint_GetAngularSeparation	183682 913
-call b3Joint_GetBodyA	184596 408
-call b3Joint_GetBodyB	185005 408
-call b3Joint_GetCollideConnected	185414 428
-call b3Joint_GetConstraintForce	185843 445
-call b3Joint_GetConstraintTorque	186289 448
-call b3Joint_GetConstraintTuning	186738 698
-call b3Joint_GetForceThreshold	187437 407
-call b3Joint_GetLinearSeparation	187845 413
-call b3Joint_GetLocalFrameA	188259 438
-call b3Joint_GetLocalFrameB	188698 438
-call b3Joint_GetTorqueThreshold	189137 410
-call b3Joint_GetType	189548 377
-call b3Joint_GetUserData	189926 397
-call b3Joint_GetWorld	190324 409
-call b3Joint_IsValid	190734 372
-call b3Joint_SetCollideConnected	191107 463
-call b3Joint_SetConstraintTuning	191571 582
-call b3Joint_SetForceThreshold	192154 464
-call b3Joint_SetLocalFrameA	192619 598
-call b3Joint_SetLocalFrameB	193218 598
-call b3Joint_SetTorqueThreshold	193817 468
-call b3Joint_SetUserData	194286 443
-call b3Joint_WakeBodies	194730 331
-call b3LineDistance	195062 1020
-call b3MakeBoxHull	196083 600
-call b3MakeCubeHull	196684 443
-call b3MakeOffsetBoxHull	197128 842
-call b3MakeQuatFromMatrix	197971 503
-call b3MakeScaledBoxHull	198475 1055
-call b3MakeTransformedBoxHull	199531 906
-call b3MeshData.bounds.lowerBound.x	200438 442
-call b3MeshData.bounds.lowerBound.y	200881 442
-call b3MeshData.bounds.lowerBound.z	201324 442
-call b3MeshData.bounds.upperBound.x	201767 442
-call b3MeshData.bounds.upperBound.y	202210 442
-call b3MeshData.bounds.upperBound.z	202653 442
-call b3MeshData.byteCount	203096 423
-call b3MeshData.degenerateCount	203520 436
-call b3MeshData.flagsOffset	203957 428
-call b3MeshData.hash	204386 415
-call b3MeshData.materialCount	204802 432
-call b3MeshData.materialOffset	205235 434
-call b3MeshData.nodeCount	205670 424
-call b3MeshData.nodeOffset	206095 426
-call b3MeshData.surfaceArea	206522 426
-call b3MeshData.treeHeight	206949 426
-call b3MeshData.triangleCount	207376 432
-call b3MeshData.triangleOffset	207809 434
-call b3MeshData.version	208244 420
-call b3MeshData.vertexCount	208665 428
-call b3MeshData.vertexOffset	209094 430
-call b3MotorJoint_GetAngularDampingRatio	209525 700
-call b3MotorJoint_GetAngularHertz	210226 672
-call b3MotorJoint_GetAngularVelocity	210899 719
-call b3MotorJoint_GetLinearDampingRatio	211619 696
-call b3MotorJoint_GetLinearHertz	212316 668
-call b3MotorJoint_GetLinearVelocity	212985 715
-call b3MotorJoint_GetMaxSpringForce	213701 680
-call b3MotorJoint_GetMaxSpringTorque	214382 684
-call b3MotorJoint_GetMaxVelocityForce	215067 688
-call b3MotorJoint_GetMaxVelocityTorque	215756 692
-call b3MotorJoint_SetAngularDampingRatio	216449 781
-call b3MotorJoint_SetAngularHertz	217231 738
-call b3MotorJoint_SetAngularVelocity	217970 881
-call b3MotorJoint_SetLinearDampingRatio	218852 776
-call b3MotorJoint_SetLinearHertz	219629 733
-call b3MotorJoint_SetLinearVelocity	220363 875
-call b3MotorJoint_SetMaxSpringForce	221239 760
-call b3MotorJoint_SetMaxSpringTorque	222000 769
-call b3MotorJoint_SetMaxVelocityForce	222770 770
-call b3MotorJoint_SetMaxVelocityTorque	223541 779
-call b3OverlapCapsule	224321 1236
-call b3OverlapCompound	225558 1146
-call b3OverlapHeightField	226705 1173
-call b3OverlapHull	227879 1110
-call b3OverlapMesh	228990 1299
-call b3OverlapSphere	230290 1226
-call b3ParallelJoint_GetMaxTorque	231517 675
-call b3ParallelJoint_GetSpringDampingRatio	232193 711
-call b3ParallelJoint_GetSpringHertz	232905 683
-call b3ParallelJoint_SetMaxTorque	233589 719
-call b3ParallelJoint_SetSpringDampingRatio	234309 792
-call b3ParallelJoint_SetSpringHertz	235102 729
-call b3PointToSegmentDistance	235832 887
-call b3PrismaticJoint_EnableLimit	236720 719
-call b3PrismaticJoint_EnableMotor	237440 719
-call b3PrismaticJoint_EnableSpring	238160 728
-call b3PrismaticJoint_GetLowerLimit	238889 684
-call b3PrismaticJoint_GetMaxMotorForce	239574 696
-call b3PrismaticJoint_GetMotorForce	240271 684
-call b3PrismaticJoint_GetMotorSpeed	240956 684
-call b3PrismaticJoint_GetSpeed	241641 664
-call b3PrismaticJoint_GetSpringDampingRatio	242306 716
-call b3PrismaticJoint_GetSpringHertz	243023 688
-call b3PrismaticJoint_GetTargetTranslation	243712 712
-call b3PrismaticJoint_GetTranslation	244425 688
-call b3PrismaticJoint_GetUpperLimit	245114 684
-call b3PrismaticJoint_IsLimitEnabled	245799 703
-call b3PrismaticJoint_IsMotorEnabled	246503 703
-call b3PrismaticJoint_IsSpringEnabled	247207 707
-call b3PrismaticJoint_SetLimits	247915 851
-call b3PrismaticJoint_SetMaxMotorForce	248767 745
-call b3PrismaticJoint_SetMotorSpeed	249513 772
-call b3PrismaticJoint_SetSpringDampingRatio	250286 798
-call b3PrismaticJoint_SetSpringHertz	251085 735
-call b3PrismaticJoint_SetTargetTranslation	251821 835
-call b3QueryCompound	252657 1050
-call b3QueryHeightField	253708 1506
-call b3QueryMesh	255215 1649
-call b3RayCastCapsule	256865 730
-call b3RayCastCompound	257596 671
-call b3RayCastHeightField	258268 689
-call b3RayCastHollowSphere	258958 759
-call b3RayCastHull	259718 647
-call b3RayCastMesh	260366 920
-call b3RayCastSphere	261287 723
-call b3RecPlayer_Create	262011 924
-call b3RecPlayer_Destroy	262936 493
-call b3RecPlayer_DrawFrameQueries	263430 1308
-call b3RecPlayer_GetBodyCount	264739 447
-call b3RecPlayer_GetDivergeFrame	265187 456
-call b3RecPlayer_GetFrame	265644 435
-call b3RecPlayer_GetFrameCount	266080 450
-call b3RecPlayer_GetFrameQueryCount	266531 465
-call b3RecPlayer_GetInfo	266997 476
-call b3RecPlayer_GetKeyframeBudget	267474 464
-call b3RecPlayer_GetKeyframeBytes	267939 461
-call b3RecPlayer_GetKeyframeInterval	268401 468
-call b3RecPlayer_GetKeyframeMinInterval	268870 477
-call b3RecPlayer_HasDiverged	269348 459
-call b3RecPlayer_IsAtEnd	269808 447
-call b3RecPlayer_Restart	270256 377
-call b3RecPlayer_SeekFrame	270634 487
-call b3RecPlayer_SetKeyframePolicy	271122 661
-call b3RecPlayer_SetWorkerCount	271784 545
-call b3RecPlayer_StepFrame	272330 453
-call b3Recording_GetData	272784 813
-call b3Recording_GetSize	273598 450
-call b3RevoluteJoint_EnableLimit	274049 713
-call b3RevoluteJoint_EnableMotor	274763 713
-call b3RevoluteJoint_EnableSpring	275477 722
-call b3RevoluteJoint_GetAngle	276200 659
-call b3RevoluteJoint_GetLowerLimit	276860 679
-call b3RevoluteJoint_GetMaxMotorTorque	277540 695
-call b3RevoluteJoint_GetMotorSpeed	278236 679
-call b3RevoluteJoint_GetMotorTorque	278916 683
-call b3RevoluteJoint_GetSpringDampingRatio	279600 711
-call b3RevoluteJoint_GetSpringHertz	280312 683
-call b3RevoluteJoint_GetTargetAngle	280996 683
-call b3RevoluteJoint_GetUpperLimit	281680 679
-call b3RevoluteJoint_IsLimitEnabled	282360 698
-call b3RevoluteJoint_IsMotorEnabled	283059 698
-call b3RevoluteJoint_IsSpringEnabled	283758 702
-call b3RevoluteJoint_SetLimits	284461 940
-call b3RevoluteJoint_SetMaxMotorTorque	285402 748
-call b3RevoluteJoint_SetMotorSpeed	286151 766
-call b3RevoluteJoint_SetSpringDampingRatio	286918 792
-call b3RevoluteJoint_SetSpringHertz	287711 729
-call b3RevoluteJoint_SetTargetAngle	288441 775
-call b3SaveRecordingToFile	289217 640
-call b3ScaleBox	289858 1213
-call b3SegmentDistance	291072 1050
-call b3SetStallThreshold	292123 356
-call b3ShapeCast	292480 691
-call b3ShapeCastCapsule	293172 960
-call b3ShapeCastCompound	294133 866
-call b3ShapeCastHeightField	295000 887
-call b3ShapeCastHull	295888 838
-call b3ShapeCastMesh	296727 1029
-call b3ShapeCastSphere	297757 952
-call b3ShapeDistance	298710 1549
-call b3Shape_ApplyWind	300260 1261
-call b3Shape_AreContactEventsEnabled	301522 440
-call b3Shape_AreHitEventsEnabled	301963 428
-call b3Shape_ArePreSolveEventsEnabled	302392 443
-call b3Shape_AreSensorEventsEnabled	302836 437
-call b3Shape_ComputeMassData	303274 440
-call b3Shape_EnableContactEvents	303715 427
-call b3Shape_EnableHitEvents	304143 411
-call b3Shape_EnablePreSolveEvents	304555 518
-call b3Shape_EnableSensorEvents	305074 743
-call b3Shape_GetAABB	305818 412
-call b3Shape_GetBody	306231 405
-call b3Shape_GetCapsule	306637 672
-call b3Shape_GetClosestPoint	307310 973
-call b3Shape_GetContactCapacity	308284 410
-call b3Shape_GetContactData	308695 1027
-call b3Shape_GetDensity	309723 386
-call b3Shape_GetFilter	310110 420
-call b3Shape_GetFriction	310531 389
-call b3Shape_GetMeshMaterialCount	310921 416
-call b3Shape_GetMeshSurfaceMaterial	311338 835
-call b3Shape_GetRestitution	312174 398
-call b3Shape_GetSensorCapacity	312573 407
-call b3Shape_GetSensorData	312981 725
-call b3Shape_GetSphere	313707 666
-call b3Shape_GetSurfaceMaterial	314374 456
-call b3Shape_GetType	314831 377
-call b3Shape_GetUserData	315209 397
-call b3Shape_GetWorld	315607 409
-call b3Shape_IsSensor	316017 395
-call b3Shape_IsValid	316413 372
-call b3Shape_RayCast	316786 868
-call b3Shape_SetCapsule	317655 549
-call b3Shape_SetDensity	318205 528
-call b3Shape_SetFilter	318734 637
-call b3Shape_SetFriction	319372 813
-call b3Shape_SetHull	320186 445
-call b3Shape_SetMesh	320632 1023
-call b3Shape_SetMeshMaterial	321656 1383
-call b3Shape_SetRestitution	323040 840
-call b3Shape_SetSphere	323881 535
-call b3Shape_SetSurfaceMaterial	324417 1048
-call b3Shape_SetUserData	325466 443
-call b3Sleep	325910 301
-call b3SolvePlanes	326212 1029
-call b3SphericalJoint_EnableConeLimit	327242 739
-call b3SphericalJoint_EnableMotor	327982 719
-call b3SphericalJoint_EnableSpring	328702 728
-call b3SphericalJoint_EnableTwistLimit	329431 744
-call b3SphericalJoint_GetConeAngle	330176 680
-call b3SphericalJoint_GetConeLimit	330857 680
-call b3SphericalJoint_GetLowerTwistLimit	331538 704
-call b3SphericalJoint_GetMaxMotorTorque	332243 700
-call b3SphericalJoint_GetMotorTorque	332944 723
-call b3SphericalJoint_GetMotorVelocity	333668 731
-call b3SphericalJoint_GetSpringDampingRatio	334400 716
-call b3SphericalJoint_GetSpringHertz	335117 688
-call b3SphericalJoint_GetTargetRotation	335806 735
-call b3SphericalJoint_GetTwistAngle	336542 684
-call b3SphericalJoint_GetUpperTwistLimit	337227 704
-call b3SphericalJoint_IsConeLimitEnabled	337932 719
-call b3SphericalJoint_IsMotorEnabled	338652 703
-call b3SphericalJoint_IsSpringEnabled	339356 707
-call b3SphericalJoint_IsTwistLimitEnabled	340064 723
-call b3SphericalJoint_SetConeLimit	340788 749
-call b3SphericalJoint_SetMaxMotorTorque	341538 754
-call b3SphericalJoint_SetMotorVelocity	342293 937
-call b3SphericalJoint_SetSpringDampingRatio	343231 798
-call b3SphericalJoint_SetSpringHertz	344030 735
-call b3SphericalJoint_SetTargetRotation	344766 951
-call b3SphericalJoint_SetTwistLimits	345718 977
-call b3Steiner	346696 600
-call b3TimeOfImpact	347297 695
-call b3ValidateReplay	347993 760
-call b3WeldJoint_GetAngularDampingRatio	348754 695
-call b3WeldJoint_GetAngularHertz	349450 667
-call b3WeldJoint_GetLinearDampingRatio	350118 691
-call b3WeldJoint_GetLinearHertz	350810 663
-call b3WeldJoint_SetAngularDampingRatio	351474 773
-call b3WeldJoint_SetAngularHertz	352248 710
-call b3WeldJoint_SetLinearDampingRatio	352959 768
-call b3WeldJoint_SetLinearHertz	353728 705
-call b3WheelJoint_EnableSpinMotor	354434 687
-call b3WheelJoint_EnableSteering	355122 682
-call b3WheelJoint_EnableSteeringLimit	355805 707
-call b3WheelJoint_EnableSuspension	356513 692
-call b3WheelJoint_EnableSuspensionLimit	357206 717
-call b3WheelJoint_GetLowerSteeringLimit	357924 696
-call b3WheelJoint_GetLowerSuspensionLimit	358621 704
-call b3WheelJoint_GetMaxSpinTorque	359326 676
-call b3WheelJoint_GetMaxSteeringTorque	360003 692
-call b3WheelJoint_GetSpinMotorSpeed	360696 680
-call b3WheelJoint_GetSpinSpeed	361377 660
-call b3WheelJoint_GetSpinTorque	362038 664
-call b3WheelJoint_GetSteeringAngle	362703 676
-call b3WheelJoint_GetSteeringDampingRatio	363380 704
-call b3WheelJoint_GetSteeringHertz	364085 676
-call b3WheelJoint_GetSteeringTorque	364762 680
-call b3WheelJoint_GetSuspensionDampingRatio	365443 712
-call b3WheelJoint_GetSuspensionHertz	366156 684
-call b3WheelJoint_GetTargetSteeringAngle	366841 700
-call b3WheelJoint_GetUpperSteeringLimit	367542 696
-call b3WheelJoint_GetUpperSuspensionLimit	368239 704
-call b3WheelJoint_IsSpinMotorEnabled	368944 699
-call b3WheelJoint_IsSteeringEnabled	369644 695
-call b3WheelJoint_IsSteeringLimitEnabled	370340 715
-call b3WheelJoint_IsSuspensionEnabled	371056 703
-call b3WheelJoint_IsSuspensionLimitEnabled	371760 723
-call b3WheelJoint_SetMaxSpinTorque	372484 747
-call b3WheelJoint_SetMaxSteeringTorque	373232 767
-call b3WheelJoint_SetSpinMotorSpeed	374000 748
-call b3WheelJoint_SetSteeringDampingRatio	374749 806
-call b3WheelJoint_SetSteeringHertz	375556 743
-call b3WheelJoint_SetSteeringLimits	376300 1057
-call b3WheelJoint_SetSuspensionDampingRatio	377358 816
-call b3WheelJoint_SetSuspensionHertz	378175 753
-call b3WheelJoint_SetSuspensionLimits	378929 987
-call b3WheelJoint_SetTargetSteeringAngle	379917 781
-call b3World_CastMover	380699 2079
-call b3World_CastRay	382779 2349
-call b3World_CastRayClosest	385129 1410
-call b3World_CastShape	386540 2707
-call b3World_CollideMover	389248 1891
-call b3World_Draw	391140 1030
-call b3World_Dump	392171 313
-call b3World_DumpAwake	392485 328
-call b3World_DumpMemoryStats	392814 346
-call b3World_DumpShapeBounds	393161 409
-call b3World_EnableContinuous	393571 415
-call b3World_EnableSleeping	393987 407
-call b3World_EnableSpeculative	394395 419
-call b3World_EnableWarmStarting	394815 423
-call b3World_Explode	395239 579
-call b3World_GetAwakeBodyCount	395819 407
-call b3World_GetBodyEvents	396227 436
-call b3World_GetBounds	396664 418
-call b3World_GetContactEvents	397083 448
-call b3World_GetContactRecycleDistance	397532 431
-call b3World_GetCounters	397964 428
-call b3World_GetGravity	398393 421
-call b3World_GetHitEventThreshold	398815 416
-call b3World_GetJointEvents	399232 440
-call b3World_GetMaxCapacity	399673 437
-call b3World_GetMaximumLinearSpeed	400111 419
-call b3World_GetProfile	400531 424
-call b3World_GetRestitutionThreshold	400956 425
-call b3World_GetSensorEvents	401382 444
-call b3World_GetUserData	401827 397
-call b3World_GetWorkerCount	402225 398
-call b3World_IsContinuousEnabled	402624 428
-call b3World_IsSleepingEnabled	403053 422
-call b3World_IsValid	403476 372
-call b3World_IsWarmStartingEnabled	403849 434
-call b3World_OverlapAABB	404284 1597
-call b3World_OverlapShape	405882 1964
-call b3World_RebuildStaticTree	407847 352
-call b3World_SetContactRecycleDistance	408200 542
-call b3World_SetContactTuning	408743 756
-call b3World_SetCustomFilterCallback	409500 1099
-call b3World_SetFrictionCallback	410600 988
-call b3World_SetGravity	411589 549
-call b3World_SetHitEventThreshold	412139 482
-call b3World_SetMaximumLinearSpeed	412622 537
-call b3World_SetPreSolveCallback	413160 1439
-call b3World_SetRestitutionCallback	414600 1018
-call b3World_SetRestitutionThreshold	415619 494
-call b3World_SetUserData	416114 443
-call b3World_SetWorkerCount	416558 482
-call b3World_StartRecording	417041 814
-call b3World_Step	417856 485
-call b3World_StopRecording	418342 398
-call b3Yield	418741 217
+call b3DestroyCompound	111417 508
+call b3DestroyHeightField	111926 538
+call b3DestroyHull	112465 468
+call b3DestroyJoint	112934 407
+call b3DestroyMesh	113342 468
+call b3DestroyRecording	113811 514
+call b3DestroyShape	114326 415
+call b3DestroyWorld	114742 319
+call b3DistanceJoint_EnableLimit	115062 713
+call b3DistanceJoint_EnableMotor	115776 713
+call b3DistanceJoint_EnableSpring	116490 722
+call b3DistanceJoint_GetCurrentLength	117213 691
+call b3DistanceJoint_GetLength	117905 663
+call b3DistanceJoint_GetMaxLength	118569 675
+call b3DistanceJoint_GetMaxMotorForce	119245 691
+call b3DistanceJoint_GetMinLength	119937 675
+call b3DistanceJoint_GetMotorForce	120613 679
+call b3DistanceJoint_GetMotorSpeed	121293 679
+call b3DistanceJoint_GetSpringDampingRatio	121973 711
+call b3DistanceJoint_GetSpringForceRange	122685 1003
+call b3DistanceJoint_GetSpringHertz	123689 683
+call b3DistanceJoint_IsLimitEnabled	124373 698
+call b3DistanceJoint_IsMotorEnabled	125072 698
+call b3DistanceJoint_IsSpringEnabled	125771 702
+call b3DistanceJoint_SetLength	126474 730
+call b3DistanceJoint_SetLengthRange	127205 906
+call b3DistanceJoint_SetMaxMotorForce	128112 761
+call b3DistanceJoint_SetMotorSpeed	128874 766
+call b3DistanceJoint_SetSpringDampingRatio	129641 814
+call b3DistanceJoint_SetSpringForceRange	130456 1071
+call b3DistanceJoint_SetSpringHertz	131528 751
+call b3DumpHeightData	132280 857
+call b3DynamicTree.freeList	133138 431
+call b3DynamicTree.nodeCapacity	133570 439
+call b3DynamicTree.nodeCount	134010 433
+call b3DynamicTree.proxyCount	134444 435
+call b3DynamicTree.rebuildCapacity	134880 445
+call b3DynamicTree.root	135326 423
+call b3DynamicTree.version	135750 429
+call b3DynamicTree_BoxCast	136180 1628
+call b3DynamicTree_Create	137809 563
+call b3DynamicTree_CreateProxy	138373 1234
+call b3DynamicTree_Destroy	139608 511
+call b3DynamicTree_GetAreaRatio	140120 443
+call b3DynamicTree_GetByteCount	140564 443
+call b3DynamicTree_GetHeight	141008 434
+call b3DynamicTree_GetProxyCount	141443 446
+call b3DynamicTree_GetRootBounds	141890 481
+call b3DynamicTree_Query	142372 1495
+call b3DynamicTree_QueryClosest	143868 1975
+call b3DynamicTree_RayCast	145844 1628
+call b3DynamicTree_Rebuild	147473 511
+call b3DynamicTree_Save	147985 447
+call b3DynamicTree_Validate	148433 376
+call b3DynamicTree_ValidateNoEnlarged	148810 406
+call b3GetByteCount	149217 286
+call b3GetGraphColor	149504 350
+call b3GetHeight	149855 395
+call b3GetLengthUnitsPerMeter	150251 306
+call b3GetMaxWorldCount	150558 294
+call b3GetMilliseconds	150853 478
+call b3GetStallThreshold	151332 296
+call b3GetSweepTransform	151629 599
+call b3GetTicks	152229 282
+call b3GetVersion	152512 320
+call b3GetWorldCount	152833 288
+call b3Hash	153122 541
+call b3HeightFieldData.aabb.lowerBound.x	153664 459
+call b3HeightFieldData.aabb.lowerBound.y	154124 459
+call b3HeightFieldData.aabb.lowerBound.z	154584 459
+call b3HeightFieldData.aabb.upperBound.x	155044 459
+call b3HeightFieldData.aabb.upperBound.y	155504 459
+call b3HeightFieldData.aabb.upperBound.z	155964 459
+call b3HeightFieldData.byteCount	156424 444
+call b3HeightFieldData.clockwise	156869 460
+call b3HeightFieldData.columnCount	157330 449
+call b3HeightFieldData.flagsOffset	157780 449
+call b3HeightFieldData.hash	158230 436
+call b3HeightFieldData.heightScale	158667 447
+call b3HeightFieldData.heightsOffset	159115 453
+call b3HeightFieldData.materialOffset	159569 455
+call b3HeightFieldData.maxHeight	160025 443
+call b3HeightFieldData.minHeight	160469 443
+call b3HeightFieldData.padding	160913 518
+call b3HeightFieldData.rowCount	161432 443
+call b3HeightFieldData.scale.x	161876 439
+call b3HeightFieldData.scale.y	162316 439
+call b3HeightFieldData.scale.z	162756 439
+call b3HeightFieldData.version	163196 441
+call b3HullData.aabb.lowerBound.x	163638 438
+call b3HullData.aabb.lowerBound.y	164077 438
+call b3HullData.aabb.lowerBound.z	164516 438
+call b3HullData.aabb.upperBound.x	164955 438
+call b3HullData.aabb.upperBound.y	165394 438
+call b3HullData.aabb.upperBound.z	165833 438
+call b3HullData.byteCount	166272 423
+call b3HullData.center.x	166696 420
+call b3HullData.center.y	167117 420
+call b3HullData.center.z	167538 420
+call b3HullData.centralInertia.cx.x	167959 442
+call b3HullData.centralInertia.cx.y	168402 442
+call b3HullData.centralInertia.cx.z	168845 442
+call b3HullData.centralInertia.cy.x	169288 442
+call b3HullData.centralInertia.cy.y	169731 442
+call b3HullData.centralInertia.cy.z	170174 442
+call b3HullData.centralInertia.cz.x	170617 442
+call b3HullData.centralInertia.cz.y	171060 442
+call b3HullData.centralInertia.cz.z	171503 442
+call b3HullData.edgeCount	171946 425
+call b3HullData.edgeOffset	172372 427
+call b3HullData.faceCount	172800 425
+call b3HullData.faceOffset	173226 427
+call b3HullData.hash	173654 415
+call b3HullData.innerRadius	174070 426
+call b3HullData.padding	174497 421
+call b3HullData.planeOffset	174919 429
+call b3HullData.pointOffset	175349 429
+call b3HullData.surfaceArea	175779 426
+call b3HullData.version	176206 420
+call b3HullData.vertexCount	176627 429
+call b3HullData.vertexOffset	177057 431
+call b3HullData.volume	177489 416
+call b3IsBoundedAABB	177906 463
+call b3IsDoublePrecision	178370 311
+call b3IsSaneAABB	178682 451
+call b3IsValidAABB	179134 455
+call b3IsValidFloat	179590 388
+call b3IsValidMatrix3	179979 470
+call b3IsValidPlane	180450 460
+call b3IsValidPosition	180911 471
+call b3IsValidQuat	181383 455
+call b3IsValidRay	181839 488
+call b3IsValidTransform	182328 480
+call b3IsValidVec3	182809 455
+call b3IsValidWorldTransform	183265 500
+call b3Joint_GetAngularSeparation	183766 913
+call b3Joint_GetBodyA	184680 408
+call b3Joint_GetBodyB	185089 408
+call b3Joint_GetCollideConnected	185498 428
+call b3Joint_GetConstraintForce	185927 445
+call b3Joint_GetConstraintTorque	186373 448
+call b3Joint_GetConstraintTuning	186822 698
+call b3Joint_GetForceThreshold	187521 407
+call b3Joint_GetLinearSeparation	187929 413
+call b3Joint_GetLocalFrameA	188343 438
+call b3Joint_GetLocalFrameB	188782 438
+call b3Joint_GetTorqueThreshold	189221 410
+call b3Joint_GetType	189632 377
+call b3Joint_GetUserData	190010 397
+call b3Joint_GetWorld	190408 409
+call b3Joint_IsValid	190818 372
+call b3Joint_SetCollideConnected	191191 463
+call b3Joint_SetConstraintTuning	191655 582
+call b3Joint_SetForceThreshold	192238 464
+call b3Joint_SetLocalFrameA	192703 598
+call b3Joint_SetLocalFrameB	193302 598
+call b3Joint_SetTorqueThreshold	193901 468
+call b3Joint_SetUserData	194370 443
+call b3Joint_WakeBodies	194814 331
+call b3LineDistance	195146 1020
+call b3MakeBoxHull	196167 600
+call b3MakeCubeHull	196768 443
+call b3MakeOffsetBoxHull	197212 842
+call b3MakeQuatFromMatrix	198055 503
+call b3MakeScaledBoxHull	198559 1055
+call b3MakeTransformedBoxHull	199615 906
+call b3MeshData.bounds.lowerBound.x	200522 442
+call b3MeshData.bounds.lowerBound.y	200965 442
+call b3MeshData.bounds.lowerBound.z	201408 442
+call b3MeshData.bounds.upperBound.x	201851 442
+call b3MeshData.bounds.upperBound.y	202294 442
+call b3MeshData.bounds.upperBound.z	202737 442
+call b3MeshData.byteCount	203180 423
+call b3MeshData.degenerateCount	203604 436
+call b3MeshData.flagsOffset	204041 428
+call b3MeshData.hash	204470 415
+call b3MeshData.materialCount	204886 432
+call b3MeshData.materialOffset	205319 434
+call b3MeshData.nodeCount	205754 424
+call b3MeshData.nodeOffset	206179 426
+call b3MeshData.surfaceArea	206606 426
+call b3MeshData.treeHeight	207033 426
+call b3MeshData.triangleCount	207460 432
+call b3MeshData.triangleOffset	207893 434
+call b3MeshData.version	208328 420
+call b3MeshData.vertexCount	208749 428
+call b3MeshData.vertexOffset	209178 430
+call b3MotorJoint_GetAngularDampingRatio	209609 700
+call b3MotorJoint_GetAngularHertz	210310 672
+call b3MotorJoint_GetAngularVelocity	210983 719
+call b3MotorJoint_GetLinearDampingRatio	211703 696
+call b3MotorJoint_GetLinearHertz	212400 668
+call b3MotorJoint_GetLinearVelocity	213069 715
+call b3MotorJoint_GetMaxSpringForce	213785 680
+call b3MotorJoint_GetMaxSpringTorque	214466 684
+call b3MotorJoint_GetMaxVelocityForce	215151 688
+call b3MotorJoint_GetMaxVelocityTorque	215840 692
+call b3MotorJoint_SetAngularDampingRatio	216533 781
+call b3MotorJoint_SetAngularHertz	217315 738
+call b3MotorJoint_SetAngularVelocity	218054 881
+call b3MotorJoint_SetLinearDampingRatio	218936 776
+call b3MotorJoint_SetLinearHertz	219713 733
+call b3MotorJoint_SetLinearVelocity	220447 875
+call b3MotorJoint_SetMaxSpringForce	221323 760
+call b3MotorJoint_SetMaxSpringTorque	222084 769
+call b3MotorJoint_SetMaxVelocityForce	222854 770
+call b3MotorJoint_SetMaxVelocityTorque	223625 779
+call b3OverlapCapsule	224405 1236
+call b3OverlapCompound	225642 1146
+call b3OverlapHeightField	226789 1173
+call b3OverlapHull	227963 1110
+call b3OverlapMesh	229074 1299
+call b3OverlapSphere	230374 1226
+call b3ParallelJoint_GetMaxTorque	231601 675
+call b3ParallelJoint_GetSpringDampingRatio	232277 711
+call b3ParallelJoint_GetSpringHertz	232989 683
+call b3ParallelJoint_SetMaxTorque	233673 719
+call b3ParallelJoint_SetSpringDampingRatio	234393 792
+call b3ParallelJoint_SetSpringHertz	235186 729
+call b3PointToSegmentDistance	235916 887
+call b3PrismaticJoint_EnableLimit	236804 719
+call b3PrismaticJoint_EnableMotor	237524 719
+call b3PrismaticJoint_EnableSpring	238244 728
+call b3PrismaticJoint_GetLowerLimit	238973 684
+call b3PrismaticJoint_GetMaxMotorForce	239658 696
+call b3PrismaticJoint_GetMotorForce	240355 684
+call b3PrismaticJoint_GetMotorSpeed	241040 684
+call b3PrismaticJoint_GetSpeed	241725 664
+call b3PrismaticJoint_GetSpringDampingRatio	242390 716
+call b3PrismaticJoint_GetSpringHertz	243107 688
+call b3PrismaticJoint_GetTargetTranslation	243796 712
+call b3PrismaticJoint_GetTranslation	244509 688
+call b3PrismaticJoint_GetUpperLimit	245198 684
+call b3PrismaticJoint_IsLimitEnabled	245883 703
+call b3PrismaticJoint_IsMotorEnabled	246587 703
+call b3PrismaticJoint_IsSpringEnabled	247291 707
+call b3PrismaticJoint_SetLimits	247999 851
+call b3PrismaticJoint_SetMaxMotorForce	248851 745
+call b3PrismaticJoint_SetMotorSpeed	249597 772
+call b3PrismaticJoint_SetSpringDampingRatio	250370 798
+call b3PrismaticJoint_SetSpringHertz	251169 735
+call b3PrismaticJoint_SetTargetTranslation	251905 835
+call b3QueryCompound	252741 1050
+call b3QueryHeightField	253792 1506
+call b3QueryMesh	255299 1649
+call b3RayCastCapsule	256949 730
+call b3RayCastCompound	257680 671
+call b3RayCastHeightField	258352 689
+call b3RayCastHollowSphere	259042 759
+call b3RayCastHull	259802 647
+call b3RayCastMesh	260450 920
+call b3RayCastSphere	261371 723
+call b3RecPlayer_Create	262095 924
+call b3RecPlayer_Destroy	263020 507
+call b3RecPlayer_DrawFrameQueries	263528 1308
+call b3RecPlayer_GetBodyCount	264837 447
+call b3RecPlayer_GetDivergeFrame	265285 456
+call b3RecPlayer_GetFrame	265742 435
+call b3RecPlayer_GetFrameCount	266178 450
+call b3RecPlayer_GetFrameQueryCount	266629 465
+call b3RecPlayer_GetInfo	267095 476
+call b3RecPlayer_GetKeyframeBudget	267572 464
+call b3RecPlayer_GetKeyframeBytes	268037 461
+call b3RecPlayer_GetKeyframeInterval	268499 468
+call b3RecPlayer_GetKeyframeMinInterval	268968 477
+call b3RecPlayer_HasDiverged	269446 459
+call b3RecPlayer_IsAtEnd	269906 447
+call b3RecPlayer_Restart	270354 377
+call b3RecPlayer_SeekFrame	270732 487
+call b3RecPlayer_SetKeyframePolicy	271220 661
+call b3RecPlayer_SetWorkerCount	271882 545
+call b3RecPlayer_StepFrame	272428 453
+call b3Recording_GetData	272882 813
+call b3Recording_GetSize	273696 450
+call b3RevoluteJoint_EnableLimit	274147 713
+call b3RevoluteJoint_EnableMotor	274861 713
+call b3RevoluteJoint_EnableSpring	275575 722
+call b3RevoluteJoint_GetAngle	276298 659
+call b3RevoluteJoint_GetLowerLimit	276958 679
+call b3RevoluteJoint_GetMaxMotorTorque	277638 695
+call b3RevoluteJoint_GetMotorSpeed	278334 679
+call b3RevoluteJoint_GetMotorTorque	279014 683
+call b3RevoluteJoint_GetSpringDampingRatio	279698 711
+call b3RevoluteJoint_GetSpringHertz	280410 683
+call b3RevoluteJoint_GetTargetAngle	281094 683
+call b3RevoluteJoint_GetUpperLimit	281778 679
+call b3RevoluteJoint_IsLimitEnabled	282458 698
+call b3RevoluteJoint_IsMotorEnabled	283157 698
+call b3RevoluteJoint_IsSpringEnabled	283856 702
+call b3RevoluteJoint_SetLimits	284559 940
+call b3RevoluteJoint_SetMaxMotorTorque	285500 748
+call b3RevoluteJoint_SetMotorSpeed	286249 766
+call b3RevoluteJoint_SetSpringDampingRatio	287016 792
+call b3RevoluteJoint_SetSpringHertz	287809 729
+call b3RevoluteJoint_SetTargetAngle	288539 775
+call b3SaveRecordingToFile	289315 640
+call b3ScaleBox	289956 1213
+call b3SegmentDistance	291170 1050
+call b3SetStallThreshold	292221 356
+call b3ShapeCast	292578 691
+call b3ShapeCastCapsule	293270 960
+call b3ShapeCastCompound	294231 866
+call b3ShapeCastHeightField	295098 887
+call b3ShapeCastHull	295986 838
+call b3ShapeCastMesh	296825 1029
+call b3ShapeCastSphere	297855 952
+call b3ShapeDistance	298808 1549
+call b3Shape_ApplyWind	300358 1261
+call b3Shape_AreContactEventsEnabled	301620 440
+call b3Shape_AreHitEventsEnabled	302061 428
+call b3Shape_ArePreSolveEventsEnabled	302490 443
+call b3Shape_AreSensorEventsEnabled	302934 437
+call b3Shape_ComputeMassData	303372 440
+call b3Shape_EnableContactEvents	303813 427
+call b3Shape_EnableHitEvents	304241 411
+call b3Shape_EnablePreSolveEvents	304653 518
+call b3Shape_EnableSensorEvents	305172 743
+call b3Shape_GetAABB	305916 412
+call b3Shape_GetBody	306329 405
+call b3Shape_GetCapsule	306735 672
+call b3Shape_GetClosestPoint	307408 973
+call b3Shape_GetContactCapacity	308382 410
+call b3Shape_GetContactData	308793 1027
+call b3Shape_GetDensity	309821 386
+call b3Shape_GetFilter	310208 420
+call b3Shape_GetFriction	310629 389
+call b3Shape_GetMeshMaterialCount	311019 416
+call b3Shape_GetMeshSurfaceMaterial	311436 835
+call b3Shape_GetRestitution	312272 398
+call b3Shape_GetSensorCapacity	312671 407
+call b3Shape_GetSensorData	313079 725
+call b3Shape_GetSphere	313805 666
+call b3Shape_GetSurfaceMaterial	314472 456
+call b3Shape_GetType	314929 377
+call b3Shape_GetUserData	315307 397
+call b3Shape_GetWorld	315705 409
+call b3Shape_IsSensor	316115 395
+call b3Shape_IsValid	316511 372
+call b3Shape_RayCast	316884 868
+call b3Shape_SetCapsule	317753 549
+call b3Shape_SetDensity	318303 528
+call b3Shape_SetFilter	318832 637
+call b3Shape_SetFriction	319470 813
+call b3Shape_SetHull	320284 445
+call b3Shape_SetMesh	320730 1023
+call b3Shape_SetMeshMaterial	321754 1383
+call b3Shape_SetRestitution	323138 840
+call b3Shape_SetSphere	323979 535
+call b3Shape_SetSurfaceMaterial	324515 1048
+call b3Shape_SetUserData	325564 443
+call b3Sleep	326008 301
+call b3SolvePlanes	326310 1029
+call b3SphericalJoint_EnableConeLimit	327340 739
+call b3SphericalJoint_EnableMotor	328080 719
+call b3SphericalJoint_EnableSpring	328800 728
+call b3SphericalJoint_EnableTwistLimit	329529 744
+call b3SphericalJoint_GetConeAngle	330274 680
+call b3SphericalJoint_GetConeLimit	330955 680
+call b3SphericalJoint_GetLowerTwistLimit	331636 704
+call b3SphericalJoint_GetMaxMotorTorque	332341 700
+call b3SphericalJoint_GetMotorTorque	333042 723
+call b3SphericalJoint_GetMotorVelocity	333766 731
+call b3SphericalJoint_GetSpringDampingRatio	334498 716
+call b3SphericalJoint_GetSpringHertz	335215 688
+call b3SphericalJoint_GetTargetRotation	335904 735
+call b3SphericalJoint_GetTwistAngle	336640 684
+call b3SphericalJoint_GetUpperTwistLimit	337325 704
+call b3SphericalJoint_IsConeLimitEnabled	338030 719
+call b3SphericalJoint_IsMotorEnabled	338750 703
+call b3SphericalJoint_IsSpringEnabled	339454 707
+call b3SphericalJoint_IsTwistLimitEnabled	340162 723
+call b3SphericalJoint_SetConeLimit	340886 749
+call b3SphericalJoint_SetMaxMotorTorque	341636 754
+call b3SphericalJoint_SetMotorVelocity	342391 937
+call b3SphericalJoint_SetSpringDampingRatio	343329 798
+call b3SphericalJoint_SetSpringHertz	344128 735
+call b3SphericalJoint_SetTargetRotation	344864 951
+call b3SphericalJoint_SetTwistLimits	345816 977
+call b3Steiner	346794 600
+call b3TimeOfImpact	347395 695
+call b3ValidateReplay	348091 760
+call b3WeldJoint_GetAngularDampingRatio	348852 695
+call b3WeldJoint_GetAngularHertz	349548 667
+call b3WeldJoint_GetLinearDampingRatio	350216 691
+call b3WeldJoint_GetLinearHertz	350908 663
+call b3WeldJoint_SetAngularDampingRatio	351572 773
+call b3WeldJoint_SetAngularHertz	352346 710
+call b3WeldJoint_SetLinearDampingRatio	353057 768
+call b3WeldJoint_SetLinearHertz	353826 705
+call b3WheelJoint_EnableSpinMotor	354532 687
+call b3WheelJoint_EnableSteering	355220 682
+call b3WheelJoint_EnableSteeringLimit	355903 707
+call b3WheelJoint_EnableSuspension	356611 692
+call b3WheelJoint_EnableSuspensionLimit	357304 717
+call b3WheelJoint_GetLowerSteeringLimit	358022 696
+call b3WheelJoint_GetLowerSuspensionLimit	358719 704
+call b3WheelJoint_GetMaxSpinTorque	359424 676
+call b3WheelJoint_GetMaxSteeringTorque	360101 692
+call b3WheelJoint_GetSpinMotorSpeed	360794 680
+call b3WheelJoint_GetSpinSpeed	361475 660
+call b3WheelJoint_GetSpinTorque	362136 664
+call b3WheelJoint_GetSteeringAngle	362801 676
+call b3WheelJoint_GetSteeringDampingRatio	363478 704
+call b3WheelJoint_GetSteeringHertz	364183 676
+call b3WheelJoint_GetSteeringTorque	364860 680
+call b3WheelJoint_GetSuspensionDampingRatio	365541 712
+call b3WheelJoint_GetSuspensionHertz	366254 684
+call b3WheelJoint_GetTargetSteeringAngle	366939 700
+call b3WheelJoint_GetUpperSteeringLimit	367640 696
+call b3WheelJoint_GetUpperSuspensionLimit	368337 704
+call b3WheelJoint_IsSpinMotorEnabled	369042 699
+call b3WheelJoint_IsSteeringEnabled	369742 695
+call b3WheelJoint_IsSteeringLimitEnabled	370438 715
+call b3WheelJoint_IsSuspensionEnabled	371154 703
+call b3WheelJoint_IsSuspensionLimitEnabled	371858 723
+call b3WheelJoint_SetMaxSpinTorque	372582 747
+call b3WheelJoint_SetMaxSteeringTorque	373330 767
+call b3WheelJoint_SetSpinMotorSpeed	374098 748
+call b3WheelJoint_SetSteeringDampingRatio	374847 806
+call b3WheelJoint_SetSteeringHertz	375654 743
+call b3WheelJoint_SetSteeringLimits	376398 1057
+call b3WheelJoint_SetSuspensionDampingRatio	377456 816
+call b3WheelJoint_SetSuspensionHertz	378273 753
+call b3WheelJoint_SetSuspensionLimits	379027 987
+call b3WheelJoint_SetTargetSteeringAngle	380015 781
+call b3World_CastMover	380797 2079
+call b3World_CastRay	382877 2349
+call b3World_CastRayClosest	385227 1410
+call b3World_CastShape	386638 2707
+call b3World_CollideMover	389346 1891
+call b3World_Draw	391238 1030
+call b3World_Dump	392269 313
+call b3World_DumpAwake	392583 328
+call b3World_DumpMemoryStats	392912 346
+call b3World_DumpShapeBounds	393259 409
+call b3World_EnableContinuous	393669 415
+call b3World_EnableSleeping	394085 407
+call b3World_EnableSpeculative	394493 419
+call b3World_EnableWarmStarting	394913 423
+call b3World_Explode	395337 579
+call b3World_GetAwakeBodyCount	395917 407
+call b3World_GetBodyEvents	396325 436
+call b3World_GetBounds	396762 418
+call b3World_GetContactEvents	397181 448
+call b3World_GetContactRecycleDistance	397630 431
+call b3World_GetCounters	398062 428
+call b3World_GetGravity	398491 421
+call b3World_GetHitEventThreshold	398913 416
+call b3World_GetJointEvents	399330 440
+call b3World_GetMaxCapacity	399771 437
+call b3World_GetMaximumLinearSpeed	400209 419
+call b3World_GetProfile	400629 424
+call b3World_GetRestitutionThreshold	401054 425
+call b3World_GetSensorEvents	401480 444
+call b3World_GetUserData	401925 397
+call b3World_GetWorkerCount	402323 398
+call b3World_IsContinuousEnabled	402722 428
+call b3World_IsSleepingEnabled	403151 422
+call b3World_IsValid	403574 372
+call b3World_IsWarmStartingEnabled	403947 434
+call b3World_OverlapAABB	404382 1597
+call b3World_OverlapShape	405980 1964
+call b3World_RebuildStaticTree	407945 352
+call b3World_SetContactRecycleDistance	408298 542
+call b3World_SetContactTuning	408841 756
+call b3World_SetCustomFilterCallback	409598 1099
+call b3World_SetFrictionCallback	410698 988
+call b3World_SetGravity	411687 549
+call b3World_SetHitEventThreshold	412237 482
+call b3World_SetMaximumLinearSpeed	412720 537
+call b3World_SetPreSolveCallback	413258 1439
+call b3World_SetRestitutionCallback	414698 1018
+call b3World_SetRestitutionThreshold	415717 494
+call b3World_SetUserData	416212 443
+call b3World_SetWorkerCount	416656 482
+call b3World_StartRecording	417139 1034
+call b3World_Step	418174 485
+call b3World_StopRecording	418660 409
+call b3Yield	419070 217
 declare ask_b3Body_GetJointCount	int32_t @ask_b3Body_GetJointCount(uint64_t) __asm__("b3Body_GetJointCount");
 declare ask_b3Body_GetType	uint32_t @ask_b3Body_GetType(uint64_t) __asm__("b3Body_GetType");
 declare ask_b3Body_GetWorld	uint32_t @ask_b3Body_GetWorld(uint64_t) __asm__("b3Body_GetWorld");
@@ -2115,86 +2115,86 @@ kind b3HullData	address
 kind b3MeshData	address
 kind b3RecPlayer	address
 kind b3Recording	address
-layout b3AABB	418959 2808
-layout b3BodyCastResult	421768 3996
-layout b3BodyDef	425765 12871
-layout b3BodyEvents	438637 986
-layout b3BodyIds	439624 711
-layout b3BodyMoveEvent	440336 4745
-layout b3BodyPlaneResult	445082 3735
-layout b3BoxCastInput	448818 4558
-layout b3BoxHull	453377 15410
-layout b3Capacity	468788 2283
-layout b3Capsule	471072 2821
-layout b3CastOutput	473894 3607
-layout b3CollisionPlane	477502 3065
-layout b3CompoundCapsuleDef	480568 6634
-layout b3CompoundDef	487203 3495
-layout b3CompoundHullDef	490699 7800
-layout b3CompoundSphereDef	498500 5378
-layout b3ContactBeginTouchEvent	503879 1829
-layout b3ContactData	505709 2588
-layout b3ContactEndTouchEvent	508298 1823
-layout b3ContactEvents	510122 2508
-layout b3ContactHitEvent	512631 4675
-layout b3ContactIds	517307 737
-layout b3CosSin	518045 1095
-layout b3Counters	519141 2709
-layout b3DebugDraw	521851 19709
-layout b3DistanceInput	541561 6457
-layout b3DistanceJointDef	548019 16453
-layout b3DistanceOutput	564473 4217
-layout b3ExplosionDef	568691 3085
-layout b3Filter	571777 1576
-layout b3FilterJointDef	573354 11504
-layout b3HeightFieldDef	584859 4930
-layout b3JointEvent	589790 1081
-layout b3JointEvents	590872 977
-layout b3JointIds	591850 719
-layout b3Manifold	592570 5844
-layout b3MassData	598415 5436
-layout b3Matrix3	603852 3621
-layout b3Mesh	607474 1953
-layout b3MeshDef	609428 4293
-layout b3MotionLocks	613722 1947
-layout b3MotorJointDef	615670 17695
-layout b3ParallelJointDef	633366 12671
-layout b3Plane	646038 1778
-layout b3PlaneResult	647817 2973
-layout b3PlaneSolverResult	650791 1513
-layout b3PrismaticJointDef	652305 15659
-layout b3Profile	667965 10404
-layout b3Quat	678370 1910
-layout b3QueryFilter	680281 2024
-layout b3RayCastInput	682306 3060
-layout b3RayResult	685367 4209
-layout b3RecPlayerInfo	689577 4275
-layout b3RevoluteJointDef	693853 15553
-layout b3SegmentDistanceResult	709407 3357
-layout b3SensorBeginTouchEvent	712765 1404
-layout b3SensorEndTouchEvent	714170 1398
-layout b3SensorEvents	715569 1762
-layout b3ShapeCastInput	717332 3471
-layout b3ShapeCastPairInput	720804 8112
-layout b3ShapeDef	728917 10423
-layout b3ShapeIds	739341 719
-layout b3ShapeProxy	740061 1442
-layout b3Simplex	741504 5240
-layout b3SimplexCache	746745 849
-layout b3Sphere	747595 1705
-layout b3SphericalJointDef	749301 18533
-layout b3SurfaceMaterial	767835 3668
-layout b3Sweep	771504 6750
-layout b3TOIInput	778255 17358
-layout b3TOIOutput	795614 4119
-layout b3Transform	799734 3266
-layout b3TreeStats	803001 424
-layout b3Vec3	803426 1278
-layout b3Version	804705 497
-layout b3WeldJointDef	805203 13194
-layout b3WheelJointDef	818398 19107
-layout b3WorldDef	837506 11126
-layout b3WorldIds	848633 719
+layout b3AABB	419288 2808
+layout b3BodyCastResult	422097 3996
+layout b3BodyDef	426094 12871
+layout b3BodyEvents	438966 986
+layout b3BodyIds	439953 711
+layout b3BodyMoveEvent	440665 4745
+layout b3BodyPlaneResult	445411 3735
+layout b3BoxCastInput	449147 4558
+layout b3BoxHull	453706 15410
+layout b3Capacity	469117 2283
+layout b3Capsule	471401 2821
+layout b3CastOutput	474223 3607
+layout b3CollisionPlane	477831 3065
+layout b3CompoundCapsuleDef	480897 6634
+layout b3CompoundDef	487532 3495
+layout b3CompoundHullDef	491028 7800
+layout b3CompoundSphereDef	498829 5378
+layout b3ContactBeginTouchEvent	504208 1829
+layout b3ContactData	506038 2588
+layout b3ContactEndTouchEvent	508627 1823
+layout b3ContactEvents	510451 2508
+layout b3ContactHitEvent	512960 4675
+layout b3ContactIds	517636 737
+layout b3CosSin	518374 1095
+layout b3Counters	519470 2709
+layout b3DebugDraw	522180 19709
+layout b3DistanceInput	541890 6457
+layout b3DistanceJointDef	548348 16453
+layout b3DistanceOutput	564802 4217
+layout b3ExplosionDef	569020 3085
+layout b3Filter	572106 1576
+layout b3FilterJointDef	573683 11504
+layout b3HeightFieldDef	585188 5056
+layout b3JointEvent	590245 1081
+layout b3JointEvents	591327 977
+layout b3JointIds	592305 719
+layout b3Manifold	593025 5844
+layout b3MassData	598870 5436
+layout b3Matrix3	604307 3621
+layout b3Mesh	607929 1953
+layout b3MeshDef	609883 4293
+layout b3MotionLocks	614177 1947
+layout b3MotorJointDef	616125 17695
+layout b3ParallelJointDef	633821 12671
+layout b3Plane	646493 1778
+layout b3PlaneResult	648272 2973
+layout b3PlaneSolverResult	651246 1513
+layout b3PrismaticJointDef	652760 15659
+layout b3Profile	668420 10404
+layout b3Quat	678825 1910
+layout b3QueryFilter	680736 2024
+layout b3RayCastInput	682761 3060
+layout b3RayResult	685822 4209
+layout b3RecPlayerInfo	690032 4275
+layout b3RevoluteJointDef	694308 15553
+layout b3SegmentDistanceResult	709862 3357
+layout b3SensorBeginTouchEvent	713220 1404
+layout b3SensorEndTouchEvent	714625 1398
+layout b3SensorEvents	716024 1762
+layout b3ShapeCastInput	717787 3471
+layout b3ShapeCastPairInput	721259 8112
+layout b3ShapeDef	729372 10423
+layout b3ShapeIds	739796 719
+layout b3ShapeProxy	740516 1442
+layout b3Simplex	741959 5240
+layout b3SimplexCache	747200 849
+layout b3Sphere	748050 1705
+layout b3SphericalJointDef	749756 18533
+layout b3SurfaceMaterial	768290 3668
+layout b3Sweep	771959 6750
+layout b3TOIInput	778710 17358
+layout b3TOIOutput	796069 4119
+layout b3Transform	800189 3266
+layout b3TreeStats	803456 424
+layout b3Vec3	803881 1278
+layout b3Version	805160 497
+layout b3WeldJointDef	805658 13194
+layout b3WheelJointDef	818853 19107
+layout b3WorldDef	837961 11126
+layout b3WorldIds	849088 719
 release b3DestroyCompound	release_b3DestroyCompound
 release b3DestroyHeightField	release_b3DestroyHeightField
 release b3DestroyHull	release_b3DestroyHull
@@ -2202,7 +2202,7 @@ release b3DestroyMesh	release_b3DestroyMesh
 release b3DestroyRecording	release_b3DestroyRecording
 release b3DynamicTree_Destroy	release_b3DynamicTree_Destroy
 release b3RecPlayer_Destroy	release_b3RecPlayer_Destroy
-values 849353
+values 849808
 
 -- b3Atan2
 local core, library = ...
@@ -4922,6 +4922,7 @@ local core, library = ...
 local C = library.find("b3DestroyCompound")
 
 return function(compound)
+	core.sweep()
 	core.handle("b3DestroyCompound, compound", library.kinds.b3CompoundData, compound)
 	local cell = core.ending("b3DestroyCompound", compound, "b3DestroyCompound", true)
 	if not cell then return end
@@ -4937,6 +4938,7 @@ local core, library = ...
 local C = library.find("b3DestroyHeightField")
 
 return function(heightField)
+	core.sweep()
 	core.handle("b3DestroyHeightField, heightField", library.kinds.b3HeightFieldData, heightField)
 	local cell = core.ending("b3DestroyHeightField", heightField, "b3DestroyHeightField", true)
 	if not cell then return end
@@ -4952,6 +4954,7 @@ local core, library = ...
 local C = library.find("b3DestroyHull")
 
 return function(hull)
+	core.sweep()
 	core.handle("b3DestroyHull, hull", library.kinds.b3HullData, hull)
 	local cell = core.ending("b3DestroyHull", hull, "b3DestroyHull", true)
 	if not cell then return end
@@ -4980,6 +4983,7 @@ local core, library = ...
 local C = library.find("b3DestroyMesh")
 
 return function(mesh)
+	core.sweep()
 	core.handle("b3DestroyMesh, mesh", library.kinds.b3MeshData, mesh)
 	local cell = core.ending("b3DestroyMesh", mesh, "b3DestroyMesh", true)
 	if not cell then return end
@@ -4995,6 +4999,7 @@ local core, library = ...
 local C = library.find("b3DestroyRecording")
 
 return function(recording)
+	core.sweep()
 	core.handle("b3DestroyRecording, recording", library.kinds.b3Recording, recording)
 	local cell = core.ending("b3DestroyRecording", recording, "b3DestroyRecording", true)
 	if not cell then return end
@@ -5652,6 +5657,7 @@ local core, library = ...
 local C = library.find("b3DynamicTree_Destroy")
 
 return function(tree)
+	core.sweep()
 	core.handle("b3DynamicTree_Destroy, tree", library.kinds.b3DynamicTree, tree)
 	local cell = core.ending("b3DynamicTree_Destroy", tree, "b3DynamicTree_Destroy", true)
 	if not cell then return end
@@ -9043,6 +9049,7 @@ local core, library = ...
 local C = library.find("b3RecPlayer_Destroy")
 
 return function(player)
+	core.sweep()
 	core.handle("b3RecPlayer_Destroy, player", library.kinds.b3RecPlayer, player)
 	local cell = core.ending("b3RecPlayer_Destroy", player, "b3RecPlayer_Destroy", true)
 	if not cell then return end
@@ -12934,8 +12941,9 @@ return function(worldId, recording)
 	core.handle("b3World_StartRecording, recording", library.kinds.b3Recording, recording)
 	core.keepable("b3World_StartRecording, recording", recording.cell, false)
 	core.right(core.is_finished(recording.cell), "b3World_StartRecording, recording", "it isn't finished")
+	core.right(core.is_created_and_owned_by_lua(recording.cell), "b3World_StartRecording, recording", "what is called for it has to be remembered, which is only possible for an object that Lua created and owns")
 	core.keep_for(library, worldId, recording.cell)
-	core.leave_unfinished(library, recording.cell, worldId, "b3World_StopRecording")
+	core.leave_unfinished(library, recording.cell, worldId, "success of b3World_StopRecording")
 	local call = C
 	if library.callback_count > 0 or recording.cell.leads_back then call = core.calling(library, C, core.list(recording)) end
 	call(worldId.value, recording.cell.pointer)
@@ -12962,10 +12970,10 @@ local C = library.find("b3World_StopRecording")
 
 return function(worldId)
 	core.id("b3World_StopRecording, worldId", library.ids.b3WorldId, worldId)
-	core.remember(library, worldId, "b3World_StopRecording")
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call(worldId.value)
+	core.remember(library, worldId, "success of b3World_StopRecording")
 	core.raise()
 end
 
@@ -17691,7 +17699,8 @@ local link_heights = {
 	write = function(p, i, value, size)
 		p[i].heights = value
 	end,
-	needed = function(p, i) return (tonumber(p[i].countX) - 0) * (tonumber(p[i].countZ) - 0) end,
+	needed = function(p, i) return core.product(p[i].countX, p[i].countZ, 0) end,
+	length = function(p, i) return core.product(p[i].countX, p[i].countZ, 0) end,
 }
 local link_materialIndices = {
 	name = "materialIndices", how = "memory", nullable = false, memory = "Bytes", kind = "",
@@ -17701,7 +17710,8 @@ local link_materialIndices = {
 	write = function(p, i, value, size)
 		p[i].materialIndices = value
 	end,
-	needed = function(p, i) return (tonumber(p[i].countX) - 1) * (tonumber(p[i].countZ) - 1) end,
+	needed = function(p, i) return core.product(p[i].countX, p[i].countZ, 1) end,
+	length = function(p, i) return core.product(p[i].countX, p[i].countZ, 1) end,
 }
 local links = { heights = link_heights, materialIndices = link_materialIndices }
 

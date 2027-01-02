@@ -7,7 +7,7 @@ input - data/c/avif/bits/alltypes.h
 input - data/c/avif/bits/stdint.h
 input - data/c/avif/stddef.h
 input - data/c/avif/stdint.h
-input dc30bf44f8d753b2 data/c/claims/avif/looked-up.claims
+input ad933700c85a6e92 data/c/claims/avif/looked-up.claims
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
 input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
@@ -18,27 +18,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -85,7 +85,8 @@ needs avifEncoder.speed	kind avifEncoder;
 needs avifEncoder.tileColsLog2	kind avifEncoder;
 needs avifEncoder.tileRowsLog2	kind avifEncoder;
 needs avifEncoder.timescale	kind avifEncoder;
-needs avifEncoderAddImage	declare avifEncoderAddImage;kind avifEncoder;kind avifImage;
+needs avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE	declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE;kind avifEncoder;kind avifImage;
+needs avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE	declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE;kind avifEncoder;kind avifImage;
 needs avifEncoderCreate	declare release_avifEncoderDestroy;declare avifEncoderCreate;kind avifEncoder;release avifEncoderDestroy;
 needs avifEncoderDestroy	declare avifEncoderDestroy;kind avifEncoder;
 needs avifEncoderFinish	declare type_avifRWData;declare release_avifFree;declare avifEncoderFinish;layout avifRWData;kind avifEncoder;release avifFree;
@@ -174,57 +175,59 @@ call avifEncoder.speed	14999 418
 call avifEncoder.tileColsLog2	15418 433
 call avifEncoder.tileRowsLog2	15852 433
 call avifEncoder.timescale	16286 430
-call avifEncoderAddImage	16717 1224
-call avifEncoderCreate	17942 457
-call avifEncoderDestroy	18400 492
-call avifEncoderFinish	18893 1128
-call avifImage.alphaPremultiplied	20022 439
-call avifImage.alphaRowBytes	20462 430
-call avifImage.clap.heightD	20893 429
-call avifImage.clap.heightN	21323 429
-call avifImage.clap.horizOffD	21753 433
-call avifImage.clap.horizOffN	22187 433
-call avifImage.clap.vertOffD	22621 431
-call avifImage.clap.vertOffN	23053 431
-call avifImage.clap.widthD	23485 427
-call avifImage.clap.widthN	23913 427
-call avifImage.clli.maxCLL	24341 427
-call avifImage.clli.maxPALL	24769 429
-call avifImage.colorPrimaries	25199 433
-call avifImage.depth	25633 413
-call avifImage.exif.data	26047 590
-call avifImage.exif.size	26638 425
-call avifImage.height	27064 415
-call avifImage.icc.data	27480 584
-call avifImage.icc.size	28065 422
-call avifImage.imageOwnsAlphaPlane	28488 441
-call avifImage.imageOwnsYUVPlanes	28930 439
-call avifImage.imir.axis	29370 422
-call avifImage.irot.angle	29793 424
-call avifImage.matrixCoefficients	30218 441
-call avifImage.numProperties	30660 433
-call avifImage.pasp.hSpacing	31094 431
-call avifImage.pasp.vSpacing	31526 431
-call avifImage.set_colorPrimaries	31958 521
-call avifImage.set_matrixCoefficients	32480 533
-call avifImage.set_transferCharacteristics	33014 549
-call avifImage.set_yuvRange	33564 490
-call avifImage.transferCharacteristics	34055 451
-call avifImage.transformFlags	34507 433
-call avifImage.width	34941 411
-call avifImage.xmp.data	35353 588
-call avifImage.xmp.size	35942 423
-call avifImage.yuvChromaSamplePosition	36366 450
-call avifImage.yuvFormat	36817 422
-call avifImage.yuvRange	37240 420
-call avifImage.yuvRowBytes	37661 499
-call avifImageCreate	38161 841
-call avifImageDestroy	39003 472
-call avifImageRGBToYUV	39476 1269
-call avifImageSetMetadataExif	40746 792
-call avifImageSetMetadataXMP	41539 773
-call avifImageSetProfileICC	42313 767
-declare avifEncoderAddImage	uint32_t @avifEncoderAddImage(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
+call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE	16717 1480
+call avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE	18198 1231
+call avifEncoderCreate	19430 456
+call avifEncoderDestroy	19887 506
+call avifEncoderFinish	20394 1760
+call avifImage.alphaPremultiplied	22155 439
+call avifImage.alphaRowBytes	22595 430
+call avifImage.clap.heightD	23026 429
+call avifImage.clap.heightN	23456 429
+call avifImage.clap.horizOffD	23886 433
+call avifImage.clap.horizOffN	24320 433
+call avifImage.clap.vertOffD	24754 431
+call avifImage.clap.vertOffN	25186 431
+call avifImage.clap.widthD	25618 427
+call avifImage.clap.widthN	26046 427
+call avifImage.clli.maxCLL	26474 427
+call avifImage.clli.maxPALL	26902 429
+call avifImage.colorPrimaries	27332 433
+call avifImage.depth	27766 413
+call avifImage.exif.data	28180 590
+call avifImage.exif.size	28771 425
+call avifImage.height	29197 415
+call avifImage.icc.data	29613 584
+call avifImage.icc.size	30198 422
+call avifImage.imageOwnsAlphaPlane	30621 441
+call avifImage.imageOwnsYUVPlanes	31063 439
+call avifImage.imir.axis	31503 422
+call avifImage.irot.angle	31926 424
+call avifImage.matrixCoefficients	32351 441
+call avifImage.numProperties	32793 433
+call avifImage.pasp.hSpacing	33227 431
+call avifImage.pasp.vSpacing	33659 431
+call avifImage.set_colorPrimaries	34091 521
+call avifImage.set_matrixCoefficients	34613 533
+call avifImage.set_transferCharacteristics	35147 549
+call avifImage.set_yuvRange	35697 490
+call avifImage.transferCharacteristics	36188 451
+call avifImage.transformFlags	36640 433
+call avifImage.width	37074 411
+call avifImage.xmp.data	37486 588
+call avifImage.xmp.size	38075 423
+call avifImage.yuvChromaSamplePosition	38499 450
+call avifImage.yuvFormat	38950 422
+call avifImage.yuvRange	39373 420
+call avifImage.yuvRowBytes	39794 499
+call avifImageCreate	40294 840
+call avifImageDestroy	41135 486
+call avifImageRGBToYUV	41622 1269
+call avifImageSetMetadataExif	42892 792
+call avifImageSetMetadataXMP	43685 773
+call avifImageSetProfileICC	44459 767
+declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE	uint32_t @avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
+declare avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE	uint32_t @avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE(void *, void *, uint64_t, uint32_t) __asm__("avifEncoderAddImage");
 declare avifEncoderCreate	void * @avifEncoderCreate(void) __asm__("avifEncoderCreate");
 declare avifEncoderDestroy	void @avifEncoderDestroy(void *) __asm__("avifEncoderDestroy");
 declare avifEncoderFinish	uint32_t @avifEncoderFinish(void *, void *) __asm__("avifEncoderFinish");
@@ -241,12 +244,12 @@ declare type_avifRGBImage	typedef struct { uint32_t width; uint32_t height; uint
 declare type_avifRWData	typedef struct { void * data; uint64_t size; } @type_avifRWData;
 kind avifEncoder	address
 kind avifImage	address
-layout avifRGBImage	43081 3517
-layout avifRWData	46599 981
+layout avifRGBImage	45227 3582
+layout avifRWData	48810 981
 release avifEncoderDestroy	release_avifEncoderDestroy
 release avifFree	release_avifFree
 release avifImageDestroy	release_avifImageDestroy
-values 47581
+values 49792
 
 -- avifEncoder.autoTiling
 local core, library = ...
@@ -759,22 +762,42 @@ return function(object)
 	return o1
 end
 
--- avifEncoderAddImage
+-- avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, which is C's avifEncoderAddImage
 local core, library = ...
-local C = library.find("avifEncoderAddImage")
-local addImageFlags_masks = { 2 }
-local addImageFlags_values = { [0] = true }
+local C = library.find("avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE")
+local read_uint32_t__116 = core.reader("uint32_t +116")
 
-return function(encoder, image, durationInTimescales, addImageFlags)
-	core.handle("avifEncoderAddImage, encoder", library.kinds.avifEncoder, encoder)
-	core.handle("avifEncoderAddImage, image", library.kinds.avifImage, image)
-	core.whole("avifEncoderAddImage, durationInTimescales", durationInTimescales, 0, 9007199254740991)
-	core.flags("avifEncoderAddImage, addImageFlags", addImageFlags, addImageFlags_masks, 0, addImageFlags_values)
-	core.apart("avifEncoderAddImage, encoder and image", encoder.cell, image.cell, true, false)
-	core.right(not core.was_called_for_object(encoder.cell, "avifEncoderFinish"), "avifEncoderAddImage, encoder", "it can't be used for this one any more, since avifEncoderFinish was called for it")
+return function(encoder, image, durationInTimescales)
+	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, encoder", library.kinds.avifEncoder, encoder)
+	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, image", library.kinds.avifImage, image)
+	core.whole("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, durationInTimescales", durationInTimescales, 0, 9007199254740991)
+	core.apart("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, encoder and image", encoder.cell, image.cell, true, false)
+	do
+		local answer = tonumber(read_uint32_t__116(image.cell.pointer))
+		core.right(answer == 0, "avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, image", "avifImage.transformFlags has to return 0 for it")
+	end
+	core.right(not core.was_called_for_object(encoder.cell, "avifEncoderFinish"), "avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_NONE, encoder", "it can't be used for this one any more, since avifEncoderFinish was called for it")
 	local call = C
 	if library.callback_count > 0 or encoder.cell.leads_back or image.cell.leads_back then call = core.calling(library, C, core.list(encoder, image)) end
-	local result = call(encoder.cell.pointer, image.cell.pointer, durationInTimescales, addImageFlags)
+	local result = call(encoder.cell.pointer, image.cell.pointer, durationInTimescales, 0)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, which is C's avifEncoderAddImage
+local core, library = ...
+local C = library.find("avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE")
+
+return function(encoder, image, durationInTimescales)
+	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, encoder", library.kinds.avifEncoder, encoder)
+	core.handle("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, image", library.kinds.avifImage, image)
+	core.whole("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, durationInTimescales", durationInTimescales, 0, 9007199254740991)
+	core.apart("avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, encoder and image", encoder.cell, image.cell, true, false)
+	core.right(not core.was_called_for_object(encoder.cell, "avifEncoderFinish"), "avifEncoderAddImage.AVIF_ADD_IMAGE_FLAG_SINGLE, encoder", "it can't be used for this one any more, since avifEncoderFinish was called for it")
+	local call = C
+	if library.callback_count > 0 or encoder.cell.leads_back or image.cell.leads_back then call = core.calling(library, C, core.list(encoder, image)) end
+	local result = call(encoder.cell.pointer, image.cell.pointer, durationInTimescales, 2)
 	local o1 = tonumber(result)
 	core.raise()
 	return o1
@@ -793,7 +816,7 @@ return function()
 		core.raise()
 		return nil
 	end
-	local o1 = core.object(library.kinds.avifEncoder, result, library.endings.avifEncoderDestroy, false, core.none, core.none)
+	local o1 = core.object(library.kinds.avifEncoder, result, library.endings.avifEncoderDestroy, true, core.none, core.none)
 	core.raise()
 	return o1
 end
@@ -803,6 +826,7 @@ local core, library = ...
 local C = library.find("avifEncoderDestroy")
 
 return function(encoder)
+	core.sweep()
 	core.handle("avifEncoderDestroy, encoder", library.kinds.avifEncoder, encoder)
 	local cell = core.ending("avifEncoderDestroy", encoder, "avifEncoderDestroy", true)
 	if not cell then return end
@@ -825,15 +849,22 @@ return function(encoder, output)
 	core.writable(output)
 	core.apart("avifEncoderFinish, encoder and output", encoder.cell, output.store, true, true)
 	core.clear_address_written_by_c(output, "data")
-	core.connect("avifEncoderFinish, output", output, false, output_reads, library)
+	core.connect("avifEncoderFinish, output", output, true, output_reads, library)
 	core.separate("avifEncoderFinish", { output or false, true, output_reads })
+	core.right(not core.was_called_for_object(encoder.cell, "avifEncoderFinish"), "avifEncoderFinish, encoder", "it can't be used for this one any more, since avifEncoderFinish was called for it")
+	core.right(core.is_created_and_owned_by_lua(encoder.cell), "avifEncoderFinish, encoder", "what is called for it has to be remembered, which is only possible for an object that Lua created and owns")
 	core.remember_for_object(encoder.cell, "avifEncoderFinish")
 	local call = C
 	if library.callback_count > 0 or encoder.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(encoder, output)) end
 	local result = call(encoder.cell.pointer, output.p)
-	core.copy_and_release_address_written_by_c(output, "data", library, library.endings.avifFree)
-	core.settle(output, output_reads, true)
-	local o1 = tonumber(result)
+	local copy_error = core.release_addresses_written_by_c(library, not (result ~= 0), { { struct_memory = output, address_field_name = "data", address_release = library.endings.avifFree, gives_lua_a_copy = true } })
+	core.settle(output, output_reads, not (result ~= 0))
+	if result ~= 0 then
+		core.raise()
+		return false, tonumber(result)
+	end
+	local o1 = true
+	if copy_error then error(copy_error, 0) end
 	core.raise()
 	return o1
 end
@@ -1424,7 +1455,7 @@ return function(width, height, depth, yuvFormat)
 		core.raise()
 		return nil
 	end
-	local o1 = core.object(library.kinds.avifImage, result, library.endings.avifImageDestroy, false, core.none, core.none)
+	local o1 = core.object(library.kinds.avifImage, result, library.endings.avifImageDestroy, true, core.none, core.none)
 	core.raise()
 	return o1
 end
@@ -1434,6 +1465,7 @@ local core, library = ...
 local C = library.find("avifImageDestroy")
 
 return function(image)
+	core.sweep()
 	core.handle("avifImageDestroy, image", library.kinds.avifImage, image)
 	local cell = core.ending("avifImageDestroy", image, "avifImageDestroy", true)
 	if not cell then return end
@@ -1537,7 +1569,8 @@ local link_pixels = {
 	write = function(p, i, value, size)
 		p[i].pixels = value
 	end,
-	needed = function(p, i) return (tonumber(p[i].rowBytes) - 0) * (tonumber(p[i].height) - 0) end,
+	needed = function(p, i) return core.product(p[i].rowBytes, p[i].height, 0) end,
+	length = function(p, i) return core.product(p[i].rowBytes, p[i].height, 0) end,
 }
 local links = { pixels = link_pixels }
 

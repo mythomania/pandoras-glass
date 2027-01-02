@@ -462,14 +462,12 @@ local function write_layout(layout)
 				head:add("p[i]" .. access(field.length_path) .. " = size")
 			end
 			head:close("end,")
-			if field.factors[2] then
-				local factors = {}
-				for at, factor in ipairs(field.factors) do
-					factors[at] = "(tonumber(p[i]" .. access(factor) .. ") - " .. number(field.less) .. ")"
-				end
-				head:add("needed = function(p, i) return " .. table.concat(factors, " * ") .. " end,")
-			end
-			if field.length_path ~= "" then
+			local rows, columns = field.factors[1], field.factors[2]
+			if rows and columns then
+				local product = "core.product(p[i]" .. access(rows) .. ", p[i]" .. access(columns) .. ", " .. number(field.less) .. ")"
+				head:add("needed = function(p, i) return " .. product .. " end,")
+				head:add("length = function(p, i) return " .. product .. " end,")
+			elseif field.length_path ~= "" then
 				head:add("length = function(p, i) return tonumber(p[i]" .. access(field.length_path) .. ") end,")
 			end
 			head:close("}")
@@ -503,7 +501,13 @@ local function write_layout(layout)
 		checked[#checked + 1] = "end"
 	end
 	for _, order in ipairs(layout.orders) do
-		checked[#checked + 1] = "core.right(p[i]" .. access(order.low) .. " <= p[i]" .. access(order.high) .. ", label .. "
+		local low, high = "p[i]" .. access(order.low), "p[i]" .. access(order.high)
+		for _, field in ipairs(layout.fields) do
+			-- As cdata, a signed and an unsigned integer aren't compared by their values.
+			if field.wide and field.path == order.low then low = "core.exact(" .. low .. ")" end
+			if field.wide and field.path == order.high then high = "core.exact(" .. high .. ")" end
+		end
+		checked[#checked + 1] = "core.right(" .. low .. " <= " .. high .. ", label .. "
 			.. quoted("." .. order.low) .. ", " .. quoted("it can't be larger than ." .. order.high) .. ")"
 	end
 	if #links > 0 then
@@ -720,6 +724,9 @@ local function value_of(result, source, count, cells, cell_of)
 	return "core.window(" .. layout_of(result.memory) .. ", " .. source .. ", " .. count .. ", " .. cells(result.owners) .. ")"
 end
 
+-- Before the name of a function, for calls that have succeeded: see calls_remembered_after_success.
+local SUCCESSFUL_CALL_KEY_PREFIX = "success of "
+
 local function write_call(call, library)
 	--: is(call, Call); is(library, Library)
 	--: returns(String)
@@ -815,7 +822,7 @@ local function write_call(call, library)
 		makes = makes or result.how == "handle" or result.how == "window"
 	end
 	for _, param in ipairs(call.params) do
-		makes = makes or param.how == "callback" or has_links(param)
+		makes = makes or param.how == "callback" or has_links(param) or param.keep == "release"
 	end
 	if makes then
 		body:add("core.sweep()")
@@ -961,7 +968,10 @@ local function write_call(call, library)
 				after[#after + 1] = own
 			end
 			for _, written in ipairs(param.addresses_written_by_c) do
-				-- The copy from an earlier call isn't passed to C.
+				if not written.is_copied_for_lua then
+					continue
+				end
+				-- The copy from an earlier call isn't passed to C, which could release it: the field is NULL, and its length 0.
 				local clear = "core.clear_address_written_by_c(" .. own .. ", " .. quoted(written.written_field_name) .. ")"
 				body:add(param.nullable and "if " .. own .. " then " .. clear .. " end" or clear)
 			end
@@ -990,6 +1000,13 @@ local function write_call(call, library)
 			return own .. ".cell.pointer"
 		end
 		return values[place.of] or own
+	end
+	-- The same for calculations.
+	local function number_of(place)
+		--: is(place, Place)
+		--: returns(String)
+		local text = text_of(place)
+		return place.is_64_bit_integer and "core.exact(" .. text .. ")" or text
 	end
 	for _, ask in ipairs(call.asks) do
 		local param = call.params[ask.place.of]
@@ -1037,6 +1054,9 @@ local function write_call(call, library)
 			continue
 		elseif ask.how == "after" then
 			test = (param and param.how == "handle" and "not core.was_called_for_object(" .. (names[ask.place.of] or "") .. ".cell, " or "not core.was_called(" .. (names[ask.place.of] or "") .. ", ") .. quoted(ask.call) .. ")"
+		elseif ask.how == "created_and_owned_by_lua" then
+			local own = names[ask.place.of] or ""
+			test = (param and param.nullable and own .. " == nil or " or "") .. "core.is_created_and_owned_by_lua(" .. own .. ".cell)"
 		elseif ask.how == "truth" then
 			test = one .. " == " .. tostring(ask.value == 1)
 			-- A field of a struct is read as C has it, and a flag there can be an integer.
@@ -1050,7 +1070,7 @@ local function write_call(call, library)
 			end
 			test = "math.abs((" .. table.concat(squares, " + ") .. ") ^ 0.5 - 1) < " .. number(ask.value)
 		elseif ask.how == "below" then
-			test = one .. " < tonumber(" .. call_ .. "(" .. other .. "))"
+			test = number_of(ask.place) .. " < tonumber(" .. call_ .. "(" .. other .. "))"
 		elseif ask.how == "belongs" then
 			test = call_ .. "(" .. one .. ") == " .. other
 		elseif ask.how == "another" then
@@ -1062,9 +1082,11 @@ local function write_call(call, library)
 			end
 			test = table.concat(squares, " + ") .. " > " .. number(ask.value * ask.value)
 		elseif ask.how == "between" then
-			test = one .. " >= " .. number(ask.value) .. " and " .. one .. " <= " .. number(ask.high)
+			local value = number_of(ask.place)
+			test = value .. " >= " .. number(ask.value) .. " and " .. value .. " <= " .. number(ask.high)
 		else
-			test = (ask.call ~= "" and "tonumber(" .. call_ .. "(" .. one .. "))" or one) .. (ask.value == 1 and "" or " * " .. number(ask.value)) .. " <= " .. other
+			local value = ask.call == "" and number_of(ask.place) or (ask.place.is_64_bit_integer and "core.exact(" or "tonumber(") .. call_ .. "(" .. one .. "))"
+			test = value .. (ask.value == 1 and "" or " * " .. number(ask.value)) .. " <= " .. number_of(ask.other)
 			if param and param.nullable and ask.place.path ~= "" then
 				test = (names[ask.place.of] or "") .. " == nil or " .. test
 			end
@@ -1186,18 +1208,15 @@ local function write_call(call, library)
 			end
 		end
 	end
-	if call.remembers > 0 then
-		local remembered = call.params[call.remembers]
-		if remembered and remembered.how == "handle" then
-			-- The cell is what all handles of the object share. A call that ends the object has already emptied the handle.
-			body:add("core.remember_for_object(" .. (names[call.remembers] or "") .. ".cell, " .. quoted(call.name) .. ")")
-		else
-			body:add("core.remember(library, " .. (names[call.remembers] or "") .. ", " .. quoted(call.name) .. ")")
-		end
+	for _, one in ipairs(call.calls_remembered_before) do
+		local param, own, name = call.params[one.remembering_param_index], names[one.remembering_param_index] or "", quoted(one.remembered_function_name)
+		-- The cell is what all handles of an object share.
+		body:add((param and param.nullable and "if " .. own .. " then " or "") .. (param and param.how == "handle" and "core.remember_for_object(" .. own .. ".cell, " or "core.remember(library, " .. own .. ", ")
+			.. name .. ")" .. (param and param.nullable and " end" or ""))
 	end
 	if call.unfinished > 0 then
 		body:add("core.leave_unfinished(library, " .. (names[call.unfinished] or "") .. ".cell, " .. (names[call.finisher] or "") .. ", "
-			.. quoted(call.until_) .. ")")
+			.. quoted(SUCCESSFUL_CALL_KEY_PREFIX .. call.until_) .. ")")
 	end
 	body:add("local call = C")
 	local back = { "library.callback_count > 0" }
@@ -1260,17 +1279,26 @@ local function write_call(call, library)
 	else
 		for _, line in ipairs(placed) do body:add(line) end
 	end
+	for _, one in ipairs(call.calls_remembered_after_success) do
+		body:add((test and "if not (" .. test .. ") then " or "") .. "core.remember(library, " .. (names[one.remembering_param_index] or "") .. ", "
+			.. quoted(SUCCESSFUL_CALL_KEY_PREFIX .. one.remembered_function_name) .. ")" .. (test and " end" or ""))
+	end
 	if releasing then
 		body:add("core.drop(cell)")
 	end
 	for _, line in ipairs(after_call) do
 		body:add(line)
 	end
+	-- One call for all, because each address has to be released even if a copy fails.
+	local written_addresses = {} --: is(written_addresses, List(String))
 	for index, param in ipairs(call.params) do
 		for _, written in ipairs(param.addresses_written_by_c) do
-			body:add("core.copy_and_release_address_written_by_c(" .. (names[index] or "") .. ", " .. quoted(written.written_field_name) .. ", library, library.endings"
-				.. member(written.release_function_symbol) .. ")")
+			written_addresses[#written_addresses + 1] = "{ struct_memory = " .. (names[index] or "") .. ", address_field_name = " .. quoted(written.written_field_name) .. ", address_release = library.endings"
+				.. member(written.release_function_symbol) .. ", gives_lua_a_copy = " .. tostring(written.is_copied_for_lua) .. " }"
 		end
+	end
+	if #written_addresses > 0 then
+		body:add("local copy_error = core.release_addresses_written_by_c(library, " .. (test and "not (" .. test .. ")" or "true") .. ", { " .. table.concat(written_addresses, ", ") .. " })")
 	end
 	for _, own in ipairs(after) do
 		body:add("core.settle(" .. own .. ", " .. own .. "_reads, " .. (test and "not (" .. test .. ")" or "true") .. ")")
@@ -1320,9 +1348,21 @@ local function write_call(call, library)
 	end
 	local out = {}
 	--: is(out, List(String))
+	-- Objects come first, because Lua owns them as soon as they have a handle, and converting another result can fail.
+	local ordered_results, first_output_numbers, output_count = {}, {}, 0
+	--: is(ordered_results, List(Result)); is(first_output_numbers, Map(Result, Number))
 	for _, result in ipairs(call.results) do
+		first_output_numbers[result] = output_count + 1
+		output_count = output_count + result.count
+		if result.how == "handle" then ordered_results[#ordered_results + 1] = result end
+	end
+	for _, result in ipairs(call.results) do
+		if result.how ~= "handle" then ordered_results[#ordered_results + 1] = result end
+	end
+	for _, result in ipairs(ordered_results) do
 		for at = 0, result.count - 1 do
-			local own = "o" .. #out + 1
+			local output_number = (first_output_numbers[result] or 1) + at
+			local own = "o" .. output_number
 			if result.how == "bits" then
 				out[1], out[2] = "core.low(result)", "core.high(result)"
 				continue
@@ -1345,15 +1385,12 @@ local function write_call(call, library)
 				local passed = names[result.length] or ""
 				value = "core.offset_in(" .. quoted(call.name .. ", " .. (names[result.from] or "")) .. ", " .. source .. ", " .. (base.how == "memory" and passed .. ".p, " .. passed .. ".length" or passed .. ", #" .. passed) .. ")"
 			end
-			out[#out + 1] = own
+			out[output_number] = own
 			if result.nullable and result.how ~= "string" and result.how ~= "id" then
 				body:add("local " .. own .. " = nil")
 				body:add("if " .. source .. " ~= nil then " .. own .. " = " .. value .. " end")
 			else
-				body:add("local " .. own .. " = " .. value)
-			end
-			if result.freed ~= "" then
-				body:add("if " .. source .. " ~= nil then library.endings" .. member(result.freed) .. ".call(core.unconst(" .. source .. ")) end")
+				body:add("local " .. own .. " = " .. (result.freed ~= "" and "core.string_at_and_release(" .. source .. ", library.endings" .. member(result.freed) .. ")" or value))
 			end
 			if result.is_sealed then
 				body:add((result.nullable and "if " .. own .. " then " or "") .. "core.seal(" .. own .. ", " .. quoted(call.name) .. ", "
@@ -1371,6 +1408,9 @@ local function write_call(call, library)
 			body:add((param.nullable and "if " .. own .. " then " or "") .. "core.keep_for(library, o1, " .. cell_of(index) .. ")"
 				.. (param.nullable and " end" or ""))
 		end
+	end
+	if #written_addresses > 0 then
+		body:add("if copy_error then error(copy_error, 0) end")
 	end
 	body:add("core.raise()")
 	if #out > 0 then

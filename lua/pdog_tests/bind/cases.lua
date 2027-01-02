@@ -760,6 +760,62 @@ local CASES = {
 		def:set_threads(0, 1)
 		v.v_thing_destroy(v.v_thing_create(def))
 	end },
+	{ "what was called for an object counts for each object of the call, and is never forgotten", function()
+		local unrelated_box, first, second = box("unrelated_box"), v.v_locker_create(), v.v_locker_create()
+		eq(v.v_locker_look(second), 0)
+		v.v_empty_two_lockers(unrelated_box, first, second)
+		refused("since v_empty_two_lockers was called", v.v_locker_look, first)
+		refused("since v_empty_two_lockers was called", v.v_locker_look, second)
+		refused("since v_empty_two_lockers was called", v.v_empty_two_lockers, unrelated_box, v.v_locker_create(), second)
+		-- The drawer is the locker's, so C would still have it after Lua's last handle is gone.
+		refused("Lua created and owns", v.v_drawer_empty, v.v_locker_drawer(first))
+		eq(v.v_drawer_look(v.v_locker_drawer(first)), 0)
+	end },
+	{ "a product of 64-bit numbers doesn't overflow", function()
+		local rows = new.v_row_buffer_t(1)
+		rows:set_row_bytes(0, bind.memory.Bytes(4096))
+		rows:set_row_count(0, 1)
+		local function progress() return 0 end
+		eq(v.v_sum_first_bytes_of_rows(rows, progress), 0)
+		for _, count in ipairs({ 2, 2 ^ 51, 2 ^ 52, 2 ^ 53 - 1 }) do
+			rows:set_row_count(0, count)
+			refused("it can't be larger than", v.v_sum_first_bytes_of_rows, rows, progress)
+		end
+	end },
+	{ "what a running call only reads can't be changed or kept", function()
+		local rows, values = new.v_row_buffer_t(1), bind.memory.Bytes(4096)
+		values:set(0, 7)
+		rows:set_row_bytes(0, values)
+		rows:set_row_count(0, 1)
+		local sum = v.v_sum_first_bytes_of_rows(rows, function()
+			refused("can only be read", rows.set_row_bytes, rows, 0, bind.memory.Bytes(1))
+			refused("can only be read", rows.set_row_count, rows, 0, 2)
+			refused("can only be read", values.set, values, 0, 1)
+			refused("in use by a call", v.v_box_create, values)
+			return 0
+		end)
+		eq(sum, 7)
+		rows:set_row_count(0, 0)
+		values:set(0, 8)
+		eq(values:get(0), 8)
+	end },
+	{ "memory that C puts into a struct is always released, and only copied if it's whole", function()
+		local raster, before = new.v_raster_t(1), v.v_alive()
+		for _ = 1, 2 do
+			eq(v.v_raster_make(raster, false, false), true)
+			eq(raster:get_cell_bytes(0):text(0, raster:get_cell_bytes(0):size()), ("g"):rep(12))
+			eq(raster:get_raster_width(0), 3)
+			eq(v.v_alive(), before)
+		end
+		local is_made, error_number = v.v_raster_make(raster, true, false)
+		eq(is_made, false)
+		eq(error_number, 1)
+		eq(raster:get_cell_bytes(0), nil)
+		refused("size", v.v_raster_make, raster, false, true)
+		eq(raster:get_cell_bytes(0), nil)
+		eq(v.v_alive(), before)
+		eq(v.v_raster_make(raster, false, false), true)
+	end },
 }
 
 for _, case in ipairs(CASES) do

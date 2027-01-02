@@ -70,11 +70,18 @@ return function(sys)
 				if exif_bytes then require_avif_success(avif.avifImageSetMetadataExif(image, memory.view(exif_bytes))) end
 				if xmp_packet then require_avif_success(avif.avifImageSetMetadataXMP(image, memory.view(xmp_packet))) end
 			end
-			require_avif_success(avif.avifEncoderAddImage(encoder, image, is_still and 1 or duration_ms, is_still and avif.AVIF_ADD_IMAGE_FLAG_SINGLE or avif.AVIF_ADD_IMAGE_FLAG_NONE))
+			if is_still then
+				require_avif_success(avif.avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_SINGLE(encoder, image, 1))
+			else
+				-- libavif can't write it: the claims about avifEncoderAddImage say why.
+				if avif.avifImage_transformFlags(image) ~= 0 then error("an animation can't have an orientation in its Exif data", 0) end
+				require_avif_success(avif.avifEncoderAddImage_AVIF_ADD_IMAGE_FLAG_NONE(encoder, image, duration_ms))
+			end
 			avif.avifImageDestroy(image)
 		end
 		local output = avif.new.avifRWData(1)
-		require_avif_success(avif.avifEncoderFinish(encoder, output))
+		local _, error_number = avif.avifEncoderFinish(encoder, output)
+		require_avif_success(error_number or avif.AVIF_RESULT_OK)
 		local view = output:get_data(0)
 		if not view then error("the encoder refused it", 0) end
 		local file_bytes = memory.Bytes(view:size())

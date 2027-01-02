@@ -46,27 +46,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -196,111 +196,111 @@ needs hb_variation_t	declare type_hb_variation_t;layout hb_variation_t;
 needs hb_version_string	declare hb_version_string;
 call hb_blob_create.HB_MEMORY_MODE_DUPLICATE	0 854
 call hb_blob_create.HB_MEMORY_MODE_READONLY	855 944
-call hb_blob_destroy	1800 463
-call hb_blob_get_data	2264 650
-call hb_blob_get_empty	2915 432
-call hb_buffer_add_utf8	3348 939
-call hb_buffer_allocation_successful	4288 483
-call hb_buffer_clear_contents	4772 392
-call hb_buffer_create	5165 502
-call hb_buffer_destroy	5668 483
-call hb_buffer_get_empty	6152 440
-call hb_buffer_get_glyph_infos	6593 645
-call hb_buffer_get_glyph_positions	7239 681
-call hb_buffer_guess_segment_properties	7921 422
-call hb_buffer_set_cluster_level	8344 619
-call hb_buffer_set_direction	8964 579
-call hb_buffer_set_language	9544 795
-call hb_buffer_set_script	10340 4302
-call hb_color_line_get_color_stops	14643 1440
-call hb_color_line_get_extend	16084 475
-call hb_direction_from_string	16560 537
-call hb_draw_funcs_create	17098 522
-call hb_draw_funcs_destroy	17621 507
-call hb_draw_funcs_get_empty	18129 456
-call hb_draw_funcs_make_immutable	18586 408
-call hb_draw_funcs_set_close_path_func	18995 949
-call hb_draw_funcs_set_cubic_to_func	19945 1057
-call hb_draw_funcs_set_line_to_func	21003 955
-call hb_draw_funcs_set_move_to_func	21959 955
-call hb_draw_funcs_set_quadratic_to_func	22915 1029
-call hb_face_builder_add_table	23945 888
-call hb_face_builder_create	24834 508
-call hb_face_collect_unicodes	25343 591
-call hb_face_count	25935 473
-call hb_face_create	26409 749
-call hb_face_destroy	27159 463
-call hb_face_get_empty	27623 432
-call hb_face_get_glyph_count	28056 503
-call hb_face_get_upem	28560 409
-call hb_face_reference_blob	28970 720
-call hb_face_reference_table	29691 798
-call hb_font_create	30490 676
-call hb_font_destroy	31167 463
-call hb_font_draw_glyph_or_fail	31631 792
-call hb_font_funcs_destroy	32424 507
-call hb_font_get_empty	32932 432
-call hb_font_get_extents_for_direction	33365 897
-call hb_font_get_glyph_extents	34263 812
-call hb_font_get_nominal_glyph	35076 701
-call hb_font_paint_glyph_or_fail	35778 1023
-call hb_font_set_scale	36802 545
-call hb_font_set_synthetic_bold	37348 687
-call hb_font_set_synthetic_slant	38036 465
-call hb_font_set_variations	38502 900
-call hb_glyph_info_get_glyph_flags	39403 534
-call hb_language_from_string	39938 669
-call hb_language_matches	40608 617
-call hb_language_to_string	41226 514
-call hb_map_destroy	41741 453
-call hb_ot_color_glyph_get_layers	42195 1494
-call hb_ot_color_glyph_has_paint	43690 543
-call hb_ot_color_glyph_reference_png	44234 835
-call hb_ot_color_has_layers	45070 442
-call hb_ot_color_has_paint	45513 439
-call hb_ot_color_has_png	45953 433
-call hb_ot_layout_get_horizontal_baseline_tag_for_script	46387 4309
-call hb_ot_layout_has_positioning	50697 460
-call hb_ot_meta_reference_entry	51158 915
-call hb_ot_name_get_utf8	52074 1516
-call hb_ot_name_list_names	53591 683
-call hb_ot_var_get_axis_infos	54275 1425
-call hb_paint_funcs_create	55701 527
-call hb_paint_funcs_destroy	56229 509
-call hb_paint_funcs_get_empty	56739 460
-call hb_paint_funcs_make_immutable	57200 406
-call hb_paint_funcs_set_color_func	57607 917
-call hb_paint_funcs_set_image_func	58525 1173
-call hb_paint_funcs_set_linear_gradient_func	59699 1027
-call hb_paint_funcs_set_pop_clip_func	60727 857
-call hb_paint_funcs_set_pop_group_func	61585 875
-call hb_paint_funcs_set_pop_transform_func	62461 887
-call hb_paint_funcs_set_push_clip_glyph_func	63349 976
-call hb_paint_funcs_set_push_clip_path_end_func	64326 917
-call hb_paint_funcs_set_push_clip_rectangle_func	65244 971
-call hb_paint_funcs_set_push_group_func	66216 869
-call hb_paint_funcs_set_push_transform_func	67086 941
-call hb_paint_funcs_set_radial_gradient_func	68028 1027
-call hb_paint_funcs_set_sweep_gradient_func	69056 1037
-call hb_script_from_string	70094 525
-call hb_script_get_horizontal_direction	70620 4258
-call hb_set_create	74879 487
-call hb_set_destroy	75367 453
-call hb_set_get_empty	75821 428
-call hb_set_next_range	76250 799
-call hb_shape	77050 1183
-call hb_shape_plan_destroy	78234 523
-call hb_style_get_value	78758 687
-call hb_subset_input_create_or_fail	79446 493
-call hb_subset_input_destroy	79940 515
-call hb_subset_input_keep_everything	80456 413
-call hb_subset_input_pin_axis_location	80870 947
-call hb_subset_or_fail	81818 889
-call hb_unicode_combining_class	82708 553
-call hb_unicode_funcs_destroy	83262 525
-call hb_unicode_funcs_get_default	83788 511
-call hb_unicode_funcs_get_empty	84300 468
-call hb_version_string	84769 298
+call hb_blob_destroy	1800 477
+call hb_blob_get_data	2278 650
+call hb_blob_get_empty	2929 432
+call hb_buffer_add_utf8	3362 939
+call hb_buffer_allocation_successful	4302 483
+call hb_buffer_clear_contents	4786 392
+call hb_buffer_create	5179 502
+call hb_buffer_destroy	5682 497
+call hb_buffer_get_empty	6180 440
+call hb_buffer_get_glyph_infos	6621 645
+call hb_buffer_get_glyph_positions	7267 681
+call hb_buffer_guess_segment_properties	7949 422
+call hb_buffer_set_cluster_level	8372 619
+call hb_buffer_set_direction	8992 579
+call hb_buffer_set_language	9572 795
+call hb_buffer_set_script	10368 4302
+call hb_color_line_get_color_stops	14671 1440
+call hb_color_line_get_extend	16112 475
+call hb_direction_from_string	16588 537
+call hb_draw_funcs_create	17126 522
+call hb_draw_funcs_destroy	17649 521
+call hb_draw_funcs_get_empty	18171 456
+call hb_draw_funcs_make_immutable	18628 408
+call hb_draw_funcs_set_close_path_func	19037 949
+call hb_draw_funcs_set_cubic_to_func	19987 1057
+call hb_draw_funcs_set_line_to_func	21045 955
+call hb_draw_funcs_set_move_to_func	22001 955
+call hb_draw_funcs_set_quadratic_to_func	22957 1029
+call hb_face_builder_add_table	23987 888
+call hb_face_builder_create	24876 508
+call hb_face_collect_unicodes	25385 591
+call hb_face_count	25977 473
+call hb_face_create	26451 749
+call hb_face_destroy	27201 477
+call hb_face_get_empty	27679 432
+call hb_face_get_glyph_count	28112 503
+call hb_face_get_upem	28616 409
+call hb_face_reference_blob	29026 720
+call hb_face_reference_table	29747 798
+call hb_font_create	30546 676
+call hb_font_destroy	31223 477
+call hb_font_draw_glyph_or_fail	31701 792
+call hb_font_funcs_destroy	32494 521
+call hb_font_get_empty	33016 432
+call hb_font_get_extents_for_direction	33449 897
+call hb_font_get_glyph_extents	34347 812
+call hb_font_get_nominal_glyph	35160 701
+call hb_font_paint_glyph_or_fail	35862 1023
+call hb_font_set_scale	36886 545
+call hb_font_set_synthetic_bold	37432 687
+call hb_font_set_synthetic_slant	38120 465
+call hb_font_set_variations	38586 900
+call hb_glyph_info_get_glyph_flags	39487 534
+call hb_language_from_string	40022 669
+call hb_language_matches	40692 617
+call hb_language_to_string	41310 514
+call hb_map_destroy	41825 467
+call hb_ot_color_glyph_get_layers	42293 1494
+call hb_ot_color_glyph_has_paint	43788 543
+call hb_ot_color_glyph_reference_png	44332 835
+call hb_ot_color_has_layers	45168 442
+call hb_ot_color_has_paint	45611 439
+call hb_ot_color_has_png	46051 433
+call hb_ot_layout_get_horizontal_baseline_tag_for_script	46485 4309
+call hb_ot_layout_has_positioning	50795 460
+call hb_ot_meta_reference_entry	51256 915
+call hb_ot_name_get_utf8	52172 1516
+call hb_ot_name_list_names	53689 683
+call hb_ot_var_get_axis_infos	54373 1425
+call hb_paint_funcs_create	55799 527
+call hb_paint_funcs_destroy	56327 523
+call hb_paint_funcs_get_empty	56851 460
+call hb_paint_funcs_make_immutable	57312 406
+call hb_paint_funcs_set_color_func	57719 917
+call hb_paint_funcs_set_image_func	58637 1173
+call hb_paint_funcs_set_linear_gradient_func	59811 1027
+call hb_paint_funcs_set_pop_clip_func	60839 857
+call hb_paint_funcs_set_pop_group_func	61697 875
+call hb_paint_funcs_set_pop_transform_func	62573 887
+call hb_paint_funcs_set_push_clip_glyph_func	63461 976
+call hb_paint_funcs_set_push_clip_path_end_func	64438 917
+call hb_paint_funcs_set_push_clip_rectangle_func	65356 971
+call hb_paint_funcs_set_push_group_func	66328 869
+call hb_paint_funcs_set_push_transform_func	67198 941
+call hb_paint_funcs_set_radial_gradient_func	68140 1027
+call hb_paint_funcs_set_sweep_gradient_func	69168 1037
+call hb_script_from_string	70206 525
+call hb_script_get_horizontal_direction	70732 4258
+call hb_set_create	74991 487
+call hb_set_destroy	75479 467
+call hb_set_get_empty	75947 428
+call hb_set_next_range	76376 799
+call hb_shape	77176 1183
+call hb_shape_plan_destroy	78360 537
+call hb_style_get_value	78898 687
+call hb_subset_input_create_or_fail	79586 493
+call hb_subset_input_destroy	80080 529
+call hb_subset_input_keep_everything	80610 413
+call hb_subset_input_pin_axis_location	81024 947
+call hb_subset_or_fail	81972 889
+call hb_unicode_combining_class	82862 553
+call hb_unicode_funcs_destroy	83416 539
+call hb_unicode_funcs_get_default	83956 511
+call hb_unicode_funcs_get_empty	84468 468
+call hb_version_string	84937 298
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -476,17 +476,17 @@ kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_subset_input_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	85068 746
-layout hb_draw_state_t	85815 6393
-layout hb_feature_t	92209 1195
-layout hb_font_extents_t	93405 1542
-layout hb_glyph_extents_t	94948 642
-layout hb_glyph_info_t	95591 3484
-layout hb_glyph_position_t	99076 1272
-layout hb_ot_color_layer_t	100349 436
-layout hb_ot_name_entry_t	100786 1169
-layout hb_ot_var_axis_info_t	101956 1100
-layout hb_variation_t	103057 920
+layout hb_color_stop_t	85236 746
+layout hb_draw_state_t	85983 6393
+layout hb_feature_t	92377 1195
+layout hb_font_extents_t	93573 1542
+layout hb_glyph_extents_t	95116 642
+layout hb_glyph_info_t	95759 3484
+layout hb_glyph_position_t	99244 1272
+layout hb_ot_color_layer_t	100517 436
+layout hb_ot_name_entry_t	100954 1169
+layout hb_ot_var_axis_info_t	102124 1100
+layout hb_variation_t	103225 920
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -496,7 +496,7 @@ release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
 release hb_subset_input_destroy	release_hb_subset_input_destroy
 release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
-values 103978
+values 104146
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -546,6 +546,7 @@ local core, library = ...
 local C = library.find("hb_blob_destroy")
 
 return function(blob)
+	core.sweep()
 	core.handle("hb_blob_destroy, blob", library.kinds.hb_blob_t, blob)
 	local cell = core.ending("hb_blob_destroy", blob, "hb_blob_destroy", true)
 	if not cell then return end
@@ -659,6 +660,7 @@ local core, library = ...
 local C = library.find("hb_buffer_destroy")
 
 return function(buffer)
+	core.sweep()
 	core.handle("hb_buffer_destroy, buffer", library.kinds.hb_buffer_t, buffer)
 	local cell = core.ending("hb_buffer_destroy", buffer, "hb_buffer_destroy", true)
 	if not cell then return end
@@ -873,6 +875,7 @@ local core, library = ...
 local C = library.find("hb_draw_funcs_destroy")
 
 return function(dfuncs)
+	core.sweep()
 	core.handle("hb_draw_funcs_destroy, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
 	local cell = core.ending("hb_draw_funcs_destroy", dfuncs, "hb_draw_funcs_destroy", true)
 	if not cell then return end
@@ -1095,6 +1098,7 @@ local core, library = ...
 local C = library.find("hb_face_destroy")
 
 return function(face)
+	core.sweep()
 	core.handle("hb_face_destroy, face", library.kinds.hb_face_t, face)
 	local cell = core.ending("hb_face_destroy", face, "hb_face_destroy", true)
 	if not cell then return end
@@ -1218,6 +1222,7 @@ local core, library = ...
 local C = library.find("hb_font_destroy")
 
 return function(font)
+	core.sweep()
 	core.handle("hb_font_destroy, font", library.kinds.hb_font_t, font)
 	local cell = core.ending("hb_font_destroy", font, "hb_font_destroy", true)
 	if not cell then return end
@@ -1250,6 +1255,7 @@ local core, library = ...
 local C = library.find("hb_font_funcs_destroy")
 
 return function(ffuncs)
+	core.sweep()
 	core.handle("hb_font_funcs_destroy, ffuncs", library.kinds.hb_font_funcs_t, ffuncs)
 	local cell = core.ending("hb_font_funcs_destroy", ffuncs, "hb_font_funcs_destroy", true)
 	if not cell then return end
@@ -1483,6 +1489,7 @@ local core, library = ...
 local C = library.find("hb_map_destroy")
 
 return function(map)
+	core.sweep()
 	core.handle("hb_map_destroy, map", library.kinds.hb_map_t, map)
 	local cell = core.ending("hb_map_destroy", map, "hb_map_destroy", true)
 	if not cell then return end
@@ -1756,6 +1763,7 @@ local core, library = ...
 local C = library.find("hb_paint_funcs_destroy")
 
 return function(funcs)
+	core.sweep()
 	core.handle("hb_paint_funcs_destroy, funcs", library.kinds.hb_paint_funcs_t, funcs)
 	local cell = core.ending("hb_paint_funcs_destroy", funcs, "hb_paint_funcs_destroy", true)
 	if not cell then return end
@@ -2083,6 +2091,7 @@ local core, library = ...
 local C = library.find("hb_set_destroy")
 
 return function(set)
+	core.sweep()
 	core.handle("hb_set_destroy, set", library.kinds.hb_set_t, set)
 	local cell = core.ending("hb_set_destroy", set, "hb_set_destroy", true)
 	if not cell then return end
@@ -2160,6 +2169,7 @@ local core, library = ...
 local C = library.find("hb_shape_plan_destroy")
 
 return function(shape_plan)
+	core.sweep()
 	core.handle("hb_shape_plan_destroy, shape_plan", library.kinds.hb_shape_plan_t, shape_plan)
 	local cell = core.ending("hb_shape_plan_destroy", shape_plan, "hb_shape_plan_destroy", true)
 	if not cell then return end
@@ -2209,6 +2219,7 @@ local core, library = ...
 local C = library.find("hb_subset_input_destroy")
 
 return function(input)
+	core.sweep()
 	core.handle("hb_subset_input_destroy, input", library.kinds.hb_subset_input_t, input)
 	local cell = core.ending("hb_subset_input_destroy", input, "hb_subset_input_destroy", true)
 	if not cell then return end
@@ -2291,6 +2302,7 @@ local core, library = ...
 local C = library.find("hb_unicode_funcs_destroy")
 
 return function(ufuncs)
+	core.sweep()
 	core.handle("hb_unicode_funcs_destroy, ufuncs", library.kinds.hb_unicode_funcs_t, ufuncs)
 	local cell = core.ending("hb_unicode_funcs_destroy", ufuncs, "hb_unicode_funcs_destroy", true)
 	if not cell then return end

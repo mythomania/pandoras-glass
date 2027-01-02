@@ -106,27 +106,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs AVChapter.end	kind AVChapter;
 needs AVChapter.id	kind AVChapter;
 needs AVChapter.start	kind AVChapter;
@@ -1002,56 +1002,56 @@ call SwsContext.src_v_chr_pos	200428 432
 call SwsContext.src_w	200861 416
 call SwsContext.threads	201278 420
 call av_channel_layout_default	201699 780
-call av_dict_get_string	202480 1046
-call av_dict_get_string.AVChapter	203527 1155
-call av_dict_get_string.AVFormatContext	204683 1194
-call av_dict_get_string.AVStream	205878 1149
-call av_find_best_stream	207028 986
-call av_frame_alloc	208015 441
-call av_frame_apply_cropping	208457 625
-call av_frame_clone	209083 550
-call av_frame_copy	209634 1002
-call av_frame_copy_props	210637 873
-call av_frame_free	211511 468
-call av_frame_get_buffer	211980 802
-call av_frame_unref	212783 352
-call av_get_pix_fmt_name	213136 441
-call av_image_copy_to_buffer	213578 1616
-call av_image_fill_color	215195 1411
-call av_image_get_buffer_size	216607 902
-call av_log_set_level	217510 406
-call av_max_alloc	217917 292
-call av_packet_alloc	218210 445
-call av_packet_free	218656 466
-call av_packet_unref	219123 344
-call av_pix_fmt_desc_get	219468 520
-call av_read_frame	219989 837
-call av_strerror	220827 614
-call av_version_info	221442 294
-call avcodec_alloc_context3	221737 600
-call avcodec_decode_subtitle2	222338 1394
-call avcodec_descriptor_get	223733 507
-call avcodec_find_decoder	224241 491
-call avcodec_flush_buffers	224733 620
-call avcodec_free_context	225354 510
-call avcodec_get_name	225865 355
-call avcodec_is_open	226221 408
-call avcodec_open2	226630 686
-call avcodec_parameters_to_context	227317 1013
-call avcodec_receive_frame	228331 720
-call avcodec_send_packet	229052 774
-call avformat_close_input	229827 495
-call avformat_find_stream_info	230323 506
-call avformat_open_input	230830 696
-call avformat_seek_file	231527 1033
-call avsubtitle_free	232561 460
-call comb_remove	233022 896
-call swr_alloc	233919 429
-call swr_convert_frame	234349 1269
-call swr_free	235619 430
-call sws_alloc_context	236050 453
-call sws_free_context	236504 478
-call sws_scale_frame	236983 4841
+call av_dict_get_string	202480 987
+call av_dict_get_string.AVChapter	203468 1096
+call av_dict_get_string.AVFormatContext	204565 1135
+call av_dict_get_string.AVStream	205701 1090
+call av_find_best_stream	206792 986
+call av_frame_alloc	207779 441
+call av_frame_apply_cropping	208221 625
+call av_frame_clone	208847 550
+call av_frame_copy	209398 1002
+call av_frame_copy_props	210401 873
+call av_frame_free	211275 482
+call av_frame_get_buffer	211758 802
+call av_frame_unref	212561 352
+call av_get_pix_fmt_name	212914 441
+call av_image_copy_to_buffer	213356 1616
+call av_image_fill_color	214973 1411
+call av_image_get_buffer_size	216385 902
+call av_log_set_level	217288 406
+call av_max_alloc	217695 292
+call av_packet_alloc	217988 445
+call av_packet_free	218434 480
+call av_packet_unref	218915 344
+call av_pix_fmt_desc_get	219260 520
+call av_read_frame	219781 837
+call av_strerror	220619 614
+call av_version_info	221234 294
+call avcodec_alloc_context3	221529 600
+call avcodec_decode_subtitle2	222130 1394
+call avcodec_descriptor_get	223525 507
+call avcodec_find_decoder	224033 491
+call avcodec_flush_buffers	224525 620
+call avcodec_free_context	225146 524
+call avcodec_get_name	225671 355
+call avcodec_is_open	226027 408
+call avcodec_open2	226436 686
+call avcodec_parameters_to_context	227123 1013
+call avcodec_receive_frame	228137 720
+call avcodec_send_packet	228858 774
+call avformat_close_input	229633 509
+call avformat_find_stream_info	230143 506
+call avformat_open_input	230650 696
+call avformat_seek_file	231347 1033
+call avsubtitle_free	232381 474
+call comb_remove	232856 896
+call swr_alloc	233753 429
+call swr_convert_frame	234183 1269
+call swr_free	235453 444
+call sws_alloc_context	235898 453
+call sws_free_context	236352 492
+call sws_scale_frame	236845 4841
 declare ask_avcodec_is_open	int32_t @ask_avcodec_is_open(void *) __asm__("avcodec_is_open");
 declare av_channel_layout_default	void @av_channel_layout_default(void *, int32_t) __asm__("av_channel_layout_default");
 declare av_dict_get_string	int32_t @av_dict_get_string(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
@@ -1136,7 +1136,7 @@ release avformat_close_input	*release_avformat_close_input
 release avsubtitle_free	release_avsubtitle_free
 release swr_free	*release_swr_free
 release sws_free_context	*release_sws_free_context
-values 241825
+values 241687
 
 -- AVChapter.end
 local core, library = ...
@@ -7232,8 +7232,7 @@ return function(m, key_val_sep, pairs_sep)
 		return false, nil, tonumber(result)
 	end
 	local o1 = true
-	local o2 = core.string_at(buffer_place[0])
-	if buffer_place[0] ~= nil then library.endings.av_free.call(core.unconst(buffer_place[0])) end
+	local o2 = core.string_at_and_release(buffer_place[0], library.endings.av_free)
 	core.raise()
 	return o1, o2
 end
@@ -7259,8 +7258,7 @@ return function(m, key_val_sep, pairs_sep)
 		return false, nil, tonumber(result)
 	end
 	local o1 = true
-	local o2 = core.string_at(buffer_place[0])
-	if buffer_place[0] ~= nil then library.endings.av_free.call(core.unconst(buffer_place[0])) end
+	local o2 = core.string_at_and_release(buffer_place[0], library.endings.av_free)
 	core.raise()
 	return o1, o2
 end
@@ -7286,8 +7284,7 @@ return function(m, key_val_sep, pairs_sep)
 		return false, nil, tonumber(result)
 	end
 	local o1 = true
-	local o2 = core.string_at(buffer_place[0])
-	if buffer_place[0] ~= nil then library.endings.av_free.call(core.unconst(buffer_place[0])) end
+	local o2 = core.string_at_and_release(buffer_place[0], library.endings.av_free)
 	core.raise()
 	return o1, o2
 end
@@ -7313,8 +7310,7 @@ return function(m, key_val_sep, pairs_sep)
 		return false, nil, tonumber(result)
 	end
 	local o1 = true
-	local o2 = core.string_at(buffer_place[0])
-	if buffer_place[0] ~= nil then library.endings.av_free.call(core.unconst(buffer_place[0])) end
+	local o2 = core.string_at_and_release(buffer_place[0], library.endings.av_free)
 	core.raise()
 	return o1, o2
 end
@@ -7459,6 +7455,7 @@ local core, library = ...
 local C = library.find("av_frame_free")
 
 return function(frame)
+	core.sweep()
 	core.handle("av_frame_free, frame", library.kinds.AVFrame, frame)
 	local cell = core.ending("av_frame_free", frame, "av_frame_free", true)
 	if not cell then return end
@@ -7661,6 +7658,7 @@ local core, library = ...
 local C = library.find("av_packet_free")
 
 return function(pkt)
+	core.sweep()
 	core.handle("av_packet_free, pkt", library.kinds.AVPacket, pkt)
 	local cell = core.ending("av_packet_free", pkt, "av_packet_free", true)
 	if not cell then return end
@@ -7802,8 +7800,8 @@ return function(avctx, avpkt)
 		core.raise()
 		return nil, nil, nil, tonumber(result)
 	end
-	local o1 = tonumber(result)
 	local o2 = core.object(library.kinds.AVSubtitle, sub_place, library.endings.avsubtitle_free, true, core.none, core.none)
+	local o1 = tonumber(result)
 	local o3 = tonumber(got_sub_ptr_place[0])
 	core.raise()
 	return o1, o2, o3
@@ -7869,6 +7867,7 @@ local core, library = ...
 local C = library.find("avcodec_free_context")
 
 return function(avctx)
+	core.sweep()
 	core.handle("avcodec_free_context, avctx", library.kinds.AVCodecContext, avctx)
 	local cell = core.ending("avcodec_free_context", avctx, "avcodec_free_context", true)
 	if not cell then return end
@@ -7999,6 +7998,7 @@ local core, library = ...
 local C = library.find("avformat_close_input")
 
 return function(s)
+	core.sweep()
 	core.handle("avformat_close_input, s", library.kinds.AVFormatContext, s)
 	local cell = core.ending("avformat_close_input", s, "avformat_close_input", true)
 	if not cell then return end
@@ -8043,9 +8043,9 @@ return function(url)
 		core.raise()
 		return false, nil, tonumber(result)
 	end
-	local o1 = true
 	local o2 = nil
 	if ps_place[0] ~= nil then o2 = core.object(library.kinds.AVFormatContext, ps_place[0], library.endings.avformat_close_input, true, core.none, core.none) end
+	local o1 = true
 	core.raise()
 	return o1, o2
 end
@@ -8080,6 +8080,7 @@ local core, library = ...
 local C = library.find("avsubtitle_free")
 
 return function(sub)
+	core.sweep()
 	core.handle("avsubtitle_free, sub", library.kinds.AVSubtitle, sub)
 	local cell = core.ending("avsubtitle_free", sub, "avsubtitle_free", true)
 	if not cell then return end
@@ -8165,6 +8166,7 @@ local core, library = ...
 local C = library.find("swr_free")
 
 return function(s)
+	core.sweep()
 	core.handle("swr_free, s", library.kinds.SwrContext, s)
 	local cell = core.ending("swr_free", s, "swr_free", true)
 	if not cell then return end
@@ -8198,6 +8200,7 @@ local core, library = ...
 local C = library.find("sws_free_context")
 
 return function(ctx)
+	core.sweep()
 	core.handle("sws_free_context, ctx", library.kinds.SwsContext, ctx)
 	local cell = core.ending("sws_free_context", ctx, "sws_free_context", true)
 	if not cell then return end

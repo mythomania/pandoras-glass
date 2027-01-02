@@ -100,7 +100,7 @@ end
 outside.victim = { name = "victim", version = "victim 1", headers = { "victim.h" }, directories = { root .. "/data/tests/bind/" },
 	defines = {}, claims = { root .. "/data/tests/bind/victim.claims" }, root = root .. "/", kept = "", builds = {} }
 function outside.victim_names()
-	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t",
+	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t", "v_row_buffer_t", "v_raster_t",
 		"v_film_t.set_width", "v_film_t.set_state", "v_film_t.rate.set_num", "v_film_t.pictures", "v_film_t.width", "v_film_t.state",
 		"v_film_t.start", "v_film_t.speed", "v_film_t.rate.den", "v_film_t.rate.num", "v_film_t.sizes", "v_film_t.rows",
 		"v_film_t.maker.name", "v_film_t.maker.year", "v_film_t.count", "v_film_t.pictures.title", "v_picture_t.width",

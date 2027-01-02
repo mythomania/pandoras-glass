@@ -7,6 +7,7 @@
 --
 -- Invariants:
 --   * A cell lives while its count isn't 0. Its handle counts as one, as do each cell that needs it and each running call.
+--   * Lua can write to memory whose count is 0, which is the count of memory that only Lua uses.
 --   * A collected handle first disappears from outside.handles, and is only noted as gone some calls later, because LuaJIT
 --     runs finalizers at the end of a collection. If the cell gets another handle in between, that takes over the count
 --     of the previous one (`is_held`), and the later note is ignored (`stale`).
@@ -26,7 +27,7 @@ local refuse = checks.refuse
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), stale = Number,
 --:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
 --:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
---:     is_held = Optional(Boolean), is_shared = Optional(Boolean), made = Optional(Made),
+--:     is_held = Optional(Boolean), is_shared = Optional(Boolean), is_writable_mapping = Optional(Boolean), made = Optional(Made),
 --:     waits = Optional(Waiting), places = Optional(Map(String, Held)), object_call_counts = Optional(Map(String, Number)) }
 --: Kept = OneOf(String, { before = Kept, now = Kept })
 --: Held = { kept = Map(Number, Kept), next = Map(Number, String) }
@@ -44,6 +45,7 @@ local refuse = checks.refuse
 --   leads_back: it's connected to a callback that C only calls through arguments of a call. Never false; once
 --     true, it stays
 --   is_shared: other processes can write to this memory at any time.
+--   is_writable_mapping: C's memory that Lua may write to. At the count 0 it still keeps what it needs, until Lua has released it.
 --   made: which function wrote the content of this memory, where, and how many elements. Its count then never becomes 0.
 --   is_held: its count includes a handle. stale: the number of handles that no longer count but haven't been noted as gone
 --: Guard = {}
@@ -157,7 +159,7 @@ return function(outside)
 			local one = table.remove(waiting)
 			if one then
 				one.count = one.count - 1
-				if one.count == 0 then
+				if one.count == 0 and not one.is_writable_mapping then
 					local kind, ending, pointer = one.kind, one.ending, one.pointer
 					if kind then
 						living = living - 1
@@ -194,6 +196,12 @@ return function(outside)
 			return
 		end
 		cell.is_held = false
+		cells.drop_later(cell)
+	end
+	-- Like `drop`, but at the start of a later call. Ending an object can run callbacks.
+	function cells.drop_later(cell)
+		--: is(cell, Cell)
+		--: returns()
 		gone[#gone + 1] = cell
 	end
 	function cells.sweep()
@@ -310,12 +318,16 @@ return function(outside)
 		end
 	end
 
-	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, and not C's own memory.
+	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, nothing that a running call uses,
+	-- and not C's own memory.
 	function cells.keepable(label, cell, refers)
 		--: is(label, String); is(cell, Cell); is(refers, Boolean)
 		--: returns()
 		if cell.is_shown and not refers then
 			error(label .. ": it's only valid during the callback, and no claim says that C takes a reference: takes_reference(it)", 3)
+		elseif cell.blocked ~= 0 then
+			-- The running call may still write to it, and what C keeps mustn't change.
+			error(label .. ": this is in use by a call that is still running, so C can't keep it", 3)
 		elseif cell.pointer and not cell.kind then
 			error(label .. ": this memory belongs to C, which may change it. Keep a copy", 3)
 		end
@@ -462,11 +474,11 @@ return function(outside)
 	end
 
 	-- Prepares a call that ends an object. Returns the cell, which must be dropped afterwards, or nil if C isn't called now, and only
-	-- the handle is released. symbol: the C function. is_plain: it has no other arguments or results, so C can be called later
+	-- the handle is released. symbol: the C function. is_plain: it has no other arguments or results, so C can be called later. Call
+	-- `sweep` before the arguments are checked, not in between, because ending an object can run callbacks, which can change memory.
 	function cells.ending(label, handle, symbol, is_plain)
 		--: is(label, String); is(handle, Handle); is(symbol, String); is(is_plain, Boolean)
 		--: returns(Optional(Cell))
-		cells.sweep()
 		local cell = handle.cell
 		if not cell then
 			return nil
@@ -524,8 +536,8 @@ return function(outside)
 		local function add(cell)
 			--: is(cell, Cell)
 			--: returns()
-			-- At 0, C is currently ending it, and nothing references it any more.
-			if not seen[cell] and cell.count > 0 then
+			-- An object at 0 is being ended by C, and nothing references it any more. Memory at 0 is only used by Lua.
+			if not seen[cell] and (cell.count > 0 or not cell.kind) then
 				seen[cell] = true
 				used[#used + 1] = cell
 			end
@@ -550,13 +562,18 @@ return function(outside)
 		return used
 	end
 
-	-- They stay alive until the next call begins, because results can point into them.
+	-- They stay alive until the next call begins, because results can point into them. Lua's own memory is released immediately, so
+	-- that Lua can write to it again after the call. That ends no object of C.
 	function cells.leave(used)
 		--: is(used, List(Cell))
 		--: returns()
 		for _, cell in ipairs(used) do
 			cell.blocked = cell.blocked - 1
-			gone[#gone + 1] = cell
+			if cell.kind or cell.pointer and not cell.is_writable_mapping then
+				cells.drop_later(cell)
+			else
+				cells.drop(cell)
+			end
 		end
 	end
 

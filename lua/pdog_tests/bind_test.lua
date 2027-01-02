@@ -931,6 +931,56 @@ int f(const unsigned char *a, unsigned n, const row_t *r, int k);
 	expect("the claims allow different numbers for `k`", nil, "f: takes_any(k)")
 end
 
+T["claims: declared array lengths, factors, and memory that C puts into a struct"] = function()
+	local header = [[
+typedef struct { unsigned char *bytes; unsigned long size; } output_t;
+int takes_four(const int numbers[4]);
+int compares(unsigned long count, unsigned long limit);
+int writes_output(output_t *output);
+void release_memory(void *memory);
+]]
+	local function questions_about(function_name, parameter_names, claims_about_types, claims_about_function)
+		local lines = { '--: needs_no_start()\n--:   documented("x 1", "x")' }
+		for _, claim in ipairs(claims_about_types) do lines[#lines + 1] = "--: " .. claim .. '\n--:   documented("x 1", "x")' end
+		lines[#lines + 1] = ("--: function c.%s(%s)\n--:   from(\"x 1\", \"x\")"):format(function_name, parameter_names)
+		for _, claim in ipairs(claims_about_function) do lines[#lines + 1] = "--:   " .. claim end
+		lines[#lines + 1] = "--: end\n"
+		local files = { ["x.h"] = header, ["x.claims"] = table.concat(lines, "\n") }
+		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
+			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "linux-x86_64")
+		assert(library, trouble and trouble.message)
+		local questions = {}
+		for _, one in ipairs(library:derive({ function_name }).missing) do questions[#questions + 1] = one.question end
+		return table.concat(questions, "; ")
+	end
+	local function expect(text, ...)
+		local questions = questions_about(...)
+		if text == "" and questions ~= "" or not questions:find(text, 1, true) then error("expected " .. text .. ", got " .. questions, 2) end
+	end
+
+	local function expect_for_array(text, length_claim)
+		expect(text, "takes_four", "numbers", {}, { "keeps_nothing(numbers)", "takes_any(numbers)", length_claim, "never_fails()" })
+	end
+	expect_for_array("", "has_length(numbers, 4)")
+	expect_for_array("", "has_length(numbers, 5)")
+	expect_for_array("the header declares `numbers` with 4 elements", "has_length(numbers, 3)")
+	expect_for_array("the header declares `numbers` with 4 elements", "is_one(numbers)")
+
+	local function expect_for_factor(text, claim)
+		expect(text, "compares", "count, limit", {}, { "takes_any(count)", "takes_any(limit)", claim, "never_fails()" })
+	end
+	expect_for_factor("", "is_at_most(count, limit, 3)")
+	expect_for_factor("needs a whole number from 1 as the factor", "is_at_most(count, limit, 0)")
+
+	local OUTPUT_CLAIMS = { "is_size_of(output_t.size, output_t.bytes)", "may_be_null(output_t.bytes)", "is_released_by(output_t.bytes, release_memory)" }
+	local function expect_for_output(text, claims_about_types, failure_claim)
+		expect(text, "writes_output", "output", claims_about_types, { "is_one(output)", "keeps_nothing(output)", "keeps_nothing(output.bytes)", "takes_any(output.bytes)", failure_claim })
+	end
+	expect_for_output("", OUTPUT_CLAIMS, "is_failure(0)")
+	expect_for_output("no claim says which result means that `output.bytes` doesn't have the whole output", OUTPUT_CLAIMS, "takes_any(output.size)")
+	expect_for_output("is only supported for a field that may be NULL", { OUTPUT_CLAIMS[1], OUTPUT_CLAIMS[3] }, "is_failure(0)")
+end
+
 T["claims: when a union holds what, and how much there is"] = function()
 	local HEADER = [=[
 typedef struct { int kind; union { int number; const char *text; struct { int count; int *list; } many; }; } inner_t;

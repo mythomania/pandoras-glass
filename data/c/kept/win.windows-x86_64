@@ -10,27 +10,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -167,119 +167,119 @@ call win_ask	2184 515
 call win_ask_to_end	2700 423
 call win_can_write	3124 336
 call win_clear_shut	3461 410
-call win_close	3872 432
-call win_connect	4305 651
-call win_desktop_number	4957 366
-call win_do	5324 643
-call win_drag	5968 917
-call win_drag_done	6886 355
-call win_drag_take	7242 433
-call win_end	7676 347
-call win_format	8024 398
-call win_format_name	8423 688
-call win_has_event	9112 284
-call win_is_alive	9397 367
-call win_is_connected	9765 493
-call win_is_dark	10259 280
-call win_is_open_with	10540 360
-call win_leave	10901 652
-call win_let_at	11554 646
-call win_let_ours_read	12201 419
-call win_list_close	12621 457
-call win_list_next	13079 792
-call win_list_open	13872 577
-call win_listen	14450 598
-call win_listener_close	15049 497
-call win_listener_port	15547 439
-call win_look	15987 616
-call win_look_open	16604 695
-call win_message	17300 589
-call win_modifiers	17890 284
-call win_next_event	18175 772
-call win_now_ms	18948 278
-call win_offer	19227 653
-call win_offered	19881 614
-call win_only_one	20496 404
-call win_open	20901 684
-call win_open_note	21586 738
-call win_open_passing	22325 526
-call win_open_with	22852 640
-call win_parent	23493 598
-call win_place_read	24092 908
-call win_process_id	25001 286
-call win_program_close	25288 487
-call win_program_id	25776 423
-call win_program_result	26200 437
-call win_program_spent	26638 741
-call win_program_stream	27380 767
-call win_random	28148 580
-call win_read	28729 762
-call win_read_link	29492 650
-call win_real_path	30143 650
-call win_screen	30794 827
-call win_seek	31622 532
-call win_shown	32155 630
-call win_shut	32786 722
-call win_shut_tight	33509 645
-call win_size	34155 457
-call win_sound_about	34613 713
-call win_sound_close	35327 467
-call win_sound_has_room	35795 421
-call win_sound_open	36217 713
-call win_sound_rest	36931 480
-call win_sound_write	37412 902
-call win_stands	38315 610
-call win_start	38926 1529
-call win_start_locked	40456 1381
-call win_stream_close	41838 477
-call win_stream_finish	42316 496
-call win_stream_is_ready	42813 431
-call win_stream_read	43245 822
-call win_stream_waiting	44068 428
-call win_stream_write	44497 825
-call win_sync	45323 455
-call win_take	45779 649
-call win_trash	46429 570
-call win_trash_close	47000 482
-call win_trash_result	47483 846
-call win_tray_menu	48330 412
-call win_tray_next	48743 284
-call win_tray_remove	49028 233
-call win_tray_show	49262 727
-call win_unix_time	49990 284
-call win_unshut	50275 462
-call win_version	50738 286
-call win_wait	51025 426
-call win_was_called	51452 286
-call win_watch_close	51739 467
-call win_watch_folder	52207 681
-call win_watch_next	52889 736
-call win_window_about	53626 728
-call win_window_close	54355 477
-call win_window_desktop	54833 840
-call win_window_draw	55674 1250
-call win_window_fill	56925 582
-call win_window_grab	57508 570
-call win_window_hide	58079 590
-call win_window_is_on_desktop	58670 446
-call win_window_keep_free	59117 937
-call win_window_least	60055 631
-call win_window_margin	60687 832
-call win_window_menu	61520 626
-call win_window_name	62147 555
-call win_window_number	62703 425
-call win_window_open	63129 857
-call win_window_pointer	63987 586
-call win_window_present	64574 499
-call win_window_put	65074 755
-call win_window_shape	65830 576
-call win_window_shift	66407 631
-call win_window_take_keyboard	67039 517
-call win_window_takes	67557 1025
-call win_window_to_desktop	68583 589
-call win_window_typing	69173 862
-call win_write	70036 765
-call win_written	70802 640
+call win_close	3872 446
+call win_connect	4319 651
+call win_desktop_number	4971 366
+call win_do	5338 643
+call win_drag	5982 917
+call win_drag_done	6900 355
+call win_drag_take	7256 433
+call win_end	7690 347
+call win_format	8038 398
+call win_format_name	8437 688
+call win_has_event	9126 284
+call win_is_alive	9411 367
+call win_is_connected	9779 493
+call win_is_dark	10273 280
+call win_is_open_with	10554 360
+call win_leave	10915 652
+call win_let_at	11568 646
+call win_let_ours_read	12215 419
+call win_list_close	12635 471
+call win_list_next	13107 792
+call win_list_open	13900 577
+call win_listen	14478 598
+call win_listener_close	15077 511
+call win_listener_port	15589 439
+call win_look	16029 616
+call win_look_open	16646 695
+call win_message	17342 589
+call win_modifiers	17932 284
+call win_next_event	18217 772
+call win_now_ms	18990 278
+call win_offer	19269 653
+call win_offered	19923 614
+call win_only_one	20538 404
+call win_open	20943 684
+call win_open_note	21628 738
+call win_open_passing	22367 526
+call win_open_with	22894 640
+call win_parent	23535 598
+call win_place_read	24134 908
+call win_process_id	25043 286
+call win_program_close	25330 501
+call win_program_id	25832 423
+call win_program_result	26256 437
+call win_program_spent	26694 741
+call win_program_stream	27436 767
+call win_random	28204 580
+call win_read	28785 762
+call win_read_link	29548 650
+call win_real_path	30199 650
+call win_screen	30850 827
+call win_seek	31678 532
+call win_shown	32211 630
+call win_shut	32842 722
+call win_shut_tight	33565 645
+call win_size	34211 457
+call win_sound_about	34669 713
+call win_sound_close	35383 481
+call win_sound_has_room	35865 421
+call win_sound_open	36287 713
+call win_sound_rest	37001 480
+call win_sound_write	37482 902
+call win_stands	38385 610
+call win_start	38996 1529
+call win_start_locked	40526 1381
+call win_stream_close	41908 491
+call win_stream_finish	42400 496
+call win_stream_is_ready	42897 431
+call win_stream_read	43329 822
+call win_stream_waiting	44152 428
+call win_stream_write	44581 825
+call win_sync	45407 455
+call win_take	45863 649
+call win_trash	46513 570
+call win_trash_close	47084 496
+call win_trash_result	47581 846
+call win_tray_menu	48428 412
+call win_tray_next	48841 284
+call win_tray_remove	49126 233
+call win_tray_show	49360 727
+call win_unix_time	50088 284
+call win_unshut	50373 476
+call win_version	50850 286
+call win_wait	51137 426
+call win_was_called	51564 286
+call win_watch_close	51851 481
+call win_watch_folder	52333 681
+call win_watch_next	53015 736
+call win_window_about	53752 728
+call win_window_close	54481 491
+call win_window_desktop	54973 840
+call win_window_draw	55814 1250
+call win_window_fill	57065 582
+call win_window_grab	57648 570
+call win_window_hide	58219 590
+call win_window_is_on_desktop	58810 446
+call win_window_keep_free	59257 937
+call win_window_least	60195 631
+call win_window_margin	60827 832
+call win_window_menu	61660 626
+call win_window_name	62287 555
+call win_window_number	62843 425
+call win_window_open	63269 857
+call win_window_pointer	64127 586
+call win_window_present	64714 499
+call win_window_put	65214 755
+call win_window_shape	65970 576
+call win_window_shift	66547 631
+call win_window_take_keyboard	67179 517
+call win_window_takes	67697 1025
+call win_window_to_desktop	68723 589
+call win_window_typing	69313 862
+call win_write	70176 765
+call win_written	70942 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -430,7 +430,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 71443
+values 71583
 
 -- win_about
 local core, library = ...
@@ -568,6 +568,7 @@ local core, library = ...
 local C = library.find("win_close")
 
 return function(file)
+	core.sweep()
 	core.handle("win_close, file", library.kinds.win_file, file)
 	local cell = core.ending("win_close", file, "win_close", true)
 	if not cell then return end
@@ -883,6 +884,7 @@ local core, library = ...
 local C = library.find("win_list_close")
 
 return function(list)
+	core.sweep()
 	core.handle("win_list_close, list", library.kinds.win_list, list)
 	local cell = core.ending("win_list_close", list, "win_list_close", true)
 	if not cell then return end
@@ -963,6 +965,7 @@ local core, library = ...
 local C = library.find("win_listener_close")
 
 return function(listener)
+	core.sweep()
 	core.handle("win_listener_close, listener", library.kinds.win_listener, listener)
 	local cell = core.ending("win_listener_close", listener, "win_listener_close", true)
 	if not cell then return end
@@ -1304,6 +1307,7 @@ local core, library = ...
 local C = library.find("win_program_close")
 
 return function(program)
+	core.sweep()
 	core.handle("win_program_close, program", library.kinds.win_program, program)
 	local cell = core.ending("win_program_close", program, "win_program_close", true)
 	if not cell then return end
@@ -1624,6 +1628,7 @@ local core, library = ...
 local C = library.find("win_sound_close")
 
 return function(sound)
+	core.sweep()
 	core.handle("win_sound_close, sound", library.kinds.win_sound, sound)
 	local cell = core.ending("win_sound_close", sound, "win_sound_close", true)
 	if not cell then return end
@@ -1800,6 +1805,7 @@ local core, library = ...
 local C = library.find("win_stream_close")
 
 return function(stream)
+	core.sweep()
 	core.handle("win_stream_close, stream", library.kinds.win_stream, stream)
 	local cell = core.ending("win_stream_close", stream, "win_stream_close", true)
 	if not cell then return end
@@ -1967,6 +1973,7 @@ local core, library = ...
 local C = library.find("win_trash_close")
 
 return function(trashing)
+	core.sweep()
 	core.handle("win_trash_close, trashing", library.kinds.win_trashing, trashing)
 	local cell = core.ending("win_trash_close", trashing, "win_trash_close", true)
 	if not cell then return end
@@ -2082,6 +2089,7 @@ local core, library = ...
 local C = library.find("win_unshut")
 
 return function(container)
+	core.sweep()
 	core.handle("win_unshut, container", library.kinds.win_container, container)
 	local cell = core.ending("win_unshut", container, "win_unshut", true)
 	if not cell then return end
@@ -2141,6 +2149,7 @@ local core, library = ...
 local C = library.find("win_watch_close")
 
 return function(watch)
+	core.sweep()
 	core.handle("win_watch_close, watch", library.kinds.win_watch, watch)
 	local cell = core.ending("win_watch_close", watch, "win_watch_close", true)
 	if not cell then return end
@@ -2218,6 +2227,7 @@ local core, library = ...
 local C = library.find("win_window_close")
 
 return function(window)
+	core.sweep()
 	core.handle("win_window_close, window", library.kinds.win_window, window)
 	local cell = core.ending("win_window_close", window, "win_window_close", true)
 	if not cell then return end

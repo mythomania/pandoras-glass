@@ -21,27 +21,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs FPDFAction_GetType	declare start_FPDF_InitLibrary;declare FPDFAction_GetType;kind FPDF_ACTION;start FPDF_InitLibrary;
@@ -99,43 +99,43 @@ needs UInt64s
 call FPDFAction_GetType	0 431
 call FPDFAction_GetURIPath	432 1077
 call FPDFBitmap_Create	1510 702
-call FPDFBitmap_Destroy	2213 488
-call FPDFBitmap_FillRect	2702 927
-call FPDFBitmap_GetBuffer	3630 814
-call FPDFBitmap_GetHeight	4445 435
-call FPDFBitmap_GetStride	4881 435
-call FPDFBookmark_GetAction	5317 604
-call FPDFBookmark_GetDest	5922 753
-call FPDFBookmark_GetFirstChild	6676 840
-call FPDFBookmark_GetNextSibling	7517 785
-call FPDFBookmark_GetTitle	8303 836
-call FPDFDest_GetDestPageIndex	9140 669
-call FPDFDest_GetLocationInPage	9810 1385
-call FPDFLink_Enumerate	11196 1056
-call FPDFLink_GetAction	12253 560
-call FPDFLink_GetAnnotRect	12814 777
-call FPDFLink_GetDest	13592 709
-call FPDFText_ClosePage	14302 502
-call FPDFText_CountChars	14805 523
-call FPDFText_GetBoundedText	15329 1212
-call FPDFText_GetLooseCharBox	16542 881
-call FPDFText_GetUnicode	17424 540
-call FPDFText_IsGenerated	17965 615
-call FPDFText_IsHyphen	18581 603
-call FPDFText_LoadPage	19185 649
-call FPDF_CloseDocument	19835 498
-call FPDF_ClosePage	20334 458
-call FPDF_GetLastError	20793 294
-call FPDF_GetPageBoundingBox	21088 739
-call FPDF_GetPageCount	21828 440
-call FPDF_GetPageHeightF	22269 418
-call FPDF_GetPageSizeByIndexF	22688 893
-call FPDF_GetPageWidthF	23582 415
-call FPDF_LoadCustomDocument	23998 1136
-call FPDF_LoadPage	25135 767
-call FPDF_PageToDevice	25903 1346
-call FPDF_RenderPageBitmapWithMatrix	27250 1761
-call FPDF_SetSystemFontInfo	29012 817
+call FPDFBitmap_Destroy	2213 502
+call FPDFBitmap_FillRect	2716 927
+call FPDFBitmap_GetBuffer	3644 814
+call FPDFBitmap_GetHeight	4459 435
+call FPDFBitmap_GetStride	4895 435
+call FPDFBookmark_GetAction	5331 604
+call FPDFBookmark_GetDest	5936 753
+call FPDFBookmark_GetFirstChild	6690 840
+call FPDFBookmark_GetNextSibling	7531 785
+call FPDFBookmark_GetTitle	8317 836
+call FPDFDest_GetDestPageIndex	9154 669
+call FPDFDest_GetLocationInPage	9824 1385
+call FPDFLink_Enumerate	11210 1056
+call FPDFLink_GetAction	12267 560
+call FPDFLink_GetAnnotRect	12828 777
+call FPDFLink_GetDest	13606 709
+call FPDFText_ClosePage	14316 516
+call FPDFText_CountChars	14833 523
+call FPDFText_GetBoundedText	15357 1212
+call FPDFText_GetLooseCharBox	16570 881
+call FPDFText_GetUnicode	17452 540
+call FPDFText_IsGenerated	17993 615
+call FPDFText_IsHyphen	18609 603
+call FPDFText_LoadPage	19213 649
+call FPDF_CloseDocument	19863 512
+call FPDF_ClosePage	20376 472
+call FPDF_GetLastError	20849 294
+call FPDF_GetPageBoundingBox	21144 739
+call FPDF_GetPageCount	21884 440
+call FPDF_GetPageHeightF	22325 418
+call FPDF_GetPageSizeByIndexF	22744 893
+call FPDF_GetPageWidthF	23638 415
+call FPDF_LoadCustomDocument	24054 1136
+call FPDF_LoadPage	25191 767
+call FPDF_PageToDevice	25959 1346
+call FPDF_RenderPageBitmapWithMatrix	27306 1761
+call FPDF_SetSystemFontInfo	29068 817
 declare FPDFAction_GetType	uint64_t @FPDFAction_GetType(void *) __asm__("FPDFAction_GetType");
 declare FPDFAction_GetURIPath	uint64_t @FPDFAction_GetURIPath(void *, void *, void *, uint64_t) __asm__("FPDFAction_GetURIPath");
 declare FPDFBitmap_Create	void * @FPDFBitmap_Create(int32_t, int32_t, int32_t) __asm__("FPDFBitmap_Create");
@@ -200,17 +200,17 @@ kind FPDF_DOCUMENT	address
 kind FPDF_LINK	address
 kind FPDF_PAGE	address
 kind FPDF_TEXTPAGE	address
-layout FPDF_FILEACCESS	29830 1990
-layout FPDF_SYSFONTINFO	31821 5936
-layout FS_MATRIX	37758 2404
-layout FS_RECTF	40163 1779
-layout FS_SIZEF	41943 1043
+layout FPDF_FILEACCESS	29886 1990
+layout FPDF_SYSFONTINFO	31877 5936
+layout FS_MATRIX	37814 2404
+layout FS_RECTF	40219 1779
+layout FS_SIZEF	41999 1043
 release FPDFBitmap_Destroy	release_FPDFBitmap_Destroy
 release FPDFText_ClosePage	release_FPDFText_ClosePage
 release FPDF_CloseDocument	release_FPDF_CloseDocument
 release FPDF_ClosePage	release_FPDF_ClosePage
 start FPDF_InitLibrary	start_FPDF_InitLibrary
-values 42987
+values 43043
 
 -- FPDFAction_GetType
 local core, library = ...
@@ -273,6 +273,7 @@ local core, library = ...
 local C = library.find("FPDFBitmap_Destroy")
 
 return function(bitmap)
+	core.sweep()
 	core.handle("FPDFBitmap_Destroy, bitmap", library.kinds.FPDF_BITMAP, bitmap)
 	local cell = core.ending("FPDFBitmap_Destroy", bitmap, "FPDFBitmap_Destroy", true)
 	if not cell then return end
@@ -530,10 +531,10 @@ return function(page, start_pos)
 		core.raise()
 		return nil, nil, nil
 	end
-	local o1 = tonumber(result)
-	local o2 = tonumber(start_pos_place[0])
 	local o3 = nil
 	if link_annot_place[0] ~= nil then o3 = core.object(library.kinds.FPDF_LINK, link_annot_place[0], nil, false, core.list(page.cell), core.none) end
+	local o1 = tonumber(result)
+	local o2 = tonumber(start_pos_place[0])
 	core.raise()
 	return o1, o2, o3
 end
@@ -603,6 +604,7 @@ local core, library = ...
 local C = library.find("FPDFText_ClosePage")
 
 return function(text_page)
+	core.sweep()
 	core.handle("FPDFText_ClosePage, text_page", library.kinds.FPDF_TEXTPAGE, text_page)
 	local cell = core.ending("FPDFText_ClosePage", text_page, "FPDFText_ClosePage", true)
 	if not cell then return end
@@ -754,6 +756,7 @@ local core, library = ...
 local C = library.find("FPDF_CloseDocument")
 
 return function(document)
+	core.sweep()
 	core.handle("FPDF_CloseDocument, document", library.kinds.FPDF_DOCUMENT, document)
 	local cell = core.ending("FPDF_CloseDocument", document, "FPDF_CloseDocument", true)
 	if not cell then return end
@@ -769,6 +772,7 @@ local core, library = ...
 local C = library.find("FPDF_ClosePage")
 
 return function(page)
+	core.sweep()
 	core.handle("FPDF_ClosePage, page", library.kinds.FPDF_PAGE, page)
 	local cell = core.ending("FPDF_ClosePage", page, "FPDF_ClosePage", true)
 	if not cell then return end

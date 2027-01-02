@@ -61,7 +61,7 @@ return function(sys)
 		end
 		-- set_chunk(fourcc, webp_data): The muxer's or the animation encoder's.
 		local function set_metadata_chunks(set_chunk)
-			--: is(set_chunk, Function({ String, c_webp.WebPData }, { Boolean }))
+			--: is(set_chunk, Function({ memories.View, c_webp.WebPData }, { Boolean }))
 			--: returns()
 			local function set_metadata_chunk(fourcc, metadata)
 				--: is(fourcc, String); is(metadata, Optional(String))
@@ -69,7 +69,7 @@ return function(sys)
 				if not metadata then return end
 				local webp_data = webp.new.WebPData(1)
 				webp_data:set_bytes(0, memory.view(metadata))
-				require_webp_success(set_chunk(fourcc, webp_data))
+				require_webp_success(set_chunk(memory.view(fourcc), webp_data))
 			end
 			set_metadata_chunk("ICCP", requested_image.icc_profile)
 			set_metadata_chunk("EXIF", requested_image.exif_bytes)
@@ -89,7 +89,7 @@ return function(sys)
 			if not mux then error(FAILED_MESSAGE, 0) end
 			set_metadata_chunks(function(fourcc, webp_data) return webp.WebPMuxSetChunk(mux, fourcc, webp_data, 1) == webp.WEBP_MUX_OK end)
 			local muxed_image = webp.new.WebPData(1)
-			require_webp_success(webp.WebPMuxAssemble(mux, muxed_image) == webp.WEBP_MUX_OK)
+			require_webp_success(webp.WebPMuxAssemble(mux, muxed_image) ~= nil)
 			return file_bytes_from_webp_data(muxed_image)
 		end
 

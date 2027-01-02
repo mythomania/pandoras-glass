@@ -37,8 +37,10 @@ function Id:is_open()
 	return kind.is_there(self.value)
 end
 
-return function(drop)
-	--: is(drop, Function({ Cell }, {}))
+-- drop_later: releases a cell at the start of a later call. `keep` is called after a call's arguments have been checked, and ending an
+-- object can run callbacks, which can change those.
+return function(drop_later)
+	--: is(drop_later, Function({ Cell }, {}))
 	local ids = {}
 
 	-- key: its bytes. value: for C, in its own memory
@@ -71,19 +73,14 @@ return function(drop)
 		end
 		local list = owner.kept
 		owner.kept = {}
-		-- Dropping can run code of the library, so all ids are checked first.
-		local gone = {}
-		--: is(gone, List(Kept))
 		for _, one in ipairs(list) do
-			local to = one.id.kind.is_there(one.id.value) and owner.kept or gone
-			to[#to + 1] = one
-		end
-		owner.next_purge = math.max(2 * #owner.kept, 32)
-		for _, one in ipairs(gone) do
-			if one.cell then
-				drop(one.cell)
+			if one.id.kind.is_there(one.id.value) then
+				owner.kept[#owner.kept + 1] = one
+			elseif one.cell then
+				drop_later(one.cell)
 			end
 		end
+		owner.next_purge = math.max(2 * #owner.kept, 32)
 	end
 
 	function ids.keep(owner, id, cell)

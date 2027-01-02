@@ -105,6 +105,19 @@ return function(outside)
 		end
 	end
 
+	-- The same for a string that C created for the caller. release: the Ending for it
+	function tools.string_at_and_release(address, release)
+		if address == nil then
+			return nil
+		end
+		local is_copied, text_or_error = pcall(C_string, address)
+		release.call(tools.unconst(address))
+		if not is_copied then
+			error(text_or_error, 0)
+		end
+		return text_or_error
+	end
+
 	-- `count` bytes from C as a String.
 	function tools.string_of(address, count)
 		if count < 0 then error("C returned a negative length", 3) end

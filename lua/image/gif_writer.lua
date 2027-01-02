@@ -84,17 +84,49 @@ local function split_color_box(color_box)
 	return create_color_box(lower_points), create_color_box(upper_points)
 end
 
--- frame_palette: red, green and blue of each color.
-local function find_closest_palette_index(frame_palette, color_count, red, green, blue)
-	--: is(frame_palette, memories.Bytes); is(color_count, Number); is(red, Number); is(green, Number); is(blue, Number)
-	--: returns(Number)
-	local closest_index, closest_distance = 0, math.huge
-	for k = 0, color_count - 1 do
-		local r, g, b = red - frame_palette:get(3 * k), green - frame_palette:get(3 * k + 1), blue - frame_palette:get(3 * k + 2)
-		local distance = RED_WEIGHT * r * r + GREEN_WEIGHT * g * g + BLUE_WEIGHT * b * b
-		if distance < closest_distance then closest_index, closest_distance = k, distance end
+-- Returns a function that returns the index of the palette color closest to a red, green and blue, each a whole number from 0 to 255; of
+-- equally close ones, the lowest index. frame_palette: red, green and blue of each color, copied.
+local function create_closest_palette_index_finder(frame_palette, color_count)
+	--: is(frame_palette, memories.Bytes); is(color_count, Number)
+	--: returns(Function({ Number, Number, Number }, { Number }))
+	-- The palette sorted by green.
+	local sorted_palette_indices, sorted_reds, sorted_greens, sorted_blues = {}, {}, {}, {}
+	--: is(sorted_palette_indices, List(Number)); is(sorted_reds, List(Number)); is(sorted_greens, List(Number)); is(sorted_blues, List(Number))
+	for palette_index = 0, color_count - 1 do sorted_palette_indices[palette_index + 1] = palette_index end
+	table.sort(sorted_palette_indices, function(one, other) return frame_palette:get(3 * one + 1) < frame_palette:get(3 * other + 1) end)
+	for position, palette_index in ipairs(sorted_palette_indices) do
+		sorted_reds[position], sorted_greens[position], sorted_blues[position] = frame_palette:get(3 * palette_index), frame_palette:get(3 * palette_index + 1), frame_palette:get(3 * palette_index + 2)
 	end
-	return closest_index
+	-- For each green + 1, the first position whose color has at least as much of it.
+	local first_position_by_green, first_position = {}, 1 --: is(first_position_by_green, List(Number))
+	for green = 0, 255 do
+		while first_position <= color_count and (sorted_greens[first_position] or 0) < green do first_position = first_position + 1 end
+		first_position_by_green[green + 1] = first_position
+	end
+	return function(red, green, blue)
+		--: is(red, Number); is(green, Number); is(blue, Number)
+		--: returns(Number)
+		local closest_index, closest_distance = 0, math.huge
+		local middle_position = first_position_by_green[green + 1] or 1
+		-- Each loop ends at the first color whose green alone is too far away, as it is for all that follow.
+		for position = middle_position, color_count do
+			local green_difference = (sorted_greens[position] or 0) - green
+			local green_distance = GREEN_WEIGHT * green_difference * green_difference
+			if green_distance > closest_distance then break end
+			local red_difference, blue_difference, palette_index = red - (sorted_reds[position] or 0), blue - (sorted_blues[position] or 0), sorted_palette_indices[position] or 0
+			local distance = RED_WEIGHT * red_difference * red_difference + green_distance + BLUE_WEIGHT * blue_difference * blue_difference
+			if distance < closest_distance or distance == closest_distance and palette_index < closest_index then closest_index, closest_distance = palette_index, distance end
+		end
+		for position = middle_position - 1, 1, -1 do
+			local green_difference = green - (sorted_greens[position] or 0)
+			local green_distance = GREEN_WEIGHT * green_difference * green_difference
+			if green_distance > closest_distance then break end
+			local red_difference, blue_difference, palette_index = red - (sorted_reds[position] or 0), blue - (sorted_blues[position] or 0), sorted_palette_indices[position] or 0
+			local distance = RED_WEIGHT * red_difference * red_difference + green_distance + BLUE_WEIGHT * blue_difference * blue_difference
+			if distance < closest_distance or distance == closest_distance and palette_index < closest_index then closest_index, closest_distance = palette_index, distance end
+		end
+		return closest_index
+	end
 end
 
 -- Chooses up to max_colors colors for the points, into colors: median cut, which halves the pixels of the group that is spread the widest
@@ -145,8 +177,9 @@ local function choose_palette(memory, points, max_colors, passes, frame_palette)
 	move_colors_to_middles()
 	for _ = 1, color_count > 1 and passes or 0 do
 		cluster_color_sums:fill(0, 4 * color_count, 0)
+		local find_closest_palette_index = create_closest_palette_index_finder(frame_palette, color_count)
 		for _, point in ipairs(all_points) do
-			add_to_color(find_closest_palette_index(frame_palette, color_count, floor(point.mean_red), floor(point.mean_green), floor(point.mean_blue)), point)
+			add_to_color(find_closest_palette_index(floor(point.mean_red), floor(point.mean_green), floor(point.mean_blue)), point)
 		end
 		move_colors_to_middles()
 	end
@@ -339,6 +372,7 @@ function M.create_gif_writer(memory, requested_image, is_animation)
 		-- Where a picture's colors lie outside of the chosen ones, what is missing adds up without end and comes out as specks further on.
 		-- So a pixel is moved by no more than about as far as the colors are apart: 16 of 255 for 256 colors, more for fewer.
 		local limit = min(floor(4096 / color_count), 128)
+		local find_closest_palette_index = create_closest_palette_index_finder(frame_palette, color_count)
 		closest_palette_index_by_color:fill(0, 2 ^ 18, -1)
 		dither_error_sums:fill(0, 6 * (w + 2), 0)
 		local function moved(value, error_index)
@@ -376,7 +410,7 @@ function M.create_gif_writer(memory, requested_image, is_animation)
 					local place = rshift(red, 2) * 4096 + rshift(green, 2) * 64 + rshift(blue, 2)
 					local chosen = closest_palette_index_by_color:get(place)
 					if chosen < 0 then
-						chosen = find_closest_palette_index(frame_palette, color_count, red, green, blue)
+						chosen = find_closest_palette_index(red, green, blue)
 						closest_palette_index_by_color:set(place, chosen)
 					end
 					frame_palette_indices:set(y * w + x, chosen)

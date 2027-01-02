@@ -169,27 +169,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -339,121 +339,121 @@ call access	769 584
 call bind	1354 685
 call chmod	2040 605
 call clock_gettime	2646 638
-call close	3285 591
-call closedir	3877 599
-call connect	4477 700
-call dup	5178 556
-call endusershell	5735 227
-call epoll_create1	5963 667
-call epoll_ctl	6631 1001
-call epoll_wait	7633 941
-call fcntl.F_GETFD	8575 551
-call fcntl.F_GETFL	9127 551
-call fcntl.F_GETLEASE	9679 563
-call fcntl.F_GETOWN	10243 554
-call fcntl.F_GETPIPE_SZ	10798 569
-call fcntl.F_GETSIG	11368 555
-call fcntl.F_GET_SEALS	11924 566
-call fcntl.F_SETFL	12491 693
-call flock	13185 635
-call fsync	13821 494
-call ftruncate	14316 635
-call futimens	14952 764
-call getcwd	15717 631
-call getegid	16349 272
-call geteuid	16622 272
-call getgid	16895 270
-call getpgrp	17166 411
-call getpid	17578 270
-call getppid	17849 272
-call getsockname	18122 1050
-call getsockopt.SO_PEERCRED	19173 1401
-call getuid	20575 270
-call getxattr	20846 740
-call inotify_add_watch	21587 674
-call inotify_init1	22262 668
-call inotify_rm_watch	22931 610
-call kill	23542 521
-call lgetxattr	24064 746
-call link	24811 477
-call listen	25289 580
-call listxattr	25870 764
-call llistxattr	26635 769
-call lremovexattr	27405 519
-call lseek	27925 726
-call lsetxattr	28652 862
-call lstat	29515 552
-call memfd_create	30068 717
-call mkdir	30786 605
-call open	31392 718
-call open.O_CREAT	32111 928
-call opendir	33040 549
-call pipe2	33590 856
-call poll	34447 893
-call posix_getdents	35341 950
-call posix_openpt	36292 675
-call posix_spawn	36968 1065
-call posix_spawn_file_actions_addchdir_np	38034 617
-call posix_spawn_file_actions_addclose	38652 607
-call posix_spawn_file_actions_adddup2	39260 1065
-call posix_spawn_file_actions_addopen	40326 928
-call posix_spawn_file_actions_destroy	41255 613
-call posix_spawn_file_actions_init	41869 590
-call posix_spawnattr_destroy	42460 567
-call posix_spawnattr_init	43028 555
-call posix_spawnattr_setflags	43584 668
-call prctl.PR_SET_NAME	44253 501
-call prctl.PR_SET_NO_NEW_PRIVS	44755 901
-call prctl.PR_SET_PDEATHSIG	45657 515
-call prctl.PR_SET_SECCOMP	46173 992
-call pread	47166 885
-call ptsname_r	48052 732
-call pwrite	48785 837
-call read	49623 789
-call readdir	50413 555
-call readlink	50969 687
-call realpath	51657 662
-call recvmsg	52320 1071
-call removexattr	53392 515
-call rename	53908 485
-call renameat2	54394 895
-call rmdir	55290 441
-call sendmsg	55732 1083
-call setpriority	56816 663
-call setrlimit	57480 690
-call setsid	58171 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	58581 1005
-call setsockopt.SO_REUSEADDR	59587 943
-call setsockopt.TCP_NODELAY	60531 937
-call setusershell	61469 227
-call setxattr	61697 855
-call sigaddset	62553 658
-call sigemptyset	63212 531
-call sigismember	63744 658
-call sigpending	64403 528
-call sigprocmask	64932 1024
-call sigtimedwait	65957 1104
-call socket	67062 945
-call socketpair	68008 1083
-call stat	69092 548
-call statvfs	69641 570
-call statx	70212 1041
-call strerror	71254 357
-call symlink	71612 489
-call sync	72102 211
-call syncfs	72314 497
-call syscall.SYS_ioctl	72812 921
-call syscall.SYS_landlock_create_ruleset	73734 1091
-call syscall.SYS_landlock_restrict_self	74826 785
-call syscall.SYS_pidfd_open	75612 759
-call tcgetattr	76372 701
-call tcsetwinsize	77074 689
-call tzset	77764 213
-call unlink	77978 444
-call unlockpt	78423 503
-call vhangup	78927 401
-call waitpid	79329 771
-call write	80101 740
+call close	3285 605
+call closedir	3891 613
+call connect	4505 700
+call dup	5206 556
+call endusershell	5763 227
+call epoll_create1	5991 667
+call epoll_ctl	6659 1001
+call epoll_wait	7661 941
+call fcntl.F_GETFD	8603 551
+call fcntl.F_GETFL	9155 551
+call fcntl.F_GETLEASE	9707 563
+call fcntl.F_GETOWN	10271 554
+call fcntl.F_GETPIPE_SZ	10826 569
+call fcntl.F_GETSIG	11396 555
+call fcntl.F_GET_SEALS	11952 566
+call fcntl.F_SETFL	12519 693
+call flock	13213 635
+call fsync	13849 494
+call ftruncate	14344 635
+call futimens	14980 764
+call getcwd	15745 631
+call getegid	16377 272
+call geteuid	16650 272
+call getgid	16923 270
+call getpgrp	17194 411
+call getpid	17606 270
+call getppid	17877 272
+call getsockname	18150 1050
+call getsockopt.SO_PEERCRED	19201 1401
+call getuid	20603 270
+call getxattr	20874 740
+call inotify_add_watch	21615 674
+call inotify_init1	22290 668
+call inotify_rm_watch	22959 610
+call kill	23570 521
+call lgetxattr	24092 746
+call link	24839 477
+call listen	25317 580
+call listxattr	25898 764
+call llistxattr	26663 769
+call lremovexattr	27433 519
+call lseek	27953 726
+call lsetxattr	28680 862
+call lstat	29543 552
+call memfd_create	30096 717
+call mkdir	30814 605
+call open	31420 718
+call open.O_CREAT	32139 928
+call opendir	33068 549
+call pipe2	33618 856
+call poll	34475 893
+call posix_getdents	35369 950
+call posix_openpt	36320 675
+call posix_spawn	36996 1065
+call posix_spawn_file_actions_addchdir_np	38062 617
+call posix_spawn_file_actions_addclose	38680 607
+call posix_spawn_file_actions_adddup2	39288 1065
+call posix_spawn_file_actions_addopen	40354 928
+call posix_spawn_file_actions_destroy	41283 627
+call posix_spawn_file_actions_init	41911 590
+call posix_spawnattr_destroy	42502 581
+call posix_spawnattr_init	43084 555
+call posix_spawnattr_setflags	43640 668
+call prctl.PR_SET_NAME	44309 501
+call prctl.PR_SET_NO_NEW_PRIVS	44811 901
+call prctl.PR_SET_PDEATHSIG	45713 515
+call prctl.PR_SET_SECCOMP	46229 992
+call pread	47222 885
+call ptsname_r	48108 732
+call pwrite	48841 837
+call read	49679 789
+call readdir	50469 555
+call readlink	51025 687
+call realpath	51713 662
+call recvmsg	52376 1071
+call removexattr	53448 515
+call rename	53964 485
+call renameat2	54450 895
+call rmdir	55346 441
+call sendmsg	55788 1083
+call setpriority	56872 663
+call setrlimit	57536 690
+call setsid	58227 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	58637 1005
+call setsockopt.SO_REUSEADDR	59643 943
+call setsockopt.TCP_NODELAY	60587 937
+call setusershell	61525 227
+call setxattr	61753 855
+call sigaddset	62609 658
+call sigemptyset	63268 531
+call sigismember	63800 658
+call sigpending	64459 528
+call sigprocmask	64988 1024
+call sigtimedwait	66013 1104
+call socket	67118 945
+call socketpair	68064 1083
+call stat	69148 548
+call statvfs	69697 570
+call statx	70268 1041
+call strerror	71310 357
+call symlink	71668 489
+call sync	72158 211
+call syncfs	72370 497
+call syscall.SYS_ioctl	72868 921
+call syscall.SYS_landlock_create_ruleset	73790 1091
+call syscall.SYS_landlock_restrict_self	74882 785
+call syscall.SYS_pidfd_open	75668 759
+call tcgetattr	76428 701
+call tcsetwinsize	77130 689
+call tzset	77820 213
+call unlink	78034 444
+call unlockpt	78479 503
+call vhangup	78983 401
+call waitpid	79385 771
+call write	80157 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -602,29 +602,29 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	80842 466
-layout dirent	81309 864
-layout epoll_event	82174 1877
-layout iovec	84052 1037
-layout landlock_ruleset_attr	85090 3979
-layout msghdr	89070 2792
-layout pollfd	91863 1642
-layout rlimit	93506 739
-layout siginfo_t	94246 2295
-layout sigset_t	96542 195
-layout sock_filter	96738 1692
-layout sock_fprog	98431 995
-layout stat	99427 3066
-layout statvfs	102494 1727
-layout statx	104222 4266
-layout termios	108489 817
-layout timespec	109307 759
-layout winsize	110067 1230
+layout cmsghdr	80898 466
+layout dirent	81365 864
+layout epoll_event	82230 1877
+layout iovec	84108 1037
+layout landlock_ruleset_attr	85146 3979
+layout msghdr	89126 2792
+layout pollfd	91919 1642
+layout rlimit	93562 739
+layout siginfo_t	94302 2295
+layout sigset_t	96598 195
+layout sock_filter	96794 1692
+layout sock_fprog	98487 995
+layout stat	99483 3066
+layout statvfs	102550 1727
+layout statx	104278 4266
+layout termios	108545 817
+layout timespec	109363 759
+layout winsize	110123 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 111298
+values 111354
 
 -- accept4
 local core, library = ...
@@ -747,6 +747,7 @@ local core, library = ...
 local C = library.find("close")
 
 return function(fd)
+	core.sweep()
 	core.handle("close, fd", library.kinds.Descriptor, fd)
 	local cell = core.ending("close", fd, "close", false)
 	if not cell then return end
@@ -770,6 +771,7 @@ local core, library = ...
 local C = library.find("closedir")
 
 return function(it)
+	core.sweep()
 	core.handle("closedir, it", library.kinds.DIR, it)
 	local cell = core.ending("closedir", it, "closedir", false)
 	if not cell then return end
@@ -2025,6 +2027,7 @@ local core, library = ...
 local C = library.find("posix_spawn_file_actions_destroy")
 
 return function(fa)
+	core.sweep()
 	core.handle("posix_spawn_file_actions_destroy, fa", library.kinds.posix_spawn_file_actions_t, fa)
 	local cell = core.ending("posix_spawn_file_actions_destroy", fa, "posix_spawn_file_actions_destroy", false)
 	if not cell then return end
@@ -2048,8 +2051,8 @@ return function()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call(fa_place)
-	local o1 = tonumber(result)
 	local o2 = core.object(library.kinds.posix_spawn_file_actions_t, fa_place, library.endings.posix_spawn_file_actions_destroy, true, core.none, core.none)
+	local o1 = tonumber(result)
 	core.raise()
 	return o1, o2
 end
@@ -2059,6 +2062,7 @@ local core, library = ...
 local C = library.find("posix_spawnattr_destroy")
 
 return function(attr)
+	core.sweep()
 	core.handle("posix_spawnattr_destroy, attr", library.kinds.posix_spawnattr_t, attr)
 	local cell = core.ending("posix_spawnattr_destroy", attr, "posix_spawnattr_destroy", false)
 	if not cell then return end
@@ -2082,8 +2086,8 @@ return function()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call(attr_place)
-	local o1 = tonumber(result)
 	local o2 = core.object(library.kinds.posix_spawnattr_t, attr_place, library.endings.posix_spawnattr_destroy, true, core.none, core.none)
+	local o1 = tonumber(result)
 	core.raise()
 	return o1, o2
 end

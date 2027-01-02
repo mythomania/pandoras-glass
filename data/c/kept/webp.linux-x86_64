@@ -2,7 +2,7 @@ Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept betwe
 version webp 1.6.0
 entry webp webp 1.6.0 linux-x86_64 webp/encode.h webp/mux.h ; data/c/webp/ data/c/LIBC/ ; data/c/claims/webp/looked-up.claims ; ;
 file 310e162706b30c65
-input 4e208437903f86c4 data/c/claims/webp/looked-up.claims
+input 750a470d78ad94b4 data/c/claims/webp/looked-up.claims
 input da561a739089be34 data/c/libc/features.h
 input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
@@ -34,27 +34,27 @@ input 742e23507aab4a72 lua/bind/argument_checks.lua
 input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
-input 5d1f6a8eb5740fb9 lua/bind/call_plan.lua
-input c12a1c6336c1fa07 lua/bind/call_plan_builder.lua
+input 7d616f98e4c34c94 lua/bind/call_plan.lua
+input 9c1bbd6b29ad02e9 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input b8c5f37d6574a599 lua/bind/core.lua
+input 21af1574bdf090aa lua/bind/core.lua
 input d2bfc19c3cb3a983 lua/bind/declarations.lua
 input 3296f246213b78af lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
 input 2adbf8767dbcb796 lua/bind/from_headers/write_bindings.lua
-input 5f5cbb5813425299 lua/bind/handle_ids.lua
+input 29b146069014e59a lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input 96a8392ffa848cfb lua/bind/library.lua
-input ab5d91df646c2344 lua/bind/lifetimes.lua
+input 5dcb11ee987fbc95 lua/bind/lifetimes.lua
 input e8cbea8bc933239b lua/bind/preprocess.lua
-input 705c8d054d83d3f1 lua/bind/raw.lua
+input 094a00865dc66d7a lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
 input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input c27a7edab391df74 lua/bind/wrappers.lua
+input 1ac6da1bb542ceab lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -64,7 +64,7 @@ needs Int64s
 needs UInt16s	
 needs UInt32s	
 needs UInt64s	
-needs WebPAnimEncoderAdd	declare type_WebPPicture;declare type_WebPConfig;declare WebPAnimEncoderAdd;layout WebPConfig;layout WebPPicture;kind WebPAnimEncoder;
+needs WebPAnimEncoderAdd	declare type_WebPPicture;declare release_WebPFree;declare type_WebPConfig;declare WebPAnimEncoderAdd;layout WebPConfig;layout WebPPicture;kind WebPAnimEncoder;release WebPFree;
 needs WebPAnimEncoderAssemble	declare type_WebPData;declare release_WebPFree;declare WebPAnimEncoderAssemble;layout WebPData;kind WebPAnimEncoder;release WebPFree;
 needs WebPAnimEncoderDelete	declare WebPAnimEncoderDelete;kind WebPAnimEncoder;
 needs WebPAnimEncoderNewInternal	declare type_WebPAnimEncoderOptions;declare release_WebPAnimEncoderDelete;declare WebPAnimEncoderNewInternal;layout WebPAnimEncoderOptions;kind WebPAnimEncoder;release WebPAnimEncoderDelete;
@@ -74,7 +74,7 @@ needs WebPAnimEncoderSetChunk	declare type_WebPData;declare WebPAnimEncoderSetCh
 needs WebPConfig	declare type_WebPConfig;layout WebPConfig;
 needs WebPConfigInitInternal	declare type_WebPConfig;declare WebPConfigInitInternal;layout WebPConfig;
 needs WebPData	declare type_WebPData;layout WebPData;
-needs WebPEncode	declare type_WebPConfig;declare type_WebPPicture;declare type_WebPMemoryWriter;declare release_WebPFree;declare output_writer_WebPMemoryWrite;declare WebPEncode;layout WebPConfig;layout WebPMemoryWriter;layout WebPPicture;release WebPFree;
+needs WebPEncode	declare type_WebPConfig;declare type_WebPPicture;declare release_WebPFree;declare type_WebPMemoryWriter;declare output_writer_WebPMemoryWrite;declare WebPEncode;layout WebPConfig;layout WebPMemoryWriter;layout WebPPicture;release WebPFree;
 needs WebPMemoryWriter	declare type_WebPMemoryWriter;layout WebPMemoryWriter;
 needs WebPMuxAssemble	declare type_WebPData;declare release_WebPFree;declare WebPMuxAssemble;layout WebPData;kind WebPMux;release WebPFree;
 needs WebPMuxCreateInternal	declare type_WebPData;declare release_WebPMuxDelete;declare WebPMuxCreateInternal;layout WebPData;kind WebPMux;release WebPMuxDelete;
@@ -82,31 +82,31 @@ needs WebPMuxDelete	declare WebPMuxDelete;kind WebPMux;
 needs WebPMuxSetChunk	declare type_WebPData;declare WebPMuxSetChunk;layout WebPData;kind WebPMux;
 needs WebPPicture	declare type_WebPPicture;layout WebPPicture;
 needs WebPValidateConfig	declare type_WebPConfig;declare WebPValidateConfig;layout WebPConfig;
-call WebPAnimEncoderAdd	0 1863
-call WebPAnimEncoderAssemble	1864 1303
-call WebPAnimEncoderDelete	3168 495
-call WebPAnimEncoderNewInternal	3664 1065
-call WebPAnimEncoderOptionsInitInternal	4730 682
-call WebPAnimEncoderSetChunk	5413 1220
-call WebPConfigInitInternal	6634 816
-call WebPEncode	7451 2130
-call WebPMuxAssemble	9582 1161
-call WebPMuxCreateInternal	10744 1037
-call WebPMuxDelete	11782 447
-call WebPMuxSetChunk	12230 1140
-call WebPValidateConfig	13371 574
+call WebPAnimEncoderAdd	0 2278
+call WebPAnimEncoderAssemble	2279 1684
+call WebPAnimEncoderDelete	3964 509
+call WebPAnimEncoderNewInternal	4474 1064
+call WebPAnimEncoderOptionsInitInternal	5539 682
+call WebPAnimEncoderSetChunk	6222 1404
+call WebPConfigInitInternal	7627 801
+call WebPEncode	8429 2580
+call WebPMuxAssemble	11010 1407
+call WebPMuxCreateInternal	12418 1036
+call WebPMuxDelete	13455 461
+call WebPMuxSetChunk	13917 1316
+call WebPValidateConfig	15234 574
 declare WebPAnimEncoderAdd	int32_t @WebPAnimEncoderAdd(void *, void *, int32_t, void *) __asm__("WebPAnimEncoderAdd");
 declare WebPAnimEncoderAssemble	int32_t @WebPAnimEncoderAssemble(void *, void *) __asm__("WebPAnimEncoderAssemble");
 declare WebPAnimEncoderDelete	void @WebPAnimEncoderDelete(void *) __asm__("WebPAnimEncoderDelete");
 declare WebPAnimEncoderNewInternal	void * @WebPAnimEncoderNewInternal(int32_t, int32_t, void *, int32_t) __asm__("WebPAnimEncoderNewInternal");
 declare WebPAnimEncoderOptionsInitInternal	int32_t @WebPAnimEncoderOptionsInitInternal(void *, int32_t) __asm__("WebPAnimEncoderOptionsInitInternal");
-declare WebPAnimEncoderSetChunk	int32_t @WebPAnimEncoderSetChunk(void *, const char *, void *, int32_t) __asm__("WebPAnimEncoderSetChunk");
+declare WebPAnimEncoderSetChunk	int32_t @WebPAnimEncoderSetChunk(void *, void *, void *, int32_t) __asm__("WebPAnimEncoderSetChunk");
 declare WebPConfigInitInternal	int32_t @WebPConfigInitInternal(void *, uint32_t, float, int32_t) __asm__("WebPConfigInitInternal");
 declare WebPEncode	int32_t @WebPEncode(void *, void *) __asm__("WebPEncode");
 declare WebPMuxAssemble	int32_t @WebPMuxAssemble(void *, void *) __asm__("WebPMuxAssemble");
 declare WebPMuxCreateInternal	void * @WebPMuxCreateInternal(void *, int32_t, int32_t) __asm__("WebPMuxCreateInternal");
 declare WebPMuxDelete	void @WebPMuxDelete(void *) __asm__("WebPMuxDelete");
-declare WebPMuxSetChunk	int32_t @WebPMuxSetChunk(void *, const char *, void *, int32_t) __asm__("WebPMuxSetChunk");
+declare WebPMuxSetChunk	int32_t @WebPMuxSetChunk(void *, void *, void *, int32_t) __asm__("WebPMuxSetChunk");
 declare WebPValidateConfig	int32_t @WebPValidateConfig(void *) __asm__("WebPValidateConfig");
 declare output_writer_WebPMemoryWrite	int32_t @output_writer_WebPMemoryWrite(void *, uint64_t, void *) __asm__("WebPMemoryWrite");
 declare release_WebPAnimEncoderDelete	void @release_WebPAnimEncoderDelete(void *) __asm__("WebPAnimEncoderDelete");
@@ -119,15 +119,15 @@ declare type_WebPMemoryWriter	typedef struct { void * mem; uint64_t size; uint64
 declare type_WebPPicture	typedef struct { int32_t use_argb; uint32_t colorspace; int32_t width; int32_t height; void * y; void * u; void * v; int32_t y_stride; int32_t uv_stride; void * a; int32_t a_stride; uint32_t pad1[2]; void * argb; int32_t argb_stride; uint32_t pad2[3]; void * writer; void * custom_ptr; int32_t extra_info_type; void * extra_info; void * stats; uint32_t error_code; void * progress_hook; void * user_data; uint32_t pad3[3]; void * pad4; void * pad5; uint32_t pad6[8]; void * memory_; void * memory_argb_; void * pad7[2]; } @type_WebPPicture;
 kind WebPAnimEncoder	address
 kind WebPMux	address
-layout WebPAnimEncoderOptions	13946 1350
-layout WebPConfig	15297 9458
-layout WebPData	24756 987
-layout WebPMemoryWriter	25744 1120
-layout WebPPicture	26865 8032
+layout WebPAnimEncoderOptions	15809 1350
+layout WebPConfig	17160 9445
+layout WebPData	26606 987
+layout WebPMemoryWriter	27594 1120
+layout WebPPicture	28715 8101
 release WebPAnimEncoderDelete	release_WebPAnimEncoderDelete
 release WebPFree	release_WebPFree
 release WebPMuxDelete	release_WebPMuxDelete
-values 34898
+values 36817
 
 -- WebPAnimEncoderAdd
 local core, library = ...
@@ -153,12 +153,14 @@ return function(enc, frame, timestamp_ms, config)
 	local call = C
 	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 or config.store.leads_back then call = core.calling(library, C, core.list(enc, frame, config)) end
 	local result = call(enc.cell.pointer, (frame and frame.p), timestamp_ms, config.p)
+	local copy_error = core.release_addresses_written_by_c(library, not (result == 0 or result == false), { { struct_memory = frame, address_field_name = "memory_", address_release = library.endings.WebPFree, gives_lua_a_copy = false }, { struct_memory = frame, address_field_name = "memory_argb_", address_release = library.endings.WebPFree, gives_lua_a_copy = false } })
 	core.settle(frame, frame_reads, not (result == 0 or result == false))
 	if result == 0 or result == false then
 		core.raise()
 		return nil
 	end
 	local o1 = tonumber(result)
+	if copy_error then error(copy_error, 0) end
 	core.raise()
 	return o1
 end
@@ -177,17 +179,19 @@ return function(enc, webp_data)
 	core.clear_address_written_by_c(webp_data, "bytes")
 	core.connect("WebPAnimEncoderAssemble, webp_data", webp_data, false, webp_data_reads, library)
 	core.separate("WebPAnimEncoderAssemble", { webp_data or false, true, webp_data_reads })
+	core.right(core.is_created_and_owned_by_lua(enc.cell), "WebPAnimEncoderAssemble, enc", "what is called for it has to be remembered, which is only possible for an object that Lua created and owns")
 	core.remember_for_object(enc.cell, "WebPAnimEncoderAssemble")
 	local call = C
 	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(enc, webp_data)) end
 	local result = call(enc.cell.pointer, webp_data.p)
-	core.copy_and_release_address_written_by_c(webp_data, "bytes", library, library.endings.WebPFree)
+	local copy_error = core.release_addresses_written_by_c(library, not (result == 0 or result == false), { { struct_memory = webp_data, address_field_name = "bytes", address_release = library.endings.WebPFree, gives_lua_a_copy = true } })
 	core.settle(webp_data, webp_data_reads, not (result == 0 or result == false))
 	if result == 0 or result == false then
 		core.raise()
 		return nil
 	end
 	local o1 = tonumber(result)
+	if copy_error then error(copy_error, 0) end
 	core.raise()
 	return o1
 end
@@ -197,6 +201,7 @@ local core, library = ...
 local C = library.find("WebPAnimEncoderDelete")
 
 return function(enc)
+	core.sweep()
 	core.handle("WebPAnimEncoderDelete, enc", library.kinds.WebPAnimEncoder, enc)
 	local cell = core.ending("WebPAnimEncoderDelete", enc, "WebPAnimEncoderDelete", true)
 	if not cell then return end
@@ -226,7 +231,7 @@ return function(width, height, enc_options, p4)
 		core.raise()
 		return nil
 	end
-	local o1 = core.object(library.kinds.WebPAnimEncoder, result, library.endings.WebPAnimEncoderDelete, false, core.none, core.none)
+	local o1 = core.object(library.kinds.WebPAnimEncoder, result, library.endings.WebPAnimEncoderDelete, true, core.none, core.none)
 	core.raise()
 	return o1
 end
@@ -261,16 +266,17 @@ local chunk_data_reads = {  }
 return function(enc, fourcc, chunk_data, copy_data)
 	core.sweep()
 	core.handle("WebPAnimEncoderSetChunk, enc", library.kinds.WebPAnimEncoder, enc)
-	core.text("WebPAnimEncoderSetChunk, fourcc", fourcc)
+	core.memory("WebPAnimEncoderSetChunk, fourcc", library.layouts.Bytes, fourcc, 4)
 	core.memory("WebPAnimEncoderSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
 	core.writable(chunk_data)
 	core.choice("WebPAnimEncoderSetChunk, copy_data", copy_data, copy_data_values)
+	core.apart("WebPAnimEncoderSetChunk, enc and fourcc", enc.cell, fourcc.store, true, false)
 	core.apart("WebPAnimEncoderSetChunk, enc and chunk_data", enc.cell, chunk_data.store, true, false)
 	core.connect("WebPAnimEncoderSetChunk, chunk_data", chunk_data, true, chunk_data_reads, library)
-	core.separate("WebPAnimEncoderSetChunk", { chunk_data or false, false, chunk_data_reads })
+	core.separate("WebPAnimEncoderSetChunk", { fourcc or false, false, core.none, chunk_data or false, false, chunk_data_reads })
 	local call = C
-	if library.callback_count > 0 or enc.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(enc, fourcc, chunk_data)) end
-	local result = call(enc.cell.pointer, fourcc, chunk_data.p, copy_data)
+	if library.callback_count > 0 or enc.cell.leads_back or fourcc.store.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(enc, fourcc, chunk_data)) end
+	local result = call(enc.cell.pointer, fourcc.p, chunk_data.p, copy_data)
 	core.settle(chunk_data, chunk_data_reads, true)
 	local o1 = tonumber(result)
 	core.raise()
@@ -287,7 +293,7 @@ return function(p1, p2, p3, p4)
 	core.memory("WebPConfigInitInternal, parameter 1", library.layouts.WebPConfig, p1, 1)
 	core.writable(p1)
 	core.choice("WebPConfigInitInternal, parameter 2", p2, p2_values)
-	core.float("WebPConfigInitInternal, parameter 3", p3, -math.huge, math.huge)
+	core.float("WebPConfigInitInternal, parameter 3", p3, 0, 100)
 	core.choice("WebPConfigInitInternal, parameter 4", p4, p4_values)
 	local call = C
 	if library.callback_count > 0 or p1.store.leads_back then call = core.calling(library, C, core.list(p1)) end
@@ -327,7 +333,7 @@ return function(config, picture, output_writer)
 	core.lend_output_writer(picture, "writer", "custom_ptr", output_writer_WebPMemoryWrite, output_writer)
 	local result = call(config.p, picture.p)
 	core.take_back_output_writer(picture, "writer", "custom_ptr")
-	core.copy_and_release_address_written_by_c(output_writer, "mem", library, library.endings.WebPFree)
+	local copy_error = core.release_addresses_written_by_c(library, not (result == 0 or result == false), { { struct_memory = picture, address_field_name = "memory_", address_release = library.endings.WebPFree, gives_lua_a_copy = false }, { struct_memory = picture, address_field_name = "memory_argb_", address_release = library.endings.WebPFree, gives_lua_a_copy = false }, { struct_memory = output_writer, address_field_name = "mem", address_release = library.endings.WebPFree, gives_lua_a_copy = true } })
 	core.settle(picture, picture_reads, not (result == 0 or result == false))
 	core.settle(output_writer, output_writer_reads, not (result == 0 or result == false))
 	if result == 0 or result == false then
@@ -335,6 +341,7 @@ return function(config, picture, output_writer)
 		return nil
 	end
 	local o1 = tonumber(result)
+	if copy_error then error(copy_error, 0) end
 	core.raise()
 	return o1
 end
@@ -356,9 +363,14 @@ return function(mux, assembled_data)
 	local call = C
 	if library.callback_count > 0 or mux.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(mux, assembled_data)) end
 	local result = call(mux.cell.pointer, assembled_data.p)
-	core.copy_and_release_address_written_by_c(assembled_data, "bytes", library, library.endings.WebPFree)
-	core.settle(assembled_data, assembled_data_reads, true)
+	local copy_error = core.release_addresses_written_by_c(library, not (result < 1), { { struct_memory = assembled_data, address_field_name = "bytes", address_release = library.endings.WebPFree, gives_lua_a_copy = true } })
+	core.settle(assembled_data, assembled_data_reads, not (result < 1))
+	if result < 1 then
+		core.raise()
+		return nil, tonumber(result)
+	end
 	local o1 = tonumber(result)
+	if copy_error then error(copy_error, 0) end
 	core.raise()
 	return o1
 end
@@ -386,7 +398,7 @@ return function(p1, p2, p3)
 		core.raise()
 		return nil
 	end
-	local o1 = core.object(library.kinds.WebPMux, result, library.endings.WebPMuxDelete, false, core.none, core.none)
+	local o1 = core.object(library.kinds.WebPMux, result, library.endings.WebPMuxDelete, true, core.none, core.none)
 	core.raise()
 	return o1
 end
@@ -396,6 +408,7 @@ local core, library = ...
 local C = library.find("WebPMuxDelete")
 
 return function(mux)
+	core.sweep()
 	core.handle("WebPMuxDelete, mux", library.kinds.WebPMux, mux)
 	local cell = core.ending("WebPMuxDelete", mux, "WebPMuxDelete", true)
 	if not cell then return end
@@ -415,16 +428,17 @@ local chunk_data_reads = {  }
 return function(mux, fourcc, chunk_data, copy_data)
 	core.sweep()
 	core.handle("WebPMuxSetChunk, mux", library.kinds.WebPMux, mux)
-	core.text("WebPMuxSetChunk, fourcc", fourcc)
+	core.memory("WebPMuxSetChunk, fourcc", library.layouts.Bytes, fourcc, 4)
 	core.memory("WebPMuxSetChunk, chunk_data", library.layouts.WebPData, chunk_data, 1)
 	core.writable(chunk_data)
 	core.choice("WebPMuxSetChunk, copy_data", copy_data, copy_data_values)
+	core.apart("WebPMuxSetChunk, mux and fourcc", mux.cell, fourcc.store, true, false)
 	core.apart("WebPMuxSetChunk, mux and chunk_data", mux.cell, chunk_data.store, true, false)
 	core.connect("WebPMuxSetChunk, chunk_data", chunk_data, true, chunk_data_reads, library)
-	core.separate("WebPMuxSetChunk", { chunk_data or false, false, chunk_data_reads })
+	core.separate("WebPMuxSetChunk", { fourcc or false, false, core.none, chunk_data or false, false, chunk_data_reads })
 	local call = C
-	if library.callback_count > 0 or mux.cell.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(mux, fourcc, chunk_data)) end
-	local result = call(mux.cell.pointer, fourcc, chunk_data.p, copy_data)
+	if library.callback_count > 0 or mux.cell.leads_back or fourcc.store.leads_back or library.through_count > 0 then call = core.calling(library, C, core.list(mux, fourcc, chunk_data)) end
+	local result = call(mux.cell.pointer, fourcc.p, chunk_data.p, copy_data)
 	core.settle(chunk_data, chunk_data_reads, true)
 	local o1 = tonumber(result)
 	core.raise()
@@ -504,6 +518,7 @@ local class = {}
 local read_image_hint_values = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true }
 
 local image_hint_values = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true }
+local target_PSNR_values = { [0] = true }
 function class:get_lossless(i)
 	core.index(self, i)
 	return tonumber(self.p[i].lossless)
@@ -521,7 +536,7 @@ end
 function class:set_quality(i, value)
 	core.index(self, i)
 	core.writable(self)
-	core.float("set_quality", value, -math.huge, math.huge)
+	core.float("set_quality", value, 0, 100)
 	self.p[i].quality = value
 end
 function class:get_method(i)
@@ -561,7 +576,7 @@ end
 function class:set_target_PSNR(i, value)
 	core.index(self, i)
 	core.writable(self)
-	core.float("set_target_PSNR", value, -math.huge, math.huge)
+	core.choice("set_target_PSNR", value, target_PSNR_values)
 	self.p[i].target_PSNR = value
 end
 function class:get_segments(i)
@@ -800,7 +815,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.is_float32(p + i, 4), label .. ".quality", "it isn't a number, but a NaN with extra bits")
+			core.float(label .. ".quality", core.read_float32(p + i, 4), 0, 100)
 			core.choice(label .. ".image_hint", tonumber(p[i].image_hint), read_image_hint_values)
 			core.right(core.is_float32(p + i, 20), label .. ".target_PSNR", "it isn't a number, but a NaN with extra bits")
 		end
@@ -925,12 +940,13 @@ local link_a = {
 local link_argb = {
 	name = "argb", how = "memory", nullable = false, memory = "UInt32s", kind = "",
 	per = 1, length_of = "",
-	scale = 1, least = 0, most = math.huge, reads = true,
+	scale = 1, least = 0, most = math.huge, reads = false,
 	read = function(p, i) return p[i].argb end,
 	write = function(p, i, value, size)
 		p[i].argb = value
 	end,
-	needed = function(p, i) return (tonumber(p[i].argb_stride) - 0) * (tonumber(p[i].height) - 0) end,
+	needed = function(p, i) return core.product(p[i].argb_stride, p[i].height, 0) end,
+	length = function(p, i) return core.product(p[i].argb_stride, p[i].height, 0) end,
 }
 local link_writer = {
 	name = "writer", how = "null", nullable = true, memory = "", kind = "",

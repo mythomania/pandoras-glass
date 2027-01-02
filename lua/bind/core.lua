@@ -189,7 +189,7 @@ return function(outside)
 	--: is(objects, Map(Number, Cell))
 	local cells = make_cells({ number_of = raw.number_of, guard = raw.guard, unguard = raw.unguard, handles = raw.handles })
 	raw.uncompiled(cells.drop)
-	local ids = ids_(cells.drop)
+	local ids = ids_(cells.drop_later)
 	-- The `core` argument of generated wrappers, together with functions of raw.lua.
 	local tools = {}
 
@@ -351,10 +351,11 @@ return function(outside)
 		--: is(layout, Layout); is(address, Address); is(size, Number); is(owner, Cell)
 		--: returns(Memory)
 		local store = cells.new(address)
+		store.is_writable_mapping = true
 		cells.keep(store, owner)
 		return raw.memory_at(layout, address, size, raw.guard(function()
-			-- As if a handle was collected.
-			store.count, store.is_held = 1, true
+			-- As if a handle was collected. A running call can count, too.
+			store.count, store.is_held, store.is_writable_mapping = store.count + 1, true, nil
 			cells.note_gone(store)
 		end), store)
 	end
@@ -536,7 +537,7 @@ return function(outside)
 					links_of(memory, index).texts[link.name] = raw.string_at(address)
 				elseif link.how == "memory" and length then
 					local layout = layout_of(library, link.memory)
-					local copy = tools.copied(layout, address, length(memory.p, index) / link.scale)
+					local copy = tools.copied(layout, address, length(memory.p, index) * link.per / link.scale)
 					fetch(copy, library)
 					links_of(memory, index).memories[link.name] = copy
 				end
@@ -567,25 +568,37 @@ return function(outside)
 		for _, own in pairs(memory.links) do own.memories[field_name] = nil end
 	end
 
-	-- Copies the memory whose address C has written into a field, releases C's memory, and leaves the copy in the field.
-	function tools.copy_and_release_address_written_by_c(memory, field_name, library, release)
-		--: is(memory, Optional(Memory)); is(field_name, String); is(library, Loaded); is(release, Ending)
-		--: returns()
-		if not memory then return end
-		for index = 0, memory.length - 1 do
-			for _, link in ipairs(memory.layout.links or {}) do
-				local length = link.length
-				if link.name == field_name and length then
-					local address = link.read(memory.p, index)
-					if not raw.is_null(address) then
-						local copy = tools.copied(layout_of(library, link.memory), address, length(memory.p, index) / link.scale)
-						release.call(address)
-						links_of(memory, index).memories[link.name] = copy
-						link.write(memory.p, index, nil, 0)
+	-- Releases the memory whose addresses C has written into fields, and sets these to NULL. Those with gives_lua_a_copy get a copy
+	-- before, unless the call failed, after which the memory can be incomplete. Returns the error if a copy can't be made. The caller raises
+	-- it after it has recorded what else C did.
+	--: WrittenAddress = { struct_memory = Optional(Memory), address_field_name = String, address_release = Ending, gives_lua_a_copy = Boolean }
+	function tools.release_addresses_written_by_c(library, has_worked, written_addresses)
+		--: is(library, Loaded); is(has_worked, Boolean); is(written_addresses, List(WrittenAddress))
+		--: returns(Optional(String))
+		local first_error = nil --: is(first_error, Optional(String))
+		for _, written in ipairs(written_addresses) do
+			local memory, field_name = written.struct_memory, written.address_field_name
+			for index = 0, memory and memory.length - 1 or -1 do
+				for _, link in ipairs(memory and memory.layout.links or {}) do
+					local address, length = memory and link.name == field_name and link.read(memory.p, index) or nil, link.length
+					if memory and address ~= nil and not raw.is_null(address) then
+						local kept_length = 0
+						local is_copied, copy_error = pcall(function()
+							if has_worked and written.gives_lua_a_copy and length then
+								local length_from_c = length(memory.p, index)
+								links_of(memory, index).memories[link.name] = tools.copied(layout_of(library, link.memory), address, length_from_c * link.per / link.scale)
+								kept_length = length_from_c
+							end
+						end)
+						first_error = first_error or not is_copied and tostring(copy_error) or nil
+						written.address_release.call(address)
+						-- The length stays, so that Lua can read it.
+						link.write(memory.p, index, nil, kept_length)
 					end
 				end
 			end
 		end
+		return first_error
 	end
 
 	-- The previous values of callback fields, to restore after the call.
@@ -679,7 +692,7 @@ return function(outside)
 					link.write(p, index, cell and cell.pointer, 0)
 				elseif value then
 					local only_reads = link.reads or reads[path] == true
-					if not only_reads or value.layout.links then
+					if not only_reads or value.layout.links or value.layout.carrier then
 						tools.writable(value)
 					end
 					local size, carrier = value.length * link.scale / link.per, value.layout.carrier
@@ -816,12 +829,6 @@ return function(outside)
 			error("too many calls of C inside of callbacks", 4)
 		end
 		make_room(40)
-		cells.sweep()
-		library.rounds = library.rounds + 1
-		if library.rounds % 64 == 0 then
-			ids.purge(library)
-		end
-		failed = nil
 		for _, handle in ipairs(handles) do
 			add_handle(used, handle)
 		end
@@ -832,7 +839,15 @@ return function(outside)
 			used[#used + 1] = callback
 		end
 		-- Objects that C passes to a callback can depend on any argument, or on anything connected to a callback.
-		local call = new_running(cells.enter(used), given, library)
+		local entered = cells.enter(used)
+		-- This can run callbacks. The arguments have already been checked, so it must come after they are marked as used.
+		cells.sweep()
+		library.rounds = library.rounds + 1
+		if library.rounds % 64 == 0 then
+			ids.purge(library)
+		end
+		failed = nil
+		local call = new_running(entered, given, library)
 		running[#running + 1] = call
 		library.busy = library.busy + 1
 		return call
@@ -953,6 +968,12 @@ return function(outside)
 		local counts = cell.object_call_counts or {}
 		counts[name] = (counts[name] or 0) + 1
 		cell.object_call_counts = counts
+	end
+	-- Whether no one but Lua can have the object, so that its cell exists until the object ends.
+	function tools.is_created_and_owned_by_lua(cell)
+		--: is(cell, Cell)
+		--: returns(Boolean)
+		return cell.is_new == true and cell.ending ~= nil
 	end
 	function tools.was_called_for_object(cell, name)
 		--: is(cell, Cell); is(name, String)
