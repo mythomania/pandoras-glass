@@ -29,14 +29,18 @@ Still missing in the app:
 The window shows a new screenshot before it's encoded. Another process gets the pixels before the window opens and stores the draft as QOI; it goes on to do so if the app is
 killed meanwhile (`lua/image/screenshot_draft_storage.lua`). Until then the draft file holds a placeholder, and the app shows and hands out the pixels that it has.
 
-The draft is named as a PNG file, and what the app hands out of it is a PNG: saving, copying, dragging, copying its path, sharing and compressing encode one; the draft stays a QOI file.
-That PNG compresses rows as differences from the row above and repetitions of the
-previous pixel only, which is faster than for other PNG files. The folder of the drafts is the app's own: what another program reads there directly can be QOI.
+The draft's file name ends in `.qoi`. The title that people see is kept separately (`lua/pdog/draft_files.lua`), and renaming a draft changes only the title. Wherever a screenshot
+leaves the app, including into the system trash, it's a PNG named after the title. The app encodes that PNG in steps of 4 ms, so that it doesn't block.
+That PNG compresses rows as differences from the row above and repetitions of the previous pixel only, which is faster than for other PNG files.
 
 ## Unsaved screenshots and other drafts
 
 A draft is a thing that hasn't been saved anywhere yet, such as a screenshot. It is a real file in `drafts/` in the state folder, so that opening, restoring after a restart and
 unsaved changes work as for any file. It isn't among the user's files until they save it. It never expires, since unsaved changes are never forgotten.
+
+A draft has no original, so putting one into a folder, or into the trash, makes a file there and removes the draft, once the file is complete (`lua/pdog/undoable_actions_for_drafts.lua`).
+Undo brings the draft back: until the next start that can't undo it any more, its file is in `drafts_set_aside/`. The draft stays if it was changed since it was copied, if another program
+is waiting for an answer about it ([asking.md](asking.md)), or if it was given to another program.
 
 Ctrl+S on a draft is meant to ask for a place, as in every program whose document has no file yet. Only picture drafts do that so far.
 

@@ -362,11 +362,9 @@ Still being discussed ("we're not done"), nothing built.
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
 - **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
-  into creating the draft file, opening the window and starting the image decoder. Left: a screenshot that another program asked for is still encoded as a PNG first. The
-  information about a screenshot that is still stored as QOI says "Unknown" for its format. A draft that is moved to a folder by a list action, or to the trash, arrives as QOI with a
-  PNG name. A draft dropped into a folder is copied there and stays a draft.
-- **Copies with unsaved changes** ([program.md](program.md)): left: boards, tables and scripts with unsaved changes can't be copied (it says so); a file picked again in the
-  clipboard history's own window is copied without them.
+  into creating the draft file, opening the window and starting the image decoder.
+- **Copies with unsaved changes** ([program.md](program.md)): left: a file picked again in the clipboard history's own window is copied without them, and so is a file that is copied
+  in a web page.
 - Capture and portal work still open is in [capture.md](capture.md).
 
 ## Windows and desktop
