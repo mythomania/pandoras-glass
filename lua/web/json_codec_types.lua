@@ -3,6 +3,9 @@
 --: local codec = require("web.codec")
 --: local files = require("files.file")
 --: local results = require("results")
+--: local folders = require("folders.folder")
+--: local property = require("search.property")
+--: local remote_files = require("pdog.remote_files")
 
 --: FileByteRangeCodec = codec.JsonCodec(files.Range)
 --: FileByteRangeCodecNeed = { file_byte_range_codec = FileByteRangeCodec }
@@ -17,5 +20,33 @@
 --: DataLossJsonCodec = codec.JsonCodec(results.DataLoss)
 --: DataLossJsonCodecNeed = { data_loss_json_codec = DataLossJsonCodec }
 --: is_data_type(DataLossJsonCodecNeed)
+
+-- The parameters of what changes files and folders (pdog.undoable_actions, browser_client.upload)
+--: FolderChangeJsonCodecs = {
+--:   folder_json_codec = codec.JsonCodec(folders.Folder),
+--:   folder_entry_destination_json_codec = codec.JsonCodec(folders.EntryDestination),
+--:   new_file_json_codec = codec.JsonCodec(folders.NewFile),
+--:   new_file_metadata_json_codec = codec.JsonCodec(folders.NewFileMetadata),
+--:   new_link_json_codec = codec.JsonCodec(folders.NewLink),
+--:   text_property_json_codec = codec.JsonCodec(property.TextProperty),
+--: }
+--: FolderChangeJsonCodecsNeed = { folder_change_json_codecs = FolderChangeJsonCodecs }
+--: is_data_type(FolderChangeJsonCodecsNeed)
+-- What goes to and from pdog.remote_files
+--: RemoteFilesJsonCodecs = {
+--:   move_to_trash_request_json_codec = codec.JsonCodec(remote_files.What),
+--:   move_to_trash_result_json_codec = codec.JsonCodec(remote_files.Put),
+--:   remote_copy_request_json_codec = codec.JsonCodec(remote_files.ToCopy),
+--:   remote_copy_result_json_codec = codec.JsonCodec(remote_files.Copied),
+--:   data_loss_json_codec = DataLossJsonCodec,
+--: }
+--: is_data_type(RemoteFilesJsonCodecs)
+--: extends(RemoteFilesJsonCodecs, DataLossJsonCodecNeed)
+-- All that the program of a page is handed
+--: PageProgramJsonCodecs = { folder_change_json_codecs = FolderChangeJsonCodecs, remote_files_json_codecs = RemoteFilesJsonCodecs, file_byte_range_codec = FileByteRangeCodec, expected_content_size_json_codec = ExpectedContentSizeJsonCodec }
+--: is_data_type(PageProgramJsonCodecs)
+--: extends(PageProgramJsonCodecs, FolderChangeJsonCodecsNeed)
+--: extends(PageProgramJsonCodecs, FileByteRangeCodecNeed)
+--: extends(PageProgramJsonCodecs, ExpectedContentSizeJsonCodecNeed)
 
 return {}

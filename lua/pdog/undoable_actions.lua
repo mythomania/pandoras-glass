@@ -106,7 +106,10 @@ Files.pack = {} --: is_interface_field(Files.pack, Optional(Function({ List(Thin
 --: is_data_type(NewItem)
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: local json_codec_types = require("web.json_codec_types")
+--: local folders = require("folders.folder")
+--: Options = { folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs, files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: extends(Options, json_codec_types.FolderChangeJsonCodecsNeed)
 --: is_data_type(Options)
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
 local UndoableActions = {} --: is_interface(UndoableActions)
@@ -212,7 +215,7 @@ M.describe_action = called
 function M.new(o)
 	--: is(o, Options)
 	--: returns(UndoableActions)
-	local reach, types, files = o.resource_client, o.types, o.files
+	local reach, types, files, folder_change_json_codecs = o.resource_client, o.types, o.files, o.folder_change_json_codecs
 
 	-- The same folder can have several addresses.
 	local function is_same(a, b)
@@ -224,12 +227,13 @@ function M.new(o)
 	-- Parameters need the address with the version. If a thing has none, it's looked up first.
 	local function given_as(at, told)
 		--: is(at, String)
-		--: is(told, Function({ Optional(Json), String }, {}))
+		--: is(told, Function({ Optional(folders.Folder), String }, {}))
 		--: returns()
-		if at:find("#", 1, true) then return told(object({ at = at }), "") end
 		reach.find_resource(at, function(found)
 			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
-			told(object({ at = found.value.address }), "")
+			local is_read, folder = pcall(function() return folder_change_json_codecs.folder_json_codec.read(found.value.value) end)
+			if not is_read then return told(nil, "Invalid response.") end
+			told(folder, "")
 		end)
 	end
 
@@ -377,7 +381,7 @@ function M.new(o)
 					end)
 				end)
 			end
-			reach.call(seen, "move_to", object({ folder = folder, name = to_name }), function(moved)
+			reach.call(seen, "move_to", folder_change_json_codecs.folder_entry_destination_json_codec.write({ folder = folder, name = to_name }, ""), function(moved)
 				if moved.discriminator == "done" then return moved_there(nil) end
 				local why = results.error_message_from_result(moved)
 				look(seen, function(one)
@@ -828,7 +832,7 @@ function M.new(o)
 		folder_at = thing.strip_version(folder_at)
 		add_all({ { name = name, is_folder = false, write = function(free, written)
 			if type(content) ~= "string" then return content(folder_at, free, written) end
-			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
+			reach.call(folder_at, "add_file", folder_change_json_codecs.new_file_json_codec.write({ name = free, content = content }, ""), function(result)
 				if result.discriminator ~= "done" then return why_into(folder_at, results.error_message_from_result(result), written) end
 				local all = properties or {}
 				if #all == 0 then return written(nil) end
@@ -836,7 +840,7 @@ function M.new(o)
 					in_turn(#all, function(i, done)
 						local one, file = all[i], new and thing.find_part_of_type(types, new, "files.file.File")
 						if not one or not file or not file.can.set_property then return done(nil) end
-						reach.call(file.address, "set_property", object({ discriminator = "text", name = one.name, text = one.text }), function() done(nil) end)
+						reach.call(file.address, "set_property", folder_change_json_codecs.text_property_json_codec.write(one, ""), function() done(nil) end)
 					end, written)
 				end)
 			end)
@@ -1053,7 +1057,7 @@ function M.new(o)
 		--: is(folder_at, String); is(name, String); is(leads_to, String)
 		--: is(told, Function({ Optional(NewLink), Optional(String) }, {}))
 		--: returns()
-		reach.call(folder_at, "add_link", object({ name = name, link_target = leads_to }), function(result)
+		reach.call(folder_at, "add_link", folder_change_json_codecs.new_link_json_codec.write({ name = name, link_target = leads_to }, ""), function(result)
 			if result.discriminator ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
 			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, entity_tag = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)

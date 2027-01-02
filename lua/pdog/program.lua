@@ -358,7 +358,8 @@ local function key_of(disk_addresses, at)
 	return disk_addresses.path_from_address(at) or at:match("^[^#]*") or at
 end
 
-function M.new(disk_addresses, expected_content_size_json_codec, file_byte_range_codec, o)
+function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_json_codec, file_byte_range_codec, o)
+	--: is(folder_change_json_codecs, json_codec_types.FolderChangeJsonCodecs)
 	--: is(disk_addresses, disk.DiskAddresses)
 	--: is(expected_content_size_json_codec, json_codec_types.ExpectedContentSizeJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
@@ -714,7 +715,7 @@ function M.new(disk_addresses, expected_content_size_json_codec, file_byte_range
 			if to then after_move(one.from, to) end
 		end
 	end)
-	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
+	local work = doing.new({ folder_change_json_codecs = folder_change_json_codecs, many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk_addresses.path_from_address(from_at), disk_addresses.path_from_address(to_at)
 		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)

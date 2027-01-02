@@ -61,6 +61,7 @@ local usages = require("actions.usage_tracker")
 local views = require("browser_client.viewers")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
+--: local json_codec_types = require("web.json_codec_types")
 
 --: local Json = json.Json
 --: local Own = thing_windows.ResourceWindow
@@ -163,8 +164,8 @@ local function two(number)
 	return (number < 10 and "0" or "") .. number
 end
 
-return function(browser, parts)
-	--: is(browser, browsers.Window); is(parts, Parts)
+return function(json_codecs, browser, parts)
+	--: is(json_codecs, json_codec_types.PageProgramJsonCodecs); is(browser, browsers.Window); is(parts, Parts)
 	local document, location, history, storage = browser.document, browser.location, browser.history, browser.sessionStorage
 	local first = first_of(browser)
 	local asker = asking.new(browser, tolds.new(browser), parts.bytes, parts.is_old_wanted)
@@ -435,7 +436,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Viewer))
 	local usage = usages.create_usage_tracker({}, function() end)
-	local smalls = smalls_of(file_codec.Range(carried.DATA_ONLY_ENDPOINT), { disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
+	local smalls = smalls_of(json_codecs.file_byte_range_codec, { disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -455,7 +456,7 @@ return function(browser, parts)
 		--: returns()
 		for _, one in ipairs(windows) do if one.own.resource.address == at then one.own.check_for_changes() end end
 	end
-	local work = doing.new({ resource_client = reach, types = types, files = files_there(carried.data_loss, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
+	local work = doing.new({ resource_client = reach, types = types, folder_change_json_codecs = json_codecs.folder_change_json_codecs, files = files_there(json_codecs.folder_change_json_codecs, json_codecs.remote_files_json_codecs, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
 		local one = people[name]
 		return one ~= nil and one.of_interface == true
 	end, on_folder_content_changed = looked, on_resource_moved = function(from, to, name)
@@ -504,7 +505,7 @@ return function(browser, parts)
 	end })
 	local pasted = pasting.new({ resource_client = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, adjust_active_operation_count = function() end, log = log, schedule = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
-	local uploads = uploading.new({ browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
+	local uploads = uploading.new({ folder_change_json_codecs = json_codecs.folder_change_json_codecs, browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drop_action_by_modifiers, can_link = false })
 	local function stamp()
 		--: returns(String)
@@ -623,7 +624,7 @@ return function(browser, parts)
 			local new = thing.read(types, found.value.type_name, only_read(found.value.value))
 			if not new or not now then return told(nil, "unsupported type.") end
 			if new.type_name == thing.LINK then return told(nil, "Open the link to see its target.") end
-			thing_windows.open(file_codec.ExpectedContentSize(carried.DATA_ONLY_ENDPOINT), file_codec.Range(carried.DATA_ONLY_ENDPOINT), now, { address = one.address, versioned_address = found.value.address, type_name = new.type_name, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
+			thing_windows.open(json_codecs.expected_content_size_json_codec, json_codecs.file_byte_range_codec, now, { address = one.address, versioned_address = found.value.address, type_name = new.type_name, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
 				{ is_read_only = true, windows = place, on_window_closed = function() return true end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end })
 		end)
 	end
@@ -797,7 +798,7 @@ return function(browser, parts)
 			if out == nil then out = own_state end
 			local asked = wanted_as --: is(asked, Optional(thing_windows.ViewRequest))
 			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, fallback_target = { saved_state = own_state, target_presentation = apart.target_presentation, opened = nil } } end
-			thing_windows.open(file_codec.ExpectedContentSize(carried.DATA_ONLY_ENDPOINT), file_codec.Range(carried.DATA_ONLY_ENDPOINT), program, { address = at, versioned_address = found.value.address, type_name = one.type_name, name = own_name, value = one.value, can = one.can }, out, function(own, why)
+			thing_windows.open(json_codecs.expected_content_size_json_codec, json_codecs.file_byte_range_codec, program, { address = at, versioned_address = found.value.address, type_name = one.type_name, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
 				if not from then opening[key] = nil end
 				local id, moves = named.id, moves_now

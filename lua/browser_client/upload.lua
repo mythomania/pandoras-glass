@@ -23,8 +23,10 @@ local M = {}
 --: local Told = Function({ Optional(String) }, {})
 --: State = { is_stopped = Boolean }
 --: Running = { from = Own, state = State }
---: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.ResourceClient, doing = doings.UndoableActions, now_ms = Function({}, { Number }) }
+--: local json_codec_types = require("web.json_codec_types")
+--: Options = { folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs, browser = browsers.Window, bytes = asking.Bytes, reach = reaching.ResourceClient, doing = doings.UndoableActions, now_ms = Function({}, { Number }) }
 --: is_data_type(Options)
+--: extends(Options, json_codec_types.FolderChangeJsonCodecsNeed)
 --: Uploading = { add_from = Function({ selections.DataOffer, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 
 -- Bytes. The computer takes 32 MB with a request, and a text can be longer in it than here.
@@ -41,7 +43,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Uploading)
-	local browser, bytes, reach, now_ms = o.browser, o.bytes, o.reach, o.now_ms
+	local browser, bytes, reach, now_ms, folder_change_json_codecs = o.browser, o.bytes, o.reach, o.now_ms, o.folder_change_json_codecs
 	local running = {} --: is(running, List(Running))
 	local function end_of(state)
 		--: is(state, State)
@@ -88,12 +90,12 @@ function M.new(o)
 			if file.size <= AT_ONCE then
 				return read(file, function(content, why)
 					if not content then return told(why) end
-					call(at, "add_file", object({ name = name, content = content }), function(_, trouble)
+					call(at, "add_file", folder_change_json_codecs.new_file_json_codec.write({ name = name, content = content }, ""), function(_, trouble)
 						if trouble then told(trouble) else sent(file.size, told, function() told(nil) end) end
 					end)
 				end)
 			end
-			call(at, "add_file_in_chunks", object({ name = name, size_bytes = file.size }), function(writing, why)
+			call(at, "add_file_in_chunks", folder_change_json_codecs.new_file_metadata_json_codec.write({ name = name, size_bytes = file.size }, ""), function(writing, why)
 				if why then return told(why) end
 				local own_at = type(writing) == "table" and writing.discriminator == "object" and writing.fields.at or nil
 				if type(own_at) ~= "string" then return told("Unexpected response from the computer.") end
