@@ -196,6 +196,8 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 			end
 		end
 		first_offset_px = min(first_offset_px, first_index == 1 and leading_space_px + max_overscroll_before or 0)
+		-- Not checked with visible_index: items of height 0 at the top move it past the first item.
+		local layout_pass_starts_at_top_of_content = first_index == 1 and first_offset_px >= leading_space_px
 		local visible_index, visible_offset, y = first_index, first_offset_px, first_offset_px
 		measured_count, measured_height = 0, 0
 		while first_index <= count and y < height do
@@ -211,7 +213,7 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 			if y <= 0 and first_index <= count then visible_index, visible_offset = first_index, y end
 		end
 		if first_index > count then y = y + trailing_space_px + (space.max_overscroll_after or 0) end
-		if y >= height or visible_index == 1 and visible_offset >= leading_space_px then return visible_index, visible_offset end
+		if y >= height or layout_pass_starts_at_top_of_content then return visible_index, visible_offset end
 		-- The content ends above the bottom of the view, although there is more above.
 		first_index, first_offset_px = visible_index, visible_offset + height - y
 	end
