@@ -124,10 +124,10 @@ As built (step 4):
   it to move, copy or delete. It has no key by default.
 - **The search** has the same rows as a source of its own, "Waiting for you" (`asks` or `asked` before the words limits it to them), found by the thing's name, the program or
   the question. Such a row replaces the row of the thing's open window.
-- **The notification** (`pdog/ask_notices.lua`, through `notifications/desktop.lua` on the session bus) comes one second after an ask began, if its window hasn't been in front
+- **The notification** (`pdog/external_question_notifications.lua`; `pdog/startup/notifications.lua` decides from the settings where it's shown) comes one second after an ask began, if its window hasn't been in front
   by then; with Pandora's Glass as the program, the row's line as the title, and the question and the thing's name as the text. A click on it brings the window. It's closed when the ask is
   answered, when the caller is gone, when the window has been in front, and when the app ends. Each ask is told once. A `show` is in the list until its window has been in front, and
-  has no notification. Without a session bus or a program that shows notifications, nothing is told, and the list still has it.
+  has no notification. Without a program that shows notifications, nothing is told, and the list still has it. On a system without such programs, it's a window of the app.
 - A window that the app opens gets the focus or not as the compositor decides; the app only doesn't ask for it.
 
 ## What the person sees
@@ -147,10 +147,9 @@ As built (step 4):
 
 - **One list:** a place like the shelf and the clipboard history, "Waiting for you", with each open ask as a row: who, the question, the thing, since when. Opening a
   row brings its window. The search lists them too, as it lists open windows and drafts [C]. A `show` is in the list until its window has been in front once.
-- **How they hear of it:** through `notifications/notifier.lua` [C], whose desktop implementation shows the system's notifications and whose `ntfy` one reaches a
-  phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken away when the ask is answered or the caller is gone: on the
-  desktop by stopping the running `show`, which closes the notification; `take_back` is only for one that was handed on to where nobody says what became of it, such
-  as a phone. No notification when the window came to the front by itself.
+- **How they hear of it:** through `notifications/notifier.lua`, without knowing where it's shown: in the desktop's notifications, in the app's own windows, or also on a phone if
+  the person chose that. Text: who asks and the question. Clicking opens the window. It's withdrawn when the ask is answered or the caller is gone. No notification
+  when the window came to the front by itself.
 - `lua/agent_sessions/waiting_notifications.lua` already uses notifications for agents that wait [C: it names them, not read]. Whether that becomes a caller of this is for whoever
   owns it.
 
@@ -204,5 +203,5 @@ side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not des
 ## Not verified
 
 Whether the caller's program and directory can be read from the socket on every system the app runs on (Linux: yes by peer credentials [I]; Windows and macOS not
-looked at). Whether terminals pass an activation token to what they start. What `ntfy.lua` and `agent_sessions/waiting_notifications.lua` do beyond their first lines. How long
+looked at). Whether terminals pass an activation token to what they start. What `agent_sessions/waiting_notifications.lua` does beyond its first lines. How long
 the start of a waiting `do` takes; a cold start through `do` took 266 ms to a finished screenshot in the trial box.

@@ -41,6 +41,18 @@ local set_properties_of = require("pdog.set_properties")
 local shipped = require("pdog.default_configuration")
 local starting_kept = require("pdog.startup.persistent_references")
 local starting_remote = require("pdog.startup.remote")
+local desktop_notification_display = require("notifications.desktop_notification_display")
+local desktop_notification_server = require("notifications.desktop_notification_server")
+local event_loop_delay_timer = require("timers.event_loop_delay_timer")
+local http_clients = require("net.http_client")
+local notification_window_display = require("pdog.notification_window_display")
+local persistent_states = require("ui.persistent_state")
+local window_borders = require("ui.window_border")
+local window_renderer = require("ui.window_renderer")
+local starting_notifications = require("pdog.startup.notifications")
+local condition_variables = require("condition_variable")
+local coroutine_tasks = require("coroutine_tasks")
+local external_question_sources = require("pdog.external_question_source")
 local starting_tray = require("pdog.startup.tray")
 local switches = require("pdog.toggles")
 local trays = require("tray.tray")
@@ -63,6 +75,10 @@ local versions_of = require("pdog.versions")
 --:   guarded = Function({ Function({}, {}) }, { Optional(String) }),
 --: }
 
+local APP_NAME = "Pandora's Glass"
+-- NOTIFICATION_SERVICE_TIMEOUT_MS: How long the desktop's notification service may take to answer.
+-- NOTIFICATIONS_CLOSING_TIMEOUT_MS: How long ending the program may wait until the notifications are withdrawn, also those on the phone.
+local NOTIFICATION_SERVICE_TIMEOUT_MS, NOTIFICATIONS_CLOSING_TIMEOUT_MS = 5000, 2000
 -- What `guarded` gives after Ctrl+C.
 local INTERRUPTED = "interrupted!"
 
@@ -332,7 +348,8 @@ return function(outside, start)
 	-- The settings ---------------------------------------------------------------------------------------
 	--
 	-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
-	local own_settings, declared_settings = require("pdog.settings"), require("pdog.settings_schema")
+	local own_settings = require("pdog.settings")
+	local declared_settings = require("pdog.settings_schema")
 	local settings_at = assert((sys.find_app_folder_path("settings")))
 	local settings_path = settings_at .. "/" .. own_settings.NAME
 	-- early: what was wrong with the file before there were windows to say it in.
@@ -726,8 +743,9 @@ return function(outside, start)
 			local ok, why = sys.files.replace_file(path, bytes)
 			return not ok and (why or "it can't be written") or nil
 		end,
-		-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.
-		notifier = bus_of and function() return require("notifications.desktop")(tools_, bus_of("session").service("org.freedesktop.Notifications"), "Pandora's Glass") end or nil,
+		create_external_question_source = function(question_access)
+			return external_question_sources.create_external_question_source({ external_question_access = question_access, create_condition_variable = condition_variables.create_condition_variable })
+		end,
 		shipped = {
 			anywhere = shipped.default_global_shortcuts,
 			sources = shipped.sources,
@@ -766,6 +784,48 @@ return function(outside, start)
 		folder = disk.get_folder, entry_transfers = disk, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.property_reader, folder_at = function(path) return disk.get_folder(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 	program = made_program
+	-- What of the notifications exists once. pdog.startup.notifications constructs everything else for each user.
+	local delay_timer = event_loop_delay_timer.create_event_loop_delay_timer({ program_event_loop = tools_ })
+	local http_client = sys.network and http_clients.create_http_client({ computer_network = sys.network, create_condition_variable = condition_variables.create_condition_variable }) or nil
+	local notifications = starting_notifications.start_notifications({
+		notifying_app_name = APP_NAME, delay_timer = delay_timer, external_question_source = made_program.external_question_source, phone_http_client = http_client,
+		sent_ntfy_message_id_prefix = "pdog-" .. sys.random_bytes(8):gsub(".", function(character) return ("%02x"):format(character:byte() or 0) end) .. "-",
+		notification_window_display = notification_window_display.create_notification_window_display({ get_notification_theme = function() return look.get_theme(nil, nil) end,
+			notification_windows = windows, notification_user_preferences = person, delay_timer = delay_timer, log_window_error = log,
+			create_notification_window_ui_state = persistent_states.new, create_notification_window_renderer = window_renderer.new, create_notification_window_border_wrapper = window_borders.create_border_wrapper,
+			create_notification_window_key_handler = function(dismiss_notification)
+				return notification_window_display.create_notification_window_key_handler({ notification_key_bindings = made_program.key_binding_index, dismiss_notification = dismiss_notification })
+			end, create_condition_variable = condition_variables.create_condition_variable }),
+		desktop_notification_display = bus_of and desktop_notification_display.create_desktop_notification_display({ desktop_notification_service = bus_of("session").service(desktop_notification_server.BUS_NAME),
+			notification_service_timeout_ms = NOTIFICATION_SERVICE_TIMEOUT_MS, create_condition_variable = condition_variables.create_condition_variable }) or nil,
+		other_programs_notification_server = bus_of and desktop_notification_server.create_desktop_notification_server({ connect_to_desktop_bus = function() return bus_of("session") end, notification_server_name = APP_NAME,
+			create_condition_variable = condition_variables.create_condition_variable }) or nil,
+	})
+	-- Returns the topic in the settings, or nil if there is none, and why it can't be used, for people.
+	local function find_phone_topic(notification_settings)
+		--: is(notification_settings, declared_settings.Notifications)
+		--: returns(Optional(starting_notifications.PhoneNotificationTopic), Optional(String))
+		local url, topic_name, token_path = notification_settings.phone_server.value, notification_settings.phone_topic.value, notification_settings.phone_access_token_file.value
+		if url == "" and topic_name == "" then return nil, nil end
+		if topic_name == "" then return nil, "Notifications on the phone need phone_topic" end
+		local url_problem = http_client and http_client.find_url_problem(url) or not http_client and "there is no network" or ""
+		if url_problem ~= "" then return nil, "Can't use phone_server: " .. url_problem end
+		local token, token_error = nil, nil --: is(token, Optional(String)); is(token_error, Optional(String))
+		if token_path ~= "" then
+			token, token_error = sys.files.read_file(token_path)
+			if not token then return nil, "Can't read phone_access_token_file: " .. (token_error or token_path) end
+		end
+		return { phone_server_url = url, phone_topic_name = topic_name, phone_access_token = token and token:match("^%s*(.-)%s*$") or nil }, nil
+	end
+	settings.follow(function(now)
+		local notification_settings, sources_on_phone = now.notifications, {} --: is(sources_on_phone, Set(String))
+		for _, source_name in ipairs(notification_settings.phone_sources.value) do sources_on_phone[source_name] = true end
+		local phone_topic, phone_problem = find_phone_topic(notification_settings)
+		notifications.apply_notifications_setup({ phone_notification_topic = phone_topic, sends_questions_to_phone = sources_on_phone.questions or false,
+			sends_other_programs_to_phone = sources_on_phone.other_programs or false, shows_notifications_from_phone = notification_settings.show_from_phone.value,
+			shows_notifications_from_other_programs = notification_settings.show_from_other_programs.value })
+		return { phone_problem }
+	end)
 	local page = nil --: is(page, Optional(servers_of.HostedSite))
 	if on_web then
 		local path = assert(sys.files.path_from_native_path(on_web), "no folder can be called that")
@@ -814,6 +874,16 @@ return function(outside, start)
 	is_finishing = true
 	made_program.finish()
 	kept.on_disk.settle()
+	local are_notifications_closed, closing_deadline_ms = false, sys.now_ms() + NOTIFICATIONS_CLOSING_TIMEOUT_MS
+	-- An error here mustn't keep what follows from being saved.
+	local closing_error = outside.guarded(function()
+		coroutine_tasks.start_task(function()
+			notifications.close_notifications()
+			are_notifications_closed = true
+		end)
+		while not are_notifications_closed and sys.now_ms() < closing_deadline_ms do sys.wait_for_events(closing_deadline_ms - sys.now_ms()) end
+	end)
+	if closing_error then log(closing_error) end
 	saving.finish()
 	-- What failed until now is part of the session: a setting that couldn't be saved, for example.
 	made_program.finish()

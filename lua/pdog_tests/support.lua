@@ -118,7 +118,7 @@ function M.is_close_on_exec(fd) return M.libc.fcntl_F_GETFD(fd) == M.libc.FD_CLO
 function M.fonts(locale, system)
 	return require("text.fonts")({ harfbuzz = M.hb, files = M.files, locale = locale or "C", system_fonts = system })
 end
-function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24) end
+function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24, M.memory) end
 -- A layout style of the bundled font alone.
 function M.style(size)
 	local fonts = M.fonts()

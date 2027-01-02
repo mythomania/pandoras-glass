@@ -11,7 +11,7 @@ lua/agent_sessions/jsonl_files.lua: Source Line Lines
 lua/agent_sessions/saved_session_list.lua: Found Made
 lua/agent_sessions/opencode_saved.lua: Options Message Tables
 lua/agent_sessions/running_session.lua: Options Reply Open Live
-lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Happening About Request Asked Asking Started
+lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Unknown Entry Choice Question Chosen Waiting Ended State Added Happening About Request Asked Asking Started
 lua/agent_sessions/waiting_notifications.lua: Options Shown
 lua/library_process/libraries.lua: May Trouble Done Heard Changed
 lua/library_process/typelib.lua: Type Parameter Function_ Field Property Entry
@@ -65,7 +65,7 @@ lua/icalendar_vcard/in_file.lua: Kind Options Block Whole
 lua/icalendar_vcard/in_folder.lua: Tools Options
 lua/character_cards/card.lua: Text Message Card
 lua/chat_logs/sillytavern.lua: Header Message
-lua/chats/chat.lua: NewFile Reaction Message Said Edited TakenBack Happening Person Several
+lua/chats/chat.lua: NewFile Message Said Edited Happening Person Several
 lua/chats/irc.lua: Tools Options
 lua/chats/matrix.lua: Tools Options Event Kept
 lua/clipboard/history.lua: Source Described Options How History
@@ -142,7 +142,6 @@ lua/pdog/application_source.lua: Options
 lua/pdog/window_layout.lua: Layout
 lua/pdog/sorted_filtered_list.lua: Value Arranged
 lua/pdog/list_sorting.lua: Part Choice Group Kind Reading Read Line Opened More Arranged Clock
-lua/pdog/ask_notices.lua: Options Notices
 lua/pdog/open_requests.lua: Action Asked Options Tools Asking
 lua/pdog/external_questions.lua: How Ask Options
 lua/pdog/board_files.lua: One Wanted Live
@@ -417,7 +416,7 @@ lua/browser_client/dom_renderer.lua: Written Native Options Showing Shown Descri
 lua/browser_client/side_preview.lua: Options
 lua/browser_client/image_tiles.lua: Shown One
 lua/browser_client/event_stream_client.lua: Followed Waiting Told
-lua/browser_client/data_transfer.lua: Listed Came
+lua/browser_client/data_transfer.lua: Listed
 lua/browser_client/unsaved_changes.lua: Kept Options Unsaved
 lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
@@ -510,10 +509,6 @@ lua/notes/notion.lua: Options Columns
 lua/notes/obsidian.lua: Settings Options
 lua/notes/org.lua: Options Line Drawer Files
 lua/notes/store_notebook.lua: Options Texts
-lua/notifications/desktop_notices.lua: Tools Shown
-lua/notifications/notices.lua: Urgency Notice Came TakenBack Happening Notices
-lua/notifications/notifier.lua: Urgency Chosen Opened Reaction
-lua/notifications/ntfy.lua: Tools
 lua/pages/json_pipe.lua: Fields
 lua/pages/engine_element.lua: Options
 lua/pages/box_tree.lua: Marker Cell Row Column Box AtomicInlineItem InlineItem Options
