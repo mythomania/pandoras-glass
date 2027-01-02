@@ -223,6 +223,9 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Tagging parts of an image,** and reading its text.
 - **A past state** can be dragged into a folder (a copy) or onto the shelf.
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
+- **Large structured data in the store** ([store.md](store.md), "Structured data"): two edits far apart between two saves, such as replacing a word everywhere or typing at several cursors, keep up to a whole copy in the
+  history each time. Another kind of difference with several replaced parts can be added without converting anything, but older versions couldn't read it. Each save indexes the whole text again, and holds the write lock for
+  0.3 s at 1.36 MB. Encoding isn't split into slices: 27 ms per save at that size, rarely up to 430 ms for an unknown reason.
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
 - Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
