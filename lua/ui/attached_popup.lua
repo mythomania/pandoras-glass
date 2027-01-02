@@ -177,7 +177,7 @@ function AttachedPopup:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, on_pointer_event = self.popup, self.input, self.options.on_pointer_event
-	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" or event.discriminator == "window_origin_moved" or event.discriminator == "press_outside_window" then return false end
+	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" or event.discriminator == "window_origin_moved" then return false end
 	-- The window handles drags and touches, also those over the popup.
 	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
 	if event.popup ~= popup then return false end

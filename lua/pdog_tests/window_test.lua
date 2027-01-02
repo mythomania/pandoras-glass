@@ -376,7 +376,7 @@ end
 
 function T.a_press_beside_a_window_arrives_on_surfaces_that_cover_the_screens()
 	local comp = compositor.new({ globals = { zwlr_layer_shell_v1 = 4, wl_output = 4, wl_seat = 8 } })
-	local win = comp:open({ should_report_presses_outside_window = true })
+	local win = comp:open({ should_request_close_on_press_outside_window = true })
 	comp:event(comp:id("wl_seat"), 0, u32(1))
 	win:poll(0)
 	local covering_surface_id, window_surface_id
@@ -398,24 +398,24 @@ function T.a_press_beside_a_window_arrives_on_surfaces_that_cover_the_screens()
 		return events
 	end
 	local events_beside_window = click_on(covering_surface_id)
-	assert(pick(events_beside_window, "press_outside_window"), "reported")
+	assert(pick(events_beside_window, "close"), "asked to close")
 	eq(pick(events_beside_window, "pointer_button"), nil)
 	local events_on_window = click_on(window_surface_id)
 	assert(pick(events_on_window, "pointer_button"), "a press on the window")
-	eq(pick(events_on_window, "press_outside_window"), nil)
+	eq(pick(events_on_window, "close"), nil)
 	win:close()
 	eq(comp.objects[covering_surface_id], nil, "nothing covers the screen afterwards")
 end
 
 -- As on GNOME, which has no layer shell: the loss of the keyboard stands for the press, if only a press can move the focus.
-function T.without_layer_shell_losing_the_keyboard_reports_a_press_beside_the_window()
+function T.without_layer_shell_losing_the_keyboard_counts_as_a_press_beside_the_window()
 	for _, does_focus_move_only_on_press in ipairs({ true, false }) do
-		local comp, win, _, keyboard_id = with_keyboard({ should_report_presses_outside_window = true,
-			does_keyboard_focus_move_only_on_press = function() return does_focus_move_only_on_press end })
+		local comp, win, _, keyboard_id = with_keyboard({ should_request_close_on_press_outside_window = true,
+			keyboard_focus_mode_watch = { does_keyboard_focus_move_only_on_press = function() return does_focus_move_only_on_press end } })
 		comp:event(keyboard_id, 2, u32(5) .. u32(comp:id("wl_surface"))) -- leave
 		local events = win:poll(-1)
 		eq(pick(events, "focus").is_window_focused, false)
-		eq(pick(events, "press_outside_window") ~= nil, does_focus_move_only_on_press)
+		eq(pick(events, "close") ~= nil, does_focus_move_only_on_press)
 		win:close()
 	end
 end

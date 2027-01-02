@@ -137,7 +137,7 @@ local M = {}
 --   Each consists of the low and the high 32 bits.
 -- grab_window_id: An invisible window that receives the events outside of this program while the input is grabbed.
 -- is_pointer_grabbed_to_report_presses_outside_window: The pointer is held so that presses outside of the window arrive here, for
---   should_report_presses_outside_window. next_press_reporting_grab_at_ms: When to try again after another program had the pointer.
+--   should_request_close_on_press_outside_window. next_press_reporting_grab_at_ms: When to try again after another program had the pointer.
 -- is_server_focused: Whether the server gives the window the keyboard focus. has_keyboard_focus: As reported to the program.
 -- has_initial_fixed_size: Whether the size limits that make the window float have to be removed after the first frame.
 local X11Window = {}
@@ -1035,7 +1035,7 @@ function X11Window:grab_pointer_to_report_presses_outside_window()
 	--: returns()
 	local input_devices = self.input_devices
 	self.next_press_reporting_grab_at_ms = nil
-	if not self.options.should_report_presses_outside_window or not self.surface.is_mapped or self.is_input_grabbed then return end
+	if not self.options.should_request_close_on_press_outside_window or not self.surface.is_mapped or self.is_input_grabbed then return end
 	self.is_pointer_grabbed_to_report_presses_outside_window = true
 	input_devices:grab_device(self.grab_window_id, input_devices.master_pointer_id, POINTER_EVENT_NAMES, true, function(is_grabbed)
 		if is_grabbed then return end
@@ -1057,7 +1057,7 @@ end
 function X11Window:handle_press_outside_program()
 	--: returns()
 	self.popups:close_grabbing_popups()
-	if self.options.should_report_presses_outside_window then self:emit({ discriminator = "press_outside_window" }) end
+	if self.options.should_request_close_on_press_outside_window then self:emit({ discriminator = "close" }) end
 end
 
 -- Gives a pinned window the keyboard as long as it exists, if its role says so.

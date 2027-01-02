@@ -434,9 +434,9 @@ function M.create_computer(options)
 		--: is(role, Optional(window_role.WindowRole))
 		connection:wait_until_ready()
 		-- Only needed without layer-shell, but the answer has to be there when the focus leaves the window.
-		if window_options.should_report_presses_outside_window then keyboard_focus_mode_watch.start_watching_keyboard_focus_mode() end
+		if window_options.should_request_close_on_press_outside_window then keyboard_focus_mode_watch.start_watching_keyboard_focus_mode() end
 		return window.open_window({
-			does_keyboard_focus_move_only_on_press = keyboard_focus_mode_watch.does_keyboard_focus_move_only_on_press,
+			keyboard_focus_mode_watch = keyboard_focus_mode_watch,
 			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
 			glyph_images = glyph_cache, card = get_window_gpu_process(), create_gpu_image_buffers = options.create_wayland_gpu_image_buffers, pixel_row_blender = options.pixel_row_blender,
 			read_keymap = read_keymap,
@@ -444,7 +444,7 @@ function M.create_computer(options)
 			create_input_method = function(callbacks) return create_input_method(callbacks, "WAYLAND_DISPLAY", false) end,
 		}, { title = window_options.title, width = window_options.width, height = window_options.height, min_width = window_options.min_width, min_height = window_options.min_height, compute_initial_size = window_options.compute_initial_size, constrain_size = window_options.constrain_size, session = window_options.session,
 			should_report_touch_events = window_options.should_report_touch_events, is_undecorated_and_transparent = window_options.is_undecorated_and_transparent, prefers_floating = window_options.prefers_floating,
-			should_report_presses_outside_window = window_options.should_report_presses_outside_window }, role)
+			should_request_close_on_press_outside_window = window_options.should_request_close_on_press_outside_window }, role)
 	end
 	--: is(open_window_on_connection, reconnecting_window.OpenWindowFunction)
 	-- Returns whether DISPLAY names a display, and there is no Wayland compositor, which has priority.

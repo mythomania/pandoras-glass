@@ -21,6 +21,7 @@ local input_method_clients = require("input.dbus_input_method")
 local keyboards = require("input.keyboard")
 local layers = require("wayland.layer")
 local screen_covering_surfaces = require("wayland.screen_covering_surfaces")
+--: local desktop_keyboard_focus_mode = require("ui.desktop_keyboard_focus_mode")
 local libc = require("c.libc")
 local memory = require("bind.memory")
 local popups = require("window.popup")
@@ -58,7 +59,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- app_id: The program's id. Also names its shared memory in /proc/<pid>/fd.
 -- connection: Only for this window, which closes it.
 -- hyprland: nil on other compositors.
--- does_keyboard_focus_move_only_on_press(): Whether the focus leaving a window means that something else was pressed. nil or false: it
+-- keyboard_focus_mode_watch: Says whether the focus leaving a window means that something else was pressed. nil or false: it
 --   may also follow the pointer, or nothing says which.
 -- desktop_adapter: For other desktops that report and change window positions.
 -- can_attach_popups(): Returns whether controls beside a window should be a part of it instead of popups (see set_surroundings in
@@ -71,7 +72,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: WaylandWindowSystem = {
 --:   app_id = String, connection = Connection, hyprland = Optional(hyprland_ipc.HyprlandClient),
 --:   desktop_adapter = Optional(window_positions.DesktopAdapter), can_attach_popups = Function({}, { Boolean }),
---:   does_keyboard_focus_move_only_on_press = Optional(Function({}, { Boolean })),
+--:   keyboard_focus_mode_watch = Optional(desktop_keyboard_focus_mode.KeyboardFocusModeWatch),
 --:   can_read_toplevel_tags = Optional(Function({}, { Boolean })), descriptors = descriptors.DescriptorFunctions, memory = memory.Memory,
 --:   now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
@@ -370,7 +371,7 @@ function M.open_window(system, options, window_role)
 	local role = window_role or window_roles.ORDINARY --: is(role, WindowRole)
 	local connection = system.connection
 	connection:wait_until_ready()
-	if options.should_report_presses_outside_window and role.discriminator == "ordinary" and connection:find_global(layers.INTERFACE) then
+	if options.should_request_close_on_press_outside_window and role.discriminator == "ordinary" and connection:find_global(layers.INTERFACE) then
 		role = PRESS_REPORTING_WINDOW_ROLE
 	end
 	local open_error = connection.disconnect_reason or find_role_error_on_connection(connection, system.can_read_toplevel_tags, role)
@@ -640,7 +641,7 @@ function Window:create_pinned_surface(pinned_window)
 	local layer_shell_id = self.layer_shell_id or (connection:bind(layer_shell_global, 4))
 	self.layer_shell_id = layer_shell_id
 	-- Before the window's own surface, so that it's above them.
-	if self.options.should_report_presses_outside_window then self:create_screen_covering_surfaces(layer_shell_id, min(layer_shell_global.version, 4)) end
+	if self.options.should_request_close_on_press_outside_window then self:create_screen_covering_surfaces(layer_shell_id, min(layer_shell_global.version, 4)) end
 	local layer = layers.create_layer_surface({ connection = connection, layer_shell_id = layer_shell_id,
 		layer_shell_version = min(layer_shell_global.version, 4), surface_id = surface.id, namespace = self.system.app_id, output_id = output_id,
 		on_configured = function(width, height) self:apply_configured_size(width, height) end,
@@ -656,20 +657,15 @@ function Window:create_screen_covering_surfaces(layer_shell_id, layer_shell_vers
 	--: is(layer_shell_id, Number); is(layer_shell_version, Number)
 	--: returns()
 	if self.screen_covering_surfaces then return end
-	local connection, context = self.connection, self.surface_context
-	local viewporter_global = connection:find_global("wp_viewporter")
-	-- surface_context only has one together with fractional scaling.
-	local viewporter_id = context.viewporter_id or viewporter_global and (connection:bind(viewporter_global, 1)) or nil
-	local covering_surfaces = screen_covering_surfaces.create_screen_covering_surfaces({ connection = connection,
-		compositor_id = context.compositor_id, shm_id = context.shm_id, viewporter_id = viewporter_id, layer_shell_id = layer_shell_id,
-		layer_shell_version = layer_shell_version, namespace = self.system.app_id, create_shared_memory = context.create_shared_memory })
+	local covering_surfaces = screen_covering_surfaces.create_screen_covering_surfaces({ surface_context = self.surface_context,
+		layer_shell_id = layer_shell_id, layer_shell_version = layer_shell_version, layer_surface_namespace = self.system.app_id })
 	self.screen_covering_surfaces = covering_surfaces
 	for output_id in pairs(self.outputs) do covering_surfaces:cover_output(output_id) end
 end
 
-function Window:push_press_outside_window_event()
+function Window:request_close_for_press_outside_window()
 	--: returns()
-	push_event(self.event_queue, { discriminator = "press_outside_window" })
+	push_event(self.event_queue, { discriminator = "close" })
 end
 
 function Window:is_screen_covering_surface(surface_id)
@@ -1505,7 +1501,7 @@ function Window:update_seat_devices(seat, capabilities)
 			emit = function(event) push_event(self.event_queue, event) end })
 		local new_id = connection:new_id(function(opcode, payload)
 			if opcode == 0 then -- down
-				if self:is_screen_covering_surface(read_u32(payload, 8)) then return self:push_press_outside_window_event() end
+				if self:is_screen_covering_surface(read_u32(payload, 8)) then return self:request_close_for_press_outside_window() end
 				self.input_serial = read_u32(payload, 0)
 				self.button_serial, self.popups.input_serial = self.input_serial, self.input_serial
 			elseif opcode == 1 then -- up
@@ -1605,7 +1601,7 @@ function Window:handle_pointer_button(payload)
 	local is_pressed, pointer_follower = read_u32(payload, 12) == 1, self.pointer_follower
 	self.input_serial = read_u32(payload, 0)
 	if self.is_pointer_on_screen_covering_surface then
-		if is_pressed then self:push_press_outside_window_event() end
+		if is_pressed then self:request_close_for_press_outside_window() end
 		return
 	end
 	if is_pressed then
@@ -1784,10 +1780,10 @@ function Window:process_pending_events()
 	end
 	if self.has_keyboard_focus and not self.keyboard_surface_id then
 		self:set_keyboard_focus(false)
-		local moves_only_on_press = self.system.does_keyboard_focus_move_only_on_press
-		if self.options.should_report_presses_outside_window and not self.screen_covering_surfaces and moves_only_on_press
-			and moves_only_on_press() then
-			self:push_press_outside_window_event()
+		local focus_mode_watch = self.system.keyboard_focus_mode_watch
+		if self.options.should_request_close_on_press_outside_window and not self.screen_covering_surfaces and focus_mode_watch
+			and focus_mode_watch.does_keyboard_focus_move_only_on_press() then
+			self:request_close_for_press_outside_window()
 		end
 	end
 	return were_others_served

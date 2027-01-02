@@ -10,8 +10,8 @@
 --     fit_popup(popup) -> x, y: where a popup is placed; nil: at 0, 0 }
 --   comp:open(opts) -> window: a window.window on it; opts: { width, height,
 --     touch, window_role, and any of the window's read_keymap, load_cursor_image,
---     create_input_method, can_read_toplevel_tags, does_keyboard_focus_move_only_on_press and
---     should_report_presses_outside_window }
+--     create_input_method, can_read_toplevel_tags, keyboard_focus_mode_watch and
+--     should_request_close_on_press_outside_window }
 --   comp.requests: { { interface, id, opcode, payload } }, all it got
 --   comp:find(interface, opcode) -> the last such request, or nil
 --   comp:id(interface) -> the newest object of interface; comp.surface: the
@@ -358,10 +358,10 @@ function Compositor:open(opts)
 		},
 		read_keymap = opts.read_keymap, load_cursor_image = opts.load_cursor_image or function() end, create_input_method = opts.create_input_method,
 		can_read_toplevel_tags = opts.can_read_toplevel_tags,
-		does_keyboard_focus_move_only_on_press = opts.does_keyboard_focus_move_only_on_press,
+		keyboard_focus_mode_watch = opts.keyboard_focus_mode_watch,
 	}, { title = "Test", width = opts.width or 100,
 		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch,
-		should_report_presses_outside_window = opts.should_report_presses_outside_window }, opts.window_role))
+		should_request_close_on_press_outside_window = opts.should_request_close_on_press_outside_window }, opts.window_role))
 end
 
 -- Draws and presents a frame of win, which must be ready for one.
