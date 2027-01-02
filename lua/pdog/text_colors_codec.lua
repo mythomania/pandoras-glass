@@ -18,8 +18,8 @@ function M.TextAnalysisRequest(_)
 	local function write(value, path)
 		--: is(value, text_colors.TextAnalysisRequest)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("language", codec.text.write(value.language, path .. "/language")), codec.serialize_field("host_language", codec.optional(codec.text).write(value.host_language, path .. "/host_language")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "language", json_field_value = codec.text.write(value.language, path .. "/language") }, { json_field_name = "host_language", json_field_value = codec.optional(codec.text).write(value.host_language, path .. "/host_language") }, { json_field_name = "text", json_field_value = codec.content.write(value.text, path .. "/text") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -40,8 +40,8 @@ function M.Colors(endpoint)
 	local function write(value, path)
 		--: is(value, text_colors.Colors)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")), codec.serialize_field("token_ranges", codec.list(codec.number, endpoint).write(value.token_ranges, path .. "/token_ranges")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "names", json_field_value = codec.list(codec.text, endpoint).write(value.names, path .. "/names") }, { json_field_name = "token_ranges", json_field_value = codec.list(codec.number, endpoint).write(value.token_ranges, path .. "/token_ranges") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -62,9 +62,9 @@ function M.TextColors(endpoint)
 	local function write(value, path)
 		--: is(value, text_colors.TextColors)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = TextColors_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(json_value, result_path, callback)
@@ -76,9 +76,9 @@ function M.TextColors(endpoint)
 			local argument = M.TextAnalysisRequest(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return outline_function(argument, on_result) end, M.Colors(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.text_colors.TextColors", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.text_colors.TextColors", codec.create_json_object_without_null_fields({  }), remote_methods)
 		TextColors_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

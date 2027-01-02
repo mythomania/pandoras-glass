@@ -12,8 +12,10 @@ local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local way = require("pdog.viewer")
 
---: Options = { document = way.Viewer, view_of = Function({ String }, { Optional(String) }) }
+--: local json_codec_types = require("web.json_codec_types")
+--: Options = { document = way.Viewer, view_of = Function({ String }, { Optional(String) }), file_byte_range_codec = json_codec_types.FileByteRangeCodec }
 --: is_data_type(Options)
+--: extends(Options, json_codec_types.FileByteRangeCodecNeed)
 
 -- Bytes that are read at once to find the lines; a piece ends with the line that fills it to PIECE_BYTES or PIECE_MESSAGES; a piece of more than MOST_PIECE (one
 -- message, then) isn't read.
@@ -56,7 +58,7 @@ return function(o)
 					--: is(from, Number); is(count, Number); is(hear, results.ResultCallback(String))
 					--: returns()
 					if type(file_at) ~= "string" then return hear(results.failed("The path no longer points to a file.")) end
-					around.resource_client.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = from, byte_count = count } }, function(got)
+					around.resource_client.call(file_at, "read_part", o.file_byte_range_codec.write({ from_byte = from, byte_count = count }, ""), function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end

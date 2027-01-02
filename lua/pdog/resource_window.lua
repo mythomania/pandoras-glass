@@ -78,6 +78,7 @@ local values = require("web.json_validation")
 local visits = require("pdog.navigation_history")
 local way = require("pdog.viewer")
 local window_history = require("pdog.window_history")
+local json_codec_types = require("web.json_codec_types")
 
 local M = {}
 
@@ -533,8 +534,9 @@ local function end_of(path)
 end
 
 -- into: shows it instead of the program's own presentation (Own.again_here).
-function M.open(program, first, saved, told, as, spot, inside, into, wanted)
-	--: is(wanted, Optional(ViewRequest))
+function M.open(expected_content_size_json_codec, file_byte_range_codec, program, first, saved, told, as, spot, inside, into, wanted)
+	--: is(expected_content_size_json_codec, json_codec_types.ExpectedContentSizeJsonCodec)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(wanted, Optional(ViewRequest))
 	--: is(into, Optional(presentations.Presentation))
 	--: is(inside, Optional(Place))
 	--: is(spot, Optional(presentations.Spot))
@@ -3005,7 +3007,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
 					--: returns()
-					reach.call(at, "read_part", { discriminator = "object", fields = { from_byte = from, byte_count = text_files.PART } }, function(got)
+					reach.call(at, "read_part", file_byte_range_codec.write({ from_byte = from, byte_count = text_files.PART }, ""), function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
@@ -3035,7 +3037,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
 			hear = told_saving(hear)
-			reach.call(at, "replace_in_chunks", { discriminator = "object", fields = {} }, function(begun)
+			reach.call(at, "replace_in_chunks", expected_content_size_json_codec.write({ size_bytes = nil }, ""), function(begun)
 				if begun.discriminator ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
@@ -3201,7 +3203,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			add_to = program.finish_adding_saved_file and save_item_into_folder or nil, save_as = program.continue_window_with_saved_file and save_item_and_continue_window or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
-				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
+				reach.call(part.address, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, ""), function(got)
 					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end

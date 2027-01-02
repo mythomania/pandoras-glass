@@ -15,7 +15,7 @@ local process_runner = require("commands.process_runner")
 local abilities = require("computer.platform_interface")
 local changing = require("pdog.changing_extensions")
 local confirms = require("pdog.confirmation_dialog")
-local disk = require("pdog.disk")
+--: local disk_module = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local extensible = require("extensions.extensible")
 local extension_ways = require("pdog.viewers.extension")
@@ -31,6 +31,7 @@ local relatives = require("extensions.vscode_relatives")
 local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
+local codec = require("web.codec")
 
 local M = {}
 
@@ -65,7 +66,8 @@ local function folder_and_name(path)
 	return path:match("^(.*)/([^/]+)/*$")
 end
 
-function M.start(o, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner)
+function M.start(disk_addresses, o, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner)
+	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, StartingExtensions)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_environment_variable, Function({ String }, { Optional(String) })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })))
 	--: returns(StartedExtensions)
@@ -173,7 +175,7 @@ function M.start(o, file_system, event_loop, find_app_folder_path, get_environme
 
 	local here = { found_programs = programs, known_extensions = known, changes_extensions = changes, open_package = function(at, told)
 		local steps = results.create_operation_sequence()
-		local path, inside = disk.path_from_address(at), disk.inside_of(at)
+		local path, inside = disk_addresses.path_from_address(at), disk_addresses.inside_of(at)
 		local within = {} --: is(within, List(String))
 		local function hear_file(from)
 			--: is(from, results.Result(files.File))

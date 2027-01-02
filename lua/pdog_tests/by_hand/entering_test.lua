@@ -24,7 +24,7 @@ local function check(kind, name)
 			support.root .. "/data/tests/entering.js", kind, browser, directory.path, name or "")
 		local stop, is_ended = sys.now_ms() + (LONGEST + 6) * 1000, false
 		while name and not has("front") and not has("out") and sys.now_ms() < stop do sys.wait_for_events(20) end
-		handing = assert(sys.web_server:host_site({ site_name = "songs", port = 0, create_shared_objects = function() return {} end, page_build_id = "s1",
+		handing = assert(sys.web_server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "songs", port = 0, create_shared_objects = function() return {} end, page_build_id = "s1",
 			-- Browsers lead every name under "localhost" to this machine.
 			get_base_urls = function(port) return { name and directory.read("front") or "http://songs.localhost:" .. port, "http://localhost:" .. port } end,
 			get_content = function(path) return path == "/" and { media_type = "text/html; charset=utf-8", body = PAGE } or nil end }))
