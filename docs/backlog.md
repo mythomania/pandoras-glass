@@ -61,8 +61,9 @@ All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` an
     `is`, `kind`, `type` or `tag`; it becomes `discriminator` ("i dont have any better ideas").
   - A reason as text is "awful horrible"; today's reasons are English text. A problem could be an interface; "either the way we handle it is consistent or it's not one thing". Being stopped
     isn't a problem. What types can refuse isn't a failure. What carries values in a `OneOf` is "just DUs but idk about unions".
-  - Reading doesn't end with "unclear" (outside `lua/object_store`, `lua/repositories`, `lua/browser_client` and `lua/game_engine_files`, not looked at); its type still allows it.
-    What was done but failed afterwards is not unclear: not done, waits for an answer (questions.md, "How operations end").
+  - Reading doesn't end with "unclear" (outside `lua/object_store`, `lua/repositories`, `lua/browser_client` and `lua/game_engine_files`, not looked at), but the shared type still allows it.
+    Once each function declares its own errors, those that read don't declare it. What was done but failed afterwards (renamed, but can't be found; written, but can't be read back; deleted,
+    but its tags stay) still ends with "unclear", and its text says that it was done. It becomes an error type of its own.
 - **Answers returned, not passed to callbacks** (settled.md). Trial on branch `pausing` (report abfa7f9ee1223d961): works. Needs first: how failure is reported; forgetting a cleanup that
   waits must not pass silently; a whole-program check that nothing pauses where it can't (drawing); the JavaScript; the `error` in `lua/pausing.lua`. Before the trial the user said
   "weird control flow just seems... bad in general" and "coroutines as objects in general are questionable". Idea: stopping never resumes the function and closes what it opened;
