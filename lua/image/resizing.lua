@@ -1,4 +1,4 @@
--- Calculates the dimensions of a resized image from the requested ones, which are plain data (docs/converting.md, "Width and height").
+-- Calculates the dimensions of a resized image from the requested ones, which are plain data (docs/converting.md, "Resizing images").
 -- image.resized_image does the resizing.
 local json = require("web.json")
 

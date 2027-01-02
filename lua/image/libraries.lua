@@ -1,6 +1,6 @@
 -- Finds the library that writes the image formats that the app has no encoder for (WebP, AVIF, GIF).
 -- lua/built_from_source/image_encoder_build.lua builds it into the user's data folder, because it's too large to come with the app
--- (docs/converting.md, section 7).
+-- (docs/converting.md, "Image, audio and video encoders").
 local file_system = require("files.file_system")
 
 -- The libraries that lua/built_from_source/image_encoder_build.lua builds. sha256 is also the name of the file.

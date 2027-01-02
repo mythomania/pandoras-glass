@@ -1,5 +1,5 @@
--- Copies many image files into another format: first finds the images, then converts several at a time (docs/converting.md, "Many at
--- once"). Only reads the originals.
+-- Copies many image files into another format: first finds the images, then converts several at a time (docs/converting.md,
+-- "Converting many images at once"). Only reads the originals.
 local file_system = require("files.file_system")
 local hash = require("web.hash")
 local image_formats = require("pdog.image_formats")
