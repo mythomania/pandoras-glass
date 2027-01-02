@@ -6,6 +6,7 @@ local M = {}
 
 --: RecentlyUsedControlSourceDependencies = { recently_used_actions_reader = recently_used_actions.RecentlyUsedActionsReader }
 --: is_data_type(RecentlyUsedControlSourceDependencies)
+--: extends(RecentlyUsedControlSourceDependencies, recently_used_actions.RecentlyUsedActionsReaderDependency)
 
 function M.create_recently_used_control_source(dependencies)
 	--: is(dependencies, RecentlyUsedControlSourceDependencies)

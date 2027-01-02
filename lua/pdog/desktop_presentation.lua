@@ -497,6 +497,8 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 	end
 	-- Of the drawing that is being made: the buttons of one drawing share what they ask the window.
 	local find_shown_action_button = function() return nil end --: is(find_shown_action_button, Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	local describe_shown_action_button = function() return nil end --: is(describe_shown_action_button, Function({ String }, { Optional(buttons.ButtonDescription) }))
+	local create_shown_action_button = function() return nil end --: is(create_shown_action_button, Function({ Optional(buttons.ButtonDescription) }, { Optional(user_interface_controls.UserInterfaceControl) }))
 	-- Where the pointer last was on one of the controls beside the window, from the window's top left corner (logical pixels).
 	local pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = 0, 0
 	local function open_main_row_context_menu(shown_rows)
@@ -512,14 +514,14 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			elseif write_error.discriminator == "access revoked" then return end
 		end)
 	end
-	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
+	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, suggested_action_row_area = user_interface_control_areas.UserInterfaceControlArea }
 	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
 	local function report_control_drag_in_progress(is_in_progress)
 		--: is(is_in_progress, Boolean)
 		--: returns()
 		adjacent_control_interaction.is_control_row_drag_in_progress = is_in_progress
 	end
-	-- The main row next to the window, and above it the actions that were used recently and aren't in the main row.
+	-- The main row next to the window, and above it the suggested actions that aren't in the main row.
 	local function control_rows_near()
 		--: returns(elements.Element)
 		local now = control("actions")
@@ -528,18 +530,25 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		noted:record_read("control rows")
 		noted:record_read("fits")
 		local describe_action_button = nil --: is(describe_action_button, Optional(Function({ String }, { Optional(buttons.ButtonDescription) })))
-		local function find_action_button(action_id)
+		local function describe_current_action_button(action_id)
 			--: is(action_id, String)
-			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			--: returns(Optional(buttons.ButtonDescription))
 			local current = control("actions")
-			local current_rows, run_action = current and current.control_rows_of_window, current and current.run
-			if not current_rows or not run_action then return nil end
+			local current_rows = current and current.control_rows_of_window
+			if not current_rows then return nil end
 			local describe = describe_action_button or current_rows.describe_action_buttons()
 			describe_action_button = describe
-			local button_description = describe(action_id)
-			return button_description and o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
+			return describe(action_id)
+		end
+		local function create_current_action_button(button_description)
+			--: is(button_description, Optional(buttons.ButtonDescription))
+			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			local current = control("actions")
+			local run_action = current and current.run
+			if not button_description or not run_action then return nil end
+			return o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
 				return { user_preferences = person, colors = colors_now(), on_button_pressed = run_action, on_hint_changed = hint_for("actions"), button_content = options.get_theme().button_content }
-			end }) or nil
+			end })
 		end
 		local areas = control_row_areas
 		if not areas or areas.shown_rows.window_control_rows ~= shown_rows.window_control_rows then
@@ -549,19 +558,66 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			end
 			local window_rows = shown_rows.window_control_rows
 			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true,
-				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end,
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_kept_unchanged = function() return false end,
 				open_row_context_menu = function() open_main_row_context_menu(shown_rows) end, report_control_drag_in_progress = report_control_drag_in_progress, create_empty_row_placeholder_element = function() return text_near("Drag buttons here", { role = "status", name = "Drag buttons here" }) end })
-			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
+			local function find_current_control_rows()
+				--: returns(Optional(presentations.ControlRowsOfWindow))
+				local current = control("actions")
+				return current and current.control_rows_of_window
+			end
+			local suggested_action_row = window_rows.create_suggested_action_row({
+				read_open_folder_address = function()
+					local current_rows = find_current_control_rows()
+					return current_rows and current_rows.read_open_folder_address()
+				end,
+				-- Destructive ones are left to places that don't change, as a pointer that comes back to this row can find another button there.
+				can_window_offer_action = function(action_id)
+					local current_rows, button_description = find_current_control_rows(), describe_shown_action_button(action_id)
+					return current_rows ~= nil and button_description ~= nil and not button_description.is_button_disabled and not button_description.is_destructive
+						and not current_rows.has_window_button_outside_control_rows(action_id)
+				end,
+			})
+			-- As they were shown last: what a button says stays as it is for as long as the row is kept.
+			local shown_suggested_button_descriptions_by_action_id = {} --: is(shown_suggested_button_descriptions_by_action_id, Map(String, buttons.ButtonDescription))
+			local function is_suggested_action_row_kept()
+				--: returns(Boolean)
+				return adjacent_control_interaction.is_pointer_over_control_rows
+			end
+			local function describe_suggested_action_button(action_id)
+				--: is(action_id, String)
+				--: returns(Optional(buttons.ButtonDescription))
+				local button_description = describe_shown_action_button(action_id)
+				if not button_description then return nil end
+				local shown_description = shown_suggested_button_descriptions_by_action_id[action_id]
+				if shown_description and is_suggested_action_row_kept() then
+					shown_description.is_button_disabled = button_description.is_button_disabled
+					return shown_description
+				end
+				for _, suggestion in ipairs(suggested_action_row.window_action_suggester.suggest_actions() or {}) do
+					if suggestion.suggested_action_id == action_id then
+						local about = button_description.description
+						button_description.description = (about and about .. "\n" or "") .. suggestion.suggestion_reason
+					end
+				end
+				shown_suggested_button_descriptions_by_action_id[action_id] = button_description
+				return button_description
+			end
+			local suggested_action_row_area = o.create_row_control_area({ row_control_source = suggested_action_row.suggested_action_control_source, row_arrangement_editor = nil, row_accessibility_label = "Suggested actions", does_row_wrap_controls_onto_more_lines = false, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
 				find_user_interface_control = function(action_id)
-					local current = control("actions")
-					local current_rows = current and current.control_rows_of_window
-					if current_rows and current_rows.has_window_button_outside_control_rows(action_id) then return nil end
-					return find_shown_action_button(action_id)
-				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return adjacent_control_interaction.is_pointer_over_control_rows end })
-			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, recently_used_row_area = recently_used_row_area } --: is(new_areas, ControlRowAreas)
+					local current_rows = find_current_control_rows()
+					if not current_rows or current_rows.has_window_button_outside_control_rows(action_id) then return nil end
+					-- One that was dragged into the main row leaves this one at once.
+					local main_row = window_rows.main_row_control_source.read_control_source_snapshot()
+					for _, main_row_action_id in ipairs(main_row and main_row.supplied_control_ids or {}) do
+						if main_row_action_id == action_id then return nil end
+					end
+					return create_shown_action_button(describe_suggested_action_button(action_id))
+				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_kept_unchanged = is_suggested_action_row_kept })
+			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, suggested_action_row_area = suggested_action_row_area } --: is(new_areas, ControlRowAreas)
 			areas, control_row_areas = new_areas, new_areas
 		end
-		find_shown_action_button = find_action_button
+		describe_shown_action_button, create_shown_action_button = describe_current_action_button, create_current_action_button
+		find_shown_action_button = function(action_id) return create_current_action_button(describe_current_action_button(action_id)) end
 		-- Wherever the rows begin: rows that don't fit beside the controls before them start a new line.
 		local held_control_rows_width_limit_px = adjacent_control_interaction.is_pointer_over_control_rows and adjacent_control_interaction.control_rows_width_limit_px or nil
 		local available_width_px = held_control_rows_width_limit_px or math.max(LEAST_ROW, window.window.device_width / window.window.scale) - AFTER_ROW
@@ -569,7 +625,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		-- The controls for editing, which follow the rows, start a new line beyond this width.
 		adjacent_control_interaction.control_rows_line_width_limit_px = available_width_px + AFTER_ROW
 		local row_elements = {} --: is(row_elements, List(elements.Element))
-		for _, row_area in ipairs({ areas.recently_used_row_area, areas.main_row_area }) do
+		for _, row_area in ipairs({ areas.suggested_action_row_area, areas.main_row_area }) do
 			local row_element = row_area.create_control_area_element(available_width_px)
 			if row_element then
 				if row_element.discriminator == "group" and #row_element.children == 0 then continue else row_elements[#row_elements + 1] = row_element end

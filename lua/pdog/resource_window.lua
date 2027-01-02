@@ -1874,6 +1874,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local find_window_control_rows = program.find_window_control_rows
 		return not inside and find_window_control_rows and view_way and find_window_control_rows(view_way.id) or nil
 	end
+	-- Of the folder that what is shown is in. A draft is in no folder of the person's.
+	local function find_open_folder_address()
+		--: returns(Optional(String))
+		if program.is_draft(mine.address) then return nil end
+		local folder_address = thing.split_entry_address(mine.address)
+		return folder_address and thing.strip_version(folder_address) or nil
+	end
 	local run
 	function run(id, what, trigger, more)
 		--: is(id, String)
@@ -1904,7 +1911,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then
 			program.usage.record_use((contexts_of(what)), id, nil)
 			local own_control_rows = what[1] == mine and find_own_control_rows()
-			if own_control_rows then own_control_rows.window_action_use_recorder.record_action_use(id) end
+			if own_control_rows then own_control_rows.create_window_action_use_recorder(find_open_folder_address).record_action_use(id) end
 		end
 		local all, given = {}, {}
 		--: is(all, List(Json)); is(given, invoking.ActionArguments)
@@ -2317,7 +2324,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local asked = by.on_demand_options
 				if asked and asked.control and has_own[asked.control] then has_other_button_by_action_id[asked.action] = true end
 			end
-			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
+			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, read_open_folder_address = find_open_folder_address, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
 				noted:record_read("done")
 				local actions = actions_for({ mine })
 				return function(action_id)

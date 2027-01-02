@@ -371,6 +371,7 @@ function M.new(o)
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state = {}, {}
 	local recently_used_action_ids_by_view_id = {} --: is(recently_used_action_ids_by_view_id, Map(String, List(String)))
+	local saved_contextual_action_use_by_view_id = {} --: is(saved_contextual_action_use_by_view_id, Map(String, Json))
 	-- As in the table `desktop` of the settings: whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
 	-- drops: whether what is dropped where no window is opens here (pdog.drop_surface). Off as well, as it takes clicks.
 	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
@@ -446,6 +447,9 @@ function M.new(o)
 				for i, action_id in ipairs(values.expect_items(saved_action_ids)) do action_ids[i] = values.expect_text(action_id) end
 				recently_used_action_ids_by_view_id[view_id] = action_ids
 			end
+		end
+		if f.contextual_action_use ~= nil then
+			for view_id, contextual_action_use in pairs(values.expect_fields(f.contextual_action_use)) do saved_contextual_action_use_by_view_id[view_id] = contextual_action_use end
 		end
 		if f.chosen ~= nil then
 			local function uses_of(one)
@@ -558,7 +562,7 @@ function M.new(o)
 			recently_used_actions[view_id] = { discriminator = "list", items = saved_action_ids }
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ recently_used_actions = object(recently_used_actions), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ recently_used_actions = object(recently_used_actions), contextual_action_use = object(saved_contextual_action_use_by_view_id), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -603,13 +607,30 @@ function M.new(o)
 		--: is(view_id, String)
 		--: returns(Optional(window_control_rows.WindowControlRows))
 		local create_window_control_rows = o.create_window_control_rows
-		local rows_of_view = window_control_rows_by_view_id[view_id] or create_window_control_rows and create_window_control_rows(view_id, recently_used_action_ids_by_view_id[view_id] or {}, function(action_ids)
-			recently_used_action_ids_by_view_id[view_id] = action_ids
-			save()
-		end) or nil
+		local rows_of_view = window_control_rows_by_view_id[view_id] or create_window_control_rows and create_window_control_rows({
+			view_id_of_shown_type = view_id, saved_recently_used_action_ids = recently_used_action_ids_by_view_id[view_id] or {}, saved_contextual_action_use = saved_contextual_action_use_by_view_id[view_id],
+			save_recently_used_action_ids = function(action_ids)
+				recently_used_action_ids_by_view_id[view_id] = action_ids
+				save()
+			end,
+			save_contextual_action_use = function(contextual_action_use)
+				saved_contextual_action_use_by_view_id[view_id] = contextual_action_use
+				save()
+			end,
+		}) or nil
 		window_control_rows_by_view_id[view_id] = rows_of_view
 		return rows_of_view
 	end
+	local function erase_action_suggestion_history()
+		--: returns()
+		for _, rows_of_view in pairs(window_control_rows_by_view_id) do rows_of_view.action_use_history_eraser.erase_action_use_history() end
+		-- Also what is saved for the types that no window has shown since the start.
+		for view_id in pairs(recently_used_action_ids_by_view_id) do recently_used_action_ids_by_view_id[view_id] = nil end
+		for view_id in pairs(saved_contextual_action_use_by_view_id) do saved_contextual_action_use_by_view_id[view_id] = nil end
+		save()
+	end
+	-- Set below, as it asks first.
+	local ask_to_clear_action_suggestion_history = nil --: is(ask_to_clear_action_suggestion_history, Optional(Function({}, {})))
 	local windows = o.present(bound)
 	local key_setter = nil --: is(key_setter, Optional(key_setting.Setter))
 
@@ -2058,6 +2079,8 @@ function M.new(o)
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
+				local clear_action_suggestion_history = ask_to_clear_action_suggestion_history
+				if typed ~= "" and clear_action_suggestion_history then offer("clear_action_suggestion_history", clear_action_suggestion_history) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
 					if change(o.settings.now().desktop.accept_drops_on_desktop.create_change(is_on)) and is_on then notice("Files dropped on the desktop now open in Pandora's Glass. Clicks on the desktop don't reach the wallpaper or desktop shell.\nTo turn off: “Stop accepting drops on the desktop”.", nil) end
@@ -2264,6 +2287,9 @@ function M.new(o)
 			tell_slow()
 		end })
 		if why then o.log(why) end
+	end
+	ask_to_clear_action_suggestion_history = function()
+		confirm({ is_destructive = true, question = "Clear the suggestion history?", description = "Which actions you used, after which action and in which folder, is deleted permanently. The suggestions that come with the app remain.", yes = "Clear", run = erase_action_suggestion_history })
 	end
 	local indexes = o.indexes
 	local function is_below(path, outer)

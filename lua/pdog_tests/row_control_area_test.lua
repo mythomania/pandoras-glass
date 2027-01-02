@@ -43,7 +43,7 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 		open_row_context_menu = function() context_menu_count = context_menu_count + 1 end,
 		create_empty_row_placeholder_element = function() return { discriminator = "group", control = { role = "status", name = "Drag buttons here" }, layout_manager = EMPTY_ROW_PLACEHOLDER_LAYOUT, children = { { discriminator = "text", text = "Drag buttons here", style = user_preferences.get_text_style(14), color = 0xffffffff } } } end,
 		row_control_source = arranged_control_sources.create_arranged_control_source(arrangement), row_arrangement_editor = control_arrangement_editors.create_stored_control_arrangement_editor(arrangement),
-		row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error, is_row_order_held = function() return false end,
+		row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error, is_row_kept_unchanged = function() return false end,
 		find_user_interface_control = find_test_button_control })
 	local offered_row = offered_control_ids and row_control_areas.create_row_control_area({
 		row_control_source = { read_control_source_snapshot = function()
@@ -52,8 +52,14 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 			for _, control_id in ipairs(offered_control_ids) do if not is_arranged[control_id] then offered[#offered + 1] = control_id end end
 			return { control_source_state_id = table.concat(offered, " "), supplied_control_ids = offered }, nil
 		end, await_control_source_change = function() error("not awaited") end },
-		row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
-		is_row_order_held = function() return true end, drop_target_of_row_below = drop_target, report_control_drag_in_progress = function(is_in_progress) is_drag_in_progress = is_in_progress end, find_user_interface_control = find_test_button_control })
+		row_accessibility_label = "Suggested actions", does_row_wrap_controls_onto_more_lines = false, redraw_row_control_area = function() row_changes:record_change("row") end, show_row_arrangement_error = error,
+		is_row_kept_unchanged = function() return true end, drop_target_of_row_below = drop_target, report_control_drag_in_progress = function(is_in_progress) is_drag_in_progress = is_in_progress end,
+		find_user_interface_control = function(control_id)
+			for _, arranged_control_id in ipairs(arranged_control_ids or arrangement.default_arranged_control_ids) do
+				if arranged_control_id == control_id then return nil end
+			end
+			return find_test_button_control(control_id)
+		end })
 	local column_layout = arranges.create_column_layout(3)
 	local window = test_windows.new({ user_preferences = user_preferences, glyphs = support.glyphs(), memory = support.memory, ui_state = persistent_state.new(nil), width = 600, height = 300, clock = { now_ms = 0 }, create_root_element = function()
 		row_changes:record_read("row")
@@ -87,7 +93,10 @@ local function open_row(disabled_action_id, row_width_px, offered_control_ids, d
 		end
 		return table.concat(parts, " ")
 	end
-	return { window = window, get_center = get_center, list_shown_buttons_by_line = list_shown_buttons_by_line, count_context_menus = function() return context_menu_count end, is_drag_in_progress = function() return is_drag_in_progress end, list_shown = function(row_index)
+	return { window = window, redraw = function()
+		row_changes:record_change("row")
+		window:process_pending_changes()
+	end, get_center = get_center, list_shown_buttons_by_line = list_shown_buttons_by_line, count_context_menus = function() return context_menu_count end, is_drag_in_progress = function() return is_drag_in_progress end, list_shown = function(row_index)
 		-- Goes by what is at each place, as a button that is dragged to the other row is in both.
 		local shown, is_listed = {}, {}
 		local y = offered_row and row_index ~= 1 and 48 or 15
@@ -286,7 +295,7 @@ function T.a_button_of_the_row_above_can_be_dragged_into_the_row()
 	row.window.input:release_button(to_x - 5, to_y)
 	row.window:process_pending_changes()
 	eq(row.list_stored(), "previous_item remove edit share close")
-	-- The row above holds its order, and still leaves out what it no longer supplies.
+	-- The row above keeps its buttons, but not one that is in the row now.
 	eq(row.list_shown(1), "find")
 	eq(row.list_pressed(), "")
 	eq(row.is_drag_in_progress(), false)
@@ -301,6 +310,15 @@ function T.a_button_of_the_row_above_that_is_let_go_there_stays_there()
 	eq(row.list_shown(1), "find remove")
 	row.window:drag(x, y, x + 8, y + 2)
 	eq(row.list_pressed(), "find")
+end
+
+function T.a_kept_row_keeps_its_buttons_when_its_source_supplies_others()
+	local offered_control_ids = { "find", "remove" }
+	local row = open_row(nil, nil, offered_control_ids)
+	eq(row.list_shown(1), "find remove")
+	offered_control_ids[1], offered_control_ids[2] = "previous_item", nil
+	row.redraw()
+	eq(row.list_shown(1), "find remove")
 end
 
 function T.an_empty_row_takes_a_button()

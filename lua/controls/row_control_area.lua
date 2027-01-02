@@ -23,14 +23,15 @@ local HIDDEN_DRAGGED_CONTROL_LEFT_PX = 100000
 -- does_row_wrap_controls_onto_more_lines: see above.
 -- row_arrangement_editor: nil if the order isn't the person's, such as that of recently used controls.
 -- drop_target_of_row_below: that of the row that is shown directly below this one and begins at the same place, if controls can be dragged into it.
--- is_row_order_held(): whether the row keeps the order that it shows, so that no control moves under the pointer because it was pressed. What the source no longer supplies is still left out. redraw_row_control_area() has to cause a drawing when that ends.
+-- is_row_kept_unchanged(): whether the row keeps the controls that it shows, in their order, whatever the source supplies by then, so that none moves or is replaced under the pointer. Only one for which
+-- find_user_interface_control returns nil goes. redraw_row_control_area() has to cause a drawing when that ends.
 -- report_control_drag_in_progress(is_in_progress): called when a drag of one of the row's controls starts and ends, while the row can change its width.
 -- open_row_context_menu(): called for the right button on the row. create_empty_row_placeholder_element(): shown while the row has no controls, so that there is something to drop a control on.
 -- redraw_row_control_area(): called when the row looks different. show_row_arrangement_error(message): called when a change couldn't be stored.
 --: RowControlAreaDependencies = {
 --:   row_control_source = user_interface_control_sources.UserInterfaceControlSource, find_user_interface_control = Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }),
 --:   row_arrangement_editor = Optional(control_arrangement_editors.ControlArrangementEditor), row_accessibility_label = String,
---:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}), is_row_order_held = Function({}, { Boolean }),
+--:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}), is_row_kept_unchanged = Function({}, { Boolean }),
 --:   drop_target_of_row_below = Optional(user_interface_control_drop_targets.UserInterfaceControlDropTarget), open_row_context_menu = Optional(Function({}, {})),
 --:   create_empty_row_placeholder_element = Optional(Function({}, { elements.Element })), report_control_drag_in_progress = Function({ Boolean }, {}),
 --:   does_row_wrap_controls_onto_more_lines = Boolean,
@@ -303,14 +304,7 @@ function M.create_row_control_area(dependencies)
 		if not snapshot then return nil, read_error end
 		local ordered_control_ids, current_drag = snapshot.supplied_control_ids, control_drag
 		local previously_shown_control_ids = held_control_ids
-		if previously_shown_control_ids and dependencies.is_row_order_held() then
-			local is_supplied_by_control_id, still_supplied_control_ids = {}, {} --: is(is_supplied_by_control_id, Map(String, Boolean)); is(still_supplied_control_ids, List(String))
-			for _, control_id in ipairs(snapshot.supplied_control_ids) do is_supplied_by_control_id[control_id] = true end
-			for _, control_id in ipairs(previously_shown_control_ids) do
-				if is_supplied_by_control_id[control_id] then still_supplied_control_ids[#still_supplied_control_ids + 1] = control_id end
-			end
-			ordered_control_ids = still_supplied_control_ids
-		end
+		if previously_shown_control_ids and dependencies.is_row_kept_unchanged() then ordered_control_ids = previously_shown_control_ids end
 		held_control_ids = ordered_control_ids
 		-- The control that a drag in this row, or from the row above, has put elsewhere.
 		local previewed_move_control_id, following_control_id = nil, nil --: is(previewed_move_control_id, Optional(String)); is(following_control_id, Optional(String))
