@@ -4,13 +4,11 @@
 --     A file without a path, such as one in an archive, is read through pdog.resource_client, and what it names from beside it there
 local bars = require("ui.bar")
 local cameras = require("model_3d.camera")
-local changes = require("object_store.change_tracking")
-local display = require("draw.display_list")
 local elements = require("ui.elements")
 local model_opening = require("model_3d.open_model")
 local model_files = require("pdog.model_files")
 local file_at = require("pdog.resource_file")
-local pixel_images = require("draw.pixel_image")
+local externally_rendered_images = require("draw.externally_rendered_image")
 local reaching = require("pdog.resource_client")
 local described = require("web.type_descriptions")
 local thing = require("pdog.resource")
@@ -22,8 +20,6 @@ local json_codec_types = require("web.json_codec_types")
 
 local floor, max, min = math.floor, math.max, math.min
 
--- How many of the last frames stay, as the painter may still be showing them.
-local KEPT = 3
 local LARGEST = 16384
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 64 * 1024 * 1024
@@ -63,22 +59,29 @@ return function(data_loss_json_codec, file_byte_range_codec, o)
 		local path = o.path_of(around.get_address()) or around.get_address()
 		o.opening.open(file_of(around.resource_client, around.types, around.get_address(), around.viewed_part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
-			local frames, frame, noted, timers = {}, 0, changes.create_change_log(), around.kept:get_timer_queue() --: is(frames, List(pixel_images.PixelImage))
+			local timers, is_closed, on_pixels_needed = around.kept:get_timer_queue(), false, {} --: is(on_pixels_needed, List(Function({}, {})))
+			local frame_image = externally_rendered_images.create_externally_rendered_image(function()
+				timers:schedule_after(0, function()
+					for _, callback in ipairs(on_pixels_needed) do callback() end
+				end)
+			end)
 			local function show(done)
 				--: is(done, Function({ Optional(model_way.ModelRenderer), Optional(String) }, {}))
 				--: returns()
 				model.prepare_rendering(function(now, trouble)
 					if not now then return done(nil, trouble) end
-					local out = { bounds_min = now.bounds_min, bounds_max = now.bounds_max, warnings = lacks_of(now.warnings), subscribe_to_changes = now.subscribe_to_changes, load = nil, draw = function(projection, w, h, drawn)
-						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(drawn, Function({ Boolean, Optional(String) }, {}))
-						now.draw(projection, w, h, function(image, stops)
-							if image then
-								frames[#frames + 1] = image
-								if #frames > KEPT then table.remove(frames, 1) end
-								frame = frame + 1
-								noted:record_change("frame")
+					local out = { bounds_min = now.bounds_min, bounds_max = now.bounds_max, warnings = lacks_of(now.warnings), subscribe_to_changes = function(callback)
+						now.subscribe_to_changes(callback)
+						on_pixels_needed[#on_pixels_needed + 1] = callback
+					end, load = nil, draw = function(projection, w, h, drawn)
+						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(drawn, Function({ Boolean, Optional(String), Optional(Number) }, {}))
+						now.draw(projection, w, h, { needs_pixel_image = frame_image.needs_pixel_image, can_use_shared_gpu_image = true }, function(frame, stops, frame_draw_duration_ms)
+							if frame and is_closed then
+								if frame.shared_gpu_image then frame.shared_gpu_image:remove_reference() end
+							elseif frame then
+								frame_image:set_latest_frame(frame)
 							end
-							drawn(image ~= nil, stops)
+							drawn(frame ~= nil, stops, frame_draw_duration_ms)
 						end)
 					end } --: is(out, model_way.ModelRenderer)
 					-- Textures that arrive bring what is missing of them.
@@ -89,7 +92,6 @@ return function(data_loss_json_codec, file_byte_range_codec, o)
 			told({ cameras = model.cameras, front = model.scene.front, warnings = lacks_of(model.warnings), create_renderer = show, surface = function(is, wants)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)
-					noted:record_read("frame")
 					local scale = status.pixels_per_unit or 1
 					local device_w, device_h = min(LARGEST, max(1, floor(w * scale + 0.5))), min(LARGEST, max(1, floor(h * scale + 0.5)))
 					if device_w ~= wanted_w or device_h ~= wanted_h then
@@ -97,26 +99,28 @@ return function(data_loss_json_codec, file_byte_range_codec, o)
 						-- Not while the page is drawn.
 						timers:schedule_after(0, function() wants(device_w, device_h) end)
 					end
-					local last = frames[#frames]
-					if last and last.width == device_w and last.height == device_h then
-						list:image(last, 0, 0, w, h, false)
-					elseif last then
-						-- A frame of another size, as while the view moves or the window is resized, fills the same place.
-						local smaller = display.new()
-						smaller:image(last, 0, 0, last.width / scale, last.height / scale, false)
-						list:group(smaller, { transform = { a = device_w / last.width, b = 0, c = 0, d = device_h / last.height, e = 0, f = 0 } })
+					-- Fills the element: a frame of the wanted size pixel by pixel, one of another size scaled, as while the window is resized, or where the list is drawn at
+					-- another scale than the window's.
+					if frame_image.latest_frame then
+						list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "externally_rendered_image", externally_rendered_image = frame_image,
+							destination_x = 0, destination_y = 0, destination_width = w, destination_height = h })
 					end
 				end
 				--: is(draw, elements.DrawFunction)
 				local document = setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, searchable_content = nil, make = function(key)
-					noted:record_read("frame")
-					local one = { discriminator = "drawing", key = key, draw = draw, draw_arguments = { frame }, width = 0, height = 0, control = is() }
+					frame_image.change_log:record_read("frame")
+					-- needs_visible_box: for the scale of the display.
+					local one = { discriminator = "drawing", key = key, draw = draw, draw_arguments = { frame_image.change_log.version }, width = 0, height = 0, needs_visible_box = true, control = is() }
 					--: is(one, elements.Element)
 					return one
 				end }, Document)
 				--: is(document.make, Function({ String }, { elements.Element }))
 				return document
-			end, close = model.close }, nil)
+			end, close = function()
+				is_closed = true
+				frame_image:set_latest_frame(nil)
+				model.close()
+			end }, nil)
 		end)
 	end, create_thumbnail = function(side, told, of)
 		local path, size = o.path_of(of.at) or of.at, of.viewed_part.value.size_bytes

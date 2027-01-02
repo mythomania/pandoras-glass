@@ -65,9 +65,20 @@ and shows in reflections, which is what three.js, Blender and the glTF sample vi
 
 ## Drawing with Vulkan
 
-Each frame is drawn offscreen and read back as an ordinary image, so the window can be painted by CPU or GPU, and previews use the same code.
-Reading back costs 2 to 3 ms at 1920×1080. It can't simply be dropped when the window is on the same GPU, because models have a process of their
-own and a picture can't pass between two processes.
+Each frame is drawn offscreen by a GPU process that only draws models. If the window is painted on the same graphics card, the frame stays there: the
+model process exports images as dma-bufs, and the window's GPU process imports them once and paints from them (`lua/linux/shared_gpu_image_pool.lua`).
+
+- Each model has three such images. The app counts who uses each one, and a frame is only written into an image that nothing displays or reads.
+- The app only passes a frame on once the GPU has finished it. So no half-drawn frame is shown, and the window never waits for a model.
+- The frame is read back into memory instead if the window is painted by the CPU or on another card, if sharing fails, for previews, and for the
+  first few frames of each new size, until the images have been created. While the window is painted on the GPU, the CPU still needs the pixels now and then to find out
+  where the model can be clicked, so a few frames are also read back.
+- If the model process ends, the window goes on and the model comes back after a little over a second. If the window's GPU process ends, the CPU
+  paints the window, with frames that are read back, until that process has started again.
+
+**Full resolution while moving.** A frame always has all device pixels of the view. Only antialiasing is left out while the view moves, if drawing with
+it takes more than 40 ms, and it's back when the view rests. Frames that also upload data or create images don't count for this, because they say
+nothing about the following ones. Only the latest view is drawn after the current frame, so the model is never more than one frame behind.
 
 **A separate GPU process.** A process that doesn't answer an order for 6 s is ended, and a large model on a CPU driver can come near that. With
 their own process, models can't take the window painter down. The user allowed models on a real GPU and wants the app to survive if it fails.
@@ -80,7 +91,8 @@ smaller mip levels, and supersampling reduces flicker. A sampler would add objec
 the process doesn't take the order back. So a frame is split into orders, each of which can cost at most 50 ms by an estimate: costs of a fragment
 and of a vertex, measured when the model process starts, times the most there can be. Fragments are bounded by scissor rectangles and by the sum of
 triangle areas and perimeters; with rectangles alone, a torus of a million triangles (long thin runs) was estimated at 2.8 s. A CPU driver isn't
-reset, so there an order is just filled to about 50 ms by how long the last one took.
+reset, so there an order is just filled to about 50 ms by how long the last one took. On a GPU the app sends an order while the one before it still
+runs, but the GPU process gives the GPU only one at a time, so the limit stays the same.
 
 What this limit doesn't cover:
 
@@ -89,9 +101,18 @@ What this limit doesn't cover:
 - The app computes the area sums and the GPU process takes them as given.
 - A hostile file can keep the GPU busy with 50 ms orders until the time limit for a frame.
 
-**Speed**, for a torus of a million textured triangles at 800×600: about 6 ms a frame on the built-in graphics of a Ryzen 9 9900X (two compute
-units), 80 to 90 ms on lavapipe. Drawing smaller while turning helps less than expected on lavapipe, as much of its time goes into the vertices.
-No other GPU has been tried.
+**Speed**, from the pointer's move to the finished frame in the app, antialiased unless noted (median, Ryzen 9 9900X):
+
+| Textured triangles | Device pixels | Built-in graphics (two compute units) | lavapipe |
+| --- | --- | --- | --- |
+| 2,000 | 800×600 | 1.9 ms | 7.6 ms |
+| 2,000 | 1600×1200 | 3.0 ms | 35 ms |
+| 1,000,000 | 800×600 | 3.7 ms | 69 ms, not antialiased |
+| 1,000,000 | 1600×1200 | 8.6 ms | 80 ms, not antialiased |
+
+After that the window waits for its next frame and is painted, which took 6 to 8 ms together on the built-in graphics at 60 Hz. Fewer pixels would
+help little with many triangles on lavapipe, as most of its time goes into the vertices. No other GPU has been tried, and sharing frames has only
+been tried with Mesa's RADV driver.
 
 Costs that grow with the model: every order lists its draws again with the camera's constants, and the app keeps a copy of the geometry and the
 textures besides the one on the GPU.
