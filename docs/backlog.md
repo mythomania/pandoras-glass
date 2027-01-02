@@ -11,6 +11,7 @@ What is decided is in settled.md, "Safety and privacy". The notifications are th
 1. **`require` only finds interfaces and helper modules.** Only the composition root gets the function that loads implementations. The checker reports
    an implementation among the ordinary modules: a file that creates an object of an interface from another file. Not counted yet: how many files that affects, and whether `elements.Element` is an interface.
    `annotated_lua/serving_editor.lua` and `annotated_lua/workers_apart.lua` load `linux/sockets.lua`, which implements `linux/socket_event_loop.lua`, and have to be handed the event loop instead.
+   `pdog/start.lua` adds the constructor of the event loop for every program started with `start=`, until those programs pass it themselves. The start files of helper processes still load other implementations.
 2. **Files can't exchange anything through a module that they both load.** That takes `Mutable` being checked (docs/types.md, "Readonly"), and a rule that
    a helper module has no state that changes after loading. At most 155 files break the second, by a text search.
 3. **The checker reports a function behind a revocable proxy whose declared results don't allow `nil` and the failure for revoked access.**
