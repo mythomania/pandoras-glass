@@ -996,7 +996,7 @@ lua/pdog/command_palette.lua Keys: shown listen
 lua/pdog/command_palette.lua Conditions: suggest tokens
 lua/pdog/command_palette.lua Options: conditions keys message list quit reopen sources chosen schedule complete open find_thumbnail_by_address get_theme blank now_ms find_accepted_media_type on_drop_or_paste on_closed
 lua/pdog/command_palette.lua Finder: listed words close copy
-lua/pdog/command_palette.lua -: source asked place
+lua/pdog/command_palette.lua -: asked place
 lua/pdog/finding_in_files.lua Options: search coloring
 lua/pdog/finding_in_files.lua Matched: match content
 lua/pdog/finding_in_files.lua Language: name outer code
