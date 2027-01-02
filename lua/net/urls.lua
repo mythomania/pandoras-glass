@@ -96,4 +96,26 @@ function M.resolve_reference(base, reference)
 	return resolved
 end
 
+-- Returns the relative URL that leads from a document at base_url to target_url, such as "../a.html#b": the inverse of resolve_reference. Returns
+-- the whole URL if they differ in the scheme, user, host or port, or if the path of one doesn't begin with "/".
+function M.create_relative_url(base_url, target_url)
+	--: is(base_url, Url); is(target_url, Url)
+	--: returns(String)
+	local base_path, target_path, query, fragment = base_url.path, target_url.path, target_url.query, target_url.fragment
+	if base_url.scheme ~= target_url.scheme or base_url.userinfo ~= target_url.userinfo or base_url.host ~= target_url.host or base_url.port ~= target_url.port or base_path:sub(1, 1) ~= "/" or target_path:sub(1, 1) ~= "/" then return M.serialize_url(target_url) end
+	if base_path == target_path and base_url.query == query and fragment then return "#" .. fragment end
+	-- The length of the path of the innermost folder that both are in, with its "/".
+	local common_folder_length = 1
+	while true do
+		local separator_position = base_path:find("/", common_folder_length + 1, true)
+		if not separator_position or base_path:sub(1, separator_position) ~= target_path:sub(1, separator_position) then break end
+		common_folder_length = separator_position
+	end
+	local _, parent_count = base_path:sub(common_folder_length + 1):gsub("/", "")
+	local relative_path = ("../"):rep(parent_count) .. target_path:sub(common_folder_length + 1)
+	-- Otherwise a ":" in the first name would end a scheme, a "/" at the beginning would mean the root, and nothing would mean this document.
+	if relative_path == "" or relative_path:sub(1, 1) == "/" or (relative_path:match("^[^/]*") or ""):find(":", 1, true) then relative_path = "./" .. relative_path end
+	return relative_path .. (query and "?" .. query or "") .. (fragment and "#" .. fragment or "")
+end
+
 return M

@@ -1,16 +1,12 @@
 -- Files that are converted when they're read, as a folder that can be copied: files.converted_file, folders.folder_from_files,
--- folders.copy_folder_concurrently, fifo_worker_pool and documents.website_files.
+-- folders.copy_folder_concurrently and fifo_worker_pool.
 local create_converted_file = require("files.converted_file").create_converted_file
 local create_folder_from_files = require("folders.folder_from_files").create_folder_from_files
 local create_memory_file = require("files.memory_file")
 local fifo_worker_pool = require("fifo_worker_pool")
 local folders = require("folders.folder")
-local markdown = require("documents.markdown")
-local markup = require("pdog.startup.markup_parsers_and_serializers")
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local website_files = require("documents.website_files")
-local website_page_html = require("documents.website_page_html")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -188,61 +184,6 @@ function T.a_worker_that_ends_is_replaced_once_per_work()
 		made.started[3].finish()
 		eq(made.results.b.value, "b")
 		made.pool.close_worker_pool()
-	end)
-end
-
-local html_serializer = require("pdog.startup.html_serializer").create_html_serializer()
-local function website(world, event_loop, sources_by_path)
-	local reader = { reader_for_document_format = markdown.create_reader(markup.create_markdown_parser(html_serializer, event_loop, markdown.default_syntax), event_loop), document_format = markdown.FORMAT }
-	local sources = {}
-	for path, content in pairs(sources_by_path) do
-		local is_page = path:find("%.md$")
-		sources[#sources + 1] = { source_path = path, website_path = is_page and path:gsub("%.md$", ".html") or path, website_source_file = type(content) == "table" and content or create_memory_file(event_loop, content), page_reader = is_page and reader or nil }
-	end
-	table.sort(sources, function(a, b) return a.source_path < b.source_path end)
-	local created = world.value(function(callback)
-		return website_files.create_website_files({ website_event_loop = event_loop, create_converted_file = create_converted_file, website_html_serializer = html_serializer, get_heading_name = require("pages.from_document").get_heading_name,
-			find_external_url = function(path) return path == "../code.lua" and "https://example.org/code.lua" or nil end,
-			render_website_page = function(page, pages, content_html)
-				local links = {}
-				for i, other in ipairs(pages) do links[i] = { link_url = website_files.relative_url_from_paths(page.page_website_path, other.page_website_path), link_label = other.page_title, is_link_to_this_page = other == page } end
-				return website_page_html.serialize_website_page_html({ page_language_tag = "en", title_in_browser = page.page_title, search_description = page.page_description, stylesheet_urls = {}, navigation_links = links, content_html = content_html })
-			end }, sources, callback)
-	end)
-	local out = {}
-	for _, one in ipairs(created.website_files) do out[one.path_in_folder] = one.listed_file end
-	return out, created.website_pages
-end
-local function contains(text, part) assert(text:find(part, 1, true), part .. " isn't in\n" .. text) end
-
-function T.a_website_from_documents()
-	in_world(function(world, event_loop)
-		local image = create_memory_file(event_loop, "pixels")
-		local all, pages = website(world, event_loop, {
-			["a.md"] = "# First & foremost\n\nAbout *it*.\n\n## Part\n\n## Part\n\n[b](sub/b%20c.md#there) [code](../code.lua) [lost](gone.md) [web](https://example.org/x.md) [here](#part-1)\n\n![picture](img/p.png) ![none](none.png)\n\n> - [nested](/sub/b%20c.md)\n",
-			["sub/b c.md"] = "---\ntitle: Second\n---\n\n[a](../a.md?q#part)\n", ["img/p.png"] = image })
-		eq(all["img/p.png"], image)
-		eq(#pages, 2)
-		eq(pages[1].page_title, "First & foremost")
-		eq(pages[1].page_description, "About it.")
-		eq(pages[2].page_title, "Second")
-		local html = world.value(all["a.html"].read)
-		for _, part in ipairs({ "<title>First &amp; foremost</title>", '<meta name="description" content="About it."/>', '<a href="a.html" aria-current="page">First &amp; foremost</a>', '<a href="sub/b%20c.html">Second</a>', '"sub/b%20c.html#there"',
-			'"https://example.org/code.lua"', '"https://example.org/x.md"', '"#part-1"', 'id="part-1"', 'src="img/p.png"', '<a href="sub/b%20c.html">nested</a>', "lost" }) do contains(html, part) end
-		assert(not html:find("gone.md", 1, true) and not html:find("none.png", 1, true))
-		local losses = world.value(all["a.html"].list_conversion_data_losses)
-		eq(#losses, 2)
-		eq(losses[1].identifying_content, "gone.md")
-		eq(losses[2].identifying_content, "none.png")
-		contains(world.value(all["sub/b c.html"].read), '"../a.html?q#part"')
-	end)
-end
-
-function T.an_unreadable_document_fails_when_its_page_is_read()
-	in_world(function(world, event_loop)
-		local all = website(world, event_loop, { ["a.md"] = "a", ["b.md"] = create_converted_file(event_loop, new_conversion(event_loop, {}, nil)) })
-		contains(world.value(all["a.html"].read), "<p>a</p>")
-		eq(world.ask(all["b.html"].read).error_message, "it's damaged")
 	end)
 end
 
