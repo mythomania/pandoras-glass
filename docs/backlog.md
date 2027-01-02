@@ -494,7 +494,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 ## Platforms
 
-- **X11 and Arcan** window implementations beside Wayland and Windows (on X11 the app doesn't start; estimate for X11: 2,500-4,000 lines; Arcan only read about).
+- **An Arcan** window implementation beside Wayland, X11 and Windows (only read about).
+- **X11:** not tried with window managers other than Mutter, an Xorg server with real screens, or touch. Missing: window icons, global shortcuts without the portal (`XGrabKey`).
 - **macOS and native UI** (GTK, Qt) later.
 - **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.

@@ -4,7 +4,7 @@ local cards = require("linux.gpu_process")
 local connections = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local display_lists = require("draw.display_list")
-local dmabufs = require("wayland.dmabuf")
+--: local shared_gpu_image_buffers = require("linux.shared_gpu_image_buffers")
 local glyph_images = require("text.glyphs")
 --: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 --: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
@@ -28,7 +28,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --:   connection = connections.Connection, compositor_id = Number, compositor_version = Number, shm_id = Number,
 --:   fractional_scale_manager_id = Optional(Number), viewporter_id = Optional(Number), outputs = Map(Number, Output),
 --:   memory = memory.Memory, create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
---:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf),
+--:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.GpuProcess), dmabuf = Optional(shared_gpu_image_buffers.SharedGpuImageBuffers),
 --:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
 --: extends(SurfaceContext, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
