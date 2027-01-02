@@ -225,8 +225,19 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 "the fact that our ui is hardcoded at all". Designed in talk on December 30; not built. The default UI is checked, sandboxed Lua that can do nothing a user's can't, and changing it on screen
 changes the Lua (a file format of its own would also be code: "what's the difference between data and code", "whats the difference between the structure and the lua"). Same work as automation.
 
-- **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
-  are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
+- **No place that knows all controls,** neither a function nor a list ("monolith never acceptable"; "no" to "The default controls are an ordinary function"). The proposed pieces, each replaceable
+  alone: actions, controls (how an action is used), item sources (placed by hand, recently used, the files of a folder, "custom functions"; or grouping, sorting and filtering another source) and areas
+  (which arrange items). The files of a folder and the buttons of a window work the same way.
+- **The main row** is one ordered list: "the default is just initial data". Nothing is stored until the person changes it. Then the list is theirs, and resetting deletes it. There are no two layers, and
+  nothing is wrapped around a default. New default buttons: "just surface it". Built for picture windows (`lua/controls/`), stored per file type.
+  Default for a picture: previous, next, zoom, Edit, Share, Delete, Search, Close. The last four are in every window, at the end, same order. What can't be done now is grayed out and keeps its place.
+  Edit and Share are groups shown in the row; one more level; an action can be in several and says which.
+- **What a change applies to:** everything, a type, an item or a place, as settled.md says for all defaults. "the unit of manipulation must be the decision". Open: how the person sees and chooses
+  this while changing something.
+- **The app doesn't have to understand code that somebody wrote** ("we dont have to fucking understand all code"). Changes on screen use the same code generation as automations.
+- **The user's Quickshell setup is the measure** ("isnt the same true for pdog vs all of qml"): its bar, clock, crank and panorama have to be possible to write as user code. pdog's own views are written
+  the same way. Needed: values that update when what they depend on changes, composition, animation, input, drawing, shaders, 3D, windows at screen edges, notifications, sound, battery.
+  Today `ui.page_description`, which works in windows and pages, can't express drawing of one's own or animation.
 - **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
   "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
 - The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
