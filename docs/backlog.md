@@ -464,7 +464,7 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   reduced. Separate OS user or sandbox, own encryption key (one write path for store, blobs, caches, clipboard, temp files), ability list, egress log, always visible to the user.
 - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs of Firefox, Chromium, VS Code and our windows, with "Firefox tabs sync, chromium, vscode etc state
   sync"; running their extensions is "TEMPTING".
-- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code ([extensions.md](extensions.md)); missing: update checks, GNOME Shell next.
+- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and GNOME Shell, with update checks ([extensions.md](extensions.md)); missing: trying it against a real GNOME Shell.
 - **Clouds,** "just part of everything": Wrangler, AWS and Google Cloud APIs, workerd, LocalStack, `act`, Kitesurf; Deno's celld is merging into workerd.
 - **Folders on SMB.** **Btrfs on Windows:** "filesystem 'drivers'", "we'd need to be able to install winbtrfs too". **Sync, S3, backup;** nearby sending (AirDrop-like).
 - **Sync from anywhere to anywhere:** "any source/target, any direction, any method of reconciliation (for example)". Bookmarks are one kind of end ("explicit import", "or explicit sync i guess"; import is

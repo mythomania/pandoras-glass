@@ -696,6 +696,16 @@ end
 local NOTATIONS, SHOWN = {}, {} --: is(NOTATIONS, List(String)); is(SHOWN, List(String))
 for i, one in ipairs(notations.all_notations) do NOTATIONS[i], SHOWN[i] = one.id, one.id .. ": " .. one.label end
 
+local ExtensionSettings = {}
+ExtensionSettings.__index = ExtensionSettings
+function ExtensionSettings.read(at)
+	--: is(at, At)
+	--: returns(ExtensionSettings)
+	return setmetatable({
+		check_for_extension_updates_daily = setting(at, "check_for_extension_updates_daily", SWITCH, false, "Check for extension updates once a day. This sends the list of your extensions to their marketplaces. Updates are marked in the Extensions list and not installed."),
+	}, ExtensionSettings)
+end
+
 local Settings = {}
 Settings.__index = Settings
 function Settings.read(at)
@@ -723,6 +733,7 @@ function Settings.read(at)
 		text_checking = TextChecking.read(section(at, "text_checking", "Installed programs that check a text while it's open, such as ShellCheck.")),
 		code_help = CodeHelp.read(section(at, "code_help", "Installed programs that know a programming language, such as clangd.")),
 		clipboard_history = ClipboardHistory.read(section(at, "clipboard_history", "Clipboard history.")),
+		extensions = ExtensionSettings.read(section(at, "extensions", "Extensions of other apps.")),
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
