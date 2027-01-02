@@ -356,7 +356,8 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		if wides then
 			local columns, line, head = {}, {}, {} --: is(columns, List(lay_types.ColumnSize)); is(line, List(String)); is(head, List(String))
 			if can_items_have_thumbnails then columns[1], line[1], head[1] = { discriminator = "fixed", size_rem = ICON }, "icon", "." end
-			columns[#columns + 1], line[#line + 1], head[#head + 1] = { discriminator = "share", flex_factor = 1 }, "title", "head_title"
+			columns[#columns + 1] = { discriminator = "share", flex_factor = 1 }
+			line[#line + 1], head[#head + 1] = "title", "head_title"
 			for i, wide in ipairs(wides) do
 				columns[#columns + 1] = { discriminator = "fixed", size_rem = wide }
 				line[#line + 1], head[#head + 1] = "part_" .. i, "head_" .. i
