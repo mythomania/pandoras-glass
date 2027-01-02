@@ -755,6 +755,7 @@
 --:   is_string_at(text)
 --:   only_writes(text)
 --:   is_released_by(text, v_text_free)
+--:   is_new(text)
 --:   is_failure_below(0)
 --:   is_zero_on_success(result)
 --: end
@@ -1006,6 +1007,7 @@
 --:   only_writes(message)
 --:   keeps_nothing(message)
 --:   is_released_by(message, v_text_free)
+--:   is_new(message)
 --:   is_written_on_failure(message)
 --:   gives_error_number()
 --: end

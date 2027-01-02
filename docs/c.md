@@ -41,7 +41,7 @@ Look the fact up in the documentation or the source code, and name the place tha
 ```
 
 - `documented` is a promise and also holds for other versions. `seen_in_code` describes only one version: with another version of the library, the claim doesn't count until someone has checked it again. `tested` alone doesn't make a claim count.
-- The kernel belongs to the user's system, so a claim seen in its code also needs `concluded_for_every_kernel` with the reason: the kernel doesn't break existing programs.
+- The kernel belongs to the user's system, so a claim seen in its code also needs `concluded_for_every_kernel` with the reason: the kernel doesn't break existing programs. That covers only the kernel's code: a claim that was also seen in other code, such as musl's, only counts with that version of it.
 - The place must prove the claim. For "C doesn't keep it", that usually means checking every field that could store the pointer. **If nothing proves it, don't write the claim.**
 - A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, place)`.
 
@@ -90,8 +90,8 @@ If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are 
 | Is it 0 on every success? | `is_zero_on_success(result)`: Lua gets a `Boolean` | no |
 | What does it point to? | as for parameters, and `is_same(result, p)`, `has_size_at(result, field)`, `has_length_from(result, f, x, 2)`, where `f` is asked right after the call with an object and with constants or numbers that this call got as well, `has_length_from_both(result, f, g, x)`: `f(x) * g(x)`, `is_string_at(p)` | yes |
 | How long is it valid? | exactly one of `is_released_by(result, f)`, `points_into(result, x)`, `is_valid_until(result, f)`, `is_static(result)` | yes, also for file descriptors |
-| Does the caller free a text or memory? | `is_released_by(p, f)`, for a result or a slot: Lua gets a copy, and `f` frees C's memory at once. A result, and memory in a slot, also need `is_new(p)`. For memory in a slot, its length is `is_length_at(n, p)`, where `n` is another slot, or `is_length_of(result, p)` | as above |
-| Did this call create it? | `is_new(result)`, `is_new_or_kept_by(result, x)` | if something keeps it, for descriptors that will be written to, and for a returned text or memory, or memory in a slot, that the caller frees |
+| Does the caller free a text or memory? | `is_released_by(p, f)`, for a result or a slot: Lua gets a copy, and `f` frees C's memory at once. It also needs `is_new(p)`. For memory in a slot, its length is `is_length_at(n, p)`, where `n` is another slot, or `is_length_of(result, p)` | as above |
+| Did this call create it? | `is_new(result)`, `is_new_or_kept_by(result, x)` | if something keeps it, for descriptors that will be written to, and for a text or memory that the caller frees |
 | May it be NULL? | `never_null(result)` | no; otherwise the result is `Optional` |
 
 ### Fields of C's objects

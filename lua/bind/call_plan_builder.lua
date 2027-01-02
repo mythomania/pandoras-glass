@@ -184,13 +184,21 @@ Deriver.__index = Deriver
 local function holds(claim, version)
 	--: is(claim, Claim); is(version, String)
 	--: returns(Boolean)
+	local source_concluded_for_every_kernel, was_seen_in_other_code = nil, false
+	--: is(source_concluded_for_every_kernel, Optional(String))
 	for _, evidence in ipairs(claim.evidence) do
-		if evidence.how == "from" or evidence.how == "documented" or evidence.how == "concluded_for_every_kernel"
+		if evidence.how == "from" or evidence.how == "documented"
 			or evidence.how == "seen_in_code" and evidence.source .. " " .. evidence.version == version then
 			return true
+		elseif evidence.how == "concluded_for_every_kernel" then
+			source_concluded_for_every_kernel = evidence.source
 		end
 	end
-	return false
+	-- A conclusion for every kernel says nothing about other code that the claim was seen in, such as musl's.
+	for _, evidence in ipairs(claim.evidence) do
+		was_seen_in_other_code = was_seen_in_other_code or evidence.how == "seen_in_code" and evidence.source ~= source_concluded_for_every_kernel
+	end
+	return source_concluded_for_every_kernel ~= nil and not was_seen_in_other_code
 end
 
 -- The index of the parameter that a name in a claim refers to, and the rest of the name.
@@ -3146,6 +3154,7 @@ function Deriver:results(type, params, failure)
 				result.how, result.nullable, text = "string", true, "Optional(String)"
 				if release then
 					result.freed = self:released_by(release.text, to, subject)
+					self:require_new_to_free(subject)
 					self:mark_memory_to_free_after_failure(result, subject)
 				elseif not lives or lives.word ~= "is_static" then
 					-- It's copied immediately, so static texts need nothing else.

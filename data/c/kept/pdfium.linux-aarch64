@@ -22,7 +22,7 @@ input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
 input bb5bb781510af67a lua/bind/binding_generator.lua
 input 134bbc89a6c5d693 lua/bind/c_platform.lua
 input d0a3f675b5643775 lua/bind/call_plan.lua
-input 8163b0e1b44e95ff lua/bind/call_plan_builder.lua
+input 8c1d1f7c5b2c2f21 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
 input fb342238bfeb0e6f lua/bind/core.lua
