@@ -18,6 +18,7 @@ local function check(kind)
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
 	local log, directory = {}, support.directory()
 	local sys = require("linux.system").create_computer({ create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus, create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector,
+		create_shared_gpu_image_pool = require("linux.shared_gpu_image_pool").create_shared_gpu_image_pool,
 		create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop, create_image_encoder = require("pdog.startup.image_encoders").create_image_encoder, c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, vector_operation_compiler = support.vector_operation_compiler, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing

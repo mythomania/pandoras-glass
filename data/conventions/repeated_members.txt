@@ -828,6 +828,7 @@ lua/draw/paint.lua RadialGradient: discriminator x y color_stops is_repeating ra
 lua/draw/paint.lua ConicGradient: discriminator x y angle color_stops
 lua/draw/paint.lua ImagePaint: discriminator image x y width height scaling is_tiled
 lua/draw/paint.lua VideoFramePaint: discriminator planes x y width height scaling
+lua/draw/paint.lua ExternallyRenderedImagePaint: discriminator
 lua/draw/paint.lua PaintRows: is_opaque write_row
 lua/draw/paint.lua LinearGradientPlan: discriminator color_table is_repeating
 lua/draw/paint.lua RadialGradientPlan: discriminator color_table from_device is_repeating
@@ -2192,7 +2193,7 @@ lua/linux/termination_signals.lua TerminationSignals: set_termination_deferred
 lua/linux/desktops.lua Desktops: get_desktop_window_service set_windows_hidden list_desktop_windows
 lua/linux/gpu_process.lua CommandFile: fd size
 lua/linux/gpu_process.lua SubmittedCommands: callback
-lua/linux/gpu_process.lua ExportedImage: fd offset pitch modifier max_width_px
+lua/linux/gpu_image_sharing.lua ExportedImage: fd offset pitch modifier max_width_px
 lua/linux/gpu_process.lua CommandWriter: finish
 lua/linux/gpu_process.lua GpuProcessOptions: log files getenv
 lua/linux/kwin_desktop.lua KwinScriptDependencies: script files process_id schedule now_ms
