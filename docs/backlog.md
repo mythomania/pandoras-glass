@@ -207,11 +207,9 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   same" type system as all code and things; "files should not be specialcased". Anyone can define such types. What belongs together is one value (a size, not a width and a height). This
   replaces `search.property`, its fixed kinds of values, `set_property` and extended attributes. Also for our own code (typed, a weak table keyed by the function, "should be an
   implementation detail"; `shows_danger` moves there first).
-  - Proposed: the relational model, with a repository for each type; folder columns, sorting and filters are functions from a thing to a value; a browser gets columns and editors as
-    interfaces and knows nothing of the types. Parts of a picture as in W3C Web Annotation. A list of columns for values of different types needs a type for "some `T`", which the checker doesn't have.
+  - The design and the order of work are in [stored_values.md](stored_values.md). Parts of a picture as in W3C Web Annotation.
   - "who the fuck says fs is authoritative": a picture is an object of pdog's, and a file is a place where its content is stored. Whether a copy is the same thing "depends on semantics":
     the types say it (an invoice has a number), and so do different actions (a backup, a new invoice from an old one), each recording what it did.
-  - Open: changing a type that has stored values; which object changes when a value shown for a copy came from the original.
 - **Templates from copy-and-edit** ("we should be able to extract templates from copy-and-edit"): what differs between the examples becomes the parameters of a function (anti-unification).
   Proposed: when an invoice is copied again, mark what was changed the previous times and not yet this time. Related to repeating what was done to one file for others.
 - **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". One way to say what is shown, and anything typed can be kept, with name, color, arrangement, settings; it
@@ -482,6 +480,8 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - **Better than VS Code:** "low prio". Same tasks in both; what's worse is a defect.
 - Token counts with several tokenizers ("low prio"), "card's fields for now mostly".
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
+- **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
+  previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
 
 ## Coding agent sessions
 
@@ -502,6 +502,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
   signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
 - Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
+- **A window over another one isn't more opaque in the web page,** so what is behind a board or a text shows through. In pdog's own windows `stacking.needs_readable_background` and `stacking.opacity_gain` do this;
+  the page doesn't know the state `over_window`. Part of the one settings cascade for both ([changeable_ui.md](changeable_ui.md)).
 
 ## Platforms
 
@@ -555,7 +557,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 ## Smaller items and known gaps
 
-- **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
   - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
   - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
