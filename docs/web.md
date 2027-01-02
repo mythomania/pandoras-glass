@@ -67,6 +67,8 @@ The live connection is a WebSocket, because browsers allow only six HTTP/1.1 con
 ### Authorization
 
 The program shows a link and a QR code with a token that works once, for five minutes. It is in the fragment (after `#`), so it isn't sent or logged with the address. The device exchanges it for a secret cookie (`HttpOnly`) and a secret path. The program stores only a hash of the two.
+A browser that is already connected and opens a new link sends it under its old path, so that its cookie comes along, and the new access replaces the
+old. This works per origin: through another URL, the browser has separate storage and counts as another device.
 
 **The path is a secret too.** Browsers send cookies to every port of a host ([RFC 6265, 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5)), so another program on the same host could receive ours. The cookie is therefore limited to the private path, which other programs don't know. So:
 
