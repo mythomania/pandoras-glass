@@ -30,21 +30,22 @@ local function number_of(value)
 	return type(value) == "number" and value or nil
 end
 
-local function losses_of(value)
-	--: is(value, Optional(json.Json))
+local function losses_of(data_loss_json_codec, value)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec); is(value, Optional(json.Json))
 	--: returns(List(results.DataLoss))
 	local out = {}
 	--: is(out, List(results.DataLoss))
 	pcall(function()
-		for i, one in ipairs(values.expect_items(value)) do
-			local f = values.expect_fields(one)
-			out[i] = { lost_item_description = values.expect_text(f.what), identifying_content = nil, reason = values.expect_text(f.why), changes_missing_since_unix_seconds = nil }
+		for _, one in ipairs(values.expect_items(value)) do
+			local is_read, loss = pcall(function() return data_loss_json_codec.read(one) end)
+			if is_read then out[#out + 1] = loss end
 		end
 	end)
 	return out
 end
 
-local function file_of(file_byte_range_codec, reach, types, part)
+local function file_of(data_loss_json_codec, file_byte_range_codec, reach, types, part)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(part, thing.Resource)
 	--: returns(files.File)
@@ -61,14 +62,14 @@ local function file_of(file_byte_range_codec, reach, types, part)
 	end
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
-		unpacked_bytes_before_start = number_of(value.unpacked_bytes_before_start), data_losses_on_change = losses_of(value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
+		unpacked_bytes_before_start = number_of(value.unpacked_bytes_before_start), data_losses_on_change = losses_of(data_loss_json_codec, value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
 		read_part = function(range, told) return bytes("read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = range.from_byte, byte_count = range.byte_count }, "")), told) end,
 		replace = part.can.replace and function(content, told)
 			return reach.call(at, "replace", content, function(got)
 				if got.discriminator ~= "done" then return told(got) end
 				local new = thing.read(types, part.type_name, got.value.value)
 				if not new then return told(results.failed(OTHER)) end
-				told(results.success(file_of(file_byte_range_codec, reach, types, new)))
+				told(results.success(file_of(data_loss_json_codec, file_byte_range_codec, reach, types, new)))
 			end)
 		end or nil } --: is(own, files.File)
 	return own
@@ -76,7 +77,8 @@ end
 
 M.file_from_resource = file_of
 
-function M.find_file_by_relative_path(file_byte_range_codec, reach, types, at, names, told)
+function M.find_file_by_relative_path(data_loss_json_codec, file_byte_range_codec, reach, types, at, names, told)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(at, String); is(names, List(String)); is(told, results.ResultCallback(files.File))
 	--: returns()
@@ -88,11 +90,12 @@ function M.find_file_by_relative_path(file_byte_range_codec, reach, types, at, n
 		local one = thing.read(types, found.value.type_name, found.value.value)
 		local part = one and thing.find_part_of_type(types, one, "files.file.File")
 		if not part then return told(results.failed(OTHER)) end
-		told(results.success(file_of(file_byte_range_codec, reach, types, part)))
+		told(results.success(file_of(data_loss_json_codec, file_byte_range_codec, reach, types, part)))
 	end)
 end
 
-function M.new(file_byte_range_codec, o)
+function M.new(data_loss_json_codec, file_byte_range_codec, o)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	--: returns(At)
 	local function find(told)
@@ -109,7 +112,7 @@ function M.new(file_byte_range_codec, o)
 	local function look(told)
 		return find(function(found)
 			if found.discriminator ~= "done" then return told(found) end
-			told(results.success(file_of(file_byte_range_codec, o.reach, o.types, found.value)))
+			told(results.success(file_of(data_loss_json_codec, file_byte_range_codec, o.reach, o.types, found.value)))
 		end)
 	end
 	--: is(look, Look)

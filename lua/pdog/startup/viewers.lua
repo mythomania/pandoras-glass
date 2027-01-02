@@ -193,16 +193,16 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 	local document_way = require("pdog.viewers.document").new({ text = text_way, find_default_view = view_of, web = loading and loading.way or nil, drawing = document_drawing })
 	-- A character card and a chat are other views of the file that they are in, the image or the data, in the same window.
 	local card, chat = require("pdog.viewers.character_card")({ document = document_way, view_of = view_of }), require("pdog.viewers.chat")({ document = document_way, view_of = view_of, file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT) })
-	local weights_ways = require("pdog.viewers.file_header")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.read_json_view } })
+	local weights_ways = require("pdog.viewers.file_header")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.read_json_view } })
 	-- The largest icon of a Windows program, decoded where images are.
-	local executable_ways = require("pdog.viewers.file_header")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "executable", data = data_way, reading = { is_named = executables.is_named, matches = executables.matches, show = executables.read_json_view, icon = executables.icon }, picture_of = function(bytes, side, told)
+	local executable_ways = require("pdog.viewers.file_header")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "executable", data = data_way, reading = { is_named = executables.is_named, matches = executables.matches, show = executables.read_json_view, icon = executables.icon }, picture_of = function(bytes, side, told)
 		read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	-- A VRM avatar: what it says about itself, and the thumbnail that it carries, decoded where images are.
 	local avatars = { is_named = vrm.is_named, matches = vrm.matches, show = vrm.read_metadata_json, icon = vrm.icon } --: is(avatars, facts.Reading)
 	-- A .glb can be an avatar too. Only the file of a window is looked at for that, once, as it's read while the window waits; one that isn't on a disk isn't.
 	local is_avatar, avatars_known = {}, 0 --: is(is_avatar, Map(String, Boolean))
-	local avatar_ways = require("pdog.viewers.file_header")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
+	local avatar_ways = require("pdog.viewers.file_header")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
 		read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end, also_fits = function(name, at)
 		if not name:lower():find("%.glb$") then return false end
@@ -263,7 +263,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = open_video, play = play_video, memory = memory_allocator, takes_planes = gpu_selector and gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
-		require("pdog.viewers.table")(file_codec.Range(codec.DATA_ONLY_ENDPOINT), { tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		require("pdog.viewers.table")(codec.data_loss, file_codec.Range(codec.DATA_ONLY_ENDPOINT), { tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
 		weights_ways.shown,
 		-- Only reached where models can't be drawn, or this one can't.

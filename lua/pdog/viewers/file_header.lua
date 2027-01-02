@@ -45,7 +45,8 @@ Reading.icon = {} --: is_interface_field(Reading.icon, Optional(Function({ files
 --: is_data_type(Options)
 --: Ways = { shown = way.Viewer, asked = way.Viewer }
 
-return function(file_byte_range_codec, o)
+return function(data_loss_json_codec, file_byte_range_codec, o)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local reading = o.reading
 	local function open(around, told)
@@ -55,7 +56,7 @@ return function(file_byte_range_codec, o)
 			local name = around.resource.name
 			local is_named = reading.is_named(name)
 			if begins.discriminator ~= "done" or not is_named and not reading.matches(begins.value) then return told(nil) end
-			local file = file_at.new(file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
+			local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local unfolded = {} --: is(unfolded, List(json.Json))
 			local function read(hear)
 				--: is(hear, results.ResultCallback(String))
@@ -101,7 +102,7 @@ return function(file_byte_range_codec, o)
 			--: is(begins, String); is(side, Number); is(told, Function({ Optional(way.Thumbnail) }, {})); is(of, way.ThumbnailRequest)
 			--: returns()
 			if not reading.matches(begins) then return told(nil) end
-			file_at.new(file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = function() return of.at end }).look(function(looked)
+			file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = function() return of.at end }).look(function(looked)
 				if looked.discriminator ~= "done" then return told(nil) end
 				icon(looked.value, function(found)
 					local image = found.discriminator == "done" and found.value or nil

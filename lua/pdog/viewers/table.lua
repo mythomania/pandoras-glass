@@ -168,7 +168,8 @@ local function choices_to(choices)
 	return { discriminator = "object", fields = out }
 end
 
-return function(file_byte_range_codec, o)
+return function(data_loss_json_codec, file_byte_range_codec, o)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
 	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local tools = o.tools
 
@@ -201,7 +202,7 @@ return function(file_byte_range_codec, o)
 			--: returns(String)
 			return of.at
 		end
-		local file = file_at.new(file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = at })
+		local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = at })
 		local look = file.look
 		if kind == "csv" then
 			local id = text_files.recognized(begins, o.coloring.language, way.BEGINS)
@@ -243,7 +244,7 @@ return function(file_byte_range_codec, o)
 		around.begins(function(begins)
 			local kind = begins.discriminator == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
-			local file = file_at.new(file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
+			local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local own = fields_in(around.saved_state)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })

@@ -455,7 +455,7 @@ return function(browser, parts)
 		--: returns()
 		for _, one in ipairs(windows) do if one.own.resource.address == at then one.own.check_for_changes() end end
 	end
-	local work = doing.new({ resource_client = reach, types = types, files = files_there(reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
+	local work = doing.new({ resource_client = reach, types = types, files = files_there(carried.data_loss, reach, REMOTE_FILES, REMOVED), is_user_facing_function = function(name)
 		local one = people[name]
 		return one ~= nil and one.of_interface == true
 	end, on_folder_content_changed = looked, on_resource_moved = function(from, to, name)

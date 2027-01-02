@@ -1,6 +1,6 @@
 -- pdog.undoable_actions's Files, for what is on another computer, which does it there (pdog.remote_files).
 --
---   files_there(reach, files_at, removed_at) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
+--   files_there(data_loss_json_codec, reach, files_at, removed_at) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
 local texts = require("unicode.text_operations")
 local doing = require("pdog.undoable_actions")
 local json = require("web.json")
@@ -8,6 +8,7 @@ local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
 local values = require("web.json_validation")
+--: local json_codec_types = require("web.json_codec_types")
 
 --: local Json = json.Json
 
@@ -17,8 +18,8 @@ local function object(fields)
 	return { discriminator = "object", fields = fields }
 end
 
-return function(reach, files_at, removed_at)
-	--: is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String)
+return function(data_loss_json_codec, reach, files_at, removed_at)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec); is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String)
 	-- A folder as a parameter, which needs the address with the version.
 	local function given_folder(at, told)
 		--: is(at, String); is(told, Function({ Optional(Json), String }, {}))
@@ -58,9 +59,8 @@ return function(reach, files_at, removed_at)
 					local losses = {} --: is(losses, List(results.DataLoss))
 					if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), losses, name .. ".part") end
 					for _, each in ipairs(values.expect_items(values.expect_fields(copied.value.value).losses)) do
-						local f = values.expect_fields(each)
-						local loss = { lost_item_description = values.expect_text(f.what), reason = values.expect_text(f.why) } --: is(loss, results.DataLoss)
-						losses[#losses + 1] = loss
+						local is_read, loss = pcall(function() return data_loss_json_codec.read(each) end)
+						if is_read then losses[#losses + 1] = loss end
 					end
 					told(nil, losses, nil)
 				end)
