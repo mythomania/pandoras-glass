@@ -1,7 +1,7 @@
 -- Viewer for Mechvibes sound packs (docs/key_sounds.md): a page with a keyboard that plays the sounds when keys are pressed or clicked. A sound pack is a folder that contains its config.json, or a ZIP with
 -- that file at the top level or in the only top-level folder. Sound packs have no file extension, so every folder and every ZIP that is opened is checked for a config.json.
 --
---   sound_pack.new(dependencies) -> { pack_folder_viewer, pack_file_viewer, alternative_folder_view }
+--   sound_pack.new(disk_addresses, dependencies) -> { pack_folder_viewer, pack_file_viewer, alternative_folder_view }
 --     dependencies: SoundPackDependencies:
 --       sound_output: audio_io.sound_output.SoundOutput. pack_sound_decoder: decoded_sounds.SoundDecoder
 --       decode_pack_icon(bytes, max_size_px, callback): calls back with the image, or nil if it can't be decoded
@@ -13,7 +13,6 @@
 local also = require("pdog.viewers.alternative_views")
 local changes = require("object_store.change_tracking")
 local decoded_sounds = require("key_sounds.decoded_sounds")
-local disk = require("pdog.disk")
 local key_places = require("key_sounds.key_places")
 local looks = require("ui.style_sheets")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
@@ -28,18 +27,22 @@ local typed_sounds = require("key_sounds.typed_sounds")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local zip_beginning = require("key_sounds.zip_beginning")
+--: local disk = require("pdog.disk")
 
 local M = {}
 
 --: local PhysicalKey = key_places.PhysicalKey
+--: local json_codec_types = require("web.json_codec_types")
 --: SoundPackDependencies = {
 --:   sound_output = sound_outputs.SoundOutput,
 --:   pack_sound_decoder = decoded_sounds.SoundDecoder,
 --:   decode_pack_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   generate_random_bytes = Function({ Number }, { String }),
 --:   default_folder_viewer = way.Viewer,
+--:   file_byte_range_codec = json_codec_types.FileByteRangeCodec,
 --: }
 --: is_data_type(SoundPackDependencies)
+--: extends(SoundPackDependencies, json_codec_types.FileByteRangeCodecNeed)
 --: SoundPackViewers = {
 --:   pack_folder_viewer = way.Viewer,
 --:   pack_file_viewer = way.Viewer,
@@ -62,7 +65,8 @@ local MAX_ICON_SIZE_PX, MAX_ICON_BYTES = 128, 8 * 2 ^ 20
 local ZIP_SIGNATURE = "PK\3\4"
 
 -- path_names: the path relative to the folder. The result is the content of the file.
-local function read_file_in_folder(context, folder_address, path_names, max_bytes, callback)
+local function read_file_in_folder(file_byte_range_codec, context, folder_address, path_names, max_bytes, callback)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(context, way.ViewerContext); is(folder_address, String); is(path_names, List(String)); is(max_bytes, Number); is(callback, results.ResultCallback(String))
 	--: returns()
 	local address = folder_address
@@ -75,7 +79,7 @@ local function read_file_in_folder(context, folder_address, path_names, max_byte
 		local size_bytes = file.value.size_bytes
 		local too_large_result = results.failed("larger than " .. max_bytes / 2 ^ 20 .. " MiB")
 		if type(size_bytes) == "number" and size_bytes > max_bytes then return callback(too_large_result) end
-		context.resource_client.call(file.versioned_address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = max_bytes + 1 } }, function(read_result)
+		context.resource_client.call(file.versioned_address, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = max_bytes + 1 }, ""), function(read_result)
 			local bytes = read_result.discriminator == "done" and read_result.value.value or nil
 			if type(bytes) ~= "string" then return callback(results.failed("can't be read")) end
 			if #bytes > max_bytes then return callback(too_large_result) end
@@ -86,12 +90,13 @@ end
 
 -- Calls back with the address of the only top-level folder of a ZIP if that folder contains the config.json of a sound pack, otherwise with nil. __MACOSX is ignored, like in Mechvibes (is_archive_noise in soundpack_validator.rs).
 -- Listing an archive with many entries is slow, so config.json is checked first.
-local function find_pack_folder(context, archive_address, first_bytes, callback)
+local function find_pack_folder(file_byte_range_codec, context, archive_address, first_bytes, callback)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec)
 	--: is(context, way.ViewerContext); is(archive_address, String); is(first_bytes, String); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
 	local folder_name = zip_beginning.find_first_folder(first_bytes)
 	if not folder_name then return callback(nil) end
-	read_file_in_folder(context, archive_address, { folder_name, CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
+	read_file_in_folder(file_byte_range_codec, context, archive_address, { folder_name, CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
 		if result.discriminator ~= "done" or not mechvibes_pack.may_be_pack(result.value) then return callback(nil) end
 		context.resource_client.call(archive_address, "list", nil, function(list_result)
 			local listing_fields = list_result.discriminator == "done" and values.expect_fields(list_result.value.value) or nil
@@ -130,8 +135,8 @@ local function layout_keys(pack)
 	return drawn_keys, (has_extra_keys and y + KEY_UNIT or VERTICAL_MARGIN + key_places.KEYBOARD_HEIGHT * KEY_UNIT) + VERTICAL_MARGIN
 end
 
-function M.new(dependencies)
-	--: is(dependencies, SoundPackDependencies)
+function M.new(disk_addresses, dependencies)
+	--: is(disk_addresses, disk.DiskAddresses); is(dependencies, SoundPackDependencies)
 	--: returns(SoundPackViewers)
 	local sound_output, open_view_count = dependencies.sound_output, 0
 	local function random_integer(count)
@@ -170,7 +175,7 @@ function M.new(dependencies)
 			--: returns()
 			load_count = load_count + 1
 			local this_load = load_count
-			read_file_in_folder(context, folder_address, { CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
+			read_file_in_folder(dependencies.file_byte_range_codec, context, folder_address, { CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
 				if is_closed or this_load ~= load_count then return end
 				if result.discriminator ~= "done" then return on_loaded(false) end
 				local new_pack, error_message = mechvibes_pack.read(result.value)
@@ -179,7 +184,7 @@ function M.new(dependencies)
 				pack, open_error_message, icon = new_pack, error_message, nil
 				if new_pack then
 					drawn_keys, plane_height = layout_keys(new_pack)
-					local tools = { sound_decoder = dependencies.pack_sound_decoder, read_pack_file = function(path_names, read_callback) read_file_in_folder(context, folder_address, path_names, decoded_sounds.MAX_FILE_BYTES, read_callback) end, start_timer = function(ms, on_timeout)
+					local tools = { sound_decoder = dependencies.pack_sound_decoder, read_pack_file = function(path_names, read_callback) read_file_in_folder(dependencies.file_byte_range_codec, context, folder_address, path_names, decoded_sounds.MAX_FILE_BYTES, read_callback) end, start_timer = function(ms, on_timeout)
 						local timer = context.timers:schedule_after(ms, on_timeout)
 						return function() context.timers:cancel_timer(timer) end
 					end } --: is(tools, decoded_sounds.DecodingTools)
@@ -187,7 +192,7 @@ function M.new(dependencies)
 					decoded_pack, player = new_decoded_pack, typed_sounds.new(sound_output, new_pack, new_decoded_pack, random_integer)
 					local icon_path_names = new_pack.icon_path and mechvibes_pack.split_relative_path(new_pack.icon_path)
 					if icon_path_names then
-						read_file_in_folder(context, folder_address, icon_path_names, MAX_ICON_BYTES, function(icon_result)
+						read_file_in_folder(dependencies.file_byte_range_codec, context, folder_address, icon_path_names, MAX_ICON_BYTES, function(icon_result)
 							if icon_result.discriminator ~= "done" or is_closed or this_load ~= load_count then return end
 							dependencies.decode_pack_icon(icon_result.value, MAX_ICON_SIZE_PX, function(decoded_icon)
 								if is_closed or this_load ~= load_count then return end
@@ -405,11 +410,11 @@ function M.new(dependencies)
 	end } --: is(pack_folder_viewer, way.Viewer)
 	local pack_file_viewer = { id = "sound_pack_file", supported_type_name = FILE_TYPE, open = function(context, callback)
 		context.begins(function(result)
-			local archive_address = result.discriminator == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk.inside_at_of(context.resource_client, thing.strip_version(context.resource.address)) or nil
+			local archive_address = result.discriminator == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk_addresses.inside_at_of(context.resource_client, thing.strip_version(context.resource.address)) or nil
 			if not archive_address then return callback(nil) end
 			show(context, archive_address, "as_archive", function(view)
 				if view then return callback(view) end
-				find_pack_folder(context, archive_address, result.discriminator == "done" and result.value or "", function(inner_folder_address)
+				find_pack_folder(dependencies.file_byte_range_codec, context, archive_address, result.discriminator == "done" and result.value or "", function(inner_folder_address)
 					if inner_folder_address then show(context, inner_folder_address, "as_archive", callback) else callback(nil) end
 				end)
 			end)

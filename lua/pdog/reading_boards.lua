@@ -79,7 +79,7 @@ return function(o)
 				end
 				local items = {} --: is(items, List(String))
 				for i, one in ipairs(file.board.items) do
-					items[i] = kind.write(one, "")
+					items[i] = json.serialize_surrogateescape(kind.write(one, ""))
 					pause()
 				end
 				local holds = {} --: is(holds, List(String))

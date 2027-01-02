@@ -10,6 +10,12 @@ local pdf_viewers = require("browser_client.pdf")
 local pdf_frames = require("browser_client.pdf_frame")
 local start_program = require("browser_client.program")
 local type_descriptions = require("web.type_descriptions")
+local codec = require("web.codec")
+local file_codec = require("files.file_codec")
+local folder_codec = require("folders.folder_codec")
+local property_codec = require("search.property_codec")
+local remote_files_codec = require("pdog.remote_files_codec")
+--: local json_codec_types = require("web.json_codec_types")
 local viewer_types = require("pdog.viewer")
 
 return function(browser, program_parts)
@@ -23,5 +29,12 @@ return function(browser, program_parts)
 		--: returns(viewer_types.Viewer)
 		return pdf_viewers.new(browser, new_pdf_frame, types)
 	end
-	start_program(browser, program_parts)
+	local endpoint = codec.DATA_ONLY_ENDPOINT
+	local folder_change_json_codecs = { folder_json_codec = folder_codec.Folder(endpoint), folder_entry_destination_json_codec = folder_codec.EntryDestination(endpoint), new_file_json_codec = folder_codec.NewFile(endpoint),
+		new_file_metadata_json_codec = folder_codec.NewFileMetadata(endpoint), new_link_json_codec = folder_codec.NewLink(endpoint), text_property_json_codec = property_codec.TextProperty(endpoint) } --: is(folder_change_json_codecs, json_codec_types.FolderChangeJsonCodecs)
+	local remote_files_json_codecs = { move_to_trash_request_json_codec = remote_files_codec.What(endpoint), move_to_trash_result_json_codec = remote_files_codec.Put(endpoint), remote_copy_request_json_codec = remote_files_codec.ToCopy(endpoint),
+		remote_copy_result_json_codec = remote_files_codec.Copied(endpoint), data_loss_json_codec = codec.data_loss } --: is(remote_files_json_codecs, json_codec_types.RemoteFilesJsonCodecs)
+	local json_codecs = { folder_change_json_codecs = folder_change_json_codecs, remote_files_json_codecs = remote_files_json_codecs, file_byte_range_codec = file_codec.Range(endpoint),
+		expected_content_size_json_codec = file_codec.ExpectedContentSize(endpoint) } --: is(json_codecs, json_codec_types.PageProgramJsonCodecs)
+	start_program(json_codecs, browser, program_parts)
 end

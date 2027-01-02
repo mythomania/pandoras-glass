@@ -10,6 +10,7 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; uint64_t allocationSize; uint32_t memoryTypeIndex; } @VkMemoryAllocateInfo;",
 "typedef struct { int32_t sType; const void *pNext; void * image; void * buffer; } @VkMemoryDedicatedAllocateInfo;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t handleTypes; } @VkExportMemoryAllocateInfo;",
+"typedef struct { int32_t sType; const void *pNext; int32_t handleType; int32_t fd; } @VkImportMemoryFdInfoKHR;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; const void *pInheritanceInfo; } @VkCommandBufferBeginInfo;",
 "typedef struct { int32_t x; int32_t y; } @VkOffset2D;",
 "typedef struct { uint32_t width; uint32_t height; } @VkExtent2D;",
@@ -50,6 +51,8 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; int32_t imageType; int32_t format; @VkExtent3D extent; uint32_t mipLevels; uint32_t arrayLayers; int32_t samples; int32_t tiling; uint32_t usage; int32_t sharingMode; uint32_t queueFamilyIndexCount; const void *pQueueFamilyIndices; int32_t initialLayout; } @VkImageCreateInfo;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t handleTypes; } @VkExternalMemoryImageCreateInfo;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t drmFormatModifierCount; const void *pDrmFormatModifiers; } @VkImageDrmFormatModifierListCreateInfoEXT;",
+"typedef struct { int32_t sType; const void *pNext; uint64_t drmFormatModifier; uint32_t drmFormatModifierPlaneCount; const void *pPlaneLayouts; } @VkImageDrmFormatModifierExplicitCreateInfoEXT;",
+"typedef struct { uint64_t offset; uint64_t size; uint64_t rowPitch; uint64_t arrayPitch; uint64_t depthPitch; } @VkSubresourceLayout;",
 "typedef struct { int32_t r; int32_t g; int32_t b; int32_t a; } @VkComponentMapping;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; void * image; int32_t viewType; int32_t format; @VkComponentMapping components; @VkImageSubresourceRange subresourceRange; } @VkImageViewCreateInfo;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; const void *pApplicationInfo; uint32_t enabledLayerCount; const void *ppEnabledLayerNames; uint32_t enabledExtensionCount; const void *ppEnabledExtensionNames; } @VkInstanceCreateInfo;",
@@ -65,8 +68,8 @@ declarations = {
 "typedef struct { uint64_t size; uint64_t alignment; uint32_t memoryTypeBits; } @VkMemoryRequirements;",
 "typedef struct { int32_t sType; const void *pNext; uint64_t drmFormatModifier; } @VkImageDrmFormatModifierPropertiesEXT;",
 "typedef struct { uint32_t aspectMask; uint32_t mipLevel; uint32_t arrayLayer; } @VkImageSubresource;",
-"typedef struct { uint64_t offset; uint64_t size; uint64_t rowPitch; uint64_t arrayPitch; uint64_t depthPitch; } @VkSubresourceLayout;",
 "typedef struct { int32_t sType; const void *pNext; void * memory; int32_t handleType; } @VkMemoryGetFdInfoKHR;",
+"typedef struct { int32_t sType; const void *pNext; uint32_t memoryTypeBits; } @VkMemoryFdPropertiesKHR;",
 "typedef struct { uint32_t linearTilingFeatures; uint32_t optimalTilingFeatures; uint32_t bufferFeatures; } @VkFormatProperties;",
 "typedef struct { int32_t sType; const void *pNext; @VkFormatProperties formatProperties; } @VkFormatProperties2;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t drmFormatModifierCount; const void *pDrmFormatModifierProperties; } @VkDrmFormatModifierPropertiesListEXT;",
@@ -224,6 +227,14 @@ local function put_VkExportMemoryAllocateInfo(p, v, held)
 	p.handleTypes = 512
 end
 local type_VkExportMemoryAllocateInfo = core.struct(library, "@VkExportMemoryAllocateInfo")
+local function put_VkImportMemoryFdInfoKHR(p, v, held)
+	if type(v) ~= "table" then core.refuse("VkImportMemoryFdInfoKHR", "a record", v) end
+	p.sType = 1000074000
+	p.handleType = 512
+	core.whole("VkImportMemoryFdInfoKHR.fd", v.fd, -2147483648, 2147483647)
+	p.fd = v.fd
+end
+local type_VkImportMemoryFdInfoKHR = core.struct(library, "@VkImportMemoryFdInfoKHR")
 local function put_VkMemoryAllocateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkMemoryAllocateInfo", "a record", v) end
 	p.sType = 5
@@ -239,6 +250,11 @@ local function put_VkMemoryAllocateInfo(p, v, held)
 	if v.VkExportMemoryAllocateInfo ~= nil then
 		local one = core.scratch(type_VkExportMemoryAllocateInfo, 1)
 		put_VkExportMemoryAllocateInfo(one[0], v.VkExportMemoryAllocateInfo, held)
+		one[0].pNext, p.pNext = p.pNext, one
+	end
+	if v.VkImportMemoryFdInfoKHR ~= nil then
+		local one = core.scratch(type_VkImportMemoryFdInfoKHR, 1)
+		put_VkImportMemoryFdInfoKHR(one[0], v.VkImportMemoryFdInfoKHR, held)
 		one[0].pNext, p.pNext = p.pNext, one
 	end
 end
@@ -1628,6 +1644,32 @@ local function put_VkImageDrmFormatModifierListCreateInfoEXT(p, v, held)
 	end
 end
 local type_VkImageDrmFormatModifierListCreateInfoEXT = core.struct(library, "@VkImageDrmFormatModifierListCreateInfoEXT")
+local type_VkSubresourceLayout = core.struct(library, "@VkSubresourceLayout")
+local function put_VkSubresourceLayout(p, v, held)
+	if type(v) ~= "table" then core.refuse("VkSubresourceLayout", "a record", v) end
+	core.whole("VkSubresourceLayout.offset", v.offset, 0, 9007199254740991)
+	p.offset = v.offset
+	core.whole("VkSubresourceLayout.rowPitch", v.rowPitch, 0, 9007199254740991)
+	p.rowPitch = v.rowPitch
+end
+local function put_VkImageDrmFormatModifierExplicitCreateInfoEXT(p, v, held)
+	if type(v) ~= "table" then core.refuse("VkImageDrmFormatModifierExplicitCreateInfoEXT", "a record", v) end
+	p.sType = 1000158004
+	if type(v.drmFormatModifier) ~= "table" then core.refuse("VkImageDrmFormatModifierExplicitCreateInfoEXT.drmFormatModifier", "a record", v.drmFormatModifier) end
+	core.whole("VkImageDrmFormatModifierExplicitCreateInfoEXT.drmFormatModifier", v.drmFormatModifier.low, 0, 4294967295)
+	core.whole("VkImageDrmFormatModifierExplicitCreateInfoEXT.drmFormatModifier", v.drmFormatModifier.high, 0, 4294967295)
+	p.drmFormatModifier = core.bits(v.drmFormatModifier.low, v.drmFormatModifier.high)
+	core.some("VkImageDrmFormatModifierExplicitCreateInfoEXT.pPlaneLayouts", v.pPlaneLayouts, 1, 64)
+	do
+		local list, count = core.scratch(type_VkSubresourceLayout, #v.pPlaneLayouts), #v.pPlaneLayouts
+		for i = 1, count do
+			put_VkSubresourceLayout(list[i - 1], v.pPlaneLayouts[i], held)
+		end
+		p.pPlaneLayouts = list
+		p.drmFormatModifierPlaneCount = count
+	end
+end
+local type_VkImageDrmFormatModifierExplicitCreateInfoEXT = core.struct(library, "@VkImageDrmFormatModifierExplicitCreateInfoEXT")
 local function put_VkImageCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkImageCreateInfo", "a record", v) end
 	p.sType = 14
@@ -1653,6 +1695,11 @@ local function put_VkImageCreateInfo(p, v, held)
 	if v.VkImageDrmFormatModifierListCreateInfoEXT ~= nil then
 		local one = core.scratch(type_VkImageDrmFormatModifierListCreateInfoEXT, 1)
 		put_VkImageDrmFormatModifierListCreateInfoEXT(one[0], v.VkImageDrmFormatModifierListCreateInfoEXT, held)
+		one[0].pNext, p.pNext = p.pNext, one
+	end
+	if v.VkImageDrmFormatModifierExplicitCreateInfoEXT ~= nil then
+		local one = core.scratch(type_VkImageDrmFormatModifierExplicitCreateInfoEXT, 1)
+		put_VkImageDrmFormatModifierExplicitCreateInfoEXT(one[0], v.VkImageDrmFormatModifierExplicitCreateInfoEXT, held)
 		one[0].pNext, p.pNext = p.pNext, one
 	end
 end
@@ -2421,6 +2468,37 @@ return function(device, pGetFdInfo)
 	return a3[0]
 end
 ]==],
+vkGetMemoryFdPropertiesKHR = [==[
+local core, library = ...
+local kind_VkDevice = library.kinds.VkDevice
+local type_VkMemoryFdPropertiesKHR = core.struct(library, "@VkMemoryFdPropertiesKHR")
+local call_vkGetMemoryFdPropertiesKHR = core.through(library, "vkGetMemoryFdPropertiesKHR", "int32_t (*)(void *, int32_t, int32_t, const void *)")
+local function get_VkMemoryFdPropertiesKHR(p)
+	local r = {}
+	r.memoryTypeBits = tonumber(p.memoryTypeBits)
+	return r
+end
+return function(device, fd)
+	core.sweep()
+	core.scratch_start()
+	local held = {}
+	local a1
+	core.handle("vkGetMemoryFdPropertiesKHR.device", kind_VkDevice, device)
+	held[#held + 1] = device.cell
+	a1 = device.cell.pointer
+	local a2 = 512
+	local a3
+	core.whole("vkGetMemoryFdPropertiesKHR.fd", fd, -2147483648, 2147483647)
+	a3 = fd
+	local a4 = core.scratch(type_VkMemoryFdPropertiesKHR, 1)
+	local whose = core.card.whose("vkGetMemoryFdPropertiesKHR", held)
+	a4[0].sType = 1000074001
+	local code = call_vkGetMemoryFdPropertiesKHR(a1, a2, a3, a4)
+	if code < 0 then return nil, code end
+	local result = get_VkMemoryFdPropertiesKHR(a4[0])
+	return result
+end
+]==],
 vkGetPhysicalDeviceFormatProperties = [==[
 local core, library = ...
 local kind_VkPhysicalDevice = library.kinds.VkPhysicalDevice
@@ -3035,6 +3113,7 @@ VK_ERROR_FORMAT_NOT_SUPPORTED = -11,
 VK_ERROR_OUT_OF_DEVICE_MEMORY = -2,
 VK_ERROR_OUT_OF_HOST_MEMORY = -1,
 VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = 2,
+VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT = 4,
 VK_FORMAT_B8G8R8A8_UNORM = 44,
 VK_FORMAT_D32_SFLOAT = 126,
 VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = 128,

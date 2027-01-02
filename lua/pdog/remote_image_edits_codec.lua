@@ -9,7 +9,7 @@ local file_codec = require("files.file_codec")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "d2dd4ae6"
+local TYPES_HASH = "e268c911"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local PictureEdits_by_registered_object = weak_maps.create() --: is(PictureEdits_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, remote_image_edits.PictureEdits))
@@ -21,8 +21,8 @@ function M.Area(_)
 	local function write(value, path)
 		--: is(value, remote_image_edits.Area)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("x", codec.number.write(value.x, path .. "/x")), codec.serialize_field("y", codec.number.write(value.y, path .. "/y")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "x", json_field_value = codec.number.write(value.x, path .. "/x") }, { json_field_name = "y", json_field_value = codec.number.write(value.y, path .. "/y") }, { json_field_name = "width", json_field_value = codec.number.write(value.width, path .. "/width") }, { json_field_name = "height", json_field_value = codec.number.write(value.height, path .. "/height") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -43,8 +43,8 @@ function M.Jpeg(_)
 	local function write(value, path)
 		--: is(value, remote_image_edits.Jpeg)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("exif_orientation", codec.number.write(value.exif_orientation, path .. "/exif_orientation")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("step_x", codec.number.write(value.step_x, path .. "/step_x")), codec.serialize_field("step_y", codec.number.write(value.step_y, path .. "/step_y")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "exif_orientation", json_field_value = codec.number.write(value.exif_orientation, path .. "/exif_orientation") }, { json_field_name = "width", json_field_value = codec.number.write(value.width, path .. "/width") }, { json_field_name = "height", json_field_value = codec.number.write(value.height, path .. "/height") }, { json_field_name = "step_x", json_field_value = codec.number.write(value.step_x, path .. "/step_x") }, { json_field_name = "step_y", json_field_value = codec.number.write(value.step_y, path .. "/step_y") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -65,8 +65,8 @@ function M.ImageFormatInfo(endpoint)
 	local function write(value, path)
 		--: is(value, remote_image_edits.ImageFormatInfo)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("is_png", codec.boolean.write(value.is_png, path .. "/is_png")), codec.serialize_field("is_jpeg", codec.boolean.write(value.is_jpeg, path .. "/is_jpeg")), codec.serialize_field("formats", codec.optional(codec.list(codec.text, endpoint)).write(value.formats, path .. "/formats")), codec.serialize_field("jpeg", codec.optional(M.Jpeg(endpoint)).write(value.jpeg, path .. "/jpeg")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "is_png", json_field_value = codec.boolean.write(value.is_png, path .. "/is_png") }, { json_field_name = "is_jpeg", json_field_value = codec.boolean.write(value.is_jpeg, path .. "/is_jpeg") }, { json_field_name = "formats", json_field_value = codec.optional(codec.list(codec.text, endpoint)).write(value.formats, path .. "/formats") }, { json_field_name = "jpeg", json_field_value = codec.optional(M.Jpeg(endpoint)).write(value.jpeg, path .. "/jpeg") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -87,8 +87,8 @@ function M.Wanted(endpoint)
 	local function write(value, path)
 		--: is(value, remote_image_edits.Wanted)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("crop_rectangle", codec.optional(M.Area(endpoint)).write(value.crop_rectangle, path .. "/crop_rectangle")), codec.serialize_field("should_remove_metadata", codec.boolean.write(value.should_remove_metadata, path .. "/should_remove_metadata")), codec.serialize_field("is_png", codec.boolean.write(value.is_png, path .. "/is_png")), codec.serialize_field("is_jpeg", codec.optional(codec.boolean).write(value.is_jpeg, path .. "/is_jpeg")), codec.serialize_field("format", codec.optional(codec.text).write(value.format, path .. "/format")), codec.serialize_field("quality_preset", codec.optional(codec.text).write(value.quality_preset, path .. "/quality_preset")), codec.serialize_field("most_bytes", codec.optional(codec.number).write(value.most_bytes, path .. "/most_bytes")), codec.serialize_field("number", codec.optional(codec.number).write(value.number, path .. "/number")), codec.serialize_field("enlarged_by", codec.optional(codec.number).write(value.enlarged_by, path .. "/enlarged_by")), codec.serialize_field("shapes", codec.optional(codec.list(board_codec.Item(endpoint), endpoint)).write(value.shapes, path .. "/shapes")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "file", json_field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { json_field_name = "crop_rectangle", json_field_value = codec.optional(M.Area(endpoint)).write(value.crop_rectangle, path .. "/crop_rectangle") }, { json_field_name = "should_remove_metadata", json_field_value = codec.boolean.write(value.should_remove_metadata, path .. "/should_remove_metadata") }, { json_field_name = "is_png", json_field_value = codec.boolean.write(value.is_png, path .. "/is_png") }, { json_field_name = "is_jpeg", json_field_value = codec.optional(codec.boolean).write(value.is_jpeg, path .. "/is_jpeg") }, { json_field_name = "format", json_field_value = codec.optional(codec.text).write(value.format, path .. "/format") }, { json_field_name = "quality_preset", json_field_value = codec.optional(codec.text).write(value.quality_preset, path .. "/quality_preset") }, { json_field_name = "most_bytes", json_field_value = codec.optional(codec.number).write(value.most_bytes, path .. "/most_bytes") }, { json_field_name = "number", json_field_value = codec.optional(codec.number).write(value.number, path .. "/number") }, { json_field_name = "enlarged_by", json_field_value = codec.optional(codec.number).write(value.enlarged_by, path .. "/enlarged_by") }, { json_field_name = "shapes", json_field_value = codec.optional(codec.list(board_codec.Item(endpoint), endpoint)).write(value.shapes, path .. "/shapes") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -109,8 +109,8 @@ function M.Made(_)
 	local function write(value, path)
 		--: is(value, remote_image_edits.Made)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("is_png", codec.boolean.write(value.is_png, path .. "/is_png")), codec.serialize_field("format", codec.optional(codec.text).write(value.format, path .. "/format")), codec.serialize_field("message", codec.optional(codec.text).write(value.message, path .. "/message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "id", json_field_value = codec.text.write(value.id, path .. "/id") }, { json_field_name = "is_png", json_field_value = codec.boolean.write(value.is_png, path .. "/is_png") }, { json_field_name = "format", json_field_value = codec.optional(codec.text).write(value.format, path .. "/format") }, { json_field_name = "message", json_field_value = codec.optional(codec.text).write(value.message, path .. "/message") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -131,8 +131,8 @@ function M.ToAdd(endpoint)
 	local function write(value, path)
 		--: is(value, remote_image_edits.ToAdd)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("folder", folder_codec.Folder(endpoint).write(value.folder, path .. "/folder")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "id", json_field_value = codec.text.write(value.id, path .. "/id") }, { json_field_name = "folder", json_field_value = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -153,8 +153,8 @@ function M.ToReplace(endpoint)
 	local function write(value, path)
 		--: is(value, remote_image_edits.ToReplace)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "id", json_field_value = codec.text.write(value.id, path .. "/id") }, { json_field_name = "file", json_field_value = file_codec.File(endpoint).write(value.file, path .. "/file") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -175,8 +175,8 @@ function M.Before(_)
 	local function write(value, path)
 		--: is(value, remote_image_edits.Before)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("is_in_trash", codec.boolean.write(value.is_in_trash, path .. "/is_in_trash")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "id", json_field_value = codec.text.write(value.id, path .. "/id") }, { json_field_name = "is_in_trash", json_field_value = codec.boolean.write(value.is_in_trash, path .. "/is_in_trash") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -197,9 +197,9 @@ function M.PictureEdits(endpoint)
 	local function write(value, path)
 		--: is(value, remote_image_edits.PictureEdits)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = PictureEdits_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_format_info_function = value.read_format_info
 		remote_methods["read_format_info"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
@@ -226,9 +226,9 @@ function M.PictureEdits(endpoint)
 			local argument = M.ToReplace(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return replace_function(argument, on_result) end, M.Before(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.remote_image_edits.PictureEdits", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.remote_image_edits.PictureEdits", codec.create_json_object_without_null_fields({  }), remote_methods)
 		PictureEdits_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

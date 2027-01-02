@@ -18,6 +18,7 @@ local function check(kind)
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
 	local log, directory = {}, support.directory()
 	local sys = require("linux.system").create_computer({ create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus, create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector,
+		create_shared_gpu_image_pool = require("linux.shared_gpu_image_pool").create_shared_gpu_image_pool,
 		create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop, create_image_encoder = require("pdog.startup.image_encoders").create_image_encoder, c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, vector_operation_compiler = support.vector_operation_compiler, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
@@ -29,7 +30,7 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web_server:host_site({ site_name = "songs", port = port, create_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
+			handing = assert(sys.web_server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "songs", port = port, create_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
 				save_devices = function(list) devices = list end,
 				get_base_urls = function(at) return { "http://songs.localhost:" .. at } end, get_content = function(path)
 					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end

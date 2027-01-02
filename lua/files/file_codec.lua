@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "874f15ee"
+local TYPES_HASH = "17451754"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local FileContentWriter_by_registered_object = weak_maps.create() --: is(FileContentWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.FileContentWriter))
@@ -21,8 +21,8 @@ function M.ExpectedContentSize(_)
 	local function write(value, path)
 		--: is(value, file.ExpectedContentSize)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "size_bytes", json_field_value = codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -43,8 +43,8 @@ function M.Range(_)
 	local function write(value, path)
 		--: is(value, file.Range)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("byte_count", codec.number.write(value.byte_count, path .. "/byte_count")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "from_byte", json_field_value = codec.number.write(value.from_byte, path .. "/from_byte") }, { json_field_name = "byte_count", json_field_value = codec.number.write(value.byte_count, path .. "/byte_count") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -65,9 +65,9 @@ function M.FileContentWriter(endpoint)
 	local function write(value, path)
 		--: is(value, file.FileContentWriter)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = FileContentWriter_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local write_function = value.write
 		remote_methods["write"] = { side_effects = "changes", call = function(json_value, result_path, callback)
@@ -82,9 +82,9 @@ function M.FileContentWriter(endpoint)
 		remote_methods["cancel"] = { side_effects = "changes", call = function(_, result_path, callback)
 			return codec.serve_call(cancel_function, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "files.file.FileContentWriter", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "files.file.FileContentWriter", codec.create_json_object_without_null_fields({  }), remote_methods)
 		FileContentWriter_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -116,9 +116,9 @@ function M.File(endpoint)
 	local function write(value, path)
 		--: is(value, file.File)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = File_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", is_immutable = true, call = function(_, result_path, callback)
@@ -196,9 +196,9 @@ function M.File(endpoint)
 				return codec.serve_call(function(on_result) return remove_property_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "files.file.File", codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")), codec.serialize_field("changed_at_unix_seconds", codec.optional(codec.number).write(value.changed_at_unix_seconds, path .. "/changed_at_unix_seconds")), codec.serialize_field("version", codec.optional(codec.text).write(value.version, path .. "/version")), codec.serialize_field("is_program", codec.optional(codec.boolean).write(value.is_program, path .. "/is_program")), codec.serialize_field("unpacked_bytes_before_start", codec.optional(codec.number).write(value.unpacked_bytes_before_start, path .. "/unpacked_bytes_before_start")), codec.serialize_field("data_losses_on_change", codec.list(codec.data_loss, endpoint).write(value.data_losses_on_change, path .. "/data_losses_on_change")), codec.serialize_field("is_size_needed_first", codec.optional(codec.boolean).write(value.is_size_needed_first, path .. "/is_size_needed_first")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "files.file.File", codec.create_json_object_without_null_fields({ { json_field_name = "size_bytes", json_field_value = codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes") }, { json_field_name = "changed_at_unix_seconds", json_field_value = codec.optional(codec.number).write(value.changed_at_unix_seconds, path .. "/changed_at_unix_seconds") }, { json_field_name = "version", json_field_value = codec.optional(codec.text).write(value.version, path .. "/version") }, { json_field_name = "is_program", json_field_value = codec.optional(codec.boolean).write(value.is_program, path .. "/is_program") }, { json_field_name = "unpacked_bytes_before_start", json_field_value = codec.optional(codec.number).write(value.unpacked_bytes_before_start, path .. "/unpacked_bytes_before_start") }, { json_field_name = "data_losses_on_change", json_field_value = codec.list(codec.data_loss, endpoint).write(value.data_losses_on_change, path .. "/data_losses_on_change") }, { json_field_name = "is_size_needed_first", json_field_value = codec.optional(codec.boolean).write(value.is_size_needed_first, path .. "/is_size_needed_first") } }), remote_methods)
 		File_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

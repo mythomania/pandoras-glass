@@ -21,13 +21,13 @@ function M.Row(endpoint)
 	local function write(value, path)
 		--: is(value, search_rows.Row)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Row_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
-		local registered_object = endpoint.register_object(path, "pdog.search_rows.Row", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("properties", codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.search_rows.Row", codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "properties", json_field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") } }), remote_methods)
 		Row_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -60,8 +60,8 @@ function M.Changes(endpoint)
 	local function write(value, path)
 		--: is(value, search_rows.Changes)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("removed_keys", codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "changed_rows", json_field_value = codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { json_field_name = "removed_keys", json_field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -82,9 +82,9 @@ function M.Listing(endpoint)
 	local function write(value, path)
 		--: is(value, search_rows.Listing)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Listing_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_function = value.list
 		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_row_by_key", call = function(_, result_path, callback)
@@ -99,9 +99,9 @@ function M.Listing(endpoint)
 		if subscribe_to_changes_function then
 			remote_methods["subscribe_to_changes"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_changes_function, M.Changes(endpoint), result_path, callback) end }
 		end
-		local registered_object = endpoint.register_object(path, "pdog.search_rows.Listing", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.search_rows.Listing", codec.create_json_object_without_null_fields({  }), remote_methods)
 		Listing_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

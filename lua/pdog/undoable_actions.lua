@@ -19,7 +19,7 @@
 --
 --   Files, by address:
 --     key(at): the same for all addresses of a thing. is_in_trash(at)
---     put_in_trash(thing, told, as): told(its address in the trash, ""), or told(nil, why). put_back(thing, folder_at, name, told): out of it; the name must be free. told(nil), or told(why)
+--     put_in_trash(thing, told, as): told(its address in the trash, ""), or told(nil, why). put_back(thing, folder, folder_at, name, told): out of it, into the folder, which is also given by its address; the name must be free. told(nil), or told(why)
 --       as: what the trash notes of it instead of where it is and the time of now (Noted), where the trash can do that
 --     trashed(at) -> what the trash has noted of the item at this address: where it was, and when it was trashed; nil: it isn't an item of the trash
 --     keep_in_trash(at, content, told): as Doing's put_in_trash
@@ -88,8 +88,8 @@ function Files.put_in_trash(thing_resource, on_put_in_trash, restored_trash_info
 	--: is(thing_resource, Thing); is(on_put_in_trash, Put); is(restored_trash_info, Optional(Noted))
 	--: returns()
 end
-function Files.put_back(thing_resource, target_folder_address, target_name, on_put_back)
-	--: is(thing_resource, Thing); is(target_folder_address, String); is(target_name, String); is(on_put_back, Told)
+function Files.put_back(thing_resource, destination_folder, target_folder_address, target_name, on_put_back)
+	--: is(thing_resource, Thing); is(destination_folder, folders.Folder); is(target_folder_address, String); is(target_name, String); is(on_put_back, Told)
 	--: returns()
 end
 function Files.keep_in_trash(file_address, expected_content, on_kept_in_trash)
@@ -107,7 +107,10 @@ Files.pack = {} --: is_interface_field(Files.pack, Optional(Function({ List(Thin
 --: is_data_type(NewItem)
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: local json_codec_types = require("web.json_codec_types")
+--: local folders = require("folders.folder")
+--: Options = { folder_change_json_codecs = json_codec_types.FolderChangeJsonCodecs, files = Files, resource_client = reaching.ResourceClient, types = described.TypeDescriptions, is_user_facing_function = Function({ String }, { Boolean }), on_resource_moved = Function({ String, String, String }, {}), on_folder_content_changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})) }
+--: extends(Options, json_codec_types.FolderChangeJsonCodecsNeed)
 --: is_data_type(Options)
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
 local UndoableActions = {} --: is_interface(UndoableActions)
@@ -171,6 +174,7 @@ end
 -- told(nil, entity_tag, what the other file system couldn't keep) or told(why)
 --: NewLink = { name = String, leads_to = String, entity_tag = String }
 --: Moved = Function({ Optional(String), Optional(String), Optional(String) }, {})
+--: FindMoveDestinationFolder = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {})
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
@@ -213,7 +217,7 @@ M.describe_action = called
 function M.new(o)
 	--: is(o, Options)
 	--: returns(UndoableActions)
-	local reach, types, files = o.resource_client, o.types, o.files
+	local reach, types, files, folder_change_json_codecs = o.resource_client, o.types, o.files, o.folder_change_json_codecs
 
 	-- The same folder can have several addresses.
 	local function is_same(a, b)
@@ -222,16 +226,26 @@ function M.new(o)
 		return a == b or files.key(a) == files.key(b)
 	end
 
-	-- Parameters need the address with the version. If a thing has none, it's looked up first.
-	local function given_as(at, told)
-		--: is(at, String)
-		--: is(told, Function({ Optional(Json), String }, {}))
-		--: returns()
-		if at:find("#", 1, true) then return told(object({ at = at }), "") end
-		reach.find_resource(at, function(found)
-			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
-			told(object({ at = found.value.address }), "")
-		end)
+	-- Returns a function that looks up folders to move items into, each of them once: looking one up reads the folder that contains it again. What it gives
+	-- refers to the folder without its version, which changes with each item that is moved into it.
+	local function create_move_destination_folder_finder()
+		--: returns(FindMoveDestinationFolder)
+		local found_folders_by_address = {} --: is(found_folders_by_address, Map(String, folders.Folder))
+		return function(at, told)
+			local cached_folder = found_folders_by_address[at]
+			if cached_folder then return told(cached_folder, "") end
+			reach.find_resource(at, function(found)
+				if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
+				local is_read, folder = pcall(function()
+					local value = values.expect_fields(found.value.value)
+					value.at = thing.strip_version(found.value.address)
+					return folder_change_json_codecs.folder_json_codec.read(found.value.value)
+				end)
+				if not is_read then return told(nil, "Invalid response.") end
+				found_folders_by_address[at] = folder
+				told(folder, "")
+			end)
+		end
 	end
 
 	-- A name that isn't taken there yet: "sea 2.jpg".
@@ -343,8 +357,8 @@ function M.new(o)
 	end
 
 	-- seen: the address with the version. The item is called `name` in the folder. steps: of what it's a part of; nil: nobody follows or stops it.
-	local function relocate(seen, folder_at, name, to_folder_at, to_name, steps, told)
-		--: is(steps, Optional(results.OperationSequenceWithProgress))
+	local function relocate(find_move_destination_folder, seen, folder_at, name, to_folder_at, to_name, steps, told)
+		--: is(find_move_destination_folder, FindMoveDestinationFolder); is(steps, Optional(results.OperationSequenceWithProgress))
 		--: is(seen, String); is(folder_at, String); is(name, String); is(to_folder_at, String); is(to_name, String)
 		--: is(told, Moved)
 		--: returns()
@@ -360,7 +374,7 @@ function M.new(o)
 			o.on_folder_content_changed(to_place)
 			look(to_at, function(one) told(nil, one and thing.find_entity_tag(one), lost) end)
 		end
-		given_as(to_folder_at, function(folder, why)
+		find_move_destination_folder(to_folder_at, function(folder, why)
 			if folder == nil then return fail(why) end
 			local function failed(trouble)
 				--: is(trouble, String)
@@ -372,13 +386,13 @@ function M.new(o)
 			if files.is_in_trash(at) then
 				return look(seen, function(one, trouble)
 					if not one then return failed(trouble) end
-					files.put_back(one, to_place, to_name, function(wrong)
+					files.put_back(one, folder, to_place, to_name, function(wrong)
 						if wrong then return failed(wrong) end
 						moved_there(nil)
 					end)
 				end)
 			end
-			reach.call(seen, "move_to", object({ folder = folder, name = to_name }), function(moved)
+			reach.call(seen, "move_to", folder_change_json_codecs.folder_entry_destination_json_codec.write({ folder = folder, name = to_name }, ""), function(moved)
 				if moved.discriminator == "done" then return moved_there(nil) end
 				local why = results.error_message_from_result(moved)
 				look(seen, function(one)
@@ -484,6 +498,7 @@ function M.new(o)
 			return object({ is = "moves", text = text, steps = list(items) })
 		end, back = function(told)
 			is_stopped = false
+			local find_move_destination_folder = create_move_destination_folder_finder()
 			in_turn(#steps, function(i, done)
 				local one = steps[#steps + 1 - i]
 				if not one or one.is_back then return done(nil) end
@@ -497,7 +512,7 @@ function M.new(o)
 							done(not again and why or nil)
 						end, one.noted)
 					end
-					relocate(seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, entity_tag)
+					relocate(find_move_destination_folder, seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, entity_tag)
 						if not why then one.is_back, one.entity_tag = true, entity_tag end
 						done(why)
 					end)
@@ -505,6 +520,7 @@ function M.new(o)
 			end, function(why) told(why) end)
 		end, forth = function(told)
 			is_stopped = false
+			local find_move_destination_folder = create_move_destination_folder_finder()
 			in_turn(#steps, function(i, done)
 				local one = steps[i]
 				if not one or not one.is_back then return done(nil) end
@@ -517,7 +533,7 @@ function M.new(o)
 							done(not again and why or nil)
 						end)
 					end
-					relocate(seen, one.folder_at, one.name, one.to_folder_at, one.to_name, nil, function(why, entity_tag)
+					relocate(find_move_destination_folder, seen, one.folder_at, one.name, one.to_folder_at, one.to_name, nil, function(why, entity_tag)
 						if not why then one.is_back, one.entity_tag = nil, entity_tag end
 						done(why)
 					end)
@@ -654,6 +670,7 @@ function M.new(o)
 		local steps, moved, to_place, running, notes = {}, {}, thing.strip_version(to_folder_at), results.create_operation_sequence_with_progress(), {}
 		--: is(steps, List(Step)); is(moved, List(Thing)); is(notes, List(String))
 		local inner = #all == 1 and running or counting(running)
+		local find_move_destination_folder = create_move_destination_folder_finder()
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			if not one then return done(nil) end
@@ -664,7 +681,7 @@ function M.new(o)
 			local noted = files.trashed(one.address)
 			free_name(to_place, name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
-				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, inner, function(trouble, entity_tag, lost)
+				version_of(one, function(seen) relocate(find_move_destination_folder, seen, folder_at, name, to_place, free, inner, function(trouble, entity_tag, lost)
 					if trouble then return done(trouble) end
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, entity_tag = entity_tag, noted = noted }
@@ -681,6 +698,7 @@ function M.new(o)
 		--: is(all, List(BackPlace)); is(told, Done)
 		--: returns()
 		local steps, moved = {}, {} --: is(steps, List(Step)); is(moved, List(Thing))
+		local find_move_destination_folder = create_move_destination_folder_finder()
 		in_turn(#all, function(i, done)
 			local place = all[i]
 			if not place then return done(nil) end
@@ -690,7 +708,7 @@ function M.new(o)
 			local noted = files.trashed(one.address)
 			free_name(to_place, place.name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
-				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, nil, function(trouble, entity_tag)
+				version_of(one, function(seen) relocate(find_move_destination_folder, seen, folder_at, name, to_place, free, nil, function(trouble, entity_tag)
 					if trouble then return done(trouble) end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, entity_tag = entity_tag, noted = noted }
 					moved[#moved + 1] = { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = free, value = one.value, can = one.can }
@@ -833,7 +851,7 @@ function M.new(o)
 				report_write_outcome(why and text_operations.replace_first_occurrence(why, free, name))
 			end --: is(report_write_outcome_naming_requested_file, Told)
 			if type(content) ~= "string" then return content(folder_at, free, report_write_outcome_naming_requested_file) end
-			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
+			reach.call(folder_at, "add_file", folder_change_json_codecs.new_file_json_codec.write({ name = free, content = content }, ""), function(result)
 				if result.discriminator ~= "done" then return why_into(folder_at, results.error_message_from_result(result), report_write_outcome_naming_requested_file) end
 				local all = properties or {}
 				if #all == 0 then return report_write_outcome_naming_requested_file(nil) end
@@ -841,7 +859,7 @@ function M.new(o)
 					in_turn(#all, function(i, done)
 						local one, file = all[i], new and thing.find_part_of_type(types, new, "files.file.File")
 						if not one or not file or not file.can.set_property then return done(nil) end
-						reach.call(file.address, "set_property", object({ discriminator = "text", name = one.name, text = one.text }), function() done(nil) end)
+						reach.call(file.address, "set_property", folder_change_json_codecs.text_property_json_codec.write(one, ""), function() done(nil) end)
 					end, report_write_outcome_naming_requested_file)
 				end)
 			end)
@@ -1058,7 +1076,7 @@ function M.new(o)
 		--: is(folder_at, String); is(name, String); is(leads_to, String)
 		--: is(told, Function({ Optional(NewLink), Optional(String) }, {}))
 		--: returns()
-		reach.call(folder_at, "add_link", object({ name = name, link_target = leads_to }), function(result)
+		reach.call(folder_at, "add_link", folder_change_json_codecs.new_link_json_codec.write({ name = name, link_target = leads_to }, ""), function(result)
 			if result.discriminator ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
 			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, entity_tag = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)
