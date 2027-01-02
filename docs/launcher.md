@@ -231,7 +231,7 @@ One command, `program.find()`, which exists and opens the search window [C]. Thr
 
 **Why A stays even where B exists:** it's the only way that needs nothing from the desktop but running a command, so it's what "all versions" means in practice. Albert and Ulauncher both tell their Wayland users to do exactly this [S]. Its cost is one process start per press. That has to be measured before anything is done about it: LuaJIT starts in a few milliseconds, but I don't know what `bin/pdog` loads before it notices the running instance.
 
-**The app has to be running.** Today it ends with its last window (clipboard.md). Then a press starts the whole app, which restores every window from last time before it shows the search window. A launcher needs the process to stay without windows. clipboard.md already designs that setting for the clipboard ("Keep remembering copies when all windows are closed") and it isn't built. This is one setting, not two, and question 4. Starting at login is the same question.
+**The app has to be running.** Today it ends with its last window (clipboard.md). Then a press starts the whole app, which restores every window from last time before it shows the search window. A launcher needs the process to stay without windows. The clipboard history needs the same. This is one setting, not two, and question 4. Starting at login is the same question.
 
 **Where the window appears.** Today it's an ordinary floating window [C]. It can be pinned instead: `Windows:open(options, where)` takes a place, and `desktop_palette.lua` passes none (told by `a73b444c073794419`, who hasn't opened it pinned). screens.md has the place for it: no edge, above all, all of the keyboard.
 
@@ -331,7 +331,7 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
   - The key itself wasn't pressed: the typing tool's Super didn't trigger Hyprland's bind, so the dispatcher was called with `hyprctl`.
 - The search window still opens as an ordinary window. Opening it pinned isn't built.
 
-**Staying without windows:** "Keep running when all windows are closed" in the search window, off by default, kept in the settings. With it, the main loop waits instead of ending, and "Quit" ends it. Tried: all windows closed, the process stayed, a second start brought up search, Quit ended it. Starting at login isn't built. clipboard.md's setting of the same name should become this one.
+**Staying without windows:** "Keep running when all windows are closed" in the search window, off by default, kept in the settings. With it, the main loop waits instead of ending, and "Quit" ends it. Tried: all windows closed, the process stayed, a second start brought up search, Quit ended it. Starting at login isn't built.
 
 **Applications** (`lua/applications/`): `Application` with `start`; `desktop_entries.lua` reads the menu's .desktop files (shared with the games' reader through `programs/desktop_entry.lua`); `starting.lua` runs one through `/bin/sh`, detached, in a systemd scope `app-pdog-NAME-N.scope` where the user's systemd can be reached. The source (`pdog/application_source.lua`) is the last one, gives nothing for an empty field, reads the list when first asked and keeps a trigram index of it (`search.trigram_index`).
 - Tried with one made-up entry that creates files in the trial's own folder: found by name and by keyword, started on Enter; an entry with `Terminal=true` wasn't listed. With `$HOME` and `;` in its quoted arguments, the files got exactly those names, and `%c` became the entry's name.

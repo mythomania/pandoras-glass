@@ -78,7 +78,7 @@ A line is shown if both its ends are.
 - `lua/pdog/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/pdog/viewers/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
-- `lua/pdog/sound_rows.lua`, `lua/pdog/sound_stream_list.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
+- `lua/pdog/sound_rows.lua`, `lua/pdog/sound_stream_list.lua`: the same things as a list, "Audio apps and devices" (lists.md, "Audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
 - `lua/pdog/startup/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
 
 ## Levels

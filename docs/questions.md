@@ -272,7 +272,7 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **A text field that is open on a board when its editing ends** ("Done editing", Ctrl+E) stays open, and what is typed into it is still applied, although the board is view-only by then. Taken: left so, as the field was opened while editing. Open: whether ending the editing should apply the text at once, or discard it.
 
 ## Lists of things that aren't files
-Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
+Taken by the agent that wrote the design of the lists ([lists.md](lists.md)), not settled by the user. Nothing is built.
 
 - **Squares, while the pointer rests.** With nothing selected, scrolling goes toward the square under the pointer, and after each step the squares are laid out anew. Taken: the folder first scrolled toward stays the target until the pointer moves 8 pixels or a button is pressed, and is drawn as hovered meanwhile. Otherwise each step would go toward whatever landed under the pointer.
 - **Squares, when the selection is the shown folder or above it.** It gives no direction then. Taken: the square under the pointer is the target.
@@ -566,7 +566,7 @@ From public sources, nothing run against a real client. The official client's pa
 - **A remembered connection into such an inlet** is made again when the inlet appears, to one capture per process.
 
 ## Sound connections: the things as a list (December 27, 2026)
-"Audio apps and devices" (lists.md, "As built: audio apps and devices") was ordered by the coordinator, not by the user, whose words on lists of sound are "too hard to read" for a list with a target per stream and "ditto" for "Send to…". Taken without asking:
+"Audio apps and devices" (lists.md, "Audio apps and devices") was ordered by the coordinator, not by the user, whose words on lists of sound are "too hard to read" for a list with a target per stream and "ditto" for "Send to…". Taken without asking:
 
 - **What it is for.** Finding a thing in the search and seeing what it's connected to; a row leads to the view. It has no way to connect.
 - **A row per tile of the view, not per stream:** with "Show idle audio" on, so idle apps, devices and monitors too; not the app's own level meters, and not the end of a remembered connection that isn't there.
@@ -585,7 +585,7 @@ Decided by the coordinator of this work, not by the user.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/browser_client/viewers.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
 ## Installed software (December 27, 2026)
-The list (lists.md, "As built: installed software"; software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
+The list (software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
 
 - **Everything installed is a row, pulled-in software too,** and the list opens unfiltered: on this NixOS computer that is about 2,800 rows of which about 250 were asked for. Open: whether it should open with "Requested" only.
 - **"Asked for by a person" on NixOS.** Answered: the app may read the NixOS configuration ("sure"). Built: it reads `/etc/nixos` (or the copy in `/run/current-system`) as text and takes the packages listed by name; the others that the system links to stay a guess, and the row says so (software.md, "The NixOS configuration"). Taken without asking:
@@ -605,7 +605,7 @@ The list (lists.md, "As built: installed software"; software.md) was ordered by 
 - **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
 
 ## Drives (December 27, 2026)
-"Drives" (lists.md, "As built: drives") was ordered by the coordinator, not by the user, whose words near it are "task manager, disk usage, io usage?" as ideas for lists and that the same tab is for "folders and folder-like things". How it's tried was left to the coordinator ("up to u"), who decided: nobody calls the real disk service. **Pressed in the box** against a stand-in for that service on a private bus (a stick with a plain and a locked volume, a card that is plugged in, image files; "mounting" makes a folder): the list, a card appearing while it's open and its notice clicked, opening a volume in the same window and Back, Mount, Unmount, Eject, Eject while a program has a file open, the passphrase asked, wrong and right, "Mount" on an image file, the search source. **Never in the app:** real disks, a real encrypted volume, a disc, the system's password dialog. Earlier, scripts without windows ran the same code against the real UDisks with a made-up 8 MB image. Picked by the agent without asking, each one line to change:
+"Drives" (lists.md, "Drives") was ordered by the coordinator, not by the user, whose words near it are "task manager, disk usage, io usage?" as ideas for lists and that the same tab is for "folders and folder-like things". How it's tried was left to the coordinator ("up to u"), who decided: nobody calls the real disk service. **Pressed in the box** against a stand-in for that service on a private bus (a stick with a plain and a locked volume, a card that is plugged in, image files; "mounting" makes a folder): the list, a card appearing while it's open and its notice clicked, opening a volume in the same window and Back, Mount, Unmount, Eject, Eject while a program has a file open, the passphrase asked, wrong and right, "Mount" on an image file, the search source. **Never in the app:** real disks, a real encrypted volume, a disc, the system's password dialog. Earlier, scripts without windows ran the same code against the real UDisks with a made-up 8 MB image. Picked by the agent without asking, each one line to change:
 
 - **Dividing and formatting aren't offered.** They destroy data. Code for dividing exists (`plan_partitioning`), was never run and is reached by nothing. Open: whether the app should have them at all, and with what in between ("Erase…" with the name typed?).
 - **Unmount and Eject ask nothing and aren't red.** They lose nothing that's saved; a program that still writes makes them fail with its name. Open: whether Eject should ask when files are open instead of failing.
@@ -675,7 +675,7 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
 - **Not in the page.**
 ## The trash as a place (December 27, 2026)
-"Trash" (lists.md, "As built: the trash") was ordered by the coordinator from another session's words that the user passed on, not designed with the user. Taken without asking:
+"Trash" (lists.md, "Trash") was ordered by the coordinator from another session's words that the user passed on, not designed with the user. Taken without asking:
 
 - **Its names:** "Trash" for the place, "Put back" for moving an item to where it was (found by "restore", "undelete", "recover" too), "Empty trash…", "Original location", "Date trashed".
 - **A name that is taken:** the question has "Keep both" (the item comes back with a number), a red "Replace" (the coordinator's pick) and "Cancel", which is the button that Return presses. Taken: "Replace" moves what is there to the trash first, as a step of its own before the putting back, so Undo twice brings it back; it doesn't delete it. With several items, one question for all of them.
@@ -721,7 +721,7 @@ Also taken for "we might want to make sure we can preview even for 1gb audio fil
 ## Properties that people set (December 27, 2026)
 The shape is the coordinator's, from the user's "'tags' are a subset of arbitrary metadata no?" and what they said of bookmarks; what is built and what isn't is in [properties.md](properties.md). Open, with what was taken:
 
-- **May a property be set with no declared kind at all?** The user: "ideally we'd want to not just allow arbitrary untyped metadata, not least for perf. but anyone can theoretically arbitrarily make new kinds". Taken: yes, and it's text then. Kinds are built since (properties.md, "Kinds, and where set properties show"): a name gets one when a person declares it.
+- **May a property be set with no declared kind at all?** The user: "ideally we'd want to not just allow arbitrary untyped metadata, not least for perf. but anyone can theoretically arbitrarily make new kinds". Taken: yes, and it's text then. Kinds are built since (properties.md, "Property types"): a name gets one when a person declares it.
 - **A kind declared for a name that already has values** changes nothing that is kept: a value that isn't of the kind stays the text it was, is shown as that, and sorts last. Taken by the agent that built kinds. Open: offering to convert them, or refusing the declaration while such values exist.
 - **Which names get a column.** Taken by the agent: those with a declared kind, those set lately (forty), and `tag`; not every name that the things of a folder have, which would need all of them read before the menu of columns can open. Open: whether a name that only another program wrote (Dolphin's `user.baloo.rating`) should show up by itself.
 - **A date is a day without a time and without a time zone** (`times.days.Day`): `2026-12-27` is the same day everywhere. Taken by the agent. A moment with a time has no kind yet.
@@ -753,7 +753,7 @@ The shape is the coordinator's, from the user's "'tags' are a subset of arbitrar
 
 
 ### Conditions as tokens (December 27, 2026)
-The user: "are we gonna get airtable/discord style pills? tbf sounds a bit difficult to get the ux right", then "up to u". Built by the coordinator's pick (properties.md, "Conditions as tokens"). Taken by the agent that built it, where the patterns it was to follow (Discord's search, the ARIA Authoring Practices) are silent or disagree:
+The user: "are we gonna get airtable/discord style pills? tbf sounds a bit difficult to get the ux right", then "up to u". Built by the coordinator's pick (finding.md, "Conditions as tokens"). Taken by the agent that built it, where the patterns it was to follow (Discord's search, the ARIA Authoring Practices) are silent or disagree:
 
 - **A token is text, not a thing in the text.** The Practices have no pattern for tokens in a text field, and nothing public says what Discord's keys do. Taken: arrow keys go through a token by characters, Backspace deletes a character, and a token is edited where it stands. Open: Backspace that first selects a whole token and then deletes it (as mail programs do with recipients), or arrows that step over one.
 - **Where suggestions are listed.** Taken: in the list that the field already has (the search window's items, the filter panel's rows), not in a popup of their own at the caret, which would cover the first results.
@@ -810,10 +810,10 @@ Built on the coordinator's pick of what comes next, not on words of the user's; 
 
 ## Things that aren't files (December 27, 2026)
 
-The coordinator's pick, after the user's "not everything is a file. probably very little": each list of things that aren't files was pressed for what a file gets, and what was missing in the mechanism that all lists share was built (lists.md, "What a file gets, and a row", has the table and what was changed). Left unbuilt, as they are the user's to decide:
+The coordinator's pick, after the user's "not everything is a file. probably very little": each list of things that aren't files was pressed for what a file gets, and what was missing in the mechanism that all lists share was built (lists.md, "What rows lack compared with files"). Left unbuilt, as they are the user's to decide:
 
 - **A thing that isn't a file, kept somewhere.** (Built since for the shelf and a board, with the question still open: "Things kept by their address", below.) The shelf, a board and a folder keep files. "Put on shelf" isn't offered for a running program, a drive, a step or installed software; dropped on the shelf it says "This can't be put on the shelf."; dropped on a board or into a folder its window opens and nothing is kept. All three would need the same thing: a reference to what is at an address. Open: what such a reference is when the thing is gone (a program that ended, a drive that was unplugged): a link that leads nowhere, as the shelf shows a deleted file? A copy of its properties as they were? And whether a row dropped into a folder should make a file at all. Taken: nothing is kept.
-- **Undo of what was done to a row.** Pause, Continue, End, Mount, Unmount, Eject, starting and stopping a service and "Disconnect from everything" are no steps: Ctrl+Z does nothing after them and "History" doesn't list them. lists.md ("Actions that need care") proposes the opposite action (Continue for Pause, Unmount for Mount, Start for Stop if it ran), and nothing for End and Eject. Open: whether the opposite action is what Undo means there, given "Undo depends on ***INTENT***": a program that was paused may have been continued and paused again by something else in between, and unmounting a drive that a program writes to since fails. Taken: no Undo.
+- **Undo of what was done to a row.** Pause, Continue, End, Mount, Unmount, Eject, starting and stopping a service and "Disconnect from everything" are no steps: Ctrl+Z does nothing after them and "History" doesn't list them. The lists' design proposed the opposite action (Continue for Pause, Unmount for Mount, Start for Stop if it ran), and nothing for End and Eject. Open: whether the opposite action is what Undo means there, given "Undo depends on ***INTENT***": a program that was paused may have been continued and paused again by something else in between, and unmounting a drive that a program writes to since fails. Taken: no Undo.
 
 Taken without asking, while building:
 

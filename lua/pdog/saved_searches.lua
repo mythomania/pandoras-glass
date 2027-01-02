@@ -1,5 +1,5 @@
 -- Searches that a person saved, each as a place: a list (pdog.search_rows) of what the search finds now, shown by pdog.viewers.trash as the things that they are:
--- a file or folder where it is, anything else as what is at its address. docs/properties.md, "A search saved as a place"
+-- a file or folder where it is, anything else as what is at its address. docs/finding.md, "A search saved as a place"
 --
 --   saved_searches.new(options) -> SavedSearches. options:
 --     store: a object_store.store Store, where the saved words are kept, with what they were before. tools: results.Tools

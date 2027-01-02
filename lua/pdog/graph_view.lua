@@ -1,4 +1,4 @@
--- Shows a graph (graphs.graph) on a plane, with an outline of its nodes beside it (docs/metadata.md, "Graphs"). It's view only.
+-- Shows a graph (graphs.graph) on a plane, with an outline of its nodes beside it (docs/metadata.md, "ComfyUI workflow graphs"). It's view only.
 --
 --   graph_view.find(doc, chain) -> the entry that is a graph: the first in chain, or else in the file, preferably with positions. nil: none
 --   graph_view.read(doc, entry) -> the Graph, or nil and why not

@@ -1,6 +1,5 @@
 -- Keeps indexes up to date in the process that writes them (search.index_process). Listing a source, reading its texts and indexing them
--- can use the processor for minutes, which would block the user interface in the program's own process. See docs/finding.md, "Where an
--- index is kept up to date".
+-- can use the processor for minutes, which would block the user interface in the program's own process. See docs/finding.md, "Indexed folders".
 --
 -- The program sends requests with IndexFileClient.request_maintenance. When the state of an index changes, it receives a message, at most
 -- every MIN_NOTIFICATION_INTERVAL_MS. If the process ends, the client starts maintenance again. It then begins with a new pass, so changes

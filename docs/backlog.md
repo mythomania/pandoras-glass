@@ -714,7 +714,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   to stop it.
 - **When the state folder can't be written to any more while the app runs,** "Your changes will be lost when you restart." appears, but what is typed from then on is already gone
   when the app is quit. Only a start chooses a place in memory (program.md).
-- **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md, "Not built"). One is kept beside the other as `stores/pdog.apart`,
+- **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md). One is kept beside the other as `stores/pdog.apart`,
   which the app only shows as tables.
 - **Folders that can't be written to on Windows:** nothing takes their place there.
 - **Waiting on Windows:** `lua/windows/event_loop.lua` goes through everything that is watched, and all times, at every wait. `lua/scheduled_calls.lua` has the times in order.
