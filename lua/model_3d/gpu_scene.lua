@@ -3,7 +3,8 @@
 --
 --   on_card.calculate_layout(scene, deformed_vertex_count) -> a Layout, or nil and why: where everything goes, before
 --     memory is taken for it. deformed_vertex_count: of the primitives whose vertices a pose moves, 0 if none does
---   on_card.write(scene, layout, words, has, fold, posed) -> the Draws. words: the layout's records, in which the
+--   on_card.write(scene, layout, words, has, fold, posed, pause) -> the Draws. pause: nil, or called for each part of a
+--     mesh, where the computation can be interrupted. words: the layout's records, in which the
 --     buffers' bytes already are. has(mesh, primitive) -> whether the bytes of this primitive were found sound
 --     (scene.check_primitive); the others are left out. posed: a PosedScene for an avatar as a pose has moved it, or nil
 --     for the scene as the file has it
@@ -126,10 +127,10 @@ M.mirrors = mirrors
 
 M.fold, M.folded = folds.fold, folds.folded
 
-function M.write(scene, layout, words, has, fold, posed)
+function M.write(scene, layout, words, has, fold, posed, pause)
 	--: is(scene, scenes.Scene); is(layout, Layout)
 	--: is(words, memories.UInt32s)
-	--: is(has, Has); is(fold, Fold); is(posed, Optional(PosedScene))
+	--: is(has, Has); is(fold, Fold); is(posed, Optional(PosedScene)); is(pause, Optional(Function({}, {})))
 	--: returns(List(Draw))
 	local floats = words:floats()
 	local world = posed and posed.avatar_pose.node_matrices or scenes.calculate_world_matrices(scene)
@@ -175,6 +176,7 @@ function M.write(scene, layout, words, has, fold, posed)
 		local node_matrix = write_matrix(matrix_at, world[index] or node.matrix)
 		local deformed_by_number = posed and posed.deformed_by_node[index]
 		for number, primitive in ipairs(mesh.primitives) do
+			if pause then pause() end
 			local deformed = deformed_by_number and deformed_by_number[number]
 			local is_in_scene_coordinates = deformed and deformed.is_in_scene_coordinates
 			local matrix = is_in_scene_coordinates and scene_matrix or node_matrix

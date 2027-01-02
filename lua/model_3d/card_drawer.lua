@@ -24,6 +24,7 @@ local on_card = require("model_3d.gpu_scene")
 local orders = require("gpu.command_protocol")
 local pieces = require("model_3d.frame_batches")
 local pixel_images = require("draw.pixel_image")
+--: local results = require("results")
 local scene_deformation = require("model_3d.scene_deformation")
 local scenes = require("model_3d.scene")
 local smaller = require("model_3d.texture_downscaling")
@@ -54,8 +55,8 @@ function Card.create_image_pool_for_model_frames()
 	--: returns(SharedGpuImagePool)
 end
 --: Options = { memory = memories.Memory, card = Card, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
---:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
---: is_data_type(Options)
+--:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }), run_computation_in_slices = results.RunInSlices }
+--: is_data_type(Options); extends(Options, results.SlicedComputationDependency)
 
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30
@@ -70,6 +71,8 @@ local MOST_ENLARGED = 2 ^ 25
 -- far above what they cost: there an order is filled up to a count that follows how long the last one took, toward
 -- PIECE_MS (ms), at most GROWS times as much as before.
 local PIECE_MS, GROWS = 50, 4
+-- How many numbers of moved vertices, and how many bytes of records, are copied between two calls of pause.
+local NUMBERS_BETWEEN_PAUSES, BYTES_BETWEEN_PAUSES = 4096, 2 ^ 20
 -- How many boxes of triangles are looked at before others get their turn.
 local BOXES = 8192
 -- How many orders of a frame are sent before the first of them is done, where the costs are strict, so that the GPU doesn't wait for the app between two
@@ -132,54 +135,70 @@ return function(o)
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, pixel_images.PixelImage)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
 		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, folds.Fold)
 
-		-- avatar_pose: what the next frame shows, nil for the scene as the file has it; is_pose_written: the records have it.
-		-- is_posed_sent: the card's process has those records.
-		local avatar_pose, is_pose_written, is_posed_sent = nil, true, true --: is(avatar_pose, Optional(avatar_motion.AvatarPose))
+		-- avatar_pose: what the next frame shows, nil for the scene as the file has it; is_pose_written: the records have it,
+		-- or are getting it.
+		local avatar_pose, is_pose_written = nil, true --: is(avatar_pose, Optional(avatar_motion.AvatarPose))
+		-- pose_write_computation: writes a pose into the records, in slices. Until it ends, the records aren't whole and aren't
+		-- sent. changed_records_to_upload: a copy of what it changed, which the card's process doesn't have yet.
+		local pose_write_computation, changed_records_to_upload = nil, nil
+		--: is(pose_write_computation, Optional(results.Operation)); is(changed_records_to_upload, Optional(memories.UInt32s))
 		--: DeformedVertexState = { deformer = mesh_deformation.MeshDeformer, vertex_placement = on_card.DeformedPlacement, deformed_positions = List(Number), deformed_normals = List(Number), has_normals = Boolean }
 		local deformed_states = {} --: is(deformed_states, Map(Number, DeformedVertexState))
 
 		-- Where the box pieces of the moved vertices are, as scene.check_primitive finds them for the file's own.
-		local function bound_deformed_vertices(primitive, placement, vertex_count)
-			--: is(primitive, scenes.Primitive); is(placement, on_card.DeformedPlacement); is(vertex_count, Number)
+		local function bound_deformed_vertices(primitive, placement, vertex_count, pause)
+			--: is(primitive, scenes.Primitive); is(placement, on_card.DeformedPlacement); is(vertex_count, Number); is(pause, Function({}, {}))
 			--: returns()
 			local buffers = { [0] = bytes:view(0, layout.words * 4) } --: is(buffers, Map(Number, memories.View))
 			for index, view in pairs(views) do buffers[index] = view end
 			local moved = { mode = primitive.mode, count = primitive.count, indices = primitive.indices, targets = {}, material = primitive.material,
 				attributes = { position = { buffer = 0, at = placement.position_place, stride = 12, count = vertex_count, parts = 3, kind = "float32", is_normalized = false } } }
 			--: is(moved, scenes.Primitive)
-			local result = scenes.check_primitive(moved, buffers).check_more(math.huge)
+			local checked = scenes.check_primitive(moved, buffers)
+			local result = checked.check_more(NUMBERS_BETWEEN_PAUSES)
+			while result.discriminator == "more" do
+				pause()
+				result = checked.check_more(NUMBERS_BETWEEN_PAUSES)
+			end
 			if result.discriminator == "sound" then placement.moved_bounds = result else placement.moved_bounds = nil end
 		end
 
 		-- Moves the vertices that the pose moves otherwise than before, and returns what gpu_scene writes of the pose.
-		local function write_deformed_vertices(pose)
-			--: is(pose, avatar_motion.AvatarPose)
+		local function write_deformed_vertices(pose, pause)
+			--: is(pose, avatar_motion.AvatarPose); is(pause, Function({}, {}))
 			--: returns(on_card.PosedScene)
 			local floats = words:floats()
 			local by_node = {} --: is(by_node, Map(Number, Map(Number, on_card.DeformedPlacement)))
+			-- Writes 3 numbers for each of so many vertices, from the word `first` on.
+			local function write_vertex_numbers(first, numbers, vertex_count)
+				--: is(first, Number); is(numbers, List(Number)); is(vertex_count, Number)
+				--: returns()
+				for start = 1, 3 * vertex_count, NUMBERS_BETWEEN_PAUSES do
+					for number = start, min(3 * vertex_count, start + NUMBERS_BETWEEN_PAUSES - 1) do floats:set(first + number - 1, numbers[number] or 0) end
+					pause()
+				end
+			end
 			for at, deformed in ipairs(deformed_primitives) do
 				local node = scene.nodes[deformed.node_index]
 				if node and has(node.mesh or 0, deformed.primitive_number) then
 					local state = deformed_states[at]
 					if not state then
-						local vertices = scene_deformation.read_vertices(scene, views, deformed)
+						local vertices = scene_deformation.read_vertices(scene, views, deformed, pause)
 						local first_word = layout.deformed_vertices + 6 * (first_vertex_of[at] or 0)
 						local placed = { position_place = 4 * first_word, normal_place = vertices.normals and 4 * (first_word + 3 * deformed.primitive_vertex_count) or nil,
 							is_in_scene_coordinates = deformed.is_skinned }
 						--: is(placed, on_card.DeformedPlacement)
-						state = { deformer = mesh_deformation.create_deformer(vertices), deformed_positions = {}, deformed_normals = {}, has_normals = vertices.normals ~= nil, vertex_placement = placed }
+						state = { deformer = mesh_deformation.create_deformer(vertices, pause), deformed_positions = {}, deformed_normals = {}, has_normals = vertices.normals ~= nil, vertex_placement = placed }
 						--: is(state, DeformedVertexState)
 						deformed_states[at] = state
 					end
 					local placement = state.vertex_placement
 					local weights = scene_deformation.find_morph_weights(scene, pose, deformed.node_index)
-					if state.deformer.deform_vertices(pose.node_matrices, weights, state.deformed_positions, state.deformed_normals) then
+					if state.deformer.deform_vertices(pose.node_matrices, weights, state.deformed_positions, state.deformed_normals, pause) then
 						local first = placement.position_place / 4
-						for number = 1, 3 * deformed.primitive_vertex_count do floats:set(first + number - 1, state.deformed_positions[number] or 0) end
-						if state.has_normals then
-							for number = 1, 3 * deformed.primitive_vertex_count do floats:set(first + 3 * deformed.primitive_vertex_count + number - 1, state.deformed_normals[number] or 0) end
-						end
-						bound_deformed_vertices(deformed.primitive, placement, deformed.primitive_vertex_count)
+						write_vertex_numbers(first, state.deformed_positions, deformed.primitive_vertex_count)
+						if state.has_normals then write_vertex_numbers(first + 3 * deformed.primitive_vertex_count, state.deformed_normals, deformed.primitive_vertex_count) end
+						bound_deformed_vertices(deformed.primitive, placement, deformed.primitive_vertex_count, pause)
 					end
 					local of_node = by_node[deformed.node_index] or {}
 					--: is(of_node, Map(Number, on_card.DeformedPlacement))
@@ -189,10 +208,35 @@ return function(o)
 			return { avatar_pose = pose, deformed_by_node = by_node }
 		end
 
-		local function rewrite()
-			local pose = avatar_pose
-			draws = on_card.write(scene, layout, words, has, fold, pose and write_deformed_vertices(pose) or nil)
+		-- Writes avatar_pose into the records. A file decides how long that takes, so it's a sliced computation. done(why):
+		-- once, why: nil, or why it couldn't; not called once the model is closed.
+		local function write_pose_into_records(pose, done)
+			--: is(pose, avatar_motion.AvatarPose); is(done, Function({ Optional(String) }, {}))
+			--: returns()
+			local written_draws, copied_changed_records = nil, nil
+			--: is(written_draws, Optional(List(on_card.Draw))); is(copied_changed_records, Optional(memories.UInt32s))
 			is_pose_written = true
+			pose_write_computation = o.run_computation_in_slices(function(pause)
+				written_draws = on_card.write(scene, layout, words, has, fold, write_deformed_vertices(pose, pause), pause)
+				-- What a pose changes: everything from the draws' tables on.
+				local count = layout.words - layout.tables
+				local copy = o.memory.UInt32s(count)
+				for at = 0, 4 * count - 1, BYTES_BETWEEN_PAUSES do
+					copy:bytes():copy(at, words:bytes(), 4 * layout.tables + at, min(BYTES_BETWEEN_PAUSES, 4 * count - at))
+					pause()
+				end
+				copied_changed_records = copy
+			end, function(result)
+				pose_write_computation = nil
+				if is_closed or result.discriminator == "stopped" then return end
+				if result.discriminator == "failed" then
+					-- The deformers may take vertices for written that aren't.
+					deformed_states = {}
+					return done(result.error_message)
+				end
+				draws, changed_records_to_upload = written_draws or draws, copied_changed_records
+				done(nil)
+			end)
 		end
 
 		local function set_avatar_pose(pose)
@@ -202,15 +246,10 @@ return function(o)
 			avatar_pose, is_pose_written = pose, false
 		end
 
-		-- What a pose changes: everything from the draws' tables on. It's a copy, as the records may change again before
-		-- the order is sent.
-		local function send_pose(own)
-			--: is(own, writers.Writer)
+		local function send_pose(own, changed)
+			--: is(own, writers.Writer); is(changed, memories.UInt32s)
 			--: returns()
-			local count = layout.words - layout.tables
-			local changed = o.memory.UInt32s(count)
-			changed:bytes():copy(0, words:bytes(), 4 * layout.tables, 4 * count)
-			orders.code.update_records(own.steps, records, own:give(changed), layout.tables, count)
+			orders.code.update_records(own.steps, records, own:give(changed), layout.tables, layout.words - layout.tables)
 			o.card.submit_commands(nil, function() end)
 		end
 
@@ -239,19 +278,27 @@ return function(o)
 
 		-- following: what an order may count now where nothing is strict.
 		local following = solid.ON_CARD
-		local function draw_since(projection, w, h, frame_outputs, done, since)
+		-- has_frame_written_pose: this frame has had the newest pose written, and shows that one, whatever comes meanwhile.
+		local function draw_since(projection, w, h, frame_outputs, done, since, has_frame_written_pose)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(frame_outputs, drawing.FrameOutputs)
-			--: is(done, drawing.FrameCallback); is(since, Number)
+			--: is(done, drawing.FrameCallback); is(since, Number); is(has_frame_written_pose, Boolean)
 			--: returns()
 			local own = o.card.writer()
 			if is_closed then return done(nil, nil) end
 			if not own then
 				if o.now_ms() - since > STARTS_MS then return done(nil, "no GPU can draw it") end
-				return o.schedule(function() draw_since(projection, w, h, frame_outputs, done, since) end, o.now_ms() + LOOKS_MS)
+				return o.schedule(function() draw_since(projection, w, h, frame_outputs, done, since, has_frame_written_pose) end, o.now_ms() + LOOKS_MS)
 			end
-			if not is_pose_written then
-				rewrite()
-				is_posed_sent = false
+			-- Another frame's pose is being written.
+			if pose_write_computation then
+				return o.schedule(function() draw_since(projection, w, h, frame_outputs, done, since, has_frame_written_pose) end, o.now_ms() + LOOKS_MS)
+			end
+			local pose = avatar_pose
+			if pose and not is_pose_written and not has_frame_written_pose then
+				return write_pose_into_records(pose, function(why)
+					if why then return done(nil, why) end
+					draw_since(projection, w, h, frame_outputs, done, o.now_ms(), true)
+				end)
 			end
 			-- Whether only drawing counts for how long this frame takes, and not uploading data or creating images.
 			local is_draw_duration_representative = own == process and is_sent and is_pictured
@@ -259,12 +306,13 @@ return function(o)
 				for _, known in pairs(pictures) do known.id = 0 end
 				process, is_sent, is_pictured, records, picture, small = own, false, false, 0, 0, 0
 			end
+			local changed = changed_records_to_upload
+			changed_records_to_upload = nil
 			if not is_sent then
 				send_all(own)
-				is_sent, is_posed_sent = true, true
-			elseif not is_posed_sent then
-				send_pose(own)
-				is_posed_sent = true
+				is_sent = true
+			elseif changed then
+				send_pose(own, changed)
 			end
 			if not is_pictured then
 				send_pictures(own)
@@ -422,11 +470,13 @@ return function(o)
 			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end
 			if how == "small" then return done(nil, "its coordinates are too small for the GPU") end
 			if how == "far" then return done(nil, "the camera is too far away") end
-			draw_since(projection, w, h, frame_outputs, done, o.now_ms())
+			draw_since(projection, w, h, frame_outputs, done, o.now_ms(), false)
 		end
 
 		local function close()
 			is_closed = true
+			local pose_write_to_cancel = pose_write_computation
+			if pose_write_to_cancel then pose_write_to_cancel.cancel() end
 			shared_gpu_image_pool.release_images()
 			local own = o.card.writer()
 			if own and own == process then
@@ -519,7 +569,7 @@ return function(o)
 			if is_closed then return end
 			local least, most = on_card.bound(scene, has)
 			if least and most then fold = on_card.fold(least, most) end
-			rewrite()
+			draws = on_card.write(scene, layout, words, has, fold)
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles") end
 			ask_pictures()
 			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, set_shown_avatar_pose = set_avatar_pose, is_whole = function() return awaited == 0 end, close = close }, nil)

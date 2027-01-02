@@ -129,12 +129,15 @@ local function read_scene(glb)
 	return scene, { [1] = bytes:view(0, buffer.size) }
 end
 
+-- For computations that aren't sliced.
+local function pause() end
+
 -- Lets the motion go on until it rests. Returns after how much time (ms).
 local function settle(motion)
 	--: is(motion, avatar_motion.AvatarMotion)
 	--: returns(Number)
 	for step = 1, 600 do
-		motion.advance_motion_by_elapsed_ms(1000 / 60)
+		motion.advance_motion_by_elapsed_ms(1000 / 60, pause)
 		if motion.is_avatar_at_rest() then return step * 1000 / 60 end
 	end
 	error("it doesn't come to rest")
@@ -142,9 +145,9 @@ end
 
 local function third_corner(scene, views, pose)
 	local deformed = assert(scene_deformation.list_deformed_primitives(scene)[1])
-	local deformer = mesh_deformation.create_deformer(scene_deformation.read_vertices(scene, views, deformed))
+	local deformer = mesh_deformation.create_deformer(scene_deformation.read_vertices(scene, views, deformed, pause), pause)
 	local positions = {} --: is(positions, List(Number))
-	deformer.deform_vertices(pose.node_matrices, scene_deformation.find_morph_weights(scene, pose, deformed.node_index), positions, {})
+	deformer.deform_vertices(pose.node_matrices, scene_deformation.find_morph_weights(scene, pose, deformed.node_index), positions, {}, pause)
 	return positions
 end
 
@@ -159,15 +162,15 @@ local function check_avatar(glb, happy_name, inner_eye_degrees)
 	eq(#behavior.spring_bone_chains, 1)
 	eq(#behavior.spring_bone_colliders, 1)
 
-	local motion = assert(avatar_motion(scene, support.now_ms))
+	local motion = assert(avatar_motion(scene, support.now_ms, pause))
 	eq(motion.is_avatar_at_rest(), false, "the hair hasn't settled")
 	-- A model of version 0 faces -Z.
 	local front_z = scene.front == 0 and 1 or -1
 	motion.set_viewer_position({ 0, 1.56, 3 * front_z })
-	eq(motion.advance_motion_by_elapsed_ms(0), true)
+	eq(motion.advance_motion_by_elapsed_ms(0, pause), true)
 	local took_ms = settle(motion)
 	assert(took_ms > 100 and took_ms < 5000, "rests after " .. took_ms .. " ms")
-	eq(motion.advance_motion_by_elapsed_ms(1000), false, "nothing moves at rest")
+	eq(motion.advance_motion_by_elapsed_ms(1000, pause), false, "nothing moves at rest")
 
 	-- Gravity has bent the hair down, and it keeps its length.
 	local pose = motion.get_avatar_pose()
@@ -187,26 +190,26 @@ local function check_avatar(glb, happy_name, inner_eye_degrees)
 	-- An expression.
 	motion.set_chosen_expression(1)
 	eq(motion.is_avatar_at_rest(), false)
-	eq(motion.advance_motion_by_elapsed_ms(0), true)
+	eq(motion.advance_motion_by_elapsed_ms(0, pause), true)
 	eq(motion.is_avatar_at_rest(), true, "an expression alone takes one step")
 	pose = motion.get_avatar_pose()
 	near(pose.morph_weights_by_node[7][1], 0.5, "the morph weight")
 	near(third_corner(scene, views, pose)[1], 0.5, "the morphed corner, x")
 	near(pose.base_color_by_material[1][2], 0, "the material's green")
 	motion.set_chosen_expression(0)
-	eq(motion.advance_motion_by_elapsed_ms(0), true)
+	eq(motion.advance_motion_by_elapsed_ms(0, pause), true)
 	near(motion.get_avatar_pose().morph_weights_by_node[7][1], 0, "no expression")
 
 	-- The eyes look at a viewer who is to the model's left and front, by 45 degrees.
 	motion.set_viewer_position({ 3 * front_z, 1.56, 3.05 * front_z })
-	eq(motion.advance_motion_by_elapsed_ms(0), true)
+	eq(motion.advance_motion_by_elapsed_ms(0, pause), true)
 	pose = motion.get_avatar_pose()
 	-- The left eye turns outward, the right one inward.
 	local left, right = pose.node_matrices[5], pose.node_matrices[6]
 	near(math.deg(math.atan2(left[9], left[11])), math.deg(math.atan2(3, 3.05)) * 10 / 90, "the left eye")
 	near(math.deg(math.atan2(right[9], right[11])), math.deg(math.atan2(3, 3.05)) * inner_eye_degrees / 90, "the right eye")
 	motion.set_gaze_follows_viewer(false)
-	eq(motion.advance_motion_by_elapsed_ms(0), true)
+	eq(motion.advance_motion_by_elapsed_ms(0, pause), true)
 	near(motion.get_avatar_pose().node_matrices[5][9], 0, "looking ahead")
 
 	-- Turning the model makes the hair swing, and it comes to rest again. Where it rests can differ, as it can slide
@@ -214,7 +217,7 @@ local function check_avatar(glb, happy_name, inner_eye_degrees)
 	local before = motion.get_avatar_pose().node_matrices[4]
 	motion.turn_model_by_radians(math.pi / 2)
 	eq(motion.is_avatar_at_rest(), false)
-	motion.advance_motion_by_elapsed_ms(1000 / 60)
+	motion.advance_motion_by_elapsed_ms(1000 / 60, pause)
 	local swinging = motion.get_avatar_pose().node_matrices[4]
 	assert(math.abs(swinging[13] - before[13]) + math.abs(swinging[15] - before[15]) > 0.01, "the hair lags behind")
 	settle(motion)

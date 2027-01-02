@@ -139,6 +139,15 @@ The user: ".vrm/.vroid previews how hard". A `.vrm` is a binary glTF with the ex
   spring bones with their colliders. The "Expression" control picks one expression; nothing blinks by itself. "Eyes" is "Look at viewer" (the
   default) or "Look ahead". Turning the view left or right, by key or drag, turns the model, so its hair swings. Nothing is redrawn once everything
   rests. Vertices are moved on the CPU and uploaded to the card.
+- A file decides how long a step of the motion takes, so setting an avatar up, its motion and moving its vertices are sliced computations
+  (`media.sliced_computation`): the window stays responsive, and a heavy avatar moves at fewer frames a second. A frame waits for its pose,
+  so such a model also follows a drag that much later. Spring bones that compute for more than 50 ms in one step are no longer simulated.
+- Measured 2027-01-03 on a Ryzen 9 9900X, with made-up avatars whose added vertices each hang on four joints and have one morph target.
+  Time from a new pose until the frame's orders are sent (deforming, bounds, records), and the longest time without a break: 30,000
+  vertices 20 ms and 6 ms; 100,000 vertices 80 ms and 13 ms; 300,000 vertices 200 ms and 21 ms. The first pose, which also reads the
+  vertices, takes 45, 160 and 660 ms. The motion itself takes under 1 ms. Uploading the 7 MB of the 300,000 vertices to the card takes
+  3 to 12 ms (median 6), in the GPU process. With 200,000 nodes in one chain, each with an aim constraint, the longest time without a
+  break is 42 ms.
 - Previews, tiles and web pages show the avatar as stored, without a notice.
 - In windows a tile is the avatar's own thumbnail if it has one: for a made-up avatar (9 MB, 58,000 triangles) drawn on the CPU it took about 0.1 s,
   drawing the model 0.85 to 1.1 s. Web pages always draw their tiles.

@@ -12,7 +12,7 @@
 --     scene's. Don't change them: a node without a parent gets its own `matrix`, not a copy.
 --   scene.measure_component(kind) -> the bytes of one number of this kind, or nil if there's no such kind
 --   scene.measure_element(view) -> the bytes of one element of a View, or nil
---   scene.read_numbers(view, memory) -> all numbers of a View
+--   scene.read_numbers(view, memory, pause) -> all numbers of a View, calling pause() every few thousand elements
 --   scene.is_within(view, size) -> whether a View is sound and all it names lies within a buffer of `size` bytes. A reader
 --     has compared with the size that the file says; this is for whoever has the bytes of a skin or an animation.
 --   scene.check_primitive(primitive, bytes) -> Checking. For the process that hands the bytes to a drawer: see below.
@@ -326,24 +326,28 @@ local MORE = { discriminator = "more" }
 -- How many triangles a box of a primitive is around.
 M.BOX = 128
 
+local ELEMENTS_BETWEEN_PAUSES = 1024
 -- All numbers of a View, element after element, as the numbers they stand for (so after `is_normalized`). The View has to
 -- lie within `memory` (is_within). A float that is NaN or infinite counts as 0.
-function M.read_numbers(view, memory)
-	--: is(view, View); is(memory, memories.View)
+function M.read_numbers(view, memory, pause)
+	--: is(view, View); is(memory, memories.View); is(pause, Function({}, {}))
 	--: returns(List(Number))
 	local read, component = READ[view.kind], SIZES[view.kind] or 1
 	local largest = view.is_normalized and LARGEST[view.kind] or nil
 	local numbers = {} --: is(numbers, List(Number))
 	if not read then return numbers end
 	local at = 0
-	for element = 0, view.count - 1 do
-		local start = view.at + element * view.stride
-		for part = 0, view.parts - 1 do
-			local number = read(memory, start + part * component) or 0
-			if largest then number = math.max(number / largest, -1) end
-			at = at + 1
-			numbers[at] = number
+	for first = 0, view.count - 1, ELEMENTS_BETWEEN_PAUSES do
+		for element = first, math.min(view.count, first + ELEMENTS_BETWEEN_PAUSES) - 1 do
+			local start = view.at + element * view.stride
+			for part = 0, view.parts - 1 do
+				local number = read(memory, start + part * component) or 0
+				if largest then number = math.max(number / largest, -1) end
+				at = at + 1
+				numbers[at] = number
+			end
 		end
+		pause()
 	end
 	return numbers
 end

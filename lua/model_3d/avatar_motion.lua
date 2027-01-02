@@ -3,8 +3,11 @@
 -- constraints and then spring bones, from the rest pose, as nothing here moves the humanoid bones. It's only numbers:
 -- whoever draws applies the poses that it gives (model_3d.mesh_deformation).
 --
---   avatar_motion(scene, now_ms) -> an AvatarMotion, or nil if the scene has no avatar
+--   avatar_motion(scene, now_ms, pause) -> an AvatarMotion, or nil if the scene has no avatar
 --     now_ms(): a clock, to give spring bones up if a file's are too many to keep up with
+--     pause: a file decides how long setting up and advancing take, so both call their pause() every few
+--       milliseconds, where the computation can be interrupted (media.sliced_computation). While advance is paused,
+--       only the other functions may be called, except get_avatar_pose; what they set shows with the next advance
 --
 -- Positions are in the scene's coordinates. Turning the model turns it around the vertical axis through the origin,
 -- where a VRM stands, in a room in which gravity and the spring bones' inertia are: so hair swings when the model is
@@ -23,9 +26,11 @@ local END_OF_LAST_SPRING_BONE = 0.07
 local STEP_SECONDS, MOST_STEPS = 1 / 60, 6
 -- The spring bones are at rest when no end of one has moved farther than this in any of so many steps (meters).
 local RESTING_DISTANCE, RESTING_STEPS = 5e-6, 10
--- For how long one step of the spring bones may take (ms), and after how many tests of a bone against a collider the
--- clock is looked at.
+-- For how long one step of the spring bones may compute (ms), and after how many tests of a bone against a collider
+-- the clock is looked at.
 local LONGEST_STEP_MS, TESTS_BETWEEN_LOOKS = 50, 4096
+-- How many nodes, constraints and binds are gone through between two calls of pause.
+local ITEMS_BETWEEN_PAUSES = 64
 
 -- node_matrices: for each node, from its coordinates to the scene's. morph_weights_by_node: for the nodes whose morph
 -- targets expressions change, all weights. base_color_by_material: for the materials whose color expressions change.
@@ -54,8 +59,8 @@ function AvatarMotion.turn_model_by_radians(radians)
 	--: returns()
 end
 -- Goes on by this much time (ms). Returns whether the pose is another one than it last returned.
-function AvatarMotion.advance_motion_by_elapsed_ms(elapsed_ms)
-	--: is(elapsed_ms, Number)
+function AvatarMotion.advance_motion_by_elapsed_ms(elapsed_ms, pause)
+	--: is(elapsed_ms, Number); is(pause, Function({}, {}))
 	--: returns(Boolean)
 end
 -- Whether nothing moves until something is changed with one of the functions above.
@@ -217,16 +222,27 @@ end
 --: SpringBoneState = { joint = scenes.SpringBoneJoint, chain_collider_numbers = List(Number), inertia_center_node = Optional(Number), rest_axis = List(Number), bone_length = Number,
 --:     tail_x = Number, tail_y = Number, tail_z = Number, before_x = Number, before_y = Number, before_z = Number }
 
-return function(scene, now_ms)
-	--: is(scene, scenes.Scene); is(now_ms, Function({}, { Number }))
+return function(scene, now_ms, pause_during_setup)
+	--: is(scene, scenes.Scene); is(now_ms, Function({}, { Number })); is(pause_during_setup, Function({}, {}))
 	--: returns(Optional(AvatarMotion))
 	local behavior = scene.avatar
 	if not behavior then return nil end
 	local nodes = scene.nodes
 
+	-- The pause of the setup or of the advance that runs now.
+	local pause, items_since_pause = pause_during_setup, 0
+	local function count_item_and_pause()
+		items_since_pause = items_since_pause + 1
+		if items_since_pause >= ITEMS_BETWEEN_PAUSES then
+			items_since_pause = 0
+			pause()
+		end
+	end
+
 	-- Parents before their children.
 	local parents_first = {} --: is(parents_first, List(Number))
 	for at, node in ipairs(nodes) do
+		count_item_and_pause()
 		if not node.parent then parents_first[#parents_first + 1] = at end
 	end
 	local next_of_parents_first = 1
@@ -234,12 +250,14 @@ return function(scene, now_ms)
 		local node = nodes[parents_first[next_of_parents_first] or 0]
 		for _, child in ipairs(node and node.children or {}) do parents_first[#parents_first + 1] = child end
 		next_of_parents_first = next_of_parents_first + 1
+		count_item_and_pause()
 	end
 
 	local rest_translation, rest_rotation, rest_scale, rest_local, rest_world, rest_world_rotation = {}, {}, {}, {}, {}, {}
 	--: is(rest_translation, List(List(Number))); is(rest_rotation, List(List(Number))); is(rest_scale, List(List(Number)))
 	--: is(rest_local, List(List(Number))); is(rest_world, Map(Number, List(Number))); is(rest_world_rotation, Map(Number, List(Number)))
 	for at, node in ipairs(nodes) do
+		count_item_and_pause()
 		local pose = node.pose
 		if pose then
 			rest_translation[at], rest_rotation[at], rest_scale[at] = pose.translation, pose.rotation, pose.scale
@@ -249,6 +267,7 @@ return function(scene, now_ms)
 		rest_local[at] = node.matrix
 	end
 	for _, at in ipairs(parents_first) do
+		count_item_and_pause()
 		local node = nodes[at]
 		local parent = node and node.parent
 		local above, above_rotation = parent and rest_world[parent], parent and rest_world_rotation[parent]
@@ -274,38 +293,34 @@ return function(scene, now_ms)
 		world_rotation[at] = above_rotation and multiply_quaternions(above_rotation, rotation) or rotation
 	end
 	local function place_all_nodes()
-		for _, at in ipairs(parents_first) do place_node(at) end
-	end
-	-- One node and those above it, for a constraint that looks at where something is.
-	local function place_with_ancestors(at)
-		--: is(at, Number)
-		--: returns()
-		local path, above = {}, at --: is(path, List(Number)); is(above, Optional(Number))
-		while above do
-			path[#path + 1] = above
-			local node = nodes[above]
-			above = node and node.parent
+		for _, at in ipairs(parents_first) do
+			place_node(at)
+			count_item_and_pause()
 		end
-		for i = #path, 1, -1 do place_node(path[i] or 0) end
 	end
 
 	-- The constraints, each after those that move what it looks at or what it hangs from.
 	local constraints = {} --: is(constraints, List(scenes.NodeConstraint))
+	-- The nearest constraint on a node or above it.
+	local nearest_constraint = {} --: is(nearest_constraint, Map(Number, scenes.NodeConstraint))
 	do
 		local on_node = {} --: is(on_node, Map(Number, scenes.NodeConstraint))
-		for _, constraint in ipairs(behavior.node_constraints) do on_node[constraint.constrained_node] = constraint end
-		-- The nearest constraint on a node or above it.
-		local nearest = {} --: is(nearest, Map(Number, scenes.NodeConstraint))
+		for _, constraint in ipairs(behavior.node_constraints) do
+			on_node[constraint.constrained_node] = constraint
+			count_item_and_pause()
+		end
 		for _, at in ipairs(parents_first) do
+			count_item_and_pause()
 			local node = nodes[at]
 			local parent = node and node.parent
-			nearest[at] = on_node[at] or parent and nearest[parent]
+			nearest_constraint[at] = on_node[at] or parent and nearest_constraint[parent]
 		end
 		local is_waiting, is_placed = {}, {}
 		--: is(is_waiting, Map(Number, Boolean)); is(is_placed, Map(Number, Boolean))
 		for _, first in ipairs(behavior.node_constraints) do
 			local waiting = { first } --: is(waiting, List(scenes.NodeConstraint))
 			while #waiting > 0 do
+				count_item_and_pause()
 				local constraint = waiting[#waiting]
 				if not constraint then break end
 				local at = constraint.constrained_node
@@ -320,11 +335,36 @@ return function(scene, now_ms)
 					is_waiting[at] = true
 					local node = nodes[at]
 					local parent = node and node.parent
-					local of_source, of_parent = nearest[constraint.constraint_source_node], parent and nearest[parent]
+					local of_source, of_parent = nearest_constraint[constraint.constraint_source_node], parent and nearest_constraint[parent]
 					if of_source and not is_waiting[of_source.constrained_node] then waiting[#waiting + 1] = of_source end
 					if of_parent and not is_waiting[of_parent.constrained_node] then waiting[#waiting + 1] = of_parent end
 				end
 			end
+		end
+	end
+
+	-- The nodes at or below a constrained one that have their matrix of this advance. The others have theirs from
+	-- place_all_nodes, as no constraint is on or above them.
+	local has_final_world_matrix = {} --: is(has_final_world_matrix, Set(Number))
+	-- Gives a node and those above it the matrices that the constraints applied so far make them, for an aim
+	-- constraint, which looks at where something is. As constraints are applied each after those above it, what is
+	-- above `at` doesn't change again, so each node is placed once, however deep the chain.
+	local function place_with_ancestors(at)
+		--: is(at, Number)
+		--: returns()
+		local path, above = {}, at --: is(path, List(Number)); is(above, Optional(Number))
+		while above and nearest_constraint[above] and not has_final_world_matrix[above] do
+			path[#path + 1] = above
+			local node = nodes[above]
+			above = node and node.parent
+			count_item_and_pause()
+		end
+		for i = #path, 1, -1 do
+			local one = path[i] or 0
+			place_node(one)
+			-- `at` may still get its own constraint.
+			if i > 1 then has_final_world_matrix[one] = true end
+			count_item_and_pause()
 		end
 	end
 
@@ -366,6 +406,7 @@ return function(scene, now_ms)
 	--: is(spring_state_by_node, Map(Number, SpringBoneState))
 	for _, chain in ipairs(behavior.spring_bone_chains) do
 		for _, joint in ipairs(chain.chain_joints) do
+			count_item_and_pause()
 			local at = joint.swinging_node
 			local own = rest_world[at]
 			if own then
@@ -410,14 +451,14 @@ return function(scene, now_ms)
 	local front_z = scene.front == 0 and 1 or -1
 
 	-- The turns of the eye bones, and the weights of the expressions that turn the eyes, by their presets' names.
-	local function compute_gaze()
+	local function compute_gaze(target, is_following_now)
+		--: is(target, Optional(List(Number))); is(is_following_now, Boolean)
 		--: returns(Map(String, Number))
 		local weights = {} --: is(weights, Map(String, Number))
 		for at in pairs(expression_rotations) do rotations[at] = nil end
 		expression_rotations = {}
 		local gaze = behavior.gaze
-		local target = viewer_position
-		if not gaze or not target or not is_following then return weights end
+		if not gaze or not target or not is_following_now then return weights end
 		local head, head_rest = world[gaze.head_node], rest_world_rotation[gaze.head_node]
 		if not head or not head_rest then return weights end
 		local offset = gaze.offset_from_head
@@ -459,15 +500,15 @@ return function(scene, now_ms)
 		return { texture.scale[1] or 1, texture.scale[2] or 1, texture.offset[1] or 0, texture.offset[2] or 0 }
 	end
 
-	local function apply_expressions(gaze_weights)
-		--: is(gaze_weights, Map(String, Number))
+	local function apply_expressions(gaze_weights, chosen_now)
+		--: is(gaze_weights, Map(String, Number)); is(chosen_now, Number)
 		--: returns()
-		local chosen = behavior.avatar_expressions[chosen_expression]
+		local chosen = behavior.avatar_expressions[chosen_now]
 		local is_gaze_overridden = chosen ~= nil and chosen.gaze_override ~= "none"
 		local function weight_of(index, expression)
 			--: is(index, Number); is(expression, scenes.AvatarExpression)
 			--: returns(Number)
-			local weight = index == chosen_expression and 1 or 0
+			local weight = index == chosen_now and 1 or 0
 			if GAZE_PRESETS[expression.preset] and not is_gaze_overridden then weight = max(weight, gaze_weights[expression.preset] or 0) end
 			weight = max(0, min(1, weight))
 			if expression.is_binary then weight = weight > 0.5 and 1 or 0 end
@@ -477,28 +518,35 @@ return function(scene, now_ms)
 		--: is(morphs, Map(Number, List(Number))); is(colors, Map(Number, List(Number))); is(transforms, Map(Number, List(Number)))
 		for _, expression in ipairs(behavior.avatar_expressions) do
 			for _, bind in ipairs(expression.morph_target_binds) do
+				count_item_and_pause()
 				local node = nodes[bind.morph_node]
 				local mesh = node and node.mesh and scene.meshes[node.mesh]
 				if node and mesh and bind.morph_target <= #mesh.weights then
 					local weights = morphs[bind.morph_node]
 					if not weights then
 						weights = {}
-						for target, fallback in ipairs(mesh.weights) do weights[target] = node.weights and node.weights[target] or fallback end
+						for target, fallback in ipairs(mesh.weights) do
+							weights[target] = node.weights and node.weights[target] or fallback
+							count_item_and_pause()
+						end
 						morphs[bind.morph_node] = weights
 					end
 				end
 			end
 			for _, bind in ipairs(expression.material_color_binds) do
+				count_item_and_pause()
 				local material = scene.materials[bind.color_material]
 				if material and not colors[bind.color_material] then colors[bind.color_material] = { material.base_color[1] or 1, material.base_color[2] or 1, material.base_color[3] or 1, material.base_color[4] or 1 } end
 			end
 			for _, bind in ipairs(expression.texture_transform_binds) do
+				count_item_and_pause()
 				if not transforms[bind.transform_material] then transforms[bind.transform_material] = material_texture_transform(bind.transform_material) end
 			end
 		end
 		-- What expressions change starts from 0 for morph targets, and from the material's own values otherwise.
 		for _, expression in ipairs(behavior.avatar_expressions) do
 			for _, bind in ipairs(expression.morph_target_binds) do
+				count_item_and_pause()
 				local weights = morphs[bind.morph_node]
 				if weights and weights[bind.morph_target] then weights[bind.morph_target] = 0 end
 			end
@@ -507,17 +555,20 @@ return function(scene, now_ms)
 			local weight = weight_of(index, expression)
 			if weight > 0 then
 				for _, bind in ipairs(expression.morph_target_binds) do
+					count_item_and_pause()
 					local weights = morphs[bind.morph_node]
 					local before = weights and weights[bind.morph_target]
 					if weights and before then weights[bind.morph_target] = before + weight * bind.morph_weight end
 				end
 				for _, bind in ipairs(expression.material_color_binds) do
+					count_item_and_pause()
 					local material, color = scene.materials[bind.color_material], colors[bind.color_material]
 					if material and color then
 						for i = 1, 4 do color[i] = (color[i] or 0) + weight * ((bind.bound_color[i] or 0) - (material.base_color[i] or 1)) end
 					end
 				end
 				for _, bind in ipairs(expression.texture_transform_binds) do
+					count_item_and_pause()
 					local transform, own = transforms[bind.transform_material], material_texture_transform(bind.transform_material)
 					if transform then
 						transform[1] = (transform[1] or 1) + weight * ((bind.bound_uv_scale[1] or 1) - (own[1] or 1))
@@ -553,7 +604,18 @@ return function(scene, now_ms)
 			colliders[index] = placed
 			return placed
 		end
-		local farthest, tests, began = 0, 0, now_ms()
+		local farthest, tests, computed_ms, began = 0, 0, 0, now_ms()
+		-- Counts a test of a bone against a collider, or a node. Returns whether the step has computed for too long.
+		local function is_spring_step_over_time_limit()
+			--: returns(Boolean)
+			tests = tests + 1
+			if tests % TESTS_BETWEEN_LOOKS ~= 0 then return false end
+			computed_ms = computed_ms + now_ms() - began
+			if computed_ms > LONGEST_STEP_MS then return true end
+			pause()
+			began = now_ms()
+			return false
+		end
 		for _, at in ipairs(parents_first) do
 			local spring = spring_state_by_node[at]
 			if spring then
@@ -601,8 +663,7 @@ return function(scene, now_ms)
 							keep_length()
 						end
 					end
-					tests = tests + 1
-					if tests % TESTS_BETWEEN_LOOKS == 0 and now_ms() - began > LONGEST_STEP_MS then are_springs_given_up = true return end
+					if is_spring_step_over_time_limit() then are_springs_given_up = true return end
 				end
 				farthest = max(farthest, abs(next_x - x), abs(next_y - y), abs(next_z - z))
 				if center_matrix then
@@ -619,26 +680,36 @@ return function(scene, now_ms)
 			else
 				place_node(at)
 			end
-			tests = tests + 1
-			if tests % TESTS_BETWEEN_LOOKS == 0 and now_ms() - began > LONGEST_STEP_MS then are_springs_given_up = true return end
+			if is_spring_step_over_time_limit() then are_springs_given_up = true return end
 		end
 		if farthest > RESTING_DISTANCE then still_steps = 0 else still_steps = still_steps + 1 end
 	end
 
-	local function advance(elapsed_ms)
-		--: is(elapsed_ms, Number)
+	local function advance(elapsed_ms, pause_advance)
+		--: is(elapsed_ms, Number); is(pause_advance, Function({}, {}))
 		--: returns(Boolean)
-		local is_turned = heading ~= simulated_heading
+		pause = pause_advance
+		-- What is set while this is paused is for the next advance.
+		local heading_now, chosen_now, is_following_now, viewer_now = heading, chosen_expression, is_following, viewer_position
+		local is_turned = heading_now ~= simulated_heading
 		if is_turned and has_springs and not are_springs_given_up then are_springs_resting, still_steps = false, 0 end
 		if not is_changed and are_springs_resting then
-			simulated_heading = heading
+			simulated_heading = heading_now
 			return false
 		end
-		for _, constraint in ipairs(constraints) do rotations[constraint.constrained_node] = nil end
+		is_changed = false
+		for _, constraint in ipairs(constraints) do
+			rotations[constraint.constrained_node] = nil
+			count_item_and_pause()
+		end
 		for at in pairs(expression_rotations) do rotations[at] = nil end
 		place_all_nodes()
-		apply_expressions(compute_gaze())
-		for _, constraint in ipairs(constraints) do apply_constraint(constraint) end
+		apply_expressions(compute_gaze(viewer_now, is_following_now), chosen_now)
+		has_final_world_matrix = {}
+		for _, constraint in ipairs(constraints) do
+			apply_constraint(constraint)
+			count_item_and_pause()
+		end
 		if has_springs and not are_springs_resting and not are_springs_given_up then
 			place_all_nodes()
 			accumulated_seconds = min(accumulated_seconds + elapsed_ms / 1000, MOST_STEPS * STEP_SECONDS)
@@ -646,7 +717,7 @@ return function(scene, now_ms)
 			accumulated_seconds = max(0, accumulated_seconds - steps * STEP_SECONDS)
 			local from = simulated_heading
 			for step = 1, steps do
-				simulated_heading = from + (heading - from) * step / steps
+				simulated_heading = from + (heading_now - from) * step / steps
 				step_springs(simulated_heading)
 				if are_springs_given_up then break end
 			end
@@ -657,10 +728,10 @@ return function(scene, now_ms)
 			are_springs_resting = true
 		end
 		place_all_nodes()
-		is_changed = false
 
 		local is_other = false
 		for at, matrix in pairs(world) do
+			count_item_and_pause()
 			local before = last_returned_matrices[at]
 			if not before then
 				is_other = true
@@ -674,6 +745,7 @@ return function(scene, now_ms)
 		for at, weights in pairs(morph_weights_by_node) do
 			local before = last_returned_morph_weights[at]
 			for target, weight in ipairs(weights) do
+				count_item_and_pause()
 				if not before or abs((before[target] or 0) - weight) > 1e-5 then is_other = true end
 			end
 		end
@@ -683,6 +755,7 @@ return function(scene, now_ms)
 			for material in pairs(by_material) do materials[#materials + 1] = material end
 			table.sort(materials)
 			for _, material in ipairs(materials) do
+				count_item_and_pause()
 				for _, value in ipairs(by_material[material] or {}) do said[#said + 1] = ("%.6f"):format(value) end
 			end
 		end

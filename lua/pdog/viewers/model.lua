@@ -1,7 +1,9 @@
 -- Shows a 3D model as frames rendered from a camera (model_3d.camera). Dragging turns it, and the view can be moved and zoomed.
 --
---   ways.new({ now_ms, opener, create_avatar_motion }) -> a Way
---   create_avatar_motion: model_3d.avatar_motion, or nil where avatars don't move: in web pages
+--   ways.new({ now_ms, opener, avatar_animation_dependencies }) -> a Way
+--   avatar_animation_dependencies: nil where avatars don't move: in web pages
+--     create_avatar_motion: model_3d.avatar_motion
+--     run_computation_in_slices: for setting an avatar up and its steps, as a file decides how long they take
 --   Opener: pdog.opening_models for windows, browser_client.opening_models for web pages
 --     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
 --     small(side, told, of): as Way's
@@ -31,6 +33,7 @@ local shown = require("ui.window_renderer")
 local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
 local timing = require("ui.timer")
+--: local results = require("results")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
@@ -82,8 +85,10 @@ function Opener.create_thumbnail(max_size_px, on_thumbnail_created, thumbnail_re
 	--: returns()
 end
 
---: Options = { now_ms = Function({}, { Number }), opener = Opener,
---:     create_avatar_motion = Optional(Function({ scenes.Scene, Function({}, { Number }) }, { Optional(avatar_motion.AvatarMotion) })) }
+--: AvatarAnimationDependencies = { create_avatar_motion = Function({ scenes.Scene, Function({}, { Number }), Function({}, {}) }, { Optional(avatar_motion.AvatarMotion) }),
+--:     run_computation_in_slices = results.RunInSlices }
+--: is_data_type(AvatarAnimationDependencies); extends(AvatarAnimationDependencies, results.SlicedComputationDependency)
+--: Options = { now_ms = Function({}, { Number }), opener = Opener, avatar_animation_dependencies = Optional(AvatarAnimationDependencies) }
 --: is_data_type(Options)
 
 local floor, max, min, pi = math.floor, math.max, math.min, math.pi
@@ -189,6 +194,8 @@ function M.new(o)
 			local noted, timers = changes.create_change_log(), around.kept:get_timer_queue()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(ModelRenderer)); is(trouble, Optional(String))
+			-- avatar_animation_trouble: why the avatar stopped moving. It stays, whatever frames are drawn afterwards.
+			local avatar_animation_trouble = nil --: is(avatar_animation_trouble, Optional(String))
 			-- standing: which of the file's cameras the view is from, 0 for none.
 			local view, opening, standing = nil, nil, 0
 			--: is(view, Optional(cameras.View)); is(opening, Optional(cameras.View))
@@ -245,37 +252,64 @@ function M.new(o)
 				end)
 			end
 
-			-- avatar_animation: how the model's avatar moves, nil without one.
-			local avatar_animation, avatar_animation_timer, last_avatar_animation_ms = nil, nil, 0
+			-- avatar_animation: how the model's avatar moves, nil without one. avatar_computation: setting it up, or its
+			-- step, while that's computed.
+			local avatar_animation, avatar_animation_timer, last_avatar_animation_ms, avatar_computation = nil, nil, 0, nil
 			--: is(avatar_animation, Optional(avatar_motion.AvatarMotion)); is(avatar_animation_timer, Optional(timing.Timer))
-			-- Goes on by so much time, and shows the pose if it's another one.
-			local function advance_avatar_animation(elapsed_ms)
-				--: is(elapsed_ms, Number)
-				--: returns(Boolean)
-				local avatar, now = avatar_animation, showing
-				local set_avatar_pose = now and now.set_avatar_pose
-				if not avatar or not set_avatar_pose or not avatar.advance_motion_by_elapsed_ms(elapsed_ms) then return false end
-				set_avatar_pose(avatar.get_avatar_pose())
-				return true
+			--: is(avatar_computation, Optional(results.Operation))
+			-- A file decides how long an avatar takes, so it's computed in slices. done(): once calculate has run or failed,
+			-- unless the viewer is closed.
+			local function run_avatar_computation(run_computation_in_slices, calculate, done)
+				--: is(run_computation_in_slices, results.RunInSlices); is(calculate, Function({ Function({}, {}) }, {})); is(done, Function({}, {}))
+				--: returns()
+				avatar_computation = run_computation_in_slices(calculate, function(result)
+					avatar_computation = nil
+					if is_closed or result.discriminator == "stopped" then return end
+					if result.discriminator == "failed" then
+						avatar_animation, avatar_animation_trouble = nil, "Can't animate this model: " .. result.error_message .. "."
+						noted:record_change("says")
+						return done()
+					end
+					done()
+				end)
 			end
-			local function schedule_avatar_animation()
+			-- Goes on by so much time, and shows the pose if it's another one. done(is_other): whether it is.
+			local function advance_avatar_animation(elapsed_ms, done)
+				--: is(elapsed_ms, Number); is(done, Function({ Boolean }, {}))
+				--: returns()
+				local avatar, now, dependencies = avatar_animation, showing, o.avatar_animation_dependencies
+				local set_avatar_pose = now and now.set_avatar_pose
+				if not avatar or not set_avatar_pose or not dependencies then return end
+				local is_other = false
+				run_avatar_computation(dependencies.run_computation_in_slices, function(pause) is_other = avatar.advance_motion_by_elapsed_ms(elapsed_ms, pause) end, function()
+					if is_other then set_avatar_pose(avatar.get_avatar_pose()) end
+					done(is_other)
+				end)
+			end
+			local function wait_for_avatar_step()
 				--: returns()
 				local avatar = avatar_animation
-				if is_closed or avatar_animation_timer or not avatar or avatar.is_avatar_at_rest() then return end
-				last_avatar_animation_ms = o.now_ms()
-				local function go_on()
+				if not avatar or avatar.is_avatar_at_rest() then return end
+				avatar_animation_timer = timers:schedule_after(AVATAR_STEP_INTERVAL_MS, function()
 					avatar_animation_timer = nil
 					if is_closed then return end
 					local now_ms = o.now_ms()
 					local elapsed_ms = now_ms - last_avatar_animation_ms
 					last_avatar_animation_ms = now_ms
-					if advance_avatar_animation(elapsed_ms) then
-						moved()
-						request()
-					end
-					if not avatar.is_avatar_at_rest() then avatar_animation_timer = timers:schedule_after(AVATAR_STEP_INTERVAL_MS, go_on) end
-				end
-				avatar_animation_timer = timers:schedule_after(AVATAR_STEP_INTERVAL_MS, go_on)
+					advance_avatar_animation(elapsed_ms, function(is_other)
+						if is_other then
+							moved()
+							request()
+						end
+						wait_for_avatar_step()
+					end)
+				end)
+			end
+			local function schedule_avatar_animation()
+				--: returns()
+				if is_closed or avatar_animation_timer or avatar_computation then return end
+				last_avatar_animation_ms = o.now_ms()
+				wait_for_avatar_step()
 			end
 			-- Where the avatar's eyes can look at.
 			local function tell_viewer_position()
@@ -580,14 +614,23 @@ function M.new(o)
 					noted:record_change("says")
 					request()
 				end)
-				if avatar_scene and now.set_avatar_pose and o.create_avatar_motion then
-					avatar_animation = o.create_avatar_motion(avatar_scene, o.now_ms)
-					tell_viewer_position()
-					advance_avatar_animation(0)
-					schedule_avatar_animation()
-				end
 				noted:record_change("says")
-				request()
+				local dependencies = o.avatar_animation_dependencies
+				if not avatar_scene or not now.set_avatar_pose or not dependencies then return request() end
+				local created = nil --: is(created, Optional(avatar_motion.AvatarMotion))
+				run_avatar_computation(dependencies.run_computation_in_slices, function(pause) created = dependencies.create_avatar_motion(avatar_scene, o.now_ms, pause) end, function()
+					local avatar = created
+					if not avatar then return request() end
+					avatar_animation = avatar
+					-- What was chosen while it was set up.
+					avatar.set_chosen_expression(chosen_expression_index)
+					avatar.set_gaze_follows_viewer(is_gaze_following)
+					tell_viewer_position()
+					advance_avatar_animation(0, function()
+						request()
+						schedule_avatar_animation()
+					end)
+				end)
 			end)
 
 			told({ page = function()
@@ -625,7 +668,7 @@ function M.new(o)
 				return {}
 			end, get_status_message = function()
 				noted:record_read("says")
-				if trouble then return trouble end
+				if trouble or avatar_animation_trouble then return trouble or avatar_animation_trouble end
 				local now = showing
 				for _, lack in ipairs(now and now.warnings or opened.warnings) do
 					if not lack.is_minor and not lack.is_mark then return lack.text end
@@ -712,8 +755,9 @@ function M.new(o)
 				return all
 			end, check_for_changes = function() end, close = function(done)
 				is_closed = true
-				local waiting = avatar_animation_timer
+				local waiting, computing = avatar_animation_timer, avatar_computation
 				if waiting then timers:cancel_timer(waiting) end
+				if computing then computing.cancel() end
 				opened.close()
 				done()
 			end })

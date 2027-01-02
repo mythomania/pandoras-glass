@@ -3,8 +3,9 @@
 --
 --   scene_deformation.list_deformed_primitives(scene) -> a DeformedPrimitive for each primitive that has a skin or morph
 --     targets, of each shown node that has its mesh. None for a scene without an avatar
---   scene_deformation.read_vertices(scene, views, deformed_primitive) -> its DeformableVertices. Only for a primitive that
---     scene.check_primitive found sound. views: for each buffer, by its index, the memory with all of it
+--   scene_deformation.read_vertices(scene, views, deformed_primitive, pause) -> its DeformableVertices. Only for a
+--     primitive that scene.check_primitive found sound. views: for each buffer, by its index, the memory with all of it.
+--     pause: called every few milliseconds, as in model_3d.mesh_deformation
 --   scene_deformation.find_morph_weights(scene, pose, node_index) -> the weights of the morph targets of this node's mesh
 local avatar_motion = require("model_3d.avatar_motion")
 local memories = require("bind.memory")
@@ -43,8 +44,8 @@ function M.list_deformed_primitives(scene)
 	return out
 end
 
-function M.read_vertices(scene, views, deformed_primitive)
-	--: is(scene, scenes.Scene); is(views, Map(Number, memories.View)); is(deformed_primitive, DeformedPrimitive)
+function M.read_vertices(scene, views, deformed_primitive, pause)
+	--: is(scene, scenes.Scene); is(views, Map(Number, memories.View)); is(deformed_primitive, DeformedPrimitive); is(pause, Function({}, {}))
 	--: returns(mesh_deformation.DeformableVertices)
 	local primitive, count = deformed_primitive.primitive, deformed_primitive.primitive_vertex_count
 	local function read(view, parts)
@@ -52,12 +53,12 @@ function M.read_vertices(scene, views, deformed_primitive)
 		--: returns(Optional(List(Number)))
 		local memory = view and views[view.buffer]
 		if not view or not memory or view.parts ~= parts or view.count ~= count or not scenes.is_within(view, memory:size()) then return nil end
-		return scenes.read_numbers(view, memory)
+		return scenes.read_numbers(view, memory, pause)
 	end
 	local attributes = primitive.attributes
 	local targets = {} --: is(targets, List(mesh_deformation.MorphTargetDeltas))
 	for index, target in ipairs(primitive.targets) do
-		targets[index] = mesh_deformation.list_moved_vertices(read(target.position, 3), read(target.normal, 3))
+		targets[index] = mesh_deformation.list_moved_vertices(read(target.position, 3), read(target.normal, 3), pause)
 	end
 
 	local joint_nodes, inverse_bind_matrices, joint_numbers, joint_weights = {}, {}, {}, {}
@@ -73,6 +74,7 @@ function M.read_vertices(scene, views, deformed_primitive)
 		end
 		influences = 4 * #sets
 		for vertex = 0, count - 1 do
+			if vertex % 1024 == 0 then pause() end
 			for number, set in ipairs(sets) do
 				for part = 1, 4 do
 					local at = vertex * influences + 4 * (number - 1) + part
@@ -86,7 +88,7 @@ function M.read_vertices(scene, views, deformed_primitive)
 		local inverse = skin.inverse_bind
 		local memory = inverse and views[inverse.buffer]
 		if inverse and memory and inverse.parts == 16 and inverse.kind == "float32" and scenes.is_within(inverse, memory:size()) then
-			local numbers = scenes.read_numbers(inverse, memory)
+			local numbers = scenes.read_numbers(inverse, memory, pause)
 			for joint = 1, math.min(#skin.joints, inverse.count) do
 				local matrix = {} --: is(matrix, List(Number))
 				for part = 1, 16 do matrix[part] = numbers[16 * (joint - 1) + part] or 0 end
