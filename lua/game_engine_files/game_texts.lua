@@ -16,16 +16,16 @@ M.MAX_GAME_TEXTS_PER_FILE = 2 ^ 20
 
 -- What the game uses a text for.
 -- "dialogue": What somebody says, or the narrator. "choice": What the player can choose. "name": Of a person, a thing or a place. "interface": In menus, and
--- messages of the game itself. "translation": In another language, of original_text. "plugin data": Only an extension of the game knows whether it's shown, and a
+-- messages of the game itself. "translation": In another language, of text_before_translation. "plugin data": Only an extension of the game knows whether it's shown, and a
 -- change can break the extension. "code": Statements of a programming language, which can have texts inside.
 -- "unclassified": It's not known what the game does with it.
 --: GameTextRole = OneOf("dialogue", "choice", "name", "description", "interface", "translation", "plugin data", "code", "unclassified")
 
 -- game_text_id: Identifies the text in this GameTextFile, for changes.
 -- speaker_name: Who says it, as the game's author wrote it, which can be the name of a variable. nil if it isn't known.
--- original_text: For a translation, the text that it replaces.
+-- text_before_translation: For a translation, the text that it replaces.
 -- text_location: Where it is in the file, for the user.
---: GameText = { game_text_id = String, game_text = results.Content(String), game_text_role = GameTextRole, speaker_name = Optional(results.Content(String)), original_text = Optional(results.Content(String)), text_location = String }
+--: GameText = { game_text_id = String, game_text = results.Content(String), game_text_role = GameTextRole, speaker_name = Optional(results.Content(String)), text_before_translation = Optional(results.Content(String)), text_location = String }
 --: GameTextChange = { changed_game_text_id = String, new_game_text = String }
 
 -- A snapshot of one file. IDs are only valid in the GameTextFile that they come from.

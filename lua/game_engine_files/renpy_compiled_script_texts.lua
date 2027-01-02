@@ -4,9 +4,7 @@
 -- A file usually has the statements twice. The game runs those in slot 2, in which each translatable statement already has its identifier. Slot 1 is only for
 -- games without slot 2, and for keeping names when a script is compiled again. So only the slot that the game runs is changed.
 local bit = require("bit")
-local compression_codecs = require("game_engine_files.compression_codecs")
 local files = require("files.file")
-local game_save = require("game_engine_files.game_save")
 local game_texts = require("game_engine_files.game_texts")
 local hash = require("web.hash")
 local json = require("web.json")
@@ -19,11 +17,6 @@ local results = require("results")
 local M = {}
 
 --: local ParsedPickle = python_pickle.ParsedPickle
-
--- parse_pickle, encode_pickle_value: game_engine_files.python_pickle.
---: RenpyCompiledScriptDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_pickle = python_pickle.ParsePickle, encode_pickle_value = Function({ python_pickle.NewPickleValue }, { String }), zlib_data_codec = compression_codecs.ZlibDataCodec }
---: is_data_type(RenpyCompiledScriptDependencies)
---: extends(RenpyCompiledScriptDependencies, game_save.GameFileFormatDependencies)
 
 -- More than the scripts of a large game have together.
 local MAX_PICKLE_BYTES = 2 ^ 26
@@ -69,7 +62,7 @@ end
 
 -- Returns the slot that the game runs, and its pickle. Raises an error for the user.
 local function read_rpyc_pickle(dependencies, content, pause)
-	--: is(dependencies, RenpyCompiledScriptDependencies); is(content, String); is(pause, Function({}, {}))
+	--: is(dependencies, pickled_objects.PickledFileFormatDependencies); is(content, String); is(pause, Function({}, {}))
 	--: returns(RpycSlot, String)
 	local codec = dependencies.zlib_data_codec
 	if content:sub(1, #RPYC2_HEADER) ~= RPYC2_HEADER then
@@ -114,11 +107,11 @@ end
 
 -- Python code in the pickle, with its texts. hash_use_numbers: The uses of the checksum by which the game finds the bytecode that it has cached for the code.
 --: PickledPythonCode = { code_source = String, code_use_number = Number, hash_use_numbers = List(Number), is_screen_code = Boolean }
--- replaced_use_number: The use of the text, or of the code that contains it from text_start_byte to text_end_byte.
---: CompiledScriptTextPlace = { replaced_use_number = Number, containing_code = Optional(PickledPythonCode), text_start_byte = Number, text_end_byte = Number }
+-- replaced_use_number: The use of the text, or of the code that contains it from code_literal_start_byte to code_literal_end_byte.
+--: CompiledScriptTextPlace = { replaced_use_number = Number, containing_code = Optional(PickledPythonCode), code_literal_start_byte = Number, code_literal_end_byte = Number }
 --: FoundCompiledScriptText = { found_text = String, found_text_role = game_texts.GameTextRole, found_speaker_name = Optional(String), found_original_text = Optional(String), found_line_number = Number, found_text_place = CompiledScriptTextPlace }
---: FoundCompiledScriptTexts = { compiled_script_texts = List(game_texts.GameText), compiled_script_text_places = List(CompiledScriptTextPlace), other_string_count = Number, unknown_statement_count = Number }
---: PythonCodeStrings = { code_texts = List(renpy_string_literals.PythonCodeText), line_offsets = List(Number), code_other_string_count = Number }
+--: FoundCompiledScriptTexts = { compiled_script_texts = List(game_texts.GameText), compiled_script_text_places = List(CompiledScriptTextPlace), compiled_script_unmarked_string_count = Number, compiled_script_unknown_statement_count = Number }
+--: PythonCodeStrings = { code_texts = List(renpy_string_literals.PythonCodeText), line_offsets = List(Number), code_unmarked_string_count = Number }
 
 -- The displayables of screens whose first argument is a text (renpy/sl2/sldisplayables.py), by the name of the statement and of the function.
 local TEXT_DISPLAYABLES = { text = true, textbutton = true, label = true, ["renpy.text.text.Text"] = true, ["renpy.ui._textbutton"] = true, ["renpy.ui._label"] = true } --: is(TEXT_DISPLAYABLES, Set(String))
@@ -147,7 +140,7 @@ end
 local function find_code_strings(source)
 	--: is(source, String)
 	--: returns(PythonCodeStrings)
-	if not source:find("[\"']") then return { code_texts = {}, line_offsets = {}, code_other_string_count = 0 } end
+	if not source:find("[\"']") then return { code_texts = {}, line_offsets = {}, code_unmarked_string_count = 0 } end
 	local literals, line_offsets = {}, {} --: is(literals, List(renpy_string_literals.RenpyStringLiteral)); is(line_offsets, List(Number))
 	-- Code that doesn't look like Python has no texts that could be changed.
 	local is_code_read = pcall(function()
@@ -155,7 +148,7 @@ local function find_code_strings(source)
 			for _, literal in ipairs(line.line_string_literals) do literals[#literals + 1] = literal end
 		end
 	end)
-	if not is_code_read then return { code_texts = {}, line_offsets = {}, code_other_string_count = 1 } end
+	if not is_code_read then return { code_texts = {}, line_offsets = {}, code_unmarked_string_count = 1 } end
 	local code_texts = renpy_string_literals.find_python_code_texts(source, 0, #source, literals)
 	local position, line_offset = 1, 0
 	for index, code_text in ipairs(code_texts.python_code_texts) do
@@ -166,7 +159,7 @@ local function find_code_strings(source)
 		end
 		line_offsets[index] = line_offset
 	end
-	return { code_texts = code_texts.python_code_texts, line_offsets = line_offsets, code_other_string_count = code_texts.other_string_count }
+	return { code_texts = code_texts.python_code_texts, line_offsets = line_offsets, code_unmarked_string_count = code_texts.unmarked_string_count }
 end
 
 local function find_compiled_script_texts(pickle, pause)
@@ -261,7 +254,7 @@ local function find_compiled_script_texts(pickle, pause)
 		--: returns()
 		local text = text_use_number and find_text(pickle.get_use(text_use_number).pickle_value)
 		if not text or not text_use_number then return end
-		add_text({ found_text = text, found_text_role = role, found_speaker_name = speaker_name, found_original_text = original_text, found_line_number = line_number, found_text_place = { replaced_use_number = text_use_number, containing_code = nil, text_start_byte = 0, text_end_byte = 0 } })
+		add_text({ found_text = text, found_text_role = role, found_speaker_name = speaker_name, found_original_text = original_text, found_line_number = line_number, found_text_place = { replaced_use_number = text_use_number, containing_code = nil, code_literal_start_byte = 0, code_literal_end_byte = 0 } })
 	end
 
 	-- What only other objects say about an object: the language of the dialogue in a translation, which expressions are names and texts in screens, which belong to
@@ -373,11 +366,11 @@ local function find_compiled_script_texts(pickle, pause)
 			local code_strings = code_strings_by_source[source_value] or find_code_strings(source)
 			code_strings_by_source[source_value] = code_strings
 			local code, role = { code_source = source, code_use_number = source_use, hash_use_numbers = hash_uses, is_screen_code = screen_values[object] == true }, role_by_expression[object] --: is(code, PickledPythonCode)
-			other_string_count = other_string_count + code_strings.code_other_string_count
+			other_string_count = other_string_count + code_strings.code_unmarked_string_count
 			for text_index, code_text in ipairs(code_strings.code_texts) do
 				local text_role = code_text.python_text_role == "marked for translation" and "interface" or code_text.python_text_role == "character name" and "name" or role
 				if text_role then
-					add_text({ found_text = code_text.python_text, found_text_role = text_role, found_speaker_name = nil, found_original_text = nil, found_line_number = line_number + (code_strings.line_offsets[text_index] or 0), found_text_place = { replaced_use_number = source_use, containing_code = code, text_start_byte = code_text.text_start_byte, text_end_byte = code_text.text_end_byte } })
+					add_text({ found_text = code_text.python_text, found_text_role = text_role, found_speaker_name = nil, found_original_text = nil, found_line_number = line_number + (code_strings.line_offsets[text_index] or 0), found_text_place = { replaced_use_number = source_use, containing_code = code, code_literal_start_byte = code_text.text_start_byte, code_literal_end_byte = code_text.text_end_byte } })
 				else
 					other_string_count = other_string_count + 1
 				end
@@ -389,11 +382,11 @@ local function find_compiled_script_texts(pickle, pause)
 	local sort_keys = {} --: is(sort_keys, List(Number))
 	for index, found_text in ipairs(found_texts) do sort_keys[index] = found_text.found_line_number * 2 ^ 21 + index end
 	table.sort(sort_keys)
-	local found = { compiled_script_texts = {}, compiled_script_text_places = {}, other_string_count = other_string_count, unknown_statement_count = unknown_statement_count } --: is(found, FoundCompiledScriptTexts)
+	local found = { compiled_script_texts = {}, compiled_script_text_places = {}, compiled_script_unmarked_string_count = other_string_count, compiled_script_unknown_statement_count = unknown_statement_count } --: is(found, FoundCompiledScriptTexts)
 	for index, sort_key in ipairs(sort_keys) do
 		local found_text = found_texts[sort_key % 2 ^ 21]
 		if found_text then
-			found.compiled_script_texts[index] = { game_text_id = ("%d"):format(index), game_text = found_text.found_text, game_text_role = found_text.found_text_role, speaker_name = found_text.found_speaker_name, original_text = found_text.found_original_text, text_location = ("line %d"):format(found_text.found_line_number) }
+			found.compiled_script_texts[index] = { game_text_id = ("%d"):format(index), game_text = found_text.found_text, game_text_role = found_text.found_text_role, speaker_name = found_text.found_speaker_name, text_before_translation = found_text.found_original_text, text_location = ("line %d"):format(found_text.found_line_number) }
 			found.compiled_script_text_places[index] = found_text.found_text_place
 		end
 	end
@@ -404,7 +397,7 @@ end
 
 -- Returns the changes, and whether code of a screen is among them. Raises an error for the user.
 local function create_compiled_script_changes(dependencies, pickle, places, new_text_by_index)
-	--: is(dependencies, RenpyCompiledScriptDependencies); is(pickle, ParsedPickle); is(places, List(CompiledScriptTextPlace)); is(new_text_by_index, Map(Number, String))
+	--: is(dependencies, pickled_objects.PickledFileFormatDependencies); is(pickle, ParsedPickle); is(places, List(CompiledScriptTextPlace)); is(new_text_by_index, Map(Number, String))
 	--: returns(List(python_pickle.PickleByteChange), Boolean)
 	local byte_changes, changed_codes, text_indexes_by_code_use, is_screen_changed = {}, {}, {}, false
 	--: is(byte_changes, List(python_pickle.PickleByteChange)); is(changed_codes, List(PickledPythonCode)); is(text_indexes_by_code_use, Map(Number, List(Number)))
@@ -433,9 +426,9 @@ local function create_compiled_script_changes(dependencies, pickle, places, new_
 		for _, text_index in ipairs(text_indexes_by_code_use[code.code_use_number] or {}) do
 			local place = places[text_index]
 			if place then
-				parts[#parts + 1] = code.code_source:sub(position + 1, place.text_start_byte)
+				parts[#parts + 1] = code.code_source:sub(position + 1, place.code_literal_start_byte)
 				parts[#parts + 1] = renpy_string_literals.encode_python_literal(new_text_by_index[text_index] or "")
-				position = place.text_end_byte
+				position = place.code_literal_end_byte
 			end
 		end
 		parts[#parts + 1] = code.code_source:sub(position + 1)
@@ -450,7 +443,7 @@ local function create_compiled_script_changes(dependencies, pickle, places, new_
 end
 
 function M.create_renpy_compiled_script_text_format(dependencies)
-	--: is(dependencies, RenpyCompiledScriptDependencies)
+	--: is(dependencies, pickled_objects.PickledFileFormatDependencies)
 	--: returns(game_texts.GameTextFormat)
 	return { text_format_name = "Ren'Py compiled script", is_text_file_recognized = function(named_file, callback)
 		return named_file.game_file.read_part({ from_byte = 0, byte_count = HEADER_BYTES }, function(result)
@@ -471,7 +464,7 @@ function M.create_renpy_compiled_script_text_format(dependencies)
 				local pickle, error_message = dependencies.parse_pickle(pickle_bytes, pause)
 				if not pickle then error(error_message or "the compiled script is damaged", 0) end
 				local found = find_compiled_script_texts(pickle, pause)
-				text_file = { unread_text_losses = renpy_text_losses.create_unread_text_losses(found.unknown_statement_count, found.other_string_count), list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.compiled_script_texts), create_changed_text_content = function(changes, change_callback)
+				text_file = { unread_text_losses = renpy_text_losses.create_unread_text_losses(found.compiled_script_unknown_statement_count, found.compiled_script_unmarked_string_count), list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.compiled_script_texts), create_changed_text_content = function(changes, change_callback)
 					local new_content, data_losses = content, {} --: is(data_losses, List(results.DataLoss))
 					return dependencies.run_computation_in_slices(function(pause_changes)
 						local new_text_by_index = game_texts.index_game_text_changes(#found.compiled_script_texts, changes)

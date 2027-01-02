@@ -20,10 +20,6 @@ local M = {}
 local MAX_EXACT_INTEGER = 2 ^ 53 - 1
 local RECOGNIZED_BEGINNING_BYTES = 65536
 
---: RpgMakerSaveDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_indexed_json = indexed_jsons.ParseIndexedJson }
---: is_data_type(RpgMakerSaveDependencies)
---: extends(RpgMakerSaveDependencies, game_save.GameFileFormatDependencies)
-
 -- decode_save_json(content, pause), encode_save_json(json_source, pause): Raise an error for the user if it doesn't work.
 -- decode_save_json_beginning(content_beginning): Returns at least the first byte of the JSON, or raises an error.
 --: RpgMakerSaveEncoding = { decode_save_json = Function({ String, Function({}, {}) }, { String }), encode_save_json = Function({ String, Function({}, {}) }, { String }), decode_save_json_beginning = Function({ String }, { String }) }
@@ -32,7 +28,7 @@ local RECOGNIZED_BEGINNING_BYTES = 65536
 --: SavedContainerEntries = { entry_children = List(Number), entry_child_numbers = List(Number) }
 
 local function create_save(dependencies, encoding, content, indexed_json, pause)
-	--: is(dependencies, RpgMakerSaveDependencies); is(encoding, RpgMakerSaveEncoding); is(content, String); is(indexed_json, indexed_jsons.IndexedJson); is(pause, Function({}, {}))
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(encoding, RpgMakerSaveEncoding); is(content, String); is(indexed_json, indexed_jsons.IndexedJson); is(pause, Function({}, {}))
 	--: returns(game_save.GameSave)
 	local find_member = indexed_jsons.find_member
 	-- object_by_number: By "@c", the object, or the array in it. reference_numbers: By the value that refers to an object, the "@c" of that.
@@ -246,7 +242,7 @@ local function create_save(dependencies, encoding, content, indexed_json, pause)
 end
 
 local function create_save_format(dependencies, save_format_name, encoding)
-	--: is(dependencies, RpgMakerSaveDependencies); is(save_format_name, String); is(encoding, RpgMakerSaveEncoding)
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(save_format_name, String); is(encoding, RpgMakerSaveEncoding)
 	--: returns(game_save.GameSaveFormat)
 	return { save_format_name = save_format_name, is_save_recognized = function(file, callback)
 		return file.read_part({ from_byte = 0, byte_count = RECOGNIZED_BEGINNING_BYTES }, function(result)
@@ -278,7 +274,7 @@ end
 
 -- lz_string_codec: game_engine_files.lz_string.
 function M.create_rpg_maker_mv_save_format(dependencies, lz_string_codec)
-	--: is(dependencies, RpgMakerSaveDependencies); is(lz_string_codec, compression_codecs.LzStringBase64Codec)
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(lz_string_codec, compression_codecs.LzStringBase64Codec)
 	--: returns(game_save.GameSaveFormat)
 	return create_save_format(dependencies, "RPG Maker MV save", {
 		decode_save_json = function(content, pause) return lz_string_codec.decompress_lz_string_base64(content, files.MAX_BYTES_AT_ONCE / 4, pause) end,
@@ -310,7 +306,7 @@ end
 
 -- zlib_data_codec: game_engine_files.zlib_data.
 function M.create_rpg_maker_mz_save_format(dependencies, zlib_data_codec)
-	--: is(dependencies, RpgMakerSaveDependencies); is(zlib_data_codec, compression_codecs.ZlibDataCodec)
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(zlib_data_codec, compression_codecs.ZlibDataCodec)
 	--: returns(game_save.GameSaveFormat)
 	return create_save_format(dependencies, "RPG Maker MZ save", {
 		decode_save_json = function(content, pause) return zlib_data_codec.decompress_zlib_data(bytes_from_utf8_characters(content), files.MAX_BYTES_AT_ONCE, pause) end,

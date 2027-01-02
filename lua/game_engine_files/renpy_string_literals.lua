@@ -4,11 +4,11 @@ local utf8 = require("unicode.utf8")
 local M = {}
 
 -- literal_start_byte, literal_end_byte: From 0, the first one with the prefix, and the one behind the closing quotes. quote_characters: One or three.
--- line_index: In which of the lines it begins.
---: RenpyStringLiteral = { literal_start_byte = Number, literal_end_byte = Number, literal_prefix = String, quote_characters = String, line_index = Number }
+-- containing_line_index: In which of the lines it begins.
+--: RenpyStringLiteral = { literal_start_byte = Number, literal_end_byte = Number, literal_prefix = String, quote_characters = String, containing_line_index = Number }
 -- A logical line, which goes on over line breaks in brackets and strings. line_source: Without comments. preceding_comment: The text behind "#" in the line before, if
 -- that is only a comment. string_literals: Those that begin in the line.
---: RenpySourceLine = { line_number = Number, line_start_byte = Number, line_end_byte = Number, indentation = Number, preceding_comment = Optional(String), line_string_literals = List(RenpyStringLiteral), line_code = String }
+--: RenpySourceLine = { script_line_number = Number, script_line_start_byte = Number, script_line_end_byte = Number, script_line_indentation = Number, preceding_comment = Optional(String), line_string_literals = List(RenpyStringLiteral), code_without_comments = String }
 
 -- Patterns that could begin or end anywhere in a run of whitespace take quadratic time, and these files come from strangers.
 function M.trim_whitespace(text)
@@ -39,7 +39,7 @@ function M.split_renpy_source(source, pause)
 		code_parts[#code_parts + 1] = source:sub(part_start, end_position - 1)
 		local code = table.concat(code_parts)
 		if code:find("%S") then
-			lines[#lines + 1] = { line_number = line_start_number, line_start_byte = line_start - 1, line_end_byte = end_position - 1, indentation = #(code:match("^ *") or ""), preceding_comment = comment_line == line_start_number - 1 and comment_text or nil, line_string_literals = literals, line_code = code }
+			lines[#lines + 1] = { script_line_number = line_start_number, script_line_start_byte = line_start - 1, script_line_end_byte = end_position - 1, script_line_indentation = #(code:match("^ *") or ""), preceding_comment = comment_line == line_start_number - 1 and comment_text or nil, line_string_literals = literals, code_without_comments = code }
 			comment_text = nil
 		end
 		literals, code_parts = {}, {}
@@ -104,7 +104,7 @@ function M.split_renpy_source(source, pause)
 				end
 			end
 			position = literal_end
-			literals[#literals + 1] = { literal_start_byte = prefix_start - 1, literal_end_byte = literal_end - 1, literal_prefix = source:sub(prefix_start, found_position - 1):lower(), quote_characters = quotes, line_index = #lines + 1 }
+			literals[#literals + 1] = { literal_start_byte = prefix_start - 1, literal_end_byte = literal_end - 1, literal_prefix = source:sub(prefix_start, found_position - 1):lower(), quote_characters = quotes, containing_line_index = #lines + 1 }
 		end
 	end
 	if depth > 0 then error(("line %d: a bracket isn't closed"):format(line_start_number), 0) end
@@ -230,8 +230,8 @@ end
 -- code is nothing else than this string.
 -- text_start_byte, text_end_byte: Of all literals of the text, as several in a row are one string.
 --: PythonCodeText = { python_text = String, python_text_role = OneOf("marked for translation", "character name", "whole expression"), text_start_byte = Number, text_end_byte = Number }
--- other_string_count: How many other strings are in the code.
---: PythonCodeTexts = { python_code_texts = List(PythonCodeText), other_string_count = Number }
+-- unmarked_string_count: How many other strings are in the code.
+--: PythonCodeTexts = { python_code_texts = List(PythonCodeText), unmarked_string_count = Number }
 
 -- source: What contains the literals, all of the same code from code_start_byte to before code_end_byte.
 function M.find_python_code_texts(source, code_start_byte, code_end_byte, literals)
@@ -262,7 +262,7 @@ function M.find_python_code_texts(source, code_start_byte, code_end_byte, litera
 		elseif first_literal.literal_prefix ~= "b" then other_string_count = other_string_count + 1 end
 		index = index + literal_count
 	end
-	return { python_code_texts = texts, other_string_count = other_string_count }
+	return { python_code_texts = texts, unmarked_string_count = other_string_count }
 end
 
 return M

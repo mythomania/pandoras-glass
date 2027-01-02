@@ -29,7 +29,7 @@ local SCREEN_TEXT_STATEMENTS = { text = true, textbutton = true, label = true } 
 
 -- text_from_byte, text_to_byte: The source of the text. dialogue_literal: The literal, if it has the rules of Ren'Py's own statements rather than Python's.
 --: RenpyScriptTextPlace = { text_from_byte = Number, text_to_byte = Number, dialogue_literal = Optional(RenpyStringLiteral) }
---: FoundRenpyScriptTexts = { script_texts = List(game_texts.GameText), script_text_places = List(RenpyScriptTextPlace), other_string_count = Number, unknown_statement_count = Number }
+--: FoundRenpyScriptTexts = { script_texts = List(game_texts.GameText), script_text_places = List(RenpyScriptTextPlace), script_unmarked_string_count = Number, script_unknown_statement_count = Number }
 
 -- who_source: The variable of the character, or a name. nil for the narrator. who_literal: If it's a name.
 --: DialogueStatement = { who_source = Optional(String), who_literal = Optional(RenpyStringLiteral), what_literal = RenpyStringLiteral }
@@ -40,7 +40,7 @@ local function find_dialogue_statement(source, line)
 	local first_literal, second_literal = line.line_string_literals[1], line.line_string_literals[2]
 	if not first_literal or first_literal.literal_prefix ~= "" and first_literal.literal_prefix ~= "r" then return nil end
 	local who_source, who_literal, what_literal = nil, nil, first_literal --: is(who_source, Optional(String)); is(who_literal, Optional(RenpyStringLiteral))
-	local code_before = renpy_string_literals.trim_whitespace(source:sub(line.line_start_byte + 1, first_literal.literal_start_byte))
+	local code_before = renpy_string_literals.trim_whitespace(source:sub(line.script_line_start_byte + 1, first_literal.literal_start_byte))
 	if code_before == "" then
 		-- A name as a string, and maybe attributes of its image.
 		if second_literal and source:sub(first_literal.literal_end_byte + 1, second_literal.literal_start_byte):find("^[%w_%-%s@\128-\255]*$") then
@@ -54,7 +54,7 @@ local function find_dialogue_statement(source, line)
 		who_source = code_before:match("^[%w_.\128-\255]+")
 		if not first_word or STATEMENT_KEYWORDS[first_word] or not who_source or not code_before:find("^[%w_%-%s@\128-\255]*$", #who_source + 1) then return nil end
 	end
-	local code_behind = renpy_string_literals.trim_whitespace(source:sub(what_literal.literal_end_byte + 1, line.line_end_byte))
+	local code_behind = renpy_string_literals.trim_whitespace(source:sub(what_literal.literal_end_byte + 1, line.script_line_end_byte))
 	if code_behind ~= "" and code_behind:sub(1, 1) ~= "#" and code_behind:sub(1, 1) ~= "(" and not (code_behind:find("^nointeract%f[^%w_]") or code_behind:find("^with%s") or code_behind:find("^id%s")) then return nil end
 	return { who_source = who_source, who_literal = who_literal, what_literal = what_literal }
 end
@@ -62,7 +62,7 @@ end
 local function find_script_texts(source, pause)
 	--: is(source, String); is(pause, Function({}, {}))
 	--: returns(FoundRenpyScriptTexts)
-	local found = { script_texts = {}, script_text_places = {}, other_string_count = 0, unknown_statement_count = 0 } --: is(found, FoundRenpyScriptTexts)
+	local found = { script_texts = {}, script_text_places = {}, script_unmarked_string_count = 0, script_unknown_statement_count = 0 } --: is(found, FoundRenpyScriptTexts)
 	local function add_text(role, text, speaker_name, original_text, line, place)
 		--: is(role, game_texts.GameTextRole); is(text, String); is(speaker_name, Optional(String)); is(original_text, Optional(String)); is(line, RenpySourceLine); is(place, RenpyScriptTextPlace)
 		--: returns()
@@ -70,7 +70,7 @@ local function find_script_texts(source, pause)
 		if text == "" and role ~= "translation" then return end
 		local index = #found.script_texts + 1
 		if index > game_texts.MAX_GAME_TEXTS_PER_FILE then error("the file has too many texts", 0) end
-		found.script_texts[index] = { game_text_id = ("%d"):format(index), game_text = text, game_text_role = role, speaker_name = speaker_name, original_text = original_text, text_location = ("line %d"):format(line.line_number) }
+		found.script_texts[index] = { game_text_id = ("%d"):format(index), game_text = text, game_text_role = role, speaker_name = speaker_name, text_before_translation = original_text, text_location = ("line %d"):format(line.script_line_number) }
 		found.script_text_places[index] = place
 	end
 	local function add_dialogue_literal(role, literal, speaker_name, original_text, line)
@@ -82,8 +82,8 @@ local function find_script_texts(source, pause)
 	local function add_code_texts(line, literals, whole_expression_role)
 		--: is(line, RenpySourceLine); is(literals, List(RenpyStringLiteral)); is(whole_expression_role, Optional(game_texts.GameTextRole))
 		--: returns()
-		local code_texts = renpy_string_literals.find_python_code_texts(source, line.line_start_byte, line.line_end_byte, literals)
-		found.other_string_count = found.other_string_count + code_texts.other_string_count
+		local code_texts = renpy_string_literals.find_python_code_texts(source, line.script_line_start_byte, line.script_line_end_byte, literals)
+		found.script_unmarked_string_count = found.script_unmarked_string_count + code_texts.unmarked_string_count
 		for _, code_text in ipairs(code_texts.python_code_texts) do
 			local role = code_text.python_text_role == "marked for translation" and "interface" or code_text.python_text_role == "character name" and "name" or whole_expression_role or "unclassified"
 			--: is(role, game_texts.GameTextRole)
@@ -100,24 +100,24 @@ local function find_script_texts(source, pause)
 
 	-- blocks: Those that the line is in, from the outermost one. The lines of each are indented further than block_indentation.
 	local blocks = { { block_category = "statements", block_indentation = -1, block_language = nil } } --: is(blocks, List(RenpyBlock))
-	local original_text = nil --: is(original_text, Optional(String))
+	local text_before_translation = nil --: is(text_before_translation, Optional(String))
 	for line_index, line in ipairs(renpy_string_literals.split_renpy_source(source, pause)) do
 		if line_index % 256 == 0 then pause() end
 		local block = blocks[#blocks]
-		while block and line.indentation <= block.block_indentation do
+		while block and line.script_line_indentation <= block.block_indentation do
 			blocks[#blocks] = nil
 			block = blocks[#blocks]
 		end
 		if not block then break end
-		local code, category, language = renpy_string_literals.trim_whitespace((line.line_code:gsub("%s+", " "))), block.block_category, block.block_language
+		local code, category, language = renpy_string_literals.trim_whitespace((line.code_without_comments:gsub("%s+", " "))), block.block_category, block.block_language
 		local first_word, inner_category = code:match("^[%a_$][%w_]*") or "", "other" --: is(inner_category, RenpyBlockCategory)
 		local first_literal = line.line_string_literals[1]
 		if category == "translated strings" then
 			local text = first_literal and #line.line_string_literals == 1 and renpy_string_literals.find_python_literal_text(source, first_literal) or nil
-			if first_word == "old" then original_text = text
+			if first_word == "old" then text_before_translation = text
 			elseif first_word == "new" and first_literal and text then
-				add_text("translation", text, nil, original_text, line, { text_from_byte = first_literal.literal_start_byte, text_to_byte = first_literal.literal_end_byte, dialogue_literal = nil })
-			elseif first_literal then found.unknown_statement_count = found.unknown_statement_count + 1 end
+				add_text("translation", text, nil, text_before_translation, line, { text_from_byte = first_literal.literal_start_byte, text_to_byte = first_literal.literal_end_byte, dialogue_literal = nil })
+			elseif first_literal then found.script_unknown_statement_count = found.script_unknown_statement_count + 1 end
 		elseif category == "statements" or category == "menu" or category == "translated dialogue" then
 			local translated_language, translated_part = code:match("^translate%s+([%w_\128-\255]+)%s+([%w_\128-\255]+)%s*:?")
 			local dialogue = find_dialogue_statement(source, line)
@@ -145,7 +145,7 @@ local function find_script_texts(source, pause)
 				add_dialogue_literal(language and "translation" or "dialogue", dialogue.what_literal, dialogue.who_source, original_dialogue, line)
 			else
 				if translated_language and translated_part == "strings" then
-					inner_category, language, original_text = "translated strings", translated_language, nil
+					inner_category, language, text_before_translation = "translated strings", translated_language, nil
 				elseif translated_language and translated_part ~= "python" and translated_part ~= "style" then
 					inner_category, language = "translated dialogue", translated_language
 				elseif first_word == "label" or first_word == "if" or first_word == "elif" or first_word == "else" or first_word == "while" then
@@ -158,13 +158,13 @@ local function find_script_texts(source, pause)
 				elseif first_word == "screen" then
 					inner_category = "screen"
 				elseif first_literal and first_word ~= "$" and not STATEMENT_KEYWORDS[first_word] then
-					found.unknown_statement_count = found.unknown_statement_count + 1
+					found.script_unknown_statement_count = found.script_unknown_statement_count + 1
 				end
 				add_code_texts(line, line.line_string_literals, nil)
 			end
 		elseif category == "screen" then
 			inner_category = first_word == "python" and "other" or "screen"
-			if first_literal and SCREEN_TEXT_STATEMENTS[first_word] and first_literal.literal_prefix == "" and source:sub(line.line_start_byte + 1, first_literal.literal_start_byte):find("^%s*[%a]+%s+$") then
+			if first_literal and SCREEN_TEXT_STATEMENTS[first_word] and first_literal.literal_prefix == "" and source:sub(line.script_line_start_byte + 1, first_literal.literal_start_byte):find("^%s*[%a]+%s+$") then
 				-- Arguments of screens are Python.
 				local text = renpy_string_literals.find_python_literal_text(source, first_literal)
 				if text then add_text("interface", text, nil, nil, line, { text_from_byte = first_literal.literal_start_byte, text_to_byte = first_literal.literal_end_byte, dialogue_literal = nil }) end
@@ -175,7 +175,7 @@ local function find_script_texts(source, pause)
 		else
 			add_code_texts(line, line.line_string_literals, nil)
 		end
-		blocks[#blocks + 1] = { block_category = inner_category, block_indentation = line.indentation, block_language = language }
+		blocks[#blocks + 1] = { block_category = inner_category, block_indentation = line.script_line_indentation, block_language = language }
 	end
 	return found
 end
@@ -197,7 +197,7 @@ function M.create_renpy_script_text_format(dependencies)
 			operation_sequence.set_current_operation(dependencies.run_computation_in_slices(function(pause)
 				if not json.is_utf8(content) then error("the script isn't valid UTF-8", 0) end
 				local found = find_script_texts(content, pause)
-				text_file = { unread_text_losses = renpy_text_losses.create_unread_text_losses(found.unknown_statement_count, found.other_string_count), list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.script_texts), create_changed_text_content = function(changes, change_callback)
+				text_file = { unread_text_losses = renpy_text_losses.create_unread_text_losses(found.script_unknown_statement_count, found.script_unmarked_string_count), list_game_texts = game_texts.create_game_text_list_function(dependencies.game_file_event_loop, found.script_texts), create_changed_text_content = function(changes, change_callback)
 					local new_content, data_losses = content, {} --: is(data_losses, List(results.DataLoss))
 					return dependencies.run_computation_in_slices(function(pause_changes)
 						local new_text_by_index, parts, position = game_texts.index_game_text_changes(#found.script_texts, changes), {}, 0

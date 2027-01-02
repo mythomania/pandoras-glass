@@ -29,7 +29,7 @@ function M.create_game_save_formats(sources)
 		zlib_data_codec = zlib_data_codec, zip_format = sources.save_archive_zip_format, create_replaceable_memory_file = function(content, on_content_replaced) return create_memory_file(event_loop, content, on_content_replaced) end,
 		security_keys_text = sources.renpy_security_keys_text, get_persistent_data_change_time = sources.get_current_unix_seconds,
 	} --: is(renpy_dependencies, renpy_saves.RenpySaveDependencies)
-	local rpg_maker_dependencies = { game_file_event_loop = event_loop, run_computation_in_slices = sources.run_computation_in_slices, parse_indexed_json = indexed_json.create_indexed_json_parser(memory) } --: is(rpg_maker_dependencies, rpg_maker_saves.RpgMakerSaveDependencies)
+	local rpg_maker_dependencies = { game_file_event_loop = event_loop, run_computation_in_slices = sources.run_computation_in_slices, parse_indexed_json = indexed_json.create_indexed_json_parser(memory) } --: is(rpg_maker_dependencies, indexed_json.IndexedJsonFileFormatDependencies)
 	return {
 		renpy_saves.create_renpy_save_format(renpy_dependencies), renpy_saves.create_renpy_persistent_data_format(renpy_dependencies),
 		rpg_maker_saves.create_rpg_maker_mv_save_format(rpg_maker_dependencies, create_lz_string_base64_codec(memory)), rpg_maker_saves.create_rpg_maker_mz_save_format(rpg_maker_dependencies, zlib_data_codec),

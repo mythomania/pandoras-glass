@@ -5,6 +5,7 @@ local container_formats = require("files.container_formats")
 local files = require("files.file")
 local game_save = require("game_engine_files.game_save")
 local pickled_game_states = require("game_engine_files.pickled_game_state")
+local pickled_objects = require("game_engine_files.pickled_objects")
 local python_pickle = require("game_engine_files.python_pickle")
 local renpy_signatures = require("game_engine_files.renpy_signatures")
 local results = require("results")
@@ -22,7 +23,7 @@ local M = {}
 -- get_persistent_data_change_time(): The current time, in Unix seconds. For persistent data, which the game keeps in several places and combines by the time of the last change.
 --: RenpySaveDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_pickle = python_pickle.ParsePickle, encode_pickle_value = Function({ python_pickle.NewPickleValue }, { String }), zlib_data_codec = compression_codecs.ZlibDataCodec, zip_format = container_formats.ContainerFormat, create_replaceable_memory_file = Function({ String, Function({ String }, {}) }, { files.File }), security_keys_text = Optional(String), get_persistent_data_change_time = Function({}, { Number }) }
 --: is_data_type(RenpySaveDependencies)
---: extends(RenpySaveDependencies, game_save.GameFileFormatDependencies)
+--: extends(RenpySaveDependencies, pickled_objects.PickledFileFormatDependencies)
 
 -- The variables of a save aren't in one value of the pickle, as loading changes some of them.
 local SAVED_VARIABLES_CONTAINER_ID = "variables"

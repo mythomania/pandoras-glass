@@ -1,9 +1,17 @@
 -- Finds the parts of objects in a pickle (game_engine_files.python_pickle), such as their attributes.
+local compression_codecs = require("game_engine_files.compression_codecs")
+local game_save = require("game_engine_files.game_save")
 local python_pickle = require("game_engine_files.python_pickle")
+local results = require("results")
 
 local M = {}
 
 --: local ParsedPickle = python_pickle.ParsedPickle
+
+-- What each format needs whose files are compressed pickles. parse_pickle, encode_pickle_value: game_engine_files.python_pickle.
+--: PickledFileFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_pickle = python_pickle.ParsePickle, encode_pickle_value = Function({ python_pickle.NewPickleValue }, { String }), zlib_data_codec = compression_codecs.ZlibDataCodec }
+--: is_data_type(PickledFileFormatDependencies)
+--: extends(PickledFileFormatDependencies, game_save.GameFileFormatDependencies)
 
 -- Calls handle_use(use, use_number) for the uses in a value, as long as it returns true.
 function M.for_each_pickle_use(pickle, value, handle_use)

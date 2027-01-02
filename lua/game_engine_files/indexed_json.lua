@@ -2,7 +2,9 @@
 -- only has the values, and data.json is for files that people write, which can have mistakes.
 --
 -- It has no limit for nesting, as nothing here is recursive.
+local game_save = require("game_engine_files.game_save")
 local memories = require("bind.memory")
+local results = require("results")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -103,6 +105,10 @@ local OBJECT, ARRAY, STRING, NUMBER, BOOLEAN, NULL = 1, 2, 3, 4, 5, 6
 
 -- Returns nil and an error message if it isn't JSON. pause(): Called at least every few milliseconds.
 --: ParseIndexedJson = Function({ String, Function({}, {}) }, { IndexedJson, Nil }, { Nil, String })
+-- What each format needs whose files are JSON.
+--: IndexedJsonFileFormatDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_indexed_json = ParseIndexedJson }
+--: is_data_type(IndexedJsonFileFormatDependencies)
+--: extends(IndexedJsonFileFormatDependencies, game_save.GameFileFormatDependencies)
 function M.create_indexed_json_parser(memory)
 	--: is(memory, memories.Memory)
 	--: returns(ParseIndexedJson)

@@ -11,10 +11,6 @@ local results = require("results")
 
 local M = {}
 
---: RpgMakerTextDependencies = { game_file_event_loop = results.EventLoop, run_computation_in_slices = results.RunInSlices, parse_indexed_json = indexed_jsons.ParseIndexedJson }
---: is_data_type(RpgMakerTextDependencies)
---: extends(RpgMakerTextDependencies, game_save.GameFileFormatDependencies)
-
 --: RoleByField = Map(String, game_texts.GameTextRole)
 local NAME_FIELDS = { name = "name" } --: is(NAME_FIELDS, RoleByField)
 local ITEM_FIELDS = { name = "name", description = "description" } --: is(ITEM_FIELDS, RoleByField)
@@ -61,7 +57,7 @@ local function is_possible_text(text)
 end
 
 local function find_texts(dependencies, file_name, indexed_json, pause)
-	--: is(dependencies, RpgMakerTextDependencies); is(file_name, String); is(indexed_json, indexed_jsons.IndexedJson); is(pause, Function({}, {}))
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(file_name, String); is(indexed_json, indexed_jsons.IndexedJson); is(pause, Function({}, {}))
 	--: returns(FoundRpgMakerTexts)
 	local found_texts, found_places = {}, {} --: is(found_texts, List(game_texts.GameText)); is(found_places, List(RpgMakerTextPlace))
 	local find_member, get_category = indexed_jsons.find_member, indexed_json.get_json_category
@@ -71,7 +67,7 @@ local function find_texts(dependencies, file_name, indexed_json, pause)
 		if text == "" then return end
 		local index = #found_texts + 1
 		if index > game_texts.MAX_GAME_TEXTS_PER_FILE then error("the file has too many texts", 0) end
-		found_texts[index] = { game_text_id = ("%d"):format(index), game_text = text, game_text_role = role, speaker_name = speaker_name, original_text = nil, text_location = location }
+		found_texts[index] = { game_text_id = ("%d"):format(index), game_text = text, game_text_role = role, speaker_name = speaker_name, text_before_translation = nil, text_location = location }
 		found_places[index] = place
 		if index % 64 == 0 then pause() end
 	end
@@ -251,7 +247,7 @@ end
 
 -- Returns the string with the changes in the JSON that it is.
 local function change_nested_json(dependencies, text, path_index, changes, pause)
-	--: is(dependencies, RpgMakerTextDependencies); is(text, String); is(path_index, Number); is(changes, List(NestedStringChange)); is(pause, Function({}, {}))
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(text, String); is(path_index, Number); is(changes, List(NestedStringChange)); is(pause, Function({}, {}))
 	--: returns(String)
 	local first_change = changes[1]
 	if first_change and #first_change.changed_nested_path < path_index then return first_change.new_nested_text end
@@ -273,7 +269,7 @@ local function change_nested_json(dependencies, text, path_index, changes, pause
 end
 
 local function create_replacements(dependencies, indexed_json, places, new_text_by_index, pause)
-	--: is(dependencies, RpgMakerTextDependencies); is(indexed_json, indexed_jsons.IndexedJson); is(places, List(RpgMakerTextPlace)); is(new_text_by_index, Map(Number, String)); is(pause, Function({}, {}))
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies); is(indexed_json, indexed_jsons.IndexedJson); is(places, List(RpgMakerTextPlace)); is(new_text_by_index, Map(Number, String)); is(pause, Function({}, {}))
 	--: returns(List(indexed_jsons.JsonSourceReplacement))
 	local replacements, command_list_changes, nested_changes = {}, {}, {}
 	--: is(replacements, List(indexed_jsons.JsonSourceReplacement)); is(command_list_changes, Map(Number, indexed_jsons.JsonContainerChange)); is(nested_changes, Map(Number, List(NestedStringChange)))
@@ -327,7 +323,7 @@ local function is_known_file_name(file_name)
 end
 
 function M.create_rpg_maker_text_format(dependencies)
-	--: is(dependencies, RpgMakerTextDependencies)
+	--: is(dependencies, indexed_jsons.IndexedJsonFileFormatDependencies)
 	--: returns(game_texts.GameTextFormat)
 	return { text_format_name = "RPG Maker MV and MZ", is_text_file_recognized = function(named_file, callback)
 		return named_file.game_file.read_part({ from_byte = 0, byte_count = 4096 }, function(result)
