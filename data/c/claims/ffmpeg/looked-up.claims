@@ -1,5 +1,5 @@
 -- Claims about FFmpeg that were looked up, since no program reads them. Each names its place, and the line below it is what
--- to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
+-- to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, "Writing claims"
 
 --:   needs_no_start()
 --:     seen_in_code("ffmpeg 9.1", "libavformat/allformats.c:631")

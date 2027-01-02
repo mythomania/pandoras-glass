@@ -1,5 +1,5 @@
 -- The installed software of this computer from all of its sources, as a list (search.item_list): a row for each program or package, also where several sources or a
--- desktop entry know the same one. docs/software.md says how they are joined.
+-- desktop entry know the same one. The rules for joining them are at the top of installed_software.lua.
 --
 --   Listing: as search.item_list's, of these rows. Nothing is told between two listings: what is installed is read when it's listed
 --   Row: key, name, properties: as search.item_list's. name: what the desktop's menu calls it, where it has one entry there, and the package's name otherwise

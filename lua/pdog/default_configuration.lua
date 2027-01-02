@@ -661,7 +661,7 @@ M.bindings = {
 	{ id = "go_to_tab_9", scope = "thing", key_inputs = { "alt+9" }, applies_in_text = true },
 	{ id = "open", scope = "thing", key_inputs = { "enter" }, pointer_inputs = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", key_inputs = { "f2" }, pointer_inputs = { "name:click" }, applies_in_text = true },
-	-- While the name of what was just added is offered to be changed (docs/program.md), typing changes it. Any other key does what it always does.
+	-- While the name of what was just added is offered to be changed, typing changes it. Any other key does what it always does.
 	{ id = "begin rename", scope = "thing", key_inputs = { "character" }, pointer_inputs = { "typed:click" } },
 	{ id = "begin rename", scope = "thing", key_inputs = { "left", "right", "home", "end" }, is_fallback = true },
 	-- On a board they never mean the file.
