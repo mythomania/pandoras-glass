@@ -1,5 +1,5 @@
 -- The program in a browser: the windows of things (pdog.resource_window), shown by browser_client.presentation. What things are, and what can be seen of them, comes from the computer; everything else is done here.
--- page/pdog/start.js starts it, and hands it what is still written in JavaScript.
+-- lua/browser_client/startup/main.lua starts it.
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.resource_server has it. So each has a link of its own, and the browser goes back and forth between them.
 -- A folder that is opened from a folder is shown in the same window (pdog.navigation). Each such step is one of the browser's history, so its Back and Forward do what the window's do
