@@ -34,12 +34,6 @@ local AT_ONCE, PIECE = 1024 * 1024, 4 * 1024 * 1024
 -- How often it's said how far it is, and after which time at first (ms).
 local PROGRESS_MS = 500
 
-local function object(fields)
-	--: is(fields, Map(String, Json))
-	--: returns(Json)
-	return { discriminator = "object", fields = fields }
-end
-
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Uploading)
