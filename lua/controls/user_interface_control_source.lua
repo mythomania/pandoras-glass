@@ -1,12 +1,12 @@
--- Supplies controls in order, such as those that a person has arranged or those used recently. A source can be constructed with others, for example to filter or join them.
+-- Supplies the IDs of controls in order, such as of those that a person has arranged or used recently. Only IDs, because each window has controls of its own.
+-- A source can be constructed with others, for example to filter or join them.
 local failures = require("failures")
 local results = require("results")
-local user_interface_controls = require("controls.user_interface_control")
 
 local M = {}
 
 -- control_source_state_id: differs from that of another snapshot if other controls are supplied, or in another order.
---: ControlSourceSnapshot = { control_source_state_id = String, supplied_user_interface_controls = List(user_interface_controls.UserInterfaceControl) }
+--: ControlSourceSnapshot = { control_source_state_id = String, supplied_control_ids = List(String) }
 
 local UserInterfaceControlSource = {} --: is_interface(UserInterfaceControlSource)
 function UserInterfaceControlSource.read_control_source_snapshot()
