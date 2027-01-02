@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/epoll.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input 80d090d4fd1562d4 data/c/claims/libc/llvm.claims
-input f66ca1442c4294fa data/c/claims/libc/looked-up.claims
+input f2fde1e2da7dd41b data/c/claims/libc/looked-up.claims
 input 6f456a5377228af2 data/c/claims/libc/man-pages.claims
 input 89b6cca9ad91bc9f data/c/claims/libc/syzkaller.claims
 input 19d0ad68d06d8f5d data/c/claims/libc/vala.claims

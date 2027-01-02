@@ -2,7 +2,7 @@ Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept betwe
 version ffmpeg 9.1
 entry ffmpeg ffmpeg 9.1 windows-x86_64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h comb.h ; data/c/ffmpeg/ data/c/LIBC/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
 file cd4ff26c39868c33
-input 6c1fdf33875c64dc data/c/claims/ffmpeg/looked-up.claims
+input e33b50fa281b32f6 data/c/claims/ffmpeg/looked-up.claims
 input d13d643cac456c0f data/c/ffmpeg/comb.h
 input - data/c/ffmpeg/errno.h
 input - data/c/ffmpeg/inttypes.h

@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 linux-x86_64 hb.h hb-ot.h hb-subset.h ; data/c/harfbuzz/ data/c/LIBC/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file 5f3e1922f70acfd8
 input 205aa95c7e578564 data/c/claims/harfbuzz/comments.claims
-input c4b3c794e43d8cc3 data/c/claims/harfbuzz/looked-up.claims
+input 60eb10e29a20cacc data/c/claims/harfbuzz/looked-up.claims
 input - data/c/harfbuzz/bits/alltypes.h
 input - data/c/harfbuzz/bits/stdint.h
 input - data/c/harfbuzz/features.h

@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 windows-x86_64 hb.h hb-ot.h hb-subset.h ; data/c/harfbuzz/ data/c/LIBC/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file ef4261cd36172d52
 input 205aa95c7e578564 data/c/claims/harfbuzz/comments.claims
-input c4b3c794e43d8cc3 data/c/claims/harfbuzz/looked-up.claims
+input 60eb10e29a20cacc data/c/claims/harfbuzz/looked-up.claims
 input a843e71da1c86fea data/c/harfbuzz/hb-blob.h
 input a84e6e6e90793b3c data/c/harfbuzz/hb-buffer.h
 input 21df671a12f1859f data/c/harfbuzz/hb-common.h

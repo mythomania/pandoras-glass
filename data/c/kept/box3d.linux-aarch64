@@ -20,7 +20,7 @@ input - data/c/box3d/stddef.h
 input - data/c/box3d/stdint.h
 input 37095d6a98e390bf data/c/box3d/types.h
 input af465f2ff64779cb data/c/claims/box3d/checks.claims
-input 9ba6b00f338848a1 data/c/claims/box3d/looked-up.claims
+input 1c907210a24c674a data/c/claims/box3d/looked-up.claims
 input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
 input 44be8805cc20f676 data/c/libc/aarch64/bits/float.h
 input e6c9a4dc25c83d63 data/c/libc/aarch64/bits/stdint.h
