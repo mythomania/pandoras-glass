@@ -55,6 +55,7 @@ local M = {}
 --:   is_open = Function({ Own }, { Boolean }),
 --:   own_of = Function({ Number }, { Optional(Own) }),
 --:   count = Function({}, { Number }),
+--:   window_replacements = thing_windows.WindowReplacements,
 --:   find = Function({ Own, Function({ String }, {}) }, {}),
 --:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --:   changed = Function({}, {}),
@@ -146,7 +147,7 @@ function M.new(o)
 			end, { state = state, into = into, from = from, wanted = asked, is_again = not from and not into })
 		end, find_saved_state = o.kept,
 		-- What the page kept of a thing stays, also while a window shows it.
-		on_resource_reopened = function() end, quietly = o.quietly,
+		on_resource_reopened = function() end, quietly = o.quietly, window_replacements = o.window_replacements,
 		-- Nothing goes to a thing's neighbors in a page.
 		steps_of = function() return nil end, is_only_tab = function(own) return all.tabbing.list(own) == nil end })
 	local travel = { get_current_entry = places.get_current_entry, prepare_navigation_to_neighbor = places.prepare_navigation_to_neighbor, show_neighbor = places.show_neighbor, navigate_into = places.navigate_into, prepare_navigation_to_address = places.prepare_navigation_to_address, list_parent_folders = places.list_parent_folders, show_in_parent_folder = places.show_in_parent_folder, prepare_navigation_back = function(own) return revisiting(places.prepare_navigation_back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)

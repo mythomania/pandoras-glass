@@ -4,10 +4,12 @@ local asking = require("browser_client.resource_requests")
 local bindings = require("ui.input_bindings")
 local browsers = require("web.browser")
 local colorers = require("writing.syntax_highlighter")
+local containing_folders = require("pdog.find_item_containing_folder")
 local controls = require("ui.control")
 local documents = require("ui.window_renderer")
 local markup = require("ui.markup")
 local document_way = require("pdog.viewers.document")
+local dragged_items = require("pdog.dragged_items")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local files = require("files.file")
@@ -69,6 +71,6 @@ local described = require("web.type_descriptions")
 --: is_data_type(PdfFrame)
 --: NewPdfFrame = Function({ Function({}, { String }) }, { PdfFrame })
 --: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.SyntaxHighlighter }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_viewer = Function({ described.TypeDescriptions }, { ways.Viewer }), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_viewer = Function({ described.TypeDescriptions }, { ways.Viewer }), window_replacements = thing_windows.WindowReplacements, find_item_containing_folder = containing_folders.FindItemContainingFolder, dragged_items = dragged_items.DraggedItems, font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

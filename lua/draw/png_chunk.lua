@@ -27,13 +27,13 @@ end
 -- RFC 1950, section 8.2: the largest prime below 65536, and the number of bytes after which the sums have to be reduced modulo it.
 local ADLER_PRIME, MAX_BYTES_PER_REDUCTION = 65521, 5552
 
--- Continues an Adler-32 checksum with the first `count` bytes. Its two sums begin as 1 and 0.
-function M.update_adler32(byte_sum, sum_of_sums, bytes, count)
-	--: is(byte_sum, Number); is(sum_of_sums, Number); is(bytes, memories.Bytes); is(count, Number)
+-- Continues an Adler-32 checksum with `count` bytes from this offset on. Its two sums begin as 1 and 0.
+function M.update_adler32(byte_sum, sum_of_sums, bytes, first_byte_offset, count)
+	--: is(byte_sum, Number); is(sum_of_sums, Number); is(bytes, memories.Bytes); is(first_byte_offset, Number); is(count, Number)
 	--: returns(Number, Number)
-	local offset = 0
-	while offset < count do
-		local stop = math.min(count, offset + MAX_BYTES_PER_REDUCTION)
+	local offset, end_offset = first_byte_offset, first_byte_offset + count
+	while offset < end_offset do
+		local stop = math.min(end_offset, offset + MAX_BYTES_PER_REDUCTION)
 		for index = offset, stop - 1 do
 			byte_sum = byte_sum + bytes:get(index)
 			sum_of_sums = sum_of_sums + byte_sum

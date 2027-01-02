@@ -147,8 +147,9 @@ end
 --: Held = { name = String, small = Thumbnail }
 -- The item under the pointer, whose preview is known already and says more than the view shows of it.
 --: Hovered = { key = String, small = Thumbnail }
--- One file for other programs. write tells its content.
---: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
+-- One file for other programs. write tells its content, as it was when this was made if it's called at once.
+-- unsaved_content_identifier: two of the same file with the same one have the same content; nil: unknown.
+--: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}), unsaved_content_identifier = Optional(String) }
 --: is_data_type(Given)
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size

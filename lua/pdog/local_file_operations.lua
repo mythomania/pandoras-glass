@@ -7,6 +7,7 @@
 local addresses = require("folders.remote_address")
 local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
+local containing_folders = require("pdog.find_item_containing_folder")
 local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
 local reaching = require("pdog.resource_client")
@@ -18,7 +19,7 @@ local trashes = require("files.trash")
 local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 
---: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { find_item_containing_folder = containing_folders.FindItemContainingFolder, between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 --: is_data_type(Options)
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
@@ -181,7 +182,6 @@ return function(o)
 			if found.discriminator ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
 			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
-			if entry.discriminator == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
 			local running = (takes and o.entry_transfers.move_entry_by_copying or o.entry_transfers.copy_entry)(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.data_losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end)
 			if not running then return told("Can't be copied.", {}, nil) end
 			local follow = running.subscribe_to_progress
@@ -283,6 +283,6 @@ return function(o)
 		local path = disk.path_from_address(at)
 		if not path then return told(NOT_HERE) end
 		trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
-	end, copy = copy, carry = carry, pack = o.packing and pack or nil } --: is(files, doing.Files)
+	end, copy = copy, carry = carry, find_item_containing_folder = o.find_item_containing_folder, pack = o.packing and pack or nil } --: is(files, doing.Files)
 	return files
 end

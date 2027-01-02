@@ -111,6 +111,7 @@ end
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
 -- begin_typing(): turns on Edit, if there is something to edit
+-- take_over_finished_step(change, is_redone, has_same_undo_history): Undo or Redo of this change was begun in a window that this one replaced meanwhile (pdog.window_replacements)
 -- write_out(told): writes what isn't saved into the thing itself, without asking where. told(why) if it can't; told(nil, true) once it's all there;
 --   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
 -- ask_changed(): what Program.asking says of its thing is different
@@ -168,9 +169,25 @@ end
 --:   show_message = Function({ String }, {}),
 --:   say_until = Function({ String }, { Function({}, {}) }),
 --:   on_action_finished = doing.Done,
+--:   take_over_finished_step = Function({ way.Change, Boolean, Boolean }, {}),
 --:   actions = Function({}, { List(palettes.PaletteItem) }),
 --:   folder = Function({}, { Optional(Thing) }),
 --: }
+-- See pdog.window_replacements.
+--: ActionInCurrentWindow = Function({ ResourceWindow, Boolean }, {})
+local WindowReplacements = {} --: is_interface(WindowReplacements)
+function WindowReplacements.begin_replacement(replaced_window)
+	--: is(replaced_window, ResourceWindow)
+	--: returns()
+end
+function WindowReplacements.finish_replacement(replaced_window, new_window, has_same_undo_history)
+	--: is(replaced_window, ResourceWindow); is(new_window, Optional(ResourceWindow)); is(has_same_undo_history, Boolean)
+	--: returns()
+end
+function WindowReplacements.run_in_current_window(replaced_window, act_in_current_window)
+	--: is(replaced_window, ResourceWindow); is(act_in_current_window, ActionInCurrentWindow)
+	--: returns()
+end
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
 local OpenWith = {} --: is_interface(OpenWith)
 function OpenWith.is_on()
@@ -369,6 +386,7 @@ end
 --:   tabs = Optional(Tabbing),
 --:   is_read_only = Optional(Boolean),
 --:   find_external_question = Optional(Function({ String }, { Optional(Asking) })),
+--:   window_replacements = WindowReplacements,
 --:   loses = Optional(Function({}, { Boolean })),
 --:   on_window_closing = Optional(Function({ ResourceWindow, Boolean, Function({}, {}) }, {})),
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(ResourceWindow), String }, {}) }, {})),
@@ -485,6 +503,8 @@ end
 -- is_offered: as presentation's offer_ends. ends: where the part of the name that is usually changed ends, in bytes.
 --: Typed = { is_offered = Optional(Boolean), at = Optional(pressing.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 
+-- Some files are replaced all the time.
+local MAX_FIRST_BYTES_RETRIES = 4
 -- How long something said stays, at least and for each word of a longer text, so that it can be read (ms).
 local SAID_MS, SAID_WORD_MS = 5000, 350
 -- Something in progress, which ends with "…", stays until the next message; at most this long, if there is none.
@@ -559,6 +579,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return window, why
 	end
 	local reach, types, people = program.resource_client, program.types, program.people
+	local context_of_latest_viewer = nil --: is(context_of_latest_viewer, Optional(way.ViewerContext))
 	local mine, own_fields = first, type(saved) == "table" and saved.discriminator == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
 	-- Before a view is shown: where, by Wanted.apart.
@@ -711,9 +732,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
 	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", convert = "Converted", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
-	local function did(change, why)
-		--: is(change, Optional(Change))
-		--: is(why, String)
+	local function finish_action_here(change, why)
+		--: is(change, Optional(Change)); is(why, String)
+		--: returns()
 		if change then
 			add_done(change)
 			show_brought(change, true)
@@ -724,6 +745,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			say(past and rest and past .. rest or "Done: " .. change.text)
 		end
 		if why ~= "" then say(why) end
+	end
+	local function did(change, why)
+		local this_window = own
+		if not this_window then return finish_action_here(change, why) end
+		program.window_replacements.run_in_current_window(this_window, function(current_window)
+			if current_window == this_window then finish_action_here(change, why) else current_window.on_action_finished(change, why) end
+		end)
 	end
 	--: is(did, doing.Done)
 	-- One after the other. One that couldn't be taken back stays the next one, so that nobody takes back something older without knowing.
@@ -744,8 +772,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			say((is_forth and "Redoing: " or "Undoing: ") .. last.text .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 		end)
 		local go = is_forth and last.forth or last.back
-		go(function(why)
-			kept:get_timer_queue():cancel_timer(waiting)
+		local function finish_step(why)
+			--: is(why, Optional(String))
+			--: returns()
 			is_stepping, stepping, failed = false, nil, nil
 			if why == way.STOPPED then
 				more = {}
@@ -768,6 +797,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if own then program.save_state_immediately(own) end
 			local next_ = table.remove(more, 1)
 			if next_ ~= nil then step(next_) end
+		end
+		go(function(why)
+			kept:get_timer_queue():cancel_timer(waiting)
+			local this_window = own
+			if why or not this_window then return finish_step(why) end
+			program.window_replacements.run_in_current_window(this_window, function(current_window, has_same_undo_history)
+				if current_window == this_window then finish_step(nil) else current_window.take_over_finished_step(last, is_forth, has_same_undo_history) end
+			end)
 		end)
 	end
 	-- What a thing remembers by itself, such as typing, comes first, as that is the last that was done as long as there is some.
@@ -821,6 +858,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local field = beside_kept:get_text_field("typed", { text = begins, now_ms = program.now_ms, is_password = param.value_type == "password" or nil })
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change. "photos.tar.gz" is a "photos.tar" that was packed once more.
 		local stem = begins:match("^(.+)%.tar%.[^.]+$") or begins:match("^(.+)%.[^.]+$") or begins
+		-- A proposed text can be a title that isn't a file's name, such as one that ends with the time "18.45.40".
+		if proposes and begins:find("%.%d+$") then stem = begins end
 		field:select(0, texts.utf8_byte_count(stem))
 		if not is_offering then field:request_focus() end
 		local label = param.label or person and (person.asks or person.label) or ""
@@ -1015,9 +1054,15 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			lent = copy_in_the_making
 		end
 		local tabbing, as_tab = program.tabs, own
+		if verb == "carry" then
+			local on_offer_ended = offered.on_offer_ended
+			offered.on_offer_ended = function(reason)
+				program.drop_actions.on_drag_from_this_program_ended()
+				if on_offer_ended then on_offer_ended(reason) end
+				if reason == "dropped outside" and tabbing and as_tab then tabbing.let_go(as_tab, offered) end
+			end
+		end
 		if verb == "carry" and tabbing and as_tab then
-			local carried = offered
-			offered.on_offer_ended = function(reason) if reason == "dropped outside" then tabbing.let_go(as_tab, carried) end end
 			-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
 			if not inside and is_own_thing then return tabbing.carries(as_tab, offered) end
 		end
@@ -2346,6 +2391,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local dragged = { media_types = media_types, media_types_to_store = offered.media_types_to_store, allows_move = false, provide_data = offered.provide_data } --: is(dragged, selections.DataSource)
 		dragged.on_offer_ended = function(end_reason)
 			is_dragging_folder_out_of_own_path = false
+			program.drop_actions.on_drag_from_this_program_ended()
 			if end_reason == "dropped outside" and tabbing and by then tabbing.let_go(by, dragged) end
 		end
 		if not window.drag(dragged, control_id) then is_dragging_folder_out_of_own_path = false end
@@ -2614,6 +2660,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, save = function() run("save", { mine }, { input_surface = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
 			mine = { address = at, versioned_address = at, type_name = mine.type_name, name = name, value = mine.value, can = mine.can }
 			if own then own.resource = mine end
+			if context_of_latest_viewer then context_of_latest_viewer.resource = mine end
 			see_again()
 			noted:record_change("name")
 			if opened then opened.set_title(title_of(name)) end
@@ -2675,7 +2722,16 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, show_message = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
-		end, on_action_finished = did, actions = palette_items, visits = nil, steps = nil, hand = function(steps)
+		end, on_action_finished = did, take_over_finished_step = function(change, is_redone, has_same_undo_history)
+			local from, to = is_redone and undone or done, is_redone and done or undone
+			-- What it was opened with still has the step where it was before.
+			if has_same_undo_history then table.remove(from) end
+			to[#to + 1] = change
+			noted:record_change("done")
+			say((is_redone and "Redone: " or "Undone: ") .. change.text)
+			if past then past.changed() end
+			if own then program.save_state_immediately(own) end
+		end, actions = palette_items, visits = nil, steps = nil, hand = function(steps)
 			if own then own.steps = steps end
 			noted:record_change("name")
 			program.save()
@@ -2740,6 +2796,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			arrived, aimed = nil, { x = over_x, y = over_y }
 			show(now)
 		end
+		-- Whether that was so at the last movement (pdog.dragged_items).
+		local would_drop_put_folder_into_itself = false
 		local function show_drop(text)
 			--: is(text, String)
 			--: returns()
@@ -2789,19 +2847,21 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				-- It's taken, so that it isn't a drop on the desktop, and then nothing is done with it.
 				if is_dragged_out_of_folder_path and is_dragging_folder_out_of_own_path then return handed.OWN end
 				local as, to = program.find_accepted_media_type(given), target()
+				would_drop_put_folder_into_itself = program.drop_actions.would_put_folder_into_itself(given, to)
+				if would_drop_put_folder_into_itself then return nil end
 				-- A list of files doesn't show it as held there until a key says what would happen.
 				if is_dragged_out_of_folder_path and not program.drop_actions.verb(given, to) then show_held(nil) else show_held(given) end
 				local shows, does = given.set_drop_effect, program.drop_actions.verb(given, to)
 				if shows and does then shows((does == "move" or does == "trash") and "move" or does == "link" and "link" or "copy") end
 				show_drop(as and program.drop_actions.text(given, to) or "")
 				return as
-			end, on_drag_over_changed = function(is_over)
+			end, on_drag_over_changed = function(is_acceptable_data_over_window, is_any_data_over_window)
+				if is_acceptable_data_over_window then return end
 				local own_things = new.things
-				if own_things and not is_over then own_things.over(nil) end
-				if not is_over then
-					show_held(nil)
-					show_drop("")
-				end
+				if own_things then own_things.over(nil) end
+				show_held(nil)
+				-- Not every desktop shows with the pointer that nothing can be dropped there.
+				show_drop(is_any_data_over_window and would_drop_put_folder_into_itself and "Can't be put into itself" or "")
 			end, on_drop_or_paste = function(given, at)
 				if given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] then
 					-- A view that isn't being edited takes it as it takes a dropped file.
@@ -2815,7 +2875,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 						return
 					end
 				end
-				program.handle_drop_or_paste(given, target(), now_own, nil, at)
+				local target_folder = target()
+				program.drop_actions.check_whether_drop_puts_folder_into_itself(given, target_folder, function(would_put_folder_into_itself)
+					if would_put_folder_into_itself then return given.finish_reading() end
+					program.handle_drop_or_paste(given, target_folder, now_own, nil, at)
+				end)
 				if new.things then new.things.over(nil) end
 			end },
 			drop_beside = not inside and program.tabs and { takes = function(given)
@@ -2969,6 +3033,29 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local at = now and now.value.at
 				hear(type(at) == "string" and at or nil, found, one)
 			end)
+		end
+		-- A file object only reads the version of the file that it was created for. So if reading fails and the file was replaced
+		-- meanwhile, the first bytes are read from the new version.
+		local function read_first_bytes_of_current_file(hear)
+			--: is(hear, results.ResultCallback(String))
+			--: returns()
+			local function read_version(versioned_file_address, remaining_retry_count)
+				--: is(versioned_file_address, String); is(remaining_retry_count, Number)
+				--: returns()
+				reach.call(versioned_file_address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
+					if got.discriminator ~= "done" then
+						if remaining_retry_count == 0 then return hear(got) end
+						return find_now(function(current_file_address)
+							if not current_file_address or current_file_address == versioned_file_address then return hear(got) end
+							read_version(current_file_address, remaining_retry_count - 1)
+						end)
+					end
+					local value = got.value.value
+					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
+					hear(results.success(value))
+				end)
+			end
+			read_version(part.versioned_address, MAX_FIRST_BYTES_RETRIES)
 		end
 		local function read_again(hear)
 			--: is(hear, results.ResultCallback(String))
@@ -3140,7 +3227,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local follow_link = program.follow_link
 		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
 		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
-		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, width = at.width, height = at.height } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
+		local viewer_context = { against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, width = at.width, height = at.height } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
 			refused = why
 			noted:record_change("refused")
 		end, drag_of = function(input, among)
@@ -3196,14 +3283,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end, label = word_action, get_address = function() return mine.address end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.create_file(name, bytes, (thing.split_entry_address(mine.address)), own, said) end,
 			add_to = program.finish_adding_saved_file and save_item_into_folder or nil, save_as = program.continue_window_with_saved_file and save_item_and_continue_window or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
-			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
-				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
-					if got.discriminator ~= "done" then return hear(got) end
-					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
-					hear(results.success(value))
-				end)
-			end, read = read_once }, function(new)
+			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = read_first_bytes_of_current_file, read = read_once } --: is(viewer_context, way.ViewerContext)
+		context_of_latest_viewer = viewer_context
+		by.open(viewer_context, function(new)
 				if new then
 					-- Only for the Ways that were asked: a view has the text in its own form, and this could be another long one.
 					content = nil

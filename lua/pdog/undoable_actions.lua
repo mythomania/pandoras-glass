@@ -100,6 +100,11 @@ function Files.copy(thing_resource, target_folder_address, target_name, on_copie
 	--: is(thing_resource, Thing); is(target_folder_address, String); is(target_name, String); is(on_copied, Copied)
 	--: returns(Optional(results.Operation))
 end
+-- Returns the name of the first item that is the folder at folder_address or contains it, or nil.
+function Files.find_item_containing_folder(thing_resources, folder_address)
+	--: is(thing_resources, List(Thing)); is(folder_address, String)
+	--: returns(Optional(String))
+end
 Files.pack = {} --: is_interface_field(Files.pack, Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Operation) })))
 
 --: Done = Function({ Optional(Change), String }, {})
@@ -649,6 +654,11 @@ function M.new(o)
 		--: is(all, List(Thing)); is(to_folder_at, String); is(verb, String)
 		--: is(told, Done)
 		--: returns(results.Operation)
+		local containing_folder_name = files.find_item_containing_folder(all, to_folder_at)
+		if containing_folder_name then
+			told(nil, "“" .. containing_folder_name .. "” can't be moved into itself or into a folder inside it.")
+			return results.create_operation_sequence().operation
+		end
 		local many = o.many and o.many.of(all)
 		if many then return move_many(all, many, to_folder_at, verb, told) end
 		local steps, moved, to_place, running, notes = {}, {}, thing.strip_version(to_folder_at), results.create_operation_sequence_with_progress(), {}

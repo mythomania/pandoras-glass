@@ -51,7 +51,7 @@ local own_settings = require("pdog.settings")
 local pixel_images = require("draw.pixel_image")
 local pictures = require("image.image_reader")
 --: local screenshot_draft_storages = require("image.screenshot_draft_storage")
---: local screenshot_draft_storages = require("image.screenshot_draft_storage")
+--: local table_ways = require("pdog.viewers.table")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
 local results = require("results")
@@ -88,6 +88,7 @@ local zip_format = require("files.formats.zip")
 --:   properties = Optional(set_properties.SetProperties),
 --:   character_names = Function({}, { names.CharacterNames }),
 --:   screenshot_draft_storage = Optional(screenshot_draft_storages.ScreenshotDraftStorage),
+--:   create_database_copy_with_edits = Optional(table_ways.CreateDatabaseCopyWithEdits),
 --:   saving = savings.SaveQueue,
 --:   settings = own_settings.Settings,
 --:   person = elements.UserPreferences,
@@ -281,7 +282,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = open_video, play = play_video, memory = memory_allocator, takes_planes = gpu_selector and gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
-		require("pdog.viewers.table")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		require("pdog.viewers.table")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }, open_database = open_database, create_database_copy_with_edits = o.create_database_copy_with_edits, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
 		weights_ways.shown,
 		-- Only reached where models can't be drawn, or this one can't.

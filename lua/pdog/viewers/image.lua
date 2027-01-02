@@ -134,6 +134,14 @@ local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- How far from an edge a press still grabs it (logical pixels).
 local NEAR = 4
 
+-- A file extension begins with a letter here: the title of an unsaved screenshot has none, and ends with a time such as "18.45.05".
+local function split_file_extension(file_name)
+	--: is(file_name, String)
+	--: returns(String, Optional(String))
+	local name_without_extension, file_extension = file_name:match("^(.+)%.(%a[^.]*)$")
+	return name_without_extension or file_name, file_extension
+end
+
 -- Converts the visible part of a picture to JSON and back.
 local function part_json(part)
 	--: is(part, image_orientation.ImageRectangle)
@@ -342,10 +350,10 @@ return function(o)
 				local function new_name(new_ending)
 					--: is(new_ending, Optional(String))
 					--: returns(String)
-					local stem, ending = around.resource.name:match("^(.+)%.([^.]+)$")
+					local stem, ending = split_file_extension(around.resource.name)
 					local done = #shapes > 0 and " edited" or is_cropped() and " cropped" or ""
 					new_ending = new_ending or ending
-					return (stem or around.resource.name) .. done .. (new_ending and "." .. new_ending or "")
+					return stem .. done .. (new_ending and "." .. new_ending or "")
 				end
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, new_shapes, done)
@@ -590,7 +598,8 @@ return function(o)
 						-- A draft isn't a file that another program could be pointed to.
 						if not is_changed() and not around.is_draft then return nil end
 						-- Few programs can paste anything but PNG.
-						return { name = new_name("png"), type = "image/png", write = function(give)
+						local unsaved_content = { discriminator = "list", items = { part_json(part), drawings.serialize_items(shapes) } } --: is(unsaved_content, Json)
+						return { name = new_name("png"), type = "image/png", unsaved_content_identifier = "picture " .. json.serialize_surrogateescape(unsaved_content), write = function(give)
 							picture.crop(part, { format = "png", prefers_fast_png_compression = around.is_draft and picture.content:sub(1, 4) == "qoif" }, shapes, enlargement(), function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
@@ -699,7 +708,8 @@ return function(o)
 						local place = places.create_parameter(function(given)
 							local how, name = picture_formats.read(given.format), around.resource.name
 							local ending = how and picture_formats.find_file_extension(false, how.format)
-							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
+							local name_without_extension, file_extension = split_file_extension(name)
+							return name_without_extension .. "." .. (ending or file_extension or "png")
 						end, function(name, given)
 							if picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats()) then return name end
 							return name .. ".png"
@@ -760,8 +770,8 @@ return function(o)
 						end }
 						if without then rest[#rest + 1] = { id = "save_without_metadata", required_parameters = {}, run = function(_, context)
 							without(is_cropped() and part or nil, shapes, function(new, is_png, said)
-								local stem, ending = around.resource.name:match("^(.+)%.([^.]+)$")
-								if new then around.add((stem or around.resource.name) .. " without metadata" .. (is_png and ".png" or ending and "." .. ending or ""), new, said) else around.show_message(said) end
+								local stem, ending = split_file_extension(around.resource.name)
+								if new then around.add(stem .. " without metadata" .. (is_png and ".png" or ending and "." .. ending or ""), new, said) else around.show_message(said) end
 								context.finish()
 							end)
 						end } end

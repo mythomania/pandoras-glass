@@ -76,7 +76,7 @@ return function(outside)
 		-- The app waits for the "+" before it opens the window, so encoding starts only once that is on its way.
 		local received_bmp_bytes = bmp_bytes
 		if qoi_bytes or not received_bmp_bytes then return end
-		qoi_bytes = qoi_encoder.encode_binary_alpha_image_as_qoi(context.memory, bmp_encoder.decode_bmp_written_by_bmp_encoder(context.memory, received_bmp_bytes))
+		qoi_bytes = qoi_encoder.encode_binary_alpha_image_as_qoi(context.memory, bmp_encoder.decode_bmp_written_by_bmp_encoder(context.memory, received_bmp_bytes), function() end)
 		store_when_ready()
 	end })
 	while not is_client_gone and not is_stored do context.wait(-1) end

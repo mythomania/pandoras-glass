@@ -33,13 +33,13 @@ local URI_LIST, GNOME_COPIED_FILES = "text/uri-list", "x-special/gnome-copied-fi
 --:   has_unshared_unsaved_changes = Function({ Map(String, Boolean) }, { Boolean }),
 --: }
 -- running_instance_identifier: differs between running instances; only letters and digits. show_path_to_other_programs(path): the path as shown to the
--- user and given to programs that only take text. create_file_for_other_programs(name, bytes): the path of a new file with them, or
--- nil. copy_folder_for_other_apps(path, captured, on_copied): copies the folder to a new place, with the unsaved changes of the
+-- user and given to programs that only take text. create_file_for_other_programs(name, bytes, original_path): the path of a new file
+-- with them, which is a program if the original is one, or nil. copy_folder_for_other_apps(path, captured, on_copied): copies the folder to a new place, with the unsaved changes of the
 -- files in it: on_copied(its path), or on_copied(nil). report_unsaved_changes_problem(text): tells the person.
 --: OtherProgramAccessForCopies = {
 --:   running_instance_identifier = String,
 --:   show_path_to_other_programs = Function({ String }, { String }),
---:   create_file_for_other_programs = Function({ String, String }, { Optional(String) }),
+--:   create_file_for_other_programs = Function({ String, String, String }, { Optional(String) }),
 --:   report_unsaved_changes_problem = Function({ String }, {}),
 --: }
 --: is_data_type(OtherProgramAccessForCopies)
@@ -87,9 +87,11 @@ function M.create_unsaved_changes_in_offers(other_program_access, unsaved_file_c
 			captured = new
 			return new
 		end
-		-- A copy has what is seen when it's made; what is dragged, what is seen when it's dropped.
 		local captured_now = nil --: is(captured_now, Optional(unsaved_file_contents.CapturedFileContents))
-		if verb ~= "carry" then captured_now = capture() end
+		if verb ~= "carry" then captured_now = capture()
+		-- Some programs, such as PCManFM, only accept a drop after they have received the addresses, and only check that when the
+		-- pointer moves. So encoding a picture can't wait until they ask.
+		elseif has_unsaved_changes then capture() end
 		latest_by_place[verb == "carry" and "drag" or "clipboard"] = { captured_media_type = captured_media_type, capture_offered_files = capture }
 
 		local media_types = {} --: is(media_types, List(String))
@@ -127,7 +129,7 @@ function M.create_unsaved_changes_in_offers(other_program_access, unsaved_file_c
 					local file = files[path]
 					local shown_content = file and file.shown_content
 					if shown_content then
-						local new_path = other_program_access.create_file_for_other_programs(shown_content.shown_file_name, shown_content.shown_file_bytes)
+						local new_path = other_program_access.create_file_for_other_programs(shown_content.shown_file_name, shown_content.shown_file_bytes, path)
 						if not new_path then return told(nil) end
 						other_paths[path] = new_path
 					elseif file and #file.changed_files_inside > 0 then

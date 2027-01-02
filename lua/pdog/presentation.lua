@@ -116,8 +116,8 @@ function Passing.find_accepted_media_type(data_offer, is_drop)
 	--: is(data_offer, selections.DataOffer); is(is_drop, Boolean)
 	--: returns(Optional(String))
 end
-function Passing.on_drag_over_changed(is_dragged_over)
-	--: is(is_dragged_over, Boolean)
+function Passing.on_drag_over_changed(is_acceptable_data_over_window, is_any_data_over_window)
+	--: is(is_acceptable_data_over_window, Boolean); is(is_any_data_over_window, Boolean)
 	--: returns()
 end
 function Passing.on_drop_or_paste(data_offer, screen_spot)

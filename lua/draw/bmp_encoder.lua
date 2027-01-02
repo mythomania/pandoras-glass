@@ -8,6 +8,7 @@ local floor = math.floor
 local FILE_HEADER_BYTES, BITMAPINFOHEADER_BYTES, BITMAPV4HEADER_BYTES = 14, 40, 108
 local BI_RGB, BI_BITFIELDS, LCS_SRGB = 0, 3, "BGRs"
 local PIXELS_PER_METER = 2835
+local PIXELS_BETWEEN_PAUSES = 65536
 
 local M = {}
 
@@ -18,13 +19,15 @@ local function encode_u32(value)
 	return string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 2 ^ 24))
 end
 
--- image: every pixel is either opaque or fully transparent (all four channels 0), as the pixels of a screenshot are.
-function M.encode_binary_alpha_image_as_bmp(memory, image)
-	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+-- image: every pixel is either opaque or fully transparent (all four channels 0), as the pixels of a screenshot are. pause: called
+-- regularly, as tens of megabytes are copied for a large image.
+function M.encode_binary_alpha_image_as_bmp(memory, image, pause)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage); is(pause, Function({}, {}))
 	--: returns(String)
 	local pixels, width, height = image.pixels, image.width, image.height
 	local has_transparent_pixels = false
 	for index = 0, width * height - 1 do
+		if index % PIXELS_BETWEEN_PAUSES == PIXELS_BETWEEN_PAUSES - 1 then pause() end
 		if pixels:get(index) < 2 ^ 24 then
 			has_transparent_pixels = true
 			break
@@ -43,7 +46,12 @@ function M.encode_binary_alpha_image_as_bmp(memory, image)
 		header = header .. encode_u32(0x00ff0000) .. encode_u32(0x0000ff00) .. encode_u32(0x000000ff) .. encode_u32(0xff000000)
 			.. LCS_SRGB .. string.rep("\0", 48)
 	end
-	return header .. pixels:bytes():text(0, pixel_bytes)
+	local pixel_memory, parts = pixels:bytes(), { header } --: is(parts, List(String))
+	for offset = 0, pixel_bytes - 1, PIXELS_BETWEEN_PAUSES * 4 do
+		parts[#parts + 1] = pixel_memory:text(offset, math.min(PIXELS_BETWEEN_PAUSES * 4, pixel_bytes - offset))
+		pause()
+	end
+	return table.concat(parts)
 end
 
 -- The width, height and pixels of a BMP file that encode_binary_alpha_image_as_bmp wrote.

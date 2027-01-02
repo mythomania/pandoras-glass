@@ -15,6 +15,7 @@ local M = {}
 --: local Json = json.Json
 
 -- captured_files: by the key of the file (key_of_file_address). disk_path_of_address: nil where it isn't a file on this computer.
+-- copy_execute_permission(original_path, new_path): the copy of a program is a program too: nil, or why not.
 -- write_bytes_to_disk_path(path, bytes), remove_file_at_disk_path(path): nil, or why not. create_folder_for_copies(): a new empty folder, or nil and why not.
 -- resource_client: writes the copy into the target folder.
 --: DiskFileAccessForCopies = {
@@ -25,6 +26,7 @@ local M = {}
 --:   file_address_of_disk_path = Function({ String }, { String }),
 --:   resource_client_for_writing_copies = reaching.ResourceClient,
 --:   write_bytes_to_disk_path = Function({ String, String }, { Optional(String) }),
+--:   copy_execute_permission = Function({ String, String }, { Optional(String) }),
 --:   remove_file_at_disk_path = Function({ String }, { Optional(String) }),
 --:   create_folder_for_copies = Function({}, { Optional(String), String }),
 --: }
@@ -77,7 +79,9 @@ function M.create_files_writing_unsaved_changes(disk_file_access, captured_files
 			local new_file = { discriminator = "object", fields = { name = target_name, content = shown_content.shown_file_bytes } } --: is(new_file, Json)
 			disk_file_access.resource_client_for_writing_copies.call(folder_address, "add_file", new_file, function(result)
 				if result.discriminator ~= "done" then return on_copied(results.error_message_from_result(result), {}, nil) end
-				on_copied(nil, {}, nil)
+				local original_path, new_folder_path = disk_file_access.disk_path_of_address(one.address), disk_file_access.disk_path_of_address(folder_address)
+				local why = original_path and new_folder_path and disk_file_access.copy_execute_permission(original_path, new_folder_path .. "/" .. target_name)
+				on_copied(why and "“" .. target_name .. "” can't be made executable: " .. why or nil, {}, why and target_name or nil)
 			end)
 			return { cancel = function() end }
 		end
@@ -136,7 +140,7 @@ function M.create_files_writing_unsaved_changes(disk_file_access, captured_files
 		return steps.operation
 	end
 
-	local writing = { trashed = files.trashed, inside_at = files.inside_at, carry = files.carry, key = files.key, is_in_trash = files.is_in_trash, put_in_trash = files.put_in_trash, put_back = files.put_back, keep_in_trash = files.keep_in_trash, copy = copy, pack = pack_files and pack or nil } --: is(writing, doing.Files)
+	local writing = { trashed = files.trashed, inside_at = files.inside_at, carry = files.carry, key = files.key, is_in_trash = files.is_in_trash, put_in_trash = files.put_in_trash, put_back = files.put_back, keep_in_trash = files.keep_in_trash, find_item_containing_folder = files.find_item_containing_folder, copy = copy, pack = pack_files and pack or nil } --: is(writing, doing.Files)
 	return writing
 end
 

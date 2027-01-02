@@ -26,15 +26,10 @@ local sources = require("video.media_source")
 --: }
 return function(save_queue, get_path_from_address, get_folder, find_index_of_path, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, open_image_source)
 	--: is(save_queue, savings.SaveQueue); is(get_path_from_address, Function({ String }, { Optional(String) })); is(get_folder, left_out.GetFolder); is(find_index_of_path, Function({ String }, { Optional(file_search.Place) }))
-	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(open_image_source, Function({ sources.MediaSource, pictures.ImageOpenedCallback, Optional(pictures.ImageInfo) }, { pictures.Request }))
+	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(open_image_source, Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }))
 	--: returns(FilePropertyReaders)
 	local on_disk, disk = { path_of = get_path_from_address }, { at = get_folder }
-	local function open_picture(from, told)
-		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
-		--: returns(pictures.Request)
-		return open_image_source(from, told, nil)
-	end
-	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = memory_allocator, open = open_picture, create_png_chunk = require("draw.png_chunk").create_encoder(memory_allocator).encode_chunk,
+	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = memory_allocator, open = open_image_source, create_png_chunk = require("draw.png_chunk").create_encoder(memory_allocator).encode_chunk,
 		flattened_image_reader = require("image.flattened_reading").create_flattened_image_reader({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, memory = memory_allocator }) })
 	local executables = executable_facts.new({ file_exists = function(path) return file_system.status(path) ~= nil end })
 	local properties = require("pdog.file_properties").chain({ pictures = metadata.property_reader, executables = executables, memory = memory_allocator })

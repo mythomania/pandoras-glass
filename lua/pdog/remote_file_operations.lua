@@ -1,8 +1,9 @@
 -- pdog.undoable_actions's Files, for what is on another computer, which does it there (pdog.remote_files).
 --
---   files_there(reach, files_at, removed_at) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
+--   files_there(reach, files_at, removed_at, find_item_containing_folder) -> Files. files_at: the address of the RemoteFiles. removed_at: of the folder with what they have moved to the trash
 local texts = require("unicode.text_operations")
 local doing = require("pdog.undoable_actions")
+local containing_folders = require("pdog.find_item_containing_folder")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
@@ -17,8 +18,8 @@ local function object(fields)
 	return { discriminator = "object", fields = fields }
 end
 
-return function(reach, files_at, removed_at)
-	--: is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String)
+return function(reach, files_at, removed_at, find_item_containing_folder)
+	--: is(reach, reaching.ResourceClient); is(files_at, String); is(removed_at, String); is(find_item_containing_folder, containing_folders.FindItemContainingFolder)
 	-- A folder as a parameter, which needs the address with the version.
 	local function given_folder(at, told)
 		--: is(at, String); is(told, Function({ Optional(Json), String }, {}))
@@ -77,6 +78,6 @@ return function(reach, files_at, removed_at)
 			if folder == nil then return told(why) end
 			reach.call(one.versioned_address, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 		end)
-	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
+	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end, find_item_containing_folder = find_item_containing_folder } --: is(files, doing.Files)
 	return files
 end

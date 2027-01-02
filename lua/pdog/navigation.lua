@@ -52,6 +52,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   can_be_navigation_container = Function({ String }, { Boolean }),
 --:   parent_of = Function({ String }, { Optional(String), String, String }),
 --:   visits = Optional(Function({ Optional(Json) }, { visits.Visits })),
+--:   window_replacements = thing_window.WindowReplacements,
 --:   add_as_tab_beside_window = Function({ Own, Own }, {}),
 --: }
 --: is_data_type(Options)
@@ -161,15 +162,18 @@ function M.new(o)
 		local before, steps = own.visits, own.steps
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
+		o.window_replacements.begin_replacement(own)
 		o.open(own.resource.address, own.resource.name, { discriminator = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
+				o.window_replacements.finish_replacement(own, nil, false)
 				own.show_message(why)
 				return arrived(own, own)
 			end
 			o.on_resource_reopened(new.resource.address)
 			new.visits = before
 			new.hand(steps)
+			o.window_replacements.finish_replacement(own, new, true)
 			arrived(own, new)
 		end, own, nil)
 	end

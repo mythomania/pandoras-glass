@@ -10,6 +10,7 @@ local pixel_images = require("draw.pixel_image")
 local qoi_decoder = require("draw.qoi_decoder")
 local qoi_encoder = require("draw.qoi_encoder")
 local screenshot_draft_storages = require("image.screenshot_draft_storage")
+local sliced_computation = require("media.sliced_computation")
 local streams = require("net.streams")
 local file_systems = require("files.file_system")
 local results = require("results")
@@ -21,8 +22,8 @@ return function(start_worker_process, memory_allocator, event_loop, generate_ran
 	--: is(file_system, file_systems.FileSystem); is(report_draft_write_failure, Function({ String }, {}))
 	--: returns(screenshot_draft_storages.ScreenshotDraftStorage)
 	local png_row_encoders = create_png_row_encoders(memory_allocator)
-	local function encode_screenshot_as_png(image, has_transparent_pixels)
-		--: is(image, pixel_images.PixelImage); is(has_transparent_pixels, Boolean)
+	local function encode_screenshot_as_png(image, has_transparent_pixels, pause)
+		--: is(image, pixel_images.PixelImage); is(has_transparent_pixels, Boolean); is(pause, Function({}, {}))
 		--: returns(String)
 		local row_encoder = png_row_encoders.create_row_encoder({ width = image.width, height = image.height, output_bits_per_channel = 8, is_gray = false, has_alpha = has_transparent_pixels, chunks = {}, is_fast_compression = true })
 		local pixels, width = image.pixels, image.width
@@ -36,8 +37,8 @@ return function(start_worker_process, memory_allocator, event_loop, generate_ran
 				row:set(x * 4 + 2, pixel % 256)
 				row:set(x * 4 + 3, math.floor(pixel / 2 ^ 24) % 256)
 			end
-		end, image.height, function() end)
-		return row_encoder.finish_file()
+		end, image.height, pause)
+		return row_encoder.finish_file(pause)
 	end
 	return screenshot_draft_storages.create_screenshot_draft_storage({
 		screenshot_pixel_memory = memory_allocator, screenshot_event_loop = event_loop, generate_placeholder_random_bytes = generate_random_bytes,
@@ -53,5 +54,6 @@ return function(start_worker_process, memory_allocator, event_loop, generate_ran
 		end,
 		report_draft_write_failure = report_draft_write_failure, set_placeholder_reader = large_images.set_placeholder_reader,
 		create_encoder_stream_link = streams.create_link,
+		compute_bytes_in_slices = function(compute_bytes, on_bytes_computed) return sliced_computation.run_in_slices(event_loop, compute_bytes, on_bytes_computed) end,
 	})
 end

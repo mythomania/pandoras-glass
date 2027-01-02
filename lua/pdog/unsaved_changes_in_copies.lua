@@ -24,14 +24,16 @@ local M = {}
 --:   find_captured_contents_of_offer = Function({ Map(String, Boolean) }, { Optional(unsaved_file_contents.CapturedFileContents) }),
 --:   is_offer_with_unshared_unsaved_changes = Function({ Map(String, Boolean) }, { Boolean }),
 --:   prepare_copy_of_things = pasting.PrepareCopyWithUnsavedChanges,
+--:   check_contains_all_changes = Function({ String, Optional(unsaved_file_contents.ShownFileContent), Function({ Boolean }, {}) }, {}),
 --:   create_files_for_other_programs = Function({ List(Thing), Boolean, Function({ Map(Number, String) }, {}) }, {}),
 --: }
 
 -- list_resource_windows(): the one that a file list brings forward for a file comes first among those of the file. open_view_without_window:
 -- as in pdog.unsaved_file_contents, by key. find_thing_by_file_key(key, on_found): on_found(the thing), or on_found(nil, why not).
--- create_folder_for_copies(): the path of a new empty folder for files that other programs read. create_file_for_other_programs(name, bytes):
+-- create_folder_for_copies(): the path of a new empty folder for files that other programs read. create_file_for_other_programs(name, bytes, original_path):
 -- the path of a new file with them. is_draft_path(path): whether the file there has no place yet (docs/capture.md).
 -- create_undoable_actions_over_files(files): the program's undoable actions, over these file operations.
+-- set_copied_drafts_aside: as in pdog.undoable_actions_for_drafts.
 
 --: UnsavedChangesInCopiesDependencies = {
 --:   create_unsaved_file_contents_reader = Function({ Function({}, { List(unsaved_file_contents.OpenFileWindow) }) }, { unsaved_file_contents.UnsavedFileContents }),
@@ -43,6 +45,7 @@ local M = {}
 --:   find_thing_by_file_key = Function({ String, Function({ Optional(Thing), String }, {}) }, {}),
 --:   program_undoable_actions = doing.UndoableActions,
 --:   create_undoable_actions_over_files = Function({ doing.Files }, { doing.UndoableActions }),
+--:   set_copied_drafts_aside = Function({ doing.UndoableActions, Map(String, unsaved_file_contents.CapturedFile) }, { doing.UndoableActions }),
 --: }
 --: is_data_type(UnsavedChangesInCopiesDependencies)
 
@@ -115,6 +118,7 @@ function M.create_unsaved_changes_in_copies(dependencies)
 	local unsaved_changes_offers = dependencies.create_offers_with_unsaved_changes(other_program_access, unsaved_file_contents_reader, copy_folder_for_other_programs)
 
 	local unsaved_changes_in_copies = {
+		check_contains_all_changes = unsaved_file_contents_reader.check_contains_all_changes,
 		include_unsaved_changes_in_offer = function(offered, things, verb, from_window)
 			local window_content = nil --: is(window_content, Optional(unsaved_file_contents.ResourceWindowShownContent))
 			if from_window and not from_window.folder() and not from_window.against then
@@ -131,8 +135,8 @@ function M.create_unsaved_changes_in_copies(dependencies)
 				if not captured_files then return on_failed(why) end
 				local has_changes = false
 				for _, captured_file in pairs(captured_files) do has_changes = has_changes or captured_file.shown_content ~= nil or #captured_file.changed_files_inside > 0 end
-				if not has_changes then return on_prepared(things, dependencies.program_undoable_actions) end
-				on_prepared(name_things_by_shown_content(things, captured_files, key_of_file_address), dependencies.create_undoable_actions_over_files(create_files_writing(captured_files)))
+				local copying_actions = has_changes and dependencies.create_undoable_actions_over_files(create_files_writing(captured_files)) or dependencies.program_undoable_actions
+				on_prepared(has_changes and name_things_by_shown_content(things, captured_files, key_of_file_address) or things, dependencies.set_copied_drafts_aside(copying_actions, captured_files))
 			end)
 		end,
 		create_files_for_other_programs = function(things, is_only_drafts, on_created)
@@ -155,7 +159,7 @@ function M.create_unsaved_changes_in_copies(dependencies)
 					local captured = captured_files[path]
 					local shown_content = captured and captured.shown_content
 					if shown_content then
-						local new_path = other_program_access.create_file_for_other_programs(shown_content.shown_file_name, shown_content.shown_file_bytes)
+						local new_path = other_program_access.create_file_for_other_programs(shown_content.shown_file_name, shown_content.shown_file_bytes, path)
 						created[i] = new_path and other_program_access.show_path_to_other_programs(new_path)
 						if not created[i] then return other_program_access.report_unsaved_changes_problem("Can't create a file with the unsaved changes.") end
 					elseif captured and #captured.changed_files_inside > 0 then

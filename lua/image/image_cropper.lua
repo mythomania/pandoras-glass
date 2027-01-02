@@ -310,7 +310,11 @@ function M.create_image_cropper(options)
 				row_encoder.encode_rows(read_blended_row, image.height, pause)
 			end, function(error_message)
 				if error_message then return callback(nil, error_message) end
-				callback({ bytes = row_encoder.finish_file(), format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
+				local file_bytes = "" --: is(file_bytes, String)
+				run_in_slices(function(pause) file_bytes = row_encoder.finish_file(pause) end, function(finishing_error_message)
+					if finishing_error_message then return callback(nil, finishing_error_message) end
+					callback({ bytes = file_bytes, format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
+				end)
 			end)
 		end
 		if not source_image.has_alpha then return encode_rows(false) end

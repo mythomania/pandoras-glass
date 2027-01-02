@@ -166,6 +166,7 @@ end
 
 local ADDING_UNSUPPORTED_MESSAGE = "nothing can be added there"
 
+
 -- get_entry_by_name(folder, name, callback): Calls find_entry_by_name, but fails if there is no such entry.
 function M.get_entry_by_name(folder, name, callback)
 	--: is(folder, Folder)
@@ -315,11 +316,15 @@ end
 --   copy_file loses. A caller that removes the original afterwards has to keep it if there are any.
 --   If it fails, the files that were already copied remain.
 -- max_bytes: Fails if the files contain more than this in total. nil: no limit.
-function M.copy_folder(source_folder, destination, max_bytes, callback)
+-- on_copy_found_in_source(): Called if the destination is inside of the source folder. The copy itself isn't copied then. Requires a
+--   destination name that nothing in the source folder has, because storages can't always tell whether two folders are the same. nil: The
+--   destination is never inside of the source folder.
+function M.copy_folder(source_folder, destination, max_bytes, callback, on_copy_found_in_source)
 	--: is(source_folder, Folder)
 	--: is(destination, EntryDestination)
 	--: is(max_bytes, Optional(Number))
 	--: is(callback, results.ResultCallback(results.WithDataLosses(Subfolder)))
+	--: is(on_copy_found_in_source, Optional(Function({}, {})))
 	--: returns(Operation)
 	local operation_sequence, data_losses, copied_file_count, copied_bytes = results.create_operation_sequence_with_progress(), {}, 0, 0
 	--: is(data_losses, List(results.DataLoss))
@@ -365,7 +370,10 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 				local entry = table.remove(remaining_entries)
 				if not entry then return continuation() end
 				local name = entry.name
-				if entry.discriminator == "folder" then
+				if entry.discriminator == "folder" and on_copy_found_in_source and name == destination.name then
+					on_copy_found_in_source()
+					copy_next_entry()
+				elseif entry.discriminator == "folder" then
 					local add_folder = target_folder.add_folder
 					if not add_folder then return callback(results.failed(ADDING_UNSUPPORTED_MESSAGE)) end
 					operation_sequence.set_current_operation(add_folder(name, function(subfolder_result)

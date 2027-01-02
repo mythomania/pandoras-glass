@@ -4,9 +4,9 @@
 -- gzip(data): Returns the data in gzip format. All of it is one block with one set of codes, so this is meant for texts and not for videos.
 -- deflate_chunk(data, is_last): Returns a part of a DEFLATE stream, as gzip and ZIP files contain it. The parts for consecutive chunks can
 --   be concatenated, so not all of the data has to be in memory.
--- deflate_with_matches_at_one_distance(data, count, distance): A whole DEFLATE stream of the first `count` bytes, several times as fast as
---   deflate_chunk: a match is only a repetition of what is `distance` bytes back, and one pair of Huffman codes is for all of it.
---   For filtered image rows, where the size of a pixel is the distance.
+-- deflate_with_matches_at_one_distance(data, count, distance, pause): A whole DEFLATE stream of the first `count` bytes, several times as fast
+--   as deflate_chunk: a match is only a repetition of what is `distance` bytes back, and one pair of Huffman codes is for all of it.
+--   For filtered image rows, where the size of a pixel is the distance. pause: called regularly, as this can take more than a second.
 local bit = require("bit")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
@@ -16,6 +16,8 @@ local memories = require("bind.memory")
 local floor, max, min = math.floor, math.max, math.min
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 
+-- How many literals and matches are found or written between two pauses.
+local SYMBOLS_BETWEEN_PAUSES = 16384
 -- The maximum distance of a match, and the limits of its length (RFC 1951, section 3.2.5).
 local WINDOW_SIZE, MIN_MATCH_LENGTH, MAX_MATCH_LENGTH = 32768, 3, 258
 -- MAX_CANDIDATES: How many earlier positions with the same hash are compared for each match.
@@ -317,15 +319,20 @@ return function(memory)
 		return table.concat(output_parts) .. (is_last and "" or "\0\0\255\255")
 	end
 
-	local function deflate_with_matches_at_one_distance(data, count, distance)
-		--: is(data, memories.Bytes); is(count, Number); is(distance, Number)
+	local function deflate_with_matches_at_one_distance(data, count, distance, pause)
+		--: is(data, memories.Bytes); is(count, Number); is(distance, Number); is(pause, Function({}, {}))
 		--: returns(String)
 		-- Calls on_literal with each byte that isn't part of a match, and on_match with the length of each match.
 		local function scan_repetitions(on_literal, on_match)
 			--: is(on_literal, Function({ Number }, {})); is(on_match, Function({ Number }, {}))
 			--: returns()
-			local position = 0
+			local position, symbols_until_pause = 0, SYMBOLS_BETWEEN_PAUSES
 			while position < count do
+				symbols_until_pause = symbols_until_pause - 1
+				if symbols_until_pause == 0 then
+					symbols_until_pause = SYMBOLS_BETWEEN_PAUSES
+					pause()
+				end
 				local length = 0
 				if position >= distance then
 					local longest = min(MAX_MATCH_LENGTH, count - position)

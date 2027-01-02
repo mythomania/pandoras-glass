@@ -10,14 +10,16 @@
 --     has_any_unsaved_changes(paths): one of these files, or a file in one of these folders, has unsaved changes, or is a draft
 --     capture_file_contents(paths, window_content) -> a CapturedFileContents of the files and folders at these paths, as they are
 --       now: window_content is what the window of one of them shows, and nil for a file list
+--     check_contains_all_changes(path, content, on_checked): on_checked(whether content, as it was captured earlier, is still all
+--       that there is of the file: no window of it shows anything else, and nothing else is kept of it)
 local results = require("results")
 local way = require("pdog.viewer")
 
 local M = {}
 
 -- What is copied of a file that has unsaved changes. shown_file_name: can differ from the file's name, as its ending says what the
--- bytes are.
---: ShownFileContent = { shown_file_name = String, shown_media_type = String, shown_file_bytes = String }
+-- bytes are. shown_content_identifier: as in pdog.viewer, Given.
+--: ShownFileContent = { shown_file_name = String, shown_media_type = String, shown_file_bytes = String, shown_content_identifier = Optional(String) }
 -- A file with unsaved changes below a folder. path_inside_folder: relative to that folder.
 --: ChangedFileInsideFolder = { path_inside_folder = String, changed_file_content = ShownFileContent }
 -- shown_content: nil: the file is copied as it is. changed_files_inside: of a folder.
@@ -34,15 +36,18 @@ local M = {}
 --:   has_any_unsaved_changes = Function({ List(String) }, { Boolean }),
 --:   is_draft_file_path = Function({ String }, { Boolean }),
 --:   capture_file_contents = Function({ List(String), Optional(ResourceWindowShownContent) }, { CapturedFileContents }),
+--:   check_contains_all_changes = Function({ String, Optional(ShownFileContent), Function({ Boolean }, {}) }, {}),
 --: }
 -- list_open_file_windows: the window that a file list would bring forward for a path comes first among those of the path.
 -- list_paths_with_kept_unsaved_changes: of the files whose changes are kept for when they're opened again (pdog.edited_texts),
 -- which includes files that a window shows. open_view_without_window(path, on_opened): restores the view of the file there, as a
--- window would: on_opened(view), or on_opened(nil, why). The caller closes it. list_draft_paths(): the drafts (pdog.program).
+-- window would: on_opened(view), or on_opened(nil, why). The caller closes it. count_kept_view_states(path): of how many closed
+-- windows of the file there are unsaved changes that can be different (pdog.edited_texts). is_draft_path: pdog.program's drafts.
 --: UnsavedFileContentsDependencies = {
 --:   list_open_file_windows = Function({}, { List(OpenFileWindow) }),
 --:   list_paths_with_kept_unsaved_changes = Function({}, { List(String) }),
 --:   open_view_without_window = Function({ String, Function({ Optional(way.View), String }, {}) }, {}),
+--:   count_kept_view_states = Function({ String }, { Number }),
 --:   is_draft_path = Function({ String }, { Boolean }),
 --: }
 --: is_data_type(UnsavedFileContentsDependencies)
@@ -87,7 +92,7 @@ function M.create_unsaved_file_contents(dependencies)
 		--: returns()
 		given.write(function(bytes)
 			if not bytes then return on_told(nil, "Can't read “" .. name_of(path) .. "” with its unsaved changes.") end
-			on_told({ shown_file_name = given.name, shown_media_type = given.type, shown_file_bytes = bytes }, "")
+			on_told({ shown_file_name = given.name, shown_media_type = given.type, shown_file_bytes = bytes, shown_content_identifier = given.unsaved_content_identifier }, "")
 		end)
 	end
 
@@ -184,6 +189,31 @@ function M.create_unsaved_file_contents(dependencies)
 		end }
 	end
 
+	local function check_contains_all_changes(path, content, on_checked)
+		--: is(path, String); is(content, Optional(ShownFileContent)); is(on_checked, Function({ Boolean }, {}))
+		--: returns()
+		local function is_content(given, has_unsaved_changes)
+			--: is(given, Optional(way.Given)); is(has_unsaved_changes, Boolean)
+			--: returns(Boolean)
+			if not given then return not has_unsaved_changes end
+			return content ~= nil and given.unsaved_content_identifier ~= nil and given.unsaved_content_identifier == content.shown_content_identifier
+		end
+		for _, open_window in ipairs(dependencies.list_open_file_windows()) do
+			if open_window.window_file_path == path and not is_content(open_window.tell_window_content(), open_window.window_has_unsaved_changes()) then return on_checked(false) end
+		end
+		if dependencies.count_kept_view_states(path) > 1 then return on_checked(false) end
+		local is_kept = false
+		for _, kept_path in ipairs(dependencies.list_paths_with_kept_unsaved_changes()) do is_kept = is_kept or kept_path == path end
+		if not is_kept then return on_checked(true) end
+		dependencies.open_view_without_window(path, function(view)
+			if not view then return on_checked(false) end
+			local tell, has_unsaved_changes = view.given, view.unsaved
+			local is_all = is_content(tell and tell() or nil, has_unsaved_changes ~= nil and has_unsaved_changes())
+			view.close(function() end)
+			on_checked(is_all)
+		end)
+	end
+
 	-- Each changed path is looked up with the folders that it's in, as there can be very many paths.
 	local function has_any_unsaved_changes(paths)
 		--: is(paths, List(String))
@@ -203,7 +233,7 @@ function M.create_unsaved_file_contents(dependencies)
 		return false
 	end
 
-	local own = { capture_file_contents = capture_file_contents, has_any_unsaved_changes = has_any_unsaved_changes, is_draft_file_path = dependencies.is_draft_path } --: is(own, UnsavedFileContents)
+	local own = { check_contains_all_changes = check_contains_all_changes, capture_file_contents = capture_file_contents, has_any_unsaved_changes = has_any_unsaved_changes, is_draft_file_path = dependencies.is_draft_path } --: is(own, UnsavedFileContents)
 	return own
 end
 

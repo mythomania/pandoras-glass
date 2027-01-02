@@ -7,12 +7,14 @@ local pixel_images = require("draw.pixel_image")
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 
 local HEADER_BYTE_COUNT, END_MARKER_BYTE_COUNT = 14, 8
+local PIXELS_BETWEEN_PAUSES = 65536
 
 local M = {}
 
--- Returns the image and whether a pixel is transparent, or nil and what is wrong with the file.
-function M.decode_qoi_file(memory, qoi_bytes)
-	--: is(memory, memories.Memory); is(qoi_bytes, String)
+-- Returns the image and whether a pixel is transparent, or nil and what is wrong with the file. pause: called regularly, as a
+-- large image takes a fraction of a second.
+function M.decode_qoi_file(memory, qoi_bytes, pause)
+	--: is(memory, memories.Memory); is(qoi_bytes, String); is(pause, Function({}, {}))
 	--: returns(Optional(pixel_images.PixelImage), Boolean, Optional(String))
 	if qoi_bytes:sub(1, 4) ~= "qoif" or #qoi_bytes < HEADER_BYTE_COUNT + END_MARKER_BYTE_COUNT then return nil, false, "not a QOI file" end
 	local function get_u32_big_endian(offset)
@@ -30,6 +32,7 @@ function M.decode_qoi_file(memory, qoi_bytes)
 	local offset, run = HEADER_BYTE_COUNT, 0
 	local red, green, blue, alpha, pixel = 0, 0, 0, 255, 0xff000000
 	for index = 0, pixel_count - 1 do
+		if index % PIXELS_BETWEEN_PAUSES == PIXELS_BETWEEN_PAUSES - 1 then pause() end
 		if run > 0 then
 			run = run - 1
 		else

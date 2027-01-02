@@ -308,7 +308,7 @@ function M.new(o)
 					for _, one in ipairs(found) do
 						if stays and stays(one) then staying[#staying + 1] = one else moving[#moving + 1] = one end
 					end
-					if #staying > 0 then copy(staying, folder_at, from, told) end
+					if #staying > 0 then copy(staying, folder_at, from, told, captured_file_contents) end
 					if #moving > 0 or #staying == 0 then move(moving, folder_at, from, told) end
 				end
 			elseif verb == "copy" then
@@ -345,17 +345,29 @@ function M.new(o)
 					return ask(i + 1)
 				end
 				local _, name = thing.split_entry_address(place)
-				reach.find_resource(place, function(other)
-					-- A folder has another address with each file in it, but it's still the one that was cut.
-					local own, now = nil, other.discriminator == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
-					local number = verb == "take" and cut and cut.numbers[o.key(place)]
-					if cut and number then own = cut.thing(number) end
-					if other.discriminator == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
-						found[#found + 1] = { address = place, versioned_address = other.value.address, type_name = now.type_name, name = now.name, value = now.value, can = now.can }
-						return ask(i + 1)
-					end
-					local called = "“" .. (name or "It") .. "”"
-					lost[#lost + 1] = other.discriminator == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
+				local function find_changed()
+					--: returns()
+					reach.find_resource(place, function(other)
+						-- A folder has another address with each file in it, but it's still the one that was cut.
+						local own, now = nil, other.discriminator == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
+						local number = verb == "take" and cut and cut.numbers[o.key(place)]
+						if cut and number then own = cut.thing(number) end
+						if other.discriminator == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
+							found[#found + 1] = { address = place, versioned_address = other.value.address, type_name = now.type_name, name = now.name, value = now.value, can = now.can }
+							return ask(i + 1)
+						end
+						local called = "“" .. (name or "It") .. "”"
+						lost[#lost + 1] = other.discriminator == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
+						ask(i + 1)
+					end)
+				end
+				if verb ~= "copy" or not captured_file_contents then return find_changed() end
+				-- What was captured of a file can be pasted also after it went away, as a draft does once it was pasted into a folder.
+				captured_file_contents.read_captured_files(function(captured_files)
+					local captured = captured_files and captured_files[o.key(place)]
+					local shown_content = captured and captured.shown_content
+					if not shown_content then return find_changed() end
+					found[#found + 1] = { address = place, versioned_address = place, type_name = "files.file.File", name = shown_content.shown_file_name, value = {}, can = {} }
 					ask(i + 1)
 				end)
 			end)

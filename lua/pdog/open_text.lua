@@ -514,7 +514,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if not is_changed() then return nil end
 		-- As it's shown at this moment, in the file's encoding.
 		local bytes = s.encoding.bytes(text_files.write(on:get_text(), s.form))
-		local shown = { name = around.resource.name, type = "text/plain", write = function(give) give(bytes) end } --: is(shown, way.Given)
+		local shown = { name = around.resource.name, type = "text/plain", write = function(give) give(bytes) end, unsaved_content_identifier = "text " .. text_files.digest_of(on:get_content()) } --: is(shown, way.Given)
 		return shown
 	end, unsaved = function()
 		noted:record_read("unsaved")

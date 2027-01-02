@@ -8,13 +8,15 @@ local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 
 local OP_INDEX, OP_DIFF, OP_LUMA, OP_RUN, OP_RGB, OP_RGBA = 0, 0x40, 0x80, 0xc0, 0xfe, 0xff
 local MAX_RUN, HEADER_BYTES, END_MARKER = 62, 14, "\0\0\0\0\0\0\0\1"
+local PIXELS_BETWEEN_PAUSES = 65536
 
 local M = {}
 
 -- image: every pixel is either opaque or fully transparent (all four channels 0), as the pixels of a screenshot are. The file
--- is in sRGB, with an alpha channel only if a pixel is transparent.
-function M.encode_binary_alpha_image_as_qoi(memory, image)
-	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+-- is in sRGB, with an alpha channel only if a pixel is transparent. pause: called regularly, as a large image takes a fraction of
+-- a second.
+function M.encode_binary_alpha_image_as_qoi(memory, image, pause)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage); is(pause, Function({}, {}))
 	--: returns(String)
 	local pixels, width, height = image.pixels, image.width, image.height
 	local pixel_count = width * height
@@ -34,6 +36,7 @@ function M.encode_binary_alpha_image_as_qoi(memory, image)
 	local seen = memory.UInt32s(64)
 	local offset, previous, run = HEADER_BYTES, 0xff000000, 0
 	for index = 0, pixel_count - 1 do
+		if index % PIXELS_BETWEEN_PAUSES == PIXELS_BETWEEN_PAUSES - 1 then pause() end
 		local pixel = pixels:get(index)
 		if pixel == previous then
 			run = run + 1

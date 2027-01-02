@@ -20,11 +20,14 @@ local band, rshift = bit.band, bit.rshift
 -- into the memory: from 0 to 255 or 65535, not premultiplied.
 --: PixelRowReader = Function({ Number, memories.Int32s }, {})
 -- encode_rows(read_row, count, pause): the next `count` rows, from top to bottom. pause: called after each row.
--- finish_file(): the bytes of the file. Call it once, after all rows.
---: PngRowEncoder = { encode_rows = Function({ PixelRowReader, Number, Function({}, {}) }, {}), finish_file = Function({}, { String }) }
+-- finish_file(pause): the bytes of the file. Call it once, after all rows. pause: called regularly, as with fast compression everything is
+-- compressed only now.
+--: PngRowEncoder = { encode_rows = Function({ PixelRowReader, Number, Function({}, {}) }, {}), finish_file = Function({ Function({}, {}) }, { String }) }
 --: PngRowEncoders = { create_row_encoder = Function({ PngRowEncoderOptions }, { PngRowEncoder }) }
 
 local COMPRESSED_PART_BYTES = 16384
+-- How many bytes of a large part are checksummed or written between two pauses.
+local BYTES_BETWEEN_PAUSES = 2 ^ 20
 -- PNG, third edition, 9.2.
 local FILTER_TYPE_SUB, FILTER_TYPE_UP = 1, 2
 
@@ -50,19 +53,27 @@ return function(memory)
 		local pending_bytes, pending_count, byte_sum, sum_of_sums = memory.Bytes(uncompressed_buffer_byte_count), 0, 1, 0
 		-- The header of the zlib stream is only in the first IDAT chunk.
 		local stream_header = "\120\1"
-		local function flush(is_last)
-			--: is(is_last, Boolean)
+		local function flush(is_last, pause)
+			--: is(is_last, Boolean); is(pause, Function({}, {}))
 			--: returns()
-			byte_sum, sum_of_sums = png_chunks.update_adler32(byte_sum, sum_of_sums, pending_bytes, pending_count)
+			for offset = 0, pending_count - 1, BYTES_BETWEEN_PAUSES do
+				byte_sum, sum_of_sums = png_chunks.update_adler32(byte_sum, sum_of_sums, pending_bytes, offset, math.min(BYTES_BETWEEN_PAUSES, pending_count - offset))
+				pause()
+			end
 			local checksum = is_last and png_chunks.encode_adler32(byte_sum, sum_of_sums) or ""
-			local compressed = is_fast and deflate_with_matches_at_one_distance(pending_bytes, pending_count, bytes_per_pixel) or deflate_chunk(pending_bytes:text(0, pending_count), is_last)
-			parts[#parts + 1] = chunk_encoder.encode_chunk("IDAT", stream_header .. compressed .. checksum)
+			local compressed = is_fast and deflate_with_matches_at_one_distance(pending_bytes, pending_count, bytes_per_pixel, pause) or deflate_chunk(pending_bytes:text(0, pending_count), is_last)
+			local stream_bytes = stream_header .. compressed .. checksum
+			-- 11.2.3: several consecutive IDAT chunks are one stream.
+			for first_byte = 1, #stream_bytes, BYTES_BETWEEN_PAUSES do
+				parts[#parts + 1] = chunk_encoder.encode_chunk("IDAT", stream_bytes:sub(first_byte, first_byte + BYTES_BETWEEN_PAUSES - 1))
+				pause()
+			end
 			stream_header, pending_count = "", 0
 		end
 		local function append_byte(value)
 			--: is(value, Number)
 			--: returns()
-			if pending_count == uncompressed_buffer_byte_count then flush(false) end
+			if pending_count == uncompressed_buffer_byte_count then flush(false, function() end) end
 			pending_bytes:set(pending_count, value)
 			pending_count = pending_count + 1
 		end
@@ -119,8 +130,8 @@ return function(memory)
 				end
 				pause()
 			end
-		end, finish_file = function()
-			flush(true)
+		end, finish_file = function(pause)
+			flush(true, pause)
 			return table.concat(parts) .. chunk_encoder.encode_chunk("IEND", "")
 		end }
 	end }
