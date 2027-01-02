@@ -63,6 +63,65 @@ end
 
 local T = {}
 
+function T.only_the_files_that_docs_c_md_names_get_the_raw_functions()
+	local RAW_FUNCTION_NAMES = { "find_uint32_memory_address", "load_pixel_row_code", "executable_memory", "load_plain_lua_row_function_factory", "load_sse2_row_function_factory" }
+	local docs_entry = assert(support.read(support.root .. "/docs/c.md"):match("\n%- The files that get the functions that reach memory by address([^\n]*)"), "the entry in docs/c.md")
+	local files_listed_in_docs = {}
+	for path in docs_entry:gmatch("`(lua/[%w_/]+%.lua)`") do files_listed_in_docs[path] = true end
+	-- The test itself, which the entry also mentions, is one of the tests.
+	files_listed_in_docs["lua/pdog_tests/vector_operations_test.lua"] = nil
+
+	local file_system = support.files.get_file_system()
+	local files_naming_raw_functions, searched_file_count = {}, 0
+	local function search_lua_files_in(directory)
+		for _, directory_entry in ipairs(assert(file_system.list_directory(support.root .. "/" .. directory))) do
+			local path = directory .. "/" .. directory_entry.name
+			if directory_entry.file_type == "dir" then
+				if path ~= "lua/pdog_tests" then search_lua_files_in(path) end
+			elseif path:find("%.lua$") then
+				searched_file_count = searched_file_count + 1
+				local text = " " .. support.read(support.root .. "/" .. path)
+				for _, name in ipairs(RAW_FUNCTION_NAMES) do
+					if text:find("%f[%w_]" .. name .. "%f[^%w_]") then files_naming_raw_functions[path] = true end
+				end
+			end
+		end
+	end
+	search_lua_files_in("lua")
+	assert(searched_file_count > 1000, searched_file_count)
+	for path in pairs(files_naming_raw_functions) do assert(files_listed_in_docs[path], path .. " names a raw function, but docs/c.md doesn't name the file") end
+	for path in pairs(files_listed_in_docs) do assert(files_naming_raw_functions[path], "docs/c.md names " .. path .. ", which names no raw function") end
+end
+
+function T.the_pixels_are_right_if_the_system_refuses_executable_memory()
+	local _, compiler_refused_executable_memory = support.vector_operation_compilers(bind.find_uint32_memory_address, { load_pixel_row_code = function() return nil end })
+	if not compiler_refused_executable_memory then return end
+	local blend = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(compiler_refused_executable_memory)
+	local destination_words, source_words = random_words(11), random_words(11)
+	local destination = pixels_of(destination_words)
+	blend(destination, 0, pixels_of(source_words), 0, 11)
+	for i = 1, 11 do eq(destination:get(i - 1), composite_by_hand(destination_words[i], source_words[i])) end
+end
+
+-- Machine code gets the pixel count as a signed 32-bit integer, so a larger one must not reach it. The memory is only said to
+-- be that large, so a call that were let through would end the process at the guard page.
+function T.more_pixels_than_machine_code_can_count_are_refused()
+	local guarded = support.create_pixels_between_guard_pages()
+	local function find_guarded_memory_address(pixels)
+		local address = guarded.find_uint32_memory_address(pixels)
+		return address, 2 ^ 40, true
+	end
+	local guarded_plain, guarded_sse2 = support.vector_operation_compilers(find_guarded_memory_address)
+	for _, compiler in ipairs({ guarded_plain, guarded_sse2 }) do
+		local blend = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(compiler)
+		local pixels = guarded.place_pixels({ 1 }, true)
+		for _, count in ipairs({ 2 ^ 31, 2 ^ 32, 2 ^ 32 + 1 }) do
+			local message = message_of(blend, pixels, 0, pixels, 2 ^ 33, count)
+			assert(message:find_guarded_memory_address("from 0 to 2147483647", 1, true), message)
+		end
+	end
+end
+
 function T.source_over_writes_what_is_computed_by_hand()
 	local versions = source_over_versions()
 	for trial = 1, 3000 do

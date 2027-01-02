@@ -365,6 +365,20 @@ function M.draw_mask(surface, mask, width, height, x, y, color)
 	end
 end
 
+-- Draws source_pixels[source_row_offset + x] over the surface's pixels[row_offset + x], for x from x0 to x1 - 1. Each
+-- argument can have a fraction, as positions and clips can: each index is then cut to a whole number by itself, which the
+-- operation on a whole row can't do.
+local function composite_pixel_row_source_over(surface, row_offset, source_pixels, source_row_offset, x0, x1)
+	--: is(surface, Surface); is(row_offset, Number); is(source_pixels, Pixels); is(source_row_offset, Number); is(x0, Number); is(x1, Number)
+	--: returns()
+	local pixels = surface.pixels
+	if row_offset % 1 == 0 and source_row_offset % 1 == 0 and x0 % 1 == 0 and x1 % 1 == 0 then
+		surface.blend_premultiplied_pixels_source_over(pixels, row_offset + x0, source_pixels, source_row_offset + x0, x1 - x0)
+	else
+		for x = x0, x1 - 1 do pixels:set(row_offset + x, composite_pixel(pixels:get(row_offset + x), source_pixels:get(source_row_offset + x))) end
+	end
+end
+
 -- x, y: the top left corner, a whole pixel. The image is premultiplied. is_opaque: no pixel is transparent, so that they can be copied.
 -- nil: unknown.
 function M.draw_image(surface, image_pixels, width, height, x, y, is_opaque)
@@ -379,10 +393,7 @@ function M.draw_image(surface, image_pixels, width, height, x, y, is_opaque)
 		for pixel_y = y0, y1 - 1 do pixels:copy(pixel_y * stride + x0, image_pixels, (pixel_y - y) * width + x0 - x, x1 - x0) end
 		return
 	end
-	local blend_premultiplied_pixels_source_over = surface.blend_premultiplied_pixels_source_over
-	for pixel_y = y0, y1 - 1 do
-		blend_premultiplied_pixels_source_over(pixels, pixel_y * stride + x0, image_pixels, (pixel_y - y) * width + x0 - x, x1 - x0)
-	end
+	for pixel_y = y0, y1 - 1 do composite_pixel_row_source_over(surface, pixel_y * stride, image_pixels, (pixel_y - y) * width - x, x0, x1) end
 end
 
 -- Draws a premultiplied color over a pixel, with a coverage from 0 to 255.
@@ -419,7 +430,7 @@ function M.fill_coverage(surface, coverage, x0, y0, x1, y1, color, paint_rows)
 			if done_x0 == covered_x1 and even_coverage * 255 >= 254.5 and even_x1 > even_x0 then
 				-- They are covered completely, so the coverage isn't needed.
 				done_x0, done_x1 = even_x0, even_x1
-				surface.blend_premultiplied_pixels_source_over(pixels, row_offset + even_x0, color_row, even_x0, even_x1 - even_x0)
+				composite_pixel_row_source_over(surface, row_offset, color_row, 0, even_x0, even_x1)
 			end
 			for x = covered_x0, done_x0 - 1 do composite_with_coverage(pixels, row_offset + x, color_row:get(x), floor((x >= even_x0 and x < even_x1 and even_coverage or coverage_row:get(x)) * 255 + 0.5)) end
 			for x = done_x1, covered_x1 - 1 do composite_with_coverage(pixels, row_offset + x, color_row:get(x), floor(coverage_row:get(x) * 255 + 0.5)) end

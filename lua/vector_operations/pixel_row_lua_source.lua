@@ -26,7 +26,8 @@ function pixel_row_lua_source.build(handed_over_names, body_lines)
 		"if not is_destination_writable then error('destination_pixels can only be read', 2) end",
 		"local source_address, source_length = find_uint32_memory_address(source_pixels)",
 		"if not source_address then error('source_pixels has to be a UInt32s memory', 2) end",
-		"if type(pixel_count) ~= 'number' or not (pixel_count >= 0 and pixel_count % 1 == 0) then error('pixel_count has to be a whole number, 0 or more', 2) end",
+		-- Machine code gets pixel_count as a signed 32-bit integer.
+		"if type(pixel_count) ~= 'number' or not (pixel_count >= 0 and pixel_count <= 2147483647 and pixel_count % 1 == 0) then error('pixel_count has to be a whole number from 0 to 2147483647', 2) end",
 	}
 	append_check_of_index(source_lines, "destination_first_index", "destination_length")
 	append_check_of_index(source_lines, "source_first_index", "source_length")

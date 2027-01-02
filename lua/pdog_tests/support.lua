@@ -97,14 +97,15 @@ function M.bind()
 end
 
 -- The compilers of vector operations that access memory as find_uint32_memory_address says: the plain Lua one, and on x86-64
--- the SSE2 one.
-function M.vector_operation_compilers(find_uint32_memory_address)
+-- the SSE2 one. executable_memory: what the SSE2 one makes its functions with, by default the real one.
+function M.vector_operation_compilers(find_uint32_memory_address, executable_memory)
 	local function load_pixel_row_function_factory(source) return assert(outside.compile(source, "=vector operation"))() end
 	local plain = require("vector_operations.plain_lua_vector_operation_compiler").create_plain_lua_vector_operation_compiler({
 		find_uint32_memory_address = find_uint32_memory_address, load_plain_lua_row_function_factory = load_pixel_row_function_factory })
 	local sse2 = M.architecture == "x86_64" and require("vector_operations.sse2_vector_operation_compiler").create_sse2_vector_operation_compiler({
 		find_uint32_memory_address = find_uint32_memory_address, load_sse2_row_function_factory = load_pixel_row_function_factory,
-		executable_memory = outside.library("bind.raw_executable_memory")(outside.ffi), machine_code_calling_convention = "system_v" }) or nil
+		executable_memory = executable_memory or outside.library("bind.raw_executable_memory")(outside.ffi), machine_code_calling_convention = "system_v",
+		fallback_vector_operation_compiler = plain }) or nil
 	return plain, sse2
 end
 

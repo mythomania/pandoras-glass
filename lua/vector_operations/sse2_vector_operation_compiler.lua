@@ -1,5 +1,5 @@
--- The implementation of vector_operation_interface.lua with SSE2, which every x86-64 processor has. The composition root only
--- chooses it in a process that may run new machine code.
+-- The implementation of vector_operation_interface.lua with SSE2, which every x86-64 processor has. lua/linux.lua and
+-- lua/windows.lua only create it in a process that may run new machine code.
 
 local pixel_expression_analysis = require("vector_operations.pixel_expression_analysis")
 local pixel_row_lua_source = require("vector_operations.pixel_row_lua_source")
@@ -14,7 +14,7 @@ local memories = require("bind.memory")
 --: LoadedPixelRowCode = { loaded_pixel_row_code_is_opaque = Boolean }
 --: ExecutableMemory = { load_pixel_row_code = Function({ String }, { Optional(LoadedPixelRowCode) }) }
 --: Sse2RowFunctionFactory = Function({ memories.FindUInt32MemoryAddress, LoadedPixelRowCode }, { vector_operation_interface.PixelRowOperationFunction })
---: Sse2CompilerDependencies = { find_uint32_memory_address = memories.FindUInt32MemoryAddress, load_sse2_row_function_factory = Function({ String }, { Sse2RowFunctionFactory }), executable_memory = ExecutableMemory, machine_code_calling_convention = sse2_code_types.CallingConvention }
+--: Sse2CompilerDependencies = { find_uint32_memory_address = memories.FindUInt32MemoryAddress, load_sse2_row_function_factory = Function({ String }, { Sse2RowFunctionFactory }), executable_memory = ExecutableMemory, machine_code_calling_convention = sse2_code_types.CallingConvention, fallback_vector_operation_compiler = vector_operation_interface.VectorOperationCompiler }
 --: extends(Sse2CompilerDependencies, memories.UInt32MemoryAddressFinder)
 
 local sse2_vector_operation_compiler = {}
@@ -26,7 +26,8 @@ function sse2_vector_operation_compiler.create_sse2_vector_operation_compiler(de
 		local analyzed_expression = pixel_expression_analysis.analyze_pixel_expression(result_pixel_expression)
 		local machine_code = sse2_pixel_row_code.assemble_pixel_row_operation(analyzed_expression, dependencies.machine_code_calling_convention)
 		local pixel_row_code = dependencies.executable_memory.load_pixel_row_code(machine_code)
-		if not pixel_row_code then error("the system refused to make memory executable", 2) end
+		-- The system can start to refuse executable memory at any time.
+		if not pixel_row_code then return dependencies.fallback_vector_operation_compiler.compile_pixel_row_operation(result_pixel_expression) end
 		local create_pixel_row_function = dependencies.load_sse2_row_function_factory(pixel_row_lua_source.build({ "find_uint32_memory_address", "pixel_row_code" },
 			{ "pixel_row_code(destination_start_address, source_start_address, pixel_count)" }))
 		return create_pixel_row_function(dependencies.find_uint32_memory_address, pixel_row_code)
