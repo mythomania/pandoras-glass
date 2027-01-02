@@ -6,16 +6,17 @@ local T = {}
 
 local TICKS_PER_SECOND = 100
 
--- processes: by number: began_seconds (since the computer started), used_seconds, read_bytes (nil: /proc/PID/io can't be read), has_memory
-local function create_computer(processes)
-	local computer = { now_ms = 0, uptime_seconds = 1000, processes = processes, due_functions = {} }
+-- processes: by number: began_seconds (since the computer started), used_seconds, read_bytes (nil: /proc/PID/io can't be read), has_memory; name and
+--   parent_process_number: optional
+local function create_computer(processes, find_process_application)
+	local computer = { now_ms = 0, uptime_seconds = 1000, processes = processes, due_functions = {}, find_process_application = find_process_application or function() end }
 	local function read_file(path)
 		if path == "/proc/uptime" then return ("%.2f 1.00\n"):format(computer.uptime_seconds) elseif path == "/proc/stat" then return "cpu 1\nbtime 1700000000\n" end
 		local process_number, file_name = path:match("^/proc/(%d+)/(%w+)$")
 		local process = computer.processes[tonumber(process_number)]
 		if not process then return nil end
 		if file_name == "stat" then
-			return ("%d (program) S 1 1 1 0 -1 0 0 0 0 0 %d 0 0 0 20 0 1 0 %d 1 1"):format(process_number, process.used_seconds * TICKS_PER_SECOND, process.began_seconds * TICKS_PER_SECOND)
+			return ("%d (%s) S %d 1 1 0 -1 0 0 0 0 0 %d 0 0 0 20 0 1 0 %d 1 1"):format(process_number, process.name or "program", process.parent_process_number or 1, process.used_seconds * TICKS_PER_SECOND, process.began_seconds * TICKS_PER_SECOND)
 		elseif file_name == "status" then return "Name:\tprogram\nUid:\t7\t7\t7\t7\n" .. (process.has_memory and "VmRSS:\t 12 kB\nRssAnon:\t 8 kB\nRssFile:\t 4 kB\nRssShmem:\t 0 kB\n" or "")
 		elseif file_name == "io" then return process.read_bytes and ("rchar: 1\nread_bytes: %d\nwrite_bytes: 0\n"):format(process.read_bytes) or nil end
 		return ""
@@ -25,7 +26,7 @@ local function create_computer(processes)
 			local process_numbers = {}
 			for process_number in pairs(computer.processes) do process_numbers[#process_numbers + 1] = process_number end
 			return process_numbers
-		end, read_file = read_file, program = function() end, user_name = function() return "somebody" end, interval_ms = function() return 2000 end })
+		end, read_file = read_file, program = function() end, user_name = function() return "somebody" end, find_process_application = computer.find_process_application, interval_ms = function() return 2000 end })
 	function computer.list_rows()
 		local row_by_process_number, result = {}, nil
 		listing.list(function(listed) result = listed end)
@@ -69,6 +70,22 @@ function T.only_what_the_kernel_does_not_say_is_left_out()
 	eq(row.processor_share, 0)
 	-- A thread of the kernel has no memory of its own.
 	eq(row.memory_bytes, 0)
+end
+
+function T.the_application_is_found_with_the_parents_and_again_for_another_program()
+	local computer = create_computer({
+		[5] = { began_seconds = 1, used_seconds = 0, name = "helper", parent_process_number = 9 },
+		[9] = { began_seconds = 1, used_seconds = 0, name = "editor" },
+	}, function(process_identity, parent)
+		local name = process_identity.process_kernel_name
+		return name == "editor" and "org.foo.Editor" or name == "helper" and parent and parent.parent_desktop_file_id or nil
+	end)
+	local row_by_process_number = computer.list_rows()
+	eq(row_by_process_number[5].desktop_file_id, "org.foo.Editor")
+	eq(row_by_process_number[9].desktop_file_id, "org.foo.Editor")
+	computer.pass_seconds(4)
+	computer.processes[9].name = "shell"
+	eq(computer.list_rows()[9].desktop_file_id, nil)
 end
 
 return T

@@ -5,6 +5,7 @@
 --     shows: the type it supports (web.type_descriptions). For a file in a folder, the type of the file itself
 --     open(around, told): told(view), or told(nil) if it can't show this thing, such as a file that isn't a picture. Then the next Way is tried
 --     small(begins, read, side, told, of): a preview for lists, at most `side` device pixels large. told(small), or told(nil). After told(small) it may tell a better one of the same thing, any number of times, which then takes its place. begins: the first BEGINS bytes. of: the file, for Ways that read it in another way. nil: there are no previews
+--     get_thumbnail_source_key(thing): for things that aren't files: the preview is made again when this is another text than before. nil: it never changes
 --     keeps_small(begins, name): whether the pictures of its previews are kept on the disk, in the app's own cache folder (docs/questions.md, "Thumbnails on the disk"). Only for ones that show the content alone, whatever the settings are. nil: never
 --     asked: for a Way that shows something about a thing instead of the thing itself, such as its metadata. It only opens when the user asks for it, with the action that has its id, in a separate window
 --       fits(name, shown_by, at): whether this is offered for a thing with this name and address that the Way `shown_by` shows, or nil. title(name): the window's title
@@ -661,6 +662,7 @@ function Viewer.open(viewer_context, on_view_opened)
 	--: is(viewer_context, ViewerContext); is(on_view_opened, Function({ Optional(View) }, {}))
 	--: returns()
 end
+Viewer.get_thumbnail_source_key = {} --: is_interface_field(Viewer.get_thumbnail_source_key, Optional(Function({ thing.Resource }, { String })))
 Viewer.create_thumbnail = {} --: is_interface_field(Viewer.create_thumbnail, Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(Thumbnail) }, {}), ThumbnailRequest }, {})))
 
 -- How many bytes are read to detect the type of a file.

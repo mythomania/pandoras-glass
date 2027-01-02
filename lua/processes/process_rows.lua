@@ -1,17 +1,19 @@
 -- process_rows(options) -> the processes.program_rows.Listing of this computer's kernel: every process that /proc shows, with what it uses. options:
 --   tools; numbers() -> the numbers of all processes (linux.proc_and_sys's list_process_ids); read_file(path) -> text or nil, for /proc alone
 --   program(pid, began) -> the processes.running_program.RunningProgram of this process (processes.processes' `one`); nil: it has ended. Its functions become the row's
+--   find_process_application(identity, parent): see processes.process_application. Asked once per process, and again when it runs another program
 --   user_name(id) -> whose a user id is; nil: nobody knows, and the number is said. interval_ms(): between two times of looking, asked each time
 --
 -- Linux tells nobody without CAP_NET_ADMIN that a process began or ended, so each time is one pass over all of them: O(processes). Per process it reads `stat`. `status` and `io`
 -- are read when the process has used the processor since the time before, as one that didn't run has neither read nor written nor taken memory, the second time, and for one in EVERY passes
--- anyway, so that nothing stays wrong for long. `cmdline` is read once, and again when the name in `stat` is another. Measured in docs/lists.md.
+-- anyway, so that nothing stays wrong for long. `cmdline` and `cgroup` are read once, and again when the name in `stat` is another. Measured in docs/lists.md.
 --
 -- It looks only while somebody follows it, or once for a `list`. Shares and rates are of the time since it looked before. For a process that began since then they are of the same time, and for
 -- what ran already the first time it looked they are of the time since the process began, so it looks again soon.
 -- What is counted: read_bytes and write_bytes of /proc/PID/io are what the process made the storage read and write, not what came from the cache; writes count when
 -- the page is made dirty, not when it reaches the disk. They are readable for one's own processes only. Memory is RssAnon + RssShmem.
 local listing = require("search.item_list")
+local process_applications = require("processes.process_application")
 local property = require("search.property")
 local results = require("results")
 local rows = require("processes.program_rows")
@@ -22,10 +24,12 @@ local running = require("processes.running_program")
 --:   numbers = Function({}, { List(Number) }),
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   program = Function({ Number, Number }, { Optional(running.RunningProgram) }),
+--:   find_process_application = process_applications.FindProcessApplication,
 --:   user_name = Function({ Number }, { Optional(String) }),
 --:   interval_ms = Function({}, { Number }),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, process_applications.ProcessApplicationFinderHolder)
+-- desktop_file_id: of its application; nil if there is none or is_application_searched is false.
 -- began, ticks: as /proc/PID/stat has starttime and utime + stime. kernel_name: as it has the name, from which `name` and `command` were made. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
 --: Known = {
 --:   pid = Number,
@@ -34,6 +38,9 @@ local running = require("processes.running_program")
 --:   kernel_name = String,
 --:   name = String,
 --:   command = Optional(String),
+--:   process_identity = process_applications.ProcessIdentity,
+--:   is_application_searched = Boolean,
+--:   desktop_file_id = Optional(String),
 --:   parent = Number,
 --:   state = String,
 --:   ticks = Number,
@@ -57,6 +64,7 @@ local TICKS = 100
 -- How many are read before others have their turn.
 local AT_ONCE = 64
 local EVERY = 8
+local MAX_FIRST_ARGUMENTS = 3
 -- Between the first two looks.
 local SECOND_PROCESS_LISTING_DELAY_MS = 500
 -- A process that is younger when it's first looked at has used too little for a share of its time to say something.
@@ -148,11 +156,24 @@ return function(options)
 		end
 	end
 
+	-- After all processes of a pass are known, as it can depend on those above.
+	local function find_desktop_file_id(own)
+		--: is(own, Known)
+		--: returns(Optional(String))
+		if own.is_application_searched then return own.desktop_file_id end
+		-- Before it asks for the parent's, should /proc name parents in a circle.
+		own.is_application_searched = true
+		local parent = known[own.parent]
+		own.desktop_file_id = options.find_process_application(own.process_identity, parent and { parent_process_identity = parent.process_identity, parent_desktop_file_id = find_desktop_file_id(parent) } or nil)
+		return own.desktop_file_id
+	end
 	local function row_of(own)
 		--: is(own, Known)
 		--: returns(rows.Row)
 		local all = { text(property.names.title, own.name), number("process_number", own.pid), text("state", own.state) } --: is(all, List(property.Property))
 		if own.command then all[#all + 1] = text("command", own.command) end
+		local desktop_file_id = find_desktop_file_id(own)
+		if desktop_file_id then all[#all + 1] = text("desktop_file_id", desktop_file_id) end
 		if own.parent > 0 then
 			local parent = known[own.parent]
 			if parent then all[#all + 1] = text(listing.PARENT_KEY_PROPERTY_NAME, parent.key) end
@@ -177,10 +198,10 @@ return function(options)
 		return row
 	end
 
-	-- What a process is called, and its command or nil, from the name that the kernel has for it.
+	-- What a process is called, its command or nil, and what its application is found by, from the name that the kernel has for it.
 	local function name_process(pid, kernel_name)
 		--: is(pid, Number); is(kernel_name, String)
-		--: returns(String, Optional(String))
+		--: returns(String, Optional(String), process_applications.ProcessIdentity)
 		local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
 		-- The kernel keeps 15 bytes of the name of the file that was executed, which the first argument usually has whole. A name that is no beginning of that one is
 		-- what the process called itself (prctl(2), PR_SET_NAME), and says more than its arguments do.
@@ -188,7 +209,12 @@ return function(options)
 		local name = kernel_name
 		if whole:sub(1, #name) == name then name = loaded(arguments) or whole end
 		local command = arguments:gsub("%z$", ""):gsub("%z", " ")
-		return name, command ~= "" and command or nil
+		local first_arguments = {} --: is(first_arguments, List(String))
+		for argument in arguments:gmatch("[^%z]+") do
+			if #first_arguments == MAX_FIRST_ARGUMENTS then break end
+			first_arguments[#first_arguments + 1] = argument
+		end
+		return name, command ~= "" and command or nil, { process_display_name = name, process_kernel_name = kernel_name, first_process_arguments = first_arguments, process_control_groups = first_arguments[1] and read_file(("/proc/%d/cgroup"):format(pid)) or "" }
 	end
 
 	-- Whether it's there, and whether something of it is another than the time before.
@@ -210,11 +236,12 @@ return function(options)
 		local is_renamed = own ~= nil and own.kernel_name ~= kernel_name
 		if own and is_renamed then
 			own.kernel_name = kernel_name
-			own.name, own.command = name_process(pid, kernel_name)
+			own.name, own.command, own.process_identity = name_process(pid, kernel_name)
+			own.is_application_searched = false
 		end
 		if not own then
-			local name, command = name_process(pid, kernel_name)
-			own = { pid = pid, began = start, key = pid .. "-" .. start, kernel_name = kernel_name, name = name, command = command, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
+			local name, command, identity = name_process(pid, kernel_name)
+			own = { pid = pid, began = start, key = pid .. "-" .. start, kernel_name = kernel_name, name = name, command = command, process_identity = identity, is_application_searched = false, desktop_file_id = nil, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
 				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, started = 0, counted = 0, pass = passes, is_measured = false }
 			--: is(own, Known)
 			if not known[pid] then count = count + 1 end

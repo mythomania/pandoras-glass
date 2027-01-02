@@ -16,7 +16,7 @@ end
 -- Linux says only to the owner of a process what it reads and writes (proc_pid_io(5)).
 local NO_PERMISSION_TEXT = "No permission"
 -- A full bar is the program that uses the most, but at least one processor or 1 MB/s, so that the bars are short while hardly anything is used.
-M.programs = { id = "programs", label = "Running programs", has_folders = false, can_items_have_thumbnails = false, words_in = nil,
+M.programs = { id = "programs", label = "Running programs", has_folders = false, can_items_have_thumbnails = true, words_in = nil,
 	parts = {
 		{ id = "processor_share", name = "processor_share", label = "CPU", wide = 5, begins_down = true, column_bar_scale = { min_full_bar_value = 1 } },
 		{ id = "memory_bytes", name = "memory_bytes", label = "Memory", wide = 5.5, begins_down = true, column_bar_scale = {} },

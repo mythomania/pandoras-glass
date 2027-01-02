@@ -2,6 +2,7 @@
 -- from the Way that uses it; this file knows neither folders nor where things come from.
 --
 --   list_view.new(o, around, feed) -> Shown. o: blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here.
+--       item_list_scroll_bar_width_rem: what the renderer leaves free for the scroll bar beside the rows, but not beside their column headers
 --       search: finding and replacing in files (pdog.finding_in_files); nil: not supported here
 --       values: what is read from inside files for their columns (files.file_property_cache), for a Way that lists files; nil: nothing is
 --       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
@@ -76,6 +77,7 @@ local M = {}
 --:   search = Optional(Function({ way.ViewerContext, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })),
 --:   blank = pixel_images.PixelImage,
 --:   create_full_bar_value_tracker = Function({ Function({}, { List(String) }), Function({ String, String }, { Optional(OneOf(String, Number)) }) }, { full_bar_value_trackers.FullBarValueTracker }),
+--:   item_list_scroll_bar_width_rem = Number,
 --:   draw_table = Optional(Function({ tables.Table, Small }, { shown.DocumentView })),
 --:   values = Optional(file_property_cache.FilePropertyCache),
 --:   most_read = Optional(Function({}, { Number })),
@@ -348,7 +350,7 @@ function M.new(o, around, feed)
 	end
 	local function sheet()
 		--: returns(looks.StyleSheet)
-		return around.get_theme(kind.id, around.resource).folder(scale, wides, false, kind.can_items_have_thumbnails)
+		return around.get_theme(kind.id, around.resource).folder(scale, wides, false, kind.can_items_have_thumbnails, o.item_list_scroll_bar_width_rem)
 	end
 	local function rule(name)
 		--: is(name, String)
@@ -482,6 +484,8 @@ function M.new(o, around, feed)
 		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then return { style_rule = look("place"), text = small and small.text or "" }
 		elseif small and (small.table and o.draw_table or small.create_renderer) then return { style_rule = look("card"), page_element = { discriminator = "document", key = "cells", document_name = key, accessible_name = "" } }
 		elseif small and small.text then return { style_rule = look("words"), text = small.text } end
+		-- A row that is no file, such as a program without an icon: nothing is there, rather than an empty box.
+		if one and not thing.find_part_of_type(types, one, "files.file.File") then return { style_rule = look("small"), text = "" } end
 		return { style_rule = look("other"), text = key:match("%.(%w+)$") or "" }
 	end
 	local function row(key, is_unseen)
@@ -528,7 +532,7 @@ function M.new(o, around, feed)
 			if control then layers[#layers + 1] = control end
 			icon = { discriminator = "group", key = "middle", style_rule = rule("icon_middle"), children = layers }
 		elseif control then icon = { discriminator = "group", key = "box", style_rule = rule("icon_control"), children = { control } }
-		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then icon = { discriminator = "group", key = "box", style_rule = rule("icon_place"), children = {} } end
+		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then icon = { discriminator = "group", key = "box", style_rule = rule("folder_icon"), children = {} } end
 		local link_to = around.link_to
 		local title = title_of(key, link_to and one and link_to(one) or nil) --: is(title, things.TableCell)
 		if progress then
@@ -1101,7 +1105,7 @@ function M.new(o, around, feed)
 	local function beside_rule(name)
 		--: is(name, String)
 		--: returns(looks.StyleRule)
-		return around.get_theme(kind.id, around.resource).folder(BESIDE, nil, true, kind.can_items_have_thumbnails)[name] or NONE
+		return around.get_theme(kind.id, around.resource).folder(BESIDE, nil, true, kind.can_items_have_thumbnails, o.item_list_scroll_bar_width_rem)[name] or NONE
 	end
 	local function beside_row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
@@ -1133,7 +1137,7 @@ function M.new(o, around, feed)
 			beside_keys, beside_source, tiled = keys, new, new
 		end
 		local supply, source = has.supply, tiled
-		local own = { count = #keys, look = around.get_theme(kind.id, around.resource).folder(BESIDE, nil, true, kind.can_items_have_thumbnails), pictures = picture_of, documents = document_of, tiles = kind.can_items_have_thumbnails and function()
+		local own = { count = #keys, look = around.get_theme(kind.id, around.resource).folder(BESIDE, nil, true, kind.can_items_have_thumbnails, o.item_list_scroll_bar_width_rem), pictures = picture_of, documents = document_of, tiles = kind.can_items_have_thumbnails and function()
 			return { discriminator = "table", key = "chosen", style_rule = beside_rule("table"), row_style_rule = beside_rule("row"), accessible_name = "Selected items", columns = { { name = "Preview" } }, content_key = "tiles", item_source = source, create_row_cells = beside_row }
 		end or nil, summed = function() return arranging.summed(kind, supply, keys, around.written) end, read = function(unread)
 			local want = supply.want

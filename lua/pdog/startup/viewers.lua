@@ -71,6 +71,8 @@ local codec = require("web.codec")
 local file_codec = require("files.file_codec")
 --: local disk_module = require("pdog.disk")
 local zip_format = require("files.formats.zip")
+--: local desktop_applications = require("pdog.startup.desktop_applications")
+local window_styles = require("ui.window_styles")
 local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_tracker_by_rounded_maximum")
 --: local pixel_row_blenders = require("draw.pixel_row_blender")
 
@@ -113,6 +115,7 @@ local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_
 --:   file_property_readers = reading_files.FilePropertyReaders,
 --:   media_playback = playing_media.MediaPlayback,
 --:   sound_connection_view_options = sound_connection_views.Options,
+--:   read_application_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   wave_color = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --:   shown_extensions = extension_ways.ExtensionsHere,
@@ -124,8 +127,10 @@ local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_
 --:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
 --: is_data_type(Options)
---: extends(Options, pixel_row_blenders.PixelRowBlenderHolder); extends(Options, table_ways.DatabaseCopyWithEditsDependency)
+--: extends(Options, pixel_row_blenders.PixelRowBlenderHolder); extends(Options, table_ways.DatabaseCopyWithEditsDependency); extends(Options, desktop_applications.ApplicationIconReaderHolder)
 
+-- The window renderer leaves it free beside the main table of a window. In units of a 16 px text, as the style rules have it.
+local ITEM_LIST_SCROLL_BAR_WIDTH_REM = window_styles.SCROLL_BAR_WIDTH_PX / 16
 return function(disk_addresses, o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, memory_allocator, read_image, open_image_source, open_video, play_video, sound_output_device, gpu_selector, image_encoder, glyph_images, font_reader, font_library, user_font_folder_path, syntax_languages, pdf_support, open_database, network_access, collect_garbage_for_ms)
 	--: is(disk_addresses, disk_module.DiskAddresses)
 	--: is(o, Options)
@@ -259,7 +264,7 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 		end
 	end
 	local properties_set = o.properties
-	local folder_way = require("pdog.viewers.folder")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("pdog.finding_in_files")({ search = require("pdog.file_search").new({ most_bytes = require("pdog.open_text").MOST_BYTES, tools = event_loop, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
+	local folder_way = require("pdog.viewers.folder")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("pdog.finding_in_files")({ search = require("pdog.file_search").new({ most_bytes = require("pdog.open_text").MOST_BYTES, tools = event_loop, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ event_loop = event_loop, table = first, is_thumbnail = true })
 		return require("ui.grid_view").new(grid, { user_preferences = small.person, ui_state = small.kept, accessible_name = small.key, thumbnail_options = { text_size_px = small.size, height_px = small.height_px, corner_radius_px = small.get_theme().corner_radii_px.control * 0.5 }, get_colors = function() return small.get_theme().cells end })
 	end }, sound_voices, stage, o.repositories, properties_set and require("pdog.property_columns").create_property_columns_provider({ names = properties_set.names, kind_of = properties_set.kind_of, of = properties_set.of, follow = properties_set.follow, key_of = properties_set.key_of, suggest = properties_set.suggest(false, nil).suggest }))
@@ -305,34 +310,35 @@ return function(disk_addresses, o, file_system, event_loop, get_current_unix_sec
 		require("pdog.viewers.link")(),
 		document_way,
 		text_way,
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "programs", shows = "processes.program_rows.Listing", row = "processes.program_rows.Row", kind = require("pdog.list_types").programs, labels = shipped.list_labels.programs or {} }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "programs", shows = "processes.program_rows.Listing", row = "processes.program_rows.Row", kind = require("pdog.list_types").programs, labels = shipped.list_labels.programs or {} }),
 		-- A row of such a list, opened: one Way for all kinds, as the list's is.
-		require("pdog.viewers.list_row")({ id = "program", shows = "processes.program_rows.Row", kind = require("pdog.list_types").programs, gone = "no longer running", data = data_way, leaves_out = { "title" }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "services", shows = "schedules.service_rows.Listing", row = "schedules.service_rows.Row", kind = require("pdog.list_types").services, labels = shipped.list_labels.services or {} }),
+		require("pdog.viewers.list_row")({ id = "program", shows = "processes.program_rows.Row", kind = require("pdog.list_types").programs, gone = "no longer running", data = data_way, leaves_out = { "title", "desktop_file_id" },
+			list_row_icon_source = { icon_property_name = "desktop_file_id", read_row_icon = o.read_application_icon }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "services", shows = "schedules.service_rows.Listing", row = "schedules.service_rows.Row", kind = require("pdog.list_types").services, labels = shipped.list_labels.services or {} }),
 		require("pdog.viewers.list_row")({ id = "service", shows = "schedules.service_rows.Row", kind = require("pdog.list_types").services, gone = "no longer exists", data = data_way, leaves_out = { "title" }, parent = nil }),
 		require("pdog.viewers.sound_connections")(o.sound_connection_view_options, nil),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "sounds", shows = "pdog.sound_rows.Listing", row = "pdog.sound_rows.Row", kind = require("pdog.list_types").sounds, labels = shipped.list_labels.sounds or {} }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "sounds", shows = "pdog.sound_rows.Listing", row = "pdog.sound_rows.Row", kind = require("pdog.list_types").sounds, labels = shipped.list_labels.sounds or {} }),
 		-- A row of that list, opened: the view with the row's thing chosen.
 		require("pdog.viewers.sound_connections")(o.sound_connection_view_options, { id = "sound_row", shows = "pdog.sound_rows.Row", at = require("pdog.startup.sound_connections").AT, thing_key = function(at)
 			local _, key = require("pdog.resource").split_entry_address(at)
 			return key and require("pdog.sound_stream_list").thing_key(key) or nil
 		end }),
 		-- The trash: its items are files and folders, so they open by the Ways above.
-		require("pdog.viewers.trash")(disk_addresses, { blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
+		require("pdog.viewers.trash")(disk_addresses, { blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "trash", shows = "files.trash_rows.TrashListing", kind = require("pdog.list_types").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trash_rows").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		-- What a saved search finds, by the same Way: files and folders where they are, anything else as what is at its address.
-		require("pdog.viewers.trash")(disk_addresses, { blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "saved_search", shows = "pdog.search_rows.Listing", kind = require("pdog.list_types").saved_search, labels = shipped.list_labels.saved_search or {}, elsewhere = { things = o.things, where = o.where_is },
+		require("pdog.viewers.trash")(disk_addresses, { blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "saved_search", shows = "pdog.search_rows.Listing", kind = require("pdog.list_types").saved_search, labels = shipped.list_labels.saved_search or {}, elsewhere = { things = o.things, where = o.where_is },
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "history", shows = "pdog.history_rows.Listing", row = "pdog.history_rows.Row", kind = require("pdog.list_types").history, labels = shipped.list_labels.history or {} }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "history", shows = "pdog.history_rows.Listing", row = "pdog.history_rows.Row", kind = require("pdog.list_types").history, labels = shipped.list_labels.history or {} }),
 		require("pdog.viewers.list_row")({ id = "history_step", shows = "pdog.history_rows.Row", kind = require("pdog.list_types").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "software", shows = "packages.installed_software_rows.InstalledSoftwareListing", row = "packages.installed_software_rows.InstalledSoftwareRow", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "software", shows = "packages.installed_software_rows.InstalledSoftwareListing", row = "packages.installed_software_rows.InstalledSoftwareRow", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
 		require("pdog.viewers.installed_software")({ id = "software_row", shows = "packages.installed_software_rows.InstalledSoftwareRow", kind = require("pdog.list_types").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
 			read_icon = function(path, side, told) read_image({ path = path }, { max_output_size = { width = side, height = side } }, function(image) told(image) end) end }),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (pdog.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
 		require("pdog.viewers.list_row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
-		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, search = nil, draw_table = nil }, { id = "extensions", shows = "search.item_list.Listing", row = "search.item_list.Row", kind = require("pdog.list_types").extensions, labels = shipped.list_labels.extensions or {} }),
+		require("pdog.viewers.list")({ blank = blank, create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker, item_list_scroll_bar_width_rem = ITEM_LIST_SCROLL_BAR_WIDTH_REM, search = nil, draw_table = nil }, { id = "extensions", shows = "search.item_list.Listing", row = "search.item_list.Row", kind = require("pdog.list_types").extensions, labels = shipped.list_labels.extensions or {} }),
 		extension_views.of_rows,
 		-- A .vsix file is also the ZIP archive that it is.
 		also.new(extension_views.of_files, { alternative_views = { archive_way.other(function(begins) return begins:sub(1, 2) == "PK" end, nil, nil) }, return_action_id = "as_extension" }),
