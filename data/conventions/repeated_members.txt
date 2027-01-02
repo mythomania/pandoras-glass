@@ -1533,7 +1533,6 @@ lua/pdog/viewers/video.lua Beside: path name tag
 lua/pdog/viewers/video.lua Text: id label path
 lua/pdog/viewers/video.lua Kept: at volume is_muted speed sound text
 lua/pdog/viewers/folder.lua -: key all
-lua/pdog/viewers/font.lua FontPreview: set_text set get_error_message
 lua/pdog/viewers/font.lua Hears: set_axis
 lua/pdog/viewers/font.lua Opened: faces names face close
 lua/pdog/viewers/font.lua Opener: open create_thumbnail
@@ -1550,7 +1549,7 @@ lua/pdog/viewers/pdf.lua Opened: document shown
 lua/pdog/viewers/pdf.lua About: host bytes
 lua/pdog/viewers/pdf.lua Opener: changes state about fetch stop open small
 lua/pdog/viewers/image.lua Solid: is_known rects
-lua/pdog/viewers/image.lua Showing: get_error_message stop large_image
+lua/pdog/viewers/image.lua Showing: stop large_image
 lua/pdog/viewers/image.lua FilledWith: picture part shapes is_mirrored
 lua/pdog/viewers/image.lua Again: opened
 lua/pdog/viewers/image.lua New: content read is_png format data_loss_message replace
@@ -2028,7 +2027,6 @@ lua/browser_client/menus.lua Hold: x y held
 lua/browser_client/menus.lua Over: node is x y
 lua/browser_client/opening_boards.lua Options: palette boards side file_of image_of let_go browser
 lua/browser_client/opening_boards.lua Embedded: image why
-lua/browser_client/opening_fonts.lua Specimen: show close
 lua/browser_client/opening_fonts.lua ToShow: address names copy set_axis
 lua/browser_client/opening_fonts.lua Options: fonts file_of address_of picture_of ink
 lua/browser_client/opening_models.lua Options: browser models buffers file_of canvas_shown picture_at

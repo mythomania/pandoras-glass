@@ -13,7 +13,7 @@
 -- Source: the interface definitions (IDL) of the standards (https://github.com/w3c/webref), which also say what can be null. The class of
 -- each event is only in the text of the standards.
 
---: CSSStyleDeclaration = { background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
+--: CSSStyleDeclaration = { fontSize = String, minHeight = String, background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
 --:   scrollMarginBlockStart = String, display = String, width = String, height = String, border = String, cursor = String, touchAction = String, margin = String, left = String, top = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
 -- The computed style of an element. Lengths are in CSS pixels, such as "12.5px".
 --: ComputedStyle = { display = String, overflowY = String, paddingBottom = String, borderBottomWidth = String, gridTemplateColumns = String, rowGap = String }
@@ -71,7 +71,7 @@
 --:   getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(Element), nextElementSibling = Optional(Element), previousElementSibling = Optional(Element), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
 --:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ScrollIntoViewOptions }, {}), scrollTo = Function({ ScrollToOptions }, {}), scrollBy = Function({ ScrollToOptions }, {}),
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number,
---:   style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, click = Function({}, {}), focus = Function({ FocusOptions }, {}), showPopover = Function({ ShowPopoverOptions }, {}), hidePopover = Function({}, {}), offsetTop = Number, offsetWidth = Number, offsetHeight = Number }
+--:   style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, title = String, dir = String, click = Function({}, {}), focus = Function({ FocusOptions }, {}), showPopover = Function({ ShowPopoverOptions }, {}), hidePopover = Function({}, {}), offsetTop = Number, offsetWidth = Number, offsetHeight = Number }
 --: extends(HTMLElement, Element)
 -- files: The chosen files if the type is "file".
 --: HTMLInputElement = { showPicker = Function({}, {}), value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
@@ -137,11 +137,16 @@
 --: ShadowRootInit = { mode = String }
 --: ShadowRoot = { adoptedStyleSheets = List(CSSStyleSheet), replaceChildren = Function({ Rest(Element) }, {}) }
 --: extends(ShadowRoot, EventTarget)
+-- Fonts that a page has loaded itself. source: url("...").
+--: FontFace = { load = Function({}, { Promise(Boolean) }) }
+--: FontFaces = { new = Function({ String, String }, { FontFace }) }
+--: FontFaceSet = { add = Function({ FontFace }, {}), delete = Function({ FontFace }, {}) }
+--: CodePointStrings = { fromCodePoint = Function({ Number }, { String }) }
 --: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
 --: HTMLElements = { of = Function({ Optional(EventTarget) }, { Optional(HTMLElement) }) }
 --: DocumentEvents = { click = Listen(ClickEvent), mousedown = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), keyup = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), scroll = Listen(Event), selectionchange = Listen(Event), visibilitychange = Listen(Event) }
 --: Documents = { of = Function({ Optional(EventTarget) }, { Optional(Document) }) }
---: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = HTMLElement, documentElement = HTMLElement, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(HTMLElement) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { HTMLElement }), baseURI = String, listen = DocumentEvents }
+--: Document = { fonts = FontFaceSet, dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = HTMLElement, documentElement = HTMLElement, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(HTMLElement) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { HTMLElement }), baseURI = String, listen = DocumentEvents }
 
 -- protocol: Includes the colon. host: Includes the port, if any.
 --: Location = { protocol = String, host = String, hostname = String, pathname = String, search = String, replace = Function({ String }, {}) }
@@ -261,7 +266,7 @@
 -- is the current state.
 -- rootMargin, scrollMargin: By how much the visible area is extended, in the syntax of CSS margins.
 --: IntersectionObserverEntry = { target = Element, isIntersecting = Boolean, boundingClientRect = DOMRect }
---: IntersectionObserverInit = { rootMargin = Optional(String), scrollMargin = Optional(String) }
+--: IntersectionObserverInit = { root = Optional(Element), rootMargin = Optional(String), scrollMargin = Optional(String) }
 --: IntersectionObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
 --: IntersectionObservers = { new = Function({ Function({ List(IntersectionObserverEntry) }, {}), Optional(IntersectionObserverInit) }, { IntersectionObserver }) }
 
@@ -299,7 +304,7 @@
 -- key: nil if the storage was cleared.
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(AddEventListenerOptions) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--: Window = { FontFace = FontFaces, String = CodePointStrings, document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
 --:   AudioContext = AudioContexts,
 --:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, HTMLIFrameElement = IFrames, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,

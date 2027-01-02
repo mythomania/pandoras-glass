@@ -4,7 +4,6 @@ import { native } from "../native.js";
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
-import font_specimen from "./font_specimen.js";
 import { create_formatted_text_converter } from "./startup/formatted_text_nodes.js";
 /** @import { Parts } from "../browser_client/program.js" */
 
@@ -63,6 +62,5 @@ const parts = {
 	},
 	let_go: (/** @type {{ url: string }} */ { url }) => URL.revokeObjectURL(url),
 	drawing_documents,
-	font_specimen,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));
