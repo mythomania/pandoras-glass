@@ -1,4 +1,4 @@
--- Converts many pictures for a window: says how far it is, can be stopped, and makes one change of all copies, so that one undo takes them back (docs/converting.md, "Many at once"). No action calls it yet.
+-- Converts many pictures for a window: says how far it is, can be stopped, and makes one change of all copies, so that one undo takes them back (docs/converting.md, "Converting many images at once"). No action calls it yet.
 --
 --   converting.new(options) -> ConvertingPictures. options:
 --     image_converting: image.batch_conversion's. note_written(text, copies, told): pdog.undoable_actions's note_files_written. path_address(path): of what is there

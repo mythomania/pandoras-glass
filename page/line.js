@@ -1,5 +1,5 @@
 // The page's side of the connection to the objects that the program shares with it. The generated handed.js calls it. The messages are
-// described in docs/javascript.md, "Messages"; lua/web/shared_object_server.lua is the other side.
+// described in docs/javascript.md, "WebSocket messages"; lua/web/shared_object_server.lua is the other side.
 import { ChangeLog } from "./object_store/change_tracking.js";
 import { items, number, text, wrong } from "./values.js";
 /** @import { Json } from "./values.js" */

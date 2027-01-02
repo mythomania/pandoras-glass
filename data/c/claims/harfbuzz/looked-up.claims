@@ -1,5 +1,5 @@
 -- Claims about HarfBuzz that were looked up, since no program reads them. Each names its place, and the line below it
--- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
+-- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, "Writing claims"
 
 -- No function of the header is one that others need first.
 --: needs_no_start()

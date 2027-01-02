@@ -1,5 +1,5 @@
 -- What a saved search finds, as a list that can be followed (search.item_list): a row for each thing that the search finds now (pdog.saved_searches makes it).
--- docs/properties.md, "A search saved as a place"
+-- docs/finding.md, "A search saved as a place"
 --
 --   Listing: as search.item_list's, of these rows. It searches when it's listed, and again when something changed while it's followed
 --   Row: key, name, properties: as search.item_list's. The key is made of the thing's path or address, written so that it can be part of an address. name: the thing's name

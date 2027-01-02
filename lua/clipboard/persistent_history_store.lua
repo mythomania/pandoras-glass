@@ -1,4 +1,4 @@
--- Copies in a store (object_store.store), which stay when the program ends. docs/clipboard.md, "A copy", lists the fields.
+-- Copies in a store (object_store.store), which stay when the program ends.
 --
 --   shelf_in_store({ keeper, now_ms, wake }) -> a Shelf
 --

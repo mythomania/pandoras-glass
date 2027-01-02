@@ -1,5 +1,5 @@
 -- Limits this process to system calls for what it has already opened, and for its own memory, threads and time. This also applies to
--- code that a malicious file injects, unless it uses a vulnerability of the kernel. docs/media.md, "What it may still do", says what
+-- code that a malicious file injects, unless it uses a vulnerability of the kernel. docs/media.md, "Sandbox limits", says what
 -- was tested. It hasn't been attacked by anybody who wants to get out.
 local bit = require("bit")
 local libc = require("c.libc")

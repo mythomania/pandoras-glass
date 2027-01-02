@@ -1,4 +1,4 @@
--- Gives an action another key: listens for it, and says whose key it was. docs/program.md, "Shortcuts".
+-- Gives an action another key: listens for it, and says whose key it was.
 --
 --   key_setting.new(options) -> Setter. options:
 --     defaults: the bindings as they ship. own(): the person's keys by command. bound: what applies now. name(id): the action's label; nil: people don't know it by name
