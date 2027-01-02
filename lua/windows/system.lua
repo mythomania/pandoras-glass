@@ -294,6 +294,7 @@ return function(options)
 		schedule = event_loop.schedule,
 		-- TODO: Listening on other addresses than localhost isn't supported yet.
 		list_local_ip_addresses = function() return {} end,
+		listen_for_incoming_connections = listen,
 		web_server = servers.new({ listen = listen, schedule = event_loop.schedule, memory = memory, now_ms = now_ms, now_unix_seconds = now_unix_seconds, random_bytes = random_bytes, log = log }),
 		network = network,
 		files = disk_files,

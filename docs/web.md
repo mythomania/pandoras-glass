@@ -145,6 +145,43 @@ Appearance changed in the page is kept in that browser (`localStorage`) on top o
 - On Windows the server can only listen on `localhost`.
 - A text longer than 262,144 characters gets no highlighting and no errors or suggestions, because each request sends the whole text.
 
+## Serving a folder
+
+`bin/pdog serve=FOLDER` serves a folder as a static website, to anyone who can connect. FOLDER can be anything that opens as a folder, such as
+`site.zip`, `site.zip/docs` or `sftp://server/folder`. `lua/pdog/startup/folder_server.lua` is a process of its own.
+
+    port=NUMBER       8080 if not given
+    listen=ADDRESS    can be repeated; localhost if not given. 0.0.0.0 makes it reachable from the network
+    host=NAME         can be repeated; a name in the URL besides localhost and IP addresses
+    prefix=PATH       the path in the URL at which the folder appears
+
+What visitors can do with the folder is decided by the folder object that the website gets (`folders.public_folder_view`), not by the website: that object
+has no functions that change anything, and the targets of links that lead out are empty. Another protocol implements what `web.public_http_server` does,
+and another kind of access is another view.
+
+**Origin:** Scripts in served pages have the origin of their port. Browsers keep `localStorage` for an origin, and the app's page keeps its secret path
+there ("Authorization"). So a port that has served a folder is never used for the app's page afterwards, and the other way around
+(`pdog.browser_origin_ports`).
+
+**Pages:** A folder shows its `index.html`, or else a list of its entries. `404.html` in the outermost folder is the page for everything that isn't found. The
+media type is the file's `Content-Type` or `mime_type` property, or follows from the name. Files such as `script.js.gz` and `script.js.br` are sent
+with `Content-Encoding`, `.tar.gz` and `.tar.br` aren't. Pages are cross-origin isolated, and other sites can embed the files.
+
+**Strangers:** The number of connections, requests being worked on, decompressions and large listings is limited. When all connections are taken, a new one
+replaces the one whose client has done nothing for the longest time. Many requests for the same list read the folder once.
+Measured with 1000 connections that reconnect at once: other visitors were answered within 1.3 s, and the process stayed below 300 MB, also with a folder of
+200,000 files. If all of them request a large file and read nothing, about 8% of the other visitors' connections are closed.
+
+Limits:
+
+- Everything in the folder is served, also names that begin with a dot.
+- There is no limit for each address, so one visitor with many connections can slow others down.
+- A list with more than 10,000 entries isn't sorted.
+- Seeking in a compressed file in an archive decompresses it from the beginning: 10 s for 3 GB. Files that are stored without compression don't have this.
+- Listing a folder on a server takes up to 3 KB of memory for each entry.
+- After the connection to a server was lost, visitors get status 503 or 500 until the next login, at most 30 s later. ssh has to log in without a question then.
+- HTTP/1.0 isn't supported.
+
 ## Tests
 
 `lua/pdog_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `plane_test.lua` does so for planes. They take minutes:

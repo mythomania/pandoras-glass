@@ -6,6 +6,7 @@
 local file_systems = require("files.file_system")
 local memories = require("bind.memory")
 local app_folders = require("files.app_folders")
+local browser_origin_ports = require("pdog.browser_origin_ports")
 local video_readers = require("video.video_reader")
 local font_readers = require("font.font_reader")
 local streams = require("net.streams")
@@ -71,6 +72,7 @@ local zip_format = require("files.formats.zip")
 --:   sources = starting_sources.SearchSources,
 --:   notebook_folders = Function({}, { List(note_files.Folder) }),
 --:   index_of = Function({ String }, { Optional(file_search.Place) }),
+--:   browser_origin_ports = browser_origin_ports.BrowserOriginPorts,
 --: }
 --: is_data_type(Options)
 
@@ -186,6 +188,8 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 			told(text ~= "done" and "Can't build the web page: " .. tostring(text or why) or nil)
 		end)
 	end
+	-- How many free ports to try until one has never served a folder.
+	local MAX_FREE_PORT_ATTEMPTS = 20
 	-- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
 	local function serve(now, bases, devices, keep)
 		--: is(now, sharings.Settings); is(bases, List(String)); is(devices, List(devices_of.Device)); is(keep, Function({ List(devices_of.Device) }, {}))
@@ -193,23 +197,34 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		if not script then return nil, "Can't build the web page." end
 		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
-		return web_page.serve({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
-			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
-			local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
-			for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
-				for _, notebook in ipairs(shared()) do if notebook.path and o.index_of(notebook.path) then return true end end
-				return false
-			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
-			return require("pdog.file_search_provider")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
-		end, tiles = tiles_now, colors = require("pdog.coloring_texts")(coloring.colorer, assert(coloring.outliner, "sharing needs an outliner"), tools),
-			boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }) }) end,
-			helping = require("pdog.helping_texts")(require("pdog.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
-			look = settings.fields, background = function(path)
-				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end
-				local place, name = path:match("^(.*)/([^/]+)$")
-				place = place == "" and "/" or place or "/"
-				return shared_folder.new({ folder = require("folders.single_entry_folder")(disk.get_folder(place), name or ""), path = place, history = shared_folder.history(), tools = tools, change = nil }).folder
-			end })
+		local function serve_page()
+			return web_page.serve({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+				local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
+				local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
+				for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
+					for _, notebook in ipairs(shared()) do if notebook.path and o.index_of(notebook.path) then return true end end
+					return false
+				end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
+				return require("pdog.file_search_provider")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
+			end, tiles = tiles_now, colors = require("pdog.coloring_texts")(coloring.colorer, assert(coloring.outliner, "sharing needs an outliner"), tools),
+				boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }) }) end,
+				helping = require("pdog.helping_texts")(require("pdog.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
+				look = settings.fields, background = function(path)
+					if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end
+					local place, name = path:match("^(.*)/([^/]+)$")
+					place = place == "" and "/" or place or "/"
+					return shared_folder.new({ folder = require("folders.single_entry_folder")(disk.get_folder(place), name or ""), path = place, history = shared_folder.history(), tools = tools, change = nil }).folder
+				end })
+		end
+		local port_error = nil --: is(port_error, Optional(String))
+		for _ = 1, now.port == 0 and MAX_FREE_PORT_ATTEMPTS or 1 do
+			local page, trouble = serve_page()
+			if not page then return nil, trouble end
+			port_error = o.browser_origin_ports.claim_port(page.port, "app page")
+			if not port_error then return page, nil end
+			page:stop()
+		end
+		return nil, port_error
 	end
 	local devices_path = state .. "/devices.json"
 	local sharing = sharings.new({ settings = settings, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)

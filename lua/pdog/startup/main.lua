@@ -81,6 +81,7 @@ local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_c
 --:   create_polled_dbus_connector = Function({ polled_connections.PolledConnectionOptions }, { polled_connections.PolledConnector }),
 --:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }),
 --:   create_image_encoder = Function({ file_system.FileSystem, memories.Memory, String, Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), String, Optional(String) }, { image_encoder.ImageEncoder }) }
+--: is_data_type(ComputerOptions)
 --: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency); extends(ComputerOptions, polled_connections.PolledDbusConnectorConstructorDependency)
 --: extends(ComputerOptions, socket_event_loops.SocketEventLoopConstructorDependency); extends(ComputerOptions, image_encoder.ImageEncoderConstructorDependency)
 --: Outside = {
@@ -596,7 +597,9 @@ return function(outside, start)
 	indexes_early = indexes
 	local sources = require("pdog.startup.search_sources")(tools_, sys.now_unix_seconds, sys.random_bytes, zone)
 	local shares = require("pdog.startup.sharing")({ character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
-		notebook_folders = notebooks.folders, index_of = index_of },
+		notebook_folders = notebooks.folders, index_of = index_of,
+		-- In the usual state folder even if `state=` names another one, because browsers don't know that one.
+		browser_origin_ports = require("pdog.browser_origin_ports").create_browser_origin_ports(sys.files, place_for("state").path .. "/browser_origin_ports", log) },
 		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.random_bytes, sys.create_app_folder, sys.open_image_source, sys.open_video, sys.font_reader, sys.start_page_builder, sys.web_server, sys.list_local_ip_addresses, sys.collect_garbage_for_ms)
 	local sharing = shares.sharing
 	local people = {} --: is(people, Map(String, shipped.Person))

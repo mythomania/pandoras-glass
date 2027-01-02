@@ -206,6 +206,7 @@ VectorOperationCompilerHolder.vector_operation_compiler = {} --: is_interface_fi
 --   calls.
 -- network: All access to other computers. Without the library "tls", no secure connections are possible.
 -- list_local_ip_addresses(): Returns the addresses at which other computers can reach this one.
+-- listen_for_incoming_connections(port, on_connection, address): As linux.listeners describes `listen`. windows.network only listens on "localhost".
 -- web_server: Serves pages to other devices. It only listens once something is served.
 --
 -- Other programs:
@@ -415,6 +416,10 @@ Computer.connect_dbus = {} --: is_interface_field(Computer.connect_dbus, Optiona
 Computer.network = {} --: is_interface_field(Computer.network, networks.Network)
 function Computer.list_local_ip_addresses()
 	--: returns(List(String))
+end
+function Computer.listen_for_incoming_connections(port, on_connection, address)
+	--: is(port, Number); is(on_connection, Function({ server.Connection }, {})); is(address, Optional(String))
+	--: returns(Optional(server.Listener), Optional(String))
 end
 Computer.web_server = {} --: is_interface_field(Computer.web_server, server.WebServer)
 Computer.open_url_with_default_app = {} --: is_interface_field(Computer.open_url_with_default_app, Optional(Function({ String, Function({ Optional(String) }, {}) }, {})))
