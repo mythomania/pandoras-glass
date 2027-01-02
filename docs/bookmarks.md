@@ -70,7 +70,7 @@ Both were faults of the first version, and both had a rule behind them (found by
 | An exported file | `resource_annotations.netscape`, which was there. | It is as old as the export. |
 
 The other two ways to read Firefox's file, and why not: opening it in place takes locks that keep the browser's checkpoint from finishing, and opening it as
-immutable ignores the log, which is where the newest bookmarks are (questions.md has the table with what was checked against SQLite's documentation; that an
+immutable ignores the log, which is where the newest bookmarks are (backlog.md has what a sync would need; that an
 immutable open ignores the log, that SQLite stops at a frame of the log that doesn't fit, and when Chromium writes its file are from memory).
 
 The made-up files of the trial: the tables and columns of `places.sqlite` are those of Firefox's `nsPlacesTables.h`, the types and guids those of
@@ -125,8 +125,8 @@ Chrome, Vivaldi and Edge, and Firefox's below `XDG_CONFIG_HOME`.
 ## Not built
 
 - **Sync**, in any direction. The source has what an end needs for reading (all of them, and an identity); writing one and noticing changes aren't there, and
-  questions.md says what each browser offers for them.
-- **From a running browser through its remote protocol.** questions.md says what it would take.
+  backlog.md says what each browser offers for them.
+- **From a running browser through its remote protocol.** backlog.md says what it would take.
 - **Listed as a place.** (Since then a saved search lists them, and a bookmark can be chosen there, put on the shelf and pasted onto a board: lists.md, "Things kept
   by their address".) There is no place for them: they are found by the search, which shows at most 20 at a time. A search kept as a place is another part of
   this topic, built by another agent; `bookmark:` kept as one would be the list.

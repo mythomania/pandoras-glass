@@ -92,4 +92,4 @@ change of level changes their speed without a jump.
 ## Not built
 
 Window titles on compositors other than sway and Hyprland; the desktop's icon theme; moving a line's end with the keys;
-selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page (questions.md, "Sound connections: not in the page"); stopping the following for a tab that is behind was written but not tried.
+selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page (questions.md, "Sound connections"); stopping the following for a tab that is behind was written but not tried.

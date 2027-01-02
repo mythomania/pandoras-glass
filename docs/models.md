@@ -297,7 +297,7 @@ where a file brings no lights, or go.
   - *The tile* is the thumbnail that the avatar carries, if it has one, and the drawn model otherwise. Measured with a made-up avatar of 9 MB (58,000
     triangles, a 2048 px texture, a 1024 px thumbnail), drawn by the CPU: the thumbnail took about 0.1 s, drawing 0.85 to 1.1 s. The side preview and the
     window always draw. In a web page tiles are always drawn.
-  - `.vroid` (a VRoid Studio project) isn't shown: see [questions.md](questions.md).
+  - `.vroid` (a VRoid Studio project) isn't shown: see [backlog.md](backlog.md).
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
 - **If the card's process is lost,** the last frame stays, the window says so, and the next view starts a new one and sends the buffers again from

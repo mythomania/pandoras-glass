@@ -48,7 +48,7 @@ Looking changes nothing. As everywhere, editing is begun with "Edit" (Ctrl+E). W
 
 ## 3. Why a list of pages
 
-The user on controls from a signature: they "should internally be just another projection of the api" (backlog.md, ideas from December 30). So the functions come first:
+The user on controls from a signature: they "should internally be just another projection of the api" (backlog.md, "Controls from a signature"). So the functions come first:
 
 | Function of an open PDF file | Parameters |
 |---|---|

@@ -321,7 +321,7 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 
 ## What a file gets, and a row (December 27, 2026)
 
-The coordinator's pick of a topic, after the user's "not everything is a file. probably very little". Each list was pressed in a box for the nine things a file gets; the columns "was" are the branch before this, "is" after it. What was changed is under the table, what wasn't is in [questions.md](questions.md) ("Things that aren't files").
+The coordinator's pick of a topic, after the user's "not everything is a file. probably very little". Each list was pressed in a box for the nine things a file gets; the columns "was" are the branch before this, "is" after it. What was changed is under the table, what wasn't is in [questions.md](questions.md) ("Lists of things that aren't files").
 
 **Pressed:** "Running programs" (the box's own processes), "Installed software" (a made-up system from `data/tests/software/trial_root.js`, behind `PDOG_SYSTEM_ROOT`), "History" (two files moved to the trash), "Drives" (a stand-in for the disk service on a private bus), "Trash" (the box's own data folder). **Not pressed:** "Services": the box has neither systemd nor runit, so the list says "Can't list services: no systemd or runit found." and has no row; pressing it would need the real system bus. "Audio apps and devices": the box has no sound server, so the action isn't offered and the search says "Can't list audio apps and devices: no PipeWire server found.". Both lists are shown by the same Way and the same view as "Running programs" (`viewers/list.lua`, `list_view.lua`), so what holds for its rows is expected of theirs; it wasn't seen.
 

@@ -1055,7 +1055,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **What makes scrolling fast on the card:**
 
-- **The compositor gets a picture once the card has finished it.** The card's process waits for that and then answers, so our process goes on with other things meanwhile, and a card that hangs is noticed. Handing pictures over earlier, with a sync file for the kernel to let the compositor wait (`DMA_BUF_IOCTL_IMPORT_SYNC_FILE`), left an old picture on the screen now and then (backlog.md, "Not planned yet").
+- **The compositor gets a picture once the card has finished it.** The card's process waits for that and then answers, so our process goes on with other things meanwhile, and a card that hangs is noticed. Handing pictures over earlier, with a sync file for the kernel to let the compositor wait (`DMA_BUF_IOCTL_IMPORT_SYNC_FILE`), left an old picture on the screen now and then (backlog.md, "Smaller items and known gaps").
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
