@@ -50,8 +50,8 @@ Not drawn yet:
 - Metalness and roughness, normal, occlusion and emissive maps. The `Scene` has them.
 - The file's lights. No message is shown.
 - `EXT_mesh_gpu_instancing`: the mesh appears once, with a message.
-- Animations, skins (the mesh appears as stored, in its bind pose), morph targets, points and lines, and any glTF scene but the default one. The
-  app gives **no message** for any of these.
+- Animations, points and lines, and any glTF scene but the default one. Skins and morph targets are applied only to an avatar that moves (below);
+  otherwise the mesh appears as stored, in its bind pose. The app gives **no message** for any of these.
 - See-through parts are drawn after the solid ones but not sorted by distance, so overlapping ones can look wrong.
 
 A file that requires an unsupported extension isn't shown at all, because guessing what the extension changes could show something wrong. A damaged
@@ -135,7 +135,11 @@ The user: ".vrm/.vroid previews how hard". A `.vrm` is a binary glTF with the ex
 - MToon materials are shown in base color and texture without light, the fallback that the MToon specification allows. The shade color would need
   three more numbers per draw in the records, both shaders, the transfer from the reader and the web page's types; a faithful one also a second
   texture per draw.
-- Expressions, spring bones, look-at and constraints move nothing, without a notice.
+- In windows an avatar moves as its specification says (`lua/model_3d/avatar_motion.lua`): the chosen expression, look-at, node constraints and
+  spring bones with their colliders. The "Expression" control picks one expression; nothing blinks by itself. "Eyes" is "Look at viewer" (the
+  default) or "Look ahead". Turning the view left or right, by key or drag, turns the model, so its hair swings. Nothing is redrawn once everything
+  rests. Vertices are moved on the CPU and uploaded to the card.
+- Previews, tiles and web pages show the avatar as stored, without a notice.
 - In windows a tile is the avatar's own thumbnail if it has one: for a made-up avatar (9 MB, 58,000 triangles) drawn on the CPU it took about 0.1 s,
   drawing the model 0.85 to 1.1 s. Web pages always draw their tiles.
 - `.vroid` projects aren't shown: see [questions.md](questions.md). Metadata: [metadata.md](metadata.md).

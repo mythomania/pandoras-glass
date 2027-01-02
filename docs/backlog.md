@@ -274,7 +274,6 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
 - **An image viewer on an interface,** trial on branch `image-fields` (report a2c8b18b500683443), unmerged: `ImageField` draws an area into a target, made from file content, SVG or shader;
   it held for all three. Before the real one: turned pictures take 53-341 ms a frame (edges computed on the CPU); loading, empty and failed look the same; no GLSL compiler; `w`/`h` names;
   what "actual size" means without pixels; a shader that never ends can freeze the desktop. Then the text editor the same way, then the views in `lua/pdog/ways/`.
-- **Turning a model** smoothly while a key is held.
 - Fun: looks, movement and sound that aren't plain, and no design that rules them out.
 - "bonus points" for page and app: long lists with logarithmic size bars ("maybe size could have logarithmic bars on their columns?").
 
@@ -578,7 +577,13 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
 - Archives: PDFs and database tables inside show only their name (readers take a path).
 - `.vroid` files aren't shown (undocumented format; a real file would settle the proposed preview entry in `image/flattened.lua`).
-- VRM expressions, spring bones and look-at aren't animated.
+- VRM avatars don't move in web pages (nor in previews and tiles). For web pages: the page compiler rejects `model_3d.avatar_motion`,
+  `model_3d.mesh_deformation` and `model_3d.scene` (table writes it can't prove are inside a list, `math.deg`, `math.rad`, `math.ldexp`,
+  `%.6f`), and the scene, the behavior and the moved vertices have to be sent to the page.
+- After a model's view turns, parts of the previous frame stay visible where the new one is transparent. Seen in headless sway, also without the
+  changes for avatars and held keys; not tried on other compositors.
+- `lua/annotated_lua/change.lua` fails with "loaded too late" (from `annotated_lua/starting.lua`) when it renames methods, unless run with
+  `--no-check`, which saves nothing.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
 - Thumbnails of a permanently deleted folder's files stay until the size limit.

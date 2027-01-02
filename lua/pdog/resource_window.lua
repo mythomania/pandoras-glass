@@ -2131,8 +2131,11 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 		end
 		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
 		for id in pairs(program.bindings.active_while_pressed_command_ids) do
+			-- An action whose key can be held also runs once, where something other than a key runs it.
+			local action = out[id]
 			out[id] = { run = function(event)
 				local hold, is_down, input = view and view.hold, event.is_down, event.pointer_input
+				if is_down == nil and action then return action.run(event) end
 				-- Whatever can be moved in the window pans with this key, unless the view has its own way.
 				if id == "pan view" and is_down ~= nil and not typed then
 					local is_used = hold ~= nil and hold(id, is_down, input)

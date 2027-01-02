@@ -1,16 +1,23 @@
 -- Shows a 3D model as frames rendered from a camera (model_3d.camera). Dragging turns it, and the view can be moved and zoomed.
 --
---   ways.new({ now_ms, opener }) -> a Way
+--   ways.new({ now_ms, opener, create_avatar_motion }) -> a Way
+--   create_avatar_motion: model_3d.avatar_motion, or nil where avatars don't move: in web pages
 --   Opener: pdog.opening_models for windows, browser_client.opening_models for web pages
 --     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
 --     small(side, told, of): as Way's
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
+--     avatar_scene: the scene, if it has an avatar that can be shown moving (model_3d.avatar_motion), and then what show
+--     gives has set_avatar_pose
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.window_renderer) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
 --   Shown: load: nil, or it's only an image of the model, as it's large for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not, how long drawing it took in ms, or nil if that isn't known or the frame also had to wait for uploads or for images to be created). changed(hear): hear() when the same call would give another frame
 --
--- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
--- for the drawer: until the new frame is there, the last one is shown at the new size.
+-- A frame is asked for when the view, the size or the avatar's pose changes, never while one is on its way, so the window
+-- doesn't wait for the drawer: until the new frame is there, the last one is shown at the new size.
+--
+-- An avatar moves as model_3d.avatar_motion says, for as long as anything of it moves. Turning the view left or right
+-- turns the model, so its hair swings.
+--: local avatar_motion = require("model_3d.avatar_motion")
 local cameras = require("model_3d.camera")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
@@ -19,6 +26,7 @@ local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local invoking = require("actions.action")
 local json = require("web.json")
+--: local scenes = require("model_3d.scene")
 local shown = require("ui.window_renderer")
 local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
@@ -44,11 +52,13 @@ function ModelRenderer.subscribe_to_changes(on_model_changed)
 	--: returns()
 end
 ModelRenderer.load = {} --: is_interface_field(ModelRenderer.load, Optional(Function({}, {})))
+ModelRenderer.set_avatar_pose = {} --: is_interface_field(ModelRenderer.set_avatar_pose, Optional(Function({ avatar_motion.AvatarPose }, {})))
 
 -- front: a Scene's.
 local OpenedModel = {} --: is_interface(OpenedModel)
 OpenedModel.cameras = {} --: is_interface_field(OpenedModel.cameras, List(cameras.FileCamera))
 OpenedModel.front = {} --: is_interface_field(OpenedModel.front, Number)
+OpenedModel.avatar_scene = {} --: is_interface_field(OpenedModel.avatar_scene, Optional(scenes.Scene))
 OpenedModel.warnings = {} --: is_interface_field(OpenedModel.warnings, List(ModelWarning))
 function OpenedModel.create_renderer(on_renderer_created)
 	--: is(on_renderer_created, Function({ Optional(ModelRenderer), Optional(String) }, {}))
@@ -72,15 +82,20 @@ function Opener.create_thumbnail(max_size_px, on_thumbnail_created, thumbnail_re
 	--: returns()
 end
 
---: Options = { now_ms = Function({}, { Number }), opener = Opener }
+--: Options = { now_ms = Function({}, { Number }), opener = Opener,
+--:     create_avatar_motion = Optional(Function({ scenes.Scene, Function({}, { Number }) }, { Optional(avatar_motion.AvatarMotion) })) }
 --: is_data_type(Options)
 
 local floor, max, min, pi = math.floor, math.max, math.min, math.pi
 
 -- Logical pixels: the window at opening, if there's room.
 local WIDE, HIGH = 800, 600
--- A drag across the whole height turns by this much (radians), and a key by this.
-local TURN, STEP = pi, pi / 12
+-- A drag across the whole height turns by this much (radians), and a turn action by this. A key turns at TURN_RADIANS_PER_SECOND (radians a second)
+-- while it's held, and by at least STEP: a tap turns as far as the action.
+local TURN, STEP, TURN_RADIANS_PER_SECOND = pi, pi / 12, pi / 2
+-- By the id of a held binding that turns the view: the directions of its yaw and of its pitch (camera.orbit_view).
+local TURN_DIRECTIONS = { turn_left = { -1, 0 }, turn_right = { 1, 0 }, turn_up = { 0, 1 }, turn_down = { 0, -1 } }
+--: is(TURN_DIRECTIONS, Map(String, List(Number)))
 -- While the view moves, frames aren't antialiased if an antialiased one takes longer than this (ms). They always have all pixels of the view.
 local MAX_ANTIALIASED_MOVING_FRAME_MS = 40
 -- After this time without a move (ms), the view is antialiased again.
@@ -89,8 +104,13 @@ local RESTS_MS = 150
 local FLIES = { ["fly forward"] = { 0, 0, 1 }, ["fly back"] = { 0, 0, -1 }, ["fly left"] = { -1, 0, 0 }, ["fly right"] = { 1, 0, 0 }, ["fly up"] = { 0, 1, 0 }, ["fly down"] = { 0, -1, 0 } }
 --: is(FLIES, Map(String, List(Number)))
 -- A second of flying moves by this much of the distance to the point that the view circles, so that a room and a ring both move sensibly, and zooming in slows it. FASTER: times this
--- with "fly faster" held. FLY_MS: between two moves. LONGEST_MS: a move counts as no longer than this, if the program was busy.
-local FLY, FASTER, FLY_MS, LONGEST_MS = 0.4, 3, 16, 100
+-- with "fly faster" held. HELD_MOVE_INTERVAL_MS: between two moves while a key is held. LONGEST_MS: a move counts as no longer than this, if the program was busy.
+local FLY, FASTER, HELD_MOVE_INTERVAL_MS, LONGEST_MS = 0.4, 3, 16, 100
+-- Between two steps of an avatar's animation (ms).
+local AVATAR_STEP_INTERVAL_MS = 16
+-- Expressions with these presets turn the eyes, as the gaze says, and aren't chosen by hand.
+local GAZE_PRESETS = { lookUp = true, lookDown = true, lookLeft = true, lookRight = true }
+--: is(GAZE_PRESETS, Set(String))
 -- Said above a picture that stands for the model (Shown.load), with the button that loads it.
 local STILL = "Large model: shown as an image."
 
@@ -214,13 +234,6 @@ function M.new(o)
 				end)
 			end
 
-			local function look(new)
-				--: is(new, cameras.View)
-				--: returns()
-				view = new
-				request()
-				around.on_state_changed()
-			end
 			local rests = nil --: is(rests, Optional(timing.Timer))
 			local function moved()
 				local waiting = rests
@@ -232,6 +245,60 @@ function M.new(o)
 				end)
 			end
 
+			-- avatar_animation: how the model's avatar moves, nil without one.
+			local avatar_animation, avatar_animation_timer, last_avatar_animation_ms = nil, nil, 0
+			--: is(avatar_animation, Optional(avatar_motion.AvatarMotion)); is(avatar_animation_timer, Optional(timing.Timer))
+			-- Goes on by so much time, and shows the pose if it's another one.
+			local function advance_avatar_animation(elapsed_ms)
+				--: is(elapsed_ms, Number)
+				--: returns(Boolean)
+				local avatar, now = avatar_animation, showing
+				local set_avatar_pose = now and now.set_avatar_pose
+				if not avatar or not set_avatar_pose or not avatar.advance_motion_by_elapsed_ms(elapsed_ms) then return false end
+				set_avatar_pose(avatar.get_avatar_pose())
+				return true
+			end
+			local function schedule_avatar_animation()
+				--: returns()
+				local avatar = avatar_animation
+				if is_closed or avatar_animation_timer or not avatar or avatar.is_avatar_at_rest() then return end
+				last_avatar_animation_ms = o.now_ms()
+				local function go_on()
+					avatar_animation_timer = nil
+					if is_closed then return end
+					local now_ms = o.now_ms()
+					local elapsed_ms = now_ms - last_avatar_animation_ms
+					last_avatar_animation_ms = now_ms
+					if advance_avatar_animation(elapsed_ms) then
+						moved()
+						request()
+					end
+					if not avatar.is_avatar_at_rest() then avatar_animation_timer = timers:schedule_after(AVATAR_STEP_INTERVAL_MS, go_on) end
+				end
+				avatar_animation_timer = timers:schedule_after(AVATAR_STEP_INTERVAL_MS, go_on)
+			end
+			-- Where the avatar's eyes can look at.
+			local function tell_viewer_position()
+				local avatar, seen, now = avatar_animation, view, showing
+				if avatar and seen and now then avatar.set_viewer_position(cameras.project(seen, 1, 1, now.bounds_min, now.bounds_max).eye_position) end
+			end
+			-- The view went around the model by this much, which turns the model in front of the viewer the other way.
+			local function turn_avatar(view_yaw)
+				--: is(view_yaw, Number)
+				--: returns()
+				local avatar = avatar_animation
+				if avatar then avatar.turn_model_by_radians(-view_yaw) end
+			end
+
+			local function look(new)
+				--: is(new, cameras.View)
+				--: returns()
+				view = new
+				tell_viewer_position()
+				schedule_avatar_animation()
+				request()
+				around.on_state_changed()
+			end
 			-- held: what the drag that is going on does, and where the pointer was last.
 			local held, held_x, held_y, asks = nil, 0, 0, true
 			--: is(held, Optional(String))
@@ -261,6 +328,7 @@ function M.new(o)
 							standing = 0
 							noted:record_change("camera")
 						end
+						if held == "turn view" then turn_avatar(-dx * TURN) end
 						look(held == "turn view" and cameras.orbit_view(seen, -dx * TURN, dy * TURN) or cameras.move(seen, -dx, dy))
 					end
 					return true
@@ -303,27 +371,55 @@ function M.new(o)
 			end)
 
 			-- flying: the held ids of FLIES. Several at once add up, and a diagonal is as fast as a straight line.
-			local flying, is_faster, flies, flew_at = {}, false, nil, 0
-			--: is(flying, Set(String)); is(flies, Optional(timing.Timer))
-			local function fly()
-				flies = nil
+			-- held_turns: by id of TURN_DIRECTIONS, whether its key is still down, and how far it has to turn even if it isn't (radians).
+			local flying, held_turns, is_faster, held_move_timer, last_held_move_ms = {}, {}, false, nil, 0
+			--: is(flying, Set(String)); is(held_turns, Map(String, { is_key_down = Boolean, owed_radians = Number })); is(held_move_timer, Optional(timing.Timer))
+			local function move_view_by_held_keys()
+				held_move_timer = nil
 				local seen = view
-				if is_closed or not seen then return end
+				if is_closed or not seen or next(flying) == nil and next(held_turns) == nil then return end
+				local now = o.now_ms()
+				local seconds = min(LONGEST_MS, now - last_held_move_ms) / 1000
+				last_held_move_ms = now
+				local yaw, pitch, finished = 0, 0, {} --: is(finished, List(String))
+				for id, held_turn in pairs(held_turns) do
+					local direction = TURN_DIRECTIONS[id] or {}
+					local angle = TURN_RADIANS_PER_SECOND * seconds
+					if not held_turn.is_key_down then angle = min(angle, held_turn.owed_radians) end
+					held_turn.owed_radians = max(0, held_turn.owed_radians - angle)
+					yaw, pitch = yaw + (direction[1] or 0) * angle, pitch + (direction[2] or 0) * angle
+					if not held_turn.is_key_down and held_turn.owed_radians <= 0 then finished[#finished + 1] = id end
+				end
+				for _, id in ipairs(finished) do held_turns[id] = nil end
 				local right, up, forward = 0, 0, 0
 				for id in pairs(flying) do
 					local by = FLIES[id] or {}
 					right, up, forward = right + (by[1] or 0), up + (by[2] or 0), forward + (by[3] or 0)
 				end
-				if next(flying) == nil then return end
-				local now = o.now_ms()
+				local new = seen
+				if yaw ~= 0 or pitch ~= 0 then
+					if standing ~= 0 then
+						standing = 0
+						noted:record_change("camera")
+					end
+					new = cameras.orbit_view(new, yaw, pitch)
+					turn_avatar(yaw)
+				end
 				local long = math.sqrt(right * right + up * up + forward * forward)
 				if long > 0 then
-					local by = (seen.orthographic_half_height and 2 * seen.orthographic_half_height or seen.distance) * FLY * (is_faster and FASTER or 1) * min(LONGEST_MS, now - flew_at) / 1000 / long
-					moved()
-					look(cameras.fly(seen, right * by, up * by, forward * by))
+					local by = (new.orthographic_half_height and 2 * new.orthographic_half_height or new.distance) * FLY * (is_faster and FASTER or 1) * seconds / long
+					new = cameras.fly(new, right * by, up * by, forward * by)
 				end
-				flew_at = now
-				flies = timers:schedule_after(FLY_MS, fly)
+				if new ~= seen then
+					moved()
+					look(new)
+				end
+				if next(flying) ~= nil or next(held_turns) ~= nil then held_move_timer = timers:schedule_after(HELD_MOVE_INTERVAL_MS, move_view_by_held_keys) end
+			end
+			local function schedule_held_key_moves()
+				if held_move_timer then return end
+				last_held_move_ms = o.now_ms()
+				held_move_timer = timers:schedule_after(HELD_MOVE_INTERVAL_MS, move_view_by_held_keys)
 			end
 			local function hold(id, is_down)
 				--: is(id, String); is(is_down, Boolean)
@@ -332,11 +428,24 @@ function M.new(o)
 					is_faster = is_down
 					return view ~= nil
 				end
-				if not FLIES[id] or not view then return false end
-				if is_down then flying[id] = true else flying[id] = nil end
-				if is_down and not flies then
-					flew_at = o.now_ms()
-					flies = timers:schedule_after(FLY_MS, fly)
+				if not view then return false end
+				if TURN_DIRECTIONS[id] then
+					local held_turn = held_turns[id]
+					if is_down then
+						held_turns[id] = { is_key_down = true, owed_radians = (held_turn and held_turn.owed_radians or 0) + STEP }
+						schedule_held_key_moves()
+					elseif held_turn then
+						held_turn.is_key_down = false
+						if held_turn.owed_radians <= 0 then held_turns[id] = nil end
+					end
+					return true
+				end
+				if not FLIES[id] then return false end
+				if is_down then
+					flying[id] = true
+					schedule_held_key_moves()
+				else
+					flying[id] = nil
 				end
 				return true
 			end
@@ -366,6 +475,7 @@ function M.new(o)
 					standing = 0
 					noted:record_change("camera")
 				end
+				turn_avatar(by_yaw)
 				look(cameras.orbit_view(seen, by_yaw, by_pitch))
 			end
 
@@ -385,6 +495,58 @@ function M.new(o)
 			end }
 			--: is(chooser, choosers.Chooser)
 			local has_cameras = #opened.cameras > 0
+
+			local avatar_scene = opened.avatar_scene
+			local behavior = avatar_scene and avatar_scene.avatar
+			local chosen_expression_index, is_gaze_following = 0, true
+			local selectable_expression_indices = {} --: is(selectable_expression_indices, List(Number))
+			for index, expression in ipairs(behavior and behavior.expressions or {}) do
+				if not GAZE_PRESETS[expression.preset] then selectable_expression_indices[#selectable_expression_indices + 1] = index end
+			end
+			local function choose_expression(index)
+				--: is(index, Number)
+				--: returns()
+				chosen_expression_index = index
+				noted:record_change("expression")
+				local avatar = avatar_animation
+				if avatar then avatar.set_chosen_expression(index) end
+				schedule_avatar_animation()
+			end
+			local function choose_gaze(is_following)
+				--: is(is_following, Boolean)
+				--: returns()
+				is_gaze_following = is_following
+				noted:record_change("gaze")
+				local avatar = avatar_animation
+				if avatar then avatar.set_gaze_follows_viewer(is_following) end
+				schedule_avatar_animation()
+			end
+			local expression_chooser = { id = "model_expression", label = around.label("model_expression") or "Expression", get_value_text = function()
+				noted:record_read("expression")
+				local expression = behavior and behavior.expressions[chosen_expression_index]
+				return expression and expression.name or nil
+			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
+				noted:record_read("expression")
+				local choices = { { id = "0", label = "None", is_checked = chosen_expression_index == 0 } }
+				--: is(choices, List(choosers.ChooserChoice))
+				for _, index in ipairs(selectable_expression_indices) do
+					local expression = behavior and behavior.expressions[index]
+					if expression then choices[#choices + 1] = { id = ("%d"):format(index), label = expression.name, is_checked = chosen_expression_index == index } end
+				end
+				return { { label = "", discriminator = "one", choices = choices } }
+			end, select_choice = function(id)
+				if id == "0" then return choose_expression(0) end
+				for _, index in ipairs(selectable_expression_indices) do if id == ("%d"):format(index) then return choose_expression(index) end end
+			end }
+			--: is(expression_chooser, choosers.Chooser)
+			local gaze_chooser = { id = "model_gaze", label = around.label("model_gaze") or "Eyes", get_value_text = function()
+				noted:record_read("gaze")
+				return not is_gaze_following and "Look ahead" or nil
+			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
+				noted:record_read("gaze")
+				return { { label = "", discriminator = "one", choices = { { id = "viewer", label = "Look at viewer", is_checked = is_gaze_following }, { id = "ahead", label = "Look ahead", is_checked = not is_gaze_following } } } }
+			end, select_choice = function(id) choose_gaze(id == "viewer") end }
+			--: is(gaze_chooser, choosers.Chooser)
 
 			local function behind()
 				--: returns(String)
@@ -418,6 +580,12 @@ function M.new(o)
 					noted:record_change("says")
 					request()
 				end)
+				if avatar_scene and now.set_avatar_pose and o.create_avatar_motion then
+					avatar_animation = o.create_avatar_motion(avatar_scene, o.now_ms)
+					tell_viewer_position()
+					advance_avatar_animation(0)
+					schedule_avatar_animation()
+				end
 				noted:record_change("says")
 				request()
 			end)
@@ -466,7 +634,14 @@ function M.new(o)
 			end, serialize_state = function()
 				local seen = view
 				return seen and view_json(seen) or around.saved_state or { discriminator = "null" }
-			end, choosers = function() return has_cameras and { chooser } or {} end, actions = function()
+			end, choosers = function()
+				noted:record_read("says")
+				local all = {} --: is(all, List(choosers.Chooser))
+				if has_cameras then all[#all + 1] = chooser end
+				if avatar_animation and #selectable_expression_indices > 0 then all[#all + 1] = expression_chooser end
+				if avatar_animation and behavior and behavior.gaze then all[#all + 1] = gaze_chooser end
+				return all
+			end, actions = function()
 				if not view then return {} end
 				local all = { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),
 					action("turn_up", function() turn(0, STEP) end), action("turn_down", function() turn(0, -STEP) end) }
@@ -537,6 +712,8 @@ function M.new(o)
 				return all
 			end, check_for_changes = function() end, close = function(done)
 				is_closed = true
+				local waiting = avatar_animation_timer
+				if waiting then timers:cancel_timer(waiting) end
 				opened.close()
 				done()
 			end })

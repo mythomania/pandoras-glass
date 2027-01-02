@@ -11,6 +11,7 @@
 --   list() -> the cards; open(number) -> a Card, or nil and why not
 --   card:buffer(bytes) -> a copy of them for the card, which never changes
 --   card:filled(size, fill) -> the same, without a copy: fill(into) writes the first `size` bytes. `into` is slow to read
+--   card:overwrite_buffer_bytes(buffer, at, size, fill) -> nil, or why not: fill(into) replaces `size` bytes of it from byte `at`
 --   card:room(size) -> memory that a picture is read into
 --   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
 --     drawn into, or "color", 0xAARRGGBB, or "solid": a "color" that has a depth for
@@ -114,6 +115,8 @@ local floor, min, max = math.floor, math.min, math.max
 local MOST_BYTES = 2 ^ 30
 -- How much memory that was given back waits for the next that need some, and the least that is asked for at once.
 local SPARE, LEAST = 8, 65536
+-- For how long Card:overwrite_buffer_bytes waits for an order that reads the buffer (ms): far longer than one order may draw for.
+local LONGEST_WAIT_BEFORE_OVERWRITING_BUFFER_MS = 5000
 
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
@@ -369,6 +372,20 @@ return function(vk, memory, shaders, close_descriptor)
 		--: is(buffer, Buffer)
 		inside[buffer] = one
 		return buffer
+	end
+
+	-- Replaces `size` bytes of a buffer from byte `at`, once no order that was submitted reads it: fill(into) writes them.
+	-- Orders that are submitted afterwards see them, as the memory is coherent. Returns why not, if it can't.
+	function Card:overwrite_buffer_bytes(one, at, size, fill)
+		--: is(one, Buffer); is(at, Number); is(size, Number); is(fill, Function({ Bytes }, {}))
+		--: returns(Optional(String))
+		local own = inside[one]
+		if not own then error("this was given back", 2) end
+		if at < 0 or size < 0 or at + size > one.size then error("beyond the end of the buffer", 2) end
+		local ticket = own.ticket
+		if ticket and ticket:wait(LONGEST_WAIT_BEFORE_OVERWRITING_BUFFER_MS) ~= "done" then return "the card is still drawing with it" end
+		fill(own.mapped:subarray(at, size))
+		return nil
 	end
 
 	function Card:buffer(bytes)

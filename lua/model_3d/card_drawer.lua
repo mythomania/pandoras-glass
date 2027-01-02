@@ -12,16 +12,19 @@
 --
 -- The bytes that go to the GPU are a copy that nobody else can change, and only what scene.check_primitive found
 -- sound in that copy is drawn: the shaders read wherever indices and Views lead.
+local avatar_motion = require("model_3d.avatar_motion")
 local cameras = require("model_3d.camera")
 local checking = require("model_3d.checking")
 local drawing = require("model_3d.drawing")
 local externally_rendered_images = require("draw.externally_rendered_image")
 local folds = require("model_3d.scene_normalization")
 local memories = require("bind.memory")
+local mesh_deformation = require("model_3d.mesh_deformation")
 local on_card = require("model_3d.gpu_scene")
 local orders = require("gpu.command_protocol")
 local pieces = require("model_3d.frame_batches")
 local pixel_images = require("draw.pixel_image")
+local scene_deformation = require("model_3d.scene_deformation")
 local scenes = require("model_3d.scene")
 local smaller = require("model_3d.texture_downscaling")
 local shared_gpu_images = require("draw.shared_gpu_image")
@@ -90,7 +93,14 @@ return function(o)
 		--: is(scene, scenes.Scene); is(source, drawing.Source)
 		--: is(told, Function({ Optional(drawing.Shown), Optional(String) }, {}))
 		--: returns()
-		local layout, why = on_card.calculate_layout(scene)
+		-- The primitives of an avatar whose vertices a pose moves, each with room for them after those before it.
+		local deformed_primitives, deformed_vertex_count = scene_deformation.list_deformed_primitives(scene), 0
+		local first_vertex_of = {} --: is(first_vertex_of, List(Number))
+		for at, deformed in ipairs(deformed_primitives) do
+			first_vertex_of[at] = deformed_vertex_count
+			deformed_vertex_count = deformed_vertex_count + deformed.vertex_count
+		end
+		local layout, why = on_card.calculate_layout(scene, deformed_vertex_count)
 		if not layout then return told(nil, why) end
 		local most_bytes = o.most_bytes()
 		if layout.words * 4 > most_bytes then
@@ -121,9 +131,92 @@ return function(o)
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, pixel_images.PixelImage)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
 		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, folds.Fold)
+
+		-- avatar_pose: what the next frame shows, nil for the scene as the file has it; is_pose_written: the records have it.
+		-- is_posed_sent: the card's process has those records.
+		local avatar_pose, is_pose_written, is_posed_sent = nil, true, true --: is(avatar_pose, Optional(avatar_motion.AvatarPose))
+		--: DeformedVertexState = { deformer = mesh_deformation.MeshDeformer, placement = on_card.DeformedPlacement, positions = List(Number), normals = List(Number), has_normals = Boolean }
+		local deformed_states = {} --: is(deformed_states, Map(Number, DeformedVertexState))
+
+		-- Where the box pieces of the moved vertices are, as scene.check_primitive finds them for the file's own.
+		local function bound_deformed_vertices(primitive, placement, vertex_count)
+			--: is(primitive, scenes.Primitive); is(placement, on_card.DeformedPlacement); is(vertex_count, Number)
+			--: returns()
+			local buffers = { [0] = bytes:view(0, layout.words * 4) } --: is(buffers, Map(Number, memories.View))
+			for index, view in pairs(views) do buffers[index] = view end
+			local moved = { mode = primitive.mode, count = primitive.count, indices = primitive.indices, targets = {}, material = primitive.material,
+				attributes = { position = { buffer = 0, at = placement.position_place, stride = 12, count = vertex_count, parts = 3, kind = "float32", is_normalized = false } } }
+			--: is(moved, scenes.Primitive)
+			local result = scenes.check_primitive(moved, buffers).check_more(math.huge)
+			if result.discriminator == "sound" then
+				placement.least, placement.most, placement.boxes, placement.sizes = result.least, result.most, result.boxes, result.sizes
+			else
+				placement.least, placement.most, placement.boxes, placement.sizes = nil, nil, nil, nil
+			end
+		end
+
+		-- Moves the vertices that the pose moves otherwise than before, and returns what gpu_scene writes of the pose.
+		local function write_deformed_vertices(pose)
+			--: is(pose, avatar_motion.AvatarPose)
+			--: returns(on_card.PosedScene)
+			local floats = words:floats()
+			local by_node = {} --: is(by_node, Map(Number, Map(Number, on_card.DeformedPlacement)))
+			for at, deformed in ipairs(deformed_primitives) do
+				local node = scene.nodes[deformed.node_index]
+				if node and has(node.mesh or 0, deformed.primitive_number) then
+					local state = deformed_states[at]
+					if not state then
+						local vertices = scene_deformation.read_vertices(scene, views, deformed)
+						local first_word = layout.deformed_vertices + 6 * (first_vertex_of[at] or 0)
+						local placed = { position_place = 4 * first_word, normal_place = vertices.normals and 4 * (first_word + 3 * deformed.vertex_count) or nil,
+							is_in_scene_coordinates = deformed.is_skinned }
+						--: is(placed, on_card.DeformedPlacement)
+						state = { deformer = mesh_deformation.create_deformer(vertices), positions = {}, normals = {}, has_normals = vertices.normals ~= nil, placement = placed }
+						--: is(state, DeformedVertexState)
+						deformed_states[at] = state
+					end
+					local placement = state.placement
+					local weights = scene_deformation.find_morph_weights(scene, pose, deformed.node_index)
+					if state.deformer.deform_vertices(pose.node_matrices, weights, state.positions, state.normals) then
+						local first = placement.position_place / 4
+						for number = 1, 3 * deformed.vertex_count do floats:set(first + number - 1, state.positions[number] or 0) end
+						if state.has_normals then
+							for number = 1, 3 * deformed.vertex_count do floats:set(first + 3 * deformed.vertex_count + number - 1, state.normals[number] or 0) end
+						end
+						bound_deformed_vertices(deformed.primitive, placement, deformed.vertex_count)
+					end
+					local of_node = by_node[deformed.node_index] or {}
+					--: is(of_node, Map(Number, on_card.DeformedPlacement))
+					of_node[deformed.primitive_number], by_node[deformed.node_index] = placement, of_node
+				end
+			end
+			return { node_matrices = pose.node_matrices, deformed_by_node = by_node, base_color_by_material = pose.base_color_by_material,
+				texture_transform_by_material = pose.texture_transform_by_material }
+		end
+
 		local function rewrite()
-			draws = on_card.write(scene, layout, words, has, fold)
-			is_sent = false
+			local pose = avatar_pose
+			draws = on_card.write(scene, layout, words, has, fold, pose and write_deformed_vertices(pose) or nil)
+			is_pose_written = true
+		end
+
+		local function set_avatar_pose(pose)
+			--: is(pose, avatar_motion.AvatarPose)
+			--: returns()
+			if not scene.avatar then return end
+			avatar_pose, is_pose_written = pose, false
+		end
+
+		-- What a pose changes: everything from the draws' tables on. It's a copy, as the records may change again before
+		-- the order is sent.
+		local function send_pose(own)
+			--: is(own, writers.Writer)
+			--: returns()
+			local count = layout.words - layout.tables
+			local changed = o.memory.UInt32s(count)
+			changed:bytes():copy(0, words:bytes(), 4 * layout.tables, 4 * count)
+			orders.code.update_records(own.steps, records, own:give(changed), layout.tables, count)
+			o.card.submit_commands(nil, function() end)
 		end
 
 		-- Each is an order of its own, as an order has one memory with it.
@@ -161,6 +254,10 @@ return function(o)
 				if o.now_ms() - since > STARTS_MS then return done(nil, "no GPU can draw it") end
 				return o.schedule(function() draw_since(projection, w, h, frame_outputs, done, since) end, o.now_ms() + LOOKS_MS)
 			end
+			if not is_pose_written then
+				rewrite()
+				is_posed_sent = false
+			end
 			-- Whether only drawing counts for how long this frame takes, and not uploading data or creating images.
 			local is_draw_duration_representative = own == process and is_sent and is_pictured
 			if own ~= process then
@@ -169,7 +266,10 @@ return function(o)
 			end
 			if not is_sent then
 				send_all(own)
-				is_sent = true
+				is_sent, is_posed_sent = true, true
+			elseif not is_posed_sent then
+				send_pose(own)
+				is_posed_sent = true
 			end
 			if not is_pictured then
 				send_pictures(own)
@@ -424,7 +524,7 @@ return function(o)
 			rewrite()
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles") end
 			ask_pictures()
-			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
+			told({ bounds_min = least, bounds_max = most, warnings = lacks, draw = draw, subscribe_to_changes = function(hear) hears[#hears + 1] = hear end, set_avatar_pose = set_avatar_pose, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
 
 		local function check()
