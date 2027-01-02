@@ -190,7 +190,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 	local text_way = require("pdog.viewers.text")(coloring, o.text_help, require("pdog.caret_description"))
 	local document_way = require("pdog.viewers.document").new({ text = text_way, find_default_view = view_of, web = loading and loading.way or nil, drawing = document_drawing })
 	-- A character card and a chat are other views of the file that they are in, the image or the data, in the same window.
-	local card, chat = require("pdog.viewers.character_card")({ document = document_way, view_of = view_of }), require("pdog.viewers.chat")({ document = document_way, view_of = view_of })
+	local card, chat = require("pdog.viewers.character_card")({ document = document_way, view_of = view_of }), require("pdog.viewers.chat")({ document = document_way, view_of = view_of, file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT) })
 	local weights_ways = require("pdog.viewers.file_header")({ id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.read_json_view } })
 	-- The largest icon of a Windows program, decoded where images are.
 	local executable_ways = require("pdog.viewers.file_header")({ id = "executable", data = data_way, reading = { is_named = executables.is_named, matches = executables.matches, show = executables.read_json_view, icon = executables.icon }, picture_of = function(bytes, side, told)
@@ -246,7 +246,7 @@ return function(o, file_system, event_loop, get_current_unix_seconds, generate_r
 		return require("files.file_categories").file_extension_from_name(around.resource.name) == "svg" and SVG or nil
 	end
 	local font_folder = user_font_folder_path
-	local sound_packs = require("pdog.viewers.sound_pack").new({ sound_output = sound_output_device, pack_sound_decoder = { open_sound_file = open_video, allocate_floats = memory_allocator.Floats }, generate_random_bytes = generate_random_bytes, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
+	local sound_packs = require("pdog.viewers.sound_pack").new({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), sound_output = sound_output_device, pack_sound_decoder = { open_sound_file = open_video, allocate_floats = memory_allocator.Floats }, generate_random_bytes = generate_random_bytes, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
 		read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("pdog.startup.extensions").AT)

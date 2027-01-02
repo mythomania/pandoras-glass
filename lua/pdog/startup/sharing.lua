@@ -188,7 +188,7 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		if not script then return nil, "Can't build the web page." end
 		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
-		return web_page.serve({ web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+		return web_page.serve({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
 			local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
 			for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()

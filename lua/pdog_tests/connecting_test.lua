@@ -85,7 +85,7 @@ local function start(origin)
 		end })
 	local none = {}
 	--: is(none, lines.SharedObjects)
-	local handing = server:host_site({ site_name = "songs", port = 8443, get_base_urls = function() return { origin or "https://songs.example" } end,
+	local handing = server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "songs", port = 8443, get_base_urls = function() return { origin or "https://songs.example" } end,
 		get_content = function() return nil end, create_shared_objects = function() return none end, page_build_id = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy_to_clipboard = function(text) copied[#copied + 1] = text end,

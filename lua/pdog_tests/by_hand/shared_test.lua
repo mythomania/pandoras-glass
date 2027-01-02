@@ -29,7 +29,7 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web_server:host_site({ site_name = "songs", port = port, create_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
+			handing = assert(sys.web_server:host_site({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), site_name = "songs", port = port, create_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
 				save_devices = function(list) devices = list end,
 				get_base_urls = function(at) return { "http://songs.localhost:" .. at } end, get_content = function(path)
 					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end

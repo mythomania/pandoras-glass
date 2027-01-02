@@ -18,7 +18,7 @@ local function open(files, output_error_message)
 		return { has_ended = false, stop = function() end }
 	end }
 	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, subarray = function() end } end
-	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
+	local viewers = sound_pack.new({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
 		pack_sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
 			callback({ sound_tracks = { { samples_per_second = 1000, channels = 1, duration_seconds = 1, is_duration_measured = true } }, close = function() end, read_samples = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
