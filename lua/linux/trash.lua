@@ -77,13 +77,13 @@ local function create_trash(options)
 	local function find_user_directory_in_shared_trash(top_path)
 		--: is(top_path, String)
 		--: returns(Optional(String))
-		local status = files.status(top_path .. "/.Trash")
-		if not status or status.file_type ~= "dir" or not status.has_sticky_bit or files.is_link(top_path .. "/.Trash") then return nil end
-		local user_directory = top_path .. shared_trash_suffix
-		return not files.is_link(user_directory) and user_directory or nil
+		local shared_trash_status = files.status(top_path .. "/.Trash")
+		if not shared_trash_status or shared_trash_status.file_type ~= "dir" or not shared_trash_status.has_sticky_bit or files.is_link(top_path .. "/.Trash") then return nil end
+		local user_directory_in_shared_trash = top_path .. shared_trash_suffix
+		return not files.is_link(user_directory_in_shared_trash) and user_directory_in_shared_trash or nil
 	end
 
-	local function create_subdirectories(trash_path, top_path)
+	local function create_trash_subdirectories(trash_path, top_path)
 		--: is(trash_path, String)
 		--: is(top_path, String)
 		--: returns(Optional(TrashDirectory), Optional(String))
@@ -99,13 +99,13 @@ local function create_trash(options)
 		--: is(item_path, String)
 		--: returns(Optional(TrashDirectory), Optional(String))
 		local top_path = find_top_directory(item_path)
-		if not top_path then return create_subdirectories(home_trash_path, "") end
-		local shared_path = find_user_directory_in_shared_trash(top_path)
-		if shared_path then
-			local shared_directory = create_subdirectories(shared_path, top_path)
-			if shared_directory then return shared_directory, nil end
+		if not top_path then return create_trash_subdirectories(home_trash_path, "") end
+		local user_directory_in_shared_trash = find_user_directory_in_shared_trash(top_path)
+		if user_directory_in_shared_trash then
+			local shared_trash_directory = create_trash_subdirectories(user_directory_in_shared_trash, top_path)
+			if shared_trash_directory then return shared_trash_directory, nil end
 		end
-		return create_subdirectories(top_path .. user_trash_suffix, top_path)
+		return create_trash_subdirectories(top_path .. user_trash_suffix, top_path)
 	end
 
 	local function create_info_text(item_path, top_path, trashed_at_unix_seconds)
@@ -191,8 +191,8 @@ local function create_trash(options)
 			if not mount_path or not file_system_type or IGNORED_FILE_SYSTEMS[file_system_type] then continue end
 			local top_path = unescape_mount_path(mount_path)
 			if top_path == "/" then top_path = "" end
-			local shared_path = find_user_directory_in_shared_trash(top_path)
-			if shared_path then add(shared_path, top_path) end
+			local user_directory_in_shared_trash = find_user_directory_in_shared_trash(top_path)
+			if user_directory_in_shared_trash then add(user_directory_in_shared_trash, top_path) end
 			add(top_path .. user_trash_suffix, top_path)
 		end
 		return trash_directories
