@@ -2612,7 +2612,7 @@ function M.new(o)
 			if path then return o.shown(path) end
 			local remote = o.remote
 			return remote and remote.shown(at) or nil
-		end }), save_location_prompt = { now = nil, has_unsaved_changes = function(at)
+		end }), adjust_unfinished_accepted_save_count = function(by) opening = opening + by end, report_save_failure_of_closed_window = function(message) if not is_ending then notice(message, nil) end end, save_location_prompt = { now = nil, has_unsaved_changes = function(at)
 			local wanted_path = disk.path_from_address(at) or at
 			for _, key in ipairs(done_in.unsaved()) do if (disk.path_from_address(key) or key) == wanted_path then return true end end
 			for _, own in ipairs(all) do if own.is_unsaved() and (disk.path_from_address(own.resource.address) or own.resource.address) == wanted_path then return true end end

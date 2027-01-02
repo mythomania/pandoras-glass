@@ -44,10 +44,10 @@ too. It isn't modal: other windows keep working.
 The field takes a name or a path: absolute, from the home folder with `~/`, or relative to the folder that the window shows (`lua/pdog/typed_save_path.lua`). A line below it says
 where the file will be saved, with the extension that the action adds, or why it can't be saved there; Enter then leaves the prompt open.
 
-- A file that is already there is replaced only after a question. It goes to the trash first, and comes back if writing fails. The file that is open in the asking window, and a file
+- A file that is already there is replaced only after a question. It goes to the trash first, and comes back if writing fails. Quitting waits until the file is written or the old one is back. The file that is open in the asking window, and a file
   with unsaved changes, aren't replaced.
 - A missing folder isn't created.
-- If writing fails, such as without permission, the action runs again, and the prompt shows what was typed and why it failed.
+- If writing fails, such as without permission, the action runs again, and the prompt shows what was typed and why it failed. If the asking window has been closed, a notice says why instead.
 - In a web page there are no folder windows: the window that asks shows the field itself, takes only paths below the folder of its file, and doesn't replace files.
 
 Not built:

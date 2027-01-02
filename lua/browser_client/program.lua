@@ -673,6 +673,8 @@ return function(browser, parts)
 		unpack = nil, pack = nil, pack_formats = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.new_item_location).
 		save_location_prompt = nil,
+		adjust_unfinished_accepted_save_count = function() end,
+		report_save_failure_of_closed_window = function(message) log(message) end,
 		-- A page knows neither the computer's home folder nor its paths.
 		typed_save_path_resolver = typed_save_paths.create_typed_save_path_resolver({ typed_path_resource_client = reach, typed_path_type_descriptions = types, typed_path_home_folder = nil, find_displayed_folder_path = function() return nil end }),
 		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,

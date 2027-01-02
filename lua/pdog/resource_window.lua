@@ -407,6 +407,8 @@ end
 --:   views_of = Optional(Function({ Thing, Function({ List(String), String, Map(String, way.Default) }, {}) }, {})),
 --:   find_default_view_setting = Optional(Function({ String }, { Optional(way.ViewSetting) })),
 --:   save_location_prompt = Optional(Places),
+--:   adjust_unfinished_accepted_save_count = Function({ Number }, {}),
+--:   report_save_failure_of_closed_window = Function({ String }, {}),
 --:   typed_save_path_resolver = typed_save_paths.TypedSavePathResolver,
 --:   save_as = Optional(Function({ ResourceWindow, String, way.Content, String, Function({ Boolean }, {}), Function({ Optional(String) }, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -952,6 +954,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local window_only_save_prompt = nil --: is(window_only_save_prompt, Optional(Placing))
 	-- Set from when a save prompt is accepted until the action writes the file.
 	local accepted_save_prompt = nil --: is(accepted_save_prompt, Optional(AcceptedSavePrompt))
+	local is_window_closed = false --: is(is_window_closed, Boolean)
 	-- A save that failed, whose action runs again so that what was typed can be corrected.
 	local failed_save_attempt = nil --: is(failed_save_attempt, Optional(FailedSaveAttempt))
 	local function ask_place(param, asking, got)
@@ -1955,35 +1958,50 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if accepted_prompt and (accepted_prompt.accepted_path.accepted_file_name ~= file_name or accepted_prompt.accepted_path.accepted_folder_address ~= folder_address) then accepted_prompt = nil end
 		if not accepted_prompt then return write_file_content(function() on_save_finished() end) end
 		local answered_prompt = accepted_prompt
-		local function run_action_again(why)
-			--: is(why, String)
+		-- The program doesn't end before the file is written, or the replaced one is back.
+		program.adjust_unfinished_accepted_save_count(1)
+		local function finish_accepted_save()
 			--: returns()
+			program.adjust_unfinished_accepted_save_count(-1)
 			on_save_finished()
-			failed_save_attempt = { failed_action_id = answered_prompt.saving_action_id, retried_typed_path = answered_prompt.accepted_path.accepted_typed_path, save_failure_reason = why }
+		end
+		local function run_saving_action_again(save_failure_reason)
+			--: is(save_failure_reason, String)
+			--: returns()
+			finish_accepted_save()
+			if is_window_closed then return program.report_save_failure_of_closed_window("Not saved: " .. save_failure_reason) end
+			failed_save_attempt = { failed_action_id = answered_prompt.saving_action_id, retried_typed_path = answered_prompt.accepted_path.accepted_typed_path, save_failure_reason = save_failure_reason }
 			local action_arguments = {} --: is(action_arguments, invoking.ActionArguments)
 			for name, value in pairs(answered_prompt.saving_action_arguments) do
 				if name ~= "to" and name ~= "what" then action_arguments[name] = value end
 			end
 			if not run(answered_prompt.saving_action_id, { mine }, answered_prompt.saving_action_trigger, action_arguments) then
 				failed_save_attempt = nil
-				say("Not saved: " .. why)
+				say("Not saved: " .. save_failure_reason)
 			end
 		end
-		local function write_and_handle_failure(undo_replacement)
-			--: is(undo_replacement, Function({}, {}))
+		-- The action runs again only when the file is back, as the prompt looks at what the folder holds. The move to the trash is a step that can be undone only if it stays: after the new file is written, or if the old one can't be put back.
+		local function write_content_and_restore_replaced_file_on_failure(trashing_change)
+			--: is(trashing_change, Optional(Change))
 			--: returns()
-			write_file_content(function(why)
-				if not why then return on_save_finished() end
-				undo_replacement()
-				run_action_again(why)
+			write_file_content(function(save_failure_reason)
+				if not save_failure_reason then
+					if trashing_change then add_done(trashing_change) end
+					return finish_accepted_save()
+				end
+				if not trashing_change then return run_saving_action_again(save_failure_reason) end
+				trashing_change.back(function(restore_failure)
+					if not restore_failure then return run_saving_action_again(save_failure_reason) end
+					add_done(trashing_change)
+					run_saving_action_again(save_failure_reason .. ". “" .. file_name .. "” is still in the trash: " .. restore_failure)
+				end)
 			end)
 		end
 		local replaced_file = accepted_prompt.accepted_path.replaced_file
-		if not replaced_file then return write_and_handle_failure(function() end) end
+		if not replaced_file then return write_content_and_restore_replaced_file_on_failure(nil) end
 		program.undoable_actions.remove({ replaced_file }, function(trashing_change, trashing_error)
-			if trashing_error ~= "" then return run_action_again("“" .. file_name .. "” can't be replaced: " .. trashing_error) end
-			if trashing_change then add_done(trashing_change) end
-			write_and_handle_failure(function() if trashing_change then step(false) end end)
+			if trashing_error ~= "" then return run_saving_action_again("“" .. file_name .. "” can't be replaced: " .. trashing_error) end
+			write_content_and_restore_replaced_file_on_failure(trashing_change)
 		end)
 	end
 	-- As pdog.viewer's Around has it.
@@ -3001,6 +3019,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if tabs then tabs.take(given, now_own, index) else given.finish_reading() end
 			end } or nil,
 			on_closed = function(is_lost)
+				is_window_closed = true
 				local function go_on()
 					local closing = new.closing
 					if preparing then preparing() end
