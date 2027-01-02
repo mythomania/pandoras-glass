@@ -1,7 +1,7 @@
 -- The view "Sound connections" (pdog.viewers.sound_connections): its address, the line in `begins` that hands out what gives and takes sound, the action that opens it, and
 -- what its Way gets of this computer.
 --
---   sound_connections.places({ open, saving, state, log, sound_connection_view_options }, event_loop, sound_graph) -> { begins, tools, listed }, as pdog.startup.lists has them. open(at, title): shows what is at an address.
+--   sound_connections.places({ open, saving, state, log }, event_loop, sound_graph, sound_connection_view_options) -> { begins, tools, listed }, as pdog.startup.lists has them. open(at, title): shows what is at an address.
 --     saving: files.save_queue's, and state: the folder of the app's state, where the remembered connections are kept (KEPT)
 --     listed: nil without a sound server. Else listing(): the same things as a list (pdog.sound_stream_list), which pdog.startup.lists gives an address
 --   sound_connections.AT: the address of the view
@@ -93,11 +93,11 @@ local function kept(saving, path, log)
 end
 
 --: Sounds = { listing = Function({}, { sound_rows.Listing }) }
---: Options = { open = Function({ String, String }, {}), saving = savings.SaveQueue, state = String, log = Function({ String }, {}), sound_connection_view_options = view.Options }
+--: Options = { open = Function({ String, String }, {}), saving = savings.SaveQueue, state = String, log = Function({ String }, {}) }
 --: is_data_type(Options)
 
-local function create_sound_connection_roots(o, event_loop, sound_graph)
-	--: is(o, Options); is(event_loop, results.EventLoop); is(sound_graph, Optional(sound_graphs.SoundGraph))
+local function create_sound_connection_roots(o, event_loop, sound_graph, sound_connection_view_options)
+	--: is(o, Options); is(event_loop, results.EventLoop); is(sound_graph, Optional(sound_graphs.SoundGraph)); is(sound_connection_view_options, view.Options)
 	local tools = event_loop
 	local graph = sound_graph
 	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
@@ -114,7 +114,7 @@ local function create_sound_connection_roots(o, event_loop, sound_graph)
 	end
 	local listing = nil --: is(listing, Optional(sound_rows.Listing))
 	local listed = graph and { listing = function()
-		local told = o.sound_connection_view_options
+		local told = sound_connection_view_options
 		local all = listing or require("pdog.sound_stream_list").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
 		listing = all
 		return all

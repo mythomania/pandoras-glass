@@ -631,7 +631,7 @@ return function(outside, start)
 	end
 	tools[#tools + 1] = { id = "shelf", run = function() app().show_shelf(nil) end }
 	tools[#tools + 1] = { id = "hide_all_windows", run = function() app().toggle_windows() end }
-	local sound_connections = require("pdog.startup.sound_connections").places({ sound_connection_view_options = sound_connection_view_options, saving = saving, state = state, log = log, open = function(at, title) app().open(at, title) end }, tools_, sys.sound_graph)
+	local sound_connections = require("pdog.startup.sound_connections").places({ saving = saving, state = state, log = log, open = function(at, title) app().open(at, title) end }, tools_, sys.sound_graph, sound_connection_view_options)
 	local servers, remote, saved_servers = shipped.sources.servers, remote_places.remote, remote_places.saved
 	local remote_search = remote and saved_servers and servers and require("pdog.remote_source")({ id = "servers", label = servers.label, scope = servers.scope, saved = saved_servers, open = function(address, name)
 		-- Only what the person asks for here logs in.
