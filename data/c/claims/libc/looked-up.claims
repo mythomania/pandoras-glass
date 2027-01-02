@@ -2531,3 +2531,114 @@
 --      if ((get_timespec64(&tstimes[0], &utimes[0]) ||
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
+
+-- For the process that reads the keyboard for key sounds (docs/key_sounds.md).
+
+-- 0: other processes of the same user can't attach to this one, or read its memory and descriptors.
+--: function c.prctl.PR_SET_DUMPABLE(op, state)
+--:   is_case(op, PR_SET_DUMPABLE)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_DUMPABLE.2const:20-22")
+--      int\~prctl(
+--:   has_type(state, "long")
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_DUMPABLE.2const:20-22")
+--      long\~ dumpable
+--:   is_one_of(state, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_DUMPABLE.2const:29-33")
+--      must be either
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_DUMPABLE.2const:77-78")
+--      On success,
+--: end
+
+--: function c.setuid(uid)
+--:   takes_any(uid)
+--:     documented("man-pages 6d4c5b67b948", "man2/setuid.2:23")
+--      setuid() sets the effective user ID of the calling process.
+--: end
+--: function c.setgid(gid)
+--:   takes_any(gid)
+--:     documented("man-pages 6d4c5b67b948", "man2/setgid.2:23")
+--      setgid() sets the effective group ID of the calling process.
+--: end
+--: function c.setgroups(size, list)
+--:   takes_any(list)
+--:     documented("man-pages 6d4c5b67b948", "man2/getgroups.2:74-75")
+--      setgroups() sets the supplementary group IDs for the calling process.
+--:   keeps_nothing(list)
+--:     documented("man-pages 6d4c5b67b948", "man2/getgroups.2:74-75")
+--      setgroups() sets the supplementary group IDs for the calling process.
+--: end
+
+--: function c.lchown(path, owner, group)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:   keeps_nothing(path)
+--:     documented("man-pages 6d4c5b67b948", "man2/chown.2:71")
+--      These system calls change the owner and group of a file.
+--:   takes_any(owner)
+--:     documented("man-pages 6d4c5b67b948", "man2/chown.2:71")
+--      These system calls change the owner and group of a file.
+--:   takes_any(group)
+--:     documented("man-pages 6d4c5b67b948", "man2/chown.2:71")
+--      These system calls change the owner and group of a file.
+--: end
+
+-- Which event codes of one type the kernel forwards to this descriptor: a struct input_mask. Its codes_ptr is an address that the kernel reads codes_size bytes at. Any content is safe: the kernel answers EFAULT for an address that
+-- can't be read, and what it read only decides which events this descriptor gets.
+--: function c.ioctl.EVIOCSMASK(fd, op, mask)
+--:   is_case(op, EVIOCSMASK)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:219-239")
+--      EVIOCSMASK - Set event mask
+--:   has_type(mask, "struct input_mask *")
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:221-224")
+--      See  EVIOCGMASK for a description of event-masks and the argument-type.
+--:   is_handle(fd, Descriptor)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:201-202")
+--      Event masks do not affect global state of the input device. They only affect the file descriptor they are applied to.
+--:   keeps_nothing(fd)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:201-202")
+--      They only affect the file descriptor they are applied to.
+--:   never_writes_to(fd)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:221-224")
+--      this changes the client's event mask for a specific type.
+--:   takes_any(mask)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:212-214")
+--      EFAULT if the receive-buffer points to invalid memory
+--:   is_one(mask)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:190-193")
+--      The argument must be of type "struct input_mask"
+--:   only_reads(mask)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:221-224")
+--      this changes the client's event mask
+--:   keeps_nothing(mask)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:201-202")
+--      Event masks do not affect global state of the input device.
+--:   is_failure(-1)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:235-237")
+--      This ioctl may fail with ENODEV in case the file is revoked.
+--:   sets_errno()
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:235-237")
+--      EFAULT is returned
+--:   is_zero_on_success(result)
+--:     documented("linux 7.3", "data/c/linux/linux/input.h:235-237")
+--      This ioctl may fail
+--: end
+
+-- 1: the kernel attaches this process's user to what it sends over a Unix socket, which a PulseAudio server needs from a client without a cookie.
+--: function c.setsockopt.SO_PASSCRED(fd, level, name, value, len)
+--:   is_one_of(level, SOL_SOCKET)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:276-278")
+--      with the socket level set to SOL_SOCKET for all sockets.
+--:   is_case(name, SO_PASSCRED)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:649-652")
+--      Enable or disable the receiving of the
+-- An int, of which only matters whether it's 0.
+--:   takes_any(value)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:279-282")
+--      Unless otherwise noted, optval is a pointer to an int.
+--:   keeps_nothing(value)
+--:     seen_in_code("linux 7.3.5", "net/core/sock.c:1216")
+--      if (copy_from_sockptr(&val, optval, sizeof(val)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
