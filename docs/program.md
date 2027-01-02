@@ -20,6 +20,9 @@ The other arguments are listed at the top of `lua/pdog/start.lua`. The app runs 
 - **LuaJIT allows 200 local variables in a function,** and `main.lua` is mostly one function. What belongs to one subject goes into a module in
   `startup/`.
 - **The computer** is an interface, `Computer` (`lua/computer/platform_interface.lua`), with an implementation for Linux and one for Windows.
+- **A constructor takes what it uses of the computer as arguments:** an interface such as `EventLoop` or `FileSystem`, or a single function. A function
+  that a system can lack is an `Optional` argument. `Computer` is the list of what a system offers, and only the composition root should use it. Some
+  files of `lua/pdog/startup/` still take all of it.
 - **A Way** (`lua/pdog/viewer.lua`) shows one kind of thing; `startup/viewers.lua` lists them. A Way defines no shortcuts, gestures, menus or
   surroundings, so that these can be replaced without changing it.
 - **Windows reach things only through `lua/pdog/resource_client.lua`,** by address, as web pages do. So the same code runs in a page, and could show
