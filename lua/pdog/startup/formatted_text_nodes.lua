@@ -18,7 +18,9 @@ function M.create_formatted_text_converter(get_highlighted_ranges)
 		return document_conversion.convert_document_blocks(content_blocks, {
 			document_content_kinds = document_content_kinds.built_in,
 			convert_block = function(block, context) return { (document_block_converters.convert_document_block(block, block_converters, context)) } end,
-			convert_mark_piece = function(mark, context) return document_block_converters.convert_inline_mark(mark, mark_converters, context) end,
+			create_marked_text_handler = function(text_nodes, convert_text_segment, context)
+				return formatted_text_markup.create_formatted_text_marked_text_handler(text_nodes, convert_text_segment, function(mark) return document_block_converters.convert_inline_mark(mark, mark_converters, context) end)
+			end,
 			convert_footnotes = function(footnotes, convert_inner_blocks) return formatted_text_markup.create_formatted_text_footnote_nodes(formatted_text_id, footnotes, convert_inner_blocks) end,
 		})
 	end

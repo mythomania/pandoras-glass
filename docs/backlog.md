@@ -492,7 +492,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
   design".
 - **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository with hand-written docs and changelog; reference
   "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
-  objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is on branch `formatted-text` (still `lua/ui`); then
+  objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
+  `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
   links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do

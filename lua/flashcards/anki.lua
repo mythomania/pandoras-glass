@@ -25,7 +25,6 @@ local M = {}
 --: local Json = json.Json
 --: local Card = decks.Card
 --: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, connection = services.Connection, secret = Optional(String), name = String, note_type = String }
---: extends(Options, html_serializers.HtmlSerializerDependency)
 --: Entry = { info = Json, tags = List(String), is_due = Boolean, back = Optional(Number) }
 
 local VERSION = 6

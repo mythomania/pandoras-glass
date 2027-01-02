@@ -1,6 +1,6 @@
 -- A canvas of a vault (boards.canvas) as something that links to notes: with the cards that show a file, and with links in the Markdown of its texts.
 --
---   canvases.read(html_serializer, tools, reader, content, parts) -> the board, and a document, a reading and links as a keeping.Read has them; or nil and why
+--   canvases.read(markdown_parser, reader, content) -> the board, and a document, a reading and links as a keeping.Read has them; or nil and why
 --     The document only says what is written on it: change the board instead. The link of a card that shows a file has all of that card as its source, and "/path#part" as its address
 --   canvases.is_card(written): whether this is such a card, and not a link in a text
 --   canvases.card(written, path, part) -> the card, showing that. canvases.in_text(written, relink) -> a link in a text of JSON, after relink(written) -> written, or nil and why
@@ -10,12 +10,10 @@ local documents = require("documents.document")
 local json = require("web.json")
 local json_places = require("boards.json_places")
 local keepings = require("notes.notebook_backend")
-local markdown = require("documents.markdown")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local noted = require("notes.markdown")
-local results = require("results")
 local schema = require("net.json_schema")
 local source = require("documents.source_mapped_document")
-local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -42,9 +40,8 @@ local function sources(written)
 	return all
 end
 
-function M.read(html_serializer, tools, reader, content, parts)
-	--: is(html_serializer, html_serializers.HtmlSerializer)
-	--: is(tools, results.EventLoop); is(reader, readers.BoardCodec); is(content, String); is(parts, markdown.MarkdownSyntax)
+function M.read(markdown_parser, reader, content)
+	--: is(markdown_parser, markdown_interfaces.MarkdownParser); is(reader, readers.BoardCodec); is(content, String)
 	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.ParsedDocument), Optional(List(keepings.RawLink)), Optional(String))
 	local board, why = reader.read(content)
 	local root = json_places.read(content)
@@ -55,7 +52,7 @@ function M.read(html_serializer, tools, reader, content, parts)
 		local kind, text, file, label = place.fields.type, place.fields.text, place.fields.file, place.fields.label
 		local is_a = kind and schema.text_from_json(kind.value) or ""
 		if is_a == "text" and text then
-			local document, reading = noted.open(html_serializer, tools, schema.text_from_json(text.value) or "", parts)
+			local document, reading = markdown_parser.parse_markdown(schema.text_from_json(text.value) or "")
 			if not document or not reading then continue end
 			for _, one in ipairs(document.blocks) do blocks[#blocks + 1] = one end
 			local places = sources(content:sub(text.from_byte, text.to_byte))

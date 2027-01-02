@@ -29,7 +29,9 @@ function M.create_document_page_converter()
 					record_source_block(element, block)
 					return { element }
 				end,
-				convert_mark_piece = function(mark, context) return { document_block_converters.convert_inline_mark(mark, mark_converters, context) } end,
+				create_marked_text_handler = function(text_nodes, convert_text_segment, context)
+					return from_document.create_dom_marked_text_handler(text_nodes, convert_text_segment, function(mark) return document_block_converters.convert_inline_mark(mark, mark_converters, context) end)
+				end,
 				convert_footnotes = from_document.create_dom_footnote_nodes,
 			})
 			document_links.set_target_ids(blocks_by_element)

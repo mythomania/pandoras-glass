@@ -2,6 +2,7 @@
 local documents = require("documents.document")
 local neighbors = require("pdog_tests.neighbors")
 local org = require("documents.org")
+local markup_parsers_and_serializers = require("pdog.startup.markup_parsers_and_serializers")
 local support = ...
 local eq = support.eq
 
@@ -59,7 +60,7 @@ Quoted
 Last words.
 ]=]
 
-local function open(world, content) return (assert(org.open(world.tools, content))) end
+local function open(world, content) return (assert(markup_parsers_and_serializers.create_org_parser(world.tools).parse_org_text(content))) end
 local function shown(blocks, depth)
 	local out = {}
 	for _, block in ipairs(blocks) do
@@ -128,7 +129,7 @@ end)
 
 test("writes_what_reads_the_same", function(world)
 	local lost = {}
-	local text = org.serialize(open(world, SAMPLE).blocks, function(what) lost[#lost + 1] = what end)
+	local text = markup_parsers_and_serializers.create_org_serializer().serialize_blocks_as_org(open(world, SAMPLE).blocks, function(what) lost[#lost + 1] = what end)
 	eq(table.concat(lost, ", "), "", "nothing is lost")
 	eq(shown(open(world, text).blocks, ""):gsub("list\n item\n  paragraph \"other", " item\n  paragraph \"other"), SHOWN:gsub("list\n item\n  paragraph \"other", " item\n  paragraph \"other"), "read again")
 end)
@@ -143,7 +144,7 @@ test("signs_are_only_text", function(world)
 			if told.discriminator == "done" then assert(#documents.list_matching_passages(told.value.value.blocks, text, false) >= 1, wanted .. ": " .. text)
 			else assert(wanted == "Pear" and text:find("|") or told.error_message:find("only one line"), wanted .. ": " .. text .. ": " .. told.error_message) end
 		end
-		local written = org.serialize({ { discriminator = "paragraph", text = text, marks = {} }, { discriminator = "heading", level = 1, text = text, marks = {} }, { discriminator = "code", text = text, marks = {} } }, function(what) error(what) end)
+		local written = markup_parsers_and_serializers.create_org_serializer().serialize_blocks_as_org({ { discriminator = "paragraph", text = text, marks = {} }, { discriminator = "heading", level = 1, text = text, marks = {} }, { discriminator = "code", text = text, marks = {} } }, function(what) error(what) end)
 		local again = open(world, written).blocks
 		eq(#again .. again[1].text .. "|" .. again[2].text .. "|" .. again[3].text, "3" .. text .. "|" .. text .. "|" .. text, "written: " .. written)
 	end
