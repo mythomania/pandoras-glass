@@ -486,3 +486,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
 - The trash of a shared folder on another disk (`.Trash/$uid`) is shown, but "Move to trash" makes `.Trash-$uid` there.
 - History has no times for typing from before the last start.
+- Sound connections with chat programs, from public reports, never tried with a real client. The official Discord client records shared audio with one PulseAudio-protocol stream per playing program
+  (`application.name` "discord_capture", `media.name` "game capture"; voice input is "WEBRTC VoiceEngine" / "recStream"), so it misses programs that use PipeWire directly; unknown whether it
+  recreates captures and drops a connection, or noise-suppresses them. Vesktop (venmic) creates "vencord-sink" (muted until Vesktop unmutes it) and a virtual microphone
+  "vencord-screen-share", which it records from, and leaves others' connections alone.
