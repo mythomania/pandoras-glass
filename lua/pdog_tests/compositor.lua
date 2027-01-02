@@ -19,7 +19,7 @@
 --   comp:click_left_pointer_button(): presses and releases it, each with its frame
 --   compositor.encode_wayland_fixed_point_number(number) -> it as wl_fixed in a payload
 --   comp:frame(): answers the frame callbacks of what was committed
---   comp:release(): lets go of all the buffers it holds but the last
+--   comp:release(): lets go of all the buffers it holds but the last of the window and of each popup
 --   comp:shown() -> the pixels of the buffer committed last, bind.memory's
 --   comp.popups: { { id (its xdg_popup), xdg_surface, surface, parent (an
 --     xdg_surface), placed (what its positioner was told, by opcode), serial (of its
@@ -119,6 +119,11 @@ function Compositor:destroy(id)
 	for i = #self.held, 1, -1 do
 		if self.held[i] == id then table.remove(self.held, i) end
 	end
+	for _, popup in ipairs(self.popups) do
+		for i = #popup.held_popup_buffer_ids, 1, -1 do
+			if popup.held_popup_buffer_ids[i] == id then table.remove(popup.held_popup_buffer_ids, i) end
+		end
+	end
 	self:event(1, 1, u32(id)) -- delete_id
 end
 
@@ -164,7 +169,7 @@ function Compositor:popup_request(interface, id, opcode, payload)
 	elseif interface == "xdg_surface" and opcode == 2 then
 		local parent = read_u32(payload, 4)
 		self.popups[#self.popups + 1] = { id = read_u32(payload, 0), xdg_surface = id, surface = self.on[id], parent = parent,
-			placed = placed(self, read_u32(payload, 8), parent), commits = 0 }
+			placed = placed(self, read_u32(payload, 8), parent), commits = 0, held_popup_buffer_ids = {} }
 	end
 	for i, p in ipairs(self.popups) do
 		if id == p.id and opcode == 1 then
@@ -204,6 +209,7 @@ function Compositor:popup_request(interface, id, opcode, payload)
 				p.commits = p.commits + 1
 				if p.commits == 1 then place_as_asked(self, p) end
 				if p.attached then
+					p.held_popup_buffer_ids[#p.held_popup_buffer_ids + 1] = p.attached
 					p.shown, p.attached = self.pixels[p.attached], nil
 					self.size[p.xdg_surface] = { read_i32(p.placed[1], 0), read_i32(p.placed[1], 4) }
 				end
@@ -268,6 +274,9 @@ end
 function Compositor:release()
 	while #self.held > 1 do
 		self:event(table.remove(self.held, 1), 0)
+	end
+	for _, popup in ipairs(self.popups) do
+		while #popup.held_popup_buffer_ids > 1 do self:event(table.remove(popup.held_popup_buffer_ids, 1), 0) end
 	end
 end
 

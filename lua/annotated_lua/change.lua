@@ -29,6 +29,8 @@ for _, path in ipairs(outside.program_files()) do loaded_by_check[path] = true e
 local names_program = outside.load(outside.directory .. "check_names.lua")
 local declared = require("annotated_lua.declared")
 require("annotated_lua.signatures_below")
+require("annotated_lua.vocabulary_check")
+require("pdog.vocabulary")
 local find_names_of = require("annotated_lua.names")
 require("annotated_lua.form.carry")
 require("annotated_lua.form.handing")

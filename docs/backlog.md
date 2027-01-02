@@ -223,6 +223,9 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Tagging parts of an image,** and reading its text.
 - **A past state** can be dragged into a folder (a copy) or onto the shelf.
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
+- **Large structured data in the store** ([store.md](store.md), "Structured data"): two edits far apart between two saves, such as replacing a word everywhere or typing at several cursors, keep up to a whole copy in the
+  history each time. Another kind of difference with several replaced parts can be added without converting anything, but older versions couldn't read it. Each save indexes the whole text again, and holds the write lock for
+  0.3 s at 1.36 MB. Encoding isn't split into slices: 27 ms per save at that size, rarely up to 430 ms for an unknown reason.
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
 - Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
@@ -307,6 +310,8 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
     picks a meaning that fits both edits; the other meanings, with "only this file", are in a small menu. The default depends on all selected files: it fits as many as possible, never gives two the
     same name, and removes nothing from other names that wasn't removed in the edited one. To test on many sets of names before a screen is built.
   - Each input adds a step that works on the previous result; steps stay visible and can be changed. All new names are shown while editing, and files are renamed on Ctrl+S.
+- **Calculations and tables** wherever somebody is, without a spreadsheet: the design and the order of work are in [calculations.md](calculations.md). Also graphs, geometry and algebra. Functions with empty places that are filled by clicking things
+  are needed for automation in general.
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
 - **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
   and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
@@ -459,7 +464,7 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   reduced. Separate OS user or sandbox, own encryption key (one write path for store, blobs, caches, clipboard, temp files), ability list, egress log, always visible to the user.
 - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs of Firefox, Chromium, VS Code and our windows, with "Firefox tabs sync, chromium, vscode etc state
   sync"; running their extensions is "TEMPTING".
-- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code ([extensions.md](extensions.md)); missing: update checks, GNOME Shell next.
+- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and GNOME Shell, with update checks ([extensions.md](extensions.md)); missing: trying it against a real GNOME Shell.
 - **Clouds,** "just part of everything": Wrangler, AWS and Google Cloud APIs, workerd, LocalStack, `act`, Kitesurf; Deno's celld is merging into workerd.
 - **Folders on SMB.** **Btrfs on Windows:** "filesystem 'drivers'", "we'd need to be able to install winbtrfs too". **Sync, S3, backup;** nearby sending (AirDrop-like).
 - **Sync from anywhere to anywhere:** "any source/target, any direction, any method of reconciliation (for example)". Bookmarks are one kind of end ("explicit import", "or explicit sync i guess"; import is
@@ -484,8 +489,9 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
-- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Not tried with any real game. Least certain is RPG Maker MZ,
-  whose format was written from memory. Not built: changing GameMaker files, Ren'Py archives from before 2009 (RPA 1.0), and GameMaker's Flash, Spine and vector sprites.
+- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Only GameMaker's was tried with real games: their files are
+  read and written again, but no game was run with a changed file, and none of them had Flash or vector sprites. Least certain is RPG Maker MZ, whose format was written from memory. Not built:
+  Ren'Py archives from before 2009 (RPA 1.0).
 
 ## Coding agent sessions
 
@@ -506,12 +512,16 @@ client?": what is open is kept on the computer and can be listed and brought bac
   signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
 - Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
+- **Text behind a dialog shows through it,** so the dialog's own text is hard to read where nothing blurs what is behind: seen with the confirmations of installing and updating extensions, on headless Sway.
+- **Searching for "extension updates" doesn't find the setting** `extensions.check_for_extension_updates_daily`. "Settings…" opens at the appearance section, and the setting has to be found in the file.
 - **A window over another one isn't more opaque in the web page,** so what is behind a board or a text shows through. In pdog's own windows `stacking.needs_readable_background` and `stacking.opacity_gain` do this;
   the page doesn't know the state `over_window`. Part of the one settings cascade for both ([changeable_ui.md](changeable_ui.md)).
 
 ## Platforms
 
-- **X11 and Arcan** window implementations beside Wayland and Windows (on X11 the app doesn't start; estimate for X11: 2,500-4,000 lines; Arcan only read about).
+- **An Arcan** window implementation beside Wayland, X11 and Windows (only read about).
+- **X11:** not tried with window managers other than Mutter, an Xorg server with real screens, or touch. Missing: window icons, global shortcuts without the portal (`XGrabKey`).
+- **Resizing a window very fast on Sway** sometimes leaves it at the wrong size: 11 of 40 rounds with virtual input, drawing on the CPU. The cause isn't known.
 - **macOS and native UI** (GTK, Qt) later.
 - **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
