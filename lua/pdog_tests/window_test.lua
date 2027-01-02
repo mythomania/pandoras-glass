@@ -407,6 +407,51 @@ function T.a_press_beside_a_window_arrives_on_surfaces_that_cover_the_screens()
 	eq(comp.objects[covering_surface_id], nil, "nothing covers the screen afterwards")
 end
 
+function T.on_hyprland_a_focus_grab_closes_the_ordinary_window_on_a_press_beside_it()
+	local comp = compositor.new({ globals = { hyprland_focus_grab_manager_v1 = 1, zwlr_layer_shell_v1 = 4, wl_seat = 8 } })
+	local win = comp:open({ should_request_close_on_press_outside_window = true })
+	comp:event(comp:id("wl_seat"), 0, u32(1))
+	win:poll(0)
+	draw(win)
+	win:poll(0)
+	eq(comp:find("zwlr_layer_shell_v1", 0), nil, "an ordinary window, which Hyprland decorates")
+	local focus_grab_object_id, window_surface_id = comp:id("hyprland_focus_grab_v1"), comp:id("wl_surface")
+	eq(read_u32(comp:find("hyprland_focus_grab_v1", 0).payload, 0), window_surface_id)
+	assert(comp:find("hyprland_focus_grab_v1", 2), "the grab is committed")
+	local pointer_id = comp:id("wl_pointer")
+	local function click_at(x, y)
+		comp:event(pointer_id, 2, u32(1) .. fixed(x) .. fixed(y)) -- motion
+		comp:click_left_pointer_button()
+		return win:poll(-1)
+	end
+	comp:event(pointer_id, 0, u32(1) .. u32(window_surface_id) .. fixed(5) .. fixed(5)) -- enter
+	assert(pick(click_at(5, 5), "pointer_button"), "a press on the window")
+	local events_of_press_beside_window = click_at(-20, 5)
+	for _, event in ipairs(events_of_press_beside_window) do assert(not (event.discriminator == "pointer_button" and event.is_pressed)) end
+	eq(pick(events_of_press_beside_window, "close"), nil, "Hyprland says so by clearing the grab")
+
+	-- A popup with a grab takes over from the focus grab.
+	click_at(5, 5)
+	local popup = assert(win:open_popup({ anchor_rect = { x = 1, y = 1, width = 5, height = 5 }, device_width = 20, device_height = 20,
+		anchor = "bottom", gravity = "bottom", has_grab = true }))
+	comp:event(focus_grab_object_id, 0) -- cleared
+	eq(pick(win:poll(-1), "close"), nil)
+	popup:close()
+	local request_count = #comp.requests
+	win:poll(0)
+	local was_surface_added_again = false
+	for i = request_count + 1, #comp.requests do
+		local request = comp.requests[i]
+		was_surface_added_again = was_surface_added_again or request.interface == "hyprland_focus_grab_v1" and request.opcode == 0
+	end
+	assert(was_surface_added_again, "the grab starts again")
+
+	comp:event(focus_grab_object_id, 0) -- cleared
+	assert(pick(win:poll(-1), "close"), "asked to close")
+	win:close()
+	eq(comp.objects[focus_grab_object_id], nil)
+end
+
 -- As on GNOME, which has no layer shell: the loss of the keyboard stands for the press, if only a press can move the focus.
 function T.without_layer_shell_losing_the_keyboard_counts_as_a_press_beside_the_window()
 	for _, does_focus_move_only_on_press in ipairs({ true, false }) do

@@ -197,13 +197,16 @@ own way. Moving the pointer away doesn't close it, and neither does a drag that 
 
 | Where | How the press arrives | Also reaches what was pressed |
 | --- | --- | --- |
-| Wayland with layer shell: sway, Hyprland, KWin, niri, COSMIC, labwc | Wayland reports a press only to the program whose surface is under the pointer. The search window is a layer surface, with transparent surfaces under it that cover every screen. | no |
+| Hyprland | It is an ordinary window with a focus grab (`hyprland_focus_grab_v1`), which Hyprland ends on a press outside of it. So it keeps Hyprland's border, shadow, blur, rounded corners and placement. | no |
+| Other Wayland compositors with layer shell: sway, KWin, niri, COSMIC, labwc | Wayland reports a press only to the program whose surface is under the pointer. The search window is a layer surface, with transparent surfaces under it that cover every screen. | no |
 | X11 | It holds the pointer while it is shown, as menus do. | no |
 | Windows | It loses the focus. | yes |
 | GNOME | It loses the keyboard, and the settings portal says that only a press moves the focus (`focus-mode` is `click`, GNOME's default). | yes |
 
 [T]: sway 1.12, Hyprland 0.57 and labwc 0.20 (headless), X11 (Xvfb, without a window manager), Windows' version in Wine 11. KWin, niri, COSMIC, GNOME,
-Windows and touch weren't tried; GNOME's way is tested against an imitation of the compositor and of the portal.
+Windows and touch weren't tried; GNOME's way is tested against an imitation of the compositor and of the portal, and so is a popup with a grab on top of
+Hyprland's focus grab, as the search window opens none. On Hyprland with blur, border, shadow and rounded corners on, screenshots of the search window are
+the same, pixel for pixel, as of the ordinary window without the focus grab, at scales 1 and 1.5 and with two screens [T].
 
 What isn't possible:
 - **GNOME, a press on the empty desktop.** GNOME has no layer shell, and such a press moves no focus [R: Mutter, `src/core/events.c`], so nothing tells the program.
@@ -215,10 +218,9 @@ A transparent maximized window under the search window would receive both kinds 
 On Windows with "Activate a window by hovering", resting the pointer on another window takes the focus, which closes the search window too. Telling a press from
 that needs raw input in `win.dll`.
 
-Where it is a layer surface, the search window isn't a window to the compositor: it isn't listed, the compositor's rules for windows don't apply to it, and the
-user can't move or resize it there. Where it holds the press back, which is there and on X11, nothing can be dragged onto it from another window.
-
-Hyprland's `hyprland_focus_grab_v1` also reports such a press, but only Hyprland has it.
+Where it is a layer surface, the search window isn't a window to the compositor: it isn't listed, it gets no border or shadow from the compositor, the
+compositor's rules for windows don't apply to it, and the user can't move or resize it there. Where the press doesn't reach what was pressed, nothing can be
+dragged onto it from another window.
 
 ## 6. Desktop integration
 

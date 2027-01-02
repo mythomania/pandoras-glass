@@ -578,7 +578,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
   - A press beside the search window leaves it open on GNOME if it is on the empty desktop, or if the focus follows the mouse there. On Windows with "Activate a window by
     hovering", resting the pointer on another window closes it. Why, and what each would take: docs/screens.md, "Presses outside of a window". Not tried: KWin, niri, COSMIC,
-    GNOME, Windows itself, X11 with a window manager, touch.
+    GNOME, Windows itself, X11 with a window manager, touch, and on a real Hyprland a popup with a grab over the search window, which opens none.
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
 - Trials are driven by screenshots; the UI work may give them text to read.
 - `bin/luajit` and `bin/pdog` as shell generated from Lua: obstacles open.

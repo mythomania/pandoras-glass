@@ -68,10 +68,11 @@ local MAKES = {
 	wl_data_device_manager = { [0] = { "wl_data_source", 0 }, { "wl_data_device", 0 } },
 	zwp_text_input_manager_v3 = { { "zwp_text_input_v3", 0 } },
 	zwlr_layer_shell_v1 = { [0] = { "zwlr_layer_surface_v1", 0 } },
+	hyprland_focus_grab_manager_v1 = { [0] = { "hyprland_focus_grab_v1", 0 } },
 }
 local DESTROYS = {
 	wl_shm_pool = 1, wl_buffer = 0, wl_pointer = 1, wl_keyboard = 0, wl_output = 0, wl_data_source = 1, wl_data_offer = 2,
-	wl_surface = 0, wl_region = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0, zwlr_layer_surface_v1 = 7,
+	wl_surface = 0, wl_region = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0, zwlr_layer_surface_v1 = 7, hyprland_focus_grab_v1 = 3,
 }
 
 local GLOBALS = { wl_compositor = 6, wl_shm = 1, xdg_wm_base = 2 }
