@@ -1,6 +1,6 @@
 -- What plays audio and video for all windows, and what is shown of the sound: one thing plays at a time, and the desktop's media keys reach it.
 --
---   media_playback(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device) -> MediaPlayback. get_path_from_address(at): the path of a file of this computer's disks, or nil
+--   media_playback(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device, runtime_folder_path) -> MediaPlayback. get_path_from_address(at): the path of a file of this computer's disks, or nil
 local file_systems = require("files.file_system")
 local memories = require("bind.memory")
 local results = require("results")
@@ -34,9 +34,9 @@ local spectrogram_ways = require("pdog.viewers.spectrogram")
 --:   get_spectrogram_appearance = Function({}, { String, String }),
 --:   spectrogram_views = spectrogram_ways.Spectrograms,
 --: }
-return function(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device)
+return function(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device, runtime_folder_path)
 	--: is(app_settings, own_settings.Settings); is(get_path_from_address, Function({ String }, { Optional(String) })); is(log_message, Function({ String }, {}))
-	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_storage_properties, indexed_source.GetStorageProperties); is(connect_dbus, Optional(Function({ OneOf("session", "system") }, { service.Bus }))); is(open_video, Function({ media_sources.MediaSource, video_readers.VideoOpenedCallback }, {})); is(play_video, Function({ video_readers.OpenVideo, Optional(video_player.PlayerOptions) }, { video_player.Player })); is(sound_output_device, sound_output.SoundOutput)
+	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_storage_properties, indexed_source.GetStorageProperties); is(connect_dbus, Optional(Function({ OneOf("session", "system") }, { service.Bus }))); is(open_video, Function({ media_sources.MediaSource, video_readers.VideoOpenedCallback }, {})); is(play_video, Function({ video_readers.OpenVideo, Optional(video_player.PlayerOptions) }, { video_player.Player })); is(sound_output_device, sound_output.SoundOutput); is(runtime_folder_path, Optional(String))
 	--: returns(MediaPlayback)
 	local on_disk = { path_of = get_path_from_address }
 	local cache = find_app_folder_path("cache")
@@ -71,7 +71,31 @@ return function(app_settings, get_path_from_address, log_message, file_system, m
 	end
 	local stage = require("pdog.exclusive_playback").new()
 	local bus = connect_dbus
-	require("pdog.startup.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = event_loop.schedule, now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds })
+	-- Cover art for the desktop goes into XDG_RUNTIME_DIR, which is in memory and only this user's.
+	local cover_art_folder_path = runtime_folder_path and runtime_folder_path .. "/pdog-cover-art"
+	local write_cover_art = require("pdog.mpris_cover_art")(open_video, require("draw.png_encoder")(memory_allocator), function(path, bytes)
+		--: is(path, String); is(bytes, String)
+		--: returns(Boolean)
+		local new_file = file_system.create_private_file(path)
+		if not new_file then return false end
+		local is_file_written = new_file:write(memory_allocator.view(bytes))
+		new_file:close()
+		if not is_file_written then file_system.remove_file_or_link(path) end
+		return is_file_written == true
+	end)
+	local cover_art_count = 0
+	local function provide_cover_art_file(media_file_path, announce_cover_art_file)
+		--: is(media_file_path, String); is(announce_cover_art_file, Function({ String, Function({}, {}) }, {}))
+		--: returns()
+		if not cover_art_folder_path or not file_system.create_private_directories(cover_art_folder_path) then return end
+		cover_art_count = cover_art_count + 1
+		-- A name of its own for each, as desktops keep pictures by their address.
+		local image_file_path = ("%s/%.0f-%.0f-%d.png"):format(cover_art_folder_path, get_current_unix_seconds(), event_loop.now_ms(), cover_art_count)
+		write_cover_art(media_file_path, image_file_path, function(is_cover_art_written)
+			if is_cover_art_written then announce_cover_art_file(image_file_path, function() file_system.remove_file_or_link(image_file_path) end) end
+		end)
+	end
+	require("pdog.startup.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = event_loop.schedule, now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, provide_cover_art_file = provide_cover_art_file })
 	-- What moves with the sound that plays (pdog.audio_level_animation).
 	local function sound_display()
 		--: returns(moving_levels.Display)

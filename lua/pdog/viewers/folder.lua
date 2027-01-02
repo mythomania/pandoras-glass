@@ -104,6 +104,7 @@ return function(o, voices, stage, repositories, more)
 				return keys
 			end }, stage)
 			playing = player
+			shown.follow_list_order_changes(player.on_list_order_changed)
 			view.toolbars = player.toolbars
 			view.actions = function()
 				local out = own_actions()

@@ -29,6 +29,7 @@
 --     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
 --     how() -> the sort and the filter that it's shown with now, as pdog.list_sorting has them: copies
 --     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
+--     follow_list_order_changes(heard): heard() each time what is shown, or its order, may be different
 --   What a change costs is in pdog.sorted_filtered_list; rows are made for what is seen.
 local arranged = require("pdog.sorted_filtered_list")
 local arranging = require("pdog.list_sorting")
@@ -141,6 +142,7 @@ Feed.sign = {} --: is_interface_field(Feed.sign, Optional(Function({ String }, {
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
 --:   order = Order,
+--:   follow_list_order_changes = Function({ Function({}, {}) }, {}),
 --:   how = Function({}, { Map(String, String), Map(String, String) }),
 --:   redraw = Function({ String }, {}),
 --: }
@@ -612,6 +614,11 @@ function M.new(o, around, feed)
 		held_key = key
 		order.hold(key, how.filed_of(key))
 	end
+	local list_order_followers = {} --: is(list_order_followers, List(Function({}, {})))
+	local function tell_list_order_followers()
+		--: returns()
+		for _, heard in ipairs(list_order_followers) do heard() end
+	end
 	-- Sorts and filters all that is there. is_chosen: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
 	local function arrange(is_chosen)
 		--: is(is_chosen, Boolean)
@@ -639,6 +646,7 @@ function M.new(o, around, feed)
 		end
 		stays_due = is_chosen
 		noted:record_change("all")
+		tell_list_order_followers()
 	end
 	-- While all files are read to sort or filter them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
 	local to_read, left_to_read = 0, 0
@@ -719,6 +727,7 @@ function M.new(o, around, feed)
 			if held and held_key and is_there(held_key) then hold() end
 			stays_due = true
 			noted:record_change("all")
+			tell_list_order_followers()
 		else
 			keys = keys or has.supply.keys()
 			for _, name in ipairs(keys) do if is_there(name) and not order.knows(name) then new[#new + 1] = name end end
@@ -1342,6 +1351,7 @@ function M.new(o, around, feed)
 		took(nil)
 		begin()
 	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
+		follow_list_order_changes = function(heard) list_order_followers[#list_order_followers + 1] = heard end,
 		how = function() return copy_of(sort), copy_of(filter) end, redraw = function(key) noted:record_change("entry " .. key) end } --: is(own, Shown)
 	return own
 end

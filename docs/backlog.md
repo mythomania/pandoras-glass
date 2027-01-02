@@ -597,7 +597,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
 - Thumbnails of a permanently deleted folder's files stay until the size limit.
-- Levels-driven page visuals for folder audio: the code is there (`lua/browser_client/audio_element_player.lua`), but no test covers what moves with the sound, and it hasn't been checked in a browser since this entry said it wasn't built (media.md, "Spectrum and oscilloscope").
+- The desktop gets cover art over MPRIS only from inside the media file. A picture beside it, such as a folder's `cover.jpg` or `folder.jpg`, isn't looked for anywhere in pdog (media.md).
 - Sound connections: window titles in the list update only with the next sound server change.
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
 - **Documents don't say what of them isn't shown.** The readers report it for every format, docx included, but no view shows it, which settled.md requires ("Graceful degradation"). Needs the place for a
