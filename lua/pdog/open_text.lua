@@ -596,10 +596,16 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 		local save_as = around.save_as
 		if save_as and not applied and not around.is_derived then
-			out[#out + 1] = { id = "save_as", required_parameters = { places.create_parameter(function() return around.resource.name end) }, run = function(given, context)
-				local folder, name = places.location_from_json(given.to)
-				if not folder or not name then return context.finish() end
-				save_as(name, s.encoding.bytes(text_files.write(on:get_text(), s.form)), folder, function(now) is_taken = now end, context.finish)
+			local location_parameter = places.create_parameter(function() return around.resource.name end)
+			out[#out + 1] = { id = "save_as", required_parameters = { location_parameter }, run = function(given, context)
+				local location, invalid_location_reason = places.location_from_json(given.to)
+				if not location then
+					around.show_message("Not saved: " .. (invalid_location_reason or ""))
+					return context.finish()
+				end
+				save_as({ location_parameter = location_parameter, action_arguments = given, chosen_location = location, create_new_item_content = function(_, on_created)
+					on_created(s.encoding.bytes(text_files.write(on:get_text(), s.form)), "")
+				end }, function(now) is_taken = now end, context.finish)
 			end }
 		end
 		return out

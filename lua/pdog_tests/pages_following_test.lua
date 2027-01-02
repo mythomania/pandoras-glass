@@ -12,14 +12,20 @@ local document_view = require("pages.document_view")
 local folders = require("folders.folder")
 local DOCUMENT_STYLE = { text_color = "#202124", secondary_text_color = "#5f6368", background_color = "#ffffff", raised_background_color = "#f1f3f4", border_color = "#dadce0", accent_color = "#1a5fb4", font_size_px = 16, font_families = "sans-serif", monospace_font_families = "monospace", string_color = "#1e7a34", number_color = "#9a3a00", comment_color = "#6b7075", name_color = "#1a5fb4", insertion_color = "#d8f5dd", deletion_color = "#fbe0e0", comment_highlight_color = "#fff2b8" }
 
+-- get_syntax_tree: of a page's code blocks.
+local function create_document_source(document, get_syntax_tree)
+	return { discriminator = "document", document = document, document_page_converter = require("pdog.startup.document_page_converter").create_document_page_converter(),
+		document_page_options = { get_syntax_tree = get_syntax_tree, get_image_replacement = nil }, get_document_style = function() return DOCUMENT_STYLE end }
+end
+
 local function shown(world, name, reading, max_bytes)
 	local place = world.directory()
-	local own = { write = place.write, folder = world.folder(place.path), get_syntax_tree = nil }
+	local own = { write = place.write, folder = world.folder(place.path) }
 	own.find = function(wanted) return world.value(function(told) return folders.get_entry_by_name(own.folder, wanted, told) end) end
 	own.open = function()
 		local all = support.fonts("C")
-		own.viewing = document_view.create({ fonts = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = assert(all.load_face(support.BUNDLED)) }), math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return false end, open_link = function() end,
-			load_resource = watched_file.create_folder_loader(world.tools, own.folder, 100000), decode_image = nil, get_syntax_tree = function(block) return own.get_syntax_tree and own.get_syntax_tree(block) end })
+		own.viewing = document_view.create({ fonts = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = assert(all.load_face(support.BUNDLED)) }), math_font_families = {}, is_dark = function() return false end, open_link = function() end,
+			load_resource = watched_file.create_folder_loader(world.tools, own.folder, 100000), decode_image = nil })
 		own.viewing:set_viewport({ width = 500, height = 300, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1 })
 		own.following = watched_file.open({ event_loop = world.tools, folder = own.folder, file_name = name, read = reading, viewed_document = own.viewing, max_bytes = max_bytes or 100000 })
 	end
@@ -35,7 +41,7 @@ end
 
 function CHECKS.a_file_that_others_write(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))), 1000)
+	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format)), function(document) return create_document_source(document, function() return nil end) end), 1000)
 	own.open()
 	world.run(function() return own.following:get_error_message() ~= nil end)
 	eq(own.text(), "")
@@ -100,10 +106,13 @@ end
 
 function CHECKS.colors_for_code(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))))
+	local get_syntax_tree
+	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format)), function(document)
+		return create_document_source(document, function(block) return get_syntax_tree(block) end)
+	end))
 	local lua = require("documents.lua_syntax").create_reader(world.tools, support.load("../annotated_lua/parser.lua")(support.load("../annotated_lua/syntax.lua")))
 	local asked = {}
-	own.get_syntax_tree = code_highlighting.create(function(language)
+	get_syntax_tree = code_highlighting.create(function(language)
 		asked[#asked + 1] = language
 		return language == "lua" and lua or nil
 	end, function() own.viewing:reload_styles() end)

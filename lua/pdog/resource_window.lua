@@ -18,6 +18,7 @@
 local choosers = require("ui.chooser")
 local color_choosers = require("ui.color_chooser")
 local rows = require("ui.buttons")
+--: local window_control_rows = require("pdog.window_control_rows")
 local helds = require("pdog.drop_preview")
 local offered = require("pdog.available_actions")
 local confirms = require("pdog.confirmation_dialog")
@@ -65,6 +66,8 @@ local text_files = require("pdog.text_files")
 local texts = require("unicode.text_operations")
 local thing = require("pdog.resource")
 local placed = require("actions.new_item_location")
+--: local prompts = require("pdog.status_line_text_prompt")
+--: local saving = require("pdog.new_item_saving")
 local kinds = require("files.file_categories")
 local packings = require("files.archive_writer")
 local pressing = require("ui.control")
@@ -86,11 +89,6 @@ M.LOSES = "Your changes will be lost when you restart."
 --: local Thing = thing.Resource
 --: local Change = way.Change
 --: Asked = { from = ResourceWindow, got = Function({ Optional(Json) }, {}) }
--- A place that an action asks for (actions.new_item_location): every folder window shows a field for the name, and the one that it's entered in is the folder.
---: Placing = { label = String, name = String, got = Function({ Optional(Json) }, {}) }
--- now: what is asked. changed(): it's another. show(at): opens the folder to begin in, for the thing there. add(name, content, folder_at, from, opens, told): as Program.add, and told(whether it's there)
--- opens: it gets a window
--- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
 -- What another program asks about the thing, or shows it for (pdog.external_questions). says: who does, as a line. question: in that program's words
 -- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
 -- is_new: the thing was made for the ask, so that accepting sends it
@@ -105,19 +103,6 @@ function Asking.accept(answering_window)
 end
 function Asking.give_up(answering_window)
 	--: is(answering_window, ResourceWindow)
-	--: returns()
-end
-local Places = {} --: is_interface(Places)
-Places.now = {} --: is_interface_field(Places.now, Optional(Placing))
-function Places.changed()
-	--: returns()
-end
-function Places.show(folder_address)
-	--: is(folder_address, String)
-	--: returns()
-end
-function Places.add(new_item_name, new_item_content, folder_address, requesting_window, opens_in_window, on_item_added)
-	--: is(new_item_name, String); is(new_item_content, doing.Content); is(folder_address, String); is(requesting_window, Optional(ResourceWindow)); is(opens_in_window, Boolean); is(on_item_added, Function({ Boolean }, {}))
 	--: returns()
 end
 -- way(): the id of the Way that shows it.
@@ -378,6 +363,7 @@ end
 --: }
 --: is_data_type(ViewRequest)
 --: Program = {
+--:   find_window_control_rows = Optional(Function({ String }, { Optional(window_control_rows.WindowControlRows) })),
 --:   travel = Optional(Travel),
 --:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { neighbors.Stepping })),
 --:   tabs = Optional(Tabbing),
@@ -391,8 +377,9 @@ end
 --:   open_again = Optional(Function({ Thing, Optional(ResourceWindow), Optional(neighbors.Stepping), Optional(String) }, {})),
 --:   views_of = Optional(Function({ Thing, Function({ List(String), String, Map(String, way.Default) }, {}) }, {})),
 --:   find_default_view_setting = Optional(Function({ String }, { Optional(way.ViewSetting) })),
---:   save_location_prompt = Optional(Places),
---:   save_as = Optional(Function({ ResourceWindow, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
+--:   new_item_saving = saving.NewItemSaving, save_prompt_host = prompts.StatusLinePromptHost, create_save_prompt_view = Function({ prompts.StatusLinePromptViewDependencies }, { prompts.StatusLinePromptView }),
+--:   continue_window_with_saved_file = Optional(Function({ ResourceWindow, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
+--:   finish_adding_saved_file = Optional(Function({ Optional(ResourceWindow), Optional(Change), String }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
 --:   create_files_with_shown_content = Function({ List(Thing), Boolean, Function({ Map(Number, String) }, {}) }, {}),
 --:   large_selections = Optional(way.Manys),
@@ -933,56 +920,24 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return ask ~= nil and ask(param, asking, got)
 	end
 	--: is(ask_view, invoking.ArgumentRequestHandler)
+	local is_window_closed = false --: is(is_window_closed, Boolean)
+	local save_prompt_view = program.create_save_prompt_view({ prompt_host = program.save_prompt_host, prompt_clock_ms = program.now_ms, on_view_outdated = function() noted:record_change("typed") end,
+		get_prompt_text_field = function(options) return beside_kept:get_text_field("place", options) end, discard_prompt_text_field = function() beside_kept:discard_state("place") end })
+	local save_requesting_window = { prompt_view = save_prompt_view, saved_item_address = function() return mine.address end, show_save_message = say, record_done_change = add_done, is_window_closed = function() return is_window_closed end,
+		bring_window_to_front = function()
+			local asking_window = own
+			if asking_window then asking_window.bring_to_front() end
+		end } --: is(save_requesting_window, saving.SaveRequestingWindow)
 	local function ask_place(param, asking, got)
 		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
-		local all = program.save_location_prompt
 		if param.value_type ~= placed.VALUE_TYPE then return false end
-		local person, begins = people[asking.action.id], param.get_initial_text
-		if not all then
-			-- Without folder windows that could ask, only the name is asked, and the folder is the thing's own.
-			local folder, is_answered = thing.split_entry_address(mine.address), false
-			if not folder then return false end
-			ask_text_at(param.label or "", begins and begins(asking.arguments) or mine.name, nil, function(text)
-				is_answered = true
-				got(placed.json_from_location(folder, text))
-			end, function(text) if text == nil and not is_answered then got(nil) end end)
-			return true
-		end
-		local new = { label = param.label or person and (person.asks or person.label) or "", name = begins and begins(asking.arguments) or mine.name, got = got } --: is(new, Placing)
-		local function over()
-			--: returns(Boolean)
-			if all.now ~= new then return false end
-			all.now = nil
-			all.changed()
-			return true
-		end
-		new.got = function(value)
-			if not over() then return end
-			-- Given up in a folder window: back to what asked.
-			local mine_now = own
-			if value == nil and mine_now then mine_now.bring_to_front() end
-			got(value)
-		end
-		asking.cancelable_operation.set_cancel_callback(function() over() end)
-		all.now = new
-		all.changed()
-		all.show(mine.address)
+		asking.cancelable_operation.set_cancel_callback(program.new_item_saving.choose_new_item_location(save_requesting_window, param, asking.arguments, got))
 		return true
 	end
 	--: is(ask_place, invoking.ArgumentRequestHandler)
-	-- As pdog.viewer's Around has it.
-	local function own_save_as(name, content, folder_at, taken, finished)
-		--: is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
-		--: returns()
-		local go, by = program.save_as, own
-		if go and by then go(by, name, content, folder_at, taken, finished) else finished() end
-	end
 	local invoke = invoking.create_invoker({ request_argument = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start_operation = work.start_operation })
-	-- The field for the name of what is given a place, and whose it is.
-	local place_field, place_of = nil, nil --: is(place_field, Optional(fields.Field)); is(place_of, Optional(Placing))
-
 	-- What can be done --------------------------------------------------------------------------------------
 
 	local function chosen()
@@ -1864,6 +1819,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local person = people[id]
 		return person ~= nil and person.slot_group == "view"
 	end
+	local function find_own_control_rows()
+		--: returns(Optional(window_control_rows.WindowControlRows))
+		local find_window_control_rows = program.find_window_control_rows
+		return not inside and find_window_control_rows and view_way and find_window_control_rows(view_way.id) or nil
+	end
 	local run
 	function run(id, what, trigger, more)
 		--: is(id, String)
@@ -1891,7 +1851,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			return true
 		end
-		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then program.usage.record_use((contexts_of(what)), id, nil) end
+		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then
+			program.usage.record_use((contexts_of(what)), id, nil)
+			local own_control_rows = what[1] == mine and find_own_control_rows()
+			if own_control_rows then own_control_rows.window_action_use_recorder.record_action_use(id) end
+		end
 		local all, given = {}, {}
 		--: is(all, List(Json)); is(given, invoking.ActionArguments)
 		for i, one in ipairs(what) do all[i] = one.address end
@@ -1900,6 +1864,29 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if is_view(id) and what[1] == mine then shown_as = id end
 		invoke(action, given, trigger)
 		return true
+	end
+
+	-- As pdog.viewer's Around has them.
+	local function save_item_and_continue_window(new_item_content_request, on_changes_taken, on_save_finished)
+		--: is(new_item_content_request, way.NewItemContentRequest); is(on_changes_taken, Function({ Boolean }, {})); is(on_save_finished, Function({}, {}))
+		--: returns()
+		local continue_window, asking_window = program.continue_window_with_saved_file, own
+		if not continue_window or not asking_window then
+			say("Not saved: this window can't save a copy.")
+			return on_save_finished()
+		end
+		program.new_item_saving.save_new_item({ save_requesting_window = save_requesting_window, new_item_content_request = new_item_content_request, on_save_abandoned = on_save_finished,
+			on_file_written = function(saved_address) continue_window(asking_window, saved_address, on_changes_taken, on_save_finished) end })
+	end
+	local function save_item_into_folder(new_item_content_request, on_save_finished)
+		--: is(new_item_content_request, way.NewItemContentRequest); is(on_save_finished, Function({}, {}))
+		--: returns()
+		program.new_item_saving.save_new_item({ save_requesting_window = save_requesting_window, new_item_content_request = new_item_content_request, on_save_abandoned = on_save_finished,
+			on_file_written = function(_, creation_change)
+				local finish_adding = program.finish_adding_saved_file
+				if finish_adding then finish_adding(own, creation_change, new_item_content_request.chosen_location.new_item_folder_address) end
+				on_save_finished()
+			end })
 	end
 
 	-- The action is already asking for the name, but the folder keeps the keyboard, so that everything else can be done as if it weren't.
@@ -2145,9 +2132,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				program.pending_folder_pick.got(nil)
 				return true
 			end
-			local placing = program.save_location_prompt and program.save_location_prompt.now
-			if placing then
-				placing.got(nil)
+			local open_save_prompt = program.save_prompt_host.find_open_text_prompt()
+			if open_save_prompt then
+				open_save_prompt.cancel_prompt()
 				return true
 			end
 			local was_cut = program.cut_state.stop()
@@ -2293,7 +2280,27 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if one.id ~= "name" then for _, each in ipairs(program.bindings.bindings_by_input["thing " .. (one.id:match("^%a+") or "") .. ":click"] or {}) do has_own[each.id] = true end end
 		end
 		if is_unsaved then for _, id in ipairs(program.buttons.changes) do has_own[id] = true end end
-		add("actions", "Actions", false, function()
+		local own_control_rows = find_own_control_rows()
+		if own_control_rows then
+			-- The button that opens everything, those of the tools, and those that viewers add for an action.
+			-- "Done editing" ("apply") is with the tools, and only there in edit mode.
+			local has_other_button_by_action_id = { all_actions = true, apply = true } --: is(has_other_button_by_action_id, Map(String, Boolean))
+			if now_view and editing then for _, tool in ipairs(now_view.tools or {}) do has_other_button_by_action_id[tool.id] = true end end
+			for _, by in ipairs(program.viewers or {}) do
+				local asked = by.on_demand_options
+				if asked and asked.control and has_own[asked.control] then has_other_button_by_action_id[asked.action] = true end
+			end
+			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
+				noted:record_read("done")
+				local actions = actions_for({ mine })
+				return function(action_id)
+					if not people[action_id] then return nil end
+					local button_description = button(action_id, nil)
+					button_description.is_button_disabled = actions[action_id] == nil
+					return button_description
+				end
+			end } }
+		else add("actions", "Actions", false, function()
 			noted:record_read("done")
 			local what, all = picked(), {} --: is(all, List(rows.ButtonDescription))
 			local actions, order = actions_for(what)
@@ -2311,7 +2318,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			for _, id in ipairs(offered.list_most_used_actions(in_slots(what, order), is_left_out, program.buttons.max_button_count)) do all[#all + 1] = button(id, nil) end
 			return all
-		end, true)
+		end, true) end
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_icon_only = true, get_value_text = function() return nil end, is_always_visible = function() return false end, list_groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
@@ -2347,29 +2354,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns(List(presentations.Control))
 		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:record_read(what) end
 		local out, says_place, now = {}, program.says_of(mine.address), typed --: is(out, List(presentations.Control))
-		local placing, folder = program.save_location_prompt and program.save_location_prompt.now, thing.find_part_of_type(types, mine, KIND)
+		local folder = thing.find_part_of_type(types, mine, KIND)
 		local into = folder and folder.versioned_address
-		if not placing then place_field, place_of = nil, nil end
-		if placing and not now and type(into) == "string" then
-			local field = place_field
-			if not field or place_of ~= placing then
-				beside_kept:discard_state("place")
-				local new = beside_kept:get_text_field("place", { text = placing.name, now_ms = program.now_ms })
-				-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
-				new:select(0, texts.utf8_byte_count(placing.name:match("^(.+)%.[^.]+$") or placing.name))
-				new:request_focus()
-				field, place_field, place_of = new, new, placing
-			end
-			out[#out + 1] = { id = "typed", label = placing.label, lines = {}, is_kept = true, is_wide = false, field = field, on_editing_finished = function(text)
-				--: is(text, Optional(String))
-				if not text then return placing.got(nil) end
-				local name = text:match("^%s*(.-)%s*$") or ""
-				if name == "" or name:find("/", 1, true) then
-					say("A name can't be empty or contain “/”.")
-					return noted:record_change("typed")
-				end
-				placing.got(placed.json_from_location(into, name))
-			end }
+		local save_prompt_control = not now and save_prompt_view.build_prompt_control(type(into) == "string" and into or nil) or nil
+		if save_prompt_control then
+			out[#out + 1] = save_prompt_control
 		elseif now then
 			if now.is_offered and said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true } end
 			out[#out + 1] = { id = "typed", offer_ends = now.is_offered and end_offer or nil, label = now.label, lines = {}, is_kept = true, at = now.at, is_wide = now.is_wide, field = now.field, on_editing_finished = function(text)
@@ -2457,7 +2446,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				end, function(to)
 					local here = own
 					if here then travel.show_neighbor(here, to) end
-				end, function() noted:record_change("name") end)
+				end, function() noted:record_change("name") end, function() return find_own_control_rows() == nil end)
 				local follow = steps.follow
 				local stop = follow and follow(function() noted:record_change("name") end)
 				if stop then items_end, stops[#stops + 1] = stop, stop end
@@ -2469,6 +2458,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local tabs = tabbing and own and tabbing.list(own)
 		if tabs then out[#out + 1] = { id = "tabs", label = "Tabs", lines = {}, is_kept = true, tabs = tabs } end
 		add_buttons(out)
+		-- In edit mode, all of them stay wherever the pointer is: one that went away would move others.
+		if view and editing then for _, one in ipairs(out) do one.is_kept = true end end
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
 		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "loses" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
@@ -2839,6 +2830,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if tabs then tabs.take(given, now_own, index) else given.finish_reading() end
 			end } or nil,
 			on_closed = function(is_lost)
+				is_window_closed = true
 				local function go_on()
 					local closing = new.closing
 					if preparing then preparing() end
@@ -3202,7 +3194,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local one = people[id]
 				return one and one.sign
 			end, label = word_action, get_address = function() return mine.address end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.create_file(name, bytes, (thing.split_entry_address(mine.address)), own, said) end,
-			add_to = program.save_location_prompt and function(name, bytes, folder_at, opens, told) if program.save_location_prompt then program.save_location_prompt.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
+			add_to = program.finish_adding_saved_file and save_item_into_folder or nil, save_as = program.continue_window_with_saved_file and save_item_and_continue_window or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
 				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, byte_count = way.BEGINS } }, function(got)
@@ -3225,5 +3217,5 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	ask_way(1)
 end
 
-M.Asking, M.Places, M.OpenWith, M.Cutting, M.Look, M.Tabbing, M.Trashing, M.Travel = Asking, Places, OpenWith, Cutting, Look, Tabbing, Trashing, Travel
+M.Asking, M.OpenWith, M.Cutting, M.Look, M.Tabbing, M.Trashing, M.Travel = Asking, OpenWith, Cutting, Look, Tabbing, Trashing, Travel
 return M

@@ -54,6 +54,12 @@ local deleting = require("pdog.permanent_deletion")
 local trash_places = require("pdog.trash_actions")
 local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
+--: local new_item_saving_module = require("pdog.new_item_saving")
+--: local parsing = require("pdog.typed_save_path_parsing")
+--: local destination_lookup = require("pdog.save_destination_lookup")
+--: local replacing = require("pdog.existing_file_replacement_decision")
+--: local item_access = require("pdog.read_only_item_access")
+--: local prompts = require("pdog.status_line_text_prompt")
 local files_here = require("pdog.local_file_operations")
 local packings = require("files.archive_writer")
 local elements = require("ui.elements")
@@ -121,6 +127,7 @@ local travels = require("pdog.navigation")
 local versions_of = require("pdog.versions")
 local visits = require("pdog.navigation_history")
 local ui_windows = require("ui.window")
+--: local window_control_rows = require("pdog.window_control_rows")
 local trashes = require("files.trash")
 local usages = require("actions.usage_tracker")
 local values = require("web.json_validation")
@@ -207,6 +214,7 @@ end
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
+--:   create_window_control_rows = Optional(window_control_rows.CreateWindowControlRows),
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}), Boolean }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
@@ -275,6 +283,13 @@ end
 --:   follow = following.Follow,
 --:   date_text = Function({}, { String }),
 --:   home = String,
+--:   parse_typed_save_path = Function({ String }, { Optional(parsing.ParsedSavePath), String }),
+--:   create_read_only_item_access = Function({ reaching.ResourceClient, described.TypeDescriptions }, { item_access.ReadOnlyItemAccess }),
+--:   create_save_destination_lookup = Function({ destination_lookup.SaveDestinationLookupDependencies }, { destination_lookup.SaveDestinationLookup }),
+--:   create_existing_file_replacement_decision = Function({ replacing.ReplacementDecisionDependencies }, { replacing.ReplacementDecision }),
+--:   create_status_line_prompt_host = Function({ Function({}, {}) }, { prompts.StatusLinePromptHost }),
+--:   create_status_line_prompt_view = Function({ prompts.StatusLinePromptViewDependencies }, { prompts.StatusLinePromptView }),
+--:   create_new_item_saving = Function({ new_item_saving_module.NewItemSavingDependencies }, { new_item_saving_module.NewItemSaving }),
 --:   own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
@@ -380,6 +395,7 @@ function M.new(o)
 	local finding = nil --: is(finding, Optional(String))
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state = {}, {}
+	local recently_used_action_ids_by_view_id = {} --: is(recently_used_action_ids_by_view_id, Map(String, List(String)))
 	-- As in the table `desktop` of the settings: whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
 	-- drops: whether what is dropped where no window is opens here (pdog.drop_surface). Off as well, as it takes clicks.
 	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
@@ -447,6 +463,13 @@ function M.new(o)
 					uses[id] = { weight = values.expect_number(u.weight), last_use_clock = values.expect_number(u.at) }
 				end
 				use_state[contexts_by_former_name[name] or name] = { clock = values.expect_number(c.clock), usage_by_action_id = uses }
+			end
+		end
+		if f.recently_used_actions ~= nil then
+			for view_id, saved_action_ids in pairs(values.expect_fields(f.recently_used_actions)) do
+				local action_ids = {} --: is(action_ids, List(String))
+				for i, action_id in ipairs(values.expect_items(saved_action_ids)) do action_ids[i] = values.expect_text(action_id) end
+				recently_used_action_ids_by_view_id[view_id] = action_ids
 			end
 		end
 		if f.chosen ~= nil then
@@ -553,8 +576,14 @@ function M.new(o)
 			local own = chosen_state.typed[text]
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
+		local recently_used_actions = {} --: is(recently_used_actions, Map(String, Json))
+		for view_id, action_ids in pairs(recently_used_action_ids_by_view_id) do
+			local saved_action_ids = {} --: is(saved_action_ids, List(Json))
+			for i, action_id in ipairs(action_ids) do saved_action_ids[i] = action_id end
+			recently_used_actions[view_id] = { discriminator = "list", items = saved_action_ids }
+		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ recently_used_actions = object(recently_used_actions), settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -594,6 +623,18 @@ function M.new(o)
 		typing.set_key_bindings(own_keys)
 		return {}
 	end)
+	local window_control_rows_by_view_id = {} --: is(window_control_rows_by_view_id, Map(String, window_control_rows.WindowControlRows))
+	local function find_window_control_rows(view_id)
+		--: is(view_id, String)
+		--: returns(Optional(window_control_rows.WindowControlRows))
+		local create_window_control_rows = o.create_window_control_rows
+		local rows_of_view = window_control_rows_by_view_id[view_id] or create_window_control_rows and create_window_control_rows(view_id, recently_used_action_ids_by_view_id[view_id] or {}, function(action_ids)
+			recently_used_action_ids_by_view_id[view_id] = action_ids
+			save()
+		end) or nil
+		window_control_rows_by_view_id[view_id] = rows_of_view
+		return rows_of_view
+	end
 	local windows = o.present(bound)
 	local key_setter = nil --: is(key_setter, Optional(key_setting.Setter))
 
@@ -2427,24 +2468,15 @@ function M.new(o)
 		end
 		return folder
 	end
-	-- Writes a new file and goes on with it in place of this window: with its place, view, texts and their undo steps. What is unsaved here is in the new file, so nothing of it stays with
+	-- Goes on with a newly written file in place of this window: with its place, view, texts and their undo steps. What is unsaved here is in the new file, so nothing of it stays with
 	-- the original. taken(is_taken): whether own.out() leaves that out. The steps of the window itself, such as a rename, are about the original and don't go along.
-	local function save_as(own, name, content, folder_at, taken, finished)
-		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+	local function continue_window_with_saved_file(own, saved_address, taken, finished)
+		--: is(own, Own); is(saved_address, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
 		--: returns()
 		opening = opening + 1
-		local function failed(why)
-			--: is(why, String)
-			--: returns()
-			opening = opening - 1
-			taken(false)
-			own.show_message("Not saved: " .. why)
-			finished()
-		end
-		last_place = disk.path_from_address(folder_at) or last_place
-		work.create_file(name, content, folder_at, function(change, why, at)
-			if not change then return failed(why) end
-			local from, to, is_elsewhere = own.resource.address, disk.path_from_address(at) and at or thing.strip_version(at), false
+		local folder_of_saved_file = thing.split_entry_address(saved_address)
+		if folder_of_saved_file then last_place = disk.path_from_address(folder_of_saved_file) or last_place end
+			local from, to, is_elsewhere = own.resource.address, disk.path_from_address(saved_address) and saved_address or thing.strip_version(saved_address), false
 			local _, new_name = thing.split_entry_address(to)
 			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.resource.address) == key_of(from) end
 			taken(true)
@@ -2453,8 +2485,14 @@ function M.new(o)
 			for field, one in pairs(values.expect_fields(own.serialize_state())) do if field ~= "done" and field ~= "undone" and field ~= "session" then state[field] = one end end
 			state.at = to
 			if own.is_shared() then for field, text in pairs(done_in.texts(key_of(from))) do done_in.adopt(key_of(to), field, text) end end
-			open_at(to, new_name or name, object(state), function(new, trouble)
-				if not new then return failed(trouble) end
+			open_at(to, new_name or own.resource.name, object(state), function(new, trouble)
+				if not new then
+					-- The file is written, so this isn't a failure to save it.
+					opening = opening - 1
+					taken(false)
+					own.show_message("Saved, but it can't be opened: " .. trouble)
+					return finished()
+				end
 				opening = opening - 1
 				is_deleted[own.id], is_passing[own.id] = true, true
 				own.close()
@@ -2467,9 +2505,88 @@ function M.new(o)
 				new.show_message("Saved as “" .. new.resource.name .. "”")
 				finished()
 			end, nil, nil, true)
-		end)
 	end
 	local asking_folder = nil --: is(asking_folder, Optional(Own))
+	-- The folder window that takes the save prompt over from the window that it was opened from, once it has the keyboard.
+	local prompt_folder_window = nil --: is(prompt_folder_window, Optional(Own))
+	local save_prompt_host = nil --: is(save_prompt_host, Optional(prompts.StatusLinePromptHost))
+	local prompt_host = o.create_status_line_prompt_host(function()
+		for _, own in ipairs(all) do own.placing() end
+		-- The folder window that was only opened for the question.
+		local extra = asking_folder
+		if extra and save_prompt_host and not save_prompt_host.find_open_text_prompt() then
+			asking_folder, prompt_folder_window = nil, nil
+			is_passing[extra.id] = true
+			extra.close()
+		end
+	end)
+	save_prompt_host = prompt_host
+	local function find_default_folder_for_saving(item_address)
+		--: is(item_address, String)
+		--: returns(Optional(String))
+		-- A draft has no folder: where the last one went, or home.
+		if is_draft(item_address) then return disk.entry_address_from_path(reach, last_place or o.home) end
+		local folder = thing.split_entry_address(item_address)
+		return folder
+	end
+	local function show_folder_with_save_prompt(folder_address)
+		--: is(folder_address, String)
+		--: returns()
+		local count = opened_count
+		open_at(folder_address, name_of(disk.path_from_address(folder_address) or ""), nil, function(own, trouble)
+			if trouble ~= "" then notice(trouble, nil) end
+			if not own then return end
+			if not prompt_host.find_open_text_prompt() then
+				if opened_count > count then
+					is_passing[own.id] = true
+					own.close()
+				end
+				return
+			end
+			prompt_folder_window = own
+			if opened_count > count then asking_folder = own end
+		end)
+	end
+	local function has_unsaved_changes_at(file_address)
+		--: is(file_address, String)
+		--: returns(Boolean)
+		local wanted_path = disk.path_from_address(file_address) or file_address
+		for _, key in ipairs(done_in.unsaved()) do if (disk.path_from_address(key) or key) == wanted_path then return true end end
+		for _, own in ipairs(all) do if own.is_unsaved() and (disk.path_from_address(own.resource.address) or own.resource.address) == wanted_path then return true end end
+		return false
+	end
+	-- Calls a method of an item that returns nothing of use; on_called(why), "" if it went well.
+	local function call_item_method(item, method_name, argument, on_called)
+		--: is(item, thing.Resource); is(method_name, String); is(argument, Optional(Json)); is(on_called, Function({ String }, {}))
+		--: returns()
+		reach.call(item.versioned_address, method_name, argument, function(result)
+			on_called(result.discriminator == "done" and "" or results.error_message_from_result(result))
+		end)
+	end
+	local saved_item_access = o.create_read_only_item_access(reach, o.types)
+	local new_item_saving = o.create_new_item_saving({
+		parse_typed_path = o.parse_typed_save_path,
+		look_up_destination = o.create_save_destination_lookup({ find_resource_at_address = saved_item_access.find_resource_at_address, find_entry_in_folder = saved_item_access.find_entry_in_folder,
+			find_child_item_address = saved_item_access.find_child_item_address, find_containing_folder_address = saved_item_access.find_containing_folder_address,
+			find_local_folder_address = function(folder_path) return disk.folder_address_from_path(reach, folder_path) end, find_local_folder_path = disk.path_from_address,
+			find_displayed_folder_path = function(folder_address)
+				local folder_path = disk.path_from_address(o.shelf.real_at(folder_address))
+				if folder_path then return o.shown(folder_path) end
+				local remote = o.remote
+				return remote and remote.shown(folder_address) or nil
+			end, local_home_folder_path = o.home, destination_type_descriptions = o.types }),
+		decide_about_existing_file = o.create_existing_file_replacement_decision({
+			is_same_file_address = function(address, other_address) return (disk.path_from_address(address) or address) == (disk.path_from_address(other_address) or other_address) end,
+			has_unsaved_changes = has_unsaved_changes_at, ask_to_confirm = confirm }),
+		new_item_prompt_host = prompt_host, find_default_folder_address = find_default_folder_for_saving, show_folder_with_prompt = show_folder_with_save_prompt,
+		written_item_access = saved_item_access,
+		create_new_item_file = function(name, content, folder_address, on_created) work.create_file(name, content, folder_address, on_created) end,
+		replaced_file_operations = { move_item_to_trash = function(item, on_moved) work.remove({ item }, on_moved) end,
+			rename_item = function(item, new_name, on_renamed) call_item_method(item, "rename", new_name, on_renamed) end,
+			remove_new_file = function(item, on_removed) call_item_method(item, "remove", nil, on_removed) end },
+		adjust_unfinished_save_count = function(by) opening = opening + by end,
+		report_save_failure_of_closed_window = function(message) if not is_ending then notice(message, nil) end end,
+	})
 	forget_window = function(own)
 		local key = key_of(own.resource.address)
 		is_deleted[own.id] = true
@@ -2560,7 +2677,7 @@ function M.new(o)
 		end, trash = trash_place and { at = trash_place.at, title = "Trash", is_in = trash_place.is_in, holds = trash_place.holds, put_back = trash_place.put_back, empty = trash_place.empty } or nil, clock = o.clock, format_property = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.show_message(why) end
-		end or nil, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
+		end or nil, find_window_control_rows = find_window_control_rows, open_with = o.open_with, switches = o.action_switches, resource_client = reach, types = o.types, viewers = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { max_button_count = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, appearance = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk.entry_address_from_path(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.show_message(trouble) end end)
 		end or nil, open_look = function(own)
@@ -2687,27 +2804,19 @@ function M.new(o)
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and percent.file_url_from_path(path)
-		end, create_file = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, save_as = save_as, save_location_prompt = { now = nil, changed = function()
-			for _, own in ipairs(all) do own.placing() end
-			-- The folder window that was only opened for the question.
-			local now, extra = program, asking_folder
-			if now and now.save_location_prompt and not now.save_location_prompt.now and extra then
-				asking_folder = nil
-				is_passing[extra.id] = true
-				extra.close()
-			end
-		end, show = function(at)
-			-- A draft has no folder: where the last one went, or home.
-			local folder = is_draft(at) and disk.entry_address_from_path(reach, last_place or o.home) or (thing.split_entry_address(at))
-			local count = opened_count
-			if folder then open_at(folder, name_of(disk.path_from_address(folder) or ""), nil, function(own, trouble)
-				if trouble ~= "" then notice(trouble, nil) end
-				if own and opened_count > count then asking_folder = own end
-			end) end
-		end, add = function(name, content, folder_at, own, opens, told)
-			last_place = disk.path_from_address(folder_at) or last_place
-			add(name, content, folder_at, own, function(_, why) told(why == "") end, "Saved in " .. name_of(disk.path_from_address(folder_at) or ""), nil, nil, opens)
-		end }, on_window_focused = function(own)
+		end, create_file = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, new_item_saving = new_item_saving, save_prompt_host = prompt_host,
+		create_save_prompt_view = o.create_status_line_prompt_view, continue_window_with_saved_file = continue_window_with_saved_file,
+		finish_adding_saved_file = function(own, creation_change, folder_address)
+			local folder_path = disk.path_from_address(folder_address)
+			if folder_path then last_place = folder_path end
+			local message = "Saved in " .. name_of(folder_path or "")
+			if not own then return end
+			if not creation_change then return own.show_message(message) end
+			creation_change.offers_name = true
+			own.on_action_finished(creation_change, message)
+		end, on_window_focused = function(own)
+			local prompt = prompt_host.find_open_text_prompt()
+			if prompt and own == prompt_folder_window then prompt.hide_prompt_in_opening_view() end
 			asked_now.seen(own.resource.address)
 			if o.versions and not has_newer then
 				o.versions.check(function()

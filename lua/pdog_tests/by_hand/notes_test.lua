@@ -85,7 +85,7 @@ local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
 	local function start()
-		return world.value(function(told) return open({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	return { notebook = start(), again = start, path = own.path, beside = beside.path, raw = files_of(own.path), put = function(name, content) put(own, name, content) end, own = own }
 end
@@ -142,7 +142,7 @@ function IMPLS.our_store(world)
 			keeper.detect_external_changes()
 			f()
 		end, at) end }
-		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
+		return require("notes.store_notebook").open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
 	end
 	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
 	local keeper
@@ -181,7 +181,7 @@ function IMPLS.notion(world)
 	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
 	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base_path = "", headers = module.HEADERS, sign_request = module.sign("made-up") })
 	local function start()
-		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return module.open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	local own = { again = start, moving_loses = ": a link Not yet\n: the part that a link points to the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
 	own.notebook = start()

@@ -9,10 +9,12 @@
 --
 -- Links, button menus, dialogs, collapsible sections, fields and checkboxes work without scripts. Context menus are part of the HTML but
 -- need a script to open. Screen readers need a script to know that a checkbox is partly checked.
+local documents = require("documents.document")
 local object_fit_css = require("ui.object_fit_css")
 local style_sheets = require("ui.style_sheets")
 local zoomable_plane = require("ui.zoomable_plane")
 local page_description = require("ui.page_description")
+local syntax_highlighter = require("writing.syntax_highlighter")
 local toolbar = require("ui.toolbar")
 
 local M = {}
@@ -33,6 +35,16 @@ local M = {}
 --: HtmlText = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, HtmlText)
 
+-- Gets the destination, the alternative text and the title of an image.
+--: CreateImageNode = Function({ String, String, Optional(String) }, { HtmlNode })
+-- formatted_text_id: the id of the element around the text. The ids of the elements inside start with it.
+--: FormattedTextMarkupOptions = { formatted_text_id = String, create_image_node = CreateImageNode }
+--: is_data_type(FormattedTextMarkupOptions)
+--: CreateFormattedTextNodes = Function({ List(documents.DocumentBlock), FormattedTextMarkupOptions }, { List(HtmlNode) })
+-- Required if a page contains a FormattedTextElement.
+--: FormattedTextPageOptions = { create_formatted_text_nodes = Optional(CreateFormattedTextNodes) }
+--: is_data_type(FormattedTextPageOptions)
+
 -- id_prefix: what all ids start with. A page with a prefix is written as an article, for documents with several pages.
 -- get_picture_resource: returns the picture with a name. is_picture_tiled: returns whether the picture of a plane is available in tiles,
 -- which a script adds to a <picture> element while the user scrolls.
@@ -45,9 +57,10 @@ local M = {}
 --:   id_prefix = Optional(String), get_picture_resource = Optional(object_fit_css.GetPictureResource), is_picture_tiled = Optional(Function({ String }, { Boolean })),
 --:   get_document_url = Optional(Function({ String }, { String })), is_canvas_document = Optional(Function({ String }, { Boolean })),
 --:   is_script_document = Optional(Function({ String }, { Boolean })), get_visible_rows = Function({ page_description.TableElement }, { Number, Number }),
---:   is_unseen = Optional(Boolean),
+--:   is_unseen = Optional(Boolean), create_formatted_text_nodes = Optional(CreateFormattedTextNodes),
 --: }
 --: is_data_type(MarkupOptions)
+--: extends(MarkupOptions, FormattedTextPageOptions)
 
 -- Encodes a key as part of an id. The result is unique and contains no spaces, which ids don't support. Most keys stay the same. "\0" is
 -- kept because HTML can't contain it anyway.
@@ -107,6 +120,7 @@ end
 local AttributeList = {}
 AttributeList.__index = AttributeList
 local function create_attribute_list()
+	--: returns(AttributeList)
 	local attributes = {}
 	--: is(attributes, List(Attribute))
 	return setmetatable({ list = attributes }, AttributeList)
@@ -144,6 +158,9 @@ local function format_class_names(style_rule, state_names)
 	for _, state in ipairs(state_names or {}) do names[#names + 1] = state end
 	return #names > 0 and table.concat(names, " ") or nil
 end
+
+-- ui.formatted_text_markup creates its HTML with these.
+M.encode_key, M.create_text_node, M.create_element, M.create_attribute_list = encode_key, create_text_node, create_element, create_attribute_list
 
 -- focused_attributes: the attributes of the last field that requests the focus. id_prefix: the prefix of the ids of the current children.
 -- create_nodes: creates the nodes of any page element. It's a field because the functions for the element kinds call it for the elements
@@ -451,6 +468,7 @@ local function create_choice_element(writer, choice_element, id)
 	return create_element("select", attributes:add("aria-label", choice_element.accessible_name):add_if("disabled", choice_element.is_disabled).list, children, { discriminator = "thing", page_element = choice_element, id_prefix = writer.id_prefix })
 end
 
+
 local function create_nodes_from_page_element(writer, page_element)
 	--: is(writer, MarkupWriter)
 	--: is(page_element, page_description.PageElement)
@@ -458,7 +476,7 @@ local function create_nodes_from_page_element(writer, page_element)
 	local id = writer.id_prefix .. encode_key(page_element.key)
 	local attributes, origin = create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, page_element.state_names)), { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix }
 	--: is(origin, ElementOrigin)
-	if page_element.discriminator == "heading" then return { create_element("h1", attributes.list, { create_text_node(page_element.text) }, origin) }
+	if page_element.discriminator == "heading" then return { create_element(("h%d"):format(math.max(1, math.min(6, page_element.page_heading_level or 1))), attributes.list, { create_text_node(page_element.text) }, origin) }
 	elseif page_element.discriminator == "text" then
 		local progress = page_element.progress
 		if progress then
@@ -526,6 +544,12 @@ local function create_nodes_from_page_element(writer, page_element)
 		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
 		-- The sandbox prevents scripts in the document from running.
 		return { create_element("iframe", attributes:add("src", address):add("title", page_element.accessible_name):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, origin) }
+	elseif page_element.discriminator == "formatted_text" then
+		local create_formatted_text_nodes, class_names = writer.options.create_formatted_text_nodes, format_class_names(page_element.style_rule, page_element.state_names)
+		if not create_formatted_text_nodes then error("MarkupOptions.create_formatted_text_nodes is missing for the formatted text " .. page_element.key, 0) end
+		return { create_element("div", { { "id", id }, { "class", class_names and "formatted_text " .. class_names or "formatted_text" } }, create_formatted_text_nodes(page_element.content_blocks, {
+			formatted_text_id = id, create_image_node = function(picture_name, alternative_text, title) return create_picture_element(writer, picture_name, create_attribute_list():add("title", title), alternative_text, nil) end,
+		}), origin) }
 	else return create_table_nodes(writer, page_element) end
 end
 

@@ -157,7 +157,6 @@ lua/pdog/desktop_palette.lua: Options
 lua/pdog/desktop_presentation.lua: Tool Options Fitting
 lua/pdog/device_helpers.lua: Options
 lua/pdog/disk.lua: Inside Place
-lua/pdog/document_formats.lua: Reading
 lua/pdog/undoable_actions.lua: Told Put Copied Files Done Added Options Content Step NewLink Moved
 lua/pdog/draft_file.lua: Draft Options
 lua/pdog/drawing_models.lua: Held Options
@@ -297,7 +296,7 @@ lua/pdog/text_colors.lua: Colors
 lua/pdog/text_files.lua: Form ToRead Read Added Reader Wrong
 lua/pdog/text_helping.lua: Kind NewText Place Change Run Part Choice Problem Choices
 lua/pdog/file_texts.lua: Open Options Told Back Texts One
-lua/pdog/resource_window.lua: Asked Asking Places Origin Look Place Apart Program Lent Typed
+lua/pdog/resource_window.lua: Asked Asking Origin Look Place Apart Program Lent Typed
 lua/pdog/address_resolution.lua: Found Options
 lua/pdog/trash_actions.lua: From Options
 lua/pdog/navigation.lua: Options
@@ -511,7 +510,6 @@ lua/pages/formulas/mathml.lua: Length
 lua/pages/formulas/office.lua: Reader
 lua/pages/formulas/operators.lua: Properties
 lua/pages/formulas/tex.lua: Column Table
-lua/pages/from_document.lua: Options
 lua/pages/inline_formatting.lua: AtomicInlineItem InlineItem Options Span Interval
 lua/pages/page_layout.lua: Options Container Leaf Open
 lua/pages/unsupported_features.lua: Options

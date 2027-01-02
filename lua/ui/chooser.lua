@@ -8,6 +8,7 @@ local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local display_lists = require("draw.display_list")
 local elements = require("ui.elements")
+local single_element_views = require("ui.single_element_view")
 local text_fields = require("ui.text_field")
 local marking_menu = require("ui.marking_menu")
 local icons = require("ui.icons")
@@ -394,7 +395,7 @@ function M.create_chooser_panel(chooser, options)
 			return true
 		end }) }
 	end)
-	return { discriminator = "group", key = "panel", layout_manager = get_bounded_panel_layout(max_panel_size), children = { background, elements.create_single_element_view(content, layout_functions.scrolling_list_layout, bar, true), scroll_bar_part } }
+	return { discriminator = "group", key = "panel", layout_manager = get_bounded_panel_layout(max_panel_size), children = { background, single_element_views.create_single_element_view(content, layout_functions.scrolling_list_layout, bar, true), scroll_bar_part } }
 end
 
 return M
