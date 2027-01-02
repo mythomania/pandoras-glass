@@ -7,15 +7,22 @@
 --     nil if they are there. picture(image, done): done(the image of the scene decoded, colors not multiplied with
 --     alpha), or done(nil)
 --   Shown: least, most: the corners of the box around all that it draws. lacks: what of the scene it doesn't show.
---     draw(projection, w, h, done): done(a frame of w x h device pixels, colors multiplied with alpha), or done(nil, why);
---       one after the other. changed(hear): hear() whenever the same call would give another frame, as after a
+--     draw(projection, w, h, outputs, done): done(a frame of w x h device pixels, colors multiplied with alpha, nil, how long drawing it took in ms,
+--       or nil if that isn't known or the frame also had to wait for uploads or for images to be created), or done(nil, why);
+--       one after the other. outputs: FrameOutputs. changed(hear): hear() whenever the same call would give another frame, as after a
 --       texture has arrived. is_whole(): no texture is still on its way. close()
 local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
+local externally_rendered_images = require("draw.externally_rendered_image")
 local pixel_images = require("draw.pixel_image")
 local scenes = require("model_3d.scene")
 
 local M = {}
+
+-- needs_pixel_image: The frame has to have a pixel_image. can_use_shared_gpu_image: It may have a shared_gpu_image. A frame without one
+-- always has a pixel_image.
+--: FrameOutputs = { needs_pixel_image = Boolean, can_use_shared_gpu_image = Boolean }
+--: FrameCallback = Function({ Optional(externally_rendered_images.ExternallyRenderedFrame), Optional(String), Optional(Number) }, {})
 
 local Source = {} --: is_interface(Source)
 function Source.fill(buffer_index, destination_bytes, on_buffer_filled)
@@ -33,11 +40,12 @@ local Shown = {} --: is_interface(Shown)
 Shown.bounds_min = {} --: is_interface_field(Shown.bounds_min, List(Number))
 Shown.bounds_max = {} --: is_interface_field(Shown.bounds_max, List(Number))
 Shown.warnings = {} --: is_interface_field(Shown.warnings, List(scenes.SceneWarning))
-function Shown.draw(camera_projection, frame_width_px, frame_height_px, on_frame_drawn)
+function Shown.draw(camera_projection, frame_width_px, frame_height_px, frame_outputs, on_frame_drawn)
 	--: is(camera_projection, cameras.Projection)
 	--: is(frame_width_px, Number)
 	--: is(frame_height_px, Number)
-	--: is(on_frame_drawn, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}))
+	--: is(frame_outputs, FrameOutputs)
+	--: is(on_frame_drawn, FrameCallback)
 	--: returns()
 end
 function Shown.subscribe_to_changes(on_shown_model_changed)

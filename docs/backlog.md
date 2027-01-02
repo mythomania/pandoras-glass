@@ -398,8 +398,7 @@ Still being discussed ("we're not done"), nothing built.
   the whole screen covered while moving, turning and zooming; interactive shaders; pausing what nobody can see.
 - **Interactive shaders are "user code"**: the shader and what dragging, the wheel and time do to its inputs. A draggable panorama is an example that people can write themselves, as in the user's Quickshell
   setup (`widget/PanoramaViewer.qml`, `shader/hdri.frag`), not a viewer built into pdog. Needs a shader compiler, and a shader that never ends must not freeze the desktop (trial on `image-fields`).
-- **3D models:** "light sources & stuff for 3d models and background colors" and "manip at full res". Today one directional and one ambient light, and fewer pixels while the view moves if a frame takes too
-  long. The file's own lights aren't drawn ([models.md](models.md)).
+- **3D models:** "light sources & stuff for 3d models and background colors". Today one directional and one ambient light. The file's own lights aren't drawn ([models.md](models.md)).
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
 - **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key

@@ -62,7 +62,8 @@ local memory = require("bind.memory")
 --: VkFramebufferCreateInfo = { renderPass = VkRenderPass, pAttachments = List(VkImageView), width = Number, height = Number }
 --: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pDepthStencilState = Optional(VkPipelineDepthStencilStateCreateInfo), pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
 --: VkImageCopy = { srcOffset = VkOffset3D, dstOffset = VkOffset3D, extent = VkExtent3D }
---: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number, tiling = Number, VkExternalMemoryImageCreateInfo = Optional(VkExternalMemoryImageCreateInfo), VkImageDrmFormatModifierListCreateInfoEXT = Optional(VkImageDrmFormatModifierListCreateInfoEXT) }
+--: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number, tiling = Number, VkExternalMemoryImageCreateInfo = Optional(VkExternalMemoryImageCreateInfo), VkImageDrmFormatModifierListCreateInfoEXT = Optional(VkImageDrmFormatModifierListCreateInfoEXT), VkImageDrmFormatModifierExplicitCreateInfoEXT = Optional(VkImageDrmFormatModifierExplicitCreateInfoEXT) }
+--: VkImageDrmFormatModifierExplicitCreateInfoEXT = { drmFormatModifier = Modifier, pPlaneLayouts = List(VkSubresourceLayout) }
 --: VkImageDrmFormatModifierListCreateInfoEXT = { pDrmFormatModifiers = List(Modifier) }
 --: VkImageDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier }
 --: VkImageFormatProperties = { maxExtent = VkExtent3D }
@@ -71,9 +72,11 @@ local memory = require("bind.memory")
 --: VkImageSubresource = {}
 --: VkImageSubresourceRange = { aspectMask = Number }
 --: VkImageViewCreateInfo = { image = VkImage, format = Number, subresourceRange = VkImageSubresourceRange }
+--: VkImportMemoryFdInfoKHR = { fd = Number }
 --: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
---: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number, VkMemoryDedicatedAllocateInfo = Optional(VkMemoryDedicatedAllocateInfo), VkExportMemoryAllocateInfo = Optional(VkExportMemoryAllocateInfo) }
+--: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number, VkMemoryDedicatedAllocateInfo = Optional(VkMemoryDedicatedAllocateInfo), VkExportMemoryAllocateInfo = Optional(VkExportMemoryAllocateInfo), VkImportMemoryFdInfoKHR = Optional(VkImportMemoryFdInfoKHR) }
 --: VkMemoryDedicatedAllocateInfo = { image = VkImage }
+--: VkMemoryFdPropertiesKHR = { memoryTypeBits = Number }
 --: VkMemoryGetFdInfoKHR = { memory = VkDeviceMemory }
 --: VkMemoryHeap = { size = Number }
 --: VkMemoryRequirements = { size = Number, alignment = Number, memoryTypeBits = Number }
@@ -170,6 +173,7 @@ local memory = require("bind.memory")
 --: 	vkGetImageMemoryRequirements = Function({ VkDevice, VkImage }, { VkMemoryRequirements }),
 --: 	vkGetImageSubresourceLayout = Function({ VkDevice, VkImage, VkImageSubresource }, { VkSubresourceLayout }),
 --: 	vkGetMemoryFdKHR = Function({ VkDevice, VkMemoryGetFdInfoKHR }, { Optional(Number), Optional(Number) }),
+--: 	vkGetMemoryFdPropertiesKHR = Function({ VkDevice, Number }, { Optional(VkMemoryFdPropertiesKHR), Optional(Number) }),
 --: 	vkGetPhysicalDeviceFormatProperties = Function({ VkPhysicalDevice, Number }, { VkFormatProperties }),
 --: 	vkGetPhysicalDeviceFormatProperties2 = Function({ VkPhysicalDevice, Number }, { VkFormatProperties2 }),
 --: 	vkGetPhysicalDeviceImageFormatProperties = Function({ VkPhysicalDevice, Number, Number }, { Optional(VkImageFormatProperties), Optional(Number) }),
@@ -207,6 +211,7 @@ local memory = require("bind.memory")
 --: 	VK_ERROR_OUT_OF_DEVICE_MEMORY = Number,
 --: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
 --: 	VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = Number,
+--: 	VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT = Number,
 --: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
 --: 	VK_FORMAT_D32_SFLOAT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,

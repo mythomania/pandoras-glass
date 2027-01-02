@@ -7,7 +7,7 @@
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.window_renderer) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
---   Shown: load: nil, or it's only an image of the model, as it's large for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--   Shown: load: nil, or it's only an image of the model, as it's large for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not, how long drawing it took in ms, or nil if that isn't known or the frame also had to wait for uploads or for images to be created). changed(hear): hear() when the same call would give another frame
 --
 -- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
 -- for the drawer: until the new frame is there, the last one is shown at the new size.
@@ -36,7 +36,7 @@ ModelRenderer.bounds_min = {} --: is_interface_field(ModelRenderer.bounds_min, L
 ModelRenderer.bounds_max = {} --: is_interface_field(ModelRenderer.bounds_max, List(Number))
 ModelRenderer.warnings = {} --: is_interface_field(ModelRenderer.warnings, List(ModelWarning))
 function ModelRenderer.draw(camera_projection, width_px, height_px, on_frame_drawn)
-	--: is(camera_projection, cameras.Projection); is(width_px, Number); is(height_px, Number); is(on_frame_drawn, Function({ Boolean, Optional(String) }, {}))
+	--: is(camera_projection, cameras.Projection); is(width_px, Number); is(height_px, Number); is(on_frame_drawn, Function({ Boolean, Optional(String), Optional(Number) }, {}))
 	--: returns()
 end
 function ModelRenderer.subscribe_to_changes(on_model_changed)
@@ -81,10 +81,9 @@ local floor, max, min, pi = math.floor, math.max, math.min, math.pi
 local WIDE, HIGH = 800, 600
 -- A drag across the whole height turns by this much (radians), and a key by this.
 local TURN, STEP = pi, pi / 12
--- A frame that took longer than this (ms) is drawn with fewer pixels while the view moves: half as many across, or a
--- quarter if it took four times as long.
-local SLOW_MS = 40
--- After this time without a move (ms), the view is drawn at full size again.
+-- While the view moves, frames aren't antialiased if an antialiased one takes longer than this (ms). They always have all pixels of the view.
+local MAX_ANTIALIASED_MOVING_FRAME_MS = 40
+-- After this time without a move (ms), the view is antialiased again.
 local RESTS_MS = 150
 -- What the held bindings with these ids move the view by: to the right, up and forward (camera.fly).
 local FLIES = { ["fly forward"] = { 0, 0, 1 }, ["fly back"] = { 0, 0, -1 }, ["fly left"] = { -1, 0, 0 }, ["fly right"] = { 1, 0, 0 }, ["fly up"] = { 0, 1, 0 }, ["fly down"] = { 0, -1, 0 } }
@@ -173,8 +172,8 @@ function M.new(o)
 			-- standing: which of the file's cameras the view is from, 0 for none.
 			local view, opening, standing = nil, nil, 0
 			--: is(view, Optional(cameras.View)); is(opening, Optional(cameras.View))
-			-- wanted: the size in device pixels that the element has. took_ms: the last frame at full size.
-			local wanted_w, wanted_h, is_drawing, is_stale, is_moving, took_ms = 0, 0, false, false, false, 0
+			-- wanted: the size in device pixels that the element has. antialiased_frame_ms: how long an antialiased frame takes, as last measured or estimated.
+			local wanted_w, wanted_h, is_drawing, is_stale, is_moving, antialiased_frame_ms = 0, 0, false, false, false, 0
 
 			-- The light of the last picture that was asked for.
 			local lit, smoothed = {}, 2 --: is(lit, List(Number))
@@ -185,22 +184,24 @@ function M.new(o)
 					is_stale = true
 					return
 				end
-				local by = 1
-				if is_moving and took_ms > SLOW_MS then by = took_ms > 4 * SLOW_MS and 4 or 2 end
-				local w, h = max(1, floor(wanted_w / by)), max(1, floor(wanted_h / by))
+				local w, h = wanted_w, wanted_h
 				is_drawing, is_stale = true, false
-				local began = o.now_ms()
 				local projection = cameras.project(seen, w, h, now.bounds_min, now.bounds_max)
 				local set = around.get_theme("model", around.resource).model
 				local how = opens(set)
 				lit, smoothed = how.light, how.smooth or 2
-				-- What is drawn smaller to keep up isn't drawn larger for its edges.
-				projection.light, projection.smooth = lit, by == 1 and smoothed or 1
-				now.draw(projection, w, h, function(is_new, stops)
+				local full_samples_per_axis = smoothed
+				local samples_per_axis = is_moving and antialiased_frame_ms > MAX_ANTIALIASED_MOVING_FRAME_MS and 1 or full_samples_per_axis
+				projection.light, projection.smooth = lit, samples_per_axis
+				now.draw(projection, w, h, function(is_new, stops, frame_draw_duration_ms)
 					is_drawing = false
 					if is_closed then return end
 					if is_new then
-						if by == 1 then took_ms = o.now_ms() - began end
+						if frame_draw_duration_ms and samples_per_axis == full_samples_per_axis then antialiased_frame_ms = frame_draw_duration_ms
+						elseif frame_draw_duration_ms then
+							-- The time grows at most with the number of samples. So antialiasing isn't left out for long after a single slow frame.
+							antialiased_frame_ms = min(antialiased_frame_ms, full_samples_per_axis ^ 2 * frame_draw_duration_ms)
+						end
 						if trouble then
 							trouble = nil
 							noted:record_change("says")
@@ -209,7 +210,7 @@ function M.new(o)
 						trouble = stops and "Can't show this model: " .. stops .. "."
 						noted:record_change("says")
 					end
-					if is_stale or is_new and by ~= 1 and not is_moving then request() end
+					if is_stale or is_new and samples_per_axis ~= full_samples_per_axis and not is_moving then request() end
 				end)
 			end
 
