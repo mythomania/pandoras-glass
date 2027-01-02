@@ -4,7 +4,9 @@
 import { ChangeLog } from "../object_store/change_tracking.js";
 import { difference } from "../differences.js";
 /** @import { Difference, Region } from "../differences.js" */
-/** A named range of the text, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
+/** @typedef {import("../writing/syntax_highlighter.js").HighlightedRange} HighlightedRange */
+/** @typedef {import("../text/folding.js").Folding} Folding */
+/** @typedef {import("../text/virtualized_layout.js").ScrollPosition} ScrollPosition */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @typedef {"enter" | "escape" | "left"} EditingEndReason */
@@ -49,9 +51,9 @@ export const share_content = (version, _other) => version;
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
  * @property {Version | undefined} [content] Has precedence over `text`.
- * @property {boolean} [is_multiline]
- * @property {boolean} [is_editable]
- * @property {boolean} [is_password]
+ * @property {boolean | undefined} [is_multiline]
+ * @property {boolean | undefined} [is_editable]
+ * @property {boolean | undefined} [is_password]
  * @property {((text: () => string) => void) | undefined} [on_text_changed] Called when the text has changed, but not for the initial text.
  */
 
@@ -61,7 +63,7 @@ export const share_content = (version, _other) => version;
  */
 /** @typedef {{ from_byte: number, to_byte: number, text: string }} QuotedTextRange */
 /** @typedef {{ text_range: QuotedTextRange, line_number: number }} LocatedTextRange */
-/** @typedef {(told: (marks: Mark[]) => void) => (() => void) | undefined} ReadOutlineFunction */
+/** @typedef {(told: (highlighted_ranges: HighlightedRange[]) => void) => (() => void) | undefined} ReadOutlineFunction */
 /**
  * A part of the text that is drawn as a unit, in bytes. name_end_byte: After its name.
  * @typedef {{ start_byte: number, name_end_byte: number, end_byte: number }} Token
@@ -167,13 +169,13 @@ export class Field {
 	stop_following_edits = undefined;
 	/** Only used in windows: the layout of the text. @type {undefined} */
 	styled_editor = undefined;
-	/** Only used in windows: which lines are folded. @type {undefined} */
+	/** Only used in windows: which lines are folded. @type {Folding | undefined} */
 	folding = undefined;
 	/** Only used in windows: what replaces and suggests text while a person types. @type {undefined} */
 	typed_text_assistance = undefined;
 	/** Only used in windows. */
 	is_preparing_source_code_detection = false;
-	/** Where a window scrolls to when it first shows the field. Not used here. @type {unknown} */
+	/** Where a window scrolls to when it first shows the field. Not used here. @type {ScrollPosition | undefined} */
 	initial_scroll_position = undefined;
 	#is_editable;
 	/** @type {string | undefined} */
@@ -199,7 +201,7 @@ export class Field {
 		if (beside) this.linked_fields = beside.linked_fields;
 		if (beside && this.linked_fields.length === 0) this.linked_fields.push(beside);
 		if (beside) this.linked_fields.push(this);
-		/** @type {import("../colored.js").Colored | undefined} */
+		/** @type {import("../writing/syntax_highlighter.js").HighlightingSession | undefined} */
 		this.live_highlighting = undefined;
 		/** @type {ReadOutlineFunction | undefined} */
 		this.read_outline = undefined;
@@ -321,7 +323,7 @@ export class Field {
 		this.update_text(version.piece);
 	}
 
-	/** Always undefined, because the element keeps its scroll position itself. */
+	/** Always undefined, because the element keeps its scroll position itself. @returns {ScrollPosition | undefined} */
 	find_scroll_position() {
 		return undefined;
 	}
@@ -369,7 +371,7 @@ export class Field {
 		this.record_change();
 	}
 
-	/** Sets the syntax highlighting, which page/colored.js draws. @param {import("../colored.js").Colored | undefined} colored */
+	/** Sets the syntax highlighting, which page/colored.js draws. @param {import("../writing/syntax_highlighter.js").HighlightingSession | undefined} colored */
 	set_highlighting_session(colored) {
 		this.live_highlighting = colored;
 		this.record_highlight_change();
@@ -506,17 +508,17 @@ export class Field {
 	}
 
 	/**
-	 * Returns the line (from 1) and the text of each mark, without whitespace at the end.
-	 * @param {Mark[]} marks In the order of the text.
+	 * Returns the line (from 1) and the text of each range, without whitespace at the end.
+	 * @param {HighlightedRange[]} highlighted_ranges In the order of the text.
 	 * @param {number} max_bytes Maximum number of bytes of each text.
 	 */
-	list_mark_locations(marks, max_bytes) {
+	list_mark_locations(highlighted_ranges, max_bytes) {
 		const bytes = new TextEncoder().encode(this.edited_text.text);
 		let at = 0, line = 1;
-		return marks.map(({ from_byte, to_byte }) => {
-			for (; at < from_byte; at++) if (bytes[at] === 10) line++;
-			const text = decoder.decode(bytes.slice(from_byte, Math.min(to_byte, from_byte + max_bytes))).trimEnd();
-			return { line_number: line, text_range: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
+		return highlighted_ranges.map(({ start_byte, end_byte }) => {
+			for (; at < start_byte; at++) if (bytes[at] === 10) line++;
+			const text = decoder.decode(bytes.slice(start_byte, Math.min(end_byte, start_byte + max_bytes))).trimEnd();
+			return { line_number: line, text_range: { from_byte: start_byte, to_byte: start_byte + new TextEncoder().encode(text).length, text } };
 		});
 	}
 

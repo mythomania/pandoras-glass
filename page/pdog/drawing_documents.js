@@ -100,7 +100,7 @@ function small_of(html, rules) {
  * Returns the Drawing of lua/pdog/viewers/document.lua. lua/browser_client/javascript_modules.lua describes the options.
  * @param {DocumentOptions} o
  */
-export default function drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) {
+export default function drawing_documents({ documents, syntax_highlighter, language_of, pictures, picture_at, file_at, file_of }) {
 	/** @param {ViewerContext} around @param {(address: string) => void} offer @returns {Drawn} */
 	const draw = (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
@@ -220,7 +220,9 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		function color_code(code) {
 			const name = [...code.classList].find((one) => one.startsWith("language-"))?.slice("language-".length).match(/^[^\s,{]+/)?.[0], language = name && language_of(name);
 			if (!language) return;
-			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, host_language: undefined, text }, told) } });
+			const coloring = syntax_highlighter.open_session(language, () => code.textContent, undefined);
+			if (!coloring) return;
+			codes.push({ node: code, coloring });
 			colored.update(codes);
 		}
 		/**

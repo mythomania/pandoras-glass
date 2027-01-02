@@ -5,7 +5,7 @@ import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import { create_formatted_text_converter } from "./startup/formatted_text_nodes.js";
-/** @import { Parts } from "../browser_client/program.js" */
+/** @typedef {import("../browser_client/javascript_modules.js").Parts} Parts */
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), width: w, height: h });
 
@@ -37,7 +37,6 @@ const parts = {
 	bytes: { bytes_of: bytes_from_text, text_of: text_from_bytes }, is_old_wanted: is_cached_only_requested, bridge, picture_of,
 	// Only the font size of the settings is applied here.
 	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ is_right_to_left: false, has_font_weights: true, get_text_style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size_scale ?? 1) }) }),
-	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open_session: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
 	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.set_help(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),

@@ -2040,7 +2040,7 @@ lua/browser_client/javascript_modules.lua Shared: tabs_above log bindings
 lua/browser_client/javascript_modules.lua Shown: colors own activate active is_single name
 lua/browser_client/javascript_modules.lua Difference: before after
 lua/browser_client/javascript_modules.lua Bridge: picture_of native difference is_read_only is_text
-lua/browser_client/javascript_modules.lua DocumentOptions: documents color pictures picture_at file_of
+lua/browser_client/javascript_modules.lua DocumentOptions: documents pictures picture_at file_of
 lua/browser_client/javascript_modules.lua Helping: name wants colors ask
 lua/browser_client/javascript_modules.lua Parts: person_of colorer picture_of bytes canvas_shown picture_at image_of let_go
 lua/browser_client/remote_images.lua Opened: width height count has_alpha finest address tiles close problem shows_preview

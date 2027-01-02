@@ -27,7 +27,7 @@ function whole_of(bytes) {
 /**
  * @param {string} bytes
  * @param {string | undefined} language
- * @param {number | undefined} most
+ * @param {number} [most]
  * @returns {[string | undefined, boolean]}
  */
 export function recognized(bytes, language, most) {
