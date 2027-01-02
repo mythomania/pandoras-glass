@@ -2309,7 +2309,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if is_unsaved then for _, id in ipairs(program.buttons.changes) do has_own[id] = true end end
 		local own_control_rows = find_own_control_rows()
 		if own_control_rows then
-			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, describe_action_buttons = function()
+			-- The button that opens everything, those of the tools, and those that viewers add for an action.
+			local has_other_button_by_action_id = { all_actions = true } --: is(has_other_button_by_action_id, Map(String, Boolean))
+			if now_view and editing then for _, tool in ipairs(now_view.tools or {}) do has_other_button_by_action_id[tool.id] = true end end
+			for _, by in ipairs(program.viewers or {}) do
+				local asked = by.on_demand_options
+				if asked and asked.control and has_own[asked.control] then has_other_button_by_action_id[asked.action] = true end
+			end
+			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
 				noted:record_read("done")
 				local actions = actions_for({ mine })
 				return function(action_id)

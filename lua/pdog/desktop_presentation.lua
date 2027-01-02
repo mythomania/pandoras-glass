@@ -14,6 +14,7 @@ local buttons = require("ui.buttons")
 --: local action_button_controls = require("controls.action_button_control")
 --: local row_control_areas = require("controls.row_control_area")
 --: local user_interface_control_areas = require("controls.user_interface_control_area")
+--: local user_interface_control_drop_targets = require("controls.user_interface_control_drop_target")
 --: local user_interface_controls = require("controls.user_interface_control")
 local control_height = require("ui.control_height")
 local bindings = require("ui.input_bindings")
@@ -58,7 +59,7 @@ local windows = require("window.window")
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: is_data_type(Tool)
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
---:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea }),
+--:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
 --:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
 --: }
 --: is_data_type(Options)
@@ -420,9 +421,9 @@ local function open_window(o, options, over, is_added)
 		return choosers.create_chooser_panel(chooser, { user_preferences = person, colors = options.get_theme().panel, is_panel_open = true, toggle_panel = function() open_chooser(nil) end, scroll_bar_state = scrolled.bar,
 			max_panel_size = { width = math.min(PANEL_WIDE, room_w or PANEL_WIDE), height = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
-	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
+	-- pointer_on_window_controls_x_px: where the pointer is on it, from the top left corner of the window (logical pixels). tip_of: what a slider says about the place under the pointer
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
-	local over_x, turn_wheel = 0, nil --: is(turn_wheel, Optional(Function({ String }, {})))
+	local pointer_on_window_controls_x_px, turn_wheel = 0, nil --: is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
 		--: returns(Function({ String }, { elements.Element }))
@@ -477,8 +478,30 @@ local function open_window(o, options, over, is_added)
 	end
 	-- Of the drawing that is being made: the buttons of one drawing share what they ask the window.
 	local find_shown_action_button = function() return nil end --: is(find_shown_action_button, Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	-- Where the pointer last was on one of the controls beside the window, from the window's top left corner (logical pixels).
+	local pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = 0, 0
+	local function open_main_row_context_menu(shown_rows)
+		--: is(shown_rows, presentations.ControlRowsOfWindow)
+		--: returns()
+		local marking_menu = popups_of_this_window.marking_menu
+		if not marking_menu then return end
+		marking_menu:open(pointer_on_window_controls_x_px, pointer_on_window_controls_y_px, false, { { id = "restore_default_buttons", label = "Restore default buttons" } }, function(how)
+			if how ~= "run" then return end
+			local is_restored, write_error = shown_rows.window_control_rows.main_row_arrangement_editor.restore_default_user_interface_controls()
+			if is_restored or not write_error then return end
+			if write_error.discriminator == "request rejected" then shown_rows.show_control_row_error(write_error.rejection_message)
+			elseif write_error.discriminator == "access revoked" then return end
+		end)
+	end
 	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
-	local control_row_areas, is_pointer_over_control_rows = nil, false --: is(control_row_areas, Optional(ControlRowAreas))
+	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
+	-- One table, as the function that uses both is at LuaJIT's limit of 60 upvalues.
+	local control_row_interaction = { is_pointer_over_control_rows = false, is_control_row_drag_in_progress = false }
+	local function report_control_drag_in_progress(is_in_progress)
+		--: is(is_in_progress, Boolean)
+		--: returns()
+		control_row_interaction.is_control_row_drag_in_progress = is_in_progress
+	end
 	-- The main row next to the window, and above it the actions that were used recently and aren't in the main row.
 	local function control_rows_near()
 		--: returns(elements.Element)
@@ -508,10 +531,17 @@ local function open_window(o, options, over, is_added)
 				noted:record_change("control rows")
 			end
 			local window_rows = shown_rows.window_control_rows
-			local new_areas = { shown_rows = shown_rows, main_row_area = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions",
-				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end }),
-				recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used",
-				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return is_pointer_over_control_rows end }) } --: is(new_areas, ControlRowAreas)
+			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions",
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end,
+				open_row_context_menu = function() open_main_row_context_menu(shown_rows) end, report_control_drag_in_progress = report_control_drag_in_progress, create_empty_row_placeholder_element = function() return text_near("Drag buttons here", { role = "status", name = "Drag buttons here" }) end })
+			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
+				find_user_interface_control = function(action_id)
+					local current = control("actions")
+					local current_rows = current and current.control_rows_of_window
+					if current_rows and current_rows.has_window_button_outside_control_rows(action_id) then return nil end
+					return find_shown_action_button(action_id)
+				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return control_row_interaction.is_pointer_over_control_rows end })
+			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, recently_used_row_area = recently_used_row_area } --: is(new_areas, ControlRowAreas)
 			areas, control_row_areas = new_areas, new_areas
 		end
 		find_shown_action_button = find_action_button
@@ -683,7 +713,7 @@ local function open_window(o, options, over, is_added)
 			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, width = 1, height = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
 		end })
 		popups_of_this_window.marking_menu = marks
-		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil or popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.find_open_window_path_popup() ~= nil end, find_inner_row = function(control)
+		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return control_row_interaction.is_control_row_drag_in_progress or open_id ~= nil or marks:is_open() or control("typed") ~= nil or popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.find_open_window_path_popup() ~= nil end, find_inner_row = function(control)
 			-- The tab strip and the controls above the window are two rows.
 			if control.anchor_box then return nil end
 			if control.placement == "tabs" then return o.tabs_above() and "top_left" or nil end
@@ -751,7 +781,7 @@ local function open_window(o, options, over, is_added)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
 				if key == "actions" then
-					is_pointer_over_control_rows = what == "enter"
+					control_row_interaction.is_pointer_over_control_rows = what == "enter"
 					noted:record_change("control rows")
 				end
 				local shows_path = popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.notify_control_hover_changed(key, what == "enter")
@@ -767,7 +797,7 @@ local function open_window(o, options, over, is_added)
 				return folder_links and folder_links[#folder_links] or nil
 			end
 			local held = window_event and window_event.discriminator == "pointer_button" and window_event or nil
-			if what == "over" then over_x = x end
+			if what == "over" then pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = x, y end
 			local event = { pointer_x = x, pointer_y = y, is_button_pressed = false, control_id = key } --: is(event, bindings.CommandEvent)
 			if HINTED[key] and (what == "drag" or what == "click") then say_hint(key, false) end
 			if what == "other_press" then
@@ -849,7 +879,7 @@ local function open_window(o, options, over, is_added)
 			end
 			-- What is said already may change at once.
 			if not tip and o.now_ms() < tip_ms then return end
-			local x = id and HINTED[id] and box.x or over_x * win.scale
+			local x = id and HINTED[id] and box.x or pointer_on_window_controls_x_px * win.scale
 			local at = math.max(0, math.min(win.device_width - 1, x))
 			local place = { anchor_rect = { x = at, y = 0, width = 1, height = win.device_height }, anchor = "bottom", gravity = "top", offset_x = x - at, offset_y = box.y - win.device_height - GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } --: is(place, nears.AttachedPopupPlacement)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
