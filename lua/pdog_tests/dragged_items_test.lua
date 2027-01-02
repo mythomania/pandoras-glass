@@ -3,13 +3,16 @@ local support = ...
 local resource_addresses = require("web.resource_addresses")
 local create_find_item_containing_folder = require("pdog.find_item_containing_folder")
 local create_item_locations = require("pdog.item_locations")
-local disk = require("pdog.disk")
+local codec = require("web.codec")
+local disk_module = require("pdog.disk")
 local dragged_items = require("pdog.dragged_items")
+local resource_opener_codec = require("pdog.resource_opener_codec")
+local disk_addresses = disk_module.create_disk_addresses({ folder_to_open_json_codec = resource_opener_codec.Where(codec.DATA_ONLY_ENDPOINT), archive_to_open_json_codec = resource_opener_codec.Inside(codec.DATA_ONLY_ENDPOINT), remote_place_to_open_json_codec = resource_opener_codec.Place(codec.DATA_ONLY_ENDPOINT) })
 local eq = support.eq
 local T = {}
 
 local client = { create_read_result_address = resource_addresses.create_read_result_address, create_sibling_address = resource_addresses.create_sibling_address }
-local function get_address(path) return disk.entry_address_from_path(client, path) end
+local function get_address(path) return disk_addresses.entry_address_from_path(client, path) end
 local function create_item(address) return { address = address, name = address:match("([^/]*)$") } end
 
 -- "/home/link" leads to "/home/box", and "server/link" to "server/box".
@@ -17,7 +20,7 @@ local function create_finder(large_selection)
 	local function find_path_without_links(path)
 		return (path == "/home/link" or path:sub(1, 11) == "/home/link/") and "/home/box" .. path:sub(11) or path
 	end
-	return create_find_item_containing_folder(create_item_locations(find_path_without_links, function(address_text)
+	return create_find_item_containing_folder(create_item_locations(disk_addresses, find_path_without_links, function(address_text)
 		return (address_text:gsub("/home/link$", "/home/box"))
 	end), function() return large_selection end)
 end
@@ -35,13 +38,13 @@ end
 
 function T.a_folder_on_a_server_contains_what_is_inside_it()
 	local find_item_containing_folder = create_finder(nil)
-	local home = disk.place_at(client, "sftp://server/home")
+	local home = disk_addresses.place_at(client, "sftp://server/home")
 	local function in_folder(folder_address, name) return client.create_sibling_address(client.create_read_result_address(folder_address, "list", nil) .. "/", name) end
 	local box = create_item(in_folder(home, "box"))
 	eq(find_item_containing_folder({ box }, in_folder(in_folder(home, "box"), "inner")), "box")
-	eq(find_item_containing_folder({ box }, disk.place_at(client, "sftp://server/home/box/inner")), "box")
-	eq(find_item_containing_folder({ box }, disk.place_at(client, "sftp://server/home/link")), "box")
-	eq(find_item_containing_folder({ box }, disk.place_at(client, "sftp://other/home/box")), nil)
+	eq(find_item_containing_folder({ box }, disk_addresses.place_at(client, "sftp://server/home/box/inner")), "box")
+	eq(find_item_containing_folder({ box }, disk_addresses.place_at(client, "sftp://server/home/link")), "box")
+	eq(find_item_containing_folder({ box }, disk_addresses.place_at(client, "sftp://other/home/box")), nil)
 	eq(find_item_containing_folder({ box }, get_address("/home/box")), nil)
 end
 

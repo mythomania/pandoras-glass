@@ -23,9 +23,10 @@ local CONTENT_WRITER_METHODS = { "write", "finish", "cancel" }
 local HASH_DIGITS = 12
 
 --: local Json = json.Json
+--: local json_codec_types = require("web.json_codec_types")
 -- By name, the functions that write the first objects of all paths, such as
 -- function(endpoint) return folder_codec.Folder(endpoint).write(home, "home") end.
---: RootWriters = Map(String, Function({ codec.Endpoint }, { String }))
+--: RootWriters = Map(String, Function({ codec.Endpoint }, { Json }))
 -- is_response_immutable: The address always has the same response: the method is marked results.ImmutableResult, and the hashes in the
 -- address
 --   include when the objects were last changed.
@@ -37,8 +38,10 @@ local HASH_DIGITS = 12
 --: ContentReader = { size_bytes = Optional(Number), content_tag = Optional(String), read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
 -- create_change_key: Returns a new key each time, also after a restart of the program. If nil, the device can only read, and objects only
 --   list the methods that read.
---: ResourceServerOptions = { root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
+--: ResourceServerOptions = { file_byte_range_codec = json_codec_types.FileByteRangeCodec, file_json_codec = json_codec_types.FileJsonCodec, root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
 --: is_data_type(ResourceServerOptions)
+--: extends(ResourceServerOptions, json_codec_types.FileByteRangeCodecNeed)
+--: extends(ResourceServerOptions, json_codec_types.FileJsonCodecNeed)
 -- includes_change_time: values_hash depends on the time of the last change.
 --: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
 --: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }
@@ -75,6 +78,8 @@ local function forget_object(self, path)
 	cache.current_generation[path], cache.previous_generation[path] = nil, nil
 	return true
 end
+--: extends(ResourceServer, json_codec_types.FileByteRangeCodecNeed)
+--: extends(ResourceServer, json_codec_types.FileJsonCodecNeed)
 
 function M.new(options)
 	--: is(options, ResourceServerOptions)
@@ -84,26 +89,35 @@ function M.new(options)
 		--: returns(GenerationCache)
 		return { current_generation = {}, previous_generation = {}, insert_count = 0, max_insert_count = max_insert_count }
 	end
-	local server = setmetatable({ root_writers = options.root_writers, log = options.log, list_cache = create_cache(MAX_LIST_CACHE_INSERTS), result_cache = create_cache(MAX_RESULT_CACHE_INSERTS), unkeyed_object_count = 0, endpoint = nil, content_writers = {}, create_change_key = options.create_change_key }, ResourceServer)
+	local server = setmetatable({ file_byte_range_codec = options.file_byte_range_codec, file_json_codec = options.file_json_codec, root_writers = options.root_writers, log = options.log, list_cache = create_cache(MAX_LIST_CACHE_INSERTS), result_cache = create_cache(MAX_RESULT_CACHE_INSERTS), unkeyed_object_count = 0, endpoint = nil, content_writers = {}, create_change_key = options.create_change_key }, ResourceServer)
 	--: is(server.endpoint, Optional(codec.Endpoint))
 	server.content_writers = {}
 	--: is(server.content_writers, Map(String, CachedObject))
 	server.endpoint = {
-		register_object = function(path, type_name, fields_json, remote_methods)
-			local values_hash, method_names_json = "", {}
-			--: is(method_names_json, List(String))
-			if fields_json ~= "" then values_hash = hash.hex_from_bytes(hash.sha256(fields_json)):sub(1, HASH_DIGITS)
+		register_object = function(path, type_name, object_fields, remote_methods)
+			local values_hash, method_names = "", {}
+			--: is(method_names, List(String))
+			-- The hash is that of the fields without the braces, so that addresses that earlier versions saved stay valid.
+			local serialized_fields_text = json.serialize_surrogateescape(object_fields):sub(2, -2)
+			if serialized_fields_text ~= "" then values_hash = hash.hex_from_bytes(hash.sha256(serialized_fields_text)):sub(1, HASH_DIGITS)
 			elseif path:find("/~%d+$") then
 				-- Nothing distinguishes the object from another one that gets the same path later.
 				server.unkeyed_object_count = server.unkeyed_object_count + 1
 				values_hash = ("n%d"):format(server.unkeyed_object_count)
 			end
-			for name, remote_method in pairs(remote_methods) do if remote_method.side_effects == "reads" or server.create_change_key then method_names_json[#method_names_json + 1] = json.serialize_surrogateescape_text(name) end end
-			table.sort(method_names_json)
+			for name, remote_method in pairs(remote_methods) do if remote_method.side_effects == "reads" or server.create_change_key then method_names[#method_names + 1] = name end end
+			table.sort(method_names)
 			local address = values_hash == "" and path or path .. "#" .. values_hash
-			local object_json = "{" .. codec.join_fields({ codec.serialize_field("at", json.serialize_surrogateescape_text(address)), '"can":[' .. table.concat(method_names_json, ",") .. "]", fields_json }) .. "}"
-			local registered_object = { address = address, type_name = type_name, object_json = object_json, remote_methods = remote_methods, sensitivity = codec.get_sensitivity() } --: is(registered_object, codec.RegisteredObject)
-			local cached_object = { registered_object = registered_object, values_hash = values_hash, includes_change_time = fields_json:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(cached_object, CachedObject)
+			local can = {} --: is(can, List(Json))
+			for index, name in ipairs(method_names) do can[index] = name end
+			local fields, field_order = { at = address, can = { discriminator = "list", items = can } }, { "at", "can" }
+			--: is(fields, Map(String, Json)); is(field_order, List(String))
+			for _, name in ipairs(object_fields.field_order or {}) do fields[name], field_order[#field_order + 1] = object_fields.fields[name], name end
+			-- The fields were serialized for the hash, and the object's text is made from that.
+			local object_json_text = '{"at":' .. json.serialize_surrogateescape_text(address) .. ',"can":' .. json.serialize_surrogateescape({ discriminator = "list", items = can }) .. (serialized_fields_text == "" and "" or "," .. serialized_fields_text) .. "}"
+			local object_json_value = { discriminator = "object", fields = fields, field_order = field_order, cached_surrogateescape_json_text = object_json_text } --: is(object_json_value, json.JsonObject)
+			local registered_object = { address = address, type_name = type_name, object_json_value = object_json_value, remote_methods = remote_methods, sensitivity = codec.get_sensitivity() } --: is(registered_object, codec.RegisteredObject)
+			local cached_object = { registered_object = registered_object, values_hash = values_hash, includes_change_time = serialized_fields_text:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(cached_object, CachedObject)
 			local cache = get_cache(server, path)
 			cache.current_generation[path] = cached_object
 			local is_content_writer = path:find("^calls/") ~= nil
@@ -116,7 +130,8 @@ function M.new(options)
 		find_object = function(address)
 			local path, values_hash = address:match("^([^#]*)#?(.*)$")
 			local cached_object = path and find_cached_object(server, path)
-			return cached_object and cached_object.values_hash == values_hash and cached_object.registered_object or nil
+			-- As in resolve_address, an address without a hash means the current object.
+			return cached_object and (values_hash == "" or cached_object.values_hash == values_hash) and cached_object.registered_object or nil
 		end,
 		create_item_path = function(path, key, item_number)
 			if key then return (path:gsub("%++$", "")) .. "/" .. percent_encoding.encode_resource_address_part(key) end
@@ -287,7 +302,7 @@ local function call_method(self, address, method_name, argument, change_path, ca
 		--: is(registered_object, codec.RegisteredObject)
 		--: is(includes_change_time, Boolean)
 		--: returns()
-		if method_name == "" then return callback({ discriminator = "done", value = registered_object.object_json, sensitivity = registered_object.sensitivity }, false) end
+		if method_name == "" then return callback({ discriminator = "done", value = json.serialize_surrogateescape(registered_object.object_json_value), sensitivity = registered_object.sensitivity }, false) end
 		local remote_method = registered_object.remote_methods[method_name]
 		if not remote_method then
 			-- An address without a hash means the current object, and the cached one can be outdated: a paused program can continue by now.
@@ -348,7 +363,7 @@ function ResourceServer:handle_get(address, method_name, query, callback)
 		return self:reload_object(address, function(result)
 			if result.discriminator ~= "done" then return send_result(result, false) end
 			local registered_object = result.value
-			callback({ status = 200, response_content_type = "application/json", body = '{"discriminator":"done","type":' .. json.serialize_text(registered_object.type_name) .. ',"value":' .. registered_object.object_json .. "}", response_sensitivity = registered_object.sensitivity, is_response_immutable = false })
+			callback({ status = 200, response_content_type = "application/json", body = '{"discriminator":"done","type":' .. json.serialize_text(registered_object.type_name) .. ',"value":' .. json.serialize_surrogateescape(registered_object.object_json_value) .. "}", response_sensitivity = registered_object.sensitivity, is_response_immutable = false })
 		end)
 	end
 	return call_method(self, address, method_name, argument, nil, send_result)
@@ -365,11 +380,14 @@ function ResourceServer:open_content(address, callback)
 		local registered_object = result.value
 		local read_part_method = registered_object.remote_methods.read_part
 		if not read_part_method or read_part_method.side_effects ~= "reads" then return callback(results.failed("This isn't supported.")) end
-		local object_value, cached_object = json.parse_surrogateescape(registered_object.object_json), find_cached_object(self, address:match("^[^#]*") or "")
-		local size_bytes = type(object_value) == "table" and object_value.discriminator == "object" and object_value.fields.size_bytes or nil
-		local content_reader = { size_bytes = type(size_bytes) == "number" and size_bytes or nil, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
+		local object_value, cached_object = registered_object.object_json_value, find_cached_object(self, address:match("^[^#]*") or "")
+		local file_json_codec = self.file_json_codec
+		local is_read, size_bytes = pcall(function() return file_json_codec.read(object_value).size_bytes end)
+		if not is_read then size_bytes = nil end
+		local file_byte_range_codec = self.file_byte_range_codec
+		local content_reader = { size_bytes = size_bytes, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
 			-- The result path can be empty because bytes contain no objects.
-			return read_part_method.call({ discriminator = "object", fields = { from_byte = start_offset, byte_count = byte_count } }, "", function(part_result)
+			return read_part_method.call(file_byte_range_codec.write({ from_byte = start_offset, byte_count = byte_count }, ""), "", function(part_result)
 				if part_result.discriminator == "bytes" then return on_bytes(results.success(part_result.bytes)) end
 				if part_result.discriminator == "done" then return on_bytes(results.failed("The response has no content.")) end
 				on_bytes(part_result)
@@ -383,8 +401,8 @@ end
 -- Gives an object an address as if the list that contains it had been read. Returns its JSON.
 -- write_resource(endpoint, path): As a JsonCodec's write.
 function ResourceServer:publish_resource(path, write_resource)
-	--: is(self, ResourceServer); is(path, String); is(write_resource, Function({ codec.Endpoint, String }, { String }))
-	--: returns(Optional(String))
+	--: is(self, ResourceServer); is(path, String); is(write_resource, Function({ codec.Endpoint, String }, { Json }))
+	--: returns(Optional(Json))
 	local endpoint = self.endpoint
 	if not endpoint then return nil end
 	codec.reset_sensitivity()

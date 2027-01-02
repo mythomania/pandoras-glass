@@ -217,6 +217,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
+- Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
 - Undo goes to an earlier value everywhere, as settled.md says. Some code still has each change know its own way back (`take_back`). The log is planned in [program.md](program.md), "Planned: the log". An ending program or a mounted drive has no Undo.
 
 ## The UI is Lua that can be changed on the screen

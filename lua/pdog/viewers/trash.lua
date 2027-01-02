@@ -1,7 +1,7 @@
 -- Shows the trash as a folder is shown: pdog.list_view's view over the rows of files.trash_rows, each with the file or folder that it is in the trash, so that an item
 -- opens, previews, is dragged and is deleted as anywhere else. It has what a folder has no column for: where an item was, and when it was trashed.
 --
---   trash(o, of) -> a Way. o: as pdog.list_view has them. of: id: of the Way. shows: the type of the listing. kind: what can be shown, sorted and filtered
+--   trash(disk_addresses, o, of) -> a Way. o: as pdog.list_view has them. of: id: of the Way. shows: the type of the listing. kind: what can be shown, sorted and filtered
 --     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (pdog.default_configuration's list_labels). shown(path): as a path is written for people
 --     origin: the name of the rows' property that says where an item was (files.trash_rows's ORIGIN). nil: the rows only say where the items are (pdog.search_rows): an
 --       item is called as it is there, and the part "folder" is the path of the folder that it's in
@@ -15,7 +15,6 @@
 -- and a row whose item isn't in its folder isn't shown. Everything is read again when the listing says that something changed, paced as a folder's.
 -- Not here, of what a folder's view has: columns of what is inside files, the size of a folder with its contents, the squares, and playing an audio file in the list.
 local arranging = require("pdog.list_sorting")
-local disk = require("pdog.disk")
 local json = require("web.json")
 local kinds = require("files.file_categories")
 local list_steps = require("pdog.list_neighbors")
@@ -32,6 +31,7 @@ local texts = require("unicode.text_operations")
 local trashed = require("files.trash_rows")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
+--: local disk = require("pdog.disk")
 
 --: Of = {
 --:   id = String,
@@ -69,8 +69,8 @@ local function split(path)
 	return place == "" and "/" or place, name
 end
 
-return function(o, of)
-	--: is(o, list_view.Options); is(of, Of)
+return function(disk_addresses, o, of)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, list_view.Options); is(of, Of)
 	local function open(around, told)
 		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -111,7 +111,7 @@ return function(o, of)
 			if not of.origin then origin = path end
 			if not path or not origin or not folder or not name then return end
 			local _, called = split(origin)
-			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.entry_address_from_path(reach, path), mark = type(seen) == "string" and seen or "" }
+			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk_addresses.entry_address_from_path(reach, path), mark = type(seen) == "string" and seen or "" }
 		end
 
 		-- The number that an item has in the list of its folder; 0: it isn't there.
@@ -283,7 +283,7 @@ return function(o, of)
 					local path = paths[i]
 					if is_old() then return end
 					if not path then return find_others(1) end
-					list_folder(disk.folder_address_from_path(reach, path), folders[path], function(all)
+					list_folder(disk_addresses.folder_address_from_path(reach, path), folders[path], function(all)
 						-- One that can't be listed, as of a disk that was taken away meanwhile, has nothing to show.
 						if all then lists[path] = all end
 						go_on(i + 1)

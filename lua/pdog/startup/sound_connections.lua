@@ -147,7 +147,14 @@ function M.create_viewer_options(file_system, get_environment_variable, read_ima
 		icons = found
 		return found
 	end
-	local options = { icon = function(names, told)
+	local codec = require("web.codec")
+	local sound_graph_codec, connection_store_codec = require("audio_io.sound_graph_codec"), require("audio_io.connection_store_codec")
+	local endpoint = codec.DATA_ONLY_ENDPOINT
+	local sound_connection_json_codecs = { sound_graph_json_codec = sound_graph_codec.Graph(endpoint), measured_peak_levels_json_codec = sound_graph_codec.LevelsMeasured(endpoint), endpoint_keys_json_codec = sound_graph_codec.EndpointKeys(endpoint),
+		connection_keys_json_codec = sound_graph_codec.ConnectionKeys(endpoint), stored_connections_json_codec = connection_store_codec.StoredConnections(endpoint), saved_connection_json_codec = connection_store_codec.SavedConnection(endpoint), remembered_connection_json_codec = connection_store_codec.RememberedConnection(endpoint),
+		sound_endpoint_json_codec = sound_graph_codec.SoundEndpoint(endpoint), sound_connection_json_codec = sound_graph_codec.Connection(endpoint), peak_level_json_codec = sound_graph_codec.PeakLevel(endpoint), matched_connection_json_codec = connection_store_codec.MatchedConnection(endpoint) }
+	--: is(sound_connection_json_codecs, view.SoundConnectionJsonCodecs)
+	local options = { sound_connection_json_codecs = sound_connection_json_codecs, icon = function(names, told)
 		local path = icons_now().find_icon_path(names)
 		if not path then return told(nil) end
 		read_image({ path = path }, { max_output_size = { width = ICON, height = ICON } }, function(image) told(image) end)

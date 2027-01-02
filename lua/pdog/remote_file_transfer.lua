@@ -6,7 +6,7 @@
 --   transfer(one, folder_at, name, takes, told) -> Running, or nil if neither is on another machine
 --     as pdog.local_file_operations's: `one` gets to the folder at folder_at with this name. takes: the original is removed after all of it is there
 --     A folder is called NAME.<random>.part there until all of it is there. told(why, losses, unfinished) as pdog.undoable_actions's Copied
-local disk = require("pdog.disk")
+local addresses = require("folders.remote_address")
 local doing = require("pdog.undoable_actions")
 local folder_error_messages = require("folders.error_messages")
 local folders = require("folders.folder")
@@ -14,6 +14,7 @@ local hash = require("web.hash")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
+--: local disk = require("pdog.disk")
 
 --: Options = { random_bytes = Function({ Number }, { String }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }) }
 --: is_data_type(Options)
@@ -21,12 +22,12 @@ local thing = require("pdog.resource")
 -- A folder and the names from it to what is meant.
 --: Side = { open = Function({ results.ResultCallback(folders.Folder) }, { results.Operation }), names = List(String) }
 
-return function(o)
-	--: is(o, Options)
+return function(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	local function side_of(at)
 		--: is(at, String)
 		--: returns(Optional(Side), Boolean)
-		local path, place = disk.path_from_address(at), disk.remote_location_from_address(at)
+		local path, place = disk_addresses.path_from_address(at), disk_addresses.remote_location_from_address(at)
 		if path then
 			local names = {} --: is(names, List(String))
 			for name in path:gmatch("[^/]+") do names[#names + 1] = name end

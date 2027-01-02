@@ -37,6 +37,7 @@ local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
+local json_codec_types = require("web.json_codec_types")
 
 --: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), create_database_copy_with_edits = Optional(CreateDatabaseCopyWithEdits), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
 --: is_data_type(Options)
@@ -170,8 +171,9 @@ local function choices_to(choices)
 	return { discriminator = "object", fields = out }
 end
 
-return function(o)
-	--: is(o, Options)
+return function(data_loss_json_codec, file_byte_range_codec, o)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local tools = o.tools
 
 	-- at(): the current address of the file. nil: this kind isn't supported here
@@ -203,7 +205,7 @@ return function(o)
 			--: returns(String)
 			return of.at
 		end
-		local file = file_at.new({ reach = of.reach, types = of.types, shows = "files.file.File", at = at })
+		local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = at })
 		local look = file.look
 		if kind == "csv" then
 			local id = text_files.recognized(begins, o.coloring.language, way.BEGINS)
@@ -245,7 +247,7 @@ return function(o)
 		around.begins(function(begins)
 			local kind = begins.discriminator == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
-			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
+			local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local own = fields_in(around.saved_state)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
