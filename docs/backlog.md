@@ -489,8 +489,9 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
-- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Not tried with any real game. Least certain is RPG Maker MZ,
-  whose format was written from memory. Not built: changing GameMaker files, Ren'Py archives from before 2009 (RPA 1.0), and GameMaker's Flash, Spine and vector sprites.
+- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Only GameMaker's was tried with real games: their files are
+  read and written again, but no game was run with a changed file, and none of them had Flash or vector sprites. Least certain is RPG Maker MZ, whose format was written from memory. Not built:
+  Ren'Py archives from before 2009 (RPA 1.0).
 
 ## Coding agent sessions
 
@@ -516,7 +517,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 ## Platforms
 
-- **X11 and Arcan** window implementations beside Wayland and Windows (on X11 the app doesn't start; estimate for X11: 2,500-4,000 lines; Arcan only read about).
+- **An Arcan** window implementation beside Wayland, X11 and Windows (only read about).
+- **X11:** not tried with window managers other than Mutter, an Xorg server with real screens, or touch. Missing: window icons, global shortcuts without the portal (`XGrabKey`).
+- **Resizing a window very fast on Sway** sometimes leaves it at the wrong size: 11 of 40 rounds with virtual input, drawing on the CPU. The cause isn't known.
 - **macOS and native UI** (GTK, Qt) later.
 - **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
