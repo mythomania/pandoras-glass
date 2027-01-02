@@ -480,6 +480,8 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
+- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Not tried with any real game. Least certain is RPG Maker MZ,
+  whose format was written from memory. Not built: changing GameMaker files, Ren'Py archives from before 2009 (RPA 1.0), and GameMaker's Flash, Spine and vector sprites.
 
 ## Coding agent sessions
 
