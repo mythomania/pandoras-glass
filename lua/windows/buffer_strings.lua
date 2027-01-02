@@ -1,38 +1,41 @@
--- What win.dll writes into a room, as texts.
---
---   texts(c, memory) -> { why, take }
---   why(code) -> what went wrong, in words. code: as the functions give it, or nil
---   take(write) -> all of it, or nil and the code. write(room) -> how long it is, also if it didn't fit, or nil and a code
+-- Reads the texts that win.dll writes into buffers.
 local memories = require("bind.memory")
 local win = require("c.win")
+
+-- error_message_from_code(error_code): Returns Windows' description of an error. error_code: As the functions of win.dll return it; the
+--   sign doesn't matter. nil: unknown.
+-- read_buffer_text(write_text): Returns the text, or nil and the error code. write_text(buffer): Writes as much as fits, and returns the
+--   length of the whole text, or nil and an error code. It's called again with a larger buffer if the text didn't fit.
+-- path_from_native_path(native_path): Returns the path in the form that this program uses ("/C:/..."), or nil and the error code.
+--: BufferStrings = { error_message_from_code = Function({ Optional(Number) }, { String }), read_buffer_text = Function({ Function({ memories.Bytes }, { Optional(Number), Optional(Number) }) }, { Optional(String), Optional(Number) }), path_from_native_path = Function({ String }, { Optional(String), Optional(Number) }) }
 
 return function(c, memory)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
-	local function why(code)
-		--: is(code, Optional(Number))
+	--: returns(BufferStrings)
+	local function error_message_from_code(error_code)
+		--: is(error_code, Optional(Number))
 		--: returns(String)
-		if not code then return "unknown error" end
-		local room = memory.Bytes(1024)
-		return room:text(0, math.min(c.win_message(math.abs(code), room), 1024))
+		if not error_code then return "unknown error" end
+		local buffer = memory.Bytes(1024)
+		return buffer:text(0, math.min(c.win_message(math.abs(error_code), buffer), 1024))
 	end
-	local function take(write)
-		--: is(write, Function({ memories.Bytes }, { Optional(Number), Optional(Number) }))
+	local function read_buffer_text(write_text)
+		--: is(write_text, Function({ memories.Bytes }, { Optional(Number), Optional(Number) }))
 		--: returns(Optional(String), Optional(Number))
-		local size = 1024
+		local buffer_size = 1024
 		while true do
-			local room = memory.Bytes(size)
-			local length, code = write(room)
-			if not length then return nil, code end
-			if length <= size then return room:text(0, length), nil end
-			size = length
+			local buffer = memory.Bytes(buffer_size)
+			local length, error_code = write_text(buffer)
+			if not length then return nil, error_code end
+			if length <= buffer_size then return buffer:text(0, length), nil end
+			buffer_size = length
 		end
 	end
-	-- Returns a path as win.dll writes it, or nil and the code.
-	local function written_path(path)
-		--: is(path, String)
+	local function path_from_native_path(native_path)
+		--: is(native_path, String)
 		--: returns(Optional(String), Optional(Number))
-		return take(function(room) return c.win_written(path, room) end)
+		return read_buffer_text(function(buffer) return c.win_written(native_path, buffer) end)
 	end
-	return { why = why, take = take, written_path = written_path }
+	return { error_message_from_code = error_message_from_code, read_buffer_text = read_buffer_text, path_from_native_path = path_from_native_path }
 end

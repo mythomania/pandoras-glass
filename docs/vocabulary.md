@@ -1,36 +1,37 @@
 # Vocabulary
 
-The term for each concept in names, comments, docs and interface texts. One concept has one term everywhere, and one term has one meaning.
+Which term to use in names, comments, docs and interface texts. One concept has one term everywhere, and one term has one meaning. If a term is missing,
+add it here before using it; don't choose one in a single file.
 
 The user decided: names have to be *correct* from the words alone, whether or not they're short, common or used elsewhere; different meanings get
 different names and the same meaning the same one, also for locals and parameters; a bare `type` is ambiguous (`c_type`, `lua_type`, `media_type`,
-`data_type`); what tells kinds of errors apart is the field `discriminator`; conversions name the result first (`hex_from_bytes`). The terms below were chosen by an
-LLM.
+`data_type`); what tells kinds of errors apart is the field `discriminator`; conversions name the result first (`hex_from_bytes`). The terms below were
+chosen by an LLM.
 
-[texts.md](texts.md) has the rules and terms for interface texts. Its terms also apply to names: `image`, not `picture`; `video`, not `film`; `app`; `folder`; `URL`.
+Interface texts have their own rules and terms in [texts.md](texts.md). Its terms also apply to names: `image`, not `picture`; `video`, not `film`; `app`;
+`folder`; `URL`.
 
 ## Names that other files use
 
-The user decided: there are never breaking changes, or else "our library isnt correct", and function names have to be "precise enough to never need changing".
-That holds for each function, type, field and module that other files can use. The assistant's conclusions from it:
+The user decided: there are never breaking changes, or else "our library isnt correct", and function names have to be "precise enough to never need
+changing". That holds for each function, type, field and module that other files can use. The assistant's conclusions from it:
 
-- If a function that is added later could rightly have the same name, the name is too vague. `find_entry` could find an entry by its name or by its ID, so the function is called `find_entry_by_name`.
+- If a function added later could rightly have the same name, the name is too vague: `find_entry_by_name`, not `find_entry`.
 - A name says everything that the caller can rely on. If the method makes a difference to the result, it's in the name or a parameter: `resize_lanczos`, not `resize_image`.
 - `new`, `fast`, `simple` and the like only mean something beside what was there before.
-- The name is one part of the promise. The others are what goes in, what comes out, what can go wrong and what the function is allowed to do.
+- The name is only one part of the promise, beside what goes in, what comes out, what can go wrong and what the function is allowed to do.
 
-## How to use it
+## Rules
 
-1. Names that come from a protocol, a C library, a file format or a platform API are kept as they are there. Names in generated files are changed in their generator.
-2. Fields, types and modules are used across folders. They're renamed in the whole repository in one step, with `rename.lua --list`, before anyone works folder by folder.
-3. Then `rename.lua --rules` for locals and parameters, and a list for what it leaves: [Renaming](#renaming).
-4. Comments, docs and texts are rewritten by hand, after the names they mention.
-5. If a term is missing here, add it here first. Don't choose one in a single file.
+- Names from a protocol, C library, file format or platform API stay as they are there. Names in generated files are changed in their generator.
+- A type name and a member name are each declared once (`lua/pdog/conventions.lua`), so a field needs a specific name: `on_page_loaded`, not `callback`;
+  `selected_row_index`, not `index`. Declare with `extends` that two types have the same field. Locals and parameters use the general term.
+- A module is named for what it provides: a noun, or `<noun>_<verb>ing` if it's a process.
+- Write comments and docs as in API documentation: the subject, a verb in the present tense, the exact term ("the user", "the caller", "is notified of",
+  "returns", "remote", "untrusted", "sandboxed"). Rewrite a paraphrasing sentence instead of replacing words in it. No sentence that only restates the name.
+- In interface texts, remove what repeats what the window shows, and what says that something is missing without consequence.
 
-A field name can be declared only once (`lua/pdog/conventions.lua`), so a field needs a specific name: not `callback` but `on_page_loaded`, not `index` but `selected_row_index`. Locals and parameters
-use the general term. If two types have the same field with the same meaning, declare that with `extends`.
-
-## Functions and events
+## Functions
 
 | Term | Meaning | Replaces |
 |---|---|---|
@@ -43,124 +44,16 @@ use the general term. If two types have the same field with the same meaning, de
 | `cancel` | stop an operation at the caller's request | `give_up`, `call_off`, `stop` for operations |
 | `stop` | end something that runs until it's stopped: playback, a timer, a process | |
 | `continuation` | a function parameter that does the rest | `go_on`, `next_` |
-| `run_next_step`, `read_next_chunk`, … | a function that continues; named after what it does. `continue` is a keyword | `go_on`, `next_one`, `go` |
+| `run_next_step`, `read_next_chunk`, … | a function that continues, named after what it does (`continue` is a keyword) | `go_on`, `next_one`, `go` |
 | `schedule` | call a function later from the event loop | `wake` |
 | `dependencies` | the functions and objects passed to a constructor | `here`, `o`, `tools` |
-| `host` | what the program that runs a script gives it: files, output, arguments, as in "host environment" of ECMAScript | `outside` in lua/annotated_lua |
+| `host` | what the program that runs a script gives it: files, output, arguments, as in "host environment" of ECMAScript | `outside` in `lua/annotated_lua` |
 | `options` | optional settings of a call | `how`, `o`, `opts` |
 | `context` | what the surrounding component provides | `around` |
 
-## Errors
-
-| Term | Meaning | Replaces |
+| Verb | Meaning | Replaces |
 |---|---|---|
-| `error_message` | text that describes an error | `why`, `trouble`, `wrong`, `problem` (String) |
-| `error_result` | a result that isn't a success | `trouble`, `why` (Trouble) |
-| `discriminator` | the field whose literal value tells the cases of a union apart | `is`, `kind`, `type`, `tag` |
-| `success`, `failed`, `unavailable`, `unknown`, `canceled` | the cases of a result, after the gRPC status codes | `"done"`, `"failed"`, `"not now"`, `"unclear"`, `"stopped"` |
-| `skipped`, `ignored` | left out on purpose | "left out" |
-| `data_loss` | something an operation couldn't keep or read | `loss`, `lose`, `lost` |
-| `unsupported` | not implemented for this input | "isn't done here", "can't be told" |
-| `invalid` | doesn't conform to the format | "isn't as it should be", "wrong" |
-
-`discriminator` applies to every union, not only to errors. The messages between the app and its web pages have it too. Files, settings and the messages of keeper processes keep the names that they were first written with.
-
-## Words with several meanings
-
-Decide by the type and role, in this order. If none applies, name the thing for what it holds.
-
-| Word | If it is | Term |
-|---|---|---|
-| `told`, `tell`, `hear` | a function parameter that returns nothing | `callback` |
-| | a local function that calls listeners | `notify_<whom>` |
-| | a boolean or a state | what is known: `is_reported` |
-| `why` | a String | `error_message` |
-| | the error cases of a Result | `error_result` |
-| | a reason that isn't an error | `reason` |
-| `trouble` | a String | `error_message` |
-| | results.Trouble | `error_result` |
-| | another record | the name of its type |
-| `one` | the variable of a loop | the singular of the list: `for _, entry in ipairs(entries)` |
-| | one of two compared values, with `other` | `entry`, `other_entry` |
-| | the number one | `ONE` or the literal |
-| `other` | the second of two compared values | `other_<type>` |
-| `own` | a record that is built and returned | the name of its type |
-| | something of this object, as opposed to that of others | `this_<noun>` |
-| | made by this app, not by a library | `built_in_<noun>` |
-| `at` | an index into a list | `index` |
-| | a position in a string, from 1 | `position` |
-| | an index into a buffer or image, from 0 | `offset` |
-| | a String with an address of the app's interfaces | `address` |
-| | a String with a path on a disk | `path` |
-| | coordinates | `x`, `y`, `position_px` |
-| | a point in time | `<event>_at_unix_seconds`, `<event>_at_ms` |
-| `from`, `to` | the first and last byte or index | `start_<unit>`, `end_<unit>`: `start_position`, `end_ms` |
-| | a source and a destination | `source`, `destination` |
-| `out` | a list of strings for `table.concat` | `parts` |
-| | another list that is returned | the plural of what it holds |
-| | a buffer that is written | `destination` |
-| | an output stream | `output` |
-| `said` | the standard error output of a process | `stderr_text`, `stderr_parts` |
-| | text for the user | `message`, `label` |
-| | what a file or message contains | the name of the field or value |
-| `given` | arguments | `arguments` |
-| | a value that the caller chose | `requested_<noun>` |
-| `found`, `got`, `made`, `read` | a Result | `result` |
-| | a value | the noun of its type |
-| `known`, `kept` | a cache | `<noun>_cache`, or `<nouns>_by_<key>` for a map |
-| | an entry of a cache | `cached_<noun>` |
-| | saved to disk | `saved_<noun>` |
-| `seen` | a set of keys that were already visited | `seen` (correct) |
-| | the current state of something observed | `current_<noun>` |
-| `wanted` | what a caller asks for | `requested_<noun>` |
-| | what a test expects | `expected` |
-| `now` | the current time | `now_ms`, `now_unix_seconds` |
-| | the current value | `current_<noun>` |
-| `there` | whether something exists | `exists`, `is_present` |
-| | the remote side | `remote_<noun>` |
-| `most`, `least` | a limit | `max_<noun>`, `min_<noun>`, as a constant `MAX_…` |
-| `left` | what remains | `remaining_<noun>` |
-| | the left side | `left` (correct) |
-| `rest` | what remains of a text or list | `remaining_text`, `remaining_<nouns>` |
-| `whole` | the complete content | `content`, `full_<noun>` |
-| | an integer | `integer`; as a function `is_integer`, `parse_integer` |
-| `wide`, `high` | a size | `width`, `height` |
-| | the upper bound, with `low` | `high` (correct) |
-| `by` | a factor | `factor` |
-| | a difference | `delta` |
-| | a user or program | `author`, `caller` |
-| `on` | whether something is active | `is_enabled` |
-| | what something lies on | the name of that thing |
-| `what`, `which`, `how`, `who`, `where` | anything | the noun that answers the question: `format`, `options`, `user`, `folder_path` |
-| `look` (noun) | appearance | `style` |
-| `look`, `look_at` (verb) | read or check something | `read_…`, `check_…`, `inspect_…` |
-| `look_again` | | `refresh`, `reload` |
-| `thing` | something with an address in web.codec | `resource` |
-| | an element of a page or window | `element` |
-| `about` | text about something | `description` |
-| | the subject | the name of the subject |
-| `big`, `small`, `long` | a size, a length | a number with its unit, or `is_large` |
-| `small` | a preview image | `thumbnail` |
-| `beside`, `around`, `inside`, `outside`, `over`, `under` | a neighbor, container or layer | `adjacent_…`, `surrounding_…`, `inner_…`, `outer_…`, `overlay`, `background` |
-| `type` | | `c_type`, `lua_type`, `media_type`, `data_type`, … |
-| `kind` | tells the cases of a union apart | `discriminator` |
-| | a category | `<noun>_category`, or the term of the format |
-| `name` | | with its noun where the owner isn't obvious: `file_name`, `user_name` |
-| `begins`, `ends` | the first bytes of a file | `first_bytes` |
-| | a start or an end | `start_<unit>`, `end_<unit>` |
-| `hold`, `held` | a key or button | `press_and_hold`, `is_pressed` |
-| | dragged content | `dragged_<noun>` |
-| | kept in memory | `cached_<noun>` |
-| `taken` | already in use | `is_occupied`, `used_<nouns>` |
-| `gone` | | `is_deleted`, `is_disconnected`, `is_closed` |
-| `again` | | `retry_…`, `reload_…`, `restored_<noun>` |
-| `let_go` | | `release` |
-
-## Verbs for functions
-
-| Term | Meaning | Replaces |
-|---|---|---|
-| `<result>_from_<source>` | convert without side effects; returns nil if that isn't possible | `text_of(value)`, `number_of`, `fields_of` |
+| `<result>_from_<source>` | convert without side effects; nil if that isn't possible | `text_of`, `number_of`, `fields_of` |
 | `find_<noun>` | search; nil if there is none | `<noun>_of`, `look_for` |
 | `get_<noun>` | return something that always exists | `<noun>_of` |
 | `list_<nouns>` | return all | `all_of`, `<nouns>_of` |
@@ -173,253 +66,130 @@ Decide by the type and role, in this order. If none applies, name the thing for 
 | `is_`, `has_`, `can_` | returns a boolean | `whether`, `fits`, `holds` |
 | `flush`, `commit`, `apply` | | `settle`, `put out` |
 
-## Shared types
+## Errors
 
-From reading their declarations. Other files use them, so everyone has to use the new name.
-
-| Now | Term | Is |
+| Term | Meaning | Replaces |
 |---|---|---|
-| results.Told(T) | `ResultCallback(T)` | function that receives a Result(T) |
-| results.Trouble | `ErrorResult` | the cases of a Result without a value |
-| results.Done, NotNow, Unclear, Stopped | `Success`, `Unavailable`, `UnknownOutcome`, `Canceled` | the cases of a Result |
-| results.Running | `Operation` | a running asynchronous operation that can be canceled and reports progress |
-| results.Steps, ProgressingSteps | `OperationSequence`, `OperationSequenceWithProgress` | several operations as one |
-| results.Follower(T) | `EventListener(T)` | `on_started`, `on_event`, `on_interrupted` |
-| results.Gap | `SubscriptionStart` | whether events may have been missed |
-| results.Part(T) | `ListPage(T)` | one page of a long list |
-| results.Loss, WithLosses(T) | `DataLoss`, `WithDataLosses(T)` | |
-| results.Writing(T) | `ContentWriter(T)` | write, finish, cancel |
-| results.Tools | `EventLoop` | the current time and scheduling |
-| results.Nothing | `NoValue` | the value of operations that return none |
-| results.Login | `Credentials` | user name and password |
-| way.Way | `Viewer` | shows things of one type; VS Code calls this a custom editor |
-| way.View | `View` | an open thing |
-| way.Around | `ViewerContext` | what the window provides to a viewer |
-| way.Small, SmallOf | `Thumbnail`, `ThumbnailRequest` | a preview in a list |
-| way.Held, Hovered, Given | `DraggedItem`, `HoveredItem`, `ExportedFile` | |
-| way.Change | `UndoableChange` | with undo and redo |
-| reach.Reach | `ResourceClient` | finds, calls and subscribes to resources by address. docs/backlog.md plans to replace it |
-| reach.Found, Got | `ResourceValue`, `CallValue` | |
-| pdog.resource.Thing | `Resource` | the value at an address |
-| ui.page_description.Thing | `PageElement` | an element of a page description |
-| ui.elements.Person | `UserPreferences` | font size, text direction, dark mode |
-| ui.elements.Arrange | `LayoutManager` | measures and places child elements, as GtkLayoutManager does |
-| ui.style_sheets.Rule, Sheet | `StyleRule`, `StyleSheet` | |
-| pdog.theme.Seen | `Theme` | the style sheets and colors of the current appearance |
-| pdog.ways.also.Other | `AlternativeView` | another view of the same thing |
-| object_store.change_tracking.Changes, Reader | `ChangeLog`, `ChangeReader` | |
-| web.codec.Carried(T) | `JsonCodec(T)` | converts values of an interface to JSON and back |
-| commands.process_runner.On | `ProcessListener` | output, error output and end of a process |
-| web.codec.Side | `Endpoint` | what differs between the two ends of the connection: the computer registers objects, the page sends requests |
-| web.codec.Callable | `RemoteMethod` | a function that the other end can call, with whether it can be repeated or destroys something |
-| web.codec.Told, Heard | `EncodedResult`, `DecodedResult` | a Result whose value is JSON text, or JSON that was read |
-| web.codec.Holds, `holds` | `Sensitivity`, `sensitivity` | nothing private, content or a password |
-| folders.folder.InAnother | `SubfolderOnlyFields` | the fields that a Subfolder has besides those of a Folder |
-| `told_by` of folder entries | `entity_tag` | identifies one version of an entry, as HTTP's ETag does (RFC 9110, 8.8.3). WebDAV and S3 give exactly that; on a disk it's made of device, inode, size and time |
-| ui.control.Is | `ControlProperties` | role, name, state and event handlers of a control |
-| ui.element_tree.Hub | `TreeState` | state shared by all nodes of an element tree |
-| media.live_media.On | `LiveMediaListener` | `on_image`, `on_sound`, `on_samples_lost` |
-| agent_sessions.running_session.Live | `RunningSession` | a session whose program runs, for the implementation that feeds it |
-| games.game.Play | `GameSession` | one run of a game, from its launch to its end |
-| games.game.Entry | `LibraryEntry` | a game in a library, whether or not it's installed |
+| `error_message` | text that describes an error | `why`, `trouble`, `wrong`, `problem` (String) |
+| `error_result` | a result that isn't a success | `trouble`, `why` |
+| `discriminator` | the field whose literal value tells the cases of a union apart, for errors and every other union | `is`, `kind`, `type`, `tag` |
+| `success`, `failed`, `unavailable`, `unknown`, `canceled` | the cases of a result, after the gRPC status codes | `"done"`, `"failed"`, `"not now"`, `"unclear"`, `"stopped"` |
+| `skipped`, `ignored` | left out on purpose | "left out" |
+| `data_loss` | something an operation couldn't keep or read | `loss`, `lose`, `lost` |
+| `unsupported` | not implemented for this input | "isn't done here", "can't be told" |
+| `invalid` | doesn't conform to the format | "isn't as it should be", "wrong" |
 
-**Type names declared in many files** are vague in each: `Options`, `Found`, `Known`, `Shown`, `Seen`, `Held`, `Kept`, `Own`, `Said`, `Heard`, `Asked`, `Wanted`, `Drawn`, `Laid`, `Place`, `Spot`, `At`, `On`, `Look`, `How`, `What`, `One`, `Whole`,
-`Work`, `Waiting`. Name each for its content with the noun of its module: `Options` → `<Constructor>Options`; `Found` → `SearchResult` or the noun; `Place` → `Position`, `Rectangle` or `Location`; `Shown` → `RenderedElement` or the noun; `Wanted` → `<Noun>Request`.
+The types in `lua/results.lua` have the new names; the `discriminator` values are still `"done"`, `"not now"`, `"unclear"` and `"stopped"`.
+Messages between the app and its web pages use `discriminator` too. Files, settings and messages to daemons keep the names they were first written with.
+
+## Vague words
+
+For locals, parameters and functions. The rules in `lua/pdog/naming_rules.lua` apply some of this automatically. Choose by the type and role; if no
+case fits, name the thing for what it holds.
+
+| Word | Write |
+|---|---|
+| `told`, `tell`, `hear` | parameter that returns nothing: `callback`; local function that calls listeners: `notify_<whom>`; boolean or state: what is known, `is_reported` |
+| `why`, `trouble` | string: `error_message`; error cases of a result: `error_result`; not an error: `reason`; another record: the name of its type |
+| `one` | loop variable: singular of the list's name; one of two compared values: `entry`, with `other_entry`; the number: `ONE` or the literal |
+| `other` | `other_<type>` |
+| `own` | record that is built and returned: name of its type; this object's: `this_<noun>`; the app's: `app_<noun>`; not a library's: `built_in_<noun>`; implemented in Lua: `lua_<noun>` |
+| `at` | index into a list: `index`; in a string, from 1: `position`; into a buffer or image, from 0: `offset`; an address of the app's interfaces: `address`; on a disk: `path`; coordinates: `x`, `y`, `position_px`; time: `<event>_at_unix_seconds`, `<event>_at_ms` |
+| `from`, `to` | range: `start_<unit>`, `end_<unit>`; otherwise `source`, `destination` |
+| `out` | strings for `table.concat`: `parts`; another returned list: plural of its items; buffer written to: `destination`; stream: `output` |
+| `said` | standard error of a process: `stderr_text`, `stderr_parts`; text for the user: `message`, `label`; content of a file or message: name of the field or value |
+| `given` | `arguments`; a value the caller chose: `requested_<noun>` |
+| `found`, `got`, `made`, `read` | a Result: `result`; a value: noun of its type |
+| `known`, `kept` | cache: `<noun>_cache`, or `<nouns>_by_<key>` for a map; one entry: `cached_<noun>`; saved to disk: `saved_<noun>` |
+| `keep`, `hold` (modules and objects) | `storage`, `cache`, `<noun>_store`; a process that owns something: `<noun>_daemon` |
+| `seen` | set of visited keys: `seen` is correct; current state of something observed: `current_<noun>` |
+| `wanted` | what a caller asks for: `requested_<noun>`; what a test expects: `expected` |
+| `now` | time: `now_ms`, `now_unix_seconds`; value: `current_<noun>` |
+| `there`, `here` | existence: `exists`, `is_present`; side of a connection: `remote_<noun>`, `local_<noun>` |
+| `reach`, `serving`, `telling` | `<noun>_client`, `<noun>_server`, `<noun>_protocol` or `event_stream` |
+| `most`, `least` | `max_<noun>`, `min_<noun>`; constants `MAX_…` |
+| `left`, `rest` | what remains: `remaining_<noun>`, `remaining_text`; the left side: `left` is correct |
+| `whole` | `content`, `full_<noun>`; integer: `integer`, `is_integer`, `parse_integer` |
+| `wide`, `high` | size: `width`, `height`; upper bound, with `low`: `high` is correct |
+| `by` | `factor`; `delta`; a user or program: `author`, `caller` |
+| `on` | active: `is_enabled`; what something lies on: the name of that thing |
+| `what`, `which`, `how`, `who`, `where` | the noun that answers: `format`, `options`, `user`, `folder_path` |
+| `look`, `look_at`, `look_again` | noun: `style`; verb: `read_…`, `check_…`, `inspect_…`; again: `refresh`, `reload` |
+| `thing` | something with an address in `web.codec`: `resource`; part of a page or window: `element` |
+| `about` | text: `description`; subject: its name |
+| `big`, `small`, `long` | number with its unit, or `is_large`; small preview image: `thumbnail` |
+| `beside`, `around`, `inside`, `outside`, `over`, `under` | `adjacent_…`, `surrounding_…`, `inner_…`, `outer_…`, `overlay`, `background` |
+| `type` | `c_type`, `lua_type`, `media_type`, `data_type`, … |
+| `kind` | tells the cases of a union apart: `discriminator`; category: `<noun>_category`, or the format's term |
+| `name` | add the noun where the owner isn't obvious: `file_name`, `user_name` |
+| `begins`, `ends` | first bytes of a file: `first_bytes`; start or end: `start_<unit>`, `end_<unit>` |
+| `hold`, `held` (input, data) | key or button: `press_and_hold`, `is_pressed`; dragged content: `dragged_<noun>`; in memory: `cached_<noun>` |
+| `taken` | `is_occupied`, `used_<nouns>` |
+| `gone` | `is_deleted`, `is_disconnected`, `is_closed` |
+| `again` | `retry_…`, `reload_…`, `restored_<noun>` |
+| `let_go` | `release` |
+
+Type names that many modules declare, such as `Options`, `Found`, `Known`, `Place`, `Shown`, `Kept`, `Held` or `Wanted`, are vague in each. Add the
+module's noun or name the content: `<Constructor>Options`, `SearchResult`, `Position`, `Rectangle`, `RenderedElement`, `<Noun>Request`.
 
 ## Terms by subject
 
-Folders and files:
+Take terms from the standard or documentation of the subject:
+
+- Disks: UDisks2 and the Linux manual pages. Linux in general: the manual pages. Command lines: POSIX Utility Conventions. Trash: the freedesktop.org trash specification.
+- Services: OpenAPI, JSON Schema, HTTP (RFC 9110), ABNF (RFC 5234). Calendars and contacts: RFC 5545 and RFC 6350.
+- Text and fonts: Unicode and its annexes, OpenType, HarfBuzz. Keyboards: xkbcommon, Wayland, XDG portals.
+- Pages and documents: HTML and DOM standards, CSS, MathML Core, SVG 2, CommonMark, microdata.
+- Code: tree-sitter, Language Server Protocol. Windows, and drag and drop: Win32 and HTML.
+- Sound: PipeWire, PulseAudio, JACK. JPEG: ITU-T T.81.
+
+Where a reader could easily pick the wrong word:
 
 | Term | Meaning |
 |---|---|
-| `FileEntry`, `file_entry` | a file under its name in a folder |
-| hard link | another directory entry of the same file: `add_hard_link`, `known_hard_link_count`. `Link` alone is always a symbolic link |
+| `Link`, `hard link` | `Link` alone is a symbolic link. A hard link is another directory entry of the same file |
 | `has_same_path`, `is_same_as` | two entries have the same path in their storage; two entries are the same item |
-| `EntryDestination`, `destination` | where an entry is copied or moved to |
 | `create_…_entry`, `add_…` | make the object for an existing item; make the item in the storage |
-| `CompactListing` | names, sizes and times of a folder's entries, without an object for each |
-| `entity_tag`, `version_tag` | identifies the version of an entry; the serialized status of an entry on a disk, from which the entry can be made again |
-| `stamp` | an opaque text that changes whenever an item does, "" if unknown. An `entity_tag` is one |
-| `temporary_path` | the hidden `.NAME.part-…` that is renamed when it's complete |
-| `skip_reason` | why an entry isn't searched |
-
-Search and indexes:
-
-| Term | Meaning |
-|---|---|
-| `pass` | one complete listing of a source to update its index |
-| `change_set`, `changed_item` | what changed in a source since a previous state |
-| `candidate`, `cursor` | an item that an index finds and that still has to be checked; reads candidates in batches |
-| `matches_conditions` | whether properties match a list of conditions |
-| `property_type` | the type of a property, not its "kind" |
-| `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
-| `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
-
-Commands and processes:
-
-| Term | Meaning |
-|---|---|
-| `PathCapability` | a path together with the right to read or write there |
-| `sandboxed` | confined to the paths and the network access that a program was given |
-| `readable_files` | what a sandboxed process may read |
-| `cpu_ms` | time that a process has calculated, as opposed to elapsed time |
-| `operand`, `option name`, `subcommand` | as in the POSIX Utility Conventions |
-| `synopsis form` | one way to call a command, a line of SYNOPSIS |
-| `value placement` | how a value follows the option's name: next argument, joined, or after "=" |
-| `format directive` | a letter of a format string, such as `%H` |
-| `stderr`, `stderr_text` | the standard error of a process as an option or stream; its text |
-
-Connections and the web page:
-
-| Term | Meaning |
-|---|---|
-| `endpoint` | the computer's or the page's side of a codec |
-| `<noun>_codec`, `types_hash` | converts the values of one type or module; changes when these types change |
-| `remote_method` | a function that the other end can call |
-| registered object | an object that `Endpoint.register_object` gave an address |
-| `ResourceServer` | finds and calls the resources that a device has access to |
-| `HostedSite` | a UI that is served to other devices |
-| `shared_object` | a record of functions that a page can call |
-| `invitation` | the token and link that let one device in, once |
-| `serve_<noun>` | handles a request of the other end |
-
-Time, windows and actions:
-
-| Term | Meaning |
-|---|---|
-| `clock` | seconds from 1970-01-01 00:00 to what a wall clock shows, without a time zone. A point in time is `unix_seconds` |
-| `day_number` | days since 1970-01-01 |
-| `recurrence rule`, `occurrence`, `interval` | as in RFC 5545 |
-| `check_interval_ms`, `retry_ms`, `retry_after_ms` | how often a source without notifications is checked; the delay before a retry; when an unavailable operation can be tried again, nil if unknown |
-| `window role`, `reserved space` | ordinary or pinned to the screen; what a pinned window keeps free at an edge |
-| client-side decorations | title bar and border that the program draws |
-| cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
-
-In all parts:
-
-| Term | Meaning |
-|---|---|
-| `subscribe_to_changes`, `subscribe_to_progress` | call an `EventListener` for each event until the operation is canceled |
-| `expect_<type>`, `checked_<noun>` | return the value if it's valid, otherwise raise an error |
-| `process_pending_work`, `schedule_processing` | do what is due and return when there is more; request that from the event loop |
-| `pending_<noun>` | waits to be sent or answered |
-| `create_step_function` | makes a function that runs a body up to its next pause at each call |
-| `Unobserved(T)`, `<value>_wrapper` | not reported to observers; a `ValueWrapper` of `call_observer` |
-| `data_losses` | a list of `DataLoss` |
-
-## Modules and files
-
-A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals: no file has been renamed.
-
-| Now | Term |
-|---|---|
-| `kept`, `keeping`, `keeper`, `held`, `holding` | `storage`, `cache`, `<noun>_store`, `<noun>_daemon` for a process that owns something |
-| `reach`, `reaching` | `<noun>_client`: terminals/client → `terminal_client` |
-| `serving` | `<noun>_server` |
-| `telling` | `<noun>_protocol`, `event_stream`: search/index_protocol → `indexer_protocol`; web/event_stream → `event_stream` |
-| `asking` | a different thing in each: dbus → `interactive_authorization`, in_page → `resource_requests`, pages → `json_pipe`, ui → `item_queries`, pdog/starting → `question_dependencies` |
-| `apart`, `locked` | `<noun>_process`, `sandboxed_process` |
-| `companions`, `companion` | `worker_processes`, `worker` |
-| `own_<noun>` | `app_<noun>` if it's the app's: own_places → `app_folders`; `lua_<noun>` if it's the implementation in Lua: own_painter → `lua_renderer` |
-| `<noun>_here`, `<noun>_there` | `local_<noun>`, `remote_<noun>` |
-| `on_disk`, `in_store`, `in_files` | `file_system_<noun>`, `store_<noun>`, `file_<noun>` |
-| `drawn`, `shown`, `showing` | `<noun>_renderer` |
-| `looks`, `look`, `dress`, `styles` | `styles`, `appearance`, `style_resolver`, `css` |
-| `ways` | `viewers` |
-| `smalls` | `thumbnails` |
-| `lays` | `layouts` |
-| `signs` | `icons` |
-| `visits`, `travel` | `navigation_history`, `navigation` |
-| `doing` | `file_operations`, `undoable_actions` |
-| `drafted`, `written` | `draft_file`, `open_text_store` |
-| `passing` | `single_instance` in pdog/starting; `temporary_files` in files; `clipboard` in windows |
-| `leading` | `link_resolution` |
-| `stand_ins` | `fallback_folders` |
-| `left_out` | `ignore_rules` |
-| `earlier` | `previous_versions` |
-| `origins` | `download_sources` |
-| `squares` | `treemap` |
-| `person` | `user_preferences` |
-| `meaning` | `accessibility_tree` |
-| `near`, `popped`, `beside` | `popup`, `window_menu_popup`, `side_controls` |
-| `faded`, `edged`, `shifted` | `fade_mask`, `window_border`, `display_list_offset` |
-| `weak` | `weak_map` |
-
-## Phrases in comments, docs and texts
-
-Write what programmers write in API documentation: the subject, a verb in the present tense, the exact term. No sentence that only paraphrases the name. If a sentence starts with a phrase from the left column, rewrite the sentence instead of
-replacing words.
-
-| Phrase | Write |
-|---|---|
-| "the person", "somebody", "whoever uses it" | the user |
-| "whoever calls it", "who asks for it" | the caller |
-| "nobody", "nothing can" | the passive or "not": "isn't used", "can't be read" |
-| "is told", "is told of", "hears" | is called with, is notified of, receives |
-| "told(x)", "told(nil)" in a signature | calls back with x; "callback(x)" |
-| "what is there", "what there is" | the current value, the content, the existing entries |
-| "the one that", "those that", "one that is" | the noun: "the entry that" |
-| "what is in it" | its content, its entries |
-| "goes on", "goes on with" | continues, resumes |
-| "is over", "has ended" | has finished |
-| "is gone" | was deleted, was closed, was disconnected |
-| "is left out", "leaves out" | is skipped, omits |
-| "asks for", "is asked for" | requests, is requested |
-| "looks at", "is looked at" | reads, checks |
-| "stands for" | represents, means |
-| "stands in for" | replaces, is the fallback for |
-| "belongs to" | is part of, is owned by |
-| "it says", "says so", "says what" | contains, specifies, returns |
-| "knows of", "is known" | has access to, is defined, is cached |
-| "hands", "is handed" | passes, receives |
-| "keeps", "is kept" | stores, caches, retains |
-| "takes" (time, a value) | lasts, accepts |
-| "gives", "gets" | returns, receives |
-| "comes back" | is restored, returns |
-| "at once" | immediately; "at the same time" if that is meant |
-| "as it was", "as it is" | unchanged |
-| "one after the other" | sequentially |
-| "for each: …" lists of clauses | a list with one line for each field |
-| "beside each other" (samples) | interleaved |
-| "let go", "held down" | released, pressed |
-| "with nothing to read" | with an empty standard input |
-| "goes wrong", "what is wrong" | fails, the error |
-| "far away" | remote |
-| "in pieces", "a few at a time" | in chunks, incrementally |
-| "made-up" | fake, test |
-| "a stranger's", "from strangers" | untrusted |
-| "shut in", "can reach nothing" | sandboxed |
-
-Interface texts: only facts the user can use. Remove a text that repeats what the window shows ("104 of 104 keys have a sound") or that says that something is missing without consequence
-("It doesn't say who made it"). No period after a label or a single phrase; “…” if an operation is running or needs more input.
+| `entity_tag`, `version_tag`, `stamp` | identifies the version of an entry, as HTTP's ETag; the serialized status of a disk entry, from which the entry can be made again; any opaque text that changes whenever an item does, "" if unknown |
+| `removed_keys` | keys no longer in a shown list. Not `deleted_keys`: the program may only have ended, or the drive been unplugged |
+| `Operation` | `results.Operation` is running; a service's operation is something it can be asked to do (OpenAPI) |
+| `item`, `row`, `mark` | of a list, a table, a plane |
+| `unix_seconds`, `clock` | a point in time; seconds from 1970-01-01 00:00 to what a wall clock shows, without a time zone |
+| `monitor`, `native_window` | a screen; on Windows a Win32 window, while a `window` of the program can get another `native_window` |
+| `logical pixel`, `device pixel` | the unit of the UI (`_px`) and of the screen. `scale` is device pixels per logical pixel. `_rem` is multiples of the user's text size |
+| `straight` alpha | color values aren't premultiplied. Without this word, they are |
+| `stored_…`, `displayed_…` | image orientation as the file has the pixels; after the EXIF orientation is applied |
+| `thumbnail`, `preview` | a small version the program makes; one that a file already contains (a stored `thumbnail` too) |
+| embedded image, extracted image | an image inside a vector image; one taken from a file of another format |
+| `byte_offset`, `start_byte`, `end_byte` | from 0, in UTF-8; `end_byte` is outside the range |
+| `footnote`, `note` | a document's footnote or endnote; in `lua/notes`, something the user writes |
+| `problem`, `diagnostic` | what a language assistant reports; the same as the protocol sends it |
+| `reference` | a place where a name is used. The user reads "Uses" |
+| `language_id` | the Language Server Protocol's name of a language, as opposed to the name in `writing.languages` |
+| `layout`, `layout_index`, `layout_number` | one layout of a keymap, which keymaps and Wayland call a group; counted from 0; from 1 |
+| `sample`, `frame` | the values of all channels at one time (PipeWire, PulseAudio and ALSA call this a frame); an image of a video |
+| `gain`, `volume` | amplification factor; that factor as a user setting. A disk `volume` is something else |
+| `keyframe`, `key_frame` | point of an animated value; video image that can be decoded without others |
+| `track` | a sound or subtitle track of a video; in a music player, an entry of its queue |
+| `duration_seconds` | how long something is. The search property `length_seconds` keeps its name, as users write it |
 
 ## Renaming
 
-`lua/annotated_lua/rename.lua` renames symbols by declaration, not by text, and changes nothing if a rename would alter the program:
+Fields, types and modules are renamed in the whole repository in one step, before anyone works folder by folder. Then `--rules` renames locals and
+parameters, and a list handles what is left. Comments, docs and texts are rewritten by hand, after the names they mention.
+
+`lua/annotated_lua/rename.lua` renames symbols and `lua/annotated_lua/move_files.lua` moves files; the comment at the top of each describes its options
+and list format. The list of all files is their input:
 
 ```
 git ls-files -z '*.lua' > files
 bin/pdog start=annotated_lua.run rename.lua --rules --to-read lua/key_sounds < files
-bin/pdog start=annotated_lua.run rename.lua --write --rules --list names.txt lua/key_sounds < files
-```
-
-A line in the list is `path:line old new`, with the line of the declaration. The rules are in `lua/pdog/naming_rules.lua`. The file list has to contain all Lua files, because fields and types are renamed everywhere.
-
-- **Refused:** a new name that would shadow or be shadowed by another local, hide a global, or is a keyword. The old name stays, and a more specific new name is needed.
-- **Verified for each file:** every name resolves to the same declaration as before, and the bytecode is identical except for renamed fields. In a function with more than 256 constants LuaJIT can choose other instructions for the same program; there the syntax trees are compared.
-- **Not renamed, printed as "look at":** uses of a field whose type isn't known, mostly in tests and lua/annotated_lua, which have no types.
-- **Not supported:** string literals such as `"not now"`, field and type names in comments and docs, and JavaScript in page/, which reads the fields of Lua values by name.
-- **Files that our programs make:** renamed along. Those made from annotations get the new names when their generator runs again. For the others `rename.lua` prints "has to write" with the generator: change the names there.
-- Afterwards run the generators and `all.lua --check`. It also reports a field name that is now declared twice.
-
-`lua/annotated_lua/move_files.lua` moves files and folders and rewrites what names them: `require`, paths, module names in strings, comments and docs, and file lists such as those in `lua/pdog/conventions.lua` and `.github`. A line in its list is `old_path new_path`.
-
-```
 git ls-files -z > files
 bin/pdog start=annotated_lua.run move_files.lua --list moves.txt < files
 ```
 
-- **Verified:** every `require` leads to the same file as before. If one doesn't, nothing is written. It also refuses two files whose names differ only in case, which are one file on Windows.
-- **Printed as "look at":** a file name without its folder, and a module name in a comment of a file that has a local with the same first word.
-- **Not seen:** names that code puts together from parts, such as the endings `_carried`, `_types` and `_watched` in the generators. After `--write`, run the generators and `all.lua --check`.
-- A file in page/ that stands for a Lua module has the same path, so it needs a line of its own.
+Neither writes anything without `--write`. Afterwards, run the generators and `bin/pdog start=annotated_lua.run all.lua --check`. Check by hand:
+
+- JavaScript in `page/`, which reads fields of Lua values by name. A file in `page/` that stands for a Lua module has the same path and needs its own line for `move_files.lua`.
+- String literals, and names of fields and types in comments and docs, which `rename.lua` doesn't change.
+- Names that code puts together from parts, such as the endings `_codec` and `_types` in the generators.

@@ -94,8 +94,8 @@ end
 function T.the_pages_that_are_installed()
 	local git_path = assert(support.files.realpath(support.program("GIT", "git")))
 	local directory = git_path:gsub("/bin/[^/]*$", "") .. "/share/man"
-	local pages = manuals({ files = support.files, decompress = support.zlib.decompress, directories = { directory } })
-	local commands, problems = pages.read("git")
+	local pages = manuals.create_manual_pages({ manual_files = support.files, decompress = support.zlib.decompress, manual_folder_paths = { directory } })
+	local commands, problems = pages.read_commands("git")
 	eq(#problems, 0)
 	eq(#commands > 100, true)
 	for _, command in ipairs(commands) do

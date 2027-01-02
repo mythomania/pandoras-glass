@@ -1,25 +1,26 @@
--- How a picture is turned, as wl_output has it (wayland.xml, wl_output.transform): counted counterclockwise, and from 4 mirrored first. GNOME's Mutter counts the same.
---
---   turns.number(shown) -> it; turns.read(number) -> turned, is_mirrored, as screens.screens has them
+-- Converts the rotation and mirroring of a screen from and to wl_output.transform (wayland.xml), which GNOME's Mutter uses as well. It
+-- counts quarter turns counterclockwise, and adds 4 if the content is mirrored before the rotation.
 local screens = require("screens.screens")
 
 local M = {}
 
-local TURNS = { "not", "three quarters", "a half", "a quarter" }
---: is(TURNS, List(screens.Turn))
+local CLOCKWISE_ROTATIONS = { "not", "three quarters", "a half", "a quarter" } --: is(CLOCKWISE_ROTATIONS, List(screens.ScreenRotation))
 
-function M.number(shown)
-	--: is(shown, screens.Shown)
+function M.transform_from_configuration(configuration)
+	--: is(configuration, screens.ScreenOn)
 	--: returns(Number)
-	local own = 0
-	for i, turn in ipairs(TURNS) do if turn == shown.turned then own = i - 1 end end
-	return own + (shown.is_mirrored and 4 or 0)
+	local transform = 0
+	for index, clockwise_rotation in ipairs(CLOCKWISE_ROTATIONS) do
+		if clockwise_rotation == configuration.clockwise_rotation then transform = index - 1 end
+	end
+	return transform + (configuration.is_mirrored and 4 or 0)
 end
 
-function M.read(number)
-	--: is(number, Number)
-	--: returns(screens.Turn, Boolean)
-	return TURNS[number % 4 + 1] or "not", number >= 4
+-- Returns the clockwise rotation and whether the content is mirrored.
+function M.rotation_from_transform(transform)
+	--: is(transform, Number)
+	--: returns(screens.ScreenRotation, Boolean)
+	return CLOCKWISE_ROTATIONS[transform % 4 + 1] or "not", transform >= 4
 end
 
 return M

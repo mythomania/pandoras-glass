@@ -14,24 +14,46 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Row = {
---:   key = results.Key(String),
---:   name = String,
---:   properties = List(property.Property),
---:   pause = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   go_on = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
---:   ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
---:   end_now = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))),
---: }
+local Row = {} --: is_interface(Row)
+Row.key = {} --: is_interface_field(Row.key, results.Key(String))
+Row.name = {} --: is_interface_field(Row.name, String)
+Row.properties = {} --: is_interface_field(Row.properties, List(property.Property))
+Row.pause = {} --: is_interface_field(Row.pause, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Row.go_on = {} --: is_interface_field(Row.go_on, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+function Row.ask_to_end(on_program_row_ask_to_end_result)
+	--: is(on_program_row_ask_to_end_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Row.end_now(on_program_row_end_now_result)
+	--: is(on_program_row_end_now_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: extends(Row, listing.Row)
 --: Changes = {
 --:   changed_rows = List(Row),
---:   gone = List(String),
+--:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_program_listing_list_result)
+	--: is(on_program_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Running)
+end
+function Listing.find_row_by_key(program_row_key, on_program_listing_find_row_by_key_result)
+	--: is(program_row_key, results.Key(String))
+	--: is(on_program_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Running)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(Changes) }, { Running })))
 
-return {}
+local program_rows_interface_function_effects = {
+	[Row.pause] = { is_safe_to_repeat = true },
+	[Row.go_on] = { is_safe_to_repeat = true },
+	[Row.ask_to_end] = { is_safe_to_repeat = true },
+	[Row.end_now] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(program_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Row = Row, Listing = Listing, program_rows_interface_function_effects = program_rows_interface_function_effects }

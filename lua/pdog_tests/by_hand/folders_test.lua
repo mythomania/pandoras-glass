@@ -11,7 +11,7 @@ function IMPLS.in_tar(world)
 	own.write("things.tar", "")
 	local function look()
 		local found = world.value(function(told) return folders.get_entry_by_name(outer, "things.tar", told) end)
-		all.folder = world.value(function(told) return world.format("tar").look_inside(found.file, told) end).folder
+		all.folder = world.value(function(told) return world.format("tar").read_inner_content(found.file, told) end).folder
 	end
 	look()
 	local function pack(name)

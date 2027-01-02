@@ -1,263 +1,299 @@
--- Something that belongs to a window and is shown beside or over it, possibly outside of its bounds: a separate popup that is as large as its content. It doesn't receive keys from the system, because the window has the keyboard focus;
--- the caller passes on the keys that are meant for it.
---
---   near.open(options) -> near, or nil and an error. options:
---     root: the content. kept: its ui.persistent_state. copy_text(which, text): as in ui.window's Inside. place: the position, as for open_popup in window.window, without a size
---       It's never larger than the window's room() on its screen: the content is laid out in that width, and what is still beyond it is cut off. Content that can be longer
---       has to scroll by itself, as ui.chooser's panel does. The compositor may always slide it to keep it on the screen, whatever the place's `adjust` says
---       passes: the pointer goes to what is below it
---     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
---       logical pixels. cursor(shape): called when the pointer's shape changes
---   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:give_up(): as ui.input's. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
---     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.backdrop_renderer has it
---   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
---   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it.
---     With it, it's never wider than room(): what follows and has no room there is fitted to the screen by itself
---   near:is_placed() -> whether box() answers the place it has now: not while the compositor still has to say where a moved one is
---   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
---   near:hold(is_held): while held it keeps the width it has, whatever its content would take: wider content is cut off at its end, and narrower content leaves the rest empty
---   near.gone: whether the compositor has closed it
-local behinds = require("backdrop.backdrop_renderer")
+-- A popup that belongs to a window and is displayed beside or above it, possibly outside of its bounds. It's as large as its content. The
+-- window has the keyboard focus, so the system sends no keys to the popup, and the caller passes on those that are for it.
+local backdrop_renderer = require("backdrop.backdrop_renderer")
 local effects = require("backdrop.effects")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local fields = require("ui.text_field")
-local inputs = require("ui.input")
-local kinds = require("backdrop.effect_interface")
-local keeping = require("ui.persistent_state")
+local text_fields = require("ui.text_field")
+local input_handlers = require("ui.input")
+local effect_interface = require("backdrop.effect_interface")
+local persistent_state = require("ui.persistent_state")
+local data_exchange = require("window.data_exchange")
 local popups = require("window.popup")
-local tree = require("ui.element_tree")
+local element_tree = require("ui.element_tree")
 local windows = require("window.window")
 
 local M = {}
 
 local ceil, max, min = math.ceil, math.max, math.min
 
--- Larger than any content, for measuring its preferred size (logical pixels).
-local ROOM = 4000
--- What a step of a wheel scrolls, in logical pixels.
-local STEP = 60
-local BUTTONS = { "left", "middle", "right" }
--- A compositor that hasn't said for this long where a moved one is, is taken not to say it (ms).
-local UNANSWERED_MS = 300
---: is(BUTTONS, List(String))
+-- Larger than any content, for measuring its preferred size. In logical pixels.
+local MEASURING_SIZE_PX = 4000
+local BUTTON_NAMES = { "left", "middle", "right" }
+-- If the compositor hasn't reported the new position of a popup for this long after it was moved, assume that it won't. In milliseconds.
+local PLACEMENT_TIMEOUT_MS = 300
+--: is(BUTTON_NAMES, List(String))
 
---: AttachedPopupPlacement = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean) }
---: Pointer = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
---: Options = { backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+-- As for open_popup() in window.window, but without a size. The compositor can always move the popup to keep it on the screen, regardless
+-- of constraint_adjustments.
+-- is_pointer_transparent, can_span_monitors: as in PopupPlacement of window.popup.
+--: AttachedPopupPlacement = {
+--:   anchor_rect = popups.DeviceRect, anchor = popups.PopupAlignment, gravity = popups.PopupAlignment, offset_x = Optional(Number), offset_y = Optional(Number),
+--:   constraint_adjustments = Optional(List(popups.ConstraintAdjustment)), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean),
+--: }
+-- Called for pointer events before the content receives them. Returns whether it handled the event. The arguments are "enter", "move",
+-- "leave", "press" or "release", the position relative to the top left corner of the window in logical pixels, and the event.
+--: PointerEventCallback = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
+-- get_backdrop_effects: returns the effects for what is behind the backgrounds of the popup. copy_text(selection, text): as in ui.window.
+-- ui_state: that of the content. set_cursor_shape: called when the shape of the pointer changes.
+--: AttachedPopupOptions = {
+--:   get_backdrop_effects = Function({}, { List(effect_interface.Effect) }), copy_text = Function({ data_exchange.SelectionName, String }, {}), window = windows.Window,
+--:   user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), ui_state = persistent_state.UiState,
+--:   create_content = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, set_cursor_shape = Function({ windows.MouseCursorShape }, {}),
+--:   on_pointer_event = Optional(PointerEventCallback),
+--: }
+--: is_data_type(AttachedPopupOptions)
 
--- How far one step of a wheel scrolls (logical pixels), as in ui.window.
-local STEP = 108
+-- How far one step of a wheel scrolls, in logical pixels. As in ui.window.
+local WHEEL_STEP_PX = 108
 
-local Near = {}
-Near.__index = Near
+local AttachedPopup = {}
+AttachedPopup.__index = AttachedPopup
 
--- What the place allows, and sliding: without it, a popup with no room on either side of its anchor would reach off the screen.
-local function sliding(adjust)
-	--: is(adjust, Optional(List(String)))
-	--: returns(List(String))
-	local out, has_x, has_y = {}, false, false --: is(out, List(String))
+-- Returns the adjustments of the placement and those for moving the popup along the edge. Without them, a popup without enough space on
+-- either side of its anchor would extend beyond the screen.
+local function add_slide_adjustments(adjust)
+	--: is(adjust, Optional(List(popups.ConstraintAdjustment)))
+	--: returns(List(popups.ConstraintAdjustment))
+	local slide_adjustments, has_x, has_y = {}, false, false --: is(slide_adjustments, List(popups.ConstraintAdjustment))
 	for i, name in ipairs(adjust or {}) do
-		out[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
+		slide_adjustments[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
 	end
-	if not has_x then out[#out + 1] = "slide_x" end
-	if not has_y then out[#out + 1] = "slide_y" end
-	return out
+	if not has_x then slide_adjustments[#slide_adjustments + 1] = "slide_x" end
+	if not has_y then slide_adjustments[#slide_adjustments + 1] = "slide_y" end
+	return slide_adjustments
 end
 
-local function whole_place(place, w, h, after)
-	--: is(place, AttachedPopupPlacement); is(w, Number); is(h, Number); is(after, Number)
+local function create_popup_placement(placement, width, height, trailing_space_px)
+	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(trailing_space_px, Number)
 	--: returns(popups.PopupPlacement)
-	return { reserved_right_px = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, constraint_adjustments = sliding(place.constraint_adjustments), is_pointer_transparent = place.is_pointer_transparent, grab = false, is_translucent = true }
+	return { reserved_right_device_width = ceil(trailing_space_px), anchor_rect = placement.anchor_rect, device_width = max(1, ceil(width)) + ceil(trailing_space_px), device_height = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, offset_x = placement.offset_x, offset_y = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, can_span_monitors = placement.can_span_monitors, has_grab = false, is_translucent = true }
 end
 
-function M.open(o)
-	--: is(o, Options)
-	--: returns(Optional(Near), Optional(String))
-	local win = o.win
-	local wants = { w = 1, h = 1 }
-	-- w: the width it's held at (logical pixels).
-	local held = { w = nil } --: is(held, { w = Optional(Number) })
-	-- Gives the content its preferred size regardless of the available space.
-	local arrange = { measure_intrinsic_widths = function(children)
+-- Returns nil and an error message if the popup can't be opened.
+-- The popup is never larger than get_available_popup_size() of the window. The content is laid out in this width, and clipped where
+-- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
+function M.open(options)
+	--: is(options, AttachedPopupOptions)
+	--: returns(Optional(AttachedPopup), Optional(String))
+	local window = options.window
+	local preferred_size = { width = 1, height = 1 }
+	-- fixed_width_px: the width that the popup keeps, in logical pixels, nil if it can change.
+	local held_width = { fixed_width_px = nil } --: is(held_width, { fixed_width_px = Optional(Number) })
+	-- Gives the content its preferred size, regardless of the available space.
+	local root_layout = { measure_intrinsic_widths = function(children)
 		local child = children.get_child(1)
 		return child:measure_intrinsic_widths()
-	end, place_children = function(children, room)
+	end, place_children = function(children, available_space)
 		local child = children.get_child(1)
-		local _, wide = child:measure_intrinsic_widths()
-		local _, h = child:measure(wide, nil)
+		local _, width = child:measure_intrinsic_widths()
+		local _, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		return room.w, room.h or h
-	end } --: is(arrange, elements.LayoutManager)
-	-- Saves the content's preferred size for the popup. What a held one has beyond its width would lie in the room after it, which belongs to what follows.
-	local cut = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
+		return available_space.width, available_space.height or height
+	end } --: is(root_layout, elements.LayoutManager)
+	-- Records the preferred size of the content for the popup. If the popup keeps its width, wider content is clipped, because it would
+	-- otherwise extend into the space of what comes after the popup.
+	local content_layout = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, available_space)
 		local child = children.get_child(1)
-		local narrow, wide = child:measure_intrinsic_widths()
-		-- Logical pixels of the window, which are the popup's.
-		local most_w, most_h = win:get_available_size()
-		if most_w then wide = max(narrow, min(wide, most_w)) end
-		local w, h = child:measure(wide, nil)
+		local narrow, width = child:measure_intrinsic_widths()
+		-- The logical pixels of the window are also those of the popup.
+		local max_width, max_height = window:get_available_popup_size(options.placement.can_span_monitors or false)
+		if max_width then width = max(narrow, min(width, max_width)) end
+		local content_width, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		wants.w, wants.h = min(max(w, wide), most_w or math.huge), min(h, most_h or math.huge)
-		return held.w or room.w, room.h or h
-	end } --: is(cut, elements.LayoutManager)
-	local inner = { discriminator = "group", arrange = cut, clip = { border = 0, corner_radius = 0 }, children = { elements.create_part("near", o.root) } } --: is(inner, elements.Element)
-	local ui = tree.new({ opens = false, person = o.person, kept = o.ui_state, w = ROOM, h = ROOM, scale = win.scale,
-		root = function() return { discriminator = "group", arrange = arrange, children = { inner } } end })
+		preferred_size.width, preferred_size.height = min(max(content_width, width), max_width or math.huge), min(height, max_height or math.huge)
+		return held_width.fixed_width_px or available_space.width, available_space.height or height
+	end } --: is(content_layout, elements.LayoutManager)
+	local inner = { discriminator = "group", layout_manager = content_layout, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
+	local ui = element_tree.new({ should_focus_first_element = false, user_preferences = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
+		create_root_element = function() return { discriminator = "group", layout_manager = root_layout, children = { inner } } end })
 	ui:update()
-	local popup, why = win:open_popup(whole_place(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
+	local popup, error_message = window:open_popup(create_popup_placement(options.placement, preferred_size.width * window.scale, preferred_size.height * window.scale, 0))
 	if not popup then
-		-- What it has read would go on telling it, and keep the whole window.
+		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
-		return nil, why
+		return nil, error_message
 	end
-	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:read_clipboard_text(which, fn) end })
-	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.placement, after = 0, put_ms = o.now_ms(), is_closed = false, is_inside = false, held = held }, Near)
+	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(selection_name, callback) window:read_clipboard_text(selection_name, callback) end })
+	ui:resize(max(1, ceil(preferred_size.width)), max(1, ceil(preferred_size.height)), window.scale)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = window, options = options, preferred_size = preferred_size, width = preferred_size.width, height = preferred_size.height, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held_width }, AttachedPopup)
 end
 
-local function show_cursor(self)
-	--: is(self, Near)
+local function update_cursor(self)
+	--: is(self, AttachedPopup)
 	--: returns()
-	self.o.cursor(self.input:cursor())
+	self.options.set_cursor_shape(self.input:get_cursor_shape())
 end
 
-function Near:event(e)
-	--: is(e, windows.WindowEvent)
+-- Returns whether the event was for this popup.
+function AttachedPopup:handle_event(event)
+	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
-	local popup, input, tell = self.popup, self.input, self.o.pointer
-	if self.is_closed or e.discriminator == "key" or e.discriminator == "key_up" or e.discriminator == "modifier" or e.discriminator == "ime" or e.discriminator == "close" or e.discriminator == "focus" or e.discriminator == "decoration" then return false end
-	-- Drags and touches are handled elsewhere, wherever they are.
-	if e.discriminator == "drag" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "touch_cancel" then return false end
-	if e.popup ~= popup then return false end
+	local popup, input, on_pointer_event = self.popup, self.input, self.options.on_pointer_event
+	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier_or_dead_key" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
+	-- The window handles drags and touches, also those over the popup.
+	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
+	if event.popup ~= popup then return false end
 	local left, top = popup:get_position()
-	local function told(what, x, y)
-		--: is(what, String); is(x, Number); is(y, Number)
+	local function report_pointer_event(event_type, x, y)
+		--: is(event_type, String); is(x, Number); is(y, Number)
 		--: returns(Boolean)
-		return tell ~= nil and tell(what, (left + x) / self.win.scale, (top + y) / self.win.scale, e)
+		return on_pointer_event ~= nil and on_pointer_event(event_type, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
 	end
-	if e.discriminator == "popup_done" then self.is_closed = true
-	elseif e.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
-	elseif e.discriminator == "pointer_move" then
-		local is_new = not self.is_inside
-		self.is_inside = true
-		if is_new then told("enter", e.x, e.y) end
-		if not told("move", e.x, e.y) then
-			input:move(e.x / popup.scale, e.y / popup.scale)
-			show_cursor(self)
+	if event.discriminator == "popup_closed" then self.is_closed = true
+	elseif event.discriminator == "resize" then self.ui:resize(popup.device_width / popup.scale, popup.device_height / popup.scale, popup.scale)
+	elseif event.discriminator == "pointer_move" then
+		local is_new = not self.is_pointer_inside
+		self.is_pointer_inside = true
+		if is_new then report_pointer_event("enter", event.x, event.y) end
+		if not report_pointer_event("move", event.x, event.y) then
+			input:move_pointer(event.x / popup.scale, event.y / popup.scale)
+			update_cursor(self)
 		end
-	elseif e.discriminator == "pointer_leave" then
-		self.is_inside = false
-		told("leave", 0, 0)
-		input:leave()
-	elseif e.discriminator == "pointer_button" then
-		if told(e.is_pressed and "press" or "release", e.x, e.y) then return true end
-		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
-		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms } --: is(how, inputs.How)
-		if name and e.is_pressed then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
-	elseif e.discriminator == "scroll" then
-		input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
+	elseif event.discriminator == "pointer_leave" then
+		self.is_pointer_inside = false
+		report_pointer_event("leave", 0, 0)
+		input:leave_window()
+	elseif event.discriminator == "pointer_button" then
+		if report_pointer_event(event.is_pressed and "press" or "release", event.x, event.y) then return true end
+		local x, y, name = event.x / popup.scale, event.y / popup.scale, BUTTON_NAMES[event.button]
+		local modifiers = { device = "mouse", is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
+		if name and event.is_pressed then input:press_button(x, y, name, modifiers) elseif name then input:release_button(x, y, name) end
+	elseif event.discriminator == "scroll" then
+		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.delta_y / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.delta_x / popup.scale)
 	else return true end
 	return true
 end
 
-function Near:key(e)
-	--: is(e, controls.Key)
-	return self.input:key(e)
+-- Returns whether the content handled the key.
+function AttachedPopup:handle_key(key_event)
+	--: is(key_event, controls.Key)
+	--: returns(Boolean)
+	return self.input:press_key(key_event)
 end
 
-function Near:cancel_selection_frame_or_painting()
+function AttachedPopup:cancel_selection_frame_or_painting()
 	--: returns(Boolean)
 	return self.input:cancel_selection_frame_or_painting()
 end
 
-function Near:field()
-	--: returns(Optional(fields.Field), Number, Number)
-	local field, x, y = self.input:field()
+function AttachedPopup:get_focused_text_field()
+	--: returns(Optional(text_fields.Field), Number, Number)
+	local field, x, y = self.input:get_focused_text_field()
 	return field, x, y
 end
 
-function Near:box()
-	--: returns(Optional(popups.Rect))
+-- Returns the box of the popup in device pixels, relative to the top left corner of the window, or nil if the compositor hasn't reported it
+-- yet.
+function AttachedPopup:get_box()
+	--: returns(Optional(popups.DeviceRect))
 	local popup = self.popup
 	if self.is_closed or not popup:can_draw_frame() then return nil end
 	local x, y = popup:get_position()
-	return { x = x, y = y, w = ceil(self.w * self.win.scale), h = popup.h }
+	return { x = x, y = y, width = ceil(self.width * self.window.scale), height = popup.device_height }
 end
 
-function Near:backs(out)
-	--: is(out, List(behinds.BackdropArea))
+-- Adds the areas of the window that are behind the backgrounds of the popup, for backdrop.backdrop_renderer.
+function AttachedPopup:add_backdrop_areas(backdrop_areas)
+	--: is(backdrop_areas, List(backdrop_renderer.BackdropArea))
 	--: returns()
-	local popup, wanted = self.popup, self.o.backdrop()
+	local popup, wanted = self.popup, self.options.get_backdrop_effects()
 	if self.is_closed or #wanted == 0 or not popup:can_draw_frame() then return end
-	local left, top, scale = 0, 0, self.win.scale
+	local left, top, scale = 0, 0, self.window.scale
 	left, top = popup:get_position()
-	for _, one in ipairs(self.ui:grounds()) do
-		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, w = one.w, h = one.h, corner_radius_px = min(one.round, one.w / 2, one.h / 2), effects = wanted }
+	for _, background in ipairs(self.ui:list_backgrounds()) do
+		backdrop_areas[#backdrop_areas + 1] = { x = left / scale + background.x, y = top / scale + background.y, width = background.width, height = background.height, corner_radius_px = min(background.corner_radius_px, background.width / 2, background.height / 2), effects = wanted }
 	end
 end
 
-function Near:set_placement(place)
-	--: is(place, AttachedPopupPlacement)
-	--: returns()
-	self.place, self.put_ms = place, self.o.now_ms()
-	local after, most = self.after, self.win:get_available_size()
-	if most then after = max(0, min(after, most - self.w)) end
-	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, after * self.win.scale))
+local function create_current_popup_placement(self, placement)
+	--: is(self, AttachedPopup); is(placement, AttachedPopupPlacement)
+	--: returns(popups.PopupPlacement)
+	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_popup_size(placement.can_span_monitors or false)
+	if available_size then trailing_space_px = max(0, min(trailing_space_px, available_size - self.width)) end
+	return create_popup_placement(placement, self.width * self.window.scale, self.height * self.window.scale, trailing_space_px * self.window.scale)
 end
 
-function Near:is_placed()
+function AttachedPopup:set_placement(placement)
+	--: is(placement, AttachedPopupPlacement)
+	--: returns()
+	self.placement, self.placement_requested_at_ms = placement, self.options.now_ms()
+	self.popup:move(create_current_popup_placement(self, placement))
+end
+
+-- Returns what get_box() will return after set_placement(placement), or nil if only the desktop can tell.
+function AttachedPopup:predict_box(placement)
+	--: is(placement, AttachedPopupPlacement)
+	--: returns(Optional(popups.DeviceRect))
+	local x, y = self.popup:predict_position(create_current_popup_placement(self, placement))
+	return x and { x = x, y = y, width = ceil(self.width * self.window.scale), height = ceil(self.height * self.window.scale) } or nil
+end
+
+-- Returns whether get_box() returns the current box, and not one from before the popup was moved.
+function AttachedPopup:is_placement_confirmed()
 	--: returns(Boolean)
 	if self.is_closed or not self.popup:can_draw_frame() then return false end
-	return self.popup:is_placed() or self.o.now_ms() - self.put_ms >= UNANSWERED_MS
+	return self.popup:is_placed() or self.options.now_ms() - self.placement_requested_at_ms >= PLACEMENT_TIMEOUT_MS
 end
 
-function Near:hold(is_held)
+-- While is_held is true, the popup keeps its current width. Wider content is clipped, and beside narrower content the popup is empty.
+function AttachedPopup:hold_width(is_held)
 	--: is(is_held, Boolean)
 	--: returns()
-	self.held.w = is_held and self.w or nil
+	self.held_width.fixed_width_px = is_held and self.width or nil
 end
 
-function Near:lead(by)
-	--: is(by, Number)
+-- Reserves space after the popup for others that follow it. In logical pixels. This space counts when the compositor moves the popup onto
+-- the screen, but it's empty and lets pointer events through. The popup with this space is never wider than the available size, so that
+-- others without space there are moved onto the screen separately.
+function AttachedPopup:set_trailing_space(trailing_space_px)
+	--: is(trailing_space_px, Number)
 	--: returns()
-	if self.is_closed or self.after == by then return end
-	self.after = by
-	self:set_placement(self.place)
+	if self.is_closed or self.trailing_space_px == trailing_space_px then return end
+	self.trailing_space_px = trailing_space_px
+	self:set_placement(self.placement)
 end
 
-function Near:draw_if_changed()
+function AttachedPopup:draw_if_changed()
+	--: returns()
 	local popup, ui = self.popup, self.ui
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
-	local w = self.held.w or self.wants.w
-	if w ~= self.w or self.wants.h ~= self.h then
-		self.w, self.h = w, self.wants.h
-		self:set_placement(self.place)
+	local width = self.held_width.fixed_width_px or self.preferred_size.width
+	if width ~= self.width or self.preferred_size.height ~= self.height then
+		self.width, self.height = width, self.preferred_size.height
+		self:set_placement(self.placement)
 	end
 	local parts = {} --: is(parts, List(popups.RoundedRect))
-	if effects.asks_blur(self.o.backdrop()) then
-		for i, one in ipairs(ui:grounds()) do parts[i] = { x = one.x, y = one.y, w = one.w, h = one.h, corner_radius_px = one.round } end
+	if effects.asks_blur(self.options.get_backdrop_effects()) then
+		for i, background in ipairs(ui:list_backgrounds()) do parts[i] = { x = background.x, y = background.y, width = background.width, height = background.height, corner_radius_px = background.corner_radius_px } end
 	end
-	if popup:set_background_blur(parts) then ui.hub.stale = true end
-	local list, changed = ui:frame()
-	if not list then return end
-	popup:present_frame(list, changed)
-	self.input:hover()
-	-- Another element may lie under the pointer now.
-	if self.is_inside then show_cursor(self) end
+	if popup:set_background_blur(parts) then ui.tree_state.is_redraw_needed = true end
+	local display_list, changed_areas = ui:create_frame()
+	if not display_list then return end
+	popup:present_frame(display_list, changed_areas)
+	self.input:update_hover()
+	-- Another element may be under the pointer now.
+	if self.is_pointer_inside then update_cursor(self) end
 end
 
-function Near:is_drawn() return self.is_closed or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
+function AttachedPopup:is_drawn()
+	--: returns(Boolean)
+	return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame())
+end
 
-function Near:next_ms() return self.ui:run_timers(self.o.now_ms()) end
+function AttachedPopup:get_ms_until_next_event()
+	--: returns(Optional(Number))
+	return self.ui:run_due_timers(self.options.now_ms())
+end
 
-function Near:close()
+function AttachedPopup:close()
+	--: returns()
 	self.is_closed = true
 	self.ui:close()
 	self.popup:close()
 end
 
-M.Near = Near
+M.AttachedPopup = AttachedPopup
 
 return M

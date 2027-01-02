@@ -44,9 +44,10 @@ local M = {}
 --: Options = { keeps_apart = Boolean, tools = finding_indexed.EventLoopWithUnixTime, settings = own_settings.Settings, folder_at = left_out.GetFolder, is_folder = Function({ String }, { Boolean }),
 --:     open_index = Function({ String }, { filing.IndexFileClient }), place_of = Function({ String, String }, { finding_indexed.StorageProperties }), prepare = Function({}, { Optional(String) }), directory = String, list_files = Function({}, { List(String) }),
 --:     remove_file = Function({ String }, {}), size_of = Function({ String }, { Number }), power = Optional(supplies.PowerSupply), room = Function({}, { Optional(Number) }), most_followed = Number,
---:     read_text = Function({ String }, { Optional(String), String }), most_searched = Number, read_properties = Optional(file_finding.ReadProperties), log = Function({ String }, {}) }
+--:     read_text = Function({ String }, { Optional(String), String }), most_searched = Number, read_properties = Optional(file_finding.PropertyReader), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: IndexedFolders = { place = Function({ String }, { Optional(file_search.Place) }), offer = Function({ String }, { Optional(Offer) }), can_add = Function({ String }, { Boolean }), add = Function({ String, Boolean }, { Optional(String) }), remove = Function({ String }, {}), deleted = Function({ String }, {}), pause = Function({ String, Boolean }, {}),
---:     list = Function({}, { List(Info) }), info = Function({ String }, { Optional(Info) }), is_automatic = Function({}, { Boolean }), set_automatic = Function({ Boolean }, {}), problem = Function({}, { Optional(String) }), close = Function({}, {}), changes = changes.Changes }
+--:     list = Function({}, { List(Info) }), info = Function({ String }, { Optional(Info) }), is_automatic = Function({}, { Boolean }), set_automatic = Function({ Boolean }, {}), problem = Function({}, { Optional(String) }), close = Function({}, {}), changes = changes.ChangeLog }
 
 -- Texts over MOST_INDEXED are looked through when somebody searches. With less than LEAST_ROOM left on the disk, indexes don't grow.
 local MOST_INDEXED, LEAST_ROOM = 4 * 2 ^ 20, 5 * 2 ^ 30
@@ -108,7 +109,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(IndexedFolders)
-	local tools, noted, open = o.tools, changes.new(), {}
+	local tools, noted, open = o.tools, changes.create_change_log(), {}
 	--: is(open, Map(String, Open))
 	local settings, problem, on_battery, is_full, is_closed = read_settings(declared_settings.NONE.search_index), nil, false, false, false
 	-- By path: folders in it that were indexed separately before.
@@ -292,10 +293,10 @@ function M.new(o)
 		local outer = one.entry.path
 		return { index = one.index, below = path == outer and "" or path:sub(outer == "/" and 2 or #outer + 2) .. "/" }
 	end, can_add = function(path)
-		noted:read("folders")
+		noted:record_read("folders")
 		return not covering(path) and not problem and not is_in(path, o.directory)
 	end, offer = function(path)
-		noted:read("folders")
+		noted:record_read("folders")
 		if covering(path) or problem then return nil end
 		-- The folder of the indexes grows by what is indexed in it.
 		if is_in(path, o.directory) or not o.is_folder(path) then return nil end
@@ -326,7 +327,7 @@ function M.new(o)
 		-- What isn't said isn't paused, but the folder has to stay in the file.
 		change({ folders_now().get_table(path).paused.create_change(so) })
 	end, list = function()
-		noted:read("folders")
+		noted:record_read("folders")
 		local all = {} --: is(all, List(Info))
 		for _, entry in ipairs(settings.folders) do
 			local one = open[entry.path]
@@ -334,16 +335,16 @@ function M.new(o)
 		end
 		return all
 	end, info = function(path)
-		noted:read("folders")
+		noted:record_read("folders")
 		local one = covering(path)
 		return one and info_of(one)
 	end, is_automatic = function()
-		noted:read("folders")
+		noted:record_read("folders")
 		return settings.is_automatic
 	end, set_automatic = function(so)
 		change({ o.settings.now().search_index.index_after_first_search.create_change(so) })
 	end, problem = function()
-		noted:read("folders")
+		noted:record_read("folders")
 		return problem
 	end, close = function()
 		is_closed = true

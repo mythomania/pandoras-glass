@@ -16,27 +16,57 @@ local fields = require("icalendar_vcard.fields")
 local kept = require("calendars.icalendar_calendar")
 local mails = require("mail.mail")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
 --: local Running = results.Operation
 --: local Event = calendars.Event
 --: local Component = schema.Fields
---: Invited = { discriminator = "invited", event = Event, answer = Function({ calendars.Answer, results.ResultCallback(Event) }, { Running }) }
---: EventCancellation = { discriminator = "canceled", event = Event, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
---: Answered = { discriminator = "answered", event = Event, guest = calendars.Guest, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
+local Invited = {} --: is_interface(Invited)
+Invited.discriminator = {} --: is_interface_field(Invited.discriminator, "invited")
+Invited.event = {} --: is_interface_field(Invited.event, Event)
+function Invited.answer(invitation_answer, on_invited_answer_result)
+	--: is(invitation_answer, calendars.Answer)
+	--: is(on_invited_answer_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+local EventCancellation = {} --: is_interface(EventCancellation)
+EventCancellation.discriminator = {} --: is_interface_field(EventCancellation.discriminator, "canceled")
+EventCancellation.event = {} --: is_interface_field(EventCancellation.event, Event)
+function EventCancellation.accept(on_event_cancellation_accept_result)
+	--: is(on_event_cancellation_accept_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+local Answered = {} --: is_interface(Answered)
+Answered.discriminator = {} --: is_interface_field(Answered.discriminator, "answered")
+Answered.event = {} --: is_interface_field(Answered.event, Event)
+Answered.guest = {} --: is_interface_field(Answered.guest, calendars.Guest)
+function Answered.accept(on_answered_accept_result)
+	--: is(on_answered_accept_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
 --: Invitation = OneOf(Invited, EventCancellation, Answered)
---: Invitations = { read = results.ReadOnly(Function({ mails.MailContent, results.ResultCallback(results.WithDataLosses(List(Invitation))) }, { Running })), invite = Function({ Event, results.ResultCallback(List(mails.FailedRecipient)) }, { Running }) }
+local Invitations = {} --: is_interface(Invitations)
+function Invitations.read(received_mail_content, on_invitations_read_result)
+	--: is(received_mail_content, mails.MailContent)
+	--: is(on_invitations_read_result, results.ResultCallback(results.WithDataLosses(List(Invitation))))
+	--: returns(Running)
+end
+function Invitations.invite(invited_calendar_event, on_invitations_invite_result)
+	--: is(invited_calendar_event, Event)
+	--: is(on_invitations_invite_result, results.ResultCallback(List(mails.FailedRecipient)))
+	--: returns(Running)
+end
 
 local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] = "Tentative", ["hasn't answered"] = "Not decided" }
 --: is(VERBS, Map(String, String))
 
 local function whole_of(format, text)
-	--: is(format, content_lines.Format)
+	--: is(format, content_lines.ContentLineFormat)
 	--: is(text, String)
 	--: returns(Optional(Component))
-	return schema.fields(content_lines.parse(format, text)[1])
+	return schema.fields_from_json(content_lines.parse_components(format, text)[1])
 end
 local function id_of(event)
 	--: is(event, Component)
@@ -56,7 +86,7 @@ function M.of(options, sender)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
+		return content_lines.format_component(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	-- The card with this event, and what is in it; nil: there is none.
 	local function find(steps, uid, fail, next_)
@@ -285,5 +315,13 @@ function M.of(options, sender)
 		end)
 	end }
 end
+
+M.Invited, M.EventCancellation, M.Answered, M.Invitations = Invited, EventCancellation, Answered, Invitations
+M.invitations_interface_function_effects = {
+	[EventCancellation.accept] = { is_safe_to_repeat = true },
+	[Answered.accept] = { is_safe_to_repeat = true },
+	[Invitations.read] = { changes_nothing_observable = true },
+}
+--: is(M.invitations_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

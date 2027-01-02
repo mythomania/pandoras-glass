@@ -2,11 +2,12 @@
 --
 --   Kind: what can be shown, sorted and filtered in one kind of list, such as folders (arranging.FOLDER). Nothing in it is a function
 --     label: what such lists are called, as a plural. parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     default_filter: the filter (below) that a list of this kind is shown with where the settings don't say one; nil: everything is shown
 --     squares_by: the id of the part, a number, that is the area of each thing in the layout "squares" (pdog.treemap); nil: the kind has no such layout
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
---     of: it's inside the files of these kinds (files.file_categories' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
+--     of: it's inside the files of these kinds (files.file_categories' ids, separated by spaces), so it's only known once a file was read (files.file_property_cache); nil: the list says it of each.
 --       An entry with a dot is an ending instead (".gguf"), for files that have no kind of their own.
 --     is_count: a count that can be large, written short: "7.24 B", "495 M"
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
@@ -39,7 +40,7 @@
 --     kind(base) -> the Kind with them, for one list. label(id): what the action "sort_by_" or "show_" with the id of such a part is called; nil: it isn't one
 --     open(kind, thing_of, came) -> an Opened, for a list that is shown. thing_of(key): the thing with this key of the list, or nil. came(key): what it has is known now
 --     Opened: supply(inner) -> the Supply that also has these parts. again(keys): these may have others now; nil: all. close()
---   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
+--   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.file_property_cache has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (pdog.folder_snapshot), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
 --   arranging.read_names(kind) -> the names of the properties that have to be read from inside files for its parts and groups
@@ -48,7 +49,8 @@
 --   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
 --   Layout: a map: as: "tiles", "list", or "squares" for a kind with squares_by; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
---   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as pdog.display_text' of; nil: as it is. count: how many items a folder has, if known
+--   arranging.find_choice_label(kind, property_name, property_value) -> what the kind's groups call this value; nil: they don't name it
+--   arranging.text(kind, part, supply, key, written, count) -> for people; "": unknown. written: ui words, as pdog.display_text' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.summed(kind, supply, keys, written) -> a Summed: what the things with these keys have together, from what the supply knows now; nothing is read or measured for it
 --     kinds: how many there are of each choice of the kind's "text" groups, such as "9 images, 4 videos, 1 folder"; "": the kind has none that are counted
 --     lines: one for each part that says something of them: label, and text, such as "at least 4.2 GB" or "Mar 3 – Dec 27"
@@ -120,6 +122,7 @@ local M = {}
 --:   has_folders = Boolean,
 --:   words_in = Optional(String),
 --:   squares_by = Optional(String),
+--:   default_filter = Optional(Map(String, String)),
 --: }
 -- A piece of a filter's text. from, to: the first byte and the one after its last, as string.sub counts. conditions: what it compares, if the supply knows it as more than a
 -- word; colon: then, the byte after the colon behind its name. word: as it is typed.
@@ -145,31 +148,62 @@ local M = {}
 --:   all = Function({ String }, {}),
 --:   stop = Function({}, {}),
 --: }
---: Read = {
---:   known = Function({ String }, { Optional(List(property.Property)) }),
---:   want = Function({ String, Boolean }, {}),
---:   stop = Function({}, {}),
---: }
---: Supply = {
---:   keys = Function({}, { List(String) }),
---:   mark = Function({ String }, { Optional(String) }),
---:   name = Function({ String }, { String }),
---:   is_folder = Function({ String }, { Boolean }),
---:   value = Function({ String, String }, { Optional(Value) }),
---:   sorts = Function({ String, String }, { Optional(Value) }),
---:   said = Function({ String, String }, { Optional(String) }),
---:   properties = Function({ String }, { List(property.Property) }),
---:   text = Function({ String, String, Optional(Number) }, { Optional(String) }),
---:   want = Optional(Function({ String, String }, {})),
---:   there = Optional(Function({ String }, { Boolean })),
---:   reading = Optional(Reading),
---:   is_read = Optional(Function({ String }, { Boolean })),
---:   is_least = Optional(Function({ String, String }, { Boolean })),
---:   pieces = Optional(Function({ String }, { List(TypedPiece) })),
---:   suggest = Optional(Function({ String, Number }, { List(Suggestion) })),
---:   offers = Optional(Function({ String }, { Boolean })),
---: }
---: extends(Supply, arranged.Contents)
+local Read = {} --: is_interface(Read)
+function Read.known(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Optional(List(property.Property)))
+end
+function Read.want(list_item_key, has_priority)
+	--: is(list_item_key, String); is(has_priority, Boolean)
+	--: returns()
+end
+function Read.stop()
+	--: returns()
+end
+local Supply = {} --: is_interface(Supply); extends(Supply, arranged.Contents)
+function Supply.keys()
+	--: returns(List(String))
+end
+function Supply.mark(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Optional(String))
+end
+function Supply.name(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(String)
+end
+function Supply.is_folder(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Boolean)
+end
+function Supply.value(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(Value))
+end
+function Supply.sorts(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(Value))
+end
+function Supply.said(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(String))
+end
+function Supply.properties(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(List(property.Property))
+end
+function Supply.text(list_item_key, item_property_id, max_count)
+	--: is(list_item_key, String); is(item_property_id, String); is(max_count, Optional(Number))
+	--: returns(Optional(String))
+end
+Supply.want = {} --: is_interface_field(Supply.want, Optional(Function({ String, String }, {})))
+Supply.there = {} --: is_interface_field(Supply.there, Optional(Function({ String }, { Boolean })))
+Supply.reading = {} --: is_interface_field(Supply.reading, Optional(Reading))
+Supply.is_read = {} --: is_interface_field(Supply.is_read, Optional(Function({ String }, { Boolean })))
+Supply.is_least = {} --: is_interface_field(Supply.is_least, Optional(Function({ String, String }, { Boolean })))
+Supply.pieces = {} --: is_interface_field(Supply.pieces, Optional(Function({ String }, { List(TypedPiece) })))
+Supply.suggest = {} --: is_interface_field(Supply.suggest, Optional(Function({ String, Number }, { List(Suggestion) })))
+Supply.offers = {} --: is_interface_field(Supply.offers, Optional(Function({ String }, { Boolean })))
 --: Line = {
 --:   label = String,
 --:   text = String,
@@ -179,16 +213,31 @@ local M = {}
 --:   lines = List(Line),
 --:   unread = List(String),
 --: }
---: Opened = {
---:   supply = Function({ Supply }, { Supply }),
---:   again = Function({ Optional(List(String)) }, {}),
---:   close = Function({}, {}),
---: }
---: More = {
---:   kind = Function({ Kind }, { Kind }),
---:   label = Function({ String }, { Optional(String) }),
---:   open = Function({ Kind, Function({ String }, { Optional(thing.Resource) }), Function({ String }, {}) }, { Opened }),
---: }
+local Opened = {} --: is_interface(Opened)
+function Opened.supply(base_item_supply)
+	--: is(base_item_supply, Supply)
+	--: returns(Supply)
+end
+function Opened.again(changed_item_keys)
+	--: is(changed_item_keys, Optional(List(String)))
+	--: returns()
+end
+function Opened.close()
+	--: returns()
+end
+local More = {} --: is_interface(More)
+function More.kind(base_item_kind)
+	--: is(base_item_kind, Kind)
+	--: returns(Kind)
+end
+function More.label(item_property_id)
+	--: is(item_property_id, String)
+	--: returns(Optional(String))
+end
+function More.open(item_kind, find_resource_by_item_key, on_item_properties_read)
+	--: is(item_kind, Kind); is(find_resource_by_item_key, Function({ String }, { Optional(thing.Resource) })); is(on_item_properties_read, Function({ String }, {}))
+	--: returns(Opened)
+end
 --: PropertyFormatter = Function({ String, Optional(Json) }, { Optional(String) })
 -- What the look of a folder says of this.
 --: Arranged = {
@@ -256,7 +305,7 @@ M.STATUSES = {
 --: is(M.STATUSES, List(Choice))
 
 local file_kinds = {} --: is(file_kinds, List(Choice))
-for i, one in ipairs(kinds.all_categories) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.count_noun_singular, many = one.counted_many } end
+for i, one in ipairs(kinds.categories) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.count_noun_singular, many = one.count_noun_plural } end
 
 -- Files of model weights (model_weights.model_weights), which files.file_categories has no kind for.
 local WEIGHTS = ".gguf .safetensors"
@@ -293,12 +342,12 @@ local function natural(text)
 	--: is(text, String)
 	--: returns(String)
 	-- The count of digits before them makes longer numbers larger. The zero keeps them where digits are among other characters.
-	text = texts.fold(text)
+	text = texts.lowercase_ascii(text)
 	if not text:find("%d") then return text end
 	local out = {} --: is(out, List(String))
 	for before, digits in text:gmatch("(%D*)(%d+)") do
 		local number = digits:gsub("^0+", "")
-		out[#out + 1] = before .. "0" .. tostring(1000 + texts.size(number)) .. number
+		out[#out + 1] = before .. "0" .. tostring(1000 + texts.utf8_byte_count(number)) .. number
 	end
 	out[#out + 1] = text:match("%d(%D+)$") or ""
 	return table.concat(out)
@@ -314,7 +363,7 @@ end
 M.by_name = by_name
 
 local places = {} --: is(places, Map(String, Number))
-for i, one in ipairs(kinds.all_categories) do places[one.id] = i end
+for i, one in ipairs(kinds.categories) do places[one.id] = i end
 
 -- Whether a word is one of those in a text of words with spaces between.
 local function is_among(word, words)
@@ -355,7 +404,7 @@ function M.supply(all, read)
 		--: is(key, String); is(part, String)
 		--: returns(Optional(Value))
 		local i = all.index[key] or 0
-		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(key) end
+		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_label_from_file_name(key) end
 		local one, known = read_parts[part], read and read.known(key)
 		return one and known and read_value(known, one.name) or nil
 	end
@@ -389,7 +438,7 @@ function M.supply(all, read)
 		if part ~= "type" then
 			-- A text from inside a file is sorted as it's searched: "bold" beside "Bold".
 			local own = value(key, part)
-			return one and type(own) == "string" and texts.fold(own) or own
+			return one and type(own) == "string" and texts.lowercase_ascii(own) or own
 		end
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.file_extension_from_name(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
@@ -524,14 +573,23 @@ local function said(part, value, written)
 	end
 	return written and written(part.name, value) or tostring(value)
 end
-function M.text(part, supply, key, written, count)
-	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(PropertyFormatter)); is(count, Optional(Number))
+function M.find_choice_label(kind, property_name, property_value)
+	--: is(kind, Kind); is(property_name, String); is(property_value, Value)
+	--: returns(Optional(String))
+	for _, group in ipairs(kind.groups) do
+		if group.discriminator ~= "text" or group.name ~= property_name then continue end
+		for _, choice in ipairs(group.choices) do if choice.id == property_value then return choice.label end end
+	end
+	return nil
+end
+function M.text(kind, part, supply, key, written, count)
+	--: is(kind, Kind); is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(PropertyFormatter)); is(count, Optional(Number))
 	--: returns(String)
 	local own = supply.text(key, part.id, count)
 	if own then return own end
 	local value = supply.value(key, part.id)
 	if value == nil then return "" end
-	return said(part, value, written)
+	return M.find_choice_label(kind, part.id, value) or said(part, value, written)
 end
 
 function M.summed(kind, supply, keys, written)
@@ -587,7 +645,7 @@ function M.summed(kind, supply, keys, written)
 			local text = said(part, sum, written)
 			lines[#lines + 1] = { label = part.label, text = least and "at least " .. text or text }
 		elseif first and last then
-			local from, to = M.text(part, supply, first, written, nil), M.text(part, supply, last, written, nil)
+			local from, to = M.text(kind, part, supply, first, written, nil), M.text(kind, part, supply, last, written, nil)
 			if low == high or from == to then lines[#lines + 1] = { label = part.label, text = from }
 			elseif type(low) == "number" then lines[#lines + 1] = { label = part.label, text = from .. " – " .. to } end
 		end
@@ -709,4 +767,5 @@ function M.describe_filter(kind, filter)
 	return table.concat(out, ", ")
 end
 
+M.Read, M.Supply, M.Opened, M.More = Read, Supply, Opened, More
 return M

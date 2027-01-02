@@ -28,6 +28,13 @@ for _, feature in ipairs({ "a value of two types", "a value after a computed key
 	CAN_BE_RIGHT[feature] = true
 end
 
+local function print_sources(sources)
+	local names = {}
+	for name in pairs(sources) do names[#names + 1] = name end
+	table.sort(names)
+	for _, name in ipairs(names) do outside.print("-- " .. name .. "\n" .. sources[name]) end
+end
+
 local WILDNESS = { 0, 0, 0.003, 0.01, 0.03 }
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local accepted, unwritten, failures, planted, missed, reasons = 0, 0, 0, 0, {}, {}
@@ -59,6 +66,7 @@ for number = seed, seed + count - 1 do
 	if outcome.broken or #outcome.errors == 0 and outcome.crash then
 		failures = failures + 1
 		outside.print(("FAIL %d: %s"):format(number, outcome.broken or outcome.crash))
+		print_sources(sources)
 		if outside.arguments[3] == "shrink" then
 			for name, source in pairs(shrink(sources, function(tried)
 				local again = run(tried)
@@ -82,6 +90,7 @@ for number = seed, seed + count - 1 do
 			if result.broken or #result.errors == 0 and result.crash then
 				failures = failures + 1
 				outside.print(("FAIL %d without types: %s"):format(number, result.broken or result.crash))
+				print_sources(fewer)
 				if outside.arguments[3] == "shrink" then
 					for name, source in pairs(shrink(fewer, function(tried)
 						local again = run(tried)
@@ -113,6 +122,7 @@ for number = seed, seed + count - 1 do
 				missed[name] = (missed[name] or 0) + 1
 				if is_failure or outside.arguments[3] == "missed" then
 					outside.print("== " .. name .. ": " .. number .. " " .. fault.name .. ": " .. fault.text .. "  " .. (result.crash or ""))
+					if is_failure then print_sources(changed) end
 				end
 			end
 		end

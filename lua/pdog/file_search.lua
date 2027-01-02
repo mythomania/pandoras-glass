@@ -23,9 +23,10 @@ local M = {}
 
 -- by_index: whether an index was used, so that not all files were read. is_checking: it may not know the newest changes. bytes: how much text was read
 --: Skipped = { by_index = Boolean, is_checking = Boolean, bytes = Number, hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
---: Wanted = { matching = matching.Matching, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
+--: Wanted = { matching = matching.TextMatcher, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
 --: Options = { tools = results.EventLoop, folder = left_out.GetFolder, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
+--: is_data_type(Options)
 -- below: where the folder is in the one that the index is of: "" or "a/b/"
 --: Place = { index = folder_indexed.FolderIndex, below = String }
 --: Search = Function({ String, Wanted, Map(String, String), Function({ List(Found) }, {}), Function({ Skipped, Boolean }, {}) }, { results.Operation })
@@ -82,7 +83,7 @@ function M.new(o)
 					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, has_same_path = one.has_same_path }
 				else out[#out + 1] = one end
 			end
-			read = read_ahead.create_reader(all)
+			read = read_ahead.create_read_ahead_reader(all)
 			return out
 		end
 
@@ -180,16 +181,16 @@ function M.new(o)
 				--: is(at, Number); is(tail, String)
 				--: returns()
 				if at >= size then return told(results.success(nil)) end
-				own.set_current_operation(file.read_part({ from_byte = at, count_bytes = PART }, function(part)
+				own.set_current_operation(file.read_part({ from_byte = at, byte_count = PART }, function(part)
 					if part.discriminator ~= "done" then return not_read(part) end
 					if part.value == "" then return told(results.success(nil)) end
 					local text = tail .. part.value
 					if wanted.matching.may_contain_match(text) then return read_all() end
-					look(at + #part.value, wanted.matching.overlap > 0 and text:sub(-wanted.matching.overlap) or "")
+					look(at + #part.value, wanted.matching.chunk_overlap_bytes > 0 and text:sub(-wanted.matching.chunk_overlap_bytes) or "")
 				end))
 			end
 			if size <= SMALL then read_all() else
-				own.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
+				own.set_current_operation(file.read_part({ from_byte = 0, byte_count = BEGINS }, function(begun)
 					if begun.discriminator ~= "done" then return not_read(begun) end
 					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then
 						if size > LARGE then return look(0, "") end

@@ -1,5 +1,5 @@
--- A folder on a WebDAV server (net.dav). Links, the executable permission, subscribe_to_changes and add_file_in_chunks aren't supported. A PUT
--- contains the whole file, and most servers don't support partial ones.
+-- A folder on a WebDAV server (net.dav). Links, the executable permission, subscribe_to_changes and add_file_in_chunks aren't supported. A
+-- PUT contains the whole file, and most servers don't support partial ones.
 --
 -- Writes go to a temporary file ".NAME.part-…" in the same folder, which is then moved, because servers may keep incomplete uploads. It
 -- remains if the connection is lost at that moment. Removing a folder removes its content, so the folder is first renamed to such a name.
@@ -38,7 +38,7 @@ local function item_from_response(response)
 	--: returns(Optional(WebdavItem))
 	local href = response.href and response.href[1]
 	if not href then return nil end
-	local item = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
+	local item = { path = http.percent_decode((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
 	--: is(item, WebdavItem)
 	local has_properties = false
 	for _, property_status in ipairs(response.propstat or {}) do
@@ -47,7 +47,7 @@ local function item_from_response(response)
 			has_properties = true
 			item.is_folder = properties.resourcetype ~= nil and properties.resourcetype.collection ~= nil
 			item.size_bytes = tonumber(properties.getcontentlength or "") or 0
-			item.changed_at_unix_seconds = http.seconds(properties.getlastmodified or "")
+			item.changed_at_unix_seconds = http.unix_seconds_from_http_date(properties.getlastmodified or "")
 			local etag = properties.getetag
 			-- RFC 9110, section 13.1.1: If-Match never matches a weak ETag.
 			item.strong_etag = etag and etag:sub(1, 1) == '"' and etag or nil
@@ -67,7 +67,7 @@ return function(options)
 	local function href_from_path(path)
 		--: is(path, String)
 		--: returns(String)
-		return http.escape(path, "/")
+		return http.percent_encode(path, "/")
 	end
 
 	-- Calls continuation with nil if nothing exists at the path.
@@ -133,7 +133,7 @@ return function(options)
 			end))
 		end
 		check_target(callback, function()
-			operation_sequence.set_current_operation(dav.put(connection, { href = href_from_path(temporary_path), content = content }, results_from_responses.expect(false, remove_temporary_file, function() check_target(remove_temporary_file, move_to_target) end)))
+			operation_sequence.set_current_operation(dav.put(connection, { href = href_from_path(temporary_path), content = content }, results_from_responses.create_response_callback(false, remove_temporary_file, function() check_target(remove_temporary_file, move_to_target) end)))
 		end)
 		return operation_sequence.operation
 	end
@@ -221,10 +221,10 @@ return function(options)
 		return locations.register_file(path, {
 			is_same_as = path_locations.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, version = item.content_tag, data_losses_on_change = {},
 			read = function(callback)
-				local error_message = files.problem_of_size(item.size_bytes)
+				local error_message = files.find_size_error(item.size_bytes)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
-				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.expect(false, callback, function(response)
-					--: is(response, dav.Get_gives)
+				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.create_response_callback(false, callback, function(response)
+					--: is(response, dav.Get_result)
 					callback(results.success(response.content or ""))
 				end))
 			end,
@@ -233,10 +233,10 @@ return function(options)
 				find_item(operation_sequence, path, callback, function(current_item)
 					if not current_item or current_item.is_folder or current_item.content_tag ~= item.content_tag then return callback(results.failed(name .. " has changed since it was loaded")) end
 					local start_offset = range.from_byte
-					local byte_count = math.min(range.count_bytes, item.size_bytes - start_offset)
+					local byte_count = math.min(range.byte_count, item.size_bytes - start_offset)
 					if byte_count <= 0 then return callback(results.success("")) end
-					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.expect(false, callback, function(response)
-						--: is(response, dav.Get_gives)
+					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.create_response_callback(false, callback, function(response)
+						--: is(response, dav.Get_result)
 						local content = response.content or ""
 						-- RFC 9110, section 14.2: A server may ignore `range` and return the whole content.
 						if #content == item.size_bytes then content = content:sub(start_offset + 1, start_offset + byte_count) end
@@ -298,7 +298,7 @@ return function(options)
 		--: is(listed_name, Optional(String))
 		--: is(callback, results.ResultCallback(List(folders.Entry)))
 		--: returns(Operation)
-		return dav.propfind(connection, { href = href_from_path(path), depth = "1", propfind = PROPERTIES }, results_from_responses.expect(false, callback, function(multistatus)
+		return dav.propfind(connection, { href = href_from_path(path), depth = "1", propfind = PROPERTIES }, results_from_responses.create_response_callback(false, callback, function(multistatus)
 			--: is(multistatus, dav.DAV_multistatus)
 			local entries = {}
 			--: is(entries, List(folders.Entry))

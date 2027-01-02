@@ -59,6 +59,7 @@ local M = {}
 --:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --:   changed = Function({}, {}),
 --: }
+--: is_data_type(Options)
 --: Going = {
 --:   travel = thing_windows.Travel,
 --:   tabs = thing_windows.Tabbing,
@@ -119,36 +120,36 @@ function M.new(o)
 		end, quietly = function(own) o.quietly(own, true) end, find_window_by_id = o.own_of, on_state_changed = o.changed, now_ms = function() return o.browser.performance.now() end, opens_in = o.opens_in })
 	groups = all
 
-	local places = travels.new({ types = o.types,
+	local places = travels.new({ types = o.types, add_as_tab_beside_window = function(new, beside) all.join(new, beside, nil) end,
 		-- A page's addresses have no paths on a disk: whatever is shown as a place is one, and the folder that lists a thing is the one above it.
 		can_be_navigation_container = function() return true end, parent_of = function(at)
 			local place, name = thing.split_entry_address(at)
 			if not place or not name or o.is_removed(at) then return nil, "", "" end
 			return place, o.name_of(place), name
 		end, open = function(at, _, state, into, told, from, wanted)
-			local is_revisit, was = revisits, from.resource.address
+			local is_revisit, was = revisits, from and from.resource.address or nil
 			revisits = false
 			-- It takes the place among the tabs that the one before it has.
-			local slot = all.find_tab_slot(from)
+			local slot = from and all.find_tab_slot(from) or nil
 			local apart, asked = wanted and wanted.fallback_target, wanted --: is(asked, Optional(thing_windows.ViewRequest))
 			if wanted and apart then
 				local beside = apart.target_presentation
-				asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = nil, target_presentation = beside, opened = function(new) if beside then all.join(new, from, nil) end end } }
+				asked = { view = wanted.view, views = wanted.views, fallback_target = { saved_state = nil, target_presentation = beside, opened = function(new) if beside and from then all.join(new, from, nil) end end } }
 			end
 			o.open(at, function(new, why)
 				if new then
 					if not (apart and not new.is_navigation_container()) then all.place_tab_in_slot(slot, new) end
 					document.title = new.resource.name
-					note_step(was, new.resource.address, is_revisit)
+					if was then note_step(was, new.resource.address, is_revisit) end
 				end
 				told(new, why)
-			end, { state = state, into = into, from = from, wanted = asked })
+			end, { state = state, into = into, from = from, wanted = asked, is_again = not from and not into })
 		end, find_saved_state = o.kept,
 		-- What the page kept of a thing stays, also while a window shows it.
 		on_resource_reopened = function() end, quietly = o.quietly,
 		-- Nothing goes to a thing's neighbors in a page.
 		steps_of = function() return nil end, is_only_tab = function(own) return all.tabbing.list(own) == nil end })
-	local travel = { get_current_entry = places.get_current_entry, prepare_navigation_to_neighbor = places.prepare_navigation_to_neighbor, show_neighbor = places.show_neighbor, navigate_into = places.navigate_into, prepare_navigation_to_address = places.prepare_navigation_to_address, up = places.up, prepare_navigation_back = function(own) return revisiting(places.prepare_navigation_back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
+	local travel = { get_current_entry = places.get_current_entry, prepare_navigation_to_neighbor = places.prepare_navigation_to_neighbor, show_neighbor = places.show_neighbor, navigate_into = places.navigate_into, prepare_navigation_to_address = places.prepare_navigation_to_address, list_parent_folders = places.list_parent_folders, show_in_parent_folder = places.show_in_parent_folder, prepare_navigation_back = function(own) return revisiting(places.prepare_navigation_back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
 
 	return { travel = travel, tabs = all.tabbing, left = all.remove_tab, state = all.state, open_kept = function(state, open)
 		local kept = state or { discriminator = "object", fields = {} } --: is(kept, Json)

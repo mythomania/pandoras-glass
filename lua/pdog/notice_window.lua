@@ -2,7 +2,7 @@
 --
 --   notice.open(options, text, clicked) -> close, or nil and why no window could be opened. clicked: nil: the notice is about something in progress, and stays until close() is called
 local bindings = require("ui.input_bindings")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local seens = require("pdog.theme")
@@ -11,7 +11,8 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 -- The assumed maximum average width of a letter, the padding, and the height with one line and of each further line, in logical pixels.
 local LETTER, AROUND, MOST_WIDE, HIGH, LINE = 10, 64, 720, 72, 26
@@ -36,22 +37,22 @@ function M.open(o, text, clicked)
 	end
 	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
-	local window, why = o.windows:open({ title = "Pandora's Glass", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
-		wrap_in_border = edged(function()
+	local window, why = o.windows:open_window({ title = "Pandora's Glass", user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_width = 120, min_height = 32,
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = function()
-			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, top = {}, main = { discriminator = "button", key = "go", text = text, press = function()
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = function()
+			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, header_elements = {}, main_element = { discriminator = "button", key = "go", text = text, press = function()
 				if clicked then clicked() end
 				finish()
 			end } }
-		end, pictures = function() return nil end }),
+		end, find_picture = function() return nil end }),
 		create_extension = function()
-			return { event = function(e)
+			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end
-				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms })
-				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
-			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+				local name = bindings.input_from_key_event({ key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms })
+				return name ~= nil and bindings.run_bound_command(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end, get_focused_text_field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })
 	if not window then return nil, why or "there is no window" end
 	opened = window

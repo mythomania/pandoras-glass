@@ -17,7 +17,9 @@ local M = {}
 --: Entry = { address = String, name = String, requested_viewer_id = Optional(String), closed_at = Number, state = Json }
 -- For the action that opens the last closed one again.
 --: ReopenClosedAction = { name = String, run = Function({}, {}) }
+--: is_data_type(ReopenClosedAction)
 --: Options = { saved_state = Optional(Json), now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(Options)
 --: ClosedWindowHistory = { add_closed_window = Function({ { address = String, name = String, requested_viewer_id = Optional(String), state = Json } }, {}), list_entries = Function({}, { List(Entry) }), remove_entry = Function({ Entry }, {}), returned = Function({ String }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), serialize_state = Function({}, { Json }) }
 
 -- As browsers have it, and as long as pdog.edited_texts keeps the state of a closed view.

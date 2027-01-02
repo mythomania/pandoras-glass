@@ -1,9 +1,9 @@
 // Draws a board (boards/board.js) in a page, each item as a <g> of an SVG. In a page, this replaces lua/boards/window_renderer.lua.
 // item_renderer.js decides what an item looks like and draws it with a Pen, which this module provides. The browser draws the text.
 import * as painting from "./item_renderer.js";
-import { family } from "../drawings/drawing_pixels.js";
+import { get_font_family } from "../drawings/drawing_pixels.js";
 /** @import { Board, Item } from "./board.js" */
-/** @import { Over } from "../drawings/over.js" */
+/** @import { SvgDisplayList } from "../drawings/svg_display_list.js" */
 
 /** @typedef {painting.Box} Box */
 /** @typedef {painting.ItemTranslation} ItemTranslation */
@@ -47,7 +47,7 @@ function lay_out({ text, size, is_wrapped }, width) {
 	measuring ??= document.createElement("canvas").getContext("2d");
 	const pen = measuring, by = size / MEASURED;
 	if (!pen) return { lines: text.split("\n"), width: 0, height: size, ascent: size, high: size };
-	pen.font = `${MEASURED}px ${family()}`;
+	pen.font = `${MEASURED}px ${get_font_family()}`;
 	const wide = (/** @type {string} */ part) => pen.measureText(part).width * by;
 	const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
 	/** @type {string[]} */
@@ -97,7 +97,7 @@ function pen_on(into, halo) {
 			const { lines, width, height, ascent, high } = lay_out(words, box.w), { size, align } = words;
 			const x = align === "center" ? box.x + box.w / 2 : align === "right" ? box.x + box.w : box.x, y = words.is_middle ? box.y + (box.h - height) / 2 : box.y;
 			const is_cut = words.is_cut && (height > box.h || width > box.w), top = is_cut ? Math.max(y, box.y) : y;
-			const node = element("text", { fill: paint(color), "font-size": at(size), "font-family": family(), "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start",
+			const node = element("text", { fill: paint(color), "font-size": at(size), "font-family": get_font_family(), "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start",
 				...words.is_bare && halo && halo.width_em > 0 ? { stroke: paint(halo.color), "stroke-width": at(2 * halo.width_em * size), "stroke-linejoin": "round", "paint-order": "stroke" } : {} });
 			lines.forEach((line, i) => {
 				const part = element("tspan", { x: at(x), y: at(top + ascent + i * high) });
@@ -106,9 +106,9 @@ function pen_on(into, halo) {
 			});
 			into.append(is_cut ? element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [box.x, box.y, box.w, box.h].map(at).join(" ") }, [node]) : node);
 		},
-		picture(/** @type {{ address: string, w: number, h: number }} */ { address, w, h }, /** @type {Box} */ box, /** @type {painting.Part} */ part, /** @type {boolean} */ is_across, /** @type {boolean} */ is_down) {
+		picture(/** @type {{ url: string, width: number, height: number }} */ { url, width: w, height: h }, /** @type {Box} */ box, /** @type {painting.Part} */ part, /** @type {boolean} */ is_across, /** @type {boolean} */ is_down) {
 			const own = element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [part.x * w, part.y * h, part.w * w, part.h * h].map(at).join(" "), preserveAspectRatio: "none" },
-				[element("image", { width: at(w), height: at(h), preserveAspectRatio: "none", href: address })]);
+				[element("image", { width: at(w), height: at(h), preserveAspectRatio: "none", href: url })]);
 			if (!is_across && !is_down) return into.append(own);
 			into.append(element("g", { transform: `matrix(${is_across ? -1 : 1} 0 0 ${is_down ? -1 : 1} ${at(is_across ? 2 * box.x + box.w : 0)} ${at(is_down ? 2 * box.y + box.h : 0)})` }, [own]));
 		},
@@ -188,7 +188,7 @@ function create(_, now_ms) {
 			return left.length === 0;
 		},
 		/**
-		 * @param {Over} list
+		 * @param {SvgDisplayList} list
 		 * @param {Board} board
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
@@ -213,7 +213,7 @@ function create(_, now_ms) {
 			for (const node of [...all.children]) if (!wanted.has(node)) node.remove();
 			nodes.forEach((node, i) => { if (all.children[i] !== node) all.insertBefore(node, all.children[i] ?? null); });
 			all.setAttribute("transform", `matrix(${scale} 0 0 ${scale} ${at(-x * scale)} ${at(-y * scale)})`);
-			list.node(all);
+			list.add_element(all);
 			return left.length === 0;
 		},
 	};

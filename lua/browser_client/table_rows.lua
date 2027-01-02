@@ -21,16 +21,17 @@ local things = require("ui.page_description")
 local M = {}
 
 --: local Element = browsers.Element
---: local Table = things.Table
+--: local Table = things.TableElement
 --: local Wanted = markup.Element
 -- index: of the line in the table, from 1. is_unseen: made without what costs something to get (ui.page_description' Table).
---: Line = { id = String, index = Number, is_unseen = Boolean, made = Function({ String, Boolean }, { List(things.Cell) }), look = Optional(looks.Rule), reader = changes.ChangeReader, wanted = Wanted }
+--: Line = { id = String, index = Number, is_unseen = Boolean, made = Function({ String, Boolean }, { List(things.TableCell) }), look = Optional(looks.StyleRule), reader = changes.ChangeReader, wanted = Wanted }
 -- top: of the line below the header (CSS pixels). first: index of the first line that is whole on the screen.
 --: Place = { id = String, index = Number, top = Number, first = Number }
 -- height: when it was near the last time; nil if it never was. stands: the size that the browser has instead of laying it out, "" for none. reader: of which lines are in it.
 --: Group = { node = Element, lines = Optional(List(Line)), is_near = Boolean, names = String, height = Optional(Number), stands = Optional(String), reader = changes.ChangeReader }
 --: Ids = { all = List(String), is_here = Boolean }
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, when_idle = Function({ Function({}, {}) }, {}), table = Element, port = ports.Port, el = Table, make = Function({ String, Number, Boolean }, { Wanted }), soon = Function({}, {}), shown = Function({}, {}) }
+--: is_data_type(Options)
 
 -- About as many lines in a group.
 local SIZE = 100
@@ -53,7 +54,7 @@ end
 local function add(self, node)
 	--: is(self, Rows); is(node, Element)
 	--: returns(Element)
-	local group = { node = node, lines = nil, is_near = false, names = "", height = nil, stands = nil, reader = changes.reader(self.soon) } --: is(group, Group)
+	local group = { node = node, lines = nil, is_near = false, names = "", height = nil, stands = nil, reader = changes.create_change_reader(self.soon) } --: is(group, Group)
 	self.groups[#self.groups + 1] = group
 	self.sight.observe(node)
 	return node
@@ -65,7 +66,7 @@ local function forget(self, group)
 	for _, line in ipairs(group.lines or {}) do
 		-- It may stand in another group by now.
 		if self.lines[line.id] == line then
-			changes.forget(line.reader)
+			changes.stop_tracking_reads(line.reader)
 			self.lines[line.id] = nil
 		end
 	end
@@ -76,8 +77,8 @@ end
 local function has_all(self)
 	--: is(self, Rows)
 	--: returns(Boolean)
-	local source = self.el.source
-	return not source.is_partially_loaded and source.count() <= MOST_LINES
+	local source = self.el.item_source
+	return not source.is_partially_loaded and source.count_items() <= MOST_LINES
 end
 
 -- Has the browser lay it out only while it's near. count: of its lines.
@@ -109,12 +110,12 @@ local function show(self, group, at)
 	--: is(self, Rows); is(group, Group); is(at, Number)
 	--: returns()
 	local node, from, el = group.node, (at - 1) * self.size + 1, self.el
-	local source = el.source
+	local source = el.item_source
 	local ids, wrong = changes.track_reads(group.reader, function()
-		local to = min(from + self.size - 1, source.count())
+		local to = min(from + self.size - 1, source.count_items())
 		local all = {} --: is(all, List(String))
 		for index = from, to do
-			local id = source.key_at(index)
+			local id = source.find_key_at(index)
 			if id then all[#all + 1] = id end
 		end
 		local found = { all = all, is_here = #all == max(0, to - from + 1) } --: is(found, Ids)
@@ -135,11 +136,11 @@ local function show(self, group, at)
 	local lines, is_in = {}, {} --: is(lines, List(Line)); is(is_in, Set(String))
 	for i, id in ipairs(ids.all) do
 		local index, line = from + i - 1, self.lines[id]
-		if not line or line.reader.is_invalidated or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.row or line.look ~= el.row_look then
-			local reader, is_unseen = line and line.reader or changes.reader(self.soon), not group.is_near
+		if not line or line.reader.is_invalidated or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.create_row_cells or line.look ~= el.row_style_rule then
+			local reader, is_unseen = line and line.reader or changes.create_change_reader(self.soon), not group.is_near
 			local wanted, why = changes.track_reads(reader, function() return self.make(id, index, is_unseen) end)
 			if not wanted then error(why or "", 0) end
-			local new = { id = id, index = index, is_unseen = is_unseen, made = el.row, look = el.row_look, reader = reader, wanted = wanted } --: is(new, Line)
+			local new = { id = id, index = index, is_unseen = is_unseen, made = el.create_row_cells, look = el.row_style_rule, reader = reader, wanted = wanted } --: is(new, Line)
 			line = new
 			self.lines[id] = new
 		end
@@ -166,9 +167,9 @@ local function show(self, group, at)
 	self.shown()
 	for _, line in ipairs(before or {}) do
 		if self.lines[line.id] == line and not is_in[line.id] then
-			local index, is_there = source.index_of(line.id)
+			local index, is_there = source.find_index_of(line.id)
 			if not (is_there and index == line.index) then
-				changes.forget(line.reader)
+				changes.stop_tracking_reads(line.reader)
 				self.lines[line.id] = nil
 			end
 		end
@@ -187,7 +188,7 @@ local function empty(self, group, height)
 	--: returns()
 	local node = group.node
 	local style = node.style
-	if not group.is_near then changes.forget(group.reader) end
+	if not group.is_near then changes.stop_tracking_reads(group.reader) end
 	if group.lines then
 		group.stands = nil
 		style.contentVisibility, style.containIntrinsicBlockSize = "", ""
@@ -221,7 +222,7 @@ local function measure(self)
 	end
 	-- Tiles beside each other share their height, and all are equally high.
 	if measured > 0 then self.each = self.wide > 1 and height / measured or math.exp(logs / measured) end
-	local all, total = has_all(self), self.el.source.count()
+	local all, total = has_all(self), self.el.item_source.count_items()
 	for at, group in ipairs(self.groups) do
 		local count = max(0, min(self.size, total - (at - 1) * self.size))
 		if group.lines and (group.is_near or all) then stand(self, group, count) else empty(self, group, count * self.each) end
@@ -234,7 +235,7 @@ local function fill_some(self)
 	--: returns()
 	local now_ms = self.browser.performance
 	local ends = now_ms.now() + SLICE_MS
-	local source, all = self.el.source, has_all(self)
+	local source, all = self.el.item_source, has_all(self)
 	while true do
 		local at = self.later
 		local group = at and self.groups[at]
@@ -245,13 +246,13 @@ local function fill_some(self)
 		self.later = at + 1
 		if group.is_near then continue end
 		if all then
-			stand(self, group, min(self.size, source.count() - (at - 1) * self.size))
+			stand(self, group, min(self.size, source.count_items() - (at - 1) * self.size))
 			show(self, group, at)
 		elseif not group.lines then
 			local names = {} --: is(names, List(String))
 			for index = (at - 1) * self.size + 1, at * self.size do
-				local id = source.key_at(index)
-				if id then names[#names + 1] = source.name(id) end
+				local id = source.find_key_at(index)
+				if id then names[#names + 1] = source.get_name(id) end
 			end
 			local text = table.concat(names, "\n")
 			if group.names ~= text then
@@ -267,7 +268,7 @@ end
 local function fill_later(self)
 	--: is(self, Rows)
 	--: returns()
-	if self.el.source.is_partially_loaded then return end
+	if self.el.item_source.is_partially_loaded then return end
 	local is_going_on = self.later ~= nil
 	self.later = 1
 	if not is_going_on then self.when_idle(function() fill_some(self) end) end
@@ -292,7 +293,7 @@ function M.new(o)
 	-- each: CSS pixels for each line, as measured last (the geometric mean). Until then a guess, as groups without any height would all be in sight, and all be asked for.
 	-- later: the next of those that aren't near to be brought up to date; nil if all are. held: where to go, while it isn't known yet where that is, or its lines aren't here. stood: the line that it stood at last.
 	local self = setmetatable({ browser = browser, matcher = o.matcher, when_idle = o.when_idle, table = node, port = o.port, el = o.el, make = o.make, soon = o.soon, shown = o.shown, groups = groups, lines = lines, sight = sight, size = SIZE, wide = 1, each = 30, width = 0,
-		later = nil, marked = nil, held = nil, stood = nil, going = changes.reader(o.soon), watcher = nil, is_closed = false }, Rows)
+		later = nil, marked = nil, held = nil, stood = nil, going = changes.create_change_reader(o.soon), watcher = nil, is_closed = false }, Rows)
 	--: is(self.later, Optional(Number)); is(self.marked, Optional(Element)); is(self.held, Optional(Place)); is(self.stood, Optional(String)); is(self.watcher, Optional(browsers.ResizeObserver))
 	seen = function(entries)
 		for _, entry in ipairs(entries) do
@@ -394,7 +395,7 @@ function Rows:update(el)
 	self.wide = max(1, across)
 	-- Whole lines of tiles in each group.
 	self.size = self.wide * max(1, floor(SIZE / self.wide + 0.5))
-	local count = max(1, math.ceil(el.source.count() / self.size))
+	local count = max(1, math.ceil(el.item_source.count_items() / self.size))
 	while #self.groups < count do
 		local one = document.createElement("tbody")
 		self.table.append(one)
@@ -404,7 +405,7 @@ function Rows:update(el)
 		local group = table.remove(self.groups)
 		if group then
 			self.sight.unobserve(group.node)
-			changes.forget(group.reader)
+			changes.stop_tracking_reads(group.reader)
 			forget(self, group)
 			group.node.remove()
 		end
@@ -477,12 +478,12 @@ function Rows:go(place)
 	--: is(place, Optional(Place))
 	--: returns()
 	self.held, self.stood = nil, place and place.id
-	changes.forget(self.going)
+	changes.stop_tracking_reads(self.going)
 	if not place then return end
-	local source = self.el.source
+	local source = self.el.item_source
 	local index = changes.track_reads(self.going, function()
-		local at = source.index_of(place.id)
-		return at and max(1, min(at, source.count())) or 0
+		local at = source.find_index_of(place.id)
+		return at and max(1, min(at, source.count_items())) or 0
 	end) --: is(index, Optional(Number))
 	-- It is told when that is known.
 	if not index or index == 0 then
@@ -496,7 +497,7 @@ function Rows:go(place)
 		self.held = place
 		return
 	end
-	local id = source.key_at(index)
+	local id = source.find_key_at(index)
 	local node = id and self:node(id)
 	local by = node and node.getBoundingClientRect().top - self.port.below_header() - place.top or 0
 	-- Parts of pixels would add up.
@@ -506,7 +507,7 @@ end
 function Rows:reveal(id, first)
 	--: is(id, String); is(first, Optional(Number))
 	--: returns(Optional(Element))
-	local index, is_there = self.el.source.index_of(id)
+	local index, is_there = self.el.item_source.find_index_of(id)
 	local group = index and group_at(self, index)
 	if not index or not is_there or not group then return nil end
 	self.held = nil
@@ -542,9 +543,9 @@ function Rows:close()
 	self.sight.disconnect()
 	local watcher = self.watcher
 	if watcher then watcher.disconnect() end
-	changes.forget(self.going)
+	changes.stop_tracking_reads(self.going)
 	for _, group in ipairs(self.groups) do
-		changes.forget(group.reader)
+		changes.stop_tracking_reads(group.reader)
 		forget(self, group)
 	end
 end

@@ -174,11 +174,11 @@ return function(of)
 			if event.discriminator ~= "heard" then return end
 			local changes = json.parse_surrogateescape(event.value)
 			if type(changes) ~= "table" or changes.discriminator ~= "object" then return end
-			for _, row in ipairs(values.is_list(changes.fields.rows) and values.expect_items(changes.fields.rows) or {}) do
+			for _, row in ipairs(values.is_list(changes.fields.changed_rows) and values.expect_items(changes.fields.changed_rows) or {}) do
 				local fields = type(row) == "table" and row.discriminator == "object" and row.fields or nil
 				if fields and fields.key == key then take(row) end
 			end
-			for _, one in ipairs(values.is_list(changes.fields.deleted_keys) and values.expect_items(changes.fields.deleted_keys) or {}) do
+			for _, one in ipairs(values.is_list(changes.fields.removed_keys) and values.expect_items(changes.fields.removed_keys) or {}) do
 				if one == key then miss() end
 			end
 			show()

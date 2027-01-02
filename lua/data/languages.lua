@@ -84,7 +84,7 @@ local function add(id, most_bytes, language_, endings, names)
 	local label = id
 	for _, one in ipairs(format_names.formats) do if one.id == id then label = one.label end end
 	local own = { id = id, label = label, language = language_, is_large = function(content)
-		local size = content.bytes
+		local size = content.byte_count
 		return size > most_bytes and (size > MOST or not split.can_split_text(language_, pieces.get_text(content)))
 	end } --: is(own, Format)
 	formats[#formats + 1] = own

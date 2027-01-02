@@ -53,10 +53,10 @@ function parts.libc()
 	return own
 end
 function parts.files() return require("linux.files")(M.libc, M.memory) end
-function parts.now_ms() return require("linux.processes")(M.libc).now_ms end
+function parts.now_ms() return require("linux.processes").create_process_functions(M.libc).now_ms end
 function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
-function parts.png() return require("draw.png")(M.memory, M.zlib) end
+function parts.png() return require("draw.png_decoder")(M.memory, M.zlib) end
 function parts.outline() return require("text.glyph_rasterizer")(M.memory) end
 function parts.compositor() return M.load("compositor.lua") end
 function parts.paint() return require("text.color_glyphs")(M.memory, M.outline, M.png) end
@@ -68,7 +68,7 @@ end })
 
 -- What starts processes of our own: worker_process.lua's start.
 function M.companions(sockets)
-	return require("linux.worker_process").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
+	return require("linux.worker_process").create_worker_process_starter({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets, now_ms = M.now_ms })
 end
 
 -- What starts locked processes (sandboxed_process.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
@@ -80,7 +80,7 @@ function M.locked(sockets, log)
 		last = pid
 		return pid, why
 	end }, { __index = c })
-	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets,
 		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.schedule, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)
@@ -99,12 +99,12 @@ end
 -- linux.sockets and linux.descriptors, which tell log what goes wrong.
 function M.connections(log)
 	local c = M.libc
-	local sockets = require("linux.sockets")(c, M.memory, log)
-	local descriptors = require("linux.descriptors")(c, M.memory, sockets.watch)
+	local sockets = require("linux.sockets").create_socket_event_loop(c, M.memory, log)
+	local descriptors = require("linux.descriptors").create_descriptor_functions(c, M.memory, sockets.watch_descriptor)
 	-- Two connected sockets.
 	local function pair()
 		local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM, 0)
-		return sockets.socket(assert(one)), sockets.socket(other)
+		return sockets.socket_from_descriptor(assert(one)), sockets.socket_from_descriptor(other)
 	end
 	return sockets, descriptors, pair
 end
@@ -116,25 +116,25 @@ function M.is_close_on_exec(fd) return M.libc.fcntl_F_GETFD(fd) == M.libc.FD_CLO
 
 -- text.fonts for a user's locale, with system's fonts or none.
 function M.fonts(locale, system)
-	return require("text.fonts")({ hb = M.hb, files = M.files, locale = locale or "C", system = system })
+	return require("text.fonts")({ harfbuzz = M.hb, files = M.files, locale = locale or "C", system_fonts = system })
 end
-function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24) end
+function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24, M.memory) end
 -- A layout style of the bundled font alone.
 function M.style(size)
 	local fonts = M.fonts()
-	return { fonts = fonts.list({ assert(fonts.face(M.BUNDLED)) }), size = size or 16 }
+	return { fonts = fonts.create_font_list({ assert(fonts.load_face(M.BUNDLED)) }), size = size or 16 }
 end
 -- The fonts for text of a weight.
 local weighing
 function M.weighing(weight)
 	weighing = weighing or M.fonts()
-	return weighing.list({ assert(weighing.face(M.WEIGHTS, 0, { wght = weight })) })
+	return weighing.create_font_list({ assert(weighing.load_face(M.WEIGHTS, 0, { wght = weight })) })
 end
 
 -- What becomes of plain data that is written down and read again.
 function M.through_text(value)
 	local plain = require("object_store.lua_table_text")
-	return assert(plain.read(plain.write(value)))
+	return assert(plain.parse_value(plain.serialize_value(value)))
 end
 
 function M.eq(got, want, what)

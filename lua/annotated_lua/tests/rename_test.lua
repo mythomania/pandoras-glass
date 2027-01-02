@@ -35,7 +35,7 @@ local function rename(sources, list, rule_paths)
 		programs = function() return { files = {} } end,
 		library = function(name)
 			if name ~= "text.source_edits" then return outside.library(name) end
-			return { put = function(_, _, path, _, source)
+			return { write_if_unchanged = function(_, _, path, _, source)
 				changed[path] = source
 				return true
 			end }
@@ -62,6 +62,10 @@ end
 
 expect("a local with its annotation, but not a field or string of the same name", { ["lua/a.lua"] = 'local function f(told)\n\t--: is(told, Function({}, {}))\n\ttold()\n\treturn { told = "told" }\nend\nreturn f\n' }, "lua/a.lua:1 told callback", nil,
 	{ ["lua/a.lua"] = 'local function f(callback)\n\t--: is(callback, Function({}, {}))\n\tcallback()\n\treturn { told = "told" }\nend\nreturn f\n' })
+expect("a parameter that is called like the word of an annotation", { ["lua/a.lua"] = "local function f(is, returns)\n\t--: is(is, Boolean); is(returns, Number)\n\t--: returns(Number)\n\treturn is and returns or 0\nend\nreturn f\n" }, "lua/a.lua:1 is is_sorted\nlua/a.lua:1 returns count", nil,
+	{ ["lua/a.lua"] = "local function f(is_sorted, count)\n\t--: is(is_sorted, Boolean); is(count, Number)\n\t--: returns(Number)\n\treturn is_sorted and count or 0\nend\nreturn f\n" })
+expect("the word of an annotation in the scope of such a local", { ["lua/a.lua"] = "local is = {}\nlocal told = 1 --: is(told, Number)\nreturn { is, told }\n" }, "lua/a.lua:1 is is_seen", nil,
+	{ ["lua/a.lua"] = "local is_seen = {}\nlocal told = 1 --: is(told, Number)\nreturn { is_seen, told }\n" })
 expect("the second declaration of a name in a line", { ["lua/a.lua"] = "return { function(at) return at end, function(at) return at end }\n" }, "lua/a.lua:1 at#2 index", nil,
 	{ ["lua/a.lua"] = "return { function(at) return at end, function(index) return index end }\n" })
 
@@ -85,7 +89,7 @@ local function made_by(program, field)
 	return "-- From lua/a.lua. Made by " .. program .. ": don't change it here.\nlocal a = require(\"a\")\nlocal function f(span)\n\t--: is(span, a.Span)\n\t--: returns(Number)\n\treturn span." .. field .. "\nend\nreturn { f, a }\n"
 end
 local SPAN = "local M = {}\n--: Span = { begins = Number }\nreturn M\n"
-local ANNOTATION_WRITER, HEADER_WRITER = "lua/watching_from_annotations/write_wrappers.lua", "lua/bind/from_headers/write_bindings.lua"
+local ANNOTATION_WRITER, HEADER_WRITER = "lua/web/codecs_from_annotations/write_codecs.lua", "lua/bind/from_headers/write_bindings.lua"
 expect("a file made from our annotations", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
 	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "start_ms") })
 expect("a file that another program of ours makes", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(HEADER_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
@@ -115,6 +119,14 @@ expect("a function in the list of those without declared types", { ["lua/a.lua"]
 	{ ["lua/a.lua"] = GATE:gsub("Gate", "Door"):gsub("{ Door =", "{ Gate ="), [FUNCTION_LIST] = "# why\nlua/a.lua: Door.new Door.close\nlua/b.lua: Gate.close\n" })
 expect("a parameter with the name of such a function", { ["lua/a.lua"] = GATE, [FUNCTION_LIST] = "lua/a.lua: Gate.new Gate.close\n" }, "lua/a.lua:5 close count", nil,
 	{ ["lua/a.lua"] = GATE:gsub("f%(close%)", "f(count)"):gsub("is%(close", "is(count"):gsub("return close", "return count") })
+
+local CLOCK = "local Clock = {} --: is_interface(Clock)\nfunction Clock.get_time(zone)\n\t--: is(zone, Number)\n\t--: returns(Number)\nend\nlocal Alarm = {} --: is_interface(Alarm)\nAlarm.get_time = Clock.get_time\nreturn { Clock = Clock, Alarm = Alarm, effects = { [Clock.get_time] = true } }\n"
+local CLOCK_USER = "local clocks = require(\"clock\")\nlocal function f(clock)\n\t--: is(clock, clocks.Clock)\n\t--: returns(Number)\n\treturn clock.get_time(1)\nend\nreturn f\n"
+expect("a member of an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"] = CLOCK_USER }, "lua/clock.lua:2 get_time read_time", nil,
+	{ ["lua/clock.lua"] = CLOCK:gsub("get_time", "read_time"), ["lua/user.lua"] = CLOCK_USER:gsub("get_time", "read_time") })
+
+expect("an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"] = CLOCK_USER }, "lua/clock.lua:1 Clock Timer\nlua/clock.lua:8 Clock Timer", nil,
+	{ ["lua/clock.lua"] = CLOCK:gsub("Clock", "Timer"), ["lua/user.lua"] = CLOCK_USER:gsub("Clock", "Timer") })
 
 expect("rules", { ["lua/a.lua"] = "local function f(told, items)\n\t--: is(told, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, one in ipairs(items) do told(one) end\nend\nreturn f\n" }, "", { "lua" },
 	{ ["lua/a.lua"] = "local function f(callback, items)\n\t--: is(callback, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, item in ipairs(items) do callback(item) end\nend\nreturn f\n" })

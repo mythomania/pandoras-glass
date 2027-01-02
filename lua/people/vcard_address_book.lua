@@ -12,13 +12,13 @@ local hash = require("web.hash")
 local json = require("web.json")
 local people = require("people.people")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
 --: AddressBookDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(AddressBookDependencies, results.EventLoop)
---: Options = { dependencies = AddressBookDependencies, card_store = card.Cards, format = content_lines.Format, name = String, poll_ms = Number }
+--: Options = { dependencies = AddressBookDependencies, card_store = card.Cards, format = content_lines.ContentLineFormat, name = String, poll_ms = Number }
 --: local Component = schema.Fields
 --: local Person = people.Person
 --: local Property = fields.Property
@@ -35,7 +35,7 @@ local function parts_of(property)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	if property then for i, one in ipairs(schema.items(property.value) or { property.value }) do all[i] = fields.plain(one) end end
+	if property then for i, one in ipairs(schema.items_from_json(property.value) or { property.value }) do all[i] = fields.plain(one) end end
 	return all
 end
 local function structured(parts)
@@ -222,7 +222,7 @@ function M.address_book(options)
 	local function text_of(own)
 		--: is(own, Component)
 		--: returns(String)
-		return content_lines.write(format, { discriminator = "object", fields = own }, "VCARD")
+		return content_lines.format_component(format, { discriminator = "object", fields = own }, "VCARD")
 	end
 	local function no(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))
@@ -247,7 +247,7 @@ function M.address_book(options)
 	make = function(kept)
 		--: is(kept, card.Card)
 		--: returns(Optional(Person))
-		local own, replace = schema.fields(content_lines.parse(format, kept.text)[1]), kept.replace
+		local own, replace = schema.fields_from_json(content_lines.parse_components(format, kept.text)[1]), kept.replace
 		if not own then return nil end
 		local component = own
 		local mail_addresses, phone_numbers, postal_addresses, links = {}, {}, {}, {}

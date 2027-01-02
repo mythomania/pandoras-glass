@@ -14,7 +14,9 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: Options = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), after = Function({ Number, Function({}, {}) }, {}) }
+--: is_data_type(Options)
 --: Derived = { format = String, as = String, action = String, endings = Set(String), cant = String, open = Function({ way.ViewerContext, Function({ Optional(way.View) }, {}) }, {}), first = Function({}, { Boolean }) }
+--: is_data_type(Derived)
 --: Asked = { answer = Optional(Boolean), hear = Optional(Function({ Boolean }, {})) }
 --: DerivedViews = { other = Function({ Derived }, { also.AlternativeView }), ahead = Function({ way.Viewer, Set(String) }, { way.Viewer }) }
 
@@ -65,7 +67,7 @@ function M.new(o)
 		return other
 	end, ahead = function(inner, endings)
 		local own = { id = inner.id, supported_type_name = inner.supported_type_name, open = function(around, told)
-			local ending = texts.fold(around.resource.name:match("%.([^.]+)$") or "")
+			local ending = texts.lowercase_ascii(around.resource.name:match("%.([^.]+)$") or "")
 			if endings[ending] then for _, one in ipairs(known) do if one.endings[ending] then ask(one, around) end end end
 			inner.open(around, told)
 		end, create_thumbnail = inner.create_thumbnail, on_demand_options = inner.on_demand_options } --: is(own, way.Viewer)

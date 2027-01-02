@@ -8,7 +8,7 @@
 -- Taken for granted: that a program offers its best types first or at least honestly, and that who offers a file next to its bytes means
 -- the file, which has a name and all there is to know about it.
 local encodings = require("unicode.encodings")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local selections = require("window.data_exchange")
 
 local M = {}
@@ -18,6 +18,7 @@ local M = {}
 --: ReceivedItem = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), media_type = Optional(String), text = Optional(String), link = Optional(String), source_url = Optional(String), title = Optional(String) }
 --: Done = Function({ List(ReceivedItem), Optional(String) }, {})
 --: Tools = { path_exists = Function({ String }, { Boolean }), schedule_timeout = Function({ Function({}, {}) }, {}) }
+--: is_data_type(Tools)
 -- picture: where the picture that is dragged is from. link: where what is dragged leads to.
 --: About = { picture = Optional(String), link = Optional(String), title = Optional(String), name = Optional(String) }
 
@@ -102,7 +103,7 @@ end
 local function plain(data)
 	--: is(data, String)
 	--: returns(String)
-	if data:find("%z") then data = encodings.decoded(data, "utf-16le") end
+	if data:find("%z") then data = encodings.decode_reversibly(data, "utf-16le") end
 	return (data:gsub("%z", ""))
 end
 M.plain = plain
@@ -168,7 +169,7 @@ local function read_about(given, tools, told)
 	--: is(tools, Tools)
 	--: is(told, Function({ About }, {}))
 	--: returns()
-	local about, all = {}, M.list_metadata_types(given.types) --: is(about, About)
+	local about, all = {}, M.list_metadata_types(given.media_types) --: is(about, About)
 	local function go_on(i)
 		--: is(i, Number)
 		--: returns()
@@ -193,7 +194,7 @@ function M.read_items(given, tools, done)
 	--: is(tools, Tools)
 	--: is(done, Done)
 	--: returns()
-	local tried, address, why = candidates(given.types), nil, nil
+	local tried, address, why = candidates(given.media_types), nil, nil
 	--: is(address, Optional(String))
 	--: is(why, Optional(String))
 	local about = {} --: is(about, About)
@@ -218,7 +219,7 @@ function M.read_items(given, tools, done)
 			local link = about.picture or address or about.link
 			return finish(link and { { link = link, title = about.title } } or {})
 		end
-		local is_text = mime == selections.find_text_type(given.types)
+		local is_text = mime == selections.find_text_type(given.media_types)
 		local function came_in(data)
 			--: is(data, Optional(String))
 			--: returns()
@@ -233,13 +234,13 @@ function M.read_items(given, tools, done)
 				end
 			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
 				-- Firefox encodes a picture that is dragged anew, in each type that it offers.
-				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), media_type = not mime:find(ANY) and mime or nil, source_url = about.picture, title = about.title }
+				came[1] = { is_converted = given.media_types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), media_type = not mime:find(ANY) and mime or nil, source_url = about.picture, title = about.title }
 			elseif mime == HTML then
 				-- Without any words it's only a picture, whose address is known.
 				local text = plain(data)
 				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, media_type = HTML } end
 			elseif not is_link(data) then
-				local link = link_files.address_of(data)
+				local link = link_files.find_web_address(data)
 				came[1] = link and { link = link, title = about.title } or { text = data }
 			end
 			if #came > 0 then finish(came) else go_on(at + 1) end

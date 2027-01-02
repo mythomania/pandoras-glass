@@ -10,8 +10,15 @@ local vdf = require("games.vdf")
 
 --: local Operation = results.Operation
 --: RunningSteamGame = { app_id = String, process_id = Number }
--- Implemented by linux.steam_plays. request_quit(process_id): Returns whether the game was asked to quit.
---: RunningSteamGames = { list_running_games = Function({}, { List(RunningSteamGame) }), request_quit = Function({ Number }, { Boolean }) }
+-- Implemented by linux.running_steam_games. request_quit(process_id): Returns whether the game was asked to quit.
+local RunningSteamGames = {} --: is_interface(RunningSteamGames)
+function RunningSteamGames.list_running_games()
+	--: returns(List(RunningSteamGame))
+end
+function RunningSteamGames.request_quit(process_id)
+	--: is(process_id, Number)
+	--: returns(Boolean)
+end
 --: OwnedGame = { app_id = String, metadata = games.GameMetadata }
 -- steam_folder: The folder that contains "steamapps".
 -- find_folder(path): Returns the folder of another Steam library, by its path in libraryfolders.vdf, or nil if it isn't accessible.

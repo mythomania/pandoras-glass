@@ -7,16 +7,16 @@ local asking = require("browser_client.resource_requests")
 local backgrounds = require("pdog.backgrounds")
 local browsers = require("web.browser")
 local carried = require("web.codec")
-local decoded = require("image.image")
+local decoded = require("image.image_reader")
 local changes = require("object_store.change_tracking")
 local files = require("files.file")
 local filled = require("browser_client.background_image")
 local folders = require("folders.folder")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local picture = require("pdog.viewers.image")
 local picture_edits = require("pdog.remote_image_edits")
 local pictures = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local results = require("results")
 local shown = require("ui.window_renderer")
@@ -30,11 +30,10 @@ local way = require("pdog.viewer")
 --: local File = files.File
 --: local PictureEdits = picture_edits.PictureEdits
 --: local Thing = thing.Resource
---: extends(decoded.ImageRectangle, filled.Part)
---: extends(decoded.ImageRectangle, tiled.Part)
---: extends(decoded.ImageRectangle, picture_edits.Area)
---: extends(turned.Step, planes.Step)
---: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
+--: extends(turned.ImageRectangle, picture_edits.Area)
+--: extends(turned.BlockGridAxis, planes.GridLines)
+--: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
+--: is_data_type(Options)
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
 local SIDE = 32
@@ -102,10 +101,10 @@ return function(o)
 			-- What the computer can do with it, once that is known.
 			local look = nil --: is(look, Optional(picture_edits.ImageFormatInfo))
 			local function shown_of(area)
-				--: is(area, Optional(tiled.Part))
+				--: is(area, Optional(turned.ImageRectangle))
 				--: returns(shown.LargeImage)
 				local own_picture = address and not area and picture_at(address, width, height) or nil
-				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.new(), tiles = tiles, address = address } --: is(large, tiled.Large)
+				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.create_change_log(), tiles = tiles, address = address } --: is(large, tiled.Large)
 				return pictures.give({ picture = own_picture, large = not own_picture and large or nil })
 			end
 			-- The same one for all of it, so that the elements that show it stay.
@@ -171,7 +170,7 @@ return function(o)
 							opened.is_png = result.value.is_png
 							local jpeg = result.value.jpeg
 							if jpeg then
-								local x, y = turned.grid(jpeg.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
+								local x, y = turned.get_displayed_block_grid(jpeg.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 								opened.grid = { x = x, y = y }
 							end
 							known()
@@ -195,7 +194,7 @@ return function(o)
 				is_over = true
 				stop()
 			end
-		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_named(wanted.file) })
+		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_nine_patch_file_name(wanted.file) })
 	end, create_thumbnail = function(begins, _, _, told, of)
 		-- The computer would open each text to find out that it's no picture.
 		if text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) and not begins:find("<svg", 1, true) then return told(nil) end

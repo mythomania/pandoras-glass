@@ -125,8 +125,8 @@ function T.a_finger_on_a_popup()
 	draw(win)
 	touch.down(0, 4, 4) touch.frame()
 	win:poll(-1)
-	local popup = assert(win:open_popup({ rect = { x = 0, y = 0, w = 10, h = 10 }, w = 60, h = 200, anchor = "bottom_left",
-		gravity = "bottom_right", grab = true }))
+	local popup = assert(win:open_popup({ anchor_rect = { x = 0, y = 0, width = 10, height = 10 }, device_width = 60, device_height = 200, anchor = "bottom_left",
+		gravity = "bottom_right", has_grab = true }))
 	eq(comp.popups[1].serial, 20, "the serial of the finger's press")
 	win:poll(-1)
 	draw(popup)

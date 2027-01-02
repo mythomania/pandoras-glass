@@ -1,56 +1,57 @@
--- What a text defines, for a list to go to: functions, classes, headings. By the grammars that color it, with other queries (data/languages/*/outline.scm), whose captures are the names of
--- the definitions, called by their kind: "function", "method", "heading". Parts in other languages aren't looked at.
---
---   outlines.languages(all) -> those of these languages that have such a query, for a writing.tree_colors of its own
---   outlines.read(colorer, name, text, bytes, told): bytes: its size. told(marks) later, once, in the order of the text; never if the text can't be read. Returns what stops it, or nil if nothing is known about the language
---   outlines.label(name) -> what people call this kind
-local colorers = require("writing.syntax_highlighter")
+-- The definitions and headings of a text, for an outline. They are captures of separate tree-sitter queries (data/languages/*/outline.scm),
+-- and the highlight name is the type of the definition: "function", "method", "heading". Parts in other languages aren't included.
+local syntax_highlighter = require("writing.syntax_highlighter")
 local languages = require("writing.languages")
 
 local M = {}
 
--- One that isn't here is shown as its query calls it.
+-- A type without a label is shown under the name of its capture.
 local LABELS = { ["function"] = "Function", method = "Method", constructor = "Constructor", property = "Property", macro = "Macro", class = "Class", struct = "Struct", union = "Union", enum = "Enum", interface = "Interface",
 	protocol = "Protocol", trait = "Trait", extension = "Extension", implementation = "Implementation", object = "Object", type = "Type", namespace = "Namespace", module = "Module", heading = "Heading", section = "Section",
 	rule = "Rule", table = "Table", view = "View" } --: is(LABELS, Map(String, String))
 
-function M.languages(all)
-	--: is(all, List(languages.Language))
+-- Returns the languages that have an outline query, with that query in place of the ones for highlighting. Create a separate
+-- tree-sitter highlighter for them.
+function M.list_outline_languages(known_languages)
+	--: is(known_languages, List(languages.Language))
 	--: returns(List(languages.Language))
-	local out = {} --: is(out, List(languages.Language))
-	for _, one in ipairs(all) do
-		local grammar = one.grammar
-		local query = grammar and grammar.outline
+	local outline_languages = {} --: is(outline_languages, List(languages.Language))
+	for _, language in ipairs(known_languages) do
+		local grammar = language.grammar
+		local query = grammar and grammar.outline_query_path
 		if grammar and query then
-			out[#out + 1] = { name = one.name, label = one.label, endings = one.endings, files = one.files, programs = one.programs, also = one.also, line = one.line, block_comment_markers = one.block_comment_markers,
-				grammar = { file = grammar.file, symbol = grammar.symbol, queries = { query }, first_wins = false, inner = "", within = {}, is_shipped = grammar.is_shipped }, is_hidden = one.is_hidden, is_template = one.is_template, blocks = one.blocks }
+			outline_languages[#outline_languages + 1] = { name = language.name, display_name = language.display_name, file_extensions = language.file_extensions, file_names = language.file_names, interpreter_names = language.interpreter_names, aliases = language.aliases, line_comment_marker = language.line_comment_marker, block_comment_markers = language.block_comment_markers,
+				grammar = { library_path = grammar.library_path, function_name = grammar.function_name, highlight_query_paths = { query }, first_pattern_wins = false, injection_query_path = "", commonly_injected_languages = {}, is_shipped = grammar.is_shipped }, is_hidden = language.is_hidden, is_template = language.is_template, block_words = language.block_words }
 		end
 	end
-	return out
+	return outline_languages
 end
 
-function M.read(colorer, name, text, bytes, told)
-	--: is(colorer, colorers.Colorer); is(name, String); is(text, String); is(bytes, Number); is(told, Function({ List(colorers.HighlightedRange) }, {}))
+-- byte_count: The size of the text. callback: Called once, later, with the definitions in the order of the text. It isn't called if the
+-- text can't be parsed. Returns a function that cancels the request, or nil if the language has no outline.
+function M.request_outline(highlighter, language_name, text, byte_count, callback)
+	--: is(highlighter, syntax_highlighter.SyntaxHighlighter); is(language_name, String); is(text, String); is(byte_count, Number); is(callback, Function({ List(syntax_highlighter.HighlightedRange) }, {}))
 	--: returns(Optional(Function({}, {})))
-	local colored = colorer.open(name, function(most) return bytes <= most and text or nil end, nil)
-	if not colored then return nil end
+	local session = highlighter.open_session(language_name, function(max_byte_count) return byte_count <= max_byte_count and text or nil end, nil)
+	if not session then return nil end
 	local is_over = false
 	local function stop()
 		--: returns()
 		if is_over then return end
 		is_over = true
-		colored.close()
+		session.close()
 	end
-	colored.ask(0, bytes, function(marks)
-		--: is(marks, List(colorers.HighlightedRange))
+	session.request_highlights(0, byte_count, function(ranges)
+		--: is(ranges, List(syntax_highlighter.HighlightedRange))
 		if is_over then return end
 		stop()
-		told(marks)
+		callback(ranges)
 	end)
 	return stop
 end
 
-function M.label(name)
+-- Returns the name of this type of definition for the user.
+function M.get_definition_type_label(name)
 	--: is(name, String)
 	--: returns(String)
 	return LABELS[name] or name

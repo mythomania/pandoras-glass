@@ -94,7 +94,7 @@ local function sum_of(all, state)
 	local own = known[state + 1]
 	local found = own and own[all]
 	if found then return found end
-	local left, right = pieces.halves(all)
+	local left, right = pieces.get_parts(all)
 	local sum = nil --: is(sum, Optional(Sum))
 	if left and right then
 		local a = sum_of(left, state)
@@ -102,7 +102,7 @@ local function sum_of(all, state)
 		local lowest = a.by + b.lowest
 		sum = { by = a.by + b.by, lowest = min(a.lowest, lowest), commas = (a.lowest <= lowest and a.commas or 0) + (lowest <= a.lowest and b.commas or 0), odd = (a.lowest <= lowest and a.odd or 0) + (lowest <= a.lowest and b.odd or 0), state = b.state }
 	else
-		local text, first, last = pieces.bytes_of(all)
+		local text, first, last = pieces.get_backing_string(all)
 		local _, depth, lowest, commas, odd, after = scan(text, first, last, state, 0, 0, 0, 0, -huge, -1)
 		sum = { by = depth, lowest = lowest, commas = commas, odd = odd, state = after }
 	end
@@ -114,8 +114,8 @@ end
 local function go(all, start, walk)
 	--: is(all, Pieces); is(start, Number); is(walk, Walk)
 	--: returns()
-	if start + all.bytes <= walk.from or start >= walk.to then return end
-	if start >= walk.from and start + all.bytes <= walk.to then
+	if start + all.byte_count <= walk.from or start >= walk.to then return end
+	if start >= walk.from and start + all.byte_count <= walk.to then
 		local sum = sum_of(all, walk.state)
 		local lowest = walk.depth + sum.lowest
 		if lowest > 0 or lowest == 0 and (walk.target < 0 or walk.commas + sum.commas < walk.target) then
@@ -124,13 +124,13 @@ local function go(all, start, walk)
 			return
 		end
 	end
-	local left, right = pieces.halves(all)
+	local left, right = pieces.get_parts(all)
 	if left and right then
 		go(left, start, walk)
-		if not walk.at then go(right, start + left.bytes, walk) end
+		if not walk.at then go(right, start + left.byte_count, walk) end
 		return
 	end
-	local text, first, last = pieces.bytes_of(all)
+	local text, first, last = pieces.get_backing_string(all)
 	local at, depth, _, commas, odd, state = scan(text, first + max(0, walk.from - start), min(last, first - 1 + walk.to - start), walk.state, walk.depth, 0, walk.commas, walk.odd, 0, walk.target)
 	walk.depth, walk.commas, walk.odd, walk.state = depth, commas, odd, state
 	if at then walk.at = start + at - first end

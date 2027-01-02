@@ -3,7 +3,7 @@
 -- Prints the errors.
 -- check.lua [--time] --all: checks those that repository.lua lists for it instead, only the names in files without types, and names those files.
 -- check.lua --shorten <list> --all: prints instead what is left of that list of exceptions without what no longer belongs there. Fails if any file has an error, as then not all is known.
--- Also holds the files to the conventions of repository.lua about functions. Only with --all does it say what no longer belongs into their lists.
+-- Also holds the files to the conventions of repository.lua about functions, interfaces and loaded implementations. Only with --all does it say what no longer belongs into their lists.
 -- check.lua --workers <count> ...: as either, with so many more processes that check files at the same time and keep
 --   the results, see workers.lua. What is printed is the same.
 -- check.lua --worker <pipe> <number>: one of those, which worker.lua starts. It reads the number of Lua files, a line for each,
@@ -149,15 +149,19 @@ for _, one in ipairs(check.errors()) do
 		errors[#errors + 1] = one
 	end
 end
+-- change.lua runs this and has another use for what it finds than printing it.
+if outside.take_result then
+	return outside.take_result(errors, check.convention_declarations())
+end
 -- What an entry of a list is about is only known if that file was checked and has no error.
 local is_all_known = is_all and #errors == 0
 if shortened and not is_all_known then
 	outside.print_error(errors[1] and show_all(errors, read) or "--shorten needs --all")
 	return false
 end
-local broken, lists = conventions.check(repository.conventions, { ["function"] = check.undeclared_functions() }, read)
+local broken, lists = conventions.check(repository.conventions, check.convention_declarations(), read)
 if shortened then
-	outside.print((assert(lists[shortened], "no convention about functions has this list"):gsub("\n$", "")))
+	outside.print((assert(lists[shortened], "no convention that this program checks has this list"):gsub("\n$", "")))
 	return true
 end
 for _, one in ipairs(broken) do

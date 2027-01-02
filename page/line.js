@@ -1,6 +1,6 @@
 // The page's side of the connection to the objects that the program shares with it. The generated handed.js calls it. The messages are
-// described in docs/javascript.md, "Messages"; lua/web/shared_object_server.lua is the other side.
-import { Changes } from "./object_store/change_tracking.js";
+// described in docs/javascript.md, "WebSocket messages"; lua/web/shared_object_server.lua is the other side.
+import { ChangeLog } from "./object_store/change_tracking.js";
 import { items, number, text, wrong } from "./values.js";
 /** @import { Json } from "./values.js" */
 
@@ -60,7 +60,7 @@ const NO_LINE = "No connection.", TOO_MUCH = "Too much data at once.", FAILED = 
 
 /** @param {Options} o */
 export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [], first = [] }) {
-	const changes = new Changes();
+	const changes = new ChangeLog();
 	/**
 	 * A subscription to a value. what: The object, the function and the arguments. r: The number of the subscription in this connection,
 	 * 0 if it wasn't sent yet. unused: The time in ms at which it was first found that nothing reads the value.
@@ -408,7 +408,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			const values = new Map();
 			return (args) => {
 				const what = [thing, name, args], key = JSON.stringify(what);
-				changes.read(key);
+				changes.record_read(key);
 				const there = readings.get(key);
 				if (there) there.unused = undefined;
 				else {
@@ -459,7 +459,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		},
 		/** @returns {State} */
 		state() {
-			changes.read("state");
+			changes.record_read("state");
 			return state;
 		},
 		/** Connects again immediately instead of waiting for the delay. Has no effect unless the connection is broken. */

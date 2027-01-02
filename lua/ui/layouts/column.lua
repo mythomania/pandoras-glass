@@ -1,50 +1,55 @@
--- Below each other, each with the full available width. Words that are too long for it are broken.
-local types = require("ui.layouts.layout_interface")
+-- A layout that places children below each other with the full available width. Words that are too long for it are broken.
+local layout_interface = require("ui.layouts.layout_interface")
+
+local M = {}
 
 local max = math.max
 
--- to_start: height that is left over stays empty at the end, instead of being shared among the children.
---: Down = { discriminator = "down", gap_rem = Optional(Number), to_start = Optional(Boolean) }
+-- should_align_to_start: leave the remaining height empty at the end instead of distributing it among the children.
+--: ColumnStyle = { discriminator = "down", gap_rem = Optional(Number), should_align_to_start = Optional(Boolean) }
 
-return function(o)
-	--: is(o, Down)
-	local gap = o.gap_rem or 0
-	local arrangement = {
-		widths = function(kids)
-			--: is(kids, types.Kids)
-			local least, most = 0, 0
-			for i = 1, kids.count do
-				local a, b = kids.widths(i)
-				least, most = max(least, kids.least(i) or a), max(most, b)
+function M.create_layout(style)
+	--: is(style, ColumnStyle)
+	--: returns(layout_interface.Layout)
+	local gap = style.gap_rem or 0
+	local layout = {
+		compute_intrinsic_widths = function(children)
+			--: is(children, layout_interface.LayoutChildren)
+			local min_width, preferred_width = 0, 0
+			for i = 1, children.count do
+				local a, b = children.get_intrinsic_widths(i)
+				min_width, preferred_width = max(min_width, children.get_min_and_empty_width(i) or a), max(preferred_width, b)
 			end
-			return least, most
+			return min_width, preferred_width
 		end,
-		place = function(room, kids)
-			--: is(room, types.Room)
-			--: is(kids, types.Kids)
-			local w, high, heights = room.w, max(0, kids.count - 1) * gap, {}
+		place_children = function(available_size, children)
+			--: is(available_size, layout_interface.AvailableSize)
+			--: is(children, layout_interface.LayoutChildren)
+			local width, height, heights = available_size.width, max(0, children.count - 1) * gap, {}
 			--: is(heights, List(Number))
-			for i = 1, kids.count do
-				local h = kids.height(i, w)
-				heights[i], high = h, high + h
+			for i = 1, children.count do
+				local child_height = children.measure_height(i, width)
+				heights[i], height = child_height, height + child_height
 			end
-			local left = max(0, (room.h or 0) - high)
-			local more, y = o.to_start and 0 or left / max(1, kids.count), 0
-			for i = 1, kids.count do
-				local h = (heights[i] or 0) + more
-				kids.put(i, 0, y, w, more > 0 and h or nil)
-				y = y + h + gap
+			local remaining_height = max(0, (available_size.height or 0) - height)
+			local extra_height, y = style.should_align_to_start and 0 or remaining_height / max(1, children.count), 0
+			for i = 1, children.count do
+				local row_height = (heights[i] or 0) + extra_height
+				children.place_child(i, 0, y, width, extra_height > 0 and row_height or nil)
+				y = y + row_height + gap
 			end
-			return high + left
+			return height + remaining_height
 		end,
-		css = function()
+		create_css_declarations = function()
 			local css = { "display: grid", "grid-template-columns: 100%" }
 			--: is(css, List(String))
-			if o.to_start then css[#css + 1] = "align-content: start" end
-			if gap > 0 then css[#css + 1] = "gap: " .. types.rem(gap) end
+			if style.should_align_to_start then css[#css + 1] = "align-content: start" end
+			if gap > 0 then css[#css + 1] = "gap: " .. layout_interface.format_rem(gap) end
 			return css
 		end,
 	}
-	--: is(arrangement, types.Arrangement)
-	return arrangement
+	--: is(layout, layout_interface.Layout)
+	return layout
 end
+
+return M

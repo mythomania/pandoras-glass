@@ -7,11 +7,11 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "32e13ba4"
+local TYPES_HASH = "36c671e2"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
-local Writing_by_registered_object = weak_maps.create() --: is(Writing_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.Writing))
-local Writing_addresses = weak_maps.create() --: is(Writing_addresses, weak_maps.WeakTable(file.Writing, String))
+local FileContentWriter_by_registered_object = weak_maps.create() --: is(FileContentWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.FileContentWriter))
+local FileContentWriter_addresses = weak_maps.create() --: is(FileContentWriter_addresses, weak_maps.WeakTable(file.FileContentWriter, String))
 local File_by_registered_object = weak_maps.create() --: is(File_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.File))
 local File_addresses = weak_maps.create() --: is(File_addresses, weak_maps.WeakTable(file.File, String))
 
@@ -44,13 +44,13 @@ function M.Range(_)
 		--: is(value, file.Range)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("count_bytes", codec.number.write(value.count_bytes, path .. "/count_bytes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("byte_count", codec.number.write(value.byte_count, path .. "/byte_count")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(file.Range)
 		local fields = json_validation.expect_fields(value)
-		return { from_byte = codec.number.read(fields.from_byte), count_bytes = codec.number.read(fields.count_bytes) }
+		return { from_byte = codec.number.read(fields.from_byte), byte_count = codec.number.read(fields.byte_count) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))
@@ -59,14 +59,14 @@ function M.Range(_)
 	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Writing(endpoint)
+function M.FileContentWriter(endpoint)
 	--: is(endpoint, codec.Endpoint)
-	--: returns(codec.JsonCodec(file.Writing))
+	--: returns(codec.JsonCodec(file.FileContentWriter))
 	local function write(value, path)
-		--: is(value, file.Writing)
+		--: is(value, file.FileContentWriter)
 		--: is(path, String)
 		--: returns(String)
-		local address = Writing_addresses.get(value)
+		local address = FileContentWriter_addresses.get(value)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local write_function = value.write
@@ -82,25 +82,25 @@ function M.Writing(endpoint)
 		remote_methods["cancel"] = { side_effects = "changes", call = function(_, result_path, callback)
 			return codec.serve_call(cancel_function, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "files.file.Writing", codec.join_fields({  }), remote_methods)
-		Writing_by_registered_object.set(registered_object, value)
+		local registered_object = endpoint.register_object(path, "files.file.FileContentWriter", codec.join_fields({  }), remote_methods)
+		FileContentWriter_by_registered_object.set(registered_object, value)
 		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(file.Writing)
+		--: returns(file.FileContentWriter)
 		local fields = json_validation.expect_fields(value)
 		local address = json_validation.expect_text(fields.at)
 		if json_validation.is_null_or_missing(fields.can) then
 			local registered_object = endpoint.find_object(address)
-			return registered_object and Writing_by_registered_object.get(registered_object) or json_validation.reject("Writing")
+			return registered_object and FileContentWriter_by_registered_object.get(registered_object) or json_validation.reject("FileContentWriter")
 		end
 		local remote_object = {
 			write = function(argument, callback) return codec.call_remote_method(endpoint, address, "write", "changes", codec.content.write(argument, ""), codec.no_value, callback) end,
 			finish = function(callback) return codec.call_remote_method(endpoint, address, "finish", "changes", nil, M.File(endpoint), callback) end,
 			cancel = function(callback) return codec.call_remote_method(endpoint, address, "cancel", "changes", nil, codec.no_value, callback) end,
-		} --: is(remote_object, file.Writing)
-		Writing_addresses.set(remote_object, address)
+		} --: is(remote_object, file.FileContentWriter)
+		FileContentWriter_addresses.set(remote_object, address)
 		return remote_object
 	end
 	local function key_from_value()
@@ -136,11 +136,11 @@ function M.File(endpoint)
 				return codec.serve_call(function(on_result) return replace_function(argument, on_result) end, M.File(endpoint), result_path, callback)
 			end }
 		end
-		local replace_in_pieces_function = value.replace_in_pieces
-		if replace_in_pieces_function then
-			remote_methods["replace_in_pieces"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+		local replace_in_chunks_function = value.replace_in_chunks
+		if replace_in_chunks_function then
+			remote_methods["replace_in_chunks"] = { side_effects = "changes", call = function(json_value, result_path, callback)
 				local argument = M.ExpectedContentSize(endpoint).read(json_value)
-				return codec.serve_call(function(on_result) return replace_in_pieces_function(argument, on_result) end, M.Writing(endpoint), result_path, callback)
+				return codec.serve_call(function(on_result) return replace_in_chunks_function(argument, on_result) end, M.FileContentWriter(endpoint), result_path, callback)
 			end }
 		end
 		local set_is_program_function = value.set_is_program
@@ -190,7 +190,7 @@ function M.File(endpoint)
 				return codec.serve_call(function(on_result) return remove_property_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "files.file.File", codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")), codec.serialize_field("changed_at_unix_seconds", codec.optional(codec.number).write(value.changed_at_unix_seconds, path .. "/changed_at_unix_seconds")), codec.serialize_field("version", codec.optional(codec.text).write(value.version, path .. "/version")), codec.serialize_field("is_program", codec.optional(codec.boolean).write(value.is_program, path .. "/is_program")), codec.serialize_field("unpacks_before_bytes", codec.optional(codec.number).write(value.unpacks_before_bytes, path .. "/unpacks_before_bytes")), codec.serialize_field("data_losses_on_change", codec.list(codec.data_loss, endpoint).write(value.data_losses_on_change, path .. "/data_losses_on_change")), codec.serialize_field("is_size_needed_first", codec.optional(codec.boolean).write(value.is_size_needed_first, path .. "/is_size_needed_first")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "files.file.File", codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")), codec.serialize_field("changed_at_unix_seconds", codec.optional(codec.number).write(value.changed_at_unix_seconds, path .. "/changed_at_unix_seconds")), codec.serialize_field("version", codec.optional(codec.text).write(value.version, path .. "/version")), codec.serialize_field("is_program", codec.optional(codec.boolean).write(value.is_program, path .. "/is_program")), codec.serialize_field("unpacked_bytes_before_start", codec.optional(codec.number).write(value.unpacked_bytes_before_start, path .. "/unpacked_bytes_before_start")), codec.serialize_field("data_losses_on_change", codec.list(codec.data_loss, endpoint).write(value.data_losses_on_change, path .. "/data_losses_on_change")), codec.serialize_field("is_size_needed_first", codec.optional(codec.boolean).write(value.is_size_needed_first, path .. "/is_size_needed_first")) }), remote_methods)
 		File_by_registered_object.set(registered_object, value)
 		return registered_object.object_json
 	end
@@ -210,12 +210,12 @@ function M.File(endpoint)
 			changed_at_unix_seconds = codec.optional(codec.number).read(fields.changed_at_unix_seconds),
 			version = codec.optional(codec.text).read(fields.version),
 			is_program = codec.optional(codec.boolean).read(fields.is_program),
-			unpacks_before_bytes = codec.optional(codec.number).read(fields.unpacks_before_bytes),
+			unpacked_bytes_before_start = codec.optional(codec.number).read(fields.unpacked_bytes_before_start),
 			data_losses_on_change = codec.list(codec.data_loss, endpoint).read(fields.data_losses_on_change),
 			read = function(callback) return codec.call_remote_method(endpoint, address, "read", "reads", nil, codec.content, callback) end,
 			read_part = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_part", "reads", M.Range(endpoint).write(argument, ""), codec.content, callback) end,
 			replace = method_names["replace"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "replace", "can repeat", codec.content.write(argument, ""), M.File(endpoint), callback) end or nil,
-			replace_in_pieces = method_names["replace_in_pieces"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "replace_in_pieces", "changes", M.ExpectedContentSize(endpoint).write(argument, ""), M.Writing(endpoint), callback) end or nil,
+			replace_in_chunks = method_names["replace_in_chunks"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "replace_in_chunks", "changes", M.ExpectedContentSize(endpoint).write(argument, ""), M.FileContentWriter(endpoint), callback) end or nil,
 			is_size_needed_first = codec.optional(codec.boolean).read(fields.is_size_needed_first),
 			set_is_program = method_names["set_is_program"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_is_program", "can repeat", codec.boolean.write(argument, ""), M.File(endpoint), callback) end or nil,
 			set_changed_at = method_names["set_changed_at"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_changed_at", "can repeat", codec.number.write(argument, ""), M.File(endpoint), callback) end or nil,

@@ -1,10 +1,9 @@
--- The commands of TeX, and of AMS's packages, that stand for a single sign, as KaTeX and pandoc know them, by what class of atom they are (The TeXbook, chapter 17).
---
---   symbols[name] -> { class, text }; name: without "\\"
---: Symbol = { class = String, text = String }
+-- The commands of TeX and of the AMS packages for single symbols, as in KaTeX and pandoc, with their atom class (The TeXbook, chapter 17).
+-- The keys have no backslash.
+--: Symbol = { symbol_class = String, text = String }
 
--- letter: a letter of the formula, slanted; upright: one that stands upright.
-local LISTS = {
+-- letter: an italic letter. upright: an upright letter.
+local SYMBOLS_BY_CLASS = {
 	letter = "alpha α beta β gamma γ delta δ epsilon ϵ varepsilon ε zeta ζ eta η theta θ vartheta ϑ iota ι kappa κ varkappa ϰ lambda λ mu μ nu ν xi ξ omicron ο pi π varpi ϖ rho ρ varrho ϱ sigma σ varsigma ς " ..
 		"tau τ upsilon υ phi ϕ varphi φ chi χ psi ψ omega ω digamma ϝ imath ı jmath ȷ partial ∂ varGamma Γ varDelta Δ varTheta Θ varLambda Λ varXi Ξ varPi Π varSigma Σ varUpsilon Υ varPhi Φ varPsi Ψ varOmega Ω",
 	upright = "Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Upsilon Υ Phi Φ Psi Ψ Omega Ω nabla ∇ hbar ℏ hslash ℏ ell ℓ wp ℘ Re ℜ Im ℑ aleph ℵ beth ℶ gimel ℷ daleth ℸ eth ð mho ℧ Finv Ⅎ Game ⅁ " ..
@@ -34,24 +33,24 @@ local LISTS = {
 	open = "{ { lbrace { lbrack [ langle ⟨ lfloor ⌊ lceil ⌈ lgroup ⟮ lmoustache ⎰ lvert | lVert ‖ ulcorner ⌜ llcorner ⌞ llbracket ⟦",
 	close = "} } rbrace } rbrack ] rangle ⟩ rfloor ⌋ rceil ⌉ rgroup ⟯ rmoustache ⎱ rvert | rVert ‖ urcorner ⌝ lrcorner ⌟ rrbracket ⟧",
 	punct = "colon :",
-	-- With what is above and below them above and below when the formula stands alone.
+	-- In display style, their limits are above and below.
 	op = "sum ∑ prod ∏ coprod ∐ bigcap ⋂ bigcup ⋃ bigvee ⋁ bigwedge ⋀ bigoplus ⨁ bigotimes ⨂ bigodot ⨀ biguplus ⨄ bigsqcup ⨆ bigsqcap ⨅",
 	integral = "int ∫ iint ∬ iiint ∭ iiiint ⨌ oint ∮ oiint ∯ oiiint ∰ intop ∫ smallint ∫",
 	["function"] = "sin sin cos cos tan tan cot cot sec sec csc csc sinh sinh cosh cosh tanh tanh coth coth arcsin arcsin arccos arccos arctan arctan arg arg deg deg dim dim exp exp hom hom ker ker lg lg ln ln log log " ..
 		"sh sh ch ch th th tg tg ctg ctg cotg cotg cosec cosec arctg arctg arcctg arcctg",
 	limit = "lim lim limsup lim_sup liminf lim_inf max max min min sup sup inf inf det det gcd gcd Pr Pr injlim inj_lim projlim proj_lim argmax arg_max argmin arg_min",
 }
---: is(LISTS, Map(String, String))
+--: is(SYMBOLS_BY_CLASS, Map(String, String))
 
 local M = {}
 --: is(M, Map(String, Symbol))
 
-for class, list in pairs(LISTS) do
+for symbol_class, list in pairs(SYMBOLS_BY_CLASS) do
 	for name, text in list:gmatch("(%S+) (%S+)") do
-		local shown = text
-		-- A thin space.
-		if class == "limit" then shown = text:gsub("_", "\226\128\137") end
-		M[name] = { class = class, text = shown }
+		local symbol_text = text
+		-- Thin spaces, as in "lim sup".
+		if symbol_class == "limit" then symbol_text = text:gsub("_", "\226\128\137") end
+		M[name] = { symbol_class = symbol_class, text = symbol_text }
 	end
 end
 

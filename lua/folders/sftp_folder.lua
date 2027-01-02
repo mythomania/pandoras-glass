@@ -28,8 +28,8 @@ local sftp = require("services.sftp")
 --: local Attributes = sftp.ATTRS
 --: LatestAttributes = { attributes = Attributes }
 --: RenamePaths = { oldpath = String, newpath = String }
---: extends(RenamePaths, sftp.Rename_takes)
---: extends(RenamePaths, sftp.Rename_over_takes)
+--: extends(RenamePaths, sftp.Rename_arguments)
+--: extends(RenamePaths, sftp.Rename_over_arguments)
 
 local MAX_BYTES_IN_FLIGHT = 8 * 2 ^ 20
 -- POSIX file modes: S_IFMT, S_IFDIR, S_IFREG and S_IFLNK. The draft only says that they are in `permissions`. The lower bits are the access
@@ -74,7 +74,7 @@ return function(options)
 		--: is(on_error, Function({ results.ErrorResult }, {}))
 		--: is(continuation, Function({ Attributes }, {}))
 		--: returns()
-		operation_sequence.set_current_operation(sftp.lstat(connection, { path = path }, results_from_responses.expect(false, on_error, continuation)))
+		operation_sequence.set_current_operation(sftp.lstat(connection, { path = path }, results_from_responses.create_response_callback(false, on_error, continuation)))
 	end
 
 	-- Compares everything that the protocol provides for this type.
@@ -164,7 +164,7 @@ return function(options)
 				--: is(chunk, String)
 				--: is(write_callback, results.ResultCallback(NoValue))
 				--: returns(Operation)
-				return sftp.put(connection, { path = temporary_path, content = chunk, offset = write_offset }, results_from_responses.expect(false, write_callback, function()
+				return sftp.put(connection, { path = temporary_path, content = chunk, offset = write_offset }, results_from_responses.create_response_callback(false, write_callback, function()
 					write_offset = (write_offset or 0) + #chunk
 					write_callback(results.success_without_value)
 				end))
@@ -176,13 +176,13 @@ return function(options)
 					-- If the name exists, the server only reports "Failure", so check it first.
 					check_target(operation_sequence, finish_callback, function()
 						local rename_paths = { oldpath = temporary_path, newpath = path } --: is(rename_paths, RenamePaths)
-						if attributes then operation_sequence.set_current_operation(sftp.rename_over(connection, rename_paths, results_from_responses.expect(true, finish_callback, report_result)))
-						else operation_sequence.set_current_operation(sftp.rename(connection, rename_paths, results_from_responses.expect(true, finish_callback, report_result))) end
+						if attributes then operation_sequence.set_current_operation(sftp.rename_over(connection, rename_paths, results_from_responses.create_response_callback(true, finish_callback, report_result)))
+						else operation_sequence.set_current_operation(sftp.rename(connection, rename_paths, results_from_responses.create_response_callback(true, finish_callback, report_result))) end
 					end)
 				end
 				local function set_permissions()
 					if not permission_attributes then return rename_to_target() end
-					operation_sequence.set_current_operation(sftp.setstat(connection, { path = temporary_path, attrs = permission_attributes }, results_from_responses.expect(false, finish_callback, rename_to_target)))
+					operation_sequence.set_current_operation(sftp.setstat(connection, { path = temporary_path, attrs = permission_attributes }, results_from_responses.create_response_callback(false, finish_callback, rename_to_target)))
 				end
 				if write_offset then set_permissions() else
 					operation_sequence.set_current_operation(write("", function(result) if result.discriminator == "done" then set_permissions() else finish_callback(result) end end))
@@ -216,7 +216,7 @@ return function(options)
 		local operation_sequence = results.create_operation_sequence()
 		check_unchanged(operation_sequence, path, name, expected_attributes, on_error, function()
 			check_name_available(operation_sequence, new_path, new_name, on_error, function()
-				operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = new_path }, results_from_responses.expect(true, on_error, function()
+				operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = new_path }, results_from_responses.create_response_callback(true, on_error, function()
 					read_renamed_attributes(operation_sequence, new_path, on_error, function(new_attributes)
 						if not is_unchanged(new_attributes, expected_attributes) then return restore_name(operation_sequence, new_path, path, name, on_error) end
 						if path ~= new_path then locations.record_rename(path, new_path) end
@@ -255,7 +255,7 @@ return function(options)
 		local function remove_path(current_path)
 			--: is(current_path, String)
 			--: returns()
-			operation_sequence.set_current_operation(sftp.remove(connection, { filename = current_path }, results_from_responses.expect(true, function(error_result)
+			operation_sequence.set_current_operation(sftp.remove(connection, { filename = current_path }, results_from_responses.create_response_callback(true, function(error_result)
 				if current_path == path or error_result.discriminator == "unclear" then return callback(error_result) end
 				operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = current_path, newpath = path }, function() callback(error_result) end))
 			end, function()
@@ -295,26 +295,26 @@ return function(options)
 			data_losses_on_change = {},
 			read = function(callback)
 				local operation_sequence = results.create_operation_sequence_with_progress()
-				local error_message = files.problem_of_size(attributes.size or 0)
+				local error_message = files.find_size_error(attributes.size or 0)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
-				operation_sequence.set_current_operation(sftp.get(connection, { path = path }, results_from_responses.expect(false, callback, function(content) callback(results.success(content)) end),
-					{ progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total_count = total_bytes, unit = "bytes" }) end }))
+				operation_sequence.set_current_operation(sftp.get(connection, { path = path }, results_from_responses.create_response_callback(false, callback, function(content) callback(results.success(content)) end),
+					{ on_progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total_count = total_bytes, unit = "bytes" }) end }))
 				return operation_sequence.operation
 			end,
 			read_part = function(range, callback)
 				local operation_sequence = results.create_operation_sequence()
 				check_unchanged(operation_sequence, path, name, attributes, callback, function()
-					operation_sequence.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.count_bytes }, results_from_responses.expect(false, callback, function(content) callback(results.success(content)) end)))
+					operation_sequence.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.byte_count }, results_from_responses.create_response_callback(false, callback, function(content) callback(results.success(content)) end)))
 				end)
 				return operation_sequence.operation
 			end,
-			replace = function(content, callback) return files.write_whole(open_replacement_writer, content, MAX_BYTES_IN_FLIGHT, callback) end,
-			replace_in_pieces = function(_, callback) return open_replacement_writer(callback) end,
+			replace = function(content, callback) return files.write_in_chunks(open_replacement_writer, content, MAX_BYTES_IN_FLIGHT, callback) end,
+			replace_in_chunks = function(_, callback) return open_replacement_writer(callback) end,
 			set_is_program = permissions and function(is_executable, callback)
 				local operation_sequence = results.create_operation_sequence()
 				local new_attributes = { permissions = permissions_with_executable(permissions % PERMISSION_LIMIT, is_executable) } --: is(new_attributes, Attributes)
 				check_unchanged(operation_sequence, path, name, attributes, callback, function()
-					operation_sequence.set_current_operation(sftp.setstat(connection, { path = path, attrs = new_attributes }, results_from_responses.expect(true, callback, function()
+					operation_sequence.set_current_operation(sftp.setstat(connection, { path = path, attrs = new_attributes }, results_from_responses.create_response_callback(true, callback, function()
 						read_renamed_attributes(operation_sequence, path, callback, function(updated_attributes) callback(results.success(file_after_change(updated_attributes))) end)
 					end)))
 				end)
@@ -377,7 +377,7 @@ return function(options)
 		end
 		local subfolder = folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
 			-- The server refuses this for anything except empty folders.
-			return sftp.rmdir(connection, { path = path }, results_from_responses.expect(true, callback, function()
+			return sftp.rmdir(connection, { path = path }, results_from_responses.create_response_callback(true, callback, function()
 				locations.record_removal(path)
 				callback(results.success_without_value)
 			end))
@@ -421,15 +421,15 @@ return function(options)
 					if file_type == REGULAR_FILE_TYPE then return callback(results.success(M.create_file_entry(entry_path, name, attributes))) end
 					if file_type == DIRECTORY_TYPE then return callback(results.success(M.create_subfolder_entry(entry_path, name))) end
 					if file_type ~= SYMBOLIC_LINK_TYPE then return callback(results.success(create_other_entry(entry_path, name, attributes))) end
-					operation_sequence.set_current_operation(sftp.readlink(connection, { path = entry_path }, results_from_responses.expect(false, callback, function(link_targets)
+					operation_sequence.set_current_operation(sftp.readlink(connection, { path = entry_path }, results_from_responses.create_response_callback(false, callback, function(link_targets)
 						callback(results.success(create_link_entry(entry_path, name, attributes, link_targets[1] and link_targets[1].filename or "")))
 					end)))
 				end)) end)
 			end,
 			list = function(callback)
 				local is_finished = false
-				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.list(connection, { path = path }, results_from_responses.expect(false, callback, function(listed_items)
-					--: is(listed_items, List(sftp.List_gives_item))
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.list(connection, { path = path }, results_from_responses.create_response_callback(false, callback, function(listed_items)
+					--: is(listed_items, List(sftp.List_result_item))
 					local entries, link_operations, remaining_count = {}, {}, 1
 					--: is(entries, List(folders.Entry)); is(link_operations, List(Operation))
 					local function finish(result)
@@ -467,7 +467,7 @@ return function(options)
 			add_file = function(new_file, callback)
 				local error_message = folders.find_name_error(new_file.name)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
-				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(files.write_whole(create_new_file_opener(new_file.name), new_file.content, MAX_BYTES_IN_FLIGHT, callback)) end)
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(files.write_in_chunks(create_new_file_opener(new_file.name), new_file.content, MAX_BYTES_IN_FLIGHT, callback)) end)
 			end,
 			add_file_in_chunks = function(new_file, callback)
 				local name = new_file.name
@@ -479,14 +479,14 @@ return function(options)
 				local error_message = folders.find_name_error(name)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				local subfolder_path = path .. "/" .. name
-				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.mkdir(connection, { path = subfolder_path }, results_from_responses.expect(true, callback, function() callback(results.success(M.create_subfolder_entry(subfolder_path, name))) end))) end)
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.mkdir(connection, { path = subfolder_path }, results_from_responses.create_response_callback(true, callback, function() callback(results.success(M.create_subfolder_entry(subfolder_path, name))) end))) end)
 			end,
 			add_link = function(new_link, callback)
 				local error_message = folders.find_name_error(new_link.name) or (new_link.link_target == "" or new_link.link_target:find("%z")) and "the target of the link is invalid"
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				local link_path = path .. "/" .. new_link.name
 				return run_if_folder_exists(callback, function(operation_sequence)
-					operation_sequence.set_current_operation(sftp.symlink(connection, { linkpath = link_path, targetpath = new_link.link_target }, results_from_responses.expect(true, callback, function()
+					operation_sequence.set_current_operation(sftp.symlink(connection, { linkpath = link_path, targetpath = new_link.link_target }, results_from_responses.create_response_callback(true, callback, function()
 						read_renamed_attributes(operation_sequence, link_path, callback, function(new_attributes) callback(results.success(create_link_entry(link_path, new_link.name, new_attributes, new_link.link_target))) end)
 					end)))
 				end)

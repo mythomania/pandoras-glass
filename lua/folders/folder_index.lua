@@ -29,14 +29,15 @@ local M = {}
 -- max_indexed_bytes: Larger files are searched without the index.
 -- max_searched_bytes: The texts of larger files aren't searched at all.
 --: FolderIndexOptions = { indexer_private_rules_text = Optional(String), dependencies = indexed_source.EventLoopWithUnixTime, folder_path = String, get_folder = ignore_rules.GetFolder, private_file_rules = gitignore.Rules, index_file = index_process.IndexFileClient, storage_properties = indexed_source.StorageProperties, is_indexing_private_storage_allowed = Boolean, log = Function({ String }, {}), on_index_state_changed = Function({}, {}),
---:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.ReadProperties) }
+--:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(FolderIndexOptions)
 -- find_indexed_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
 --   list_files_not_indexed, these are all matches.
--- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and large ones.
---   Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it before
---   find_indexed_entries, because files can move from here into the index in the meantime.
--- find_paths_by_name_words(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name, according to
---   the index and without reading the disk. Without hidden and ignored entries.
+-- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and
+--   large ones. Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it
+--   before find_indexed_entries, because files can move from here into the index in the meantime.
+-- find_paths_by_name_words(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name,
+--   according to the index and without reading the disk. Without hidden and ignored entries.
 -- find_entries_by_paths: Returns the current entries at these paths, in this order, without missing, hidden and ignored ones.
 -- read_indexed_items(folder_prefix, paths, names, callback): Returns what the index has for each path, without reading the disk.
 -- list_skipped_entries(folder_prefix, skip_reason, callback): skip_reason: "hidden" or "ignored". An entry can have both.
@@ -282,7 +283,8 @@ function M.open(options)
 	end, get_index_state = opened_index.get_index_state, refresh = opened_index.refresh, set_indexing_paused = opened_index.set_indexing_paused, erase_deleted_items = opened_index.erase_deleted_items, delete_index = opened_index.delete_index, close = opened_index.close }, nil
 end
 
---: IndexMaintainerDependencies = { dependencies = indexed_source.EventLoopWithUnixTime, get_folder = ignore_rules.GetFolder, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_search.ReadProperties) }
+--: IndexMaintainerDependencies = { dependencies = indexed_source.EventLoopWithUnixTime, get_folder = ignore_rules.GetFolder, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(IndexMaintainerDependencies)
 -- create_index_maintainer(dependencies): Returns the function that creates an indexing FolderIndex in the process that writes the index,
 --   for a FolderIndex with indexer_private_rules_text.
 function M.create_index_maintainer(dependencies)
@@ -301,7 +303,8 @@ function M.create_index_maintainer(dependencies)
 	end
 end
 
---: SearchableFolderOptions = { event_loop = results.EventLoop, index = FolderIndex, path_prefix = String, unindexed_source = searchable.SearchableSource(Found), read_text = file_search.ReadText, read_properties = Optional(file_search.ReadProperties) }
+--: SearchableFolderOptions = { event_loop = results.EventLoop, index = FolderIndex, path_prefix = String, unindexed_source = searchable.SearchableSource(Found), read_text = file_search.ReadText, read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(SearchableFolderOptions)
 -- create_searchable_source(options): Combines find_indexed_entries and list_files_not_indexed.
 -- unindexed_source: Searches by reading all files. Used while the index can't be.
 function M.create_searchable_source(options)

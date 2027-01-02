@@ -1,748 +1,747 @@
--- Formulas in TeX, as LaTeX, pandoc and KaTeX have them, as a MathML tree.
+-- Converts formulas in TeX, as LaTeX, pandoc and KaTeX support it, to MathML elements.
 --
---   tex.read(source, is_display) -> the <math> Element, or nil and what in it isn't known, as "\\foo". is_display: whether it stands alone
---
--- The spaces are TeX's: each part is an atom of a class, and between two classes there is a space (The TeXbook, chapter 18). MathML's come from its operator dictionary instead, so that an operator says its
--- spaces where those are others.
-local letters = require("pages.formulas.mathematical_alphanumerics")
+-- Spacing follows TeX: each part of a formula is an atom of a class, and the classes of two adjacent atoms determine the space between them
+-- (The TeXbook, chapter 18). MathML takes spaces from its operator dictionary instead, so an operator gets attributes where the two differ.
+local mathematical_alphanumerics = require("pages.formulas.mathematical_alphanumerics")
 local operators = require("pages.formulas.operators")
 local symbols = require("pages.formulas.symbols")
-local trees = require("pages.dom_tree")
+local dom_tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
---: local Element = trees.Element
+--: local Element = dom_tree.Element
 
 local M = {}
 
--- How deep groups may be in each other.
-local DEEPEST = 60
+local MAX_NESTING_DEPTH = 60
 
--- class: "ord", "op", "bin", "rel", "open", "close", "punct", "inner", "middle", or "space", which is none. core: the <mo> whose spaces are those of the atom. limits: "movable": above and below if the formula stands
--- alone; "always"; "never".
---: Atom = { class = String, node = Element, core = Optional(Element), limits = String }
--- What an operator is to be, if the dictionary has it otherwise. left, right: in eighteenths of an em.
---: Wanted = { left = Number, right = Number, form = Optional(String), is_stretchy = Boolean, is_movable = Boolean }
--- style: 0: display, 1: text, 2: script, 3: a script in a script. variant: how letters are written; a value of mathvariant.
---: State = { style = Number, variant = Optional(String) }
--- read: atoms up to a token that ends a group, which isn't read: the one that is given, or any of ENDS; nil: a single atom without scripts.
---: Parser = { source = String, at = Number, deep = Number, wanted = Map(Element, Wanted), problem = Optional(String), read = Function({ Parser, State, Optional(String) }, { List(Atom) }) }
---: Command = Function({ Parser, State }, { Atom })
+-- atom_class: "ord", "op", "bin", "rel", "open", "close", "punct", "inner", "middle", or "space" for spaces, which have no class.
+-- core_operator: the <mo> that has the spaces around the atom as its attributes.
+-- limits: whether scripts go above and below: "always", "never", or "movable" for only in display style.
+--: Atom = { atom_class = String, node = Element, core_operator = Optional(Element), limits = String }
+-- The properties that an operator needs, which can differ from the dictionary. left_space, right_space: in 1/18 em.
+--: OperatorSpacing = { left_space = Number, right_space = Number, form = Optional(String), is_stretchy = Boolean, has_movable_limits = Boolean }
+-- math_style: 0 for display, 1 for text, 2 for script, 3 for scriptscript. variant: a value of the mathvariant attribute.
+--: ParserStyle = { math_style = Number, variant = Optional(String) }
+-- parse_atoms: parses atoms up to the given closing token or one of IS_GROUP_END, and doesn't consume it. Without a closing token, it
+-- parses a single atom without its scripts.
+--: Parser = { source = String, position = Number, nesting_depth = Number, spacing_by_operator = Map(Element, OperatorSpacing), error_message = Optional(String), parse_atoms = Function({ Parser, ParserStyle, Optional(String) }, { List(Atom) }) }
+--: CommandParser = Function({ Parser, ParserStyle }, { Atom })
 
--- Nothing more is read after the first problem.
-local function fail(p, why)
-	--: is(p, Parser); is(why, String)
+-- Ends the parsing. Only the first error counts.
+local function set_error(parser, error_message)
+	--: is(parser, Parser); is(error_message, String)
 	--: returns()
-	if not p.problem then p.problem = why end
-	p.at = #p.source + 1
+	if not parser.error_message then parser.error_message = error_message end
+	parser.position = #parser.source + 1
 end
 
--- Reading ------------------------------------------------------------------------------
+-- Tokens ------------------------------------------------------------------------------
 
-local function skip(p)
-	--: is(p, Parser)
+local function skip_white_space(parser)
+	--: is(parser, Parser)
 	--: returns()
 	while true do
-		local after = p.source:match("^%s+()", p.at) or p.source:match("^%%[^\n]*\n?()", p.at)
-		if not after then return end
-		p.at = after
+		local next_position = parser.source:match("^%s+()", parser.position) or parser.source:match("^%%[^\n]*\n?()", parser.position)
+		if not next_position then return end
+		parser.position = next_position
 	end
 end
 
--- The next command, as "\\foo" or "\\,", or letter, and where it ends; nil at the end.
-local function peek(p)
-	--: is(p, Parser)
+-- Returns the next command, such as "\\foo" or "\\,", or character, and the position after it. Returns nil at the end of the source.
+local function peek_token(parser)
+	--: is(parser, Parser)
 	--: returns(Optional(String), Number)
-	skip(p)
-	local source, at = p.source, p.at
-	local name, after = source:match("^(\\%a+)()", at)
-	if not name then name, after = source:match("^(\\?[^\128-\191][\128-\191]*)()", at) end
-	return name, after or at
+	skip_white_space(parser)
+	local source, position = parser.source, parser.position
+	local next_token, next_position = source:match("^(\\%a+)()", position)
+	if not next_token then next_token, next_position = source:match("^(\\?[^\128-\191][\128-\191]*)()", position) end
+	return next_token, next_position or position
 end
 
-local function next_is(p, text)
-	--: is(p, Parser); is(text, String)
+local function skip_token(parser, expected_token)
+	--: is(parser, Parser); is(expected_token, String)
 	--: returns(Boolean)
-	local token, after = peek(p)
-	if token ~= text then return false end
-	p.at = after
+	local token, next_position = peek_token(parser)
+	if token ~= expected_token then return false end
+	parser.position = next_position
 	return true
 end
 
--- The source between braces, or a single token.
-local function raw(p, what)
-	--: is(p, Parser); is(what, String)
+-- Returns the source between braces, or a single token.
+local function read_raw_argument(parser, command_name)
+	--: is(parser, Parser); is(command_name, String)
 	--: returns(String)
-	local token, after = peek(p)
+	local token, next_position = peek_token(parser)
 	if not token then
-		fail(p, what .. " without an argument")
+		set_error(parser, command_name .. " without an argument")
 		return ""
 	end
 	if token ~= "{" then
-		p.at = after
+		parser.position = next_position
 		return token
 	end
-	local deep, at = 1, after
+	local nesting_depth, position = 1, next_position
 	while true do
-		local place = p.source:find("[\\{}]", at)
-		if not place then
-			fail(p, "a { without }")
+		local found_position = parser.source:find("[\\{}]", position)
+		if not found_position then
+			set_error(parser, "a { without }")
 			return ""
 		end
-		local one = p.source:sub(place, place)
-		at = place + (one == "\\" and 2 or 1)
-		if one == "{" then deep = deep + 1 elseif one == "}" then deep = deep - 1 end
-		if deep == 0 then
-			p.at = at
-			return p.source:sub(after, place - 1)
+		local character = parser.source:sub(found_position, found_position)
+		position = found_position + (character == "\\" and 2 or 1)
+		if character == "{" then nesting_depth = nesting_depth + 1 elseif character == "}" then nesting_depth = nesting_depth - 1 end
+		if nesting_depth == 0 then
+			parser.position = position
+			return parser.source:sub(next_position, found_position - 1)
 		end
 	end
 end
 
--- What is between brackets, or nil.
-local function raw_option(p)
-	--: is(p, Parser)
+-- Returns the source between brackets, or nil if there are none.
+local function read_optional_argument(parser)
+	--: is(parser, Parser)
 	--: returns(Optional(String))
-	if peek(p) ~= "[" then return nil end
-	local text, after = p.source:match("^%[([^%]]*)%]()", p.at)
-	if text and after then p.at = after end
+	if peek_token(parser) ~= "[" then return nil end
+	local text, next_position = parser.source:match("^%[([^%]]*)%]()", parser.position)
+	if text and next_position then parser.position = next_position end
 	return text
 end
 
--- Building ------------------------------------------------------------------------------
+-- Elements ------------------------------------------------------------------------------
 
-local function new(name, attributes)
+local function create_element(name, attributes)
 	--: is(name, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
-	return trees.element(name, attributes or {}, -1, "math")
+	return dom_tree.create_element(name, attributes or {}, -1, "math")
 end
 
-local function token(name, text, attributes)
+local function create_token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
-	local element = new(name, attributes)
-	trees.append_child(element, trees.text(text))
+	local element = create_element(name, attributes)
+	dom_tree.append_child(element, dom_tree.create_text(text))
 	return element
 end
 
-local function around(name, attributes, nodes)
-	--: is(name, String); is(attributes, Optional(Map(String, String))); is(nodes, List(Element))
+local function create_element_with_children(name, attributes, children)
+	--: is(name, String); is(attributes, Optional(Map(String, String))); is(children, List(Element))
 	--: returns(Element)
-	local element = new(name, attributes)
-	for _, one in ipairs(nodes) do trees.append_child(element, one) end
+	local element = create_element(name, attributes)
+	for _, child in ipairs(children) do dom_tree.append_child(element, child) end
 	return element
 end
 
-local function row_of(nodes)
-	--: is(nodes, List(Element))
+local function create_row(children)
+	--: is(children, List(Element))
 	--: returns(Element)
-	local first = nodes[1]
-	if first and #nodes == 1 then return first end
-	return around("mrow", nil, nodes)
+	local first_child = children[1]
+	if first_child and #children == 1 then return first_child end
+	return create_element_with_children("mrow", nil, children)
 end
 
-local function em(value)
+local function format_em(value)
 	--: is(value, Number)
 	--: returns(String)
 	return (("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")) .. "em"
 end
-local function space(width)
+local function create_space(width)
 	--: is(width, Number)
 	--: returns(Element)
-	return new("mspace", { width = em(width) })
+	return create_element("mspace", { width = format_em(width) })
 end
 
-local function new_atom(class, node, core, limits)
-	--: is(class, String); is(node, Element); is(core, Optional(Element)); is(limits, Optional(String))
+local function create_atom(atom_class, node, core_operator, limits)
+	--: is(atom_class, String); is(node, Element); is(core_operator, Optional(Element)); is(limits, Optional(String))
 	--: returns(Atom)
-	return { class = class, node = node, core = core, limits = limits or "never" }
+	return { atom_class = atom_class, node = node, core_operator = core_operator, limits = limits or "never" }
 end
 
-local function operator(p, class, text, form)
-	--: is(p, Parser); is(class, String); is(text, String); is(form, Optional(String))
+local function create_operator_atom(parser, atom_class, text, form)
+	--: is(parser, Parser); is(atom_class, String); is(text, String); is(form, Optional(String))
 	--: returns(Atom)
-	local element = token("mo", text)
-	p.wanted[element] = { left = 0, right = 0, form = form, is_stretchy = false, is_movable = false }
-	return new_atom(class, element, element, nil)
+	local element = create_token("mo", text)
+	parser.spacing_by_operator[element] = { left_space = 0, right_space = 0, form = form, is_stretchy = false, has_movable_limits = false }
+	return create_atom(atom_class, element, element, nil)
 end
 
--- An operator that is as large as what is beside it, or as its element says.
-local function stretching(p, class, text, form)
-	--: is(p, Parser); is(class, String); is(text, String); is(form, Optional(String))
+local function create_stretchy_atom(parser, atom_class, text, form)
+	--: is(parser, Parser); is(atom_class, String); is(text, String); is(form, Optional(String))
 	--: returns(Atom)
-	local atom = operator(p, class, text, form)
-	local wanted = p.wanted[atom.node]
-	if wanted then wanted.is_stretchy = true end
+	local atom = create_operator_atom(parser, atom_class, text, form)
+	local spacing = parser.spacing_by_operator[atom.node]
+	if spacing then spacing.is_stretchy = true end
 	return atom
 end
 
--- The TeXbook, chapter 18: the space after an atom of the first class before one of the second, in eighteenths of an em. Below 0: none in scripts.
-local GAPS = {
+-- The table in chapter 18 of The TeXbook: the space between an atom of the first class and an atom of the second, in 1/18 em. Negative
+-- numbers stand for spaces that scripts don't have.
+local SPACES_BETWEEN_CLASSES = {
 	ord = { op = 3, bin = -4, rel = -5, inner = -3 }, op = { ord = 3, op = 3, rel = -5, inner = -3 }, bin = { ord = -4, op = -4, open = -4, inner = -4 }, rel = { ord = -5, op = -5, open = -5, inner = -5 }, open = {},
 	close = { op = 3, bin = -4, rel = -5, inner = -3 }, punct = { ord = -3, op = -3, rel = -3, open = -3, close = -3, punct = -3, inner = -3 }, inner = { ord = -3, op = 3, bin = -4, rel = -5, open = -3, punct = -3, inner = -3 },
 }
---: is(GAPS, Map(String, Map(String, Number)))
--- What takes an operator with two sides for one with one side, if it is before it, or after it.
-local OPENS, CLOSES = { bin = true, op = true, rel = true, open = true, punct = true, middle = true }, { rel = true, close = true, punct = true, middle = true }
---: is(OPENS, Set(String)); is(CLOSES, Set(String))
+--: is(SPACES_BETWEEN_CLASSES, Map(String, Map(String, Number)))
+-- After an atom of the first classes, or before one of the second classes, a binary operator becomes an ordinary atom.
+local PRECEDES_PREFIX_OPERATOR, FOLLOWS_POSTFIX_OPERATOR = { bin = true, op = true, rel = true, open = true, punct = true, middle = true }, { rel = true, close = true, punct = true, middle = true }
+--: is(PRECEDES_PREFIX_OPERATOR, Set(String)); is(FOLLOWS_POSTFIX_OPERATOR, Set(String))
 
--- Atoms beside each other with the spaces between them. before: the class of what is before the first, or nil.
-local function spaced(p, state, atoms, before)
-	--: is(p, Parser); is(state, State); is(atoms, List(Atom)); is(before, Optional(String))
+-- Returns the elements of the atoms, with the spaces between them. Changes the atom_class of binary operators that become ordinary atoms.
+local function add_spaces(parser, parser_style, atoms, preceding_class)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(atoms, List(Atom)); is(preceding_class, Optional(String))
 	--: returns(List(Element))
-	local last = nil
-	--: is(last, Optional(Atom))
+	local last_atom = nil
+	--: is(last_atom, Optional(Atom))
 	for _, atom in ipairs(atoms) do
-		if atom.class ~= "space" then
-			local class = last and last.class or before
-			if atom.class == "bin" and (not class or OPENS[class]) then atom.class = "ord" end
-			if last and last.class == "bin" and CLOSES[atom.class] then last.class = "ord" end
-			last = atom
+		if atom.atom_class ~= "space" then
+			local last_class = last_atom and last_atom.atom_class or preceding_class
+			if atom.atom_class == "bin" and (not last_class or PRECEDES_PREFIX_OPERATOR[last_class]) then atom.atom_class = "ord" end
+			if last_atom and last_atom.atom_class == "bin" and FOLLOWS_POSTFIX_OPERATOR[atom.atom_class] then last_atom.atom_class = "ord" end
+			last_atom = atom
 		end
 	end
-	if last and last.class == "bin" then last.class = "ord" end
-	last = nil
-	local out = {}
-	--: is(out, List(Element))
+	if last_atom and last_atom.atom_class == "bin" then last_atom.atom_class = "ord" end
+	last_atom = nil
+	local elements = {}
+	--: is(elements, List(Element))
 	for _, atom in ipairs(atoms) do
-		if atom.class ~= "space" then
-			local left, right = last and last.class or before, atom.class
-			if left == "middle" then left = "open" end
-			if right == "middle" then right = "close" end
-			local gaps = left and GAPS[left]
-			local gap = gaps and gaps[right] or 0
-			if gap < 0 then gap = state.style >= 2 and 0 or -gap end
-			local a, b = last and last.core and p.wanted[last.core], atom.core and p.wanted[atom.core]
-			if gap > 0 then
-				if b and (not a or right == "rel" or right == "bin") then b.left = gap
-				elseif a then a.right = gap
-				else out[#out + 1] = space(gap / 18) end
+		if atom.atom_class ~= "space" then
+			local left_class, right_class = last_atom and last_atom.atom_class or preceding_class, atom.atom_class
+			if left_class == "middle" then left_class = "open" end
+			if right_class == "middle" then right_class = "close" end
+			local spaces_after_left = left_class and SPACES_BETWEEN_CLASSES[left_class]
+			local space_width = spaces_after_left and spaces_after_left[right_class] or 0
+			if space_width < 0 then space_width = parser_style.math_style >= 2 and 0 or -space_width end
+			local left_spacing, right_spacing = last_atom and last_atom.core_operator and parser.spacing_by_operator[last_atom.core_operator], atom.core_operator and parser.spacing_by_operator[atom.core_operator]
+			if space_width > 0 then
+				if right_spacing and (not left_spacing or right_class == "rel" or right_class == "bin") then right_spacing.left_space = space_width
+				elseif left_spacing then left_spacing.right_space = space_width
+				else elements[#elements + 1] = create_space(space_width / 18) end
 			end
-			last = atom
+			last_atom = atom
 		end
-		out[#out + 1] = atom.node
+		elements[#elements + 1] = atom.node
 	end
-	return out
+	return elements
 end
 
-local function with_style(state, style)
-	--: is(state, State); is(style, Number)
-	--: returns(State)
-	return { style = math.min(3, style), variant = state.variant }
+local function with_math_style(parser_style, math_style)
+	--: is(parser_style, ParserStyle); is(math_style, Number)
+	--: returns(ParserStyle)
+	return { math_style = math.min(3, math_style), variant = parser_style.variant }
 end
-local function with_variant(state, variant)
-	--: is(state, State); is(variant, Optional(String))
-	--: returns(State)
-	return { style = state.style, variant = variant }
+local function with_variant(parser_style, variant)
+	--: is(parser_style, ParserStyle); is(variant, Optional(String))
+	--: returns(ParserStyle)
+	return { math_style = parser_style.math_style, variant = variant }
 end
--- Of what is above or below something.
-local function in_script(state) --: is(state, State)
-	--: returns(State)
-	return with_style(state, state.style < 2 and 2 or 3)
+local function get_script_style(parser_style) --: is(parser_style, ParserStyle)
+	--: returns(ParserStyle)
+	return with_math_style(parser_style, parser_style.math_style < 2 and 2 or 3)
 end
 
 -- Letters ------------------------------------------------------------------------------
 
-local function is_letter(cp)
-	--: is(cp, Number)
+local function is_letter(code_point)
+	--: is(code_point, Number)
 	--: returns(Boolean)
-	return cp >= 0x41 and cp <= 0x5A or cp >= 0x61 and cp <= 0x7A or cp >= 0xC0 and cp <= 0x24F and cp ~= 0xD7 and cp ~= 0xF7 or cp >= 0x370 and cp <= 0x52F or cp >= 0x2135 and cp <= 0x2138 or
-		cp >= 0x1D400 and cp <= 0x1D7CB
+	return code_point >= 0x41 and code_point <= 0x5A or code_point >= 0x61 and code_point <= 0x7A or code_point >= 0xC0 and code_point <= 0x24F and code_point ~= 0xD7 and code_point ~= 0xF7 or code_point >= 0x370 and code_point <= 0x52F or code_point >= 0x2135 and code_point <= 0x2138 or
+		code_point >= 0x1D400 and code_point <= 0x1D7CB
 end
 
--- Letters or digits of one style. A single one alone in its <mi> would be slanted, if it doesn't say otherwise.
-local function letter(name, text, variant)
-	--: is(name, String); is(text, String); is(variant, Optional(String))
+-- An <mi> with a single letter is italic by default, so it gets mathvariant="normal" if a variant was chosen.
+local function create_letter_token(element_name, text, variant)
+	--: is(element_name, String); is(text, String); is(variant, Optional(String))
 	--: returns(Element)
-	local cps, out = utf8.decode(text), {}
-	--: is(out, List(String))
-	local first = 0
-	for i, cp in ipairs(cps) do
-		local to = variant and letters.styled(cp, variant) or cp
-		-- Digits aren't slanted, but are bold.
-		if to == cp and variant and variant:find("bold", 1, true) then to = letters.styled(cp, "bold") end
-		out[i] = utf8.char(to)
-		if i == 1 then first = to end
+	local code_points, characters = utf8.decode_lossy(text), {}
+	--: is(characters, List(String))
+	local first_code_point = 0
+	for i, code_point in ipairs(code_points) do
+		local styled_code_point = variant and mathematical_alphanumerics.get_styled_code_point(code_point, variant) or code_point
+		-- There are no italic digits, but bold ones.
+		if styled_code_point == code_point and variant and variant:find("bold", 1, true) then styled_code_point = mathematical_alphanumerics.get_styled_code_point(code_point, "bold") end
+		characters[i] = utf8.encode_code_point(styled_code_point)
+		if i == 1 then first_code_point = styled_code_point end
 	end
-	local is_changed = name == "mi" and #cps == 1 and letters.styled(first, "italic") ~= first
-	return token(name, table.concat(out), variant and is_changed and { mathvariant = "normal" } or nil)
+	local needs_mathvariant = element_name == "mi" and #code_points == 1 and mathematical_alphanumerics.get_styled_code_point(first_code_point, "italic") ~= first_code_point
+	return create_token(element_name, table.concat(characters), variant and needs_mathvariant and { mathvariant = "normal" } or nil)
 end
 
 -- Atoms ------------------------------------------------------------------------------
 
-local function atoms_until(p, state, close)
-	--: is(p, Parser); is(state, State); is(close, Optional(String))
+local function parse_atoms_until(parser, parser_style, closing_token)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(closing_token, Optional(String))
 	--: returns(List(Atom))
-	return p.read(p, state, close)
+	return parser.parse_atoms(parser, parser_style, closing_token)
 end
 
--- A group or a single atom, as what it is made of.
-local function argument_atoms(p, state, what)
-	--: is(p, Parser); is(state, State); is(what, String)
+-- Parses a group or a single atom.
+local function parse_argument_atoms(parser, parser_style, command_name)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(command_name, String)
 	--: returns(List(Atom))
-	local one, after = peek(p)
-	if one == "{" then
-		p.at = after
-		local atoms = atoms_until(p, state, "}")
-		if not next_is(p, "}") then fail(p, "a { without }") end
+	local next_token, next_position = peek_token(parser)
+	if next_token == "{" then
+		parser.position = next_position
+		local atoms = parse_atoms_until(parser, parser_style, "}")
+		if not skip_token(parser, "}") then set_error(parser, "a { without }") end
 		return atoms
 	end
-	if not one or one == "}" or one == "&" or one == "\\\\" or one == "^" or one == "_" then
-		fail(p, what .. " without an argument")
+	if not next_token or next_token == "}" or next_token == "&" or next_token == "\\\\" or next_token == "^" or next_token == "_" then
+		set_error(parser, command_name .. " without an argument")
 		return {}
 	end
-	if one:find("^%d$") then
-		p.at = after
-		return { new_atom("ord", letter("mn", one, state.variant), nil, nil) }
+	if next_token:find("^%d$") then
+		parser.position = next_position
+		return { create_atom("ord", create_letter_token("mn", next_token, parser_style.variant), nil, nil) }
 	end
-	return atoms_until(p, state, nil)
+	return parse_atoms_until(parser, parser_style, nil)
 end
 
-local function argument(p, state, what)
-	--: is(p, Parser); is(state, State); is(what, String)
+local function parse_argument(parser, parser_style, command_name)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(command_name, String)
 	--: returns(Element)
-	return row_of(spaced(p, state, argument_atoms(p, state, what), nil))
+	return create_row(add_spaces(parser, parser_style, parse_argument_atoms(parser, parser_style, command_name), nil))
 end
 
--- An argument as an atom that keeps its class if it is a single one.
-local function argument_atom(p, state, what)
-	--: is(p, Parser); is(state, State); is(what, String)
+-- A single atom keeps its class. Several become one ordinary atom.
+local function parse_argument_atom(parser, parser_style, command_name)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(command_name, String)
 	--: returns(Atom)
-	local atoms = argument_atoms(p, state, what)
-	local only = atoms[1]
-	if only and #atoms == 1 and only.class ~= "space" then return only end
-	return new_atom("ord", row_of(spaced(p, state, atoms, nil)), nil, nil)
+	local atoms = parse_argument_atoms(parser, parser_style, command_name)
+	local only_atom = atoms[1]
+	if only_atom and #atoms == 1 and only_atom.atom_class ~= "space" then return only_atom end
+	return create_atom("ord", create_row(add_spaces(parser, parser_style, atoms, nil)), nil, nil)
 end
 
--- What is after an atom: ^, _, primes, \limits.
-local function scripted(p, state, atom)
-	--: is(p, Parser); is(state, State); is(atom, Atom)
+-- Parses what can follow an atom: ^, _, primes, \limits and \nolimits.
+local function parse_scripts(parser, parser_style, atom)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(atom, Atom)
 	--: returns(Atom)
-	local sub, sup, primes = nil, nil, 0
-	--: is(sub, Optional(Element)); is(sup, Optional(Element))
+	local subscript, superscript, prime_count = nil, nil, 0
+	--: is(subscript, Optional(Element)); is(superscript, Optional(Element))
 	while true do
-		local one, after = peek(p)
-		if one == "^" then
-			p.at = after
-			if sup then fail(p, "double superscript") end
-			sup = argument(p, in_script(state), "^")
-		elseif one == "_" then
-			p.at = after
-			if sub then fail(p, "double subscript") end
-			sub = argument(p, in_script(state), "_")
-		elseif one == "'" or one == "’" then
-			if sup then fail(p, "double superscript") end
-			p.at, primes = after, primes + 1
-		elseif one == "\\limits" or one == "\\nolimits" then
-			if atom.class ~= "op" then fail(p, "\\limits not after an operator") end
-			p.at = after
-			atom.limits = one == "\\limits" and "always" or "never"
+		local next_token, next_position = peek_token(parser)
+		if next_token == "^" then
+			parser.position = next_position
+			if superscript then set_error(parser, "double superscript") end
+			superscript = parse_argument(parser, get_script_style(parser_style), "^")
+		elseif next_token == "_" then
+			parser.position = next_position
+			if subscript then set_error(parser, "double subscript") end
+			subscript = parse_argument(parser, get_script_style(parser_style), "_")
+		elseif next_token == "'" or next_token == "’" then
+			if superscript then set_error(parser, "double superscript") end
+			parser.position, prime_count = next_position, prime_count + 1
+		elseif next_token == "\\limits" or next_token == "\\nolimits" then
+			if atom.atom_class ~= "op" then set_error(parser, "\\limits not after an operator") end
+			parser.position = next_position
+			atom.limits = next_token == "\\limits" and "always" or "never"
 		else break end
 	end
-	if primes > 0 then
-		local text = primes == 1 and "′" or primes == 2 and "″" or primes == 3 and "‴" or primes == 4 and "⁗" or ("′"):rep(primes)
-		local prime = operator(p, "ord", text, nil)
-		sup = sup and row_of({ prime.node, sup }) or prime.node
+	if prime_count > 0 then
+		local prime_text = prime_count == 1 and "′" or prime_count == 2 and "″" or prime_count == 3 and "‴" or prime_count == 4 and "⁗" or ("′"):rep(prime_count)
+		local prime_atom = create_operator_atom(parser, "ord", prime_text, nil)
+		superscript = superscript and create_row({ prime_atom.node, superscript }) or prime_atom.node
 	end
-	local wanted, limits = atom.core and p.wanted[atom.core], atom.limits
-	if wanted then wanted.is_movable = limits == "movable" end
-	if not sub and not sup then return atom end
-	-- Without an operator to say it, nothing moves them.
-	local is_around = limits == "always" or limits == "movable" and (wanted ~= nil or state.style == 0)
-	local name = is_around and (sub and sup and "munderover" or sub and "munder" or "mover") or sub and sup and "msubsup" or sub and "msub" or "msup"
-	local node = new(name)
-	trees.append_child(node, atom.node)
-	if sub then trees.append_child(node, sub) end
-	if sup then trees.append_child(node, sup) end
-	return new_atom(atom.class, node, atom.core, nil)
+	local spacing, limits = atom.core_operator and parser.spacing_by_operator[atom.core_operator], atom.limits
+	if spacing then spacing.has_movable_limits = limits == "movable" end
+	if not subscript and not superscript then return atom end
+	-- Only an <mo> has the attribute movablelimits. For other atoms, the style decides now.
+	local is_above_and_below = limits == "always" or limits == "movable" and (spacing ~= nil or parser_style.math_style == 0)
+	local element_name = is_above_and_below and (subscript and superscript and "munderover" or subscript and "munder" or "mover") or subscript and superscript and "msubsup" or subscript and "msub" or "msup"
+	local node = create_element(element_name)
+	dom_tree.append_child(node, atom.node)
+	if subscript then dom_tree.append_child(node, subscript) end
+	if superscript then dom_tree.append_child(node, superscript) end
+	return create_atom(atom.atom_class, node, atom.core_operator, nil)
 end
 
-local function sign(p, state, class, text)
-	--: is(p, Parser); is(state, State); is(class, String); is(text, String)
+local function create_symbol_atom(parser, parser_style, symbol_class, text)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(symbol_class, String); is(text, String)
 	--: returns(Atom)
-	if class == "letter" then return new_atom("ord", letter("mi", text, state.variant), nil, nil) end
-	if class == "upright" then return new_atom("ord", letter("mi", text, state.variant or "normal"), nil, nil) end
-	if class == "inner" then return new_atom("inner", token("mi", text), nil, nil) end
-	if class == "function" then return new_atom("op", token("mi", text), nil, nil) end
-	if class == "op" or class == "limit" or class == "integral" then
-		local atom = operator(p, "op", text, nil)
-		if class ~= "integral" then atom.limits = "movable" end
+	if symbol_class == "letter" then return create_atom("ord", create_letter_token("mi", text, parser_style.variant), nil, nil) end
+	if symbol_class == "upright" then return create_atom("ord", create_letter_token("mi", text, parser_style.variant or "normal"), nil, nil) end
+	if symbol_class == "inner" then return create_atom("inner", create_token("mi", text), nil, nil) end
+	if symbol_class == "function" then return create_atom("op", create_token("mi", text), nil, nil) end
+	if symbol_class == "op" or symbol_class == "limit" or symbol_class == "integral" then
+		local atom = create_operator_atom(parser, "op", text, nil)
+		if symbol_class ~= "integral" then atom.limits = "movable" end
 		return atom
 	end
-	return operator(p, class, text, class == "open" and "prefix" or class == "close" and "postfix" or nil)
+	return create_operator_atom(parser, symbol_class, text, symbol_class == "open" and "prefix" or symbol_class == "close" and "postfix" or nil)
 end
 
--- What single characters are; any other is looked up in the operator dictionary.
-local PLAIN = { ["+"] = "bin", ["-"] = "bin", ["*"] = "bin", ["="] = "rel", ["<"] = "rel", [">"] = "rel", [":"] = "rel", ["("] = "open", ["["] = "open", [")"] = "close", ["]"] = "close", ["!"] = "close", ["?"] = "close",
+-- The operator dictionary determines the class of other characters.
+local CLASS_BY_CHARACTER = { ["+"] = "bin", ["-"] = "bin", ["*"] = "bin", ["="] = "rel", ["<"] = "rel", [">"] = "rel", [":"] = "rel", ["("] = "open", ["["] = "open", [")"] = "close", ["]"] = "close", ["!"] = "close", ["?"] = "close",
 	[","] = "punct", [";"] = "punct", ["/"] = "ord", ["|"] = "bar", ["."] = "upright", ["\""] = "upright", ["@"] = "upright", ["`"] = "upright" }
---: is(PLAIN, Map(String, String))
+--: is(CLASS_BY_CHARACTER, Map(String, String))
 
-local function character(p, state, text)
-	--: is(p, Parser); is(state, State); is(text, String)
+local function create_character_atom(parser, parser_style, text)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(text, String)
 	--: returns(Atom)
-	local class = PLAIN[text]
-	if class then
-		if class == "bar" then return operator(p, "ord", "|", "prefix") end
-		return sign(p, state, class, text == "-" and "−" or text == "*" and "∗" or text)
+	local symbol_class = CLASS_BY_CHARACTER[text]
+	if symbol_class then
+		if symbol_class == "bar" then return create_operator_atom(parser, "ord", "|", "prefix") end
+		return create_symbol_atom(parser, parser_style, symbol_class, text == "-" and "−" or text == "*" and "∗" or text)
 	end
-	local cp = utf8.decode(text)[1] or 0
-	if is_letter(cp) then
-		return sign(p, state, cp >= 0x391 and cp <= 0x3A9 and "upright" or "letter", text)
+	local code_point = utf8.decode_lossy(text)[1] or 0
+	if is_letter(code_point) then
+		return create_symbol_atom(parser, parser_style, code_point >= 0x391 and code_point <= 0x3A9 and "upright" or "letter", text)
 	end
 	local infix, prefix, postfix = operators.find_properties(text, "infix"), operators.find_properties(text, "prefix"), operators.find_properties(text, "postfix")
-	if prefix and prefix.is_large then return sign(p, state, prefix.has_movable_limits and "op" or "integral", text) end
-	if infix then return sign(p, state, infix.left == 5 and "rel" or infix.left > 0 and "bin" or infix.right > 0 and "punct" or "ord", text) end
-	if prefix and prefix.is_stretchy then return sign(p, state, "open", text) end
-	if postfix and postfix.is_stretchy then return sign(p, state, "close", text) end
-	return new_atom("ord", letter("mi", text, state.variant or "normal"), nil, nil)
+	if prefix and prefix.is_large then return create_symbol_atom(parser, parser_style, prefix.has_movable_limits and "op" or "integral", text) end
+	if infix then return create_symbol_atom(parser, parser_style, infix.left_space == 5 and "rel" or infix.left_space > 0 and "bin" or infix.right_space > 0 and "punct" or "ord", text) end
+	if prefix and prefix.is_stretchy then return create_symbol_atom(parser, parser_style, "open", text) end
+	if postfix and postfix.is_stretchy then return create_symbol_atom(parser, parser_style, "close", text) end
+	return create_atom("ord", create_letter_token("mi", text, parser_style.variant or "normal"), nil, nil)
 end
 
 -- Text ------------------------------------------------------------------------------
 
-local FORMS = { textbf = "font-weight: bold", textit = "font-style: italic", emph = "font-style: italic", textsl = "font-style: italic", textmd = "", textup = "", text = "", textrm = "", textnormal = "", mbox = "", hbox = "" }
---: is(FORMS, Map(String, String))
-local TEXT_VARIANTS = { texttt = "monospace", textsf = "sans-serif" }
---: is(TEXT_VARIANTS, Map(String, String))
-local IN_TEXT = { ["\\%"] = "%", ["\\$"] = "$", ["\\&"] = "&", ["\\#"] = "#", ["\\_"] = "_", ["\\{"] = "{", ["\\}"] = "}", ["\\ "] = " ", ["\\,"] = "\226\128\137", ["\\;"] = "\226\128\133", ["\\:"] = "\226\128\133", ["\\!"] = "",
+local CSS_BY_TEXT_COMMAND = { textbf = "font-weight: bold", textit = "font-style: italic", emph = "font-style: italic", textsl = "font-style: italic", textmd = "", textup = "", text = "", textrm = "", textnormal = "", mbox = "", hbox = "" }
+--: is(CSS_BY_TEXT_COMMAND, Map(String, String))
+local VARIANT_BY_TEXT_COMMAND = { texttt = "monospace", textsf = "sans-serif" }
+--: is(VARIANT_BY_TEXT_COMMAND, Map(String, String))
+local CHARACTERS_IN_TEXT = { ["\\%"] = "%", ["\\$"] = "$", ["\\&"] = "&", ["\\#"] = "#", ["\\_"] = "_", ["\\{"] = "{", ["\\}"] = "}", ["\\ "] = " ", ["\\,"] = "\226\128\137", ["\\;"] = "\226\128\133", ["\\:"] = "\226\128\133", ["\\!"] = "",
 	["\\quad"] = "\226\128\131", ["\\qquad"] = "\226\128\131\226\128\131", ["\\ldots"] = "…", ["\\dots"] = "…", ["\\textbackslash"] = "\\", ["\\textendash"] = "–", ["\\textemdash"] = "—", ["~"] = "\194\160",
 	["\\S"] = "§", ["\\P"] = "¶", ["\\degree"] = "°", ["\\textdegree"] = "°", ["\\ss"] = "ß" }
---: is(IN_TEXT, Map(String, String))
+--: is(CHARACTERS_IN_TEXT, Map(String, String))
 
--- Text up to its "}", which is read, as <mtext>, with the formulas in it.
-local function text_until(p, state, style, variant, out)
-	--: is(p, Parser); is(state, State); is(style, String); is(variant, Optional(String)); is(out, List(Element))
+-- Parses text and the formulas in it, up to and including its "}". Adds <mtext> and other elements to elements.
+local function parse_text(parser, parser_style, css, variant, elements)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(css, String); is(variant, Optional(String)); is(elements, List(Element))
 	--: returns()
 	local parts = {}
 	--: is(parts, List(String))
-	local function finish()
+	local function add_pending_text()
 		--: returns()
-		-- What is at the ends of a token isn't drawn, unless it can't be a line's end.
+		-- White space at the ends of a token is removed, except no-break spaces.
 		local text = table.concat(parts):gsub("%s+", " "):gsub("^ ", "\194\160"):gsub(" $", "\194\160"):gsub("``", "“"):gsub("''", "”"):gsub("%-%-%-", "—"):gsub("%-%-", "–"):gsub("'", "’"):gsub("`", "‘")
 		parts = {}
 		if text == "" then return end
 		if variant then
-			local shown = {}
-			--: is(shown, List(String))
-			for i, cp in ipairs(utf8.decode(text)) do shown[i] = utf8.char(letters.styled(cp, variant)) end
-			text = table.concat(shown)
+			local styled_characters = {}
+			--: is(styled_characters, List(String))
+			for i, code_point in ipairs(utf8.decode_lossy(text)) do styled_characters[i] = utf8.encode_code_point(mathematical_alphanumerics.get_styled_code_point(code_point, variant)) end
+			text = table.concat(styled_characters)
 		end
-		out[#out + 1] = token("mtext", text, style ~= "" and { style = style } or nil)
+		elements[#elements + 1] = create_token("mtext", text, css ~= "" and { style = css } or nil)
 	end
-	p.deep = p.deep + 1
-	if p.deep > DEEPEST then fail(p, ("more than %d nested groups"):format(DEEPEST)) end
+	parser.nesting_depth = parser.nesting_depth + 1
+	if parser.nesting_depth > MAX_NESTING_DEPTH then set_error(parser, ("more than %d nested groups"):format(MAX_NESTING_DEPTH)) end
 	while true do
-		local source, at = p.source, p.at
-		local name, after = source:match("^(\\%a+)%s*()", at)
-		if not name then name, after = source:match("^(\\?[^\128-\191][\128-\191]*)()", at) end
-		if not name or not after then
-			fail(p, "a { without }")
+		local source, position = parser.source, parser.position
+		local next_token, next_position = source:match("^(\\%a+)%s*()", position)
+		if not next_token then next_token, next_position = source:match("^(\\?[^\128-\191][\128-\191]*)()", position) end
+		if not next_token or not next_position then
+			set_error(parser, "a { without }")
 			break
 		end
-		p.at = after
-		local known, command = IN_TEXT[name], name:match("^\\(%a+)$") or ""
-		if known then parts[#parts + 1] = known
-		elseif name == "}" then break
-		elseif name == "{" then
-			finish()
-			text_until(p, state, style, variant, out)
-		elseif name == "$" or name == "\\(" then
-			finish()
-			local close = name == "$" and "$" or "\\)"
-			local inner = with_style(state, math.max(1, state.style))
-			out[#out + 1] = row_of(spaced(p, inner, atoms_until(p, inner, close), nil))
-			if not next_is(p, close) then fail(p, "unclosed $ in text") end
-		elseif FORMS[command] or TEXT_VARIANTS[command] then
-			finish()
-			if not next_is(p, "{") then fail(p, name) end
-			local own = FORMS[command] or ""
-			text_until(p, state, style ~= "" and own ~= "" and style ~= own and style .. "; " .. own or own ~= "" and own or style, TEXT_VARIANTS[command] or variant, out)
-		elseif name:sub(1, 1) == "\\" then
-			fail(p, name)
+		parser.position = next_position
+		local text_character, command_name = CHARACTERS_IN_TEXT[next_token], next_token:match("^\\(%a+)$") or ""
+		if text_character then parts[#parts + 1] = text_character
+		elseif next_token == "}" then break
+		elseif next_token == "{" then
+			add_pending_text()
+			parse_text(parser, parser_style, css, variant, elements)
+		elseif next_token == "$" or next_token == "\\(" then
+			add_pending_text()
+			local closing_token = next_token == "$" and "$" or "\\)"
+			local inner_style = with_math_style(parser_style, math.max(1, parser_style.math_style))
+			elements[#elements + 1] = create_row(add_spaces(parser, inner_style, parse_atoms_until(parser, inner_style, closing_token), nil))
+			if not skip_token(parser, closing_token) then set_error(parser, "unclosed $ in text") end
+		elseif CSS_BY_TEXT_COMMAND[command_name] or VARIANT_BY_TEXT_COMMAND[command_name] then
+			add_pending_text()
+			if not skip_token(parser, "{") then set_error(parser, next_token) end
+			local command_css = CSS_BY_TEXT_COMMAND[command_name] or ""
+			parse_text(parser, parser_style, css ~= "" and command_css ~= "" and css ~= command_css and css .. "; " .. command_css or command_css ~= "" and command_css or css, VARIANT_BY_TEXT_COMMAND[command_name] or variant, elements)
+		elseif next_token:sub(1, 1) == "\\" then
+			set_error(parser, next_token)
 			break
-		else parts[#parts + 1] = name end
+		else parts[#parts + 1] = next_token end
 	end
-	finish()
-	p.deep = p.deep - 1
+	add_pending_text()
+	parser.nesting_depth = parser.nesting_depth - 1
 end
 
 -- Tables ------------------------------------------------------------------------------
 
--- What a column looks like: style: of its cells; class: what is before the first atom.
---: Column = { style = String, class = Optional(String) }
--- column(index) -> how a column is.
---: Table = { state = State, attributes = Map(String, String), column = Function({ Number }, { Optional(Column) }) }
+-- css: the declarations of its cells. preceding_class: the class of the atom that counts as the one before the first atom of a cell.
+--: Column = { css = String, preceding_class = Optional(String) }
+-- get_column: returns nil if there can't be so many columns.
+--: Table = { parser_style = ParserStyle, attributes = Map(String, String), get_column = Function({ Number }, { Optional(Column) }) }
 
-local LENGTHS = { em = 1, ex = 0.431, mu = 1 / 18, pt = 0.1, pc = 1.2, px = 0.075, mm = 0.2845, cm = 2.845, ["in"] = 7.227, sp = 0.1 / 65536, bp = 0.10037 }
---: is(LENGTHS, Map(String, Number))
--- In em of a font of 10 points.
-local function length(text)
+-- For a font size of 10 pt.
+local EM_PER_UNIT = { em = 1, ex = 0.431, mu = 1 / 18, pt = 0.1, pc = 1.2, px = 0.075, mm = 0.2845, cm = 2.845, ["in"] = 7.227, sp = 0.1 / 65536, bp = 0.10037 }
+--: is(EM_PER_UNIT, Map(String, Number))
+-- Returns em.
+local function parse_length(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	local number, unit = text:match("^%s*([+-]?%s*%d*%.?%d*)%s*(%a%a)")
-	local by, value = unit and LENGTHS[unit], number and tonumber((number:gsub("%s", "")))
-	return by and value and value * by
+	local em_per_unit, number_value = unit and EM_PER_UNIT[unit], number and tonumber((number:gsub("%s", "")))
+	return em_per_unit and number_value and number_value * em_per_unit
 end
 
--- Cells up to a token that isn't read.
-local function table_until(p, how, close)
-	--: is(p, Parser); is(how, Table); is(close, String)
+-- Parses rows up to the closing token, and doesn't consume it.
+local function parse_table(parser, table_format, closing_token)
+	--: is(parser, Parser); is(table_format, Table); is(closing_token, String)
 	--: returns(Element)
-	local element = new("mtable", how.attributes)
-	local is_lined = false
+	local element = create_element("mtable", table_format.attributes)
+	local has_line_above = false
 	while true do
-		while next_is(p, "\\hline") do is_lined = true end
-		local line, is_any, index = new("mtr"), false, 0
+		while skip_token(parser, "\\hline") do has_line_above = true end
+		local row, has_content, column_index = create_element("mtr"), false, 0
 		while true do
-			index = index + 1
-			local column = how.column(index)
+			column_index = column_index + 1
+			local column = table_format.get_column(column_index)
 			if not column then
-				fail(p, "too many columns")
+				set_error(parser, "too many columns")
 				break
 			end
-			local atoms = atoms_until(p, how.state, close)
-			local cell = new("mtd", (column.style ~= "" or is_lined) and { style = column.style .. (is_lined and (column.style ~= "" and "; " or "") .. "border-top: 0.05em solid" or "") } or nil)
-			for _, one in ipairs(spaced(p, how.state, atoms, column.class)) do trees.append_child(cell, one) end
-			is_any = is_any or #atoms > 0
-			trees.append_child(line, cell)
-			if not next_is(p, "&") then break end
-			is_any = true
+			local atoms = parse_atoms_until(parser, table_format.parser_style, closing_token)
+			local cell = create_element("mtd", (column.css ~= "" or has_line_above) and { style = column.css .. (has_line_above and (column.css ~= "" and "; " or "") .. "border-top: 0.05em solid" or "") } or nil)
+			for _, cell_child in ipairs(add_spaces(parser, table_format.parser_style, atoms, column.preceding_class)) do dom_tree.append_child(cell, cell_child) end
+			has_content = has_content or #atoms > 0
+			dom_tree.append_child(row, cell)
+			if not skip_token(parser, "&") then break end
+			has_content = true
 		end
-		local is_more = next_is(p, "\\\\") or next_is(p, "\\cr") or next_is(p, "\\newline")
-		if is_more then
-			next_is(p, "*")
-			raw_option(p)
+		local has_next_row = skip_token(parser, "\\\\") or skip_token(parser, "\\cr") or skip_token(parser, "\\newline")
+		if has_next_row then
+			skip_token(parser, "*")
+			read_optional_argument(parser)
 		end
-		-- After the last \\ there is no row.
-		if is_any or is_more then trees.append_child(element, line)
-		elseif is_lined then
-			local last = element.nodes[#element.nodes]
-			if last and last.discriminator == "element" then
-				for _, cell in ipairs(trees.list_elements_by_name(last, "mtd")) do
-					if cell.parent == last then
-						local style = cell.attributes.style
-						cell.attributes.style = (style and style .. "; " or "") .. "border-bottom: 0.05em solid"
+		-- A \\ at the end doesn't start another row.
+		if has_content or has_next_row then dom_tree.append_child(element, row)
+		elseif has_line_above then
+			local last_row = element.child_nodes[#element.child_nodes]
+			if last_row and last_row.discriminator == "element" then
+				for _, cell in ipairs(dom_tree.list_descendant_elements_by_name(last_row, "mtd")) do
+					if cell.parent == last_row then
+						local css = cell.attributes.style
+						cell.attributes.style = (css and css .. "; " or "") .. "border-bottom: 0.05em solid"
 					end
 				end
 			else return element
 			end
 		end
-		if not is_more then return element end
-		is_lined = false
+		if not has_next_row then return element end
+		has_line_above = false
 	end
 end
 
--- What is in a cell of MathML is a block, which only the second of these moves in Chromium.
-local LEFT, RIGHT = "text-align: left", "text-align: right; text-align: -webkit-right"
-local SIDES = { left = LEFT, right = RIGHT }
---: is(SIDES, Map(String, String))
-local NARROW = "padding-left: 0; padding-right: 0"
+-- The content of a MathML cell is a block. In Chromium, only -webkit-right aligns that.
+local ALIGN_LEFT, ALIGN_RIGHT = "text-align: left", "text-align: right; text-align: -webkit-right"
+local CSS_BY_ALIGNMENT = { left = ALIGN_LEFT, right = ALIGN_RIGHT }
+--: is(CSS_BY_ALIGNMENT, Map(String, String))
+local NO_CELL_PADDING = "padding-left: 0; padding-right: 0"
 
--- Right, left, right, left, with a space after each pair.
-local function in_pairs(index)
+-- Columns are alternately aligned to the right and to the left, with a space after each pair.
+local function get_aligned_column(index)
 	--: is(index, Number)
 	--: returns(Optional(Column))
-	if index % 2 == 0 then return { style = "text-align: left; " .. NARROW, class = "ord" } end
-	return { style = "text-align: right; text-align: -webkit-right; padding-left: " .. (index == 1 and "0" or "2em") .. "; padding-right: 0", class = nil }
+	if index % 2 == 0 then return { css = "text-align: left; " .. NO_CELL_PADDING, preceding_class = "ord" } end
+	return { css = "text-align: right; text-align: -webkit-right; padding-left: " .. (index == 1 and "0" or "2em") .. "; padding-right: 0", preceding_class = nil }
 end
-local function in_middle()
+local function get_centered_column()
 	--: returns(Optional(Column))
-	return { style = "", class = nil }
+	return { css = "", preceding_class = nil }
 end
-local function in_one(index)
+local function get_only_column(index)
 	--: is(index, Number)
 	--: returns(Optional(Column))
 	if index > 1 then return nil end
-	return { style = NARROW, class = nil }
+	return { css = NO_CELL_PADDING, preceding_class = nil }
 end
-local function on_left(index)
+local function get_left_column(index)
 	--: is(index, Number)
 	--: returns(Optional(Column))
-	return { style = "text-align: left" .. (index == 1 and "; padding-left: 0.1em" or ""), class = nil }
+	return { css = "text-align: left" .. (index == 1 and "; padding-left: 0.1em" or ""), preceding_class = nil }
 end
 
--- The columns of \begin{array}{...}.
-local function columns_of(p, text)
-	--: is(p, Parser); is(text, String)
+-- column_specification: the argument of \begin{array}.
+local function parse_columns(parser, column_specification)
+	--: is(parser, Parser); is(column_specification, String)
 	--: returns(List(Column))
-	local columns, line = {}, ""
+	local columns, border_css = {}, ""
 	--: is(columns, List(Column))
-	local at = 1
-	while at <= #text do
-		local one = text:sub(at, at)
-		local side = one == "l" and "left" or one == "r" and "right" or one == "c" and "" or nil
-		at = at + 1
-		if side then
-			columns[#columns + 1] = { style = (side ~= "" and SIDES[side] or "") .. (line ~= "" and (side ~= "" and "; " or "") .. line or ""), class = nil }
-			line = ""
-		elseif one == "|" then
-			local last = columns[#columns]
-			if text:find("[lcr]", at) then line = "border-left: 0.05em solid"
-			elseif last then last.style = (last.style ~= "" and last.style .. "; " or "") .. "border-right: 0.05em solid" end
-		elseif text:find("^@{}", at - 1) then at = at + 2
-		elseif not one:find("%s") then
-			fail(p, "\\begin{array}{" .. text .. "}")
+	local position = 1
+	while position <= #column_specification do
+		local specifier = column_specification:sub(position, position)
+		local alignment = specifier == "l" and "left" or specifier == "r" and "right" or specifier == "c" and "" or nil
+		position = position + 1
+		if alignment then
+			columns[#columns + 1] = { css = (alignment ~= "" and CSS_BY_ALIGNMENT[alignment] or "") .. (border_css ~= "" and (alignment ~= "" and "; " or "") .. border_css or ""), preceding_class = nil }
+			border_css = ""
+		elseif specifier == "|" then
+			local last_column = columns[#columns]
+			if column_specification:find("[lcr]", position) then border_css = "border-left: 0.05em solid"
+			elseif last_column then last_column.css = (last_column.css ~= "" and last_column.css .. "; " or "") .. "border-right: 0.05em solid" end
+		elseif column_specification:find("^@{}", position - 1) then position = position + 2
+		elseif not specifier:find("%s") then
+			set_error(parser, "\\begin{array}{" .. column_specification .. "}")
 			break
 		end
 	end
 	return columns
 end
 
---: Kind = { column = Function({ Number }, { Optional(Column) }), open = String, close = String, style = Number }
-local KINDS = {
-	matrix = { column = in_middle, open = "", close = "", style = 1 }, pmatrix = { column = in_middle, open = "(", close = ")", style = 1 }, bmatrix = { column = in_middle, open = "[", close = "]", style = 1 },
-	Bmatrix = { column = in_middle, open = "{", close = "}", style = 1 }, vmatrix = { column = in_middle, open = "|", close = "|", style = 1 }, Vmatrix = { column = in_middle, open = "‖", close = "‖", style = 1 },
-	smallmatrix = { column = function() return { style = "padding: 0.2ex 0.2em", class = nil } end, open = "", close = "", style = 2 },
-	cases = { column = on_left, open = "{", close = "", style = 1 }, dcases = { column = on_left, open = "{", close = "", style = 0 }, rcases = { column = on_left, open = "", close = "}", style = 1 },
-	drcases = { column = on_left, open = "", close = "}", style = 0 }, gathered = { column = in_one, open = "", close = "", style = 0 }, aligned = { column = in_pairs, open = "", close = "", style = 0 },
-	array = { column = in_middle, open = "", close = "", style = 1 }, subarray = { column = in_one, open = "", close = "", style = 1 },
+--: Environment = { get_column = Function({ Number }, { Optional(Column) }), opening_delimiter = String, closing_delimiter = String, math_style = Number }
+local ENVIRONMENTS = {
+	matrix = { get_column = get_centered_column, opening_delimiter = "", closing_delimiter = "", math_style = 1 }, pmatrix = { get_column = get_centered_column, opening_delimiter = "(", closing_delimiter = ")", math_style = 1 }, bmatrix = { get_column = get_centered_column, opening_delimiter = "[", closing_delimiter = "]", math_style = 1 },
+	Bmatrix = { get_column = get_centered_column, opening_delimiter = "{", closing_delimiter = "}", math_style = 1 }, vmatrix = { get_column = get_centered_column, opening_delimiter = "|", closing_delimiter = "|", math_style = 1 }, Vmatrix = { get_column = get_centered_column, opening_delimiter = "‖", closing_delimiter = "‖", math_style = 1 },
+	smallmatrix = { get_column = function() return { css = "padding: 0.2ex 0.2em", preceding_class = nil } end, opening_delimiter = "", closing_delimiter = "", math_style = 2 },
+	cases = { get_column = get_left_column, opening_delimiter = "{", closing_delimiter = "", math_style = 1 }, dcases = { get_column = get_left_column, opening_delimiter = "{", closing_delimiter = "", math_style = 0 }, rcases = { get_column = get_left_column, opening_delimiter = "", closing_delimiter = "}", math_style = 1 },
+	drcases = { get_column = get_left_column, opening_delimiter = "", closing_delimiter = "}", math_style = 0 }, gathered = { get_column = get_only_column, opening_delimiter = "", closing_delimiter = "", math_style = 0 }, aligned = { get_column = get_aligned_column, opening_delimiter = "", closing_delimiter = "", math_style = 0 },
+	array = { get_column = get_centered_column, opening_delimiter = "", closing_delimiter = "", math_style = 1 }, subarray = { get_column = get_only_column, opening_delimiter = "", closing_delimiter = "", math_style = 1 },
 }
---: is(KINDS, Map(String, Kind))
-for name, same in pairs({ align = "aligned", ["align*"] = "aligned", alignat = "aligned", ["alignat*"] = "aligned", alignedat = "aligned", split = "aligned", flalign = "aligned", ["flalign*"] = "aligned", eqnarray = "aligned",
+--: is(ENVIRONMENTS, Map(String, Environment))
+for name, equivalent_name in pairs({ align = "aligned", ["align*"] = "aligned", alignat = "aligned", ["alignat*"] = "aligned", alignedat = "aligned", split = "aligned", flalign = "aligned", ["flalign*"] = "aligned", eqnarray = "aligned",
 	["eqnarray*"] = "aligned", gather = "gathered", ["gather*"] = "gathered", equation = "gathered", ["equation*"] = "gathered", multline = "gathered", ["multline*"] = "gathered", displaymath = "gathered",
-	darray = "array" }) do KINDS[name] = KINDS[same] end
+	darray = "array" }) do ENVIRONMENTS[name] = ENVIRONMENTS[equivalent_name] end
 
-local function environment(p, state)
-	--: is(p, Parser); is(state, State)
-	local name = raw(p, "\\begin")
-	local kind = KINDS[name]
-	if not kind then
-		fail(p, "\\begin{" .. name .. "}")
-		return new_atom("ord", new("mrow"), nil, nil)
+local function parse_environment(parser, parser_style)
+	--: is(parser, Parser); is(parser_style, ParserStyle)
+	local name = read_raw_argument(parser, "\\begin")
+	local known_environment = ENVIRONMENTS[name]
+	if not known_environment then
+		set_error(parser, "\\begin{" .. name .. "}")
+		return create_atom("ord", create_element("mrow"), nil, nil)
 	end
-	local column = kind.column
+	local get_column = known_environment.get_column
 	if name == "array" or name == "darray" or name == "subarray" then
-		raw_option(p)
-		local columns = columns_of(p, raw(p, "\\begin{" .. name .. "}"))
-		if name ~= "subarray" then column = function(index) return columns[index] end end
-	elseif name:find("alignat", 1, true) or name:find("alignedat", 1, true) then raw(p, "\\begin{" .. name .. "}")
+		read_optional_argument(parser)
+		local columns = parse_columns(parser, read_raw_argument(parser, "\\begin{" .. name .. "}"))
+		if name ~= "subarray" then get_column = function(index) return columns[index] end end
+	elseif name:find("alignat", 1, true) or name:find("alignedat", 1, true) then read_raw_argument(parser, "\\begin{" .. name .. "}")
 	elseif name == "eqnarray" or name == "eqnarray*" then
-		column = function(index)
+		get_column = function(index)
 			--: is(index, Number)
 			--: returns(Optional(Column))
 			if index > 3 then return nil end
-			return { style = (index == 1 and RIGHT .. "; " or index == 3 and LEFT .. "; " or "") .. NARROW, class = index > 1 and "ord" or nil }
+			return { css = (index == 1 and ALIGN_RIGHT .. "; " or index == 3 and ALIGN_LEFT .. "; " or "") .. NO_CELL_PADDING, preceding_class = index > 1 and "ord" or nil }
 		end
-	elseif kind.style == 0 then raw_option(p) end
+	elseif known_environment.math_style == 0 then read_optional_argument(parser) end
 	local is_small = name == "smallmatrix"
-	local style = name == "darray" and 0 or kind.style
-	local element = table_until(p, { state = with_style(state, math.max(style, state.style >= 2 and state.style or 0)), attributes = style == 0 and { displaystyle = "true" } or {}, column = column }, "\\end")
-	if not next_is(p, "\\end") or raw(p, "\\end") ~= name then fail(p, "\\begin{" .. name .. "} without \\end") end
-	if is_small then element = around("mstyle", { scriptlevel = "1" }, { element }) end
-	if kind.open == "" and kind.close == "" then return new_atom("ord", element, nil, nil) end
-	local parts = {}
-	--: is(parts, List(Element))
-	if kind.open ~= "" then parts[#parts + 1] = stretching(p, "open", kind.open, "prefix").node end
-	parts[#parts + 1] = element
-	if kind.close ~= "" then parts[#parts + 1] = stretching(p, "close", kind.close, "postfix").node end
-	return new_atom((name:find("cases", 1, true)) and "ord" or "inner", around("mrow", nil, parts), nil, nil)
+	local math_style = name == "darray" and 0 or known_environment.math_style
+	local element = parse_table(parser, { parser_style = with_math_style(parser_style, math.max(math_style, parser_style.math_style >= 2 and parser_style.math_style or 0)), attributes = math_style == 0 and { displaystyle = "true" } or {}, get_column = get_column }, "\\end")
+	if not skip_token(parser, "\\end") or read_raw_argument(parser, "\\end") ~= name then set_error(parser, "\\begin{" .. name .. "} without \\end") end
+	if is_small then element = create_element_with_children("mstyle", { scriptlevel = "1" }, { element }) end
+	if known_environment.opening_delimiter == "" and known_environment.closing_delimiter == "" then return create_atom("ord", element, nil, nil) end
+	local children = {}
+	--: is(children, List(Element))
+	if known_environment.opening_delimiter ~= "" then children[#children + 1] = create_stretchy_atom(parser, "open", known_environment.opening_delimiter, "prefix").node end
+	children[#children + 1] = element
+	if known_environment.closing_delimiter ~= "" then children[#children + 1] = create_stretchy_atom(parser, "close", known_environment.closing_delimiter, "postfix").node end
+	return create_atom((name:find("cases", 1, true)) and "ord" or "inner", create_element_with_children("mrow", nil, children), nil, nil)
 end
---: is(environment, Command)
+--: is(parse_environment, CommandParser)
 
 -- Commands ------------------------------------------------------------------------------
 
-local FENCES = { ["<"] = "⟨", [">"] = "⟩", ["/"] = "/", ["|"] = "|", ["("] = "(", [")"] = ")", ["["] = "[", ["]"] = "]", ["."] = "" }
---: is(FENCES, Map(String, String))
+local DELIMITERS = { ["<"] = "⟨", [">"] = "⟩", ["/"] = "/", ["|"] = "|", ["("] = "(", [")"] = ")", ["["] = "[", ["]"] = "]", ["."] = "" }
+--: is(DELIMITERS, Map(String, String))
 for name in ("{ } | lbrace rbrace lbrack rbrack langle rangle lfloor rfloor lceil rceil lgroup rgroup lmoustache rmoustache lvert rvert lVert rVert vert Vert ulcorner urcorner llcorner lrcorner llbracket rrbracket backslash " ..
 	"uparrow downarrow updownarrow Uparrow Downarrow Updownarrow"):gmatch("%S+") do
 	local symbol = symbols[name]
-	if symbol then FENCES["\\" .. name] = symbol.text end
+	if symbol then DELIMITERS["\\" .. name] = symbol.text end
 end
 
-local function fence(p, what)
-	--: is(p, Parser); is(what, String)
+local function parse_delimiter(parser, command_name)
+	--: is(parser, Parser); is(command_name, String)
 	--: returns(String)
-	local one, after = peek(p)
-	local text = one and (FENCES[one] or (operators.find_properties(one, "prefix") or operators.find_properties(one, "postfix")) and one)
+	local next_token, next_position = peek_token(parser)
+	local text = next_token and (DELIMITERS[next_token] or (operators.find_properties(next_token, "prefix") or operators.find_properties(next_token, "postfix")) and next_token)
 	if not text then
-		fail(p, what .. (one and " " .. one or " without a delimiter"))
+		set_error(parser, command_name .. (next_token and " " .. next_token or " without a delimiter"))
 		return ""
 	end
-	p.at = after
+	parser.position = next_position
 	return text
 end
 
 local COMMANDS = {}
---: is(COMMANDS, Map(String, Command))
+--: is(COMMANDS, Map(String, CommandParser))
 
--- The styles of formulas, as <mstyle> says them.
-local function styled(style, nodes)
-	--: is(style, Number); is(nodes, List(Element))
+-- Creates an <mstyle> with the attributes for a math style.
+local function create_styled_element(math_style, children)
+	--: is(math_style, Number); is(children, List(Element))
 	--: returns(Element)
-	return around("mstyle", { displaystyle = style == 0 and "true" or "false", scriptlevel = tostring(math.max(0, style - 1)) }, nodes)
+	return create_element_with_children("mstyle", { displaystyle = math_style == 0 and "true" or "false", scriptlevel = tostring(math.max(0, math_style - 1)) }, children)
 end
 
--- line: how thick it is, nil: as usual. style: nil: that of the formula.
-local function fraction(p, state, what, line, style)
-	--: is(p, Parser); is(state, State); is(what, String); is(line, Optional(String)); is(style, Optional(Number))
+-- line_thickness: without it, that of the font. math_style: without it, that of the formula around it.
+local function parse_fraction(parser, parser_style, command_name, line_thickness, math_style)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(command_name, String); is(line_thickness, Optional(String)); is(math_style, Optional(Number))
 	--: returns(Element)
-	local own = with_style(state, style or state.style)
-	local inner = with_style(own, own.style + 1)
-	local above = argument(p, inner, what)
-	local node = around("mfrac", line and { linethickness = line } or nil, { above, argument(p, inner, what) })
-	if style and style ~= state.style then node = styled(style, { node }) end
+	local fraction_style = with_math_style(parser_style, math_style or parser_style.math_style)
+	local child_style = with_math_style(fraction_style, fraction_style.math_style + 1)
+	local numerator = parse_argument(parser, child_style, command_name)
+	local node = create_element_with_children("mfrac", line_thickness and { linethickness = line_thickness } or nil, { numerator, parse_argument(parser, child_style, command_name) })
+	if math_style and math_style ~= parser_style.math_style then node = create_styled_element(math_style, { node }) end
 	return node
 end
 for name, style in pairs({ frac = -1, dfrac = 0, cfrac = 0, tfrac = 1 }) do
-	COMMANDS[name] = function(p, state)
-		if name == "cfrac" then raw_option(p) end
-		return new_atom("ord", fraction(p, state, "\\" .. name, nil, style >= 0 and style or nil), nil, nil)
+	COMMANDS[name] = function(parser, parser_style)
+		if name == "cfrac" then read_optional_argument(parser) end
+		return create_atom("ord", parse_fraction(parser, parser_style, "\\" .. name, nil, style >= 0 and style or nil), nil, nil)
 	end
 end
 
-local function between(p, open, node, close)
-	--: is(p, Parser); is(open, String); is(node, Element); is(close, String)
+local function add_delimiters(parser, opening_delimiter, node, closing_delimiter)
+	--: is(parser, Parser); is(opening_delimiter, String); is(node, Element); is(closing_delimiter, String)
 	--: returns(Element)
-	return around("mrow", nil, { stretching(p, "open", open, "prefix").node, node, stretching(p, "close", close, "postfix").node })
+	return create_element_with_children("mrow", nil, { create_stretchy_atom(parser, "open", opening_delimiter, "prefix").node, node, create_stretchy_atom(parser, "close", closing_delimiter, "postfix").node })
 end
 for name, style in pairs({ binom = -1, dbinom = 0, tbinom = 1 }) do
-	COMMANDS[name] = function(p, state) return new_atom("ord", between(p, "(", fraction(p, state, "\\" .. name, "0", style >= 0 and style or nil), ")"), nil, nil) end
+	COMMANDS[name] = function(parser, parser_style) return create_atom("ord", add_delimiters(parser, "(", parse_fraction(parser, parser_style, "\\" .. name, "0", style >= 0 and style or nil), ")"), nil, nil) end
 end
 
-function COMMANDS.sqrt(p, state)
-	local index = nil
-	--: is(index, Optional(Element))
-	if next_is(p, "[") then
-		local inner = with_style(state, 3)
-		index = row_of(spaced(p, inner, atoms_until(p, inner, "]"), nil))
-		if not next_is(p, "]") then fail(p, "\\sqrt[ without ]") end
+function COMMANDS.sqrt(parser, parser_style)
+	local degree = nil
+	--: is(degree, Optional(Element))
+	if skip_token(parser, "[") then
+		local degree_style = with_math_style(parser_style, 3)
+		degree = create_row(add_spaces(parser, degree_style, parse_atoms_until(parser, degree_style, "]"), nil))
+		if not skip_token(parser, "]") then set_error(parser, "\\sqrt[ without ]") end
 	end
-	if index then return new_atom("ord", around("mroot", nil, { argument(p, state, "\\sqrt"), index }), nil, nil) end
-	return new_atom("ord", around("msqrt", nil, spaced(p, state, argument_atoms(p, state, "\\sqrt"), nil)), nil, nil)
+	if degree then return create_atom("ord", create_element_with_children("mroot", nil, { parse_argument(parser, parser_style, "\\sqrt"), degree }), nil, nil) end
+	return create_atom("ord", create_element_with_children("msqrt", nil, add_spaces(parser, parser_style, parse_argument_atoms(parser, parser_style, "\\sqrt"), nil)), nil, nil)
 end
 
-function COMMANDS.left(p, state)
-	local atoms, open = {}, fence(p, "\\left")
+function COMMANDS.left(parser, parser_style)
+	local atoms, opening_delimiter = {}, parse_delimiter(parser, "\\left")
 	--: is(atoms, List(Atom))
-	-- Nothing is there where TeX has ".", but it counts for the spaces.
-	atoms[1] = open ~= "" and stretching(p, "open", open, "prefix") or new_atom("open", new("mrow"), nil, nil)
+	-- The delimiter "." is invisible, but affects the spaces.
+	atoms[1] = opening_delimiter ~= "" and create_stretchy_atom(parser, "open", opening_delimiter, "prefix") or create_atom("open", create_element("mrow"), nil, nil)
 	while true do
-		for _, one in ipairs(atoms_until(p, state, "\\right")) do atoms[#atoms + 1] = one end
-		if next_is(p, "\\middle") then
-			atoms[#atoms + 1] = stretching(p, "middle", fence(p, "\\middle"), "prefix")
+		for _, item in ipairs(parse_atoms_until(parser, parser_style, "\\right")) do atoms[#atoms + 1] = item end
+		if skip_token(parser, "\\middle") then
+			atoms[#atoms + 1] = create_stretchy_atom(parser, "middle", parse_delimiter(parser, "\\middle"), "prefix")
 		else
-			if not next_is(p, "\\right") then
-				fail(p, "\\left without \\right")
+			if not skip_token(parser, "\\right") then
+				set_error(parser, "\\left without \\right")
 				break
 			end
-			local close = fence(p, "\\right")
-			atoms[#atoms + 1] = close ~= "" and stretching(p, "close", close, "postfix") or new_atom("close", new("mrow"), nil, nil)
+			local closing_delimiter = parse_delimiter(parser, "\\right")
+			atoms[#atoms + 1] = closing_delimiter ~= "" and create_stretchy_atom(parser, "close", closing_delimiter, "postfix") or create_atom("close", create_element("mrow"), nil, nil)
 			break
 		end
 	end
-	local nodes = {}
-	--: is(nodes, List(Element))
-	for _, one in ipairs(spaced(p, state, atoms, nil)) do
-		if one.name ~= "mrow" or #one.nodes > 0 then nodes[#nodes + 1] = one end
+	local children = {}
+	--: is(children, List(Element))
+	for _, item in ipairs(add_spaces(parser, parser_style, atoms, nil)) do
+		if item.name ~= "mrow" or #item.child_nodes > 0 then children[#children + 1] = item end
 	end
-	return new_atom("inner", around("mrow", nil, nodes), nil, nil)
+	return create_atom("inner", create_element_with_children("mrow", nil, children), nil, nil)
 end
 
 for name, size in pairs({ big = 1.2, Big = 1.8, bigg = 2.4, Bigg = 3 }) do
 	for ending, class in pairs({ [""] = "ord", l = "open", r = "close", m = "rel" }) do
-		COMMANDS[name .. ending] = function(p)
-			local text = fence(p, "\\" .. name .. ending)
-			if text == "" then return new_atom(class, new("mrow"), nil, nil) end
-			local atom = stretching(p, class, text, class == "close" and "postfix" or "prefix")
-			atom.node.attributes.minsize, atom.node.attributes.maxsize = em(size), em(size)
+		COMMANDS[name .. ending] = function(parser)
+			local text = parse_delimiter(parser, "\\" .. name .. ending)
+			if text == "" then return create_atom(class, create_element("mrow"), nil, nil) end
+			local atom = create_stretchy_atom(parser, class, text, class == "close" and "postfix" or "prefix")
+			atom.node.attributes.minsize, atom.node.attributes.maxsize = format_em(size), format_em(size)
 			return atom
 		end
 	end
@@ -751,333 +750,334 @@ end
 for name, width in pairs({ [","] = 3, thinspace = 3, [":"] = 4, [">"] = 4, medspace = 4, [";"] = 5, thickspace = 5, ["!"] = -3, negthinspace = -3, negmedspace = -4, negthickspace = -5, enspace = 9, enskip = 9, quad = 18, qquad = 36,
 	[" "] = 6, space = 6, ["\n"] = 6, nobreakspace = 6 }) do
 	COMMANDS[name] = function()
-		if width >= 0 then return new_atom("space", space(width / 18), nil, nil) end
-		-- <mspace> can't be narrower than nothing.
-		return new_atom("space", new("mspace", { style = "margin-left: " .. em(width / 18) }), nil, nil)
+		if width >= 0 then return create_atom("space", create_space(width / 18), nil, nil) end
+		-- The width of <mspace> can't be negative.
+		return create_atom("space", create_element("mspace", { style = "margin-left: " .. format_em(width / 18) }), nil, nil)
 	end
 end
 for _, name in ipairs({ "hspace", "mspace", "kern", "mkern", "hskip", "mskip" }) do
-	COMMANDS[name] = function(p)
+	COMMANDS[name] = function(parser)
 		local text = nil
 		--: is(text, Optional(String))
 		if name:find("space", 1, true) then
-			next_is(p, "*")
-			text = raw(p, "\\" .. name)
+			skip_token(parser, "*")
+			text = read_raw_argument(parser, "\\" .. name)
 		else
-			skip(p)
-			local found, after = p.source:match("^([+-]?%d*%.?%d*%s*%a%a)()", p.at)
-			if found and after then text, p.at = found, after end
+			skip_white_space(parser)
+			local length_text, next_position = parser.source:match("^([+-]?%d*%.?%d*%s*%a%a)()", parser.position)
+			if length_text and next_position then text, parser.position = length_text, next_position end
 		end
-		local width = text and length(text)
+		local width = text and parse_length(text)
 		if not width then
-			fail(p, "\\" .. name .. "{" .. (text or "") .. "}")
-			return new_atom("space", new("mrow"), nil, nil)
+			set_error(parser, "\\" .. name .. "{" .. (text or "") .. "}")
+			return create_atom("space", create_element("mrow"), nil, nil)
 		end
-		if width >= 0 then return new_atom("space", space(width), nil, nil) end
-		return new_atom("space", new("mspace", { style = "margin-left: " .. em(width) }), nil, nil)
+		if width >= 0 then return create_atom("space", create_space(width), nil, nil) end
+		return create_atom("space", create_element("mspace", { style = "margin-left: " .. format_em(width) }), nil, nil)
 	end
 end
 
--- What isn't seen or says nothing of a formula alone.
+-- Commands that are invisible or have no effect on a single formula.
 for _, name in ipairs({ "nonumber", "notag", "relax", "nobreak", "allowbreak", "displaylimits", "hfill", "strut", "mathstrut" }) do
-	COMMANDS[name] = function() return new_atom("space", new("mrow"), nil, nil) end
+	COMMANDS[name] = function() return create_atom("space", create_element("mrow"), nil, nil) end
 end
-function COMMANDS.label(p)
-	raw(p, "\\label")
-	return new_atom("space", new("mrow"), nil, nil)
+function COMMANDS.label(parser)
+	read_raw_argument(parser, "\\label")
+	return create_atom("space", create_element("mrow"), nil, nil)
 end
-function COMMANDS.tag(p, state)
-	local is_bare, nodes = next_is(p, "*"), { space(2) }
-	if not is_bare then nodes[#nodes + 1] = token("mtext", "(") end
-	if next_is(p, "{") then text_until(p, state, "", nil, nodes) else fail(p, "\\tag") end
-	if not is_bare then nodes[#nodes + 1] = token("mtext", ")") end
-	return new_atom("space", around("mrow", nil, nodes), nil, nil)
+function COMMANDS.tag(parser, parser_style)
+	local has_star, children = skip_token(parser, "*"), { create_space(2) }
+	if not has_star then children[#children + 1] = create_token("mtext", "(") end
+	if skip_token(parser, "{") then parse_text(parser, parser_style, "", nil, children) else set_error(parser, "\\tag") end
+	if not has_star then children[#children + 1] = create_token("mtext", ")") end
+	return create_atom("space", create_element_with_children("mrow", nil, children), nil, nil)
 end
 
-for name, style in pairs(FORMS) do
-	COMMANDS[name] = function(p, state)
-		local nodes = {}
-		--: is(nodes, List(Element))
-		if next_is(p, "{") then text_until(p, state, style, nil, nodes) else nodes[1] = token("mtext", raw(p, "\\" .. name), style ~= "" and { style = style } or nil) end
-		return new_atom("ord", row_of(nodes), nil, nil)
+for name, css in pairs(CSS_BY_TEXT_COMMAND) do
+	COMMANDS[name] = function(parser, parser_style)
+		local children = {}
+		--: is(children, List(Element))
+		if skip_token(parser, "{") then parse_text(parser, parser_style, css, nil, children) else children[1] = create_token("mtext", read_raw_argument(parser, "\\" .. name), css ~= "" and { style = css } or nil) end
+		return create_atom("ord", create_row(children), nil, nil)
 	end
 end
-for name, variant in pairs(TEXT_VARIANTS) do
-	COMMANDS[name] = function(p, state)
-		local nodes = {}
-		--: is(nodes, List(Element))
-		if next_is(p, "{") then text_until(p, state, "", variant, nodes) else fail(p, "\\" .. name) end
-		return new_atom("ord", row_of(nodes), nil, nil)
+for name, variant in pairs(VARIANT_BY_TEXT_COMMAND) do
+	COMMANDS[name] = function(parser, parser_style)
+		local children = {}
+		--: is(children, List(Element))
+		if skip_token(parser, "{") then parse_text(parser, parser_style, "", variant, children) else set_error(parser, "\\" .. name) end
+		return create_atom("ord", create_row(children), nil, nil)
 	end
 end
 
 for name, variant in pairs({ mathrm = "normal", mathup = "normal", mathbf = "bold", mathit = "italic", boldsymbol = "bold-italic", bm = "bold-italic", pmb = "bold-italic", mathbfit = "bold-italic", mathbb = "double-struck",
 	Bbb = "double-struck", mathcal = "script", mathscr = "script", mathfrak = "fraktur", frak = "fraktur", mathsf = "sans-serif", mathtt = "monospace", mathnormal = "" }) do
-	COMMANDS[name] = function(p, state)
-		local atom = argument_atom(p, with_variant(state, variant ~= "" and variant or nil), "\\" .. name)
+	COMMANDS[name] = function(parser, parser_style)
+		local atom = parse_argument_atom(parser, with_variant(parser_style, variant ~= "" and variant or nil), "\\" .. name)
 		if name == "boldsymbol" or name == "bm" or name == "pmb" then return atom end
-		return new_atom("ord", atom.node, nil, nil)
+		return create_atom("ord", atom.node, nil, nil)
 	end
 end
 
-function COMMANDS.operatorname(p)
-	local has_limits = next_is(p, "*")
-	local text = raw(p, "\\operatorname")
+function COMMANDS.operatorname(parser)
+	local has_limits = skip_token(parser, "*")
+	local text = read_raw_argument(parser, "\\operatorname")
 	text = text:gsub("\\[,:; ]", "\226\128\137"):gsub("\\!", ""):gsub("%s+", ""):gsub("\\mathrm{([^{}]*)}", "%1"):gsub("\\text{([^{}]*)}", "%1"):gsub("[{}]", "")
-	local odd = text:match("\\%a+") or text:match("\\.")
-	if odd then fail(p, odd) end
-	if not has_limits then return new_atom("op", token("mi", text, #utf8.decode(text) == 1 and { mathvariant = "normal" } or nil), nil, nil) end
-	local atom = operator(p, "op", text, nil)
+	local unsupported_command = text:match("\\%a+") or text:match("\\.")
+	if unsupported_command then set_error(parser, unsupported_command) end
+	if not has_limits then return create_atom("op", create_token("mi", text, #utf8.decode_lossy(text) == 1 and { mathvariant = "normal" } or nil), nil, nil) end
+	local atom = create_operator_atom(parser, "op", text, nil)
 	atom.limits = "movable"
 	return atom
 end
 
 for name, class in pairs({ mathop = "op", mathbin = "bin", mathrel = "rel", mathord = "ord", mathopen = "open", mathclose = "close", mathpunct = "punct", mathinner = "inner" }) do
-	COMMANDS[name] = function(p, state)
-		local atom = argument_atom(p, state, "\\" .. name)
-		return new_atom(class, atom.node, atom.core, class == "op" and "movable" or nil)
+	COMMANDS[name] = function(parser, parser_style)
+		local atom = parse_argument_atom(parser, parser_style, "\\" .. name)
+		return create_atom(class, atom.node, atom.core_operator, class == "op" and "movable" or nil)
 	end
 end
 
--- stretches: as wide as what it is on; is_below: under it. The sign is one that MathML's dictionary has.
-local function accent(name, text, is_stretched, is_below)
-	--: is(name, String); is(text, String); is(is_stretched, Boolean); is(is_below, Boolean)
+-- accent_text: has to be in the operator dictionary of MathML.
+local function add_accent_command(name, accent_text, is_stretchy, is_below)
+	--: is(name, String); is(accent_text, String); is(is_stretchy, Boolean); is(is_below, Boolean)
 	--: returns()
-	COMMANDS[name] = function(p, state)
-		local base = argument(p, state, "\\" .. name)
-		local mark = is_stretched and stretching(p, "ord", text, nil) or operator(p, "ord", text, nil)
-		-- A brace has what it says above or below itself.
+	COMMANDS[name] = function(parser, parser_style)
+		local base = parse_argument(parser, parser_style, "\\" .. name)
+		local mark = is_stretchy and create_stretchy_atom(parser, "ord", accent_text, nil) or create_operator_atom(parser, "ord", accent_text, nil)
+		-- Scripts of a brace go above or below it.
 		local is_brace = name:find("brac", 1, true) ~= nil
-		return new_atom(is_brace and "op" or "ord", around(is_below and "munder" or "mover", { [is_below and "accentunder" or "accent"] = "true" }, { base, mark.node }), nil, is_brace and "always" or nil)
+		return create_atom(is_brace and "op" or "ord", create_element_with_children(is_below and "munder" or "mover", { [is_below and "accentunder" or "accent"] = "true" }, { base, mark.node }), nil, is_brace and "always" or nil)
 	end
 end
-for name, text in ("hat ^ check ˇ tilde ~ acute ´ grave ` breve ˘ bar ¯ vec → dot ˙ ddot ¨ dddot ⃛ mathring ˚"):gmatch("(%S+) (%S+)") do accent(name, text, false, false) end
-for name, text in ("widehat ̂ widecheck ˇ widetilde ~ overline ‾ overbrace ⏞ overbracket ⎴ overparen ⏜ overrightarrow → overleftarrow ← overleftrightarrow ↔"):gmatch("(%S+) (%S+)") do accent(name, text, true, false) end
-for name, text in ("underline _ underbar _ underbrace ⏟ underbracket ⎵ underparen ⏝ underrightarrow → underleftarrow ← underleftrightarrow ↔ utilde ~"):gmatch("(%S+) (%S+)") do accent(name, text, true, true) end
+for name, text in ("hat ^ check ˇ tilde ~ acute ´ grave ` breve ˘ bar ¯ vec → dot ˙ ddot ¨ dddot ⃛ mathring ˚"):gmatch("(%S+) (%S+)") do add_accent_command(name, text, false, false) end
+for name, text in ("widehat ̂ widecheck ˇ widetilde ~ overline ‾ overbrace ⏞ overbracket ⎴ overparen ⏜ overrightarrow → overleftarrow ← overleftrightarrow ↔"):gmatch("(%S+) (%S+)") do add_accent_command(name, text, true, false) end
+for name, text in ("underline _ underbar _ underbrace ⏟ underbracket ⎵ underparen ⏝ underrightarrow → underleftarrow ← underleftrightarrow ↔ utilde ~"):gmatch("(%S+) (%S+)") do add_accent_command(name, text, true, true) end
 
 for name, text in ("xrightarrow → xleftarrow ← xleftrightarrow ↔ xRightarrow ⇒ xLeftarrow ⇐ xLeftrightarrow ⇔ xmapsto ↦ xhookrightarrow ↪ xhookleftarrow ↩ xrightharpoonup ⇀ xleftharpoonup ↼ xrightleftharpoons ⇌ " ..
 	"xtwoheadrightarrow ↠ xlongequal ="):gmatch("(%S+) (%S+)") do
-	COMMANDS[name] = function(p, state)
-		local inner, below = in_script(state), nil
-		--: is(below, Optional(Element))
-		if next_is(p, "[") then
-			below = row_of(spaced(p, inner, atoms_until(p, inner, "]"), nil))
-			if not next_is(p, "]") then fail(p, "\\" .. name .. "[ without ]") end
+	COMMANDS[name] = function(parser, parser_style)
+		local script_style, underscript = get_script_style(parser_style), nil
+		--: is(underscript, Optional(Element))
+		if skip_token(parser, "[") then
+			underscript = create_row(add_spaces(parser, script_style, parse_atoms_until(parser, script_style, "]"), nil))
+			if not skip_token(parser, "]") then set_error(parser, "\\" .. name .. "[ without ]") end
 		end
-		local atom = stretching(p, "rel", text, nil)
-		local function wide(node)
+		local atom = create_stretchy_atom(parser, "rel", text, nil)
+		local function add_padding(node)
 			--: is(node, Element)
 			--: returns(Element)
-			return around("mrow", nil, { space(0.4), node, space(0.4) })
+			return create_element_with_children("mrow", nil, { create_space(0.4), node, create_space(0.4) })
 		end
-		local above = wide(argument(p, inner, "\\" .. name))
-		local node = below and around("munderover", nil, { atom.node, wide(below), above }) or around("mover", nil, { atom.node, above })
-		return new_atom("rel", node, atom.core, nil)
+		local overscript = add_padding(parse_argument(parser, script_style, "\\" .. name))
+		local node = underscript and create_element_with_children("munderover", nil, { atom.node, add_padding(underscript), overscript }) or create_element_with_children("mover", nil, { atom.node, overscript })
+		return create_atom("rel", node, atom.core_operator, nil)
 	end
 end
 
--- Something above or below an atom, which keeps its class.
-for name, element in pairs({ overset = "mover", stackrel = "mover", underset = "munder" }) do
-	COMMANDS[name] = function(p, state)
-		local what = "\\" .. name
-		local other = argument(p, in_script(state), what)
-		local atom = argument_atom(p, state, what)
-		return new_atom(name == "stackrel" and "rel" or atom.class, around(element, nil, { atom.node, other }), atom.core, nil)
+for name, element_name in pairs({ overset = "mover", stackrel = "mover", underset = "munder" }) do
+	COMMANDS[name] = function(parser, parser_style)
+		local command_name = "\\" .. name
+		local script = parse_argument(parser, get_script_style(parser_style), command_name)
+		local atom = parse_argument_atom(parser, parser_style, command_name)
+		return create_atom(name == "stackrel" and "rel" or atom.atom_class, create_element_with_children(element_name, nil, { atom.node, script }), atom.core_operator, nil)
 	end
 end
 
-function COMMANDS.substack(p, state)
-	if not next_is(p, "{") then fail(p, "\\substack") end
-	local element = table_until(p, { state = state, attributes = {}, column = function() return { style = "padding: 0", class = nil } end }, "}")
-	if not next_is(p, "}") then fail(p, "a { without }") end
-	return new_atom("ord", element, nil, nil)
+function COMMANDS.substack(parser, parser_style)
+	if not skip_token(parser, "{") then set_error(parser, "\\substack") end
+	local element = parse_table(parser, { parser_style = parser_style, attributes = {}, get_column = function() return { css = "padding: 0", preceding_class = nil } end }, "}")
+	if not skip_token(parser, "}") then set_error(parser, "a { without }") end
+	return create_atom("ord", element, nil, nil)
 end
 
-function COMMANDS.phantom(p, state) return new_atom("ord", around("mphantom", nil, { argument(p, state, "\\phantom") }), nil, nil) end
-function COMMANDS.hphantom(p, state) return new_atom("ord", around("mpadded", { height = "0", depth = "0" }, { around("mphantom", nil, { argument(p, state, "\\hphantom") }) }), nil, nil) end
-function COMMANDS.vphantom(p, state) return new_atom("ord", around("mpadded", { width = "0" }, { around("mphantom", nil, { argument(p, state, "\\vphantom") }) }), nil, nil) end
-function COMMANDS.smash(p, state)
-	raw_option(p)
-	return new_atom("ord", around("mpadded", { height = "0", depth = "0" }, { argument(p, state, "\\smash") }), nil, nil)
+function COMMANDS.phantom(parser, parser_style) return create_atom("ord", create_element_with_children("mphantom", nil, { parse_argument(parser, parser_style, "\\phantom") }), nil, nil) end
+function COMMANDS.hphantom(parser, parser_style) return create_atom("ord", create_element_with_children("mpadded", { height = "0", depth = "0" }, { create_element_with_children("mphantom", nil, { parse_argument(parser, parser_style, "\\hphantom") }) }), nil, nil) end
+function COMMANDS.vphantom(parser, parser_style) return create_atom("ord", create_element_with_children("mpadded", { width = "0" }, { create_element_with_children("mphantom", nil, { parse_argument(parser, parser_style, "\\vphantom") }) }), nil, nil) end
+function COMMANDS.smash(parser, parser_style)
+	read_optional_argument(parser)
+	return create_atom("ord", create_element_with_children("mpadded", { height = "0", depth = "0" }, { parse_argument(parser, parser_style, "\\smash") }), nil, nil)
 end
 for _, name in ipairs({ "mathrlap", "rlap" }) do
-	COMMANDS[name] = function(p, state) return new_atom("ord", around("mpadded", { width = "0" }, { argument(p, state, "\\" .. name) }), nil, nil) end
+	COMMANDS[name] = function(parser, parser_style) return create_atom("ord", create_element_with_children("mpadded", { width = "0" }, { parse_argument(parser, parser_style, "\\" .. name) }), nil, nil) end
 end
--- A table with one cell, as MathML Core has no box otherwise.
-function COMMANDS.boxed(p, state)
-	local cell = around("mtd", { style = "border: 0.05em solid; padding: 0.3em 0.3em" }, { argument(p, with_style(state, 0), "\\boxed") })
-	return new_atom("ord", around("mtable", { displaystyle = "true" }, { around("mtr", nil, { cell }) }), nil, nil)
+-- MathML Core has borders only for tables, so this is a table with one cell.
+function COMMANDS.boxed(parser, parser_style)
+	local cell = create_element_with_children("mtd", { style = "border: 0.05em solid; padding: 0.3em 0.3em" }, { parse_argument(parser, with_math_style(parser_style, 0), "\\boxed") })
+	return create_atom("ord", create_element_with_children("mtable", { displaystyle = "true" }, { create_element_with_children("mtr", nil, { cell }) }), nil, nil)
 end
 
-local NOT = { ["="] = "≠", ["∈"] = "∉", ["∋"] = "∌", ["≡"] = "≢", ["∼"] = "≁", ["≃"] = "≄", ["≅"] = "≇", ["≈"] = "≉", ["<"] = "≮", [">"] = "≯", ["≤"] = "≰", ["≥"] = "≱", ["⊂"] = "⊄", ["⊃"] = "⊅", ["⊆"] = "⊈", ["⊇"] = "⊉",
+local NEGATED_SYMBOLS = { ["="] = "≠", ["∈"] = "∉", ["∋"] = "∌", ["≡"] = "≢", ["∼"] = "≁", ["≃"] = "≄", ["≅"] = "≇", ["≈"] = "≉", ["<"] = "≮", [">"] = "≯", ["≤"] = "≰", ["≥"] = "≱", ["⊂"] = "⊄", ["⊃"] = "⊅", ["⊆"] = "⊈", ["⊇"] = "⊉",
 	["∣"] = "∤", ["|"] = "∤", ["∥"] = "∦", ["∃"] = "∄", ["→"] = "↛", ["←"] = "↚", ["⇒"] = "⇏", ["⇐"] = "⇍", ["⇔"] = "⇎", ["↔"] = "↮", ["⊢"] = "⊬", ["⊨"] = "⊭", ["≺"] = "⊀", ["≻"] = "⊁" }
---: is(NOT, Map(String, String))
-COMMANDS["not"] = function(p, state)
-	local atom = argument_atom(p, state, "\\not")
-	local first = atom.node.nodes[1]
-	if first and first.discriminator == "text" then first.text = NOT[first.text] or first.text .. "\204\184" else fail(p, "\\not") end
+--: is(NEGATED_SYMBOLS, Map(String, String))
+COMMANDS["not"] = function(parser, parser_style)
+	local atom = parse_argument_atom(parser, parser_style, "\\not")
+	local text_node = atom.node.child_nodes[1]
+	if text_node and text_node.discriminator == "text" then text_node.text = NEGATED_SYMBOLS[text_node.text] or text_node.text .. "\204\184" else set_error(parser, "\\not") end
 	return atom
 end
 
 for _, name in ipairs({ "pmod", "mod", "pod" }) do
-	COMMANDS[name] = function(p, state)
-		local nodes = { space(state.style == 0 and 1 or 4 / 9) }
-		if name ~= "mod" then nodes[#nodes + 1] = operator(p, "open", "(", "prefix").node end
+	COMMANDS[name] = function(parser, parser_style)
+		local children = { create_space(parser_style.math_style == 0 and 1 or 4 / 9) }
+		if name ~= "mod" then children[#children + 1] = create_operator_atom(parser, "open", "(", "prefix").node end
 		if name ~= "pod" then
-			nodes[#nodes + 1] = token("mi", "mod")
-			nodes[#nodes + 1] = space(1 / 3)
+			children[#children + 1] = create_token("mi", "mod")
+			children[#children + 1] = create_space(1 / 3)
 		end
-		nodes[#nodes + 1] = argument(p, state, "\\" .. name)
-		if name ~= "mod" then nodes[#nodes + 1] = operator(p, "close", ")", "postfix").node end
-		return new_atom("ord", around("mrow", nil, nodes), nil, nil)
+		children[#children + 1] = parse_argument(parser, parser_style, "\\" .. name)
+		if name ~= "mod" then children[#children + 1] = create_operator_atom(parser, "close", ")", "postfix").node end
+		return create_atom("ord", create_element_with_children("mrow", nil, children), nil, nil)
 	end
 end
 
--- amsmath: between operators the points are as high as those.
-function COMMANDS.dots(p)
-	local one = peek(p)
-	local symbol = one and symbols[one:match("^\\(.+)$") or ""]
-	local class = symbol and symbol.class or one and PLAIN[one]
-	return new_atom("inner", token("mi", (class == "bin" or class == "rel") and "⋯" or "…"), nil, nil)
+-- As in amsmath, the dots are centered before a binary operator or relation.
+function COMMANDS.dots(parser)
+	local next_token = peek_token(parser)
+	local symbol = next_token and symbols[next_token:match("^\\(.+)$") or ""]
+	local symbol_class = symbol and symbol.symbol_class or next_token and CLASS_BY_CHARACTER[next_token]
+	return create_atom("inner", create_token("mi", (symbol_class == "bin" or symbol_class == "rel") and "⋯" or "…"), nil, nil)
 end
 
-COMMANDS.begin = environment
+COMMANDS.begin = parse_environment
 
--- Rows ------------------------------------------------------------------------------
+-- Lists of atoms ------------------------------------------------------------------------------
 
-local STYLES = { ["\\displaystyle"] = 0, ["\\textstyle"] = 1, ["\\scriptstyle"] = 2, ["\\scriptscriptstyle"] = 3 }
---: is(STYLES, Map(String, Number))
--- Commands of old that hold to the end of the group.
-local SWITCHES = { ["\\rm"] = "normal", ["\\bf"] = "bold", ["\\it"] = "italic", ["\\sf"] = "sans-serif", ["\\tt"] = "monospace", ["\\cal"] = "script" }
---: is(SWITCHES, Map(String, String))
-local ENDS = { ["}"] = true, ["&"] = true, ["\\\\"] = true, ["\\cr"] = true, ["\\newline"] = true, ["\\end"] = true, ["\\right"] = true, ["\\middle"] = true, ["\\hline"] = true }
---: is(ENDS, Set(String))
-local INFIX = { ["\\over"] = true, ["\\atop"] = true, ["\\choose"] = true }
---: is(INFIX, Set(String))
+local MATH_STYLE_BY_COMMAND = { ["\\displaystyle"] = 0, ["\\textstyle"] = 1, ["\\scriptstyle"] = 2, ["\\scriptscriptstyle"] = 3 }
+--: is(MATH_STYLE_BY_COMMAND, Map(String, Number))
+-- Old commands that apply up to the end of the group.
+local VARIANT_BY_OLD_COMMAND = { ["\\rm"] = "normal", ["\\bf"] = "bold", ["\\it"] = "italic", ["\\sf"] = "sans-serif", ["\\tt"] = "monospace", ["\\cal"] = "script" }
+--: is(VARIANT_BY_OLD_COMMAND, Map(String, String))
+local IS_GROUP_END = { ["}"] = true, ["&"] = true, ["\\\\"] = true, ["\\cr"] = true, ["\\newline"] = true, ["\\end"] = true, ["\\right"] = true, ["\\middle"] = true, ["\\hline"] = true }
+--: is(IS_GROUP_END, Set(String))
+local IS_INFIX_COMMAND = { ["\\over"] = true, ["\\atop"] = true, ["\\choose"] = true }
+--: is(IS_INFIX_COMMAND, Set(String))
 
--- One atom without what is after it. one: its first token, which is read.
-local function nucleus(p, state, one)
-	--: is(p, Parser); is(state, State); is(one, String)
+-- Parses an atom without its scripts. next_token: its first token, which is already consumed.
+local function parse_nucleus(parser, parser_style, next_token)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(next_token, String)
 	--: returns(Atom)
-	local name = one:match("^\\(.+)$")
+	local name = next_token:match("^\\(.+)$")
 	if name then
 		local command, symbol = COMMANDS[name], symbols[name]
-		if command then return command(p, state) end
-		if symbol then return sign(p, state, symbol.class, symbol.text) end
-		fail(p, one)
-		return new_atom("ord", new("mrow"), nil, nil)
+		if command then return command(parser, parser_style) end
+		if symbol then return create_symbol_atom(parser, parser_style, symbol.symbol_class, symbol.text) end
+		set_error(parser, next_token)
+		return create_atom("ord", create_element("mrow"), nil, nil)
 	end
-	if one == "{" then
-		local atoms = atoms_until(p, state, "}")
-		if not next_is(p, "}") then fail(p, "a { without }") end
-		return new_atom("ord", row_of(spaced(p, state, atoms, nil)), nil, nil)
+	if next_token == "{" then
+		local atoms = parse_atoms_until(parser, parser_style, "}")
+		if not skip_token(parser, "}") then set_error(parser, "a { without }") end
+		return create_atom("ord", create_row(add_spaces(parser, parser_style, atoms, nil)), nil, nil)
 	end
-	if one == "~" then return new_atom("space", space(1 / 3), nil, nil) end
-	if one == "$" or one == "#" then fail(p, one) end
-	if one:find("^%d$") then
-		-- A number is one token; of its last digit are its scripts, which is the same.
-		local more, after = p.source:match("^([%d.]*%d)()", p.at)
-		if more and after then one, p.at = one .. more, after end
-		return new_atom("ord", letter("mn", one, state.variant), nil, nil)
+	if next_token == "~" then return create_atom("space", create_space(1 / 3), nil, nil) end
+	if next_token == "$" or next_token == "#" then set_error(parser, next_token) end
+	if next_token:find("^%d$") then
+		-- A number is one <mn>. In TeX, scripts belong only to its last digit, which looks the same.
+		local rest, next_position = parser.source:match("^([%d.]*%d)()", parser.position)
+		if rest and next_position then next_token, parser.position = next_token .. rest, next_position end
+		return create_atom("ord", create_letter_token("mn", next_token, parser_style.variant), nil, nil)
 	end
-	if state.variant and state.variant ~= "bold-italic" and one:find("^%a$") then
-		-- Words in one token, but the last letter alone if it has scripts.
-		local more, after = p.source:match("^(%a+)()", p.at)
-		if more and after then
-			if p.source:find("^%s*[%^_']", after) then more, after = more:sub(1, -2), after - 1 end
-			one, p.at = one .. more, after
+	if parser_style.variant and parser_style.variant ~= "bold-italic" and next_token:find("^%a$") then
+		-- A word is one <mi>, but a last letter with scripts gets its own.
+		local rest, next_position = parser.source:match("^(%a+)()", parser.position)
+		if rest and next_position then
+			if parser.source:find("^%s*[%^_']", next_position) then rest, next_position = rest:sub(1, -2), next_position - 1 end
+			next_token, parser.position = next_token .. rest, next_position
 		end
-		return new_atom("ord", letter("mi", one, state.variant), nil, nil)
+		return create_atom("ord", create_letter_token("mi", next_token, parser_style.variant), nil, nil)
 	end
-	return character(p, state, one)
+	return create_character_atom(parser, parser_style, next_token)
 end
 
-local function read_atoms(p, state, close)
-	--: is(p, Parser); is(state, State); is(close, Optional(String))
+local function read_atoms(parser, parser_style, closing_token)
+	--: is(parser, Parser); is(parser_style, ParserStyle); is(closing_token, Optional(String))
 	--: returns(List(Atom))
 	local atoms = {}
 	--: is(atoms, List(Atom))
-	p.deep = p.deep + 1
-	if p.deep > DEEPEST then fail(p, ("more than %d nested groups"):format(DEEPEST)) end
+	parser.nesting_depth = parser.nesting_depth + 1
+	if parser.nesting_depth > MAX_NESTING_DEPTH then set_error(parser, ("more than %d nested groups"):format(MAX_NESTING_DEPTH)) end
 	while true do
-		local one, after = peek(p)
-		if not one or one == close or ENDS[one] then break end
-		p.at = after
-		local style, variant = STYLES[one], SWITCHES[one]
-		if style then
-			local inner = with_style(state, style)
-			atoms[#atoms + 1] = new_atom("ord", styled(style, spaced(p, inner, atoms_until(p, inner, close or "}"), nil)), nil, nil)
+		local next_token, next_position = peek_token(parser)
+		if not next_token or next_token == closing_token or IS_GROUP_END[next_token] then break end
+		parser.position = next_position
+		local math_style, variant = MATH_STYLE_BY_COMMAND[next_token], VARIANT_BY_OLD_COMMAND[next_token]
+		if math_style then
+			local inner_style = with_math_style(parser_style, math_style)
+			atoms[#atoms + 1] = create_atom("ord", create_styled_element(math_style, add_spaces(parser, inner_style, parse_atoms_until(parser, inner_style, closing_token or "}"), nil)), nil, nil)
 		elseif variant then
-			for _, more in ipairs(atoms_until(p, with_variant(state, variant), close or "}")) do atoms[#atoms + 1] = more end
-		elseif INFIX[one] then
-			local inner = with_style(state, state.style + 1)
-			local above = row_of(spaced(p, inner, atoms, nil))
-			local node = around("mfrac", one ~= "\\over" and { linethickness = "0" } or nil, { above, row_of(spaced(p, inner, atoms_until(p, inner, close or "}"), nil)) })
-			atoms = { new_atom("ord", one == "\\choose" and between(p, "(", node, ")") or node, nil, nil) }
-		elseif one == "^" or one == "_" or one == "'" then
-			-- Scripts of nothing.
-			p.at = after - #one
-			atoms[#atoms + 1] = scripted(p, state, new_atom("ord", new("mrow"), nil, nil))
+			for _, atom in ipairs(parse_atoms_until(parser, with_variant(parser_style, variant), closing_token or "}")) do atoms[#atoms + 1] = atom end
+		elseif IS_INFIX_COMMAND[next_token] then
+			local fraction_style = with_math_style(parser_style, parser_style.math_style + 1)
+			local numerator = create_row(add_spaces(parser, fraction_style, atoms, nil))
+			local node = create_element_with_children("mfrac", next_token ~= "\\over" and { linethickness = "0" } or nil, { numerator, create_row(add_spaces(parser, fraction_style, parse_atoms_until(parser, fraction_style, closing_token or "}"), nil)) })
+			atoms = { create_atom("ord", next_token == "\\choose" and add_delimiters(parser, "(", node, ")") or node, nil, nil) }
+		elseif next_token == "^" or next_token == "_" or next_token == "'" then
+			-- Scripts without a base.
+			parser.position = next_position - #next_token
+			atoms[#atoms + 1] = parse_scripts(parser, parser_style, create_atom("ord", create_element("mrow"), nil, nil))
 		else
-			local atom = nucleus(p, state, one)
-			atoms[#atoms + 1] = close and atom.class ~= "space" and scripted(p, state, atom) or atom
+			local atom = parse_nucleus(parser, parser_style, next_token)
+			atoms[#atoms + 1] = closing_token and atom.atom_class ~= "space" and parse_scripts(parser, parser_style, atom) or atom
 		end
-		if not close then break end
+		if not closing_token then break end
 	end
-	p.deep = p.deep - 1
+	parser.nesting_depth = parser.nesting_depth - 1
 	return atoms
 end
 
--- What each operator is to be, where MathML's dictionary has it otherwise.
-local function said(p, root)
-	--: is(p, Parser); is(root, Element)
+-- Adds attributes to the operators that need other properties than those in the dictionary.
+local function set_operator_attributes(parser, root)
+	--: is(parser, Parser); is(root, Element)
 	--: returns()
-	for _, one in ipairs(trees.list_elements_by_name(root, "mo")) do
-		local wanted, text, parent = p.wanted[one], trees.get_text_content(one), one.parent
-		if wanted and parent then
-			local count = #parent.nodes
-			local form = count > 1 and (one.index == 1 and "prefix" or one.index == count and "postfix") or "infix"
-			local own = operators.properties(text, form, false)
-			local attributes, asked = one.attributes, wanted.form
-			if asked then
-				local meant = operators.properties(text, asked, true)
-				if meant ~= own then
-					attributes.form = asked
-					own = meant
+	for _, operator_element in ipairs(dom_tree.list_descendant_elements_by_name(root, "mo")) do
+		local spacing, text, parent = parser.spacing_by_operator[operator_element], dom_tree.get_text_content(operator_element), operator_element.parent
+		if spacing and parent then
+			local sibling_count = #parent.child_nodes
+			local form = sibling_count > 1 and (operator_element.child_index == 1 and "prefix" or operator_element.child_index == sibling_count and "postfix") or "infix"
+			local dictionary_properties = operators.get_properties(text, form, false)
+			local attributes, requested_form = operator_element.attributes, spacing.form
+			if requested_form then
+				local requested_properties = operators.get_properties(text, requested_form, true)
+				if requested_properties ~= dictionary_properties then
+					attributes.form = requested_form
+					dictionary_properties = requested_properties
 				end
 			end
-			if wanted.left ~= own.left then attributes.lspace = wanted.left == 0 and "0" or em(wanted.left / 18) end
-			if wanted.right ~= own.right then attributes.rspace = wanted.right == 0 and "0" or em(wanted.right / 18) end
-			if wanted.is_stretchy ~= own.is_stretchy then attributes.stretchy = tostring(wanted.is_stretchy) end
-			if wanted.is_stretchy and not own.is_symmetric and not operators.is_horizontally_stretchy(utf8.decode(text)[1] or 0) then attributes.symmetric = "true" end
+			if spacing.left_space ~= dictionary_properties.left_space then attributes.lspace = spacing.left_space == 0 and "0" or format_em(spacing.left_space / 18) end
+			if spacing.right_space ~= dictionary_properties.right_space then attributes.rspace = spacing.right_space == 0 and "0" or format_em(spacing.right_space / 18) end
+			if spacing.is_stretchy ~= dictionary_properties.is_stretchy then attributes.stretchy = tostring(spacing.is_stretchy) end
+			if spacing.is_stretchy and not dictionary_properties.is_symmetric and not operators.is_horizontally_stretchy(utf8.decode_lossy(text)[1] or 0) then attributes.symmetric = "true" end
 			local has_limits = parent.name == "munder" or parent.name == "mover" or parent.name == "munderover"
-			if wanted.is_movable ~= own.has_movable_limits and (has_limits or wanted.is_movable) then attributes.movablelimits = tostring(wanted.is_movable) end
+			if spacing.has_movable_limits ~= dictionary_properties.has_movable_limits and (has_limits or spacing.has_movable_limits) then attributes.movablelimits = tostring(spacing.has_movable_limits) end
 		end
 	end
 end
 
-function M.read(source, is_display)
+-- Returns a <math> element, or nil and an error message or the first unsupported command, such as "\\foo".
+-- is_display: whether the formula has a line of its own.
+function M.parse_tex(source, is_display)
 	--: is(source, String); is(is_display, Boolean)
 	--: returns(Optional(Element), Optional(String))
-	local p = { source = source, at = 1, deep = 0, wanted = {}, problem = nil, read = read_atoms }
-	--: is(p, Parser)
-	local state = { style = is_display and 0 or 1, variant = nil }
-	--: is(state, State)
-	local atoms = atoms_until(p, state, "")
-	local rest = peek(p)
-	-- Rows without an environment, as KaTeX has them.
-	if rest == "\\\\" or rest == "\\newline" then
-		p.at = 1
-		local element = table_until(p, { state = state, attributes = is_display and { displaystyle = "true" } or {}, column = in_one }, "")
-		atoms, rest = { new_atom("ord", element, nil, nil) }, peek(p)
+	local parser = { source = source, position = 1, nesting_depth = 0, spacing_by_operator = {}, error_message = nil, parse_atoms = read_atoms }
+	--: is(parser, Parser)
+	local parser_style = { math_style = is_display and 0 or 1, variant = nil }
+	--: is(parser_style, ParserStyle)
+	local atoms = parse_atoms_until(parser, parser_style, "")
+	local remaining_token = peek_token(parser)
+	-- KaTeX also allows rows without an environment.
+	if remaining_token == "\\\\" or remaining_token == "\\newline" then
+		parser.position = 1
+		local element = parse_table(parser, { parser_style = parser_style, attributes = is_display and { displaystyle = "true" } or {}, get_column = get_only_column }, "")
+		atoms, remaining_token = { create_atom("ord", element, nil, nil) }, peek_token(parser)
 	end
-	if rest then fail(p, rest == "}" and "a } without {" or rest) end
-	local problem = p.problem
-	if problem then return nil, problem end
-	-- What a reader copies, and what a screen reader can say, is the source.
-	local semantics = around("semantics", nil, { around("mrow", nil, spaced(p, state, atoms, nil)), token("annotation", source, { encoding = "application/x-tex" }) })
-	local root = around("math", is_display and { display = "block" } or nil, { semantics })
-	said(p, root)
+	if remaining_token then set_error(parser, remaining_token == "}" and "a } without {" or remaining_token) end
+	local error_message = parser.error_message
+	if error_message then return nil, error_message end
+	-- The annotation is for copying and for screen readers.
+	local semantics = create_element_with_children("semantics", nil, { create_element_with_children("mrow", nil, add_spaces(parser, parser_style, atoms, nil)), create_token("annotation", source, { encoding = "application/x-tex" }) })
+	local root = create_element_with_children("math", is_display and { display = "block" } or nil, { semantics })
+	set_operator_attributes(parser, root)
 	return root
 end
 

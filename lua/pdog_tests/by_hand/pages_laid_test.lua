@@ -21,12 +21,12 @@ local T = {}
 local FAMILIES = { serif = "M PLUS 1p", ["sans-serif"] = "M PLUS 1p", monospace = "M PLUS 1p" }
 
 local function fonts_in(families)
-	local system = system_fonts({ hb = support.hb, memory = support.memory, files = support.files,
-		config = { dirs = { support.root .. "/data/fonts" }, accept_filename = function() return true end, accept = function() return true end } })
-	local all = support.fonts("C", { database = system.database, preferred = function() return {} end })
+	local system = system_fonts({ harfbuzz = support.hb, memory = support.memory, files = support.files,
+		config = { directories = { support.root .. "/data/fonts" }, accepts_path = function() return true end, accepts_font = function() return true end } })
+	local all = support.fonts("C", { get_database = system.get_database, list_preferred_families = function() return {} end })
 	local generic = {}
 	for name, own in pairs(families) do generic[name] = { own } end
-	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.face(support.BUNDLED)) })
+	return all, fonts.create(all, { system_fonts = system, generic_families = generic, last_resort_face = assert(all.load_face(support.BUNDLED)) })
 end
 
 -- What <directory>/fonts.conf says, so that the browser has these fonts only.
@@ -42,23 +42,23 @@ local function configured(cache, families)
 end
 
 local function laid_out(source, width, all, own_fonts)
-	local page = html.read(source)
-	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
-	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
-	local sheets = styles.open(page, {})
+	local page = html.parse_page(source)
+	local zero = function(families, size) return own_fonts.find_font(families, 400, false).get_metrics(size or 1000).zero_width / (size or 1000) end
+	local setting = { viewport_width = width, viewport_height = 600, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1, prefers_dark = false, default_font_size = 16, get_zero_width_ratio = zero }
+	local sheets = styles.load(page, {})
 	local styling = styles.create_styling(sheets, setting)
 	local marks = {}
-	for _, item in ipairs(outside.find(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
+	for _, item in ipairs(outside.find(page, sheets, { environment = setting, checks_all_widths = false, checks_both_color_schemes = false }).features) do marks[#marks + 1] = item.description .. (item.condition == "" and "" or " (" .. item.condition .. ")") end
 	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
-		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })
+		return formulas.layout_formula(element, { get_fonts = function(weight, is_italic) return own_fonts.find_font({ "M PLUS 1p" }, weight, is_italic).font_list end, font_size_px = style.font_size })
 	end
-	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", is_quirky = page.quirks == "quirks", picture = function(element)
+	local layer = laid.create(boxed, { fonts = own_fonts, has_quirky_line_height = page.quirks_mode ~= "no", is_quirks_mode = page.quirks_mode == "quirks", get_natural_size = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, formula = formula })
-	local flow = layer.flow(width, 600)
-	return page, layer.whole(flow, width), marks, styling, formula
+	end, is_image_missing = function() return false end, scales_limited_images = false, get_formula_layout = formula })
+	local flow = layer.layout_flow(width, 600)
+	return page, layer.layout_page(flow, width), marks, styling, formula
 end
 
 -- Everything with its place on the page: the boxes of each element, and the words.
@@ -71,14 +71,14 @@ local function places_of(whole)
 	end
 	local function walk(one, x, y)
 		x, y = x + one.x, y + one.y
-		if one.element then put(one.element, x, y, one.w, one.h) end
+		if one.element then put(one.element, x, y, one.width, one.height) end
 		local content = one.content
-		if content and content.discriminator == "lines" then
+		if content and content.discriminator == "inline" then
 			local cx, cy = x + one.content_x, y + one.content_y
-			if content.number > 0 then texts[#texts + 1] = { number = content.number, laid = content.laid, x = cx, y = cy } end
-			for _, line in ipairs(content.laid.lines) do
-				for _, box in ipairs(line.boxes) do if box.element then put(box.element, cx + box.x, cy + box.y, box.w, box.h) end end
-				for _, bit in ipairs(line.atoms) do walk(content.atoms[bit], cx + bit.x, cy + bit.y) end
+			if content.text_block_index > 0 then texts[#texts + 1] = { number = content.text_block_index, laid = content.inline_layout, x = cx, y = cy } end
+			for _, line in ipairs(content.inline_layout.lines) do
+				for _, box in ipairs(line.box_fragments) do if box.element then put(box.element, cx + box.x, cy + box.y, box.width, box.height) end end
+				for _, bit in ipairs(line.atomic_fragments) do walk(content.fragments_by_atomic_inline[bit], cx + bit.x, cy + bit.y) end
 			end
 		end
 		for _, child in ipairs(one.children) do walk(child, x, y) end
@@ -94,11 +94,11 @@ local function words_of(texts)
 	for _, text in ipairs(texts) do
 		local letters = {}
 		for _, line in ipairs(text.laid.lines) do
-			for _, bit in ipairs(line.texts) do
+			for _, bit in ipairs(line.text_fragments) do
 				if bit.element then
-					local metrics = bit.font.metrics(bit.size)
-					for _, one in ipairs(inline.letters(bit)) do
-						letters[#letters + 1] = { from = one.from, to = one.to, text = bit.para.text:sub(one.from - bit.para.start + 1, one.to - bit.para.start), x0 = text.x + one.x0, x1 = text.x + one.x1, y = text.y + bit.y - metrics.ascent,
+					local metrics = bit.font.get_metrics(bit.font_size)
+					for _, one in ipairs(inline.list_clusters(bit)) do
+						letters[#letters + 1] = { from = one.start_byte, to = one.end_byte, text = bit.paragraph.text:sub(one.start_byte - bit.paragraph.start_byte + 1, one.end_byte - bit.paragraph.start_byte), x0 = text.x + one.left, x1 = text.x + one.right, y = text.y + bit.baseline - metrics.ascent,
 							h = metrics.ascent + metrics.descent, element = bit.element }
 					end
 				end
@@ -179,12 +179,12 @@ local function compared(source, width, theirs, all, own_fonts)
 			elseif own then differ(("%q in <%s> is there"):format(text, element.name)) end
 		end
 	end
-	local every = tree.list_elements_by_name(page.root)
+	local every = tree.list_descendant_elements(page.root)
 	table.insert(every, 1, page.root)
 	for i, element in ipairs(every) do
 		local want, own = theirs.elements[i], elements[element]
 		-- An old page is at least as high as the window, which is only to be seen by its background.
-		local is_whole = page.quirks == "quirks" and (element.name == "html" or element.name == "body")
+		local is_whole = page.quirks_mode == "quirks" and (element.name == "html" or element.name == "body")
 		if not want.is_missing and not is_whole and not is_hidden(element.parent) and element.name ~= "br" and element.name ~= "col" and element.name ~= "colgroup" then
 			local real = {}
 			for _, one in ipairs(want) do if one[3] > 0.01 and one[4] > 0.01 then real[#real + 1] = one end end
@@ -200,7 +200,7 @@ local function compared(source, width, theirs, all, own_fonts)
 			if not is_hidden(node.parent) then next_word(node.text, node.parent) end
 			return
 		end
-		for _, child in ipairs(node.nodes) do walk(child) end
+		for _, child in ipairs(node.child_nodes) do walk(child) end
 	end
 	walk(page.root)
 	return count, out, marks
@@ -240,23 +240,23 @@ end
 local function smaller(source)
 	local out, doctype = {}, source:match("^<![^>]*>") or ""
 	local function try(change)
-		local page = html.read(source)
-		local every = tree.list_elements_by_name(page.root)
+		local page = html.parse_page(source)
+		local every = tree.list_descendant_elements(page.root)
 		if change(every) then
 			local text = doctype .. html.serialize(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
 			if #text < #source then out[#out + 1] = text end
 		end
 	end
-	local count = #tree.list_elements_by_name(html.read(source).root)
+	local count = #tree.list_descendant_elements(html.parse_page(source).root)
 	for i = 3, count do
-		try(function(every) tree.remove(every[i]) return true end)
+		try(function(every) tree.remove_node(every[i]) return true end)
 		try(function(every)
 			local one = every[i]
-			while one.nodes[1] do tree.insert(one.parent, one.nodes[1], one) end
-			tree.remove(one)
+			while one.child_nodes[1] do tree.insert_before(one.parent, one.child_nodes[1], one) end
+			tree.remove_node(one)
 			return true
 		end)
-		local style = tree.list_elements_by_name(html.read(source).root)[i].attributes.style
+		local style = tree.list_descendant_elements(html.parse_page(source).root)[i].attributes.style
 		if style then
 			local parts = {}
 			for part in style:gmatch("[^;]+") do parts[#parts + 1] = part end
@@ -271,17 +271,17 @@ local function smaller(source)
 		end
 	end
 	for i = 2, count do
-		local nodes = #tree.list_elements_by_name(html.read(source).root)[i].nodes
+		local nodes = #tree.list_descendant_elements(html.parse_page(source).root)[i].child_nodes
 		for k = 1, nodes do
 			for half = 1, 2 do
 				try(function(every)
-					local node = every[i].nodes[k]
+					local node = every[i].child_nodes[k]
 					if node.discriminator ~= "text" then return false end
 					local words = {}
 					for word in node.text:gmatch("%s*[^%s]+%s*") do words[#words + 1] = word end
 					if #words < 2 then
 						if half == 1 then return false end
-						tree.remove(node)
+						tree.remove_node(node)
 						return true
 					end
 					local middle = math.floor(#words / 2)

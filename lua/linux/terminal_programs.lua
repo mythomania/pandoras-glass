@@ -1,97 +1,99 @@
--- Starts programs that need a terminal: each gets a pseudo terminal of the kernel, whose other side is here. Nothing here waits.
---
---   terminal_programs(options) -> start; options: { c, memory, socket, now_ms, watch }: as linux.system has them; watch: linux.watcher's process
---   start(command, size, on) -> a Program, or nil and why
---     command: words: the first is the program: an absolute path, or a name that is looked for in the PATH of the environment. directory: absolute. environment:
---       "NAME=value", all that it gets
---     on.output(bytes): what it writes; on.ended(ending): once, after all of its output. What it started and left in its terminal is told then
---       that the terminal is gone, which ends most
---   Program:
---     write(bytes): what is typed. False if it doesn't read, and so much waits that nothing more is taken: MOST_WAITING
---     resize(size): it hears that. cell_width, cell_height: in pixels, or 0
---     hold(), go_on(): it has to wait once it has written much, so nothing piles up here
---     is_typing_shown(): whether what is typed is shown by the kernel or taken key by key, or, as for a password, neither
---     hang_up(): its terminal goes away, as when a window is closed. end_now(): it and all that it started and that hasn't left its session
+-- Implements terminals.starting: starts programs in pseudoterminals (pty.7), without blocking.
 local bit = require("bit")
 local libc = require("c.libc")
+local linux_descriptors = require("linux.descriptors")
+local linux_files = require("linux.files")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local starting = require("terminals.starting")
+local termination_signals = require("linux.termination_signals")
 
 --: local Size = starting.Size
 --: local Command = starting.Command
--- code: what it returned, or nil if a signal ended it
---: local Ending = starting.ExitStatus
---: local On = starting.TerminalProcessListener
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
+--: local ExitStatus = starting.ExitStatus
+--: local TerminalProcessListener = starting.TerminalProcessListener
+-- watch_process: That of linux.watcher. Programs whose end it can't notify of are polled.
+--: TerminalProcessDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), watch_process = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
+--: is_data_type(TerminalProcessDependencies)
 
-local CHUNK, MOST_WAITING = 65536, 16 * 1048576
--- How much is read before others have their turn, and how long what it has left behind can go on writing after its end.
-local AT_ONCE, AFTER_END_MS = 262144, 100
+local READ_BUFFER_BYTES = 65536
+-- If the program doesn't read, write returns false once this much input is waiting.
+local MAX_QUEUED_INPUT_BYTES = 16 * 1048576
+-- Other handlers get their turn after this much output.
+local MAX_BYTES_READ_IN_A_ROW = 262144
+-- How long output is still read after the program has ended, if processes that it started keep writing.
+local OUTPUT_TIMEOUT_AFTER_EXIT_MS = 100
+local EXIT_CHECK_INTERVAL_MS, OUTPUT_CHECK_INTERVAL_MS = 5, 2
+-- In canonical mode, the kernel accepts at most this much input at once (termios.3).
+local INPUT_CHUNK_BYTES = 4096
 
-return function(options)
-	--: is(options, Options)
-	local c, socket, memory = options.c, options.socket, options.memory
-	local files = require("linux.files")(c, memory)
-	local ending = require("linux.termination_signals")(c)
-	local descriptors = require("linux.descriptors")(c, memory, socket.watch)
-	local room = memory.Bytes(CHUNK)
+local M = {}
 
-	local function found(command)
+function M.create_terminal_process_starter(dependencies)
+	--: is(dependencies, TerminalProcessDependencies)
+	--: returns(starting.StartTerminalProcess)
+	local c, socket_event_loop, memory = dependencies.c, dependencies.socket_event_loop, dependencies.memory
+	local files = linux_files(c, memory)
+	local signals = termination_signals.create_termination_signals(c)
+	local descriptor_functions = linux_descriptors.create_descriptor_functions(c, memory, socket_event_loop.watch_descriptor)
+	local read_buffer = memory.Bytes(READ_BUFFER_BYTES)
+
+	-- The first argument is an absolute path, or a name that is searched for in the PATH of the program's environment.
+	local function find_program_path(command)
 		--: is(command, Command)
 		--: returns(Optional(String))
-		local name = command.program_and_arguments[1] or ""
-		if name:sub(1, 1) == "/" then return name end
-		if name == "" or name:find("/", 1, true) then return nil end
-		for _, entry in ipairs(command.environment) do
-			for directory in (entry:match("^PATH=(.*)$") or ""):gmatch("[^:]+") do
-				local path = directory .. "/" .. name
-				if directory:sub(1, 1) == "/" and files.find_file_type(path) == "file" then return path end
+		local program = command.program_and_arguments[1] or ""
+		if program:sub(1, 1) == "/" then return program end
+		if program == "" or program:find("/", 1, true) then return nil end
+		for _, variable in ipairs(command.environment) do
+			for folder in (variable:match("^PATH=(.*)$") or ""):gmatch("[^:]+") do
+				local path = folder .. "/" .. program
+				if folder:sub(1, 1) == "/" and files.find_file_type(path) == "file" then return path end
 			end
 		end
 		return nil
 	end
 
-	local Program = {}
-	Program.__index = Program
+	local TerminalProcess = {}
+	TerminalProcess.__index = TerminalProcess
 
 	local function set_size(fd, size)
 		--: is(fd, libc.Descriptor)
 		--: is(size, Size)
 		--: returns()
-		local given = c.new.winsize(1)
-		given:set_ws_col(0, size.columns)
-		given:set_ws_row(0, size.rows)
-		given:set_ws_xpixel(0, math.min(65535, size.columns * size.cell_width))
-		given:set_ws_ypixel(0, math.min(65535, size.rows * size.cell_height))
-		c.tcsetwinsize(fd, given)
+		local window_size = c.new.winsize(1)
+		window_size:set_ws_col(0, size.columns)
+		window_size:set_ws_row(0, size.rows)
+		window_size:set_ws_xpixel(0, math.min(65535, size.columns * size.cell_width))
+		window_size:set_ws_ypixel(0, math.min(65535, size.rows * size.cell_height))
+		c.tcsetwinsize(fd, window_size)
 	end
 
-	function Program:watch()
+	function TerminalProcess:watch()
 		local fd = self.fd
 		if not fd then return end
-		if self.is_held and #self.queue == 0 then return socket.watch(fd, nil, nil) end
-		socket.watch(fd, function()
-			if not self.is_held then self:read() end
+		if self.is_output_paused and #self.queued_input == 0 then return socket_event_loop.watch_descriptor(fd, nil, nil) end
+		socket_event_loop.watch_descriptor(fd, function()
+			if not self.is_output_paused then self:read() end
 			self:send()
-		end, #self.queue == 0 and "read" or self.is_held and "write" or "both")
+		end, #self.queued_input == 0 and "read" or self.is_output_paused and "write" or "both")
 	end
 
-	-- Whether there was nothing more.
-	function Program:read()
-		local got = 0
-		while got < AT_ONCE do
+	-- Returns whether everything was read.
+	function TerminalProcess:read()
+		local read_total = 0
+		while read_total < MAX_BYTES_READ_IN_A_ROW do
 			local fd = self.fd
 			if not fd then return true end
-			local n, reason = c.read(fd, room)
-			if n and n > 0 then
-				got = got + n
-				self.on.output(room:text(0, n))
-			elseif reason ~= c.EINTR then
-				-- EIO: nobody has the other side open any more, which can change until the program has ended.
-				if reason ~= c.EAGAIN and not self.is_silent then
-					self.is_silent = true
-					socket.watch(fd, nil, nil)
+			local read_bytes, errno = c.read(fd, read_buffer)
+			if read_bytes and read_bytes > 0 then
+				read_total = read_total + read_bytes
+				self.listener.output(read_buffer:text(0, read_bytes))
+			elseif errno ~= c.EINTR then
+				-- EIO: no process has the terminal open. Until the program has ended, one can open it again.
+				if errno ~= c.EAGAIN and not self.is_terminal_unused then
+					self.is_terminal_unused = true
+					socket_event_loop.watch_descriptor(fd, nil, nil)
 				end
 				return true
 			end
@@ -99,153 +101,158 @@ return function(options)
 		return false
 	end
 
-	function Program:send()
+	function TerminalProcess:send()
 		local fd = self.fd
-		while fd and #self.queue > 0 do
-			local bytes = self.queue[1] or ""
-			local n, reason = descriptors.write(fd, memory.view(bytes))
-			if n then
-				self.waiting = self.waiting - n
-				if n < #bytes then self.queue[1] = bytes:sub(n + 1) else table.remove(self.queue, 1) end
-			elseif reason ~= c.EINTR then
+		while fd and #self.queued_input > 0 do
+			local bytes = self.queued_input[1] or ""
+			local written_bytes, errno = descriptor_functions.write(fd, memory.view(bytes))
+			if written_bytes then
+				self.queued_byte_count = self.queued_byte_count - written_bytes
+				if written_bytes < #bytes then self.queued_input[1] = bytes:sub(written_bytes + 1) else table.remove(self.queued_input, 1) end
+			elseif errno ~= c.EINTR then
 				break
 			end
 		end
-		if not self.is_silent or #self.queue > 0 then self:watch() end
+		if not self.is_terminal_unused or #self.queued_input > 0 then self:watch() end
 	end
 
-	function Program:write(bytes)
+	function TerminalProcess:write(bytes)
 		--: is(bytes, String)
 		--: returns(Boolean)
-		if not self.fd or self.waiting + #bytes > MOST_WAITING then return false end
+		if not self.fd or self.queued_byte_count + #bytes > MAX_QUEUED_INPUT_BYTES then return false end
 		if bytes == "" then return true end
-		-- The kernel takes 4095 bytes at once for one that reads line by line.
-		for at = 1, #bytes, 4096 do self.queue[#self.queue + 1] = bytes:sub(at, at + 4095) end
-		self.waiting = self.waiting + #bytes
+		for position = 1, #bytes, INPUT_CHUNK_BYTES do self.queued_input[#self.queued_input + 1] = bytes:sub(position, position + INPUT_CHUNK_BYTES - 1) end
+		self.queued_byte_count = self.queued_byte_count + #bytes
 		self:send()
 		return true
 	end
 
-	function Program:hold()
-		self.is_held = true
+	-- While paused, the program has to wait once the terminal's buffer is full.
+	function TerminalProcess:pause_output()
+		self.is_output_paused = true
 		self:watch()
 	end
-	function Program:go_on()
-		self.is_held = false
-		if not self.is_silent then self:watch() end
+	function TerminalProcess:resume_output()
+		self.is_output_paused = false
+		if not self.is_terminal_unused then self:watch() end
 	end
-	function Program:resize(size)
+	function TerminalProcess:resize(size)
 		--: is(size, Size)
 		--: returns()
 		local fd = self.fd
 		if fd then set_size(fd, size) end
 	end
 
-	function Program:is_typing_shown()
+	-- Programs that read single keys turn off both ICANON and ECHO and display the input themselves. Password prompts only turn off ECHO.
+	function TerminalProcess:is_typing_shown()
 		local fd = self.fd
 		if not fd then return true end
-		local settings = c.new.termios(1)
-		if not c.tcgetattr(fd, settings) then return true end
-		local flags = settings:get_c_lflag(0)
-		return bit.band(flags, c.ICANON) == 0 or bit.band(flags, c.ECHO) ~= 0
+		local terminal_settings = c.new.termios(1)
+		if not c.tcgetattr(fd, terminal_settings) then return true end
+		local local_flags = terminal_settings:get_c_lflag(0)
+		return bit.band(local_flags, c.ICANON) == 0 or bit.band(local_flags, c.ECHO) ~= 0
 	end
 
-	function Program:close()
+	function TerminalProcess:close()
 		local fd = self.fd
-		self.fd, self.queue, self.waiting = nil, {}, 0
+		self.fd, self.queued_input, self.queued_byte_count = nil, {}, 0
 		if fd then
-			socket.watch(fd, nil, nil)
+			socket_event_loop.watch_descriptor(fd, nil, nil)
 			c.close(fd)
 		end
 	end
-	function Program:hang_up() if not self.is_over then self:close() end end
-	function Program:end_now()
-		if self.is_over then return end
-		c.kill(-self.pid, c.SIGKILL)
-		c.kill(self.pid, c.SIGKILL)
+	-- Closes the terminal, as if its window was closed.
+	function TerminalProcess:hang_up() if not self.has_exited then self:close() end end
+	-- Kills the program and the processes in its process group.
+	function TerminalProcess:end_now()
+		if self.has_exited then return end
+		c.kill(-self.process_id, c.SIGKILL)
+		c.kill(self.process_id, c.SIGKILL)
 	end
 
-	local function start(command, size, on)
+	local function start_terminal_process(command, size, listener)
 		--: is(command, Command)
 		--: is(size, Size)
-		--: is(on, On)
-		local path = found(command)
-		if not path then return nil, "there is no program " .. (command.program_and_arguments[1] or "") end
-		local open, trouble = files.list("/proc/self/fd")
-		if not open then return nil, trouble end
-		local fd, reason = c.posix_openpt(c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC + c.O_NONBLOCK)
-		if not fd then return nil, "there is no terminal left: " .. (reason and c.strerror(reason) or "") end
-		local name = memory.Bytes(64)
-		local ok = c.unlockpt(fd) and c.ptsname_r(fd, name)
-		if not ok then
+		--: is(listener, TerminalProcessListener)
+		local program_path = find_program_path(command)
+		if not program_path then return nil, "there is no program " .. (command.program_and_arguments[1] or "") end
+		local open_descriptor_entries, list_error = files.list_directory("/proc/self/fd")
+		if not open_descriptor_entries then return nil, list_error end
+		local fd, open_errno = c.posix_openpt(c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC + c.O_NONBLOCK)
+		if not fd then return nil, "there is no terminal left: " .. (open_errno and c.strerror(open_errno) or "") end
+		local name_buffer = memory.Bytes(64)
+		local has_succeeded = c.unlockpt(fd) and c.ptsname_r(fd, name_buffer)
+		if not has_succeeded then
 			c.close(fd)
 			return nil, "the terminal has no other side"
 		end
-		local theirs = name:text(0, 64):match("^%Z*") or ""
-		-- One for each of its three: the actions keep what they are given.
-		local peers = {}
-		--: is(peers, List(libc.Descriptor))
-		for _ = 1, 3 do peers[#peers + 1] = c.syscall_SYS_ioctl(fd, c.TIOCGPTPEER, c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC) end
-		local function let_go() for _, peer in ipairs(peers) do c.close(peer) end end
-		if #peers < 3 then
-			let_go()
+		local terminal_path = name_buffer:text(0, 64):match("^%Z*") or ""
+		-- One for each of the three standard descriptors, because the file actions own their descriptors.
+		local terminal_descriptors = {}
+		--: is(terminal_descriptors, List(libc.Descriptor))
+		for _ = 1, 3 do terminal_descriptors[#terminal_descriptors + 1] = c.syscall_SYS_ioctl(fd, c.TIOCGPTPEER, c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC) end
+		local function close_terminal_descriptors() for _, terminal_descriptor in ipairs(terminal_descriptors) do c.close(terminal_descriptor) end end
+		if #terminal_descriptors < 3 then
+			close_terminal_descriptors()
 			c.close(fd)
 			return nil, "the terminal has no other side"
 		end
 		set_size(fd, size)
 		local _, actions = c.posix_spawn_file_actions_init()
 		local _, attributes = c.posix_spawnattr_init()
-		local why = nil --: is(why, Optional(Number))
-		-- The first terminal that who leads a session opens for reading is the one it belongs to (Linux 7.3.5, drivers/tty/tty_io.c, tty_open). It can only be opened by its
-		-- name for that, and only for reading (docs/c.md, "Files that lead into memory"). So what it uses are `peers`.
-		ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
-		if ok then ok, why = c.posix_spawn_file_actions_addopen(actions, 0, theirs, c.O_RDONLY, 0) end
-		for i, peer in ipairs(peers) do if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, peer, i - 1) end end
-		for _, entry in ipairs(open) do
-			local other = tonumber(entry.name) or 0
-			if ok and other > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, other) end
+		local errno = nil --: is(errno, Optional(Number))
+		-- The first terminal that a session leader opens for reading becomes its controlling terminal (Linux 7.3.5, drivers/tty/tty_io.c,
+		-- tty_open). This requires opening it by its path, which is only possible for reading (docs/c.md, "Files that lead into memory").
+		-- So the program uses terminal_descriptors for reading and writing.
+		has_succeeded, errno = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
+		if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_addopen(actions, 0, terminal_path, c.O_RDONLY, 0) end
+		for index, terminal_descriptor in ipairs(terminal_descriptors) do if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_adddup2(actions, terminal_descriptor, index - 1) end end
+		for _, entry in ipairs(open_descriptor_entries) do
+			local inherited_descriptor = tonumber(entry.name) or 0
+			if has_succeeded and inherited_descriptor > 2 then has_succeeded, errno = c.posix_spawn_file_actions_addclose(actions, inherited_descriptor) end
 		end
-		-- `fd` and `peers` came after that list, and O_CLOEXEC closes them.
-		if ok then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, command.directory) end
-		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = ending.spawn(path, actions, attributes, command.program_and_arguments, command.environment) end
+		-- `fd` and `terminal_descriptors` were opened after that list was read. O_CLOEXEC closes them.
+		if has_succeeded then has_succeeded, errno = c.posix_spawn_file_actions_addchdir_np(actions, command.directory) end
+		local started_process_id = nil --: is(started_process_id, Optional(Number))
+		if has_succeeded then started_process_id, errno = signals.spawn_with_unblocked_signals(program_path, actions, attributes, command.program_and_arguments, command.environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
-		let_go()
-		if not pid then
+		close_terminal_descriptors()
+		if not started_process_id then
 			c.close(fd)
-			return nil, "cannot start " .. (command.program_and_arguments[1] or "") .. ": " .. (why and c.strerror(why) or "")
+			return nil, "cannot start " .. (command.program_and_arguments[1] or "") .. ": " .. (errno and c.strerror(errno) or "")
 		end
-		local self = setmetatable({ fd = fd, pid = pid, on = on, queue = {}, waiting = 0, is_held = false, is_silent = false, is_over = false }, Program)
-		--: is(self.fd, Optional(libc.Descriptor)); is(self.queue, List(String)); is(self.on, On)
-		local id, first_look = pid, options.now_ms()
-		local function finish()
-			local gone, status = c.waitpid(id, c.WNOHANG)
-			if gone == 0 then return socket.schedule(finish, options.now_ms() + 5) end
+		local self = setmetatable({ fd = fd, process_id = started_process_id, listener = listener, queued_input = {}, queued_byte_count = 0, is_output_paused = false, is_terminal_unused = false, has_exited = false }, TerminalProcess)
+		--: is(self.fd, Optional(libc.Descriptor)); is(self.queued_input, List(String)); is(self.listener, TerminalProcessListener)
+		local process_id, exited_at_ms = started_process_id, dependencies.now_ms()
+		local function check_exit()
+			local exited_process_id, wait_status = c.waitpid(process_id, c.WNOHANG)
+			if exited_process_id == 0 then return socket_event_loop.schedule(check_exit, dependencies.now_ms() + EXIT_CHECK_INTERVAL_MS) end
 			-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
-			local signal = (status or 0) % 128
-			local ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil }
-			--: is(ending, Ending)
-			first_look = options.now_ms()
-			local function last_words()
-				-- What was written before the end is still there, also if nobody was listening.
-				if not self.is_held and self:read() or options.now_ms() - first_look > AFTER_END_MS and not self.is_held then
-					if self.is_over then return end
-					self.is_over = true
+			local signal_number = (wait_status or 0) % 128
+			local exit_status = { code = signal_number == 0 and math.floor((wait_status or 0) / 256) % 256 or nil, signal = signal_number > 0 and signal_number or nil }
+			--: is(exit_status, ExitStatus)
+			exited_at_ms = dependencies.now_ms()
+			local function read_remaining_output()
+				if not self.is_output_paused and self:read() or dependencies.now_ms() - exited_at_ms > OUTPUT_TIMEOUT_AFTER_EXIT_MS and not self.is_output_paused then
+					if self.has_exited then return end
+					self.has_exited = true
 					self:close()
-					on.on_exit(ending)
+					listener.on_exit(exit_status)
 				else
-					socket.schedule(last_words, options.now_ms() + 2)
+					socket_event_loop.schedule(read_remaining_output, dependencies.now_ms() + OUTPUT_CHECK_INTERVAL_MS)
 				end
 			end
-			last_words()
+			read_remaining_output()
 		end
-		local stop = options.watch(id, finish)
-		if not stop then socket.schedule(finish, options.now_ms() + 5) end
+		local stop_watching = dependencies.watch_process(process_id, check_exit)
+		if not stop_watching then socket_event_loop.schedule(check_exit, dependencies.now_ms() + EXIT_CHECK_INTERVAL_MS) end
 		self:watch()
 		return self
 	end
-	--: extends(Program, starting.TerminalProcess)
-	--: is(start, starting.StartTerminalProcess)
-	return start
+	--: extends(TerminalProcess, starting.TerminalProcess)
+	--: is(start_terminal_process, starting.StartTerminalProcess)
+	return start_terminal_process
 end
+
+return M

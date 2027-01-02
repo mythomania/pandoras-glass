@@ -8,7 +8,7 @@
 --       freed(): called when much isn't needed in memory any more; optional
 --   journal:load() -> the saved state as JSON, or nil
 --   journal:keep(state, done): saves it. A JSON object. done(): it's on the disk, or failed, which is logged
---   journal:begin(of, name, state, failed) -> number, or nil and why: starts the file of a text. failed(why): something couldn't be written, and nothing after it is. state: as text.edit's on:state() has it. of: the thing. name: the field in it
+--   journal:begin(of, name, state, failed) -> number, or nil and why: starts the file of a text. failed(why): something couldn't be written, and nothing after it is. state: as text.edit's create_saved_state returns it. of: the thing. name: the field in it
 --     Also returns go_on for a long text, of which only the beginning is written at first. go_on() adds the next part -> whether that could be read, why not, and whether that was all. Until then, nothing can be added and the text can't be read
 --   journal:add(number, step) -> whether it can be written, and why not: appends an edit
 --   journal:settled(number, done): done(ok) when everything that was added to this text so far is on the disk, or failed. is_behind(): as above
@@ -24,8 +24,30 @@ local values = require("web.json_validation")
 local M = {}
 
 --: local Json = json.Json
---: local Writer = savings.Writer
---: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.SaveCallback }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
+--: local Writer = savings.FileWriter
+local Disk = {} --: is_interface(Disk)
+function Disk.read(file_name)
+	--: is(file_name, String)
+	--: returns(Optional(String))
+end
+Disk.is_behind = {} --: is_interface_field(Disk.is_behind, Optional(Function({}, { Boolean })))
+function Disk.replace(file_name, file_content, on_replaced)
+	--: is(file_name, String); is(file_content, String); is(on_replaced, savings.SaveCallback)
+	--: returns()
+end
+function Disk.begin(file_name, on_write_failure)
+	--: is(file_name, String); is(on_write_failure, Function({ String }, {}))
+	--: returns(Writer)
+end
+function Disk.remove(file_name)
+	--: is(file_name, String)
+	--: returns()
+end
+Disk.part = {} --: is_interface_field(Disk.part, Optional(Function({ String, Number, Number }, { Optional(String) })))
+Disk.freed = {} --: is_interface_field(Disk.freed, Optional(Function({}, {})))
+function Disk.list()
+	--: returns(List(String))
+end
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { discriminator = "new", edit = edits.Edit }
 --: More = { discriminator = "more", edit = edits.Edit }
@@ -116,7 +138,7 @@ local function sum(held)
 	--: is(held, List(edits.TextSource))
 	--: returns(Number)
 	local bytes = 0
-	for _, one in ipairs(held) do bytes = bytes + one.bytes end
+	for _, one in ipairs(held) do bytes = bytes + one.byte_count end
 	return bytes
 end
 -- What reads the text at `at` of the file, or nil where files can't be read in parts.
@@ -140,7 +162,7 @@ local function let_go(self, number, held, at)
 		for _, one in ipairs(held) do
 			local read = reads(self, number, at)
 			if read then one.read_text_range = read end
-			at = at + one.bytes
+			at = at + one.byte_count
 		end
 		local freed = self.disk.freed
 		if freed then freed() end
@@ -161,28 +183,28 @@ function Journal:is_behind()
 end
 
 function Journal:begin(of, name, state, failed)
-	--: is(of, String); is(name, String); is(state, edits.State); is(failed, Function({ String }, {}))
+	--: is(of, String); is(name, String); is(state, edits.SavedTextState); is(failed, Function({ String }, {}))
 	--: returns(Optional(Number), Optional(String), Optional(GoOn))
 	local number = self.last + 1
 	-- A long text comes after the rest, as it is: as JSON, reading it would make many times its size of small strings.
 	local content = state.content
 	local held = {} --: is(held, List(edits.TextSource))
 	local done, undone = kept_json.write_edits(state.undo_stack, held), kept_json.write_edits(state.redo_stack, held)
-	local is_long = content.bytes > PART or #held > 0
+	local is_long = content.byte_count > PART or #held > 0
 	local worked, text = pcall(function()
-		return json.serialize_surrogateescape(object({ of = of, name = name, text = not is_long and pieces.get_text(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
+		return json.serialize_surrogateescape(object({ of = of, name = name, text = not is_long and pieces.get_text(content) or nil, bytes = is_long and content.byte_count or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
 	end)
 	if not worked then return nil, "it can't be written as JSON" end
 	local writer = self.disk.begin(PREFIX .. number, failed)
 	writer.append(text)
 	self.last, self.writers[number] = number, writer
-	self.sizes[number] = #text + (is_long and content.bytes + sum(held) + 1 or 0)
+	self.sizes[number] = #text + (is_long and content.byte_count + sum(held) + 1 or 0)
 	if not is_long then return number, nil end
 	-- index: which of the texts it's at, 0: the text itself.
 	local at, index = 0, 0
 	return number, nil, function()
 		local own = held[index]
-		local size = own and own.bytes or content.bytes
+		local size = own and own.byte_count or content.byte_count
 		local last = math.min(size, at + PART)
 		local part = nil --: is(part, Optional(String))
 		if own then part = own.read_text_range(at, last) else part = pieces.get_text_range(content, at, last) end
@@ -193,7 +215,7 @@ function Journal:begin(of, name, state, failed)
 		local is_last = index > #held
 		if is_last then
 			writer.append("\n")
-			let_go(self, number, held, #text + content.bytes)
+			let_go(self, number, held, #text + content.byte_count)
 		end
 		return true, nil, is_last
 	end
@@ -215,7 +237,7 @@ function Journal:add(number, step)
 	local size = self.sizes[number]
 	local texts = {} --: is(texts, List(String))
 	for i, one in ipairs(held) do
-		local text = one.read_text_range(0, one.bytes)
+		local text = one.read_text_range(0, one.byte_count)
 		if not text then return false, "what undo needs can't be read" end
 		texts[i] = text
 	end
@@ -332,7 +354,7 @@ function Journal:text(number)
 			--: is(count, Number)
 			local begins = at
 			at = at + count
-			return { bytes = count, read_text_range = reads(self, number, begins) or function(one, other) return source.bytes(begins + one, other - one) end }
+			return { byte_count = count, read_text_range = reads(self, number, begins) or function(one, other) return source.bytes(begins + one, other - one) end }
 		end
 		--: is(take, Take)
 		local done, undone = kept_json.read_edits(f.done, take), kept_json.read_edits(f.undone, take)
@@ -392,4 +414,5 @@ end
 
 M.Journal = Journal
 
+M.Disk = Disk
 return M

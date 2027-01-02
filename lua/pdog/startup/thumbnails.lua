@@ -3,9 +3,9 @@
 --   thumbnails({ sys, settings, log, path_of, ways }) -> a smalls.Kept, or nil if there is no place for them
 --     path_of(at): the path of a file on this computer, or nil: nothing is kept of others. ways: the one with the id "picture" reads what was kept
 local abilities = require("computer.platform_interface")
-local looks = require("image.previews")
+local looks = require("image.preview_cache")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local settings = require("pdog.settings")
 local smalls = require("pdog.thumbnails")
@@ -18,8 +18,9 @@ local way = require("pdog.viewer")
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   ways = List(way.Viewer),
 --: }
+--: is_data_type(Options)
 
--- What image.previews keeps are PNG files.
+-- What image.preview_cache keeps are PNG files.
 local PNG = "\137PNG\r\n\26\n"
 
 return function(o)
@@ -34,13 +35,13 @@ return function(o)
 	for _, one in ipairs(o.ways) do if one.id == "picture" then of_picture = one end end
 	local function image_of(small)
 		--: is(small, way.Thumbnail)
-		--: returns(Optional(raster.Image))
+		--: returns(Optional(pixel_images.PixelImage))
 		local picture = small.picture
 		if not picture then return nil end
-		local px, count = picture.px, picture.w * picture.h
+		local px, count = picture.pixels, picture.width * picture.height
 		local own = o.sys.memory.UInt32s(count)
 		for i = 0, count - 1 do own:set(i, px:get(i)) end
-		return { px = own, w = picture.w, h = picture.h }
+		return { pixels = own, width = picture.width, height = picture.height }
 	end
 	local function around(at, small)
 		--: is(at, String); is(small, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))
@@ -54,14 +55,14 @@ return function(o)
 				local make = first:sub(1, #PNG) == PNG and of_picture and of_picture.create_thumbnail or small
 				make(first, read_it, wanted, function(new)
 					last = new
-					hear(new and { picture = image_of(new), text = new.text, image_info = nil })
+					hear(new and { preview_image = image_of(new), preview_text = new.text, image_info = nil })
 				end, of)
 			end)(begins, read, side, function(look) told(look and last) end)
 		end
 	end
 	local made = { around = around, forget = function(paths)
 		--: is(paths, List(String))
-		for _, path in ipairs(paths) do kept.forget(path) end
+		for _, path in ipairs(paths) do kept.forget_previews(path) end
 	end } --: is(made, smalls.Kept)
 	return made
 end

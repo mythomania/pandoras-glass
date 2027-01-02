@@ -11,7 +11,7 @@
 -- is seen the wrong way around, as it doesn't say so.
 local bidi = require("unicode.bidi")
 local bit = require("bit")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local layouts = require("text.layout")
 local rows = require("terminals.cell_rows")
 local terminal = require("terminals.terminal")
@@ -30,9 +30,9 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 -- found: what is marked
 --: Span = { from = Number, to = Number }
 --: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 -- place: of its first cell from the left. by: how much narrower or wider it is drawn, to be as wide as its cells. shift: from there, logical pixels
---: Piece = { layout = layouts.Layout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
+--: Piece = { layout = layouts.TextLayout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
 --: Stripe = { place = Number, cells = Number, look = Look }
 -- places: by column, columns: by place; nil where they are the same
 --: Laid = { pieces = List(Piece), stripes = List(Stripe), places = Optional(List(Number)), columns = Optional(List(Number)) }
@@ -50,10 +50,10 @@ function M.new(style, colors)
 	--: is(colors, Colors)
 	--: returns(Drawn)
 	local plain = style(400)
-	local ascent, descent = layouts.metrics(plain.fonts, plain.size)
+	local ascent, descent = layouts.get_line_metrics(plain.fonts, plain.size)
 	local laid = weak_map()
 	--: is(laid, Map(Row, Laid))
-	return setmetatable({ style = style, colors = colors, laid = laid, ascent = math.ceil(ascent), cell_width = layouts.new(("0"):rep(100), plain).width / 100,
+	return setmetatable({ style = style, colors = colors, laid = laid, ascent = math.ceil(ascent), cell_width = layouts.create_layout(("0"):rep(100), plain).width / 100,
 		cell_height = math.ceil(ascent) + math.ceil(descent) }, Drawn)
 end
 
@@ -107,12 +107,12 @@ local function colors_of(self, changed, look)
 end
 
 local function add(self, pieces, text, place, cells, look, direction)
-	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, String)
+	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, bidi.BaseDirection)
 	--: returns(Boolean)
 	local plain = self.style(look.is_bold and 700 or 400)
 	local style = { fonts = plain.fonts, size = plain.size, direction = direction, language = plain.language }
 	--: is(style, layouts.TextStyle)
-	local layout, wide = layouts.new(text, style), cells * self.cell_width
+	local layout, wide = layouts.create_layout(text, style), cells * self.cell_width
 	local line, own = layout.lines[1], layout.width
 	if not line then return true end
 	local is_as_wide = math.abs(own - wide) <= NEAR
@@ -164,7 +164,7 @@ local function lay(self, row)
 			end
 			for _, one in ipairs(own) do
 				all[#all + 1] = one
-				codes[#codes + 1] = utf8.decode(one.text)[1] or 32
+				codes[#codes + 1] = utf8.decode_lossy(one.text)[1] or 32
 			end
 			till = column + #own * stretch.cells_per_character
 		else add_all(self, laid.pieces, own, stretch.text, column, #own * stretch.cells_per_character) end
@@ -173,10 +173,10 @@ local function lay(self, row)
 	if not turns then return laid end
 	local places, columns, place = {}, {}, 1
 	--: is(places, List(Number)); is(columns, List(Number))
-	for _, run in ipairs(bidi.get_visual_runs(bidi.paragraph(codes, "ltr"), 1, #codes)) do
-		local is_back = run.level % 2 == 1
-		local from, to, by = run.first, run.last, 1
-		if is_back then from, to, by = run.last, run.first, -1 end
+	for _, run in ipairs(bidi.list_visual_runs_of_line(bidi.resolve_paragraph(codes, "ltr"), 1, #codes)) do
+		local is_back = run.embedding_level % 2 == 1
+		local from, to, by = run.first_code_point_index, run.last_code_point_index, 1
+		if is_back then from, to, by = run.last_code_point_index, run.first_code_point_index, -1 end
 		local group, text, begin, cells = {}, "", place, 0
 		--: is(group, List(Character))
 		local function finish()
@@ -261,7 +261,7 @@ function Drawn:row(list, row, shown)
 	for _, one in ipairs(shown.found) do mark(one.from, one.to, self.colors.found) end
 	mark(shown.from, shown.to, self.colors.selection)
 	local cursor, over = shown.cursor, nil
-	--: is(over, Optional(display.Rect))
+	--: is(over, Optional(display.LogicalRect))
 	if cursor then
 		local cells = 1
 		for _, one in ipairs(row.stretches) do
@@ -276,7 +276,7 @@ function Drawn:row(list, row, shown)
 			list:fill(x + w - 1, 1, 1, high - 2, color)
 		elseif cursor.shape == "block" then
 			list:fill(x, 0, w, high, color)
-			over = { x = x, y = 0, w = w, h = high }
+			over = { x = x, y = 0, width = w, height = high }
 		elseif cursor.shape == "underline" then list:fill(x, high - 2, w, 2, color)
 		else list:fill(x, 0, 2, high, color) end
 	end
@@ -286,22 +286,22 @@ function Drawn:row(list, row, shown)
 		local color = look.is_faint and bor(lshift(FAINT, 24), band(text, 0xFFFFFF)) or solid(text)
 		if color < 0 then color = color + 4294967296 end
 		if not look.is_hidden then
-			local is_covered = over and over.x < x + one.cells * wide and over.x + over.w > x
+			local is_covered = over and over.x < x + one.cells * wide and over.x + over.width > x
 			if one.by == 1 and not look.is_italic then
 				local turned = nil
 				--: is(turned, Optional(display.TextColorOverride))
-				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, w = over.w, h = high } } } end
+				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, width = over.width, height = high } } } end
 				list:text(one.layout, x + one.shift, one.top, color, turned)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
 				own:text(one.layout, 0, one.top, color)
-				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
+				list:group(own, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
 				if over and is_covered then
 					local again = display.new()
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
-					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
-					list:group(cut, { map = nil, solid = nil, blend = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
+					cut:group(again, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
+					list:group(cut, { transform = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, width = over.width, height = over.height } })
 				end
 			end
 		end

@@ -1,8 +1,9 @@
--- Names for places in a text, such as headings, of which no two are the same.
+-- Creates unique names, for example for the headings of a document.
 local M = {}
 
--- Gives a name that it hasn't given yet: the one that is asked for, or else that with "-1", "-2" and so on, as GitHub and most others have it.
-function M.create_unique_names()
+-- The generator returns the wanted name, or if it has returned that before, the name with the first free suffix "-1", "-2" and so on, like
+-- GitHub's heading anchors.
+function M.create_unique_name_generator()
 	--: returns(Function({ String }, { String }))
 	local taken_names = {}
 	--: is(taken_names, Set(String))

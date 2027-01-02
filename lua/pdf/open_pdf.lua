@@ -7,8 +7,9 @@ local on_disk = require("files.file_system")
 local pdfs = require("pdf.pdf")
 local processes = require("sandboxed_process.process")
 
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }),
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.FileSystem, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }),
 --:     platform = String, folder = Optional(String) }
+--: is_data_type(Options)
 --: Opening = { reader = pdfs.Reader, library = Optional(libraries.Library) }
 
 return function(o)

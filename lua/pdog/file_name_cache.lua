@@ -31,7 +31,19 @@ local M = {}
 
 --: Hit = { name = String, is_folder = Boolean, folder_names = List(String), title = Optional(String) }
 --: Known = { whole = Function({ Function({ Boolean }, {}) }, { results.Operation }), is_whole = Function({}, { Boolean }), find = Function({ List(String), Optional(Boolean) }, { List(Hit) }) }
---: Titled = { of = Function({ String }, { Optional(String) }), reads = Function({ String }, { Boolean }), read = Function({ String, String }, { Optional(String) }) }
+local Titled = {} --: is_interface(Titled)
+function Titled.of(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function Titled.reads(file_path)
+	--: is(file_path, String)
+	--: returns(Boolean)
+end
+function Titled.read(file_path, file_content)
+	--: is(file_path, String); is(file_content, String)
+	--: returns(Optional(String))
+end
 --: local Rules = left_out.GetIgnoreRulesText
 --: KnownNames = { of = Function({ String, folders.Folder, Optional(Rules) }, { Optional(Known) }), is_titled = Function({ String }, { Boolean }) }
 -- One folder. names: of what is in it. is_folder: which of them are folders. folded: those names folded, a line each, behind a first line end. starts: where each line begins in it.
@@ -43,8 +55,10 @@ local M = {}
 -- by_path: the folders in it, by their path from it, "" for itself. count: of all names. used: when it was last asked for, as a number that grows
 --: Root = { by_path = Map(String, Listed), count = Number, is_whole = Boolean, is_looking = Boolean, looked_ms = Number, used = Number, running = Optional(results.Operation), waiting = List(Function({ Boolean }, {})) }
 --: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Tools)
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, listing = Optional(Function({ Boolean }, {})), titled = Optional(Function({ String }, { Optional(Titled) })) }
+--: is_data_type(Options)
 --: ToRead = { at = Number, path = String, file = files.File }
 --: Counted = { count = Number }
 
@@ -96,7 +110,7 @@ function M.new(o)
 					if i % 256 == 0 and tools.now_ms() >= until_ms then
 						return tools.schedule(function() if steps.is_canceled() then next_(false) else fold(i) end end, tools.now_ms())
 					end
-					local folded = texts.fold(entry.name)
+					local folded = texts.lowercase_ascii(entry.name)
 					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
 					if entry.discriminator == "folder" then is_folder[i], inner[#inner + 1] = true, entry
 					elseif entry.discriminator == "file" and titled then
@@ -130,7 +144,7 @@ function M.new(o)
 				local title_lines, title_starts, title_at = { "" }, {}, 2 --: is(title_lines, List(String)); is(title_starts, List(Number))
 				if next(titles) then
 					for i = 1, #names do
-						local folded = titles[i] and texts.fold(titles[i] or ""):gsub("\n", " ") or ""
+						local folded = titles[i] and texts.lowercase_ascii(titles[i] or ""):gsub("\n", " ") or ""
 						title_lines[i + 1], title_starts[i], title_at = folded, title_at, title_at + #folded + 1
 					end
 				end

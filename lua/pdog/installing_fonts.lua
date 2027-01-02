@@ -21,7 +21,8 @@ local M = {}
 --:   ready = Function({}, { Optional(String) }),
 --:   shown = Function({ String }, { String }),
 --: }
---: Options = { files = on_disk.Files, home = String, folder = String, files_of = Function({ String, String }, { List(String) }), path_of = Function({ String }, { Optional(String) }) }
+--: Options = { files = on_disk.FileSystem, home = String, folder = String, files_of = Function({ String, String }, { List(String) }), path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 local INSTALLED = { ttf = true, otf = true, ttc = true, otc = true } --: is(INSTALLED, Set(String))
 -- Files that are looked at in the folder and those in it, how deep these are, and how much is compared at once.
@@ -37,7 +38,7 @@ function M.new(o)
 		--: returns(Boolean)
 		local stat = files.stat(other)
 		if not stat or stat.size ~= size then return false end
-		local a, b = files.open(one), files.open(other)
+		local a, b = files.open_file_for_reading(one), files.open_file_for_reading(other)
 		local so, at = a ~= nil and b ~= nil, 0
 		while so and a and b and at < size do
 			local mine, theirs = a:read(PIECE), b:read(PIECE)
@@ -56,7 +57,7 @@ function M.new(o)
 		local function look(place, depth)
 			--: is(place, String); is(depth, Number)
 			--: returns(Optional(String))
-			for _, entry in ipairs(files.list(place) or {}) do
+			for _, entry in ipairs(files.list_directory(place) or {}) do
 				count = count + 1
 				if count > MOST_FILES then return nil end
 				local full = path.join(place, entry.name)
@@ -75,13 +76,13 @@ function M.new(o)
 
 	local own = { folder = folder, path_of = o.path_of, can = function(name)
 		local ending = name:match("%.([^.]+)$")
-		return ending ~= nil and INSTALLED[texts.fold(ending)] == true
+		return ending ~= nil and INSTALLED[texts.lowercase_ascii(ending)] == true
 	end, find = function(from, family, style)
 		local stat = files.stat(from)
 		local found = { own = stat and find_own(from, stat.size) or nil, other = nil, is_other_same = false } --: is(found, Found)
 		local real = files.realpath(from)
 		for _, one in ipairs(o.files_of(family, style)) do
-			if one ~= found.own and not texts.starts(one, folder .. "/") and files.find_file_type(one) == "file" then
+			if one ~= found.own and not texts.starts_with(one, folder .. "/") and files.find_file_type(one) == "file" then
 				local same = files.realpath(one) == real or stat ~= nil and is_same(from, one, stat.size)
 				if same or not found.other then found.other, found.is_other_same = one, same end
 				if same then break end
@@ -92,17 +93,17 @@ function M.new(o)
 		-- As pdog.undoable_actions numbers them.
 		local stem, ending = name:match("^(.+)(%.[^.]+)$")
 		local free, number = name, 1
-		while not files.is_free(path.join(folder, free)) and number < MOST_FILES do
+		while not files.is_path_free(path.join(folder, free)) and number < MOST_FILES do
 			number = number + 1
 			free = (stem or name) .. " " .. ("%d"):format(number) .. (ending or "")
 		end
 		return path.join(folder, free)
 	end, ready = function()
 		if files.find_file_type(folder) == "dir" then return nil end
-		local ok, why = files.make_private(folder)
+		local ok, why = files.create_private_directories(folder)
 		return not ok and (why or "the folder can't be created") or nil
 	end, shown = function(one)
-		if texts.starts(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
+		if texts.starts_with(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
 		return files.native_path_from_path(one)
 	end } --: is(own, Installing)
 	return own

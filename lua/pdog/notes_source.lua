@@ -15,6 +15,7 @@ local sources = require("pdog.palette_sources")
 --: local Folder = note_files.Folder
 --: Read = Function({ Folder, List(String), results.ResultCallback(Map(String, String)) }, { results.Operation })
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, has_texts = Function({ String }, { Boolean }), path_of = Function({ String }, { Optional(String) }), read = Read, open = Function({ String, String }, {}) }
+--: is_data_type(Options)
 -- from: the path from its notebook's folder
 --: NoteFile = { found = looking.Found, folder = Folder, from = String }
 
@@ -59,7 +60,7 @@ function M.new(o)
 		--: returns(sources.Entry)
 		local found, inside = note.found, note.from:match("^(.*)/[^/]*$")
 		local title = note_files.title(note.folder, note.from, content)
-		return { item = { key = o.path_of(found.thing.address) or found.thing.address, label = title, secondary_text = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.address, title) end, replaces = true }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.address }
+		return { item = { key = o.path_of(found.thing.address) or found.thing.address, label = title, secondary_text = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.address, title) end, should_replace_same_key = true }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.address }
 	end
 	return { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", open = function(_)
 		return { ask = function(words, add, ended)

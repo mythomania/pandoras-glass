@@ -1,40 +1,43 @@
--- Opens and writes pictures in a process that worker_process.lua started, as linux.system does in the program. The processes that this needs end with that one.
---
---   companion_pictures(system, how) -> image.conversion_worker's CompanionPictures. how: its CompanionPlaces. system: as linux.system has it. The fonts are only looked for when a drawing has letters
+-- Reads and writes images in a worker process, as linux.system does in the main process. The sandboxed processes that this starts end with
+-- the worker process.
 local c_harfbuzz = require("c.harfbuzz")
-local companions = require("image.conversion_worker")
+local conversion_worker = require("image.conversion_worker")
 local fonts = require("text.fonts")
-local fonts_of = require("linux.fonts")
-local files_of = require("linux.files")
 local libc = require("c.libc")
-local linux_companions = require("linux.worker_process")
-local locked = require("sandboxed_process.process")
-local lockeds = require("linux.sandboxed_process")
-local media_of = require("linux.media")
+local linux_files = require("linux.files")
+local linux_fonts = require("linux.fonts")
+local linux_sandboxed_process = require("linux.sandboxed_process")
+local luajit_processes = require("linux.luajit_processes")
+local ffmpeg_media = require("linux.ffmpeg_media")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local sandboxed_process = require("sandboxed_process.process")
+local socket_event_loops = require("linux.socket_event_loop")
 
---: CompanionSystem = { c = libc.Library, own_harfbuzz = c_harfbuzz.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), seconds_since_1970 = Function({}, { Number }) }
---: extends(CompanionSystem, linux_companions.Options)
+--: WorkerImageDependencies = { c = libc.Library, harfbuzz_library = c_harfbuzz.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }) }
+--: extends(WorkerImageDependencies, luajit_processes.LuajitProcessDependencies)
 
-return function(system, how)
-	--: is(system, CompanionSystem); is(how, companions.CompanionPlaces)
-	--: returns(companions.CompanionPictures)
-	local file, socket = files_of(system.c, system.memory), system.socket
-	-- What goes wrong with one picture is said where it's asked for.
+local M = {}
+
+function M.create_worker_images(dependencies, settings)
+	--: is(dependencies, WorkerImageDependencies); is(settings, conversion_worker.ConversionWorkerSettings)
+	--: returns(conversion_worker.ConversionWorkerImages)
+	local files, socket_event_loop = linux_files(dependencies.c, dependencies.memory), dependencies.socket_event_loop
+	-- Errors with an image are reported to whoever opens it.
 	local function log(_) end
-	local all_fonts = nil --: is(all_fonts, Optional(fonts.Fonts))
-	local function its_fonts()
+	-- Loads the fonts only when an SVG image contains text.
+	local loaded_fonts = nil --: is(loaded_fonts, Optional(fonts.Fonts))
+	local function load_fonts()
 		--: returns(fonts.Fonts)
-		local known = all_fonts
-		if known then return known end
-		local new = fonts_of({ c = system.c, hb = system.own_harfbuzz, memory = system.memory, locale = how.system_locale, kept_in = how.known_fonts_file, log = log, getenv = function(name) return how.font_variables[name] end })
-		all_fonts = new
-		return new
+		if loaded_fonts then return loaded_fonts end
+		local system_fonts = linux_fonts.open_system_fonts({ c = dependencies.c, harfbuzz_library = dependencies.harfbuzz_library, memory = dependencies.memory, locale = settings.system_locale, cache_file_path = settings.known_fonts_file, log = log, getenv = function(name) return settings.font_variables[name] end })
+		loaded_fonts = system_fonts
+		return system_fonts
 	end
-	local start = locked({ start_process = lockeds({ c = system.c, memory = system.memory, architecture = system.architecture, root = system.root, socket = socket, read_file = function(path) return (file.read_file(path)) end, now_ms = system.now_ms }),
-		schedule = socket.schedule, now_ms = system.now_ms, log = log })
-	local media = media_of({ files = file.on_disk(), memory = system.memory, root = system.root, socket = { schedule = socket.schedule, wait = socket.wait }, start = start, now_ms = system.now_ms }, system.architecture, how.libraries_folder, {
-		family_face = function(name, weight, choice) return its_fonts().family_face(name, weight, choice) end, preferred_face = function(names, weight, choice) return its_fonts().preferred_face(names, weight, choice) end, list = function(faces, more) return its_fonts().list(faces, more) end }, system.seconds_since_1970)
-	return { companion_open_picture = function(from, told) return media.open_picture(from, told, nil) end, companion_writing = media.write_pictures }
+	local start_sandboxed_process = sandboxed_process({ start_process = linux_sandboxed_process.create_sandboxed_process_starter({ c = dependencies.c, memory = dependencies.memory, architecture = dependencies.architecture, root = dependencies.root, socket_event_loop = socket_event_loop, read_file = function(path) return (files.read_file(path)) end, now_ms = dependencies.now_ms }),
+		schedule = socket_event_loop.schedule, now_ms = dependencies.now_ms, log = log })
+	local worker_media = ffmpeg_media.create_media({ files = files.get_file_system(), memory = dependencies.memory, root = dependencies.root, event_loop = { schedule = socket_event_loop.schedule, wait = socket_event_loop.wait_for_events }, start_process = start_sandboxed_process, now_ms = dependencies.now_ms }, dependencies.architecture, settings.libraries_folder, {
+		family_face = function(name, weight, choice) return load_fonts().load_family_face(name, weight, choice) end, preferred_face = function(names, weight, choice) return load_fonts().load_preferred_face(names, weight, choice) end, list = function(faces, list_options) return load_fonts().create_font_list(faces, list_options) end }, dependencies.now_unix_seconds)
+	return { open_worker_image = function(media_source, callback) return worker_media.image_reader.open_image(media_source, callback, nil) end, worker_image_encoder = worker_media.image_encoder }
 end
+
+return M

@@ -43,14 +43,14 @@ end
 local function finish(changed, failures, last)
 	if cache then
 		if failures == 0 and (changed == 0 or writes) then
-			cache.put(cache.key("formatted", table.concat(last)), true)
+			cache.put(cache.entry_key("all formatted", table.concat(last)), true)
 		end
 		cache.finish()
 	end
 	outside.print(("format: %d files, %d %s, %d failures, %.2f s"):format(#paths, changed, writes and "changed" or "would change", failures, outside.clock() - start))
 	return failures == 0 and #paths > 0 and (writes or changed == 0)
 end
-if cache and cache.has(cache.key("formatted", table.concat(hashes))) then
+if cache and cache.has(cache.entry_key("all formatted", table.concat(hashes))) then
 	return finish(0, 0, hashes)
 end
 
@@ -59,13 +59,13 @@ local format
 local function edits_of(source)
 	if not format then
 		local faults
-		format, faults = formatter.new({ reader = flat, compile = outside.compile }, style)
+		format, faults = formatter.create_formatter({ syntax_tree_reader = flat, compile_to_bytecode = outside.compile }, style)
 		for _, fault in ipairs(faults) do
 			outside.print_error("lua/" .. settings.style:gsub("%.", "/") .. ".lua: " .. fault.message)
 		end
 	end
 	if format then
-		return format.edits(source)
+		return format.list_edits(source)
 	end
 end
 
@@ -76,12 +76,12 @@ local function put(path, known, text)
 	if not own then
 		return nil, why or "it isn't there"
 	end
-	return source_edits.put(disk, outside.sha256, own, known, text)
+	return source_edits.write_if_unchanged(disk, outside.sha256, own, known, text)
 end
 
 local changed, failures = 0, 0
 for index, path in ipairs(paths) do
-	local key = cache and cache.key("formatted", hashes[index])
+	local key = cache and cache.entry_key("formatted " .. path, hashes[index])
 	if not key or not cache.has(key) then
 		local source = sources[index]
 		local edits, text = edits_of(source)
@@ -109,7 +109,7 @@ for index, path in ipairs(paths) do
 			if good and (writes or text == source) then
 				hashes[index] = outside.sha256(text)
 				if cache then
-					cache.put(cache.key("formatted", hashes[index]), true)
+					cache.put(cache.entry_key("formatted " .. path, hashes[index]), true)
 				end
 			end
 		end

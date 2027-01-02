@@ -17,7 +17,7 @@ return function(c, memory)
 		--: is(name, String)
 		--: returns(Set(String))
 		local all = {} --: is(all, Set(String))
-		for _, entry in ipairs(files.list("/proc/self/fd") or {}) do
+		for _, entry in ipairs(files.list_directory("/proc/self/fd") or {}) do
 			if files.read_link("/proc/self/fd/" .. entry.name) == "/memfd:" .. name .. " (deleted)" then all[entry.name] = true end
 		end
 		return all
@@ -26,7 +26,7 @@ return function(c, memory)
 		--: is(name, String)
 		--: returns(Optional(MemoryFile), Optional(String))
 		local before = numbers(name)
-		local file, why = files.in_memory(name, "")
+		local file, why = files.create_memory_file(name, "")
 		if not file then return nil, why end
 		local own = file
 		for number in pairs(numbers(name)) do

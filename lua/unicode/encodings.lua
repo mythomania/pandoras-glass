@@ -1,18 +1,14 @@
--- Texts in other encodings than UTF-8: which one it is, read into UTF-8, and written again as the same bytes. As https://encoding.spec.whatwg.org/ has them, but for what doesn't fit: there it's replaced, here it's kept.
+-- Decodes texts in the encodings of https://encoding.spec.whatwg.org/ to UTF-8, and encodes them again to the same bytes.
 --
---   encodings.all: List({ id, label }): those there are, with what people call them, in the order in which to list them. encodings.label(id)
---   encodings.found(begins) -> id, mark: what the first bytes say by a byte order mark, or nil, ""
---   encodings.guessed(bytes, language) -> id (unicode.encoding_guess). bytes: at most some KB of it count. language: the person's, as in "ja", "zh-TW" or "zh_TW.UTF-8", which decides where the bytes don't; nil: unknown
---   encodings.decoder(id) -> { push, own }: push(bytes, is_last) -> text. own: what the encoder has to know of it once all is read
---   encodings.encoder(own) -> { push }: push(text, is_last) -> bytes; or nil and the character that can't be written. text begins and ends between characters
---   encodings.new(id) -> an Own for a text that wasn't read from anywhere
---   encodings.decoded(bytes, id) -> text, own; encodings.encoded(text, own) -> bytes, or nil and the character: all at once
+-- The standard replaces what can't be decoded. Here it's preserved: each byte that is invalid in the encoding becomes a character from
+-- U+F780 to U+F7FF, as in the standard's x-user-defined, and is encoded to the same byte again. In UTF-16, a lone surrogate becomes a
+-- character from U+10D800 to U+10DFFF, and a single byte at the end one from U+10E000 to U+10E0FF. If a text itself contains one of these
+-- characters, its bytes or surrogates are treated as invalid, too.
 --
--- Bytes that mean nothing in an encoding are U+F780 to U+F7FF in the text, one each, as in the standard's x-user-defined, and are the same bytes again when it's written. In UTF-16, halves of pairs that are alone
--- are U+10D800 to U+10DFFF, and a last byte without another U+10E000 to U+10E0FF. If the text itself has these characters, what they consist of is read so, too.
--- What is typed next to such a byte can mean something together with it, so whoever writes compares what decoded(encoded(text)) gives.
+-- Invalid bytes and the text that a user types next to them can form a valid character together. So before writing, check that decoding
+-- the encoded text returns the same text.
 local charsets = require("pages.charsets")
-local guessing = require("unicode.encoding_guess")
+local encoding_detection = require("unicode.encoding_detection")
 local lists = require("unicode.encoding_lists")
 local utf8 = require("unicode.utf8")
 
@@ -21,51 +17,64 @@ local M = {}
 local byte, char, floor = string.byte, string.char, math.floor
 
 --: local Encoding = lists.Encoding
--- codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit.
---: EncodingInfo = { id = String, codes = Map(String, String), broken = Number }
---: Decoder = { decode_chunk = Function({ String, Boolean }, { String }), encoding_info = EncodingInfo }
---: Encoder = { push = Function({ String, Boolean }, { Optional(String), Optional(String) }) }
--- of: the character of a code; back: the code of a character; several: characters that have more than one code, or one that only this program reads
---: Pairs = { of = Map(String, String), back = Map(String, String), several = Set(String) }
+-- What is needed to encode a text to the same bytes that it was decoded from.
+-- encoding_id: The `id` of an Encoding.
+-- code_by_character: For characters with several codes in the encoding, the one that this text uses.
+-- invalid_code_unit_count: The number of invalid code units: bytes, or in UTF-16 surrogates, and a single byte at the end.
+--: EncodingInfo = { encoding_id = String, code_by_character = Map(String, String), invalid_code_unit_count = Number }
+-- decode_chunk(bytes, is_last): Returns the text of the next bytes. Characters that aren't complete yet are returned with a later chunk.
+-- encoding_info: Is complete after the last chunk.
+--: EncodedTextDecoder = { decode_chunk = Function({ String, Boolean }, { String }), encoding_info = EncodingInfo }
+-- The characters of an encoding, without those of ASCII and the four-byte codes of GB 18030.
+-- written_code_by_character: The code that is written if the text doesn't use another one.
+-- characters_with_other_codes: Characters that have more than one code, or one that is only read.
+--: CharacterCodes = { character_by_code = Map(String, String), written_code_by_character = Map(String, String), characters_with_other_codes = Set(String) }
 
+-- All encodings, in the order in which to show them.
 M.encoding_list = lists.encoding_list
 
-local LABELS = {} --: is(LABELS, Map(String, String))
-for _, one in ipairs(M.encoding_list) do LABELS[one.id] = one.label end
-function M.label(id)
-	--: is(id, String)
+local label_by_encoding_id = {} --: is(label_by_encoding_id, Map(String, String))
+for _, encoding in ipairs(M.encoding_list) do label_by_encoding_id[encoding.id] = encoding.label end
+
+-- Returns the name of an encoding for the user, or the ID if it isn't in encoding_list.
+function M.get_encoding_label(encoding_id)
+	--: is(encoding_id, String)
 	--: returns(String)
-	return LABELS[id] or id
+	return label_by_encoding_id[encoding_id] or encoding_id
 end
 
-local MARKS = { ["utf-8"] = "\239\187\191", ["utf-16le"] = "\255\254", ["utf-16be"] = "\254\255" } --: is(MARKS, Map(String, String))
-function M.detect_byte_order_mark(begins)
-	--: is(begins, String)
+local BYTE_ORDER_MARKS = { ["utf-8"] = "\239\187\191", ["utf-16le"] = "\255\254", ["utf-16be"] = "\254\255" } --: is(BYTE_ORDER_MARKS, Map(String, String))
+
+-- Returns the ID of the encoding that a byte order mark specifies, and the mark. Returns nil and "" if there is none.
+function M.detect_byte_order_mark(first_bytes)
+	--: is(first_bytes, String)
 	--: returns(Optional(String), String)
-	for id, mark in pairs(MARKS) do if begins:sub(1, #mark) == mark then return id, mark end end
+	for encoding_id, mark in pairs(BYTE_ORDER_MARKS) do if first_bytes:sub(1, #mark) == mark then return encoding_id, mark end end
 	return nil, ""
 end
 
-local function new_own(id)
-	--: is(id, String)
+-- Returns the EncodingInfo for a text that wasn't decoded from this encoding.
+local function create_encoding_info(encoding_id)
+	--: is(encoding_id, String)
 	--: returns(EncodingInfo)
-	local own = { id = id, codes = {}, broken = 0 } --: is(own, EncodingInfo)
-	return own
+	local encoding_info = { encoding_id = encoding_id, code_by_character = {}, invalid_code_unit_count = 0 } --: is(encoding_info, EncodingInfo)
+	return encoding_info
 end
-M.new = new_own
+M.create_encoding_info = create_encoding_info
 
-local RAW_AT, HALF, ODD = 0xF700, 0x100000, 0x10E000
-local raw = {} --: is(raw, Map(String, String))
-local raw_back = {} --: is(raw_back, Map(String, String))
-for b = 128, 255 do
-	local letter = utf8.char(RAW_AT + b)
-	raw[char(b)], raw_back[letter] = letter, char(b)
+-- What is added to an invalid byte, a lone surrogate, and a single byte at the end of UTF-16 to get the character that represents it.
+local INVALID_BYTE_BASE, LONE_SURROGATE_BASE, SINGLE_BYTE_BASE = 0xF700, 0x100000, 0x10E000
+local character_by_invalid_byte = {} --: is(character_by_invalid_byte, Map(String, String))
+local invalid_byte_by_character = {} --: is(invalid_byte_by_character, Map(String, String))
+for byte_value = 128, 255 do
+	local character = utf8.encode_code_point(INVALID_BYTE_BASE + byte_value)
+	character_by_invalid_byte[char(byte_value)], invalid_byte_by_character[character] = character, char(byte_value)
 end
 
-local function code_point(letter)
-	--: is(letter, String)
+local function code_point_from_utf8(character)
+	--: is(character, String)
 	--: returns(Number)
-	local a, b, c, d = byte(letter, 1, 4)
+	local a, b, c, d = byte(character, 1, 4)
 	if not a then return 0 end
 	if not b then return a end
 	if not c then return (a - 0xC0) * 64 + b - 128 end
@@ -73,488 +82,500 @@ local function code_point(letter)
 	return (((a - 0xF0) * 64 + b - 128) * 64 + c - 128) * 64 + d - 128
 end
 
--- For encodings where a character can be cut off at the end of what was pushed.
-local function decoder_of(own, whole)
-	--: is(own, EncodingInfo); is(whole, Function({ String }, { String }))
-	--: returns(Decoder)
-	-- Only a byte below 0x30 is always a character of its own.
-	local waits = ""
-	return { encoding_info = own, decode_chunk = function(bytes, is_last)
+-- Creates a decoder for encodings in which a chunk can end inside a character. decode(bytes): Decodes bytes that end after a character.
+local function create_chunk_decoder(encoding_info, decode)
+	--: is(encoding_info, EncodingInfo); is(decode, Function({ String }, { String }))
+	--: returns(EncodedTextDecoder)
+	local pending_bytes = ""
+	return { encoding_info = encoding_info, decode_chunk = function(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
-		local all = waits .. bytes
-		waits = ""
+		local available_bytes = pending_bytes .. bytes
+		pending_bytes = ""
 		if not is_last then
-			-- Not with a pattern, which would look at each byte of a long word as often as there are bytes before it.
-			local at = #all
-			while at > 0 and (byte(all, at) or 0) >= 0x30 do at = at - 1 end
-			all, waits = all:sub(1, at), all:sub(at + 1)
+			-- Only a byte below 0x30 is never part of a longer character. A pattern would take quadratic time for long runs of other bytes.
+			local end_position = #available_bytes
+			while end_position > 0 and (byte(available_bytes, end_position) or 0) >= 0x30 do end_position = end_position - 1 end
+			available_bytes, pending_bytes = available_bytes:sub(1, end_position), available_bytes:sub(end_position + 1)
 		end
-		return whole(all)
+		return decode(available_bytes)
 	end }
 end
 
--- UTF-8 with bytes that aren't ----------------------------------------------------------------------------------
+-- UTF-8 with invalid bytes --------------------------------------------------------------------------------------
 
-local function utf8_whole(own)
-	--: is(own, EncodingInfo)
-	--: returns(Function({ String }, { String }))
-	return function(bytes)
-		--: is(bytes, String)
-		local out, from, at = {}, 1, bytes:find("[\128-\255]")
-		--: is(out, List(String))
-		while at do
-			local b = byte(bytes, at) or 0
-			local more, low, high = 0, 0x80, 0xBF
-			if b >= 0xC2 and b <= 0xDF then more = 1
-			elseif b >= 0xE0 and b <= 0xEF then more, low, high = 2, b == 0xE0 and 0xA0 or 0x80, b == 0xED and 0x9F or 0xBF
-			elseif b >= 0xF0 and b <= 0xF4 then more, low, high = 3, b == 0xF0 and 0x90 or 0x80, b == 0xF4 and 0x8F or 0xBF end
-			local good = more > 0
-			for k = 1, more do
-				local c = byte(bytes, at + k)
-				if not c or c < low or c > high then
-					good = false
-					break
-				end
-				low, high = 0x80, 0xBF
+local function decode_utf8(bytes, encoding_info)
+	--: is(bytes, String); is(encoding_info, EncodingInfo)
+	--: returns(String)
+	local parts, start_position, position = {}, 1, bytes:find("[\128-\255]")
+	--: is(parts, List(String))
+	while position do
+		local first_byte = byte(bytes, position) or 0
+		local continuation_count, low, high = 0, 0x80, 0xBF
+		if first_byte >= 0xC2 and first_byte <= 0xDF then continuation_count = 1
+		elseif first_byte >= 0xE0 and first_byte <= 0xEF then continuation_count, low, high = 2, first_byte == 0xE0 and 0xA0 or 0x80, first_byte == 0xED and 0x9F or 0xBF
+		elseif first_byte >= 0xF0 and first_byte <= 0xF4 then continuation_count, low, high = 3, first_byte == 0xF0 and 0x90 or 0x80, first_byte == 0xF4 and 0x8F or 0xBF end
+		local is_valid = continuation_count > 0
+		for index = 1, continuation_count do
+			local continuation_byte = byte(bytes, position + index)
+			if not continuation_byte or continuation_byte < low or continuation_byte > high then
+				is_valid = false
+				break
 			end
-			local is_raw = good and more == 2 and bytes:find("^\239[\158\159][\128-\191]", at) ~= nil
-			if good and not is_raw then at = at + more + 1
-			else
-				local count = is_raw and 3 or 1
-				out[#out + 1] = bytes:sub(from, at - 1)
-				for k = at, at + count - 1 do out[#out + 1] = raw[bytes:sub(k, k)] or "" end
-				own.broken = own.broken + count
-				at = at + count
-				from = at
-			end
-			at = bytes:find("[\128-\255]", at)
+			low, high = 0x80, 0xBF
 		end
-		if from == 1 then return bytes end
-		out[#out + 1] = bytes:sub(from)
-		return table.concat(out)
+		-- One of the characters that represent invalid bytes.
+		local is_reserved = is_valid and continuation_count == 2 and bytes:find("^\239[\158\159][\128-\191]", position) ~= nil
+		if is_valid and not is_reserved then position = position + continuation_count + 1
+		else
+			local invalid_byte_count = is_reserved and 3 or 1
+			parts[#parts + 1] = bytes:sub(start_position, position - 1)
+			for invalid_position = position, position + invalid_byte_count - 1 do parts[#parts + 1] = character_by_invalid_byte[bytes:sub(invalid_position, invalid_position)] or "" end
+			encoding_info.invalid_code_unit_count = encoding_info.invalid_code_unit_count + invalid_byte_count
+			position = position + invalid_byte_count
+			start_position = position
+		end
+		position = bytes:find("[\128-\255]", position)
 	end
+	if start_position == 1 then return bytes end
+	parts[#parts + 1] = bytes:sub(start_position)
+	return table.concat(parts)
 end
 
 -- UTF-16 ----------------------------------------------------------------------------------------------------------
 
-local units = {} --: is(units, Map(String, Map(String, String)))
-local unit_codes = {} --: is(unit_codes, Map(String, Map(String, String)))
-local function utf16_unit(id, pair)
-	--: is(id, String); is(pair, String)
-	--: returns(String)
-	local a, b = byte(pair, 1, 2)
-	if not a or not b then return pair end
-	local unit = id == "utf-16be" and a * 256 + b or b * 256 + a
-	-- Halves are written as if they were characters, for the pairs to be found.
-	if unit < 0x800 then return utf8.char(unit) end
-	return char(0xE0 + floor(unit / 4096), 0x80 + floor(unit / 64) % 64, 0x80 + unit % 64)
-end
-local function utf16_letter(id, code)
-	--: is(id, String); is(code, Number)
-	--: returns(String)
-	local function unit(n)
-		--: is(n, Number)
-		--: returns(String)
-		if id == "utf-16be" then return char(floor(n / 256), n % 256) end
-		return char(n % 256, floor(n / 256))
-	end
-	if code >= HALF + 0xD800 and code <= HALF + 0xDFFF then return unit(code - HALF) end
-	if code < 0x10000 then return unit(code) end
-	code = code - 0x10000
-	return unit(0xD800 + floor(code / 1024)) .. unit(0xDC00 + code % 1024)
+-- Caches of the conversions of single code units and characters, by the ID of the encoding.
+local utf8_by_code_unit_caches = {} --: is(utf8_by_code_unit_caches, Map(String, Map(String, String)))
+local utf16_by_character_caches = {} --: is(utf16_by_character_caches, Map(String, Map(String, String)))
+local function get_cache(caches, encoding_id)
+	--: is(caches, Map(String, Map(String, String))); is(encoding_id, String)
+	--: returns(Map(String, String))
+	local cache = caches[encoding_id]
+	if cache then return cache end
+	local new_cache = {} --: is(new_cache, Map(String, String))
+	caches[encoding_id] = new_cache
+	return new_cache
 end
 
-local function utf16_decoder(own)
-	--: is(own, EncodingInfo)
-	--: returns(Decoder)
-	local id, waits = own.id, ""
-	local known = units[id]
-	if not known then
-		known = {}
-		units[id] = known
+-- Converts a surrogate like any other code point, although UTF-8 doesn't allow that. The caller combines the pairs.
+local function utf8_from_utf16_code_unit(encoding_id, two_bytes)
+	--: is(encoding_id, String); is(two_bytes, String)
+	--: returns(String)
+	local a, b = byte(two_bytes, 1, 2)
+	if not a or not b then return two_bytes end
+	local code_unit = encoding_id == "utf-16be" and a * 256 + b or b * 256 + a
+	if code_unit < 0x800 then return utf8.encode_code_point(code_unit) end
+	return char(0xE0 + floor(code_unit / 4096), 0x80 + floor(code_unit / 64) % 64, 0x80 + code_unit % 64)
+end
+local function utf16_from_code_point(encoding_id, code_point)
+	--: is(encoding_id, String); is(code_point, Number)
+	--: returns(String)
+	local function bytes_from_code_unit(code_unit)
+		--: is(code_unit, Number)
+		--: returns(String)
+		if encoding_id == "utf-16be" then return char(floor(code_unit / 256), code_unit % 256) end
+		return char(code_unit % 256, floor(code_unit / 256))
 	end
-	local of = known
-	return { encoding_info = own, decode_chunk = function(bytes, is_last)
+	if code_point >= LONE_SURROGATE_BASE + 0xD800 and code_point <= LONE_SURROGATE_BASE + 0xDFFF then return bytes_from_code_unit(code_point - LONE_SURROGATE_BASE) end
+	if code_point < 0x10000 then return bytes_from_code_unit(code_point) end
+	code_point = code_point - 0x10000
+	return bytes_from_code_unit(0xD800 + floor(code_point / 1024)) .. bytes_from_code_unit(0xDC00 + code_point % 1024)
+end
+
+local function create_utf16_decoder(encoding_info)
+	--: is(encoding_info, EncodingInfo)
+	--: returns(EncodedTextDecoder)
+	local encoding_id, pending_bytes = encoding_info.encoding_id, ""
+	local utf8_by_code_unit = get_cache(utf8_by_code_unit_caches, encoding_id)
+	local function add_invalid(code_unit_count)
+		--: is(code_unit_count, Number)
+		--: returns()
+		encoding_info.invalid_code_unit_count = encoding_info.invalid_code_unit_count + code_unit_count
+	end
+	return { encoding_info = encoding_info, decode_chunk = function(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
-		local all, odd = waits .. bytes, ""
-		waits = ""
-		if #all % 2 == 1 then all, odd = all:sub(1, -2), all:sub(-1) end
-		if is_last and odd ~= "" then
-			own.broken = own.broken + 1
-			odd = utf8.char(ODD + (byte(odd) or 0))
+		local available_bytes, remaining_bytes, end_text = pending_bytes .. bytes, "", ""
+		pending_bytes = ""
+		if #available_bytes % 2 == 1 then available_bytes, remaining_bytes = available_bytes:sub(1, -2), available_bytes:sub(-1) end
+		if is_last and remaining_bytes ~= "" then
+			add_invalid(1)
+			end_text = utf8.encode_code_point(SINGLE_BYTE_BASE + (byte(remaining_bytes) or 0))
 		elseif not is_last then
-			local high = byte(all, id == "utf-16be" and #all - 1 or #all) or 0
-			if high >= 0xD8 and high <= 0xDB then all, odd = all:sub(1, -3), all:sub(-2) .. odd end
-			waits, odd = odd, ""
+			-- The second half of a surrogate pair can be in the next chunk.
+			local high_byte = byte(available_bytes, encoding_id == "utf-16be" and #available_bytes - 1 or #available_bytes) or 0
+			if high_byte >= 0xD8 and high_byte <= 0xDB then available_bytes, remaining_bytes = available_bytes:sub(1, -3), available_bytes:sub(-2) .. remaining_bytes end
+			pending_bytes = remaining_bytes
 		end
-		local text = all:gsub("..", function(pair)
-			--: is(pair, String)
-			local letter = of[pair]
-			if not letter then
-				letter = utf16_unit(id, pair)
-				of[pair] = letter
+		local text = available_bytes:gsub("..", function(two_bytes)
+			--: is(two_bytes, String)
+			local character = utf8_by_code_unit[two_bytes]
+			if not character then
+				character = utf8_from_utf16_code_unit(encoding_id, two_bytes)
+				utf8_by_code_unit[two_bytes] = character
 			end
-			return letter
+			return character
 		end)
 		if text:find("\237[\160-\191]") then
-			text = text:gsub("(\237[\160-\175][\128-\191])(\237[\176-\191][\128-\191])", function(high, low)
-				--: is(high, String); is(low, String)
-				local a, b = code_point(high), code_point(low)
-				local point = 0x10000 + (a - 0xD800) * 1024 + b - 0xDC00
-				if point < HALF + 0xD800 or point > ODD + 255 then return utf8.char(point) end
-				-- These characters stand for something else here.
-				own.broken = own.broken + 2
-				return utf8.char(HALF + a) .. utf8.char(HALF + b)
-			end):gsub("\237[\160-\191][\128-\191]", function(half)
-				--: is(half, String)
-				own.broken = own.broken + 1
-				return utf8.char(HALF + code_point(half))
+			text = text:gsub("(\237[\160-\175][\128-\191])(\237[\176-\191][\128-\191])", function(high_surrogate, low_surrogate)
+				--: is(high_surrogate, String); is(low_surrogate, String)
+				local high, low = code_point_from_utf8(high_surrogate), code_point_from_utf8(low_surrogate)
+				local code_point = 0x10000 + (high - 0xD800) * 1024 + low - 0xDC00
+				if code_point < LONE_SURROGATE_BASE + 0xD800 or code_point > SINGLE_BYTE_BASE + 255 then return utf8.encode_code_point(code_point) end
+				-- One of the characters that represent invalid code units.
+				add_invalid(2)
+				return utf8.encode_code_point(LONE_SURROGATE_BASE + high) .. utf8.encode_code_point(LONE_SURROGATE_BASE + low)
+			end):gsub("\237[\160-\191][\128-\191]", function(lone_surrogate)
+				--: is(lone_surrogate, String)
+				add_invalid(1)
+				return utf8.encode_code_point(LONE_SURROGATE_BASE + code_point_from_utf8(lone_surrogate))
 			end)
 		end
-		return text .. odd
+		return text .. end_text
 	end }
 end
 
-local function utf16_encoder(own)
-	--: is(own, EncodingInfo)
-	--: returns(Encoder)
-	local id = own.id
-	local known = unit_codes[id]
-	if not known then
-		known = {}
-		unit_codes[id] = known
-	end
-	local of = known
-	return { push = function(text, is_last)
-		--: is(text, String); is(is_last, Boolean)
-		local wrong, last = nil, "" --: is(wrong, Optional(String))
-		local odd = is_last and text:match("\244\142[\128-\131][\128-\191]$")
-		if odd then text, last = text:sub(1, -5), char(code_point(odd) - ODD) end
-		local bytes = text:gsub("[%z\1-\127\192-\255][\128-\191]*", function(letter)
-			--: is(letter, String)
-			local code = of[letter]
-			if code then return code end
-			local point = code_point(letter)
-			if point >= ODD and point < ODD + 256 then
-				wrong = wrong or letter
-				return ""
-			end
-			code = utf16_letter(id, point)
-			of[letter] = code
-			return code
-		end)
-		if wrong then return nil, wrong end
-		return bytes .. last, nil
-	end }
+local function encode_utf16(text, encoding_id)
+	--: is(text, String); is(encoding_id, String)
+	--: returns(String, Nil)
+	--: returns(Nil, String)
+	local utf16_by_character = get_cache(utf16_by_character_caches, encoding_id)
+	local unencodable_character, last_byte = nil, "" --: is(unencodable_character, Optional(String))
+	-- The character for a single byte can only be encoded at the end.
+	local single_byte_character = text:match("\244\142[\128-\131][\128-\191]$")
+	if single_byte_character then text, last_byte = text:sub(1, -5), char(code_point_from_utf8(single_byte_character) - SINGLE_BYTE_BASE) end
+	local bytes = text:gsub("[%z\1-\127\192-\255][\128-\191]*", function(character)
+		--: is(character, String)
+		local code = utf16_by_character[character]
+		if code then return code end
+		local code_point = code_point_from_utf8(character)
+		if code_point >= SINGLE_BYTE_BASE and code_point < SINGLE_BYTE_BASE + 256 then
+			unencodable_character = unencodable_character or character
+			return ""
+		end
+		code = utf16_from_code_point(encoding_id, code_point)
+		utf16_by_character[character] = code
+		return code
+	end)
+	if unencodable_character then return nil, unencodable_character end
+	return bytes .. last_byte, nil
 end
 
--- A byte a letter -------------------------------------------------------------------------------------------------
+-- Single-byte encodings -------------------------------------------------------------------------------------------
 
-local singles = {} --: is(singles, Map(String, Pairs))
-local function single_of(id)
-	--: is(id, String)
-	--: returns(Pairs)
-	local known = singles[id]
-	if known then return known end
-	local new, b = { of = {}, back = {}, several = {} }, 128 --: is(new, Pairs)
-	for letter in (charsets.bytes[id] or ""):gmatch("[%z\1-\127\192-\255][\128-\191]*") do
-		local code = char(b)
-		if letter == "\239\191\189" then new.of[code] = raw[code] else new.of[code], new.back[letter] = letter, code end
-		b = b + 1
+local single_byte_codes = {} --: is(single_byte_codes, Map(String, CharacterCodes))
+local function get_single_byte_codes(encoding_id)
+	--: is(encoding_id, String)
+	--: returns(CharacterCodes)
+	local loaded_codes = single_byte_codes[encoding_id]
+	if loaded_codes then return loaded_codes end
+	local codes, byte_value = { character_by_code = {}, written_code_by_character = {}, characters_with_other_codes = {} }, 128 --: is(codes, CharacterCodes)
+	for character in (charsets.single_byte_characters[encoding_id] or ""):gmatch("[%z\1-\127\192-\255][\128-\191]*") do
+		local code = char(byte_value)
+		if character == "\239\191\189" then codes.character_by_code[code] = character_by_invalid_byte[code] else codes.character_by_code[code], codes.written_code_by_character[character] = character, code end
+		byte_value = byte_value + 1
 	end
-	singles[id] = new
-	return new
+	single_byte_codes[encoding_id] = codes
+	return codes
 end
 
--- Two bytes a letter ----------------------------------------------------------------------------------------------
+-- Multi-byte encodings of Chinese, Japanese and Korean ------------------------------------------------------------
 
--- The bytes of a pointer; "" if it has none in this encoding.
-local function shift_jis_code(at)
-	--: is(at, Number)
+-- These functions return the bytes for a pointer, which is an index into the table of characters of the standard, or "" if the encoding has
+-- none for it.
+local function shift_jis_code(pointer)
+	--: is(pointer, Number)
 	--: returns(String)
-	local lead, trail = floor(at / 188), at % 188
+	local lead, trail = floor(pointer / 188), pointer % 188
 	return char(lead + (lead < 0x1F and 0x81 or 0xC1), trail + (trail < 0x3F and 0x40 or 0x41))
 end
-local function euc_jp_code(at)
-	--: is(at, Number)
+local function euc_jp_code(pointer)
+	--: is(pointer, Number)
 	--: returns(String)
-	return at < 94 * 94 and char(floor(at / 94) + 0xA1, at % 94 + 0xA1) or ""
+	return pointer < 94 * 94 and char(floor(pointer / 94) + 0xA1, pointer % 94 + 0xA1) or ""
 end
-local function gb18030_code(at)
-	--: is(at, Number)
+local function gb18030_code(pointer)
+	--: is(pointer, Number)
 	--: returns(String)
-	local trail = at % 190
-	return char(floor(at / 190) + 0x81, trail + (trail < 0x3F and 0x40 or 0x41))
+	local trail = pointer % 190
+	return char(floor(pointer / 190) + 0x81, trail + (trail < 0x3F and 0x40 or 0x41))
 end
-local function big5_code(at)
-	--: is(at, Number)
+local function big5_code(pointer)
+	--: is(pointer, Number)
 	--: returns(String)
-	local trail = at % 157
-	return char(floor(at / 157) + 0x81, trail + (trail < 0x3F and 0x40 or 0x62))
+	local trail = pointer % 157
+	return char(floor(pointer / 157) + 0x81, trail + (trail < 0x3F and 0x40 or 0x62))
 end
-local function euc_kr_code(at)
-	--: is(at, Number)
+local function euc_kr_code(pointer)
+	--: is(pointer, Number)
 	--: returns(String)
-	return char(floor(at / 190) + 0x81, at % 190 + 0x41)
+	return char(floor(pointer / 190) + 0x81, pointer % 190 + 0x41)
 end
 
--- Of several pointers of a character the first is written, but for these: https://encoding.spec.whatwg.org/#index-big5-pointer
-local BIG5_LAST = { [0x2550] = true, [0x255E] = true, [0x2561] = true, [0x256A] = true, [0x5341] = true, [0x5345] = true } --: is(BIG5_LAST, Set(Number))
--- Those before it, from Hong Kong, are only read, as other programs that read Big5 don't know them.
-local BIG5_FROM = (0xA1 - 0x81) * 157
--- NEC's copies of IBM's characters: https://encoding.spec.whatwg.org/#index-shift_jis-pointer. Characters of one's own: https://encoding.spec.whatwg.org/#shift_jis-decoder
-local NEC_FROM, NEC_TO, OWN_FROM, OWN_TO = 8272, 8835, 8836, 10715
+-- If a character has several pointers, the first is written, but for these the last: https://encoding.spec.whatwg.org/#index-big5-pointer
+local BIG5_WRITES_LAST = { [0x2550] = true, [0x255E] = true, [0x2561] = true, [0x256A] = true, [0x5341] = true, [0x5345] = true } --: is(BIG5_WRITES_LAST, Set(Number))
+-- Pointers before this one are characters of the Hong Kong extension. They are only read, because other programs that read Big5 don't know
+-- them.
+local BIG5_FIRST_WRITTEN = (0xA1 - 0x81) * 157
+-- NEC's copies of IBM's characters, which are only read: https://encoding.spec.whatwg.org/#index-shift_jis-pointer
+local SHIFT_JIS_FIRST_NEC, SHIFT_JIS_LAST_NEC = 8272, 8835
+-- Characters for private use: https://encoding.spec.whatwg.org/#shift_jis-decoder
+local SHIFT_JIS_FIRST_PRIVATE, SHIFT_JIS_LAST_PRIVATE = 8836, 10715
 
-local function digits(text)
+-- Returns two functions that read a list of numbers as lua/pages/from_whatwg.lua writes it: read_number() returns the next number, or nil
+-- at the end. read_gap_marker() returns whether the next number is a count of pointers without a character.
+local function create_number_reader(text)
 	--: is(text, String)
 	--: returns(Function({}, { Optional(Number) }), Function({}, { Boolean }))
-	local at = 1
-	local function digit()
+	local position = 1
+	local function read_digit()
 		--: returns(Optional(Number))
-		local b = byte(text, at)
-		if not b then return nil end
-		at = at + 1
-		return b > 92 and b - 36 or b - 35
+		local digit_byte = byte(text, position)
+		if not digit_byte then return nil end
+		position = position + 1
+		-- The digits begin at "#" and skip the backslash.
+		return digit_byte > 92 and digit_byte - 36 or digit_byte - 35
 	end
-	local function number()
+	local function read_number()
 		--: returns(Optional(Number))
-		local first = digit()
-		if not first or first < 30 then return first end
-		if first < 40 then return 30 + (first - 30) * 90 + (digit() or 0) end
-		local second = digit() or 0
-		return 930 + ((first - 40) * 90 + second) * 90 + (digit() or 0)
+		local first_digit = read_digit()
+		if not first_digit or first_digit < 30 then return first_digit end
+		if first_digit < 40 then return 30 + (first_digit - 30) * 90 + (read_digit() or 0) end
+		local second_digit = read_digit() or 0
+		return 930 + ((first_digit - 40) * 90 + second_digit) * 90 + (read_digit() or 0)
 	end
-	-- Whether it's followed by a number of pointers without a character.
-	return number, function()
-		if byte(text, at) ~= 33 then return false end
-		at = at + 1
+	return read_number, function()
+		if byte(text, position) ~= 33 then return false end
+		position = position + 1
 		return true
 	end
 end
 
-local doubles = {} --: is(doubles, Map(String, Pairs))
-local function double_of(id)
-	--: is(id, String)
-	--: returns(Pairs)
-	local known = doubles[id]
-	if known then return known end
+local multibyte_codes = {} --: is(multibyte_codes, Map(String, CharacterCodes))
+local function get_multibyte_codes(encoding_id)
+	--: is(encoding_id, String)
+	--: returns(CharacterCodes)
+	local loaded_codes = multibyte_codes[encoding_id]
+	if loaded_codes then return loaded_codes end
 	local data = require("unicode.encodings_data")
-	local new = { of = {}, back = {}, several = {} } --: is(new, Pairs)
-	local of, back, several = new.of, new.back, new.several
-	local index, code_of = data.jis0208, shift_jis_code --: is(code_of, Function({ Number }, { String }))
-	if id == "euc-jp" then code_of = euc_jp_code
-	elseif id == "gb18030" then index, code_of = data.gb18030, gb18030_code
-	elseif id == "big5" then index, code_of = data.big5, big5_code
-	elseif id == "euc-kr" then index, code_of = data.euc_kr, euc_kr_code end
-	local number, is_gap = digits(index)
-	local at, last = 0, 0
+	local codes = { character_by_code = {}, written_code_by_character = {}, characters_with_other_codes = {} } --: is(codes, CharacterCodes)
+	local character_by_code, written_code_by_character, characters_with_other_codes = codes.character_by_code, codes.written_code_by_character, codes.characters_with_other_codes
+	local packed_characters, code_from_pointer = data.jis0208, shift_jis_code --: is(code_from_pointer, Function({ Number }, { String }))
+	if encoding_id == "euc-jp" then code_from_pointer = euc_jp_code
+	elseif encoding_id == "gb18030" then packed_characters, code_from_pointer = data.gb18030, gb18030_code
+	elseif encoding_id == "big5" then packed_characters, code_from_pointer = data.big5, big5_code
+	elseif encoding_id == "euc-kr" then packed_characters, code_from_pointer = data.euc_kr, euc_kr_code end
+	local read_number, read_gap_marker = create_number_reader(packed_characters)
+	local pointer, code_point = 0, 0
 	while true do
-		if is_gap() then at = at + (number() or 0) end
-		local d = number()
-		if not d then break end
-		last = last + (d % 2 == 0 and d / 2 or -(d + 1) / 2)
-		local code, letter = code_of(at), utf8.char(last)
-		if code ~= "" and not raw_back[letter] then
-			of[code] = letter
-			local is_only_read = id == "big5" and at < BIG5_FROM or id == "shift_jis" and at >= NEC_FROM and at <= NEC_TO
-			if is_only_read or back[letter] then several[letter] = true end
-			if not is_only_read and (not back[letter] or id == "big5" and BIG5_LAST[last]) then back[letter] = code end
+		if read_gap_marker() then pointer = pointer + (read_number() or 0) end
+		-- The distance to the previous code point. Even numbers are positive distances, odd ones negative.
+		local distance = read_number()
+		if not distance then break end
+		code_point = code_point + (distance % 2 == 0 and distance / 2 or -(distance + 1) / 2)
+		local code, character = code_from_pointer(pointer), utf8.encode_code_point(code_point)
+		if code ~= "" and not invalid_byte_by_character[character] then
+			character_by_code[code] = character
+			local is_only_read = encoding_id == "big5" and pointer < BIG5_FIRST_WRITTEN or encoding_id == "shift_jis" and pointer >= SHIFT_JIS_FIRST_NEC and pointer <= SHIFT_JIS_LAST_NEC
+			if is_only_read or written_code_by_character[character] then characters_with_other_codes[character] = true end
+			if not is_only_read and (not written_code_by_character[character] or encoding_id == "big5" and BIG5_WRITES_LAST[code_point]) then written_code_by_character[character] = code end
 		end
-		at = at + 1
+		pointer = pointer + 1
 	end
-	if id == "shift_jis" then
-		for i = OWN_FROM, OWN_TO do
-			local code, letter = shift_jis_code(i), utf8.char(0xE000 + i - OWN_FROM)
-			of[code], back[letter] = letter, code
-		end
-	end
-	-- Katakana of half the width
-	if id == "shift_jis" or id == "euc-jp" then
-		for b = 0xA1, 0xDF do
-			local code, letter = (id == "euc-jp" and "\142" or "") .. char(b), utf8.char(0xFF61 + b - 0xA1)
-			of[code], back[letter] = letter, code
+	if encoding_id == "shift_jis" then
+		for private_pointer = SHIFT_JIS_FIRST_PRIVATE, SHIFT_JIS_LAST_PRIVATE do
+			local code, character = shift_jis_code(private_pointer), utf8.encode_code_point(0xE000 + private_pointer - SHIFT_JIS_FIRST_PRIVATE)
+			character_by_code[code], written_code_by_character[character] = character, code
 		end
 	end
-	doubles[id] = new
-	return new
+	-- Halfwidth katakana.
+	if encoding_id == "shift_jis" or encoding_id == "euc-jp" then
+		for byte_value = 0xA1, 0xDF do
+			local code, character = (encoding_id == "euc-jp" and "\142" or "") .. char(byte_value), utf8.encode_code_point(0xFF61 + byte_value - 0xA1)
+			character_by_code[code], written_code_by_character[character] = character, code
+		end
+	end
+	multibyte_codes[encoding_id] = codes
+	return codes
 end
 
--- The four bytes of GB18030, as a pointer: https://encoding.spec.whatwg.org/#index-gb18030-ranges-code-point
-local PLANES = 189000
-local function range_of(list, value)
-	--: is(list, List(Number)); is(value, Number)
+-- The four-byte codes of GB 18030: https://encoding.spec.whatwg.org/#index-gb18030-ranges-code-point
+-- The pointer of U+10000. From there on, pointers and code points are consecutive.
+local GB18030_SUPPLEMENTARY_POINTER = 189000
+local GB18030_LAST_BMP_POINTER = 39419
+-- The only pointer that isn't in a range, and its code point.
+local GB18030_SINGLE_POINTER, GB18030_SINGLE_CODE_POINT = 7457, 0xE7C7
+
+-- Returns the index of the last item that isn't greater than the value, in a sorted list.
+local function find_range_index(range_starts, value)
+	--: is(range_starts, List(Number)); is(value, Number)
 	--: returns(Number)
-	local low, high = 1, #list
+	local low, high = 1, #range_starts
 	while low < high do
 		local middle = math.ceil((low + high) / 2)
-		if (list[middle] or 0) <= value then low = middle else high = middle - 1 end
+		if (range_starts[middle] or 0) <= value then low = middle else high = middle - 1 end
 	end
 	return low
 end
-local function gb18030_letter(code)
+local function character_from_four_byte_code(code)
 	--: is(code, String)
 	--: returns(Optional(String))
 	local data = require("unicode.encodings_data")
 	local a, b, c, d = byte(code, 1, 4)
 	if not a or not b or not c or not d then return nil end
-	local at = (((a - 0x81) * 10 + b - 0x30) * 126 + c - 0x81) * 10 + d - 0x30
-	if at >= PLANES then
-		local point = 0x10000 + at - PLANES
-		return point <= 0x10FFFF and utf8.char(point) or nil
+	local pointer = (((a - 0x81) * 10 + b - 0x30) * 126 + c - 0x81) * 10 + d - 0x30
+	if pointer >= GB18030_SUPPLEMENTARY_POINTER then
+		local code_point = 0x10000 + pointer - GB18030_SUPPLEMENTARY_POINTER
+		return code_point <= 0x10FFFF and utf8.encode_code_point(code_point) or nil
 	end
-	if at > 39419 then return nil end
-	if at == 7457 then return "\238\159\135" end
-	local i = range_of(data.gb18030_from, at)
-	local letter = utf8.char((data.gb18030_to[i] or 0) + at - (data.gb18030_from[i] or 0))
-	return not raw_back[letter] and letter or nil
+	if pointer > GB18030_LAST_BMP_POINTER then return nil end
+	if pointer == GB18030_SINGLE_POINTER then return utf8.encode_code_point(GB18030_SINGLE_CODE_POINT) end
+	local range_index = find_range_index(data.gb18030_range_pointers, pointer)
+	local character = utf8.encode_code_point((data.gb18030_range_code_points[range_index] or 0) + pointer - (data.gb18030_range_pointers[range_index] or 0))
+	return not invalid_byte_by_character[character] and character or nil
 end
-local function gb18030_four(letter)
-	--: is(letter, String)
+local function four_byte_code_from_character(character)
+	--: is(character, String)
 	--: returns(String)
-	local data, point = require("unicode.encodings_data"), code_point(letter)
-	local at = 7457 --: is(at, Number)
-	if point >= 0x10000 then at = PLANES + point - 0x10000
-	elseif point ~= 0xE7C7 then
-		local i = range_of(data.gb18030_to, point)
-		at = (data.gb18030_from[i] or 0) + point - (data.gb18030_to[i] or 0)
+	local data, code_point = require("unicode.encodings_data"), code_point_from_utf8(character)
+	local pointer = GB18030_SINGLE_POINTER --: is(pointer, Number)
+	if code_point >= 0x10000 then pointer = GB18030_SUPPLEMENTARY_POINTER + code_point - 0x10000
+	elseif code_point ~= GB18030_SINGLE_CODE_POINT then
+		local range_index = find_range_index(data.gb18030_range_code_points, code_point)
+		pointer = (data.gb18030_range_pointers[range_index] or 0) + code_point - (data.gb18030_range_code_points[range_index] or 0)
 	end
-	local rest = floor(at / 10)
-	local high = floor(rest / 126)
-	return char(0x81 + floor(high / 10), 0x30 + high % 10, 0x81 + rest % 126, 0x30 + at % 10)
+	local first_three = floor(pointer / 10)
+	local first_two = floor(first_three / 126)
+	return char(0x81 + floor(first_two / 10), 0x30 + first_two % 10, 0x81 + first_three % 126, 0x30 + pointer % 10)
 end
 
-local function double_decoder(own)
-	--: is(own, EncodingInfo)
-	--: returns(Decoder)
-	local id, codes = own.id, own.codes
-	local pairs_ = double_of(id)
-	local of, back, several = pairs_.of, pairs_.back, pairs_.several
-	-- "": it has several codes, and this text uses another one.
-	local function letter_of(code)
+local function create_multibyte_decoder(encoding_info)
+	--: is(encoding_info, EncodingInfo)
+	--: returns(EncodedTextDecoder)
+	local encoding_id, used_code_by_character = encoding_info.encoding_id, encoding_info.code_by_character
+	local codes = get_multibyte_codes(encoding_id)
+	local character_by_code, written_code_by_character, characters_with_other_codes = codes.character_by_code, codes.written_code_by_character, codes.characters_with_other_codes
+	-- Returns nil if the text already uses another code for the character. Only one can be written, so the bytes are treated as invalid.
+	local function find_character(code)
 		--: is(code, String)
 		--: returns(Optional(String))
-		local letter = of[code]
-		if not letter or not several[letter] then return letter end
-		local used = codes[letter]
-		if not used then
-			codes[letter] = code
-			return letter
+		local character = character_by_code[code]
+		if not character or not characters_with_other_codes[character] then return character end
+		local used_code = used_code_by_character[character]
+		if not used_code then
+			used_code_by_character[character] = code
+			return character
 		end
-		return used == code and letter or nil
+		return used_code == code and character or nil
 	end
-	local function run(bytes)
+	local function decode_run(bytes)
 		--: is(bytes, String)
 		--: returns(String)
-		local out, at, n = {}, 1, #bytes
-		--: is(out, List(String))
-		while at <= n do
-			local b = byte(bytes, at) or 0
-			if b < 128 then
-				local stop = bytes:find("[\128-\255]", at) or n + 1
-				out[#out + 1] = bytes:sub(at, stop - 1)
-				at = stop
+		local parts, position, byte_count = {}, 1, #bytes
+		--: is(parts, List(String))
+		while position <= byte_count do
+			local first_byte = byte(bytes, position) or 0
+			if first_byte < 128 then
+				local end_position = bytes:find("[\128-\255]", position) or byte_count + 1
+				parts[#parts + 1] = bytes:sub(position, end_position - 1)
+				position = end_position
 			else
-				local size, letter = 2, nil
-				--: is(letter, Optional(String))
-				if id == "shift_jis" and b >= 0xA1 and b <= 0xDF then size, letter = 1, of[bytes:sub(at, at)]
-				elseif id == "gb18030" and bytes:find("^[\129-\254][0-9][\129-\254][0-9]", at) then
-					size = 4
-					letter = gb18030_letter(bytes:sub(at, at + 3))
-					if letter and back[letter] then letter = nil end
-				else letter = letter_of(bytes:sub(at, at + 1)) end
-				if not letter then
-					own.broken = own.broken + 1
-					size, letter = 1, raw[bytes:sub(at, at)] or ""
+				local code_length, character = 2, nil
+				--: is(character, Optional(String))
+				if encoding_id == "shift_jis" and first_byte >= 0xA1 and first_byte <= 0xDF then code_length, character = 1, character_by_code[bytes:sub(position, position)]
+				elseif encoding_id == "gb18030" and bytes:find("^[\129-\254][0-9][\129-\254][0-9]", position) then
+					code_length = 4
+					character = character_from_four_byte_code(bytes:sub(position, position + 3))
+					if character and written_code_by_character[character] then character = nil end
+				else character = find_character(bytes:sub(position, position + 1)) end
+				if not character then
+					encoding_info.invalid_code_unit_count = encoding_info.invalid_code_unit_count + 1
+					code_length, character = 1, character_by_invalid_byte[bytes:sub(position, position)] or ""
 				end
-				out[#out + 1] = letter
-				at = at + size
+				parts[#parts + 1] = character
+				position = position + code_length
 			end
 		end
-		return table.concat(out)
+		return table.concat(parts)
 	end
-	-- A second byte is never below 0x30, so nothing is cut off at the end of a run.
-	return decoder_of(own, function(bytes) return (bytes:gsub("[\128-\255][\48-\255]*", run)) end)
+	-- The second byte of a code is never below 0x30, so no code extends beyond a run.
+	return create_chunk_decoder(encoding_info, function(bytes) return (bytes:gsub("[\128-\255][\48-\255]*", decode_run)) end)
 end
 
--- All -------------------------------------------------------------------------------------------------------------
+-- All encodings ---------------------------------------------------------------------------------------------------
 
-local function decoder(id)
-	--: is(id, String)
-	--: returns(Decoder)
-	local own = new_own(id)
-	if id == "utf-8" then return decoder_of(own, utf8_whole(own)) end
-	if id == "utf-16le" or id == "utf-16be" then return utf16_decoder(own) end
-	if not charsets.bytes[id] then return double_decoder(own) end
-	local of = single_of(id).of
-	return { encoding_info = own, decode_chunk = function(bytes)
+-- Creates a decoder for a text that is read in chunks.
+local function create_decoder(encoding_id)
+	--: is(encoding_id, String)
+	--: returns(EncodedTextDecoder)
+	local encoding_info = create_encoding_info(encoding_id)
+	if encoding_id == "utf-8" then return create_chunk_decoder(encoding_info, function(bytes) return decode_utf8(bytes, encoding_info) end) end
+	if encoding_id == "utf-16le" or encoding_id == "utf-16be" then return create_utf16_decoder(encoding_info) end
+	if not charsets.single_byte_characters[encoding_id] then return create_multibyte_decoder(encoding_info) end
+	local character_by_code = get_single_byte_codes(encoding_id).character_by_code
+	return { encoding_info = encoding_info, decode_chunk = function(bytes)
 		--: is(bytes, String)
-		local text = bytes:gsub("[\128-\255]", of)
+		local text = bytes:gsub("[\128-\255]", character_by_code)
 		if text:find("\239[\158\159]") then
-			local _, count = text:gsub("\239[\158\159][\128-\191]", "")
-			own.broken = own.broken + count
+			local _, invalid_byte_count = text:gsub("\239[\158\159][\128-\191]", "")
+			encoding_info.invalid_code_unit_count = encoding_info.invalid_code_unit_count + invalid_byte_count
 		end
 		return text
 	end }
 end
-M.decoder = decoder
+M.create_decoder = create_decoder
 
-local function encoder(own)
-	--: is(own, EncodingInfo)
-	--: returns(Encoder)
-	local id = own.id
-	if id == "utf-16le" or id == "utf-16be" then return utf16_encoder(own) end
-	-- Characters of UTF-8 are their own code there. More than one bit is set in the first byte of one that isn't ASCII.
-	if id == "utf-8" then
-		return { push = function(text)
-			--: is(text, String)
-			return own.broken > 0 and text:gsub("\239[\158\159][\128-\191]", raw_back) or text, nil
-		end }
-	end
-	local pairs_ = charsets.bytes[id] and single_of(id) or double_of(id)
-	local back = pairs_.back
-	return { push = function(text)
-		--: is(text, String)
-		local wrong = nil --: is(wrong, Optional(String))
-		local bytes = text:gsub("[\192-\255][\128-\191]*", function(letter)
-			--: is(letter, String)
-			local code = own.codes[letter] or back[letter] or raw_back[letter]
-			if code then return code end
-			if id == "gb18030" then return gb18030_four(letter) end
-			wrong = wrong or letter
-			return ""
-		end)
-		if wrong then return nil, wrong end
-		return bytes, nil
-	end }
-end
-M.encoder = encoder
-
-local function decoded(bytes, id)
-	--: is(bytes, String); is(id, String)
+-- Returns the text in UTF-8, and what encode_text needs to restore the same bytes. Invalid bytes are preserved, see above.
+local function decode_reversibly(bytes, encoding_id)
+	--: is(bytes, String); is(encoding_id, String)
 	--: returns(String, EncodingInfo)
-	local one = decoder(id)
-	return one.decode_chunk(bytes, true), one.encoding_info
+	local decoder = create_decoder(encoding_id)
+	return decoder.decode_chunk(bytes, true), decoder.encoding_info
 end
-M.decoded = decoded
-function M.encoded(text, own)
-	--: is(text, String); is(own, EncodingInfo)
-	--: returns(Optional(String), Optional(String))
-	return encoder(own).push(text, true)
+M.decode_reversibly = decode_reversibly
+
+-- Returns the bytes, or nil and the first character that the encoding doesn't have. text: Must be valid UTF-8.
+function M.encode_text(text, encoding_info)
+	--: is(text, String); is(encoding_info, EncodingInfo)
+	--: returns(String, Nil)
+	--: returns(Nil, String)
+	local encoding_id = encoding_info.encoding_id
+	if encoding_id == "utf-16le" or encoding_id == "utf-16be" then return encode_utf16(text, encoding_id) end
+	if encoding_id == "utf-8" then
+		return encoding_info.invalid_code_unit_count > 0 and text:gsub("\239[\158\159][\128-\191]", invalid_byte_by_character) or text, nil
+	end
+	local codes = charsets.single_byte_characters[encoding_id] and get_single_byte_codes(encoding_id) or get_multibyte_codes(encoding_id)
+	local unencodable_character = nil --: is(unencodable_character, Optional(String))
+	local bytes = text:gsub("[\192-\255][\128-\191]*", function(character)
+		--: is(character, String)
+		local code = encoding_info.code_by_character[character] or codes.written_code_by_character[character] or invalid_byte_by_character[character]
+		if code then return code end
+		if encoding_id == "gb18030" then return four_byte_code_from_character(character) end
+		unencodable_character = unencodable_character or character
+		return ""
+	end)
+	if unencodable_character then return nil, unencodable_character end
+	return bytes, nil
 end
 
--- Whether decoded(encoded(text)) is this text for certain, which is far faster than trying: a byte is a letter there whatever is beside it, and the text has none that stands for a byte
--- without a meaning, all of which begin with this one.
-function M.is_exact(text, id)
-	--: is(text, String); is(id, String)
+-- Returns true if decoding the encoded text is certain to return the same text. False means that it has to be tried, which is far slower.
+-- It's certain in single-byte encodings, where a byte doesn't depend on those beside it, if the text has no character that begins with the
+-- byte 0xEF, as those that represent invalid bytes do.
+function M.is_certainly_reversible(text, encoding_id)
+	--: is(text, String); is(encoding_id, String)
 	--: returns(Boolean)
-	return charsets.bytes[id] ~= nil and not text:find("\239", 1, true)
+	return charsets.single_byte_characters[encoding_id] ~= nil and not text:find("\239", 1, true)
 end
 
-local guess = guessing(function(bytes, id) return (decoded(bytes, id)) end, function(id, code) return double_of(id).of[code] end)
-function M.guessed(bytes, language)
-	--: is(bytes, String); is(language, Optional(String))
+local guess_encoding = encoding_detection.create_encoding_guesser(function(bytes, encoding_id) return (decode_reversibly(bytes, encoding_id)) end,
+	function(encoding_id, code) return get_multibyte_codes(encoding_id).character_by_code[code] end)
+
+-- Returns the ID of the encoding that a text without a byte order mark probably has.
+-- bytes: The text or its beginning. Only the first 16 KB of the lines that have other bytes than ASCII are used.
+-- user_language: The user's language, such as "ja", "zh-TW" or "zh_TW.UTF-8", or nil if unknown. It decides if the bytes fit several
+-- encodings.
+function M.guess_encoding(bytes, user_language)
+	--: is(bytes, String); is(user_language, Optional(String))
 	--: returns(String)
-	return guess(bytes, language)
+	return guess_encoding(bytes, user_language)
 end
 
 return M

@@ -1,202 +1,204 @@
--- The first line of a script, "#!/bin/sh" or "#!/usr/bin/env -S python3 -u": which program it names, and whether this computer has it.
---
---   shebang.read(text) -> a Line, or nil if the text doesn't begin with "#!" and a path
---     interpreter: the path after "#!", which the kernel starts. argument: all that follows it, which the kernel hands over as one word (Linux, execve(2)); nil: nothing
---     name: only if the interpreter is env: the program that env looks for in the search path. is_split: env was told to split its argument (-S)
---   shebang.find(line, installed) -> what a run of the line would start: the path of the program, or nil; then words: the arguments before the file. nil, nil if nobody would be started
---   shebang.helper({ tools, installed, path }) -> a helper.Helper that marks the line if nothing would be started, and says if the file can't be executed. path(): the file's, nil if it has none yet
---     It looks when a text is opened, when its first line is another one, and when the same text is asked about again (helped's ask_again), not for edits below the line.
-local helpers = require("writing.language_assistant")
-local installs = require("commands.installed_programs")
+-- The first line of a script, such as "#!/bin/sh" or "#!/usr/bin/env -S python3 -u": which program it starts, and whether that program is
+-- installed.
+local language_assistants = require("writing.language_assistant")
+local installed_programs = require("commands.installed_programs")
 local results = require("results")
 
 local M = {}
 
--- from_byte, to_byte: in the text, 0 is the first, up to and without the second one.
---: Word = { text = String, from_byte = Number, to_byte = Number }
---: Line = {
+--: ShebangWord = { text = String, start_byte = Number, end_byte = Number }
+-- interpreter: The path after "#!", which the kernel starts. argument: Everything after it, which the kernel passes as one argument
+-- (execve(2)). name: Only if the interpreter is env: the program that env searches for in PATH. words: The arguments before the path of the
+-- script. is_split: env splits its argument (option -S).
+--: Shebang = {
 --:     text = String,
---:     interpreter = Word,
---:     argument = Optional(Word),
---:     name = Optional(Word),
+--:     interpreter = ShebangWord,
+--:     argument = Optional(ShebangWord),
+--:     name = Optional(ShebangWord),
 --:     words = List(String),
 --:     is_split = Boolean,
 --: }
---: Options = {
+-- path(): Returns the path of the script, or nil if it wasn't saved yet.
+--: ShebangAssistantOptions = {
 --:     event_loop = results.EventLoop,
---:     installed = installs.InstalledPrograms,
+--:     installed = installed_programs.InstalledPrograms,
 --:     path = Function({}, { Optional(String) }),
 --: }
+--: is_data_type(ShebangAssistantOptions)
 
--- Options of env that take the next word as their value (env(1) of GNU coreutils 9).
-local TAKES_NEXT = { ["-u"] = true, ["--unset"] = true, ["-C"] = true, ["--chdir"] = true, ["-a"] = true, ["--argv0"] = true }
+-- Options of env whose value is the next argument (env(1) of GNU coreutils 9).
+local ENV_OPTIONS_WITH_VALUE = { ["-u"] = true, ["--unset"] = true, ["-C"] = true, ["--chdir"] = true, ["-a"] = true, ["--argv0"] = true }
 
--- The words of what env gets, with where each is. at: the byte in the text where `rest` begins.
-local function words_of(rest, at)
-	--: is(rest, String); is(at, Number)
-	--: returns(List(Word))
-	local out, from = {}, 1 --: is(out, List(Word))
+-- start_byte: The offset of text in the file.
+local function split_words(text, start_byte)
+	--: is(text, String); is(start_byte, Number)
+	--: returns(List(ShebangWord))
+	local words, position = {}, 1 --: is(words, List(ShebangWord))
 	while true do
-		local first, last = rest:find("[^ \t]+", from)
-		if not first or not last then return out end
-		out[#out + 1] = { text = rest:sub(first, last), from_byte = at + first - 1, to_byte = at + last }
-		from = last + 1
+		local first, last = text:find("[^ \t]+", position)
+		if not first or not last then return words end
+		words[#words + 1] = { text = text:sub(first, last), start_byte = start_byte + first - 1, end_byte = start_byte + last }
+		position = last + 1
 	end
 end
 
-function M.read(text)
+-- Returns nil if the text doesn't start with "#!" and a path.
+function M.parse_shebang(text)
 	--: is(text, String)
-	--: returns(Optional(Line))
+	--: returns(Optional(Shebang))
 	local line = text:match("^#![^\r\n]*")
 	local first, last = (line or ""):find("[^ \t]+", 3)
 	if not line or not first or not last then return nil end
-	local interpreter = { text = line:sub(first, last), from_byte = first - 1, to_byte = last } --: is(interpreter, Word)
-	local rest_first = line:find("[^ \t]", last + 1)
-	local rest = rest_first and line:sub(rest_first):gsub("[ \t]+$", "") or ""
-	local argument = rest_first and rest ~= "" and { text = rest, from_byte = rest_first - 1, to_byte = rest_first - 1 + #rest } or nil --: is(argument, Optional(Word))
-	local own = { text = line, interpreter = interpreter, argument = argument, name = nil, words = { argument and argument.text }, is_split = false } --: is(own, Line)
-	if not argument or (interpreter.text:match("[^/]*$") or "") ~= "env" then return own end
+	local interpreter = { text = line:sub(first, last), start_byte = first - 1, end_byte = last } --: is(interpreter, ShebangWord)
+	local argument_position = line:find("[^ \t]", last + 1)
+	local argument_text = argument_position and line:sub(argument_position):gsub("[ \t]+$", "") or ""
+	local argument = argument_position and argument_text ~= "" and { text = argument_text, start_byte = argument_position - 1, end_byte = argument_position - 1 + #argument_text } or nil --: is(argument, Optional(ShebangWord))
+	local shebang = { text = line, interpreter = interpreter, argument = argument, name = nil, words = { argument and argument.text }, is_split = false } --: is(shebang, Shebang)
+	if not argument or (interpreter.text:match("[^/]*$") or "") ~= "env" then return shebang end
 	-- "-S python3 -u", "-Spython3 -u", "--split-string=python3 -u": env splits it. Otherwise it's one word, spaces and all.
-	local _, short = rest:find("^%-S[ \t]*")
-	local _, long = rest:find("^%-%-split%-string[= \t][ \t]*")
-	local split_first = short or long
-	local all = split_first and words_of(rest:sub(split_first + 1), argument.from_byte + split_first) or { argument }
-	own.is_split = split_first ~= nil
-	local i, before = 1, {} --: is(before, List(String))
+	local _, short_option_end = argument_text:find("^%-S[ \t]*")
+	local _, long = argument_text:find("^%-%-split%-string[= \t][ \t]*")
+	local option_end = short_option_end or long
+	local words = option_end and split_words(argument_text:sub(option_end + 1), argument.start_byte + option_end) or { argument }
+	shebang.is_split = option_end ~= nil
+	local i, following_words = 1, {} --: is(following_words, List(String))
 	while true do
-		local word = all[i]
+		local word = words[i]
 		if not word then break end
-		if word.text:find("^%-") then i = i + (TAKES_NEXT[word.text] and 2 or 1)
+		if word.text:find("^%-") then i = i + (ENV_OPTIONS_WITH_VALUE[word.text] and 2 or 1)
 		elseif word.text:find("^[^=/]+=") then i = i + 1
 		else
-			own.name = word
-			for j = i + 1, #all do
-				local one = all[j]
-				if one then before[#before + 1] = one.text end
+			shebang.name = word
+			for j = i + 1, #words do
+				local following_word = words[j]
+				if following_word then following_words[#following_words + 1] = following_word.text end
 			end
 			break
 		end
 	end
-	own.words = before
-	return own
+	shebang.words = following_words
+	return shebang
 end
 
-function M.find_interpreter(line, installed)
-	--: is(line, Line); is(installed, installs.InstalledPrograms)
+-- Returns the path of the program that the line starts and its arguments before the path of the script, or nil if none is started.
+function M.find_started_program(shebang, installed)
+	--: is(shebang, Shebang); is(installed, installed_programs.InstalledPrograms)
 	--: returns(Optional(String), Optional(List(String)))
-	local name = line.name
+	local name = shebang.name
 	if not name then
-		if line.interpreter.text:sub(1, 1) ~= "/" or installed.get_program_state(line.interpreter.text) ~= "runs" then return nil, nil end
-		return line.interpreter.text, line.words
+		if shebang.interpreter.text:sub(1, 1) ~= "/" or installed.get_program_state(shebang.interpreter.text) ~= "runs" then return nil, nil end
+		return shebang.interpreter.text, shebang.words
 	end
-	local path = name.text:sub(1, 1) == "/" and installed.get_program_state(name.text) == "runs" and name.text or installs.find_program_path(installed, name.text)
-	if not path then return nil, nil end
-	return path, line.words
+	local program_path = name.text:sub(1, 1) == "/" and installed.get_program_state(name.text) == "runs" and name.text or installed_programs.find_program_path(installed, name.text)
+	if not program_path then return nil, nil end
+	return program_path, shebang.words
 end
 
---: Found = {
---:     from_byte = Number,
---:     to_byte = Number,
---:     kind = helpers.ProblemKind,
+--: ShebangProblem = {
+--:     start_byte = Number,
+--:     end_byte = Number,
+--:     diagnostic_severity = language_assistants.DiagnosticSeverity,
 --:     message = String,
---:     fixes = List(Change),
+--:     fixes = List(ShebangEdit),
 --: }
---: Change = { title = String, from_byte = Number, to_byte = Number, text = String }
+--: ShebangEdit = { title = String, start_byte = Number, end_byte = Number, new_text = String }
 
--- How many folders of the search path a message names; it says how many there are.
-local MOST_FOLDERS = 6
+-- A message lists at most this many folders of PATH. It always has their number.
+local MAX_LISTED_FOLDERS = 6
 
-local function quoted(text)
+local function quote(text)
 	--: is(text, String)
 	--: returns(String)
 	return "“" .. text .. "”"
 end
 
--- What is wrong with a path that the line names.
-local function look_at(installed, word, out)
-	--: is(installed, installs.InstalledPrograms); is(word, Word); is(out, List(Found))
+-- Adds a problem if the program can't be started. Returns whether it can.
+local function check_program_path(installed, word, problems)
+	--: is(installed, installed_programs.InstalledPrograms); is(word, ShebangWord); is(problems, List(ShebangProblem))
 	--: returns(Boolean)
 	if word.text:sub(1, 1) ~= "/" then
-		out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. " is a relative path: looked for in the working folder.", fixes = {} }
+		problems[#problems + 1] = { start_byte = word.start_byte, end_byte = word.end_byte, diagnostic_severity = "doubt", message = quote(word.text) .. " is a relative path: looked for in the working folder.", fixes = {} }
 		return false
 	end
-	local state = installed.get_program_state(word.text)
-	if state == "runs" then return true end
-	out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. (state == "missing" and " not found." or " isn't executable."), fixes = {} }
+	local program_state = installed.get_program_state(word.text)
+	if program_state == "runs" then return true end
+	problems[#problems + 1] = { start_byte = word.start_byte, end_byte = word.end_byte, diagnostic_severity = "doubt", message = quote(word.text) .. (program_state == "missing" and " not found." or " isn't executable."), fixes = {} }
 	return false
 end
 
-local function look(options, line)
-	--: is(options, Options); is(line, Line)
-	--: returns(List(Found))
-	local out, installed = {}, options.installed --: is(out, List(Found))
-	local name, argument = line.name, line.argument
-	if look_at(installed, line.interpreter, out) and name then
-		if name.text:find("/", 1, true) then look_at(installed, name, out)
-		elseif not installs.find_program_path(installed, name.text) then
-			if not line.is_split and argument and name.text:find("[ \t]") then
-				out[#out + 1] = { from_byte = name.from_byte, to_byte = name.to_byte, kind = "doubt", message = "env looks for one program named " .. quoted(name.text) .. ". With -S it splits the arguments.",
-					fixes = { { title = "Insert -S", from_byte = argument.from_byte, to_byte = argument.from_byte, text = "-S " } } }
+local function check_shebang(options, shebang)
+	--: is(options, ShebangAssistantOptions); is(shebang, Shebang)
+	--: returns(List(ShebangProblem))
+	local problems, installed = {}, options.installed --: is(problems, List(ShebangProblem))
+	local name, argument = shebang.name, shebang.argument
+	if check_program_path(installed, shebang.interpreter, problems) and name then
+		if name.text:find("/", 1, true) then check_program_path(installed, name, problems)
+		elseif not installed_programs.find_program_path(installed, name.text) then
+			if not shebang.is_split and argument and name.text:find("[ \t]") then
+				problems[#problems + 1] = { start_byte = name.start_byte, end_byte = name.end_byte, diagnostic_severity = "doubt", message = "env looks for one program named " .. quote(name.text) .. ". With -S it splits the arguments.",
+					fixes = { { title = "Insert -S", start_byte = argument.start_byte, end_byte = argument.start_byte, new_text = "-S " } } }
 			else
 				local folders = installed.list_search_path_folders()
-				local shown = {} --: is(shown, List(String))
-				for i = 1, math.min(#folders, MOST_FOLDERS) do shown[i] = folders[i] or "" end
-				local where = #folders == 0 and " (empty)." or (#folders == 1 and " (1 folder): " or (" (%d folders): "):format(#folders)) .. table.concat(shown, ", ") .. (#folders > #shown and ", …" or ".")
-				out[#out + 1] = { from_byte = name.from_byte, to_byte = name.to_byte, kind = "doubt", message = quoted(name.text) .. " not found in PATH" .. where, fixes = {} }
+				local listed_folders = {} --: is(listed_folders, List(String))
+				for i = 1, math.min(#folders, MAX_LISTED_FOLDERS) do listed_folders[i] = folders[i] or "" end
+				local folder_description = #folders == 0 and " (empty)." or (#folders == 1 and " (1 folder): " or (" (%d folders): "):format(#folders)) .. table.concat(listed_folders, ", ") .. (#folders > #listed_folders and ", …" or ".")
+				problems[#problems + 1] = { start_byte = name.start_byte, end_byte = name.end_byte, diagnostic_severity = "doubt", message = quote(name.text) .. " not found in PATH" .. folder_description, fixes = {} }
 			end
 		end
 	end
-	local path = options.path()
-	if path and installed.get_program_state(path) == "not_executable" then
-		out[#out + 1] = { from_byte = 0, to_byte = 2, kind = "hint", message = quoted(path:match("[^/]*$") or path) .. " isn't executable.", fixes = {} }
+	local script_path = options.path()
+	if script_path and installed.get_program_state(script_path) == "not_executable" then
+		problems[#problems + 1] = { start_byte = 0, end_byte = 2, diagnostic_severity = "hint", message = quote(script_path:match("[^/]*$") or script_path) .. " isn't executable.", fixes = {} }
 	end
-	table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
-	return out
+	table.sort(problems, function(first, second) return first.start_byte < second.start_byte end)
+	return problems
 end
 
-function M.helper(options)
-	--: is(options, Options)
-	--: returns(helpers.LanguageAssistant)
-	local tools = options.event_loop
+-- Creates an assistant that reports a first line that starts no program, and a script that isn't executable. It checks this when a text is
+-- opened, when its first line changes, and when the problems of the same version are requested again, but not after edits below the line.
+function M.create_assistant(options)
+	--: is(options, ShebangAssistantOptions)
+	--: returns(language_assistants.LanguageAssistant)
+	local event_loop = options.event_loop
 	local is_closed = false
-	-- What was found for which first line, so that edits below it look at nothing.
-	local known_line, known = nil, {} --: is(known_line, Optional(String)); is(known, List(Found))
-	local function open_text(new, is_new)
-		--: is(new, helpers.NewText); is(is_new, Boolean)
-		--: returns(helpers.OpenText)
-		local is_old = false
-		local line = M.read(new.content:sub(1, 4096))
-		-- The first question about a text that only changed below the line is answered from what is known.
-		local is_known = not is_new and line ~= nil and line.text == known_line
-		local own = nil --: is(own, Optional(helpers.OpenText))
-		own = { name = new.name, content = new.content, list_problems = function(told)
-			if is_old then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
-			if not line then known_line, known = nil, {}
-			elseif not is_known then known_line, known = line.text, look(options, line) end
-			is_known = false
-			local all = {} --: is(all, List(helpers.Problem))
-			for i, one in ipairs(known) do
-				local fixes = {} --: is(fixes, List(helpers.Fix))
-				for j, fix in ipairs(one.fixes) do fixes[j] = { title = fix.title, changes = { { name = new.name, from_byte = fix.from_byte, to_byte = fix.to_byte, text = fix.text } } } end
-				all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, diagnostic_severity = one.kind, message = one.message, list_fixes = function(heard) return results.deliver_later(tools, heard, results.success(fixes)) end }
+	-- The problems of the last checked first line, so that edits below it don't cause another check.
+	local checked_line, found_problems = nil, {} --: is(checked_line, Optional(String)); is(found_problems, List(ShebangProblem))
+	local function create_open_text(text_to_open, must_check)
+		--: is(text_to_open, language_assistants.TextToOpen); is(must_check, Boolean)
+		--: returns(language_assistants.OpenText)
+		local is_outdated = false
+		local shebang = M.parse_shebang(text_to_open.content:sub(1, 4096))
+		-- After an edit below the line, the first request returns the known problems.
+		local is_already_checked = not must_check and shebang ~= nil and shebang.text == checked_line
+		local open_text = nil --: is(open_text, Optional(language_assistants.OpenText))
+		open_text = { relative_path = text_to_open.relative_path, content = text_to_open.content, list_problems = function(callback)
+			if is_outdated then return results.deliver_later(event_loop, callback, results.failed("this text was changed or closed since")) end
+			if not shebang then checked_line, found_problems = nil, {}
+			elseif not is_already_checked then checked_line, found_problems = shebang.text, check_shebang(options, shebang) end
+			is_already_checked = false
+			local problems = {} --: is(problems, List(language_assistants.TextProblem))
+			for i, shebang_problem in ipairs(found_problems) do
+				local fixes = {} --: is(fixes, List(language_assistants.ProblemFix))
+				for j, fix in ipairs(shebang_problem.fixes) do fixes[j] = { title = fix.title, file_edits = { { relative_path = text_to_open.relative_path, start_byte = fix.start_byte, end_byte = fix.end_byte, new_text = fix.new_text } } } end
+				problems[i] = { start_byte = shebang_problem.start_byte, end_byte = shebang_problem.end_byte, diagnostic_severity = shebang_problem.diagnostic_severity, message = shebang_problem.message, list_fixes = function(fixes_callback) return results.deliver_later(event_loop, fixes_callback, results.success(fixes)) end }
 			end
-			return results.deliver_later(tools, told, results.success(all))
-		end, change = function(content, told)
-			if is_old or is_closed then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
-			is_old = true
-			return results.deliver_later(tools, told, results.success(open_text({ name = new.name, content = content }, false)))
-		end, close = function(told)
-			is_old = true
-			return results.deliver_later(tools, told, results.success_without_value)
-		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
-		return own
+			return results.deliver_later(event_loop, callback, results.success(problems))
+		end, replace_content = function(content, callback)
+			if is_outdated or is_closed then return results.deliver_later(event_loop, callback, results.failed("this text was changed or closed since")) end
+			is_outdated = true
+			return results.deliver_later(event_loop, callback, results.success(create_open_text({ relative_path = text_to_open.relative_path, content = content }, false)))
+		end, close = function(callback)
+			is_outdated = true
+			return results.deliver_later(event_loop, callback, results.success_without_value)
+		end, apply_text_edits = nil, complete = nil, find_definitions = nil, find_references = nil, explain = nil, rename = nil }
+		return open_text
 	end
-	return { open = function(new, told)
-		if is_closed then return results.deliver_later(tools, told, results.failed("it's closed")) end
-		return results.deliver_later(tools, told, results.success(open_text(new, true)))
-	end, close = function(told)
+	return { open = function(text_to_open, callback)
+		if is_closed then return results.deliver_later(event_loop, callback, results.failed("it's closed")) end
+		return results.deliver_later(event_loop, callback, results.success(create_open_text(text_to_open, true)))
+	end, close = function(callback)
 		is_closed = true
-		return results.deliver_later(tools, told, results.success_without_value)
+		return results.deliver_later(event_loop, callback, results.success_without_value)
 	end }
 end
 

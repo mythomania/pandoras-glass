@@ -1,1570 +1,1624 @@
--- Things that are kept: what a program sees of a store. What it promises, and what can't be changed about it, is in docs/store.md.
+-- What a program sees of a store. docs/store.md has the guarantees and what can't be changed later.
 --
---   store.open({ library, memory, path, random, clock, now_ms, log }) -> keeper, or nil and why. The first five are those of object_store.store_database.
---     now_ms: a clock of which only differences count; log(message) is told of what goes wrong when nobody waits for it any more;
---     contents: object_store.blob_files, or nil for a store without large contents; later(), or nil: called when there is something to do for
---     keeper.work; helper: object_store.store_worker_tasks's, or nil
---   Nothing here takes longer than a moment, so a window can call all of it. What would take longer goes on in keeper.work:
---   lists of very many things, very large changes, and changes while another process is writing. Without a helper that is also where what things say is filed, things
---   are sorted, and now and then the disk is waited for. object_store.open_store opens a store with a helper, and calls `work` itself
--- What is handed on is a record of functions, and nothing leads from it to more than it says: it has no field with the store in it.
--- Whoever is handed one can use all of it. For less, hand on less:
---   keeper: everything, and the only one that says who is speaking
---   store: all things, or a thing with what is on it (within), always in the name of the same author
---   thing: read, changed, its history, and all that it links to. Not what links to it, except its parts
---   look: a thing as it is, or was, to read only. What it links to are looks as well
+-- open(options) returns a StoreManager, or nil and an error message. object_store.open_store opens a store with a worker process and calls
+-- process_pending_work itself.
+--
+-- No function here takes longer than a moment, so a window can call all of them. What takes longer continues in process_pending_work: lists
+-- of very many objects, very large changes, and changes while another process writes. Without a worker process, it also indexes and sorts
+-- objects and syncs to the disk.
+--
+-- Each handed-out value is a record of functions that gives access to nothing else, because no field contains the store. Whoever gets one
+-- can use all of it, so hand out the one with the least access:
+--   StoreManager: Everything. Only it determines who the author is.
+--   Store: All objects, or one object and its descendants (create_limited_store), always as the same author.
+--   StoredObject: Reads and changes one object, its history, and all that it links to. Of the objects that link to it, only its children.
+--   ObjectSnapshot: Reads an object as it is or was. Its links lead to snapshots too.
 local c_sqlite = require("c.sqlite")
-local contents_of_stores = require("object_store.blob_files")
-local found = require("object_store.query_results")
-local fold = require("unicode.folding")
+local content_files = require("object_store.content_files")
+local query_results = require("object_store.query_results")
+local search_folding = require("unicode.search_folding")
 local hash = require("web.hash")
-local kept_things = require("object_store.store_database")
+local store_database = require("object_store.store_database")
 local memories = require("bind.memory")
-local packed = require("object_store.record_encoding")
+local record_encoding = require("object_store.record_encoding")
 local property = require("search.property")
 
 local M = {}
 
--- program: "" for a person. version: of the program and of what else decides what it says, such as a model
+-- program: The name of the program, "" for the user. version: Of the program and of whatever else determines what it writes, such as a
+-- model.
 --: Author = { program = String, version = String }
---: Plain = OneOf(String, Number, Boolean)
--- What the words for a change are made of. A record stands for what a field says before or after the change, and comes from the thing's
--- `before` and `after`. It's looked up when the words are read, so what was erased or thinned out is gone from them, too. A value
--- written into a String isn't
---: Word = OneOf(String, { thing = String, field = String, after = Boolean })
--- What one handed-out record may do. root: the thing that a smaller store is about. at: the change after which it's read; nil for now
---: Scope = { kept = kept_things.Kept, shared = Shared, issued = Issued, author = Author, root = Optional(String), at = Optional(Number) }
--- The things and words that were handed out here and what each stands for, as anybody can make a table that looks like one, or change it.
---: Given = { scope = Scope, id = String }
---: Meant = { thing = String, field = String, after = Boolean }
---: Issued = { things = Map(StoredObject, Given), words = Map(Word, Meant), contents = Map(Content, Named) }
--- Bytes of any size that never change: a picture, a film. hash: SHA-256, as hexadecimal digits. read(at, count) -> bytes from `at` on (from
--- 0), fewer at the end, or nil and why. It waits for the disk, so a window asks for little
+-- The parts of a description. A ValueReference stands for the value of a field before or after the change, and comes from
+-- describe_value_before and describe_value_after of an object. It's looked up when the description is read, so erased values disappear from
+-- descriptions too. A value written into a String doesn't.
+--: ValueReference = { object_id = String, referenced_field = String, is_after_change = Boolean }
+--: DescriptionPart = OneOf(String, ValueReference)
+-- What one handed-out record can access. root_id: The object that a limited store is about. as_of_change: The change after which the state
+-- is read, nil for the current state.
+--: AccessScope = { database = store_database.StoreDatabase, shared_state = SharedState, issued_records = IssuedRecords, author = Author, root_id = Optional(String), as_of_change = Optional(Number) }
+-- The handed-out records and what each stands for. Anybody can create a table that looks like one, or change its fields.
+--: IssuedObject = { scope = AccessScope, id = String }
+--: IssuedRecords = { issued_objects = Map(StoredObject, IssuedObject), issued_description_parts = Map(DescriptionPart, ValueReference), issued_contents = Map(Content, ContentReference) }
+-- Bytes of any size that never change, such as a picture or a film. hash: SHA-256 as hexadecimal digits. read(offset, byte_count): The
+-- offset starts at 0. Returns fewer bytes at the end, or nil and an error message. Waits for the disk, so a window should read little at
+-- once.
 --: Content = { hash = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
---: Named = { hash = String, size = Number }
--- done(content, why): called later, never at once
--- Bytes that come in pieces. write(bytes) -> true, or nil and why. After finish or drop it's over
---: Coming = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Function({ Optional(Content), Optional(String) }, {}) }, {}), cancel = Function({}, {}) }
+--: ContentReference = { hash = String, size = Number }
+-- Receives bytes in pieces. write returns true, or nil and an error message. finish calls its callback later, never before it returns, with
+-- the content, or nil and an error message. Neither can be used after finish or cancel.
+--: IncomingContent = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Function({ Optional(Content), Optional(String) }, {}) }, {}), cancel = Function({}, {}) }
 
--- content: nil if there's none in this field. parts(with_deleted)
---: Look = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
+-- content: Returns nil if the field has none. list_child_objects takes whether to include deleted objects.
+--: ObjectSnapshot = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
 --:     content = Function({ String }, { Optional(Content) }),
---:     link = Function({ String }, { Optional(Look) }), links = Function({ String }, { List(Look) }), list_child_objects = Function({ Optional(Boolean) }, { List(Look) }), is_deleted = Function({}, { Boolean }) }
--- What a thing says in one field, as somebody says it. link: an id
---: Said = { value = Optional(Plain), link = Optional(String), content = Optional(Content), author = Author }
--- One value that a field had, looked up when it's asked for. says: nil if it was somebody else's change and a program is asking.
--- ended: the change that ended it, nil if it's still so
---: Was = { value = Function({}, { Optional(Plain) }), link = Function({}, { Optional(String) }), content = Function({}, { Optional(Content) }), author = Author, change = Number, time = Number, says = Optional(String), ended = Optional(Number) }
--- things: the ids of what it wrote to
---: Entry = { change = Number, time = Number, author = Author, says = Optional(String), list_changed_object_ids = Function({}, { List(String) }) }
--- Called when a change that had to wait was done, or with why it failed
+--:     link = Function({ String }, { Optional(ObjectSnapshot) }), links = Function({ String }, { List(ObjectSnapshot) }), list_child_objects = Function({ Optional(Boolean) }, { List(ObjectSnapshot) }), is_deleted = Function({}, { Boolean }) }
+-- What one author says about a field.
+--: FieldStatement = { value = Optional(record_encoding.PlainPropertyValue), linked_object_id = Optional(String), content = Optional(Content), author = Author }
+-- A value that a field had. The functions look it up when called. description: Nil if a program reads the change of another author.
+-- superseded_by_change: The change that ended it, nil if it's still current.
+--: RecordedChange = { change_number = Number, changed_at_unix_seconds = Number, author = Author, description = Optional(String) }
+--: PastValue = { read_value = Function({}, { Optional(record_encoding.PlainPropertyValue) }), read_linked_object_id = Function({}, { Optional(String) }), read_content = Function({}, { Optional(Content) }), author = Author, change_number = Number, changed_at_unix_seconds = Number, description = Optional(String), superseded_by_change = Optional(Number) }
+-- list_changed_object_ids: Of the accessible objects that the change wrote to.
+--: ChangeEntry = { change_number = Number, changed_at_unix_seconds = Number, author = Author, description = Optional(String), list_changed_object_ids = Function({}, { List(String) }) }
+--: extends(ChangeEntry, RecordedChange); extends(PastValue, RecordedChange)
+-- Called when a change that had to wait is complete, with an error message if it failed.
 --: CompletionCallback = Function({ Optional(String) }, {})
--- What undo leaves as it is. field: one of the fields it's about; why:
---   "changed": somebody has written there since, or, if the thing itself would go, a person has written on it
---   "deleted": it was deleted since, or what it would be on
---   "elsewhere": it was moved out of the smaller store
---   "already": it already is as it was before
---   "said": this word was taken back, but somebody else says the same, so nothing looks different
---: Left = { id = String, field = String, why = String }
--- changed: the ids of what looks different now. change: the number of the change that undo itself is; nil if there was nothing to take back. Then
--- nothing is in the history, there is nothing to do again, and the next step is about the change before
---: Back = { changed = List(String), left = List(Left), change = Optional(Number) }
--- An undo of its own. says: what going back would take back and going forth would do again. step(forth)
--- -> nil: it waits its turn, and ended(why, back) is called when it was done or failed
---: Doing = { change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
---:     step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
--- The undos of one name on all things, as one: what was done last, to whichever of them, is the next to be taken back.
---: Doings = { says = Function({}, { Optional(String), Optional(String) }), step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
--- set: nil says that there is nothing, whatever a program says. unsay takes back what was said, so that what others say counts again.
--- set_content: one that was handed out by this store. Knowing a hash isn't enough
--- delete: with all that is on it. restore: takes that back, with what was deleted by the same change
--- add: at is the place among the others, between those of its neighbors, as text. Added twice, it's there once
--- was, log: newest first, at most `most` from before the change `before`; nil: from now, 100. at: after that change; 0: before all
--- put_back: writes what the field, or all of the thing, said then. It's part of a change, like `set`
+-- Why undo or redo left a field as it is:
+--   changed: It was written again since, or undoing would delete the object although the user has written to it since.
+--   deleted: The object was deleted since, or the object that it would be a part of is deleted.
+--   moved_out: The object no longer belongs to the limited store.
+--   already_reverted: It already has the value from before the change.
+--   same_value_by_others: The author's statement was removed, but another author's has the same effect, so nothing looks different.
+--: UnrevertedReason = OneOf("changed", "deleted", "moved_out", "already_reverted", "same_value_by_others")
+--: UnrevertedField = { id = String, field = String, unreverted_reason = UnrevertedReason }
+-- changed_object_ids: Of the objects that look different now. undo_change_number: The number of the change that the undo itself is, nil if
+-- there was nothing to revert. Then the history has no entry, there is nothing to redo, and the next undo is about the change before.
+--: UndoResult = { changed_object_ids = List(String), unreverted_fields = List(UnrevertedField), undo_change_number = Optional(Number) }
+-- Called when an undo or redo that had to wait is complete, with an error message or the result.
+--: UndoCallback = Function({ Optional(String), Optional(UndoResult) }, {})
+-- Undo and redo of the changes made through this record. describe_next_steps returns the descriptions of the change that undo would revert
+-- and of the one that redo would apply again. undo_last_change and redo_last_change return nil and call the callback later if they have to
+-- wait.
+--: UndoHistory = { change = Function({ List(DescriptionPart), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), describe_next_steps = Function({}, { Optional(String), Optional(String) }),
+--:     undo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }), redo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }) }
+-- The undo histories of one name on all objects as one: undo reverts the last change of any of them.
+--: CombinedUndoHistory = { describe_next_steps = Function({}, { Optional(String), Optional(String) }), undo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }), redo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }) }
+--: extends(UndoHistory, CombinedUndoHistory)
+-- set: Nil says that there is no value, whatever programs say. remove_own_statement removes the author's statement, so others' count again.
+-- set_content: Takes only a content that this store handed out. Knowing a hash isn't enough.
+-- delete: Includes all descendants. restore: Reverts that, including what the same change deleted.
+-- add_object_link: Takes the position as text that sorts between those of its neighbors. Adding an object twice only moves it.
+-- list_past_values, log: Newest first. They take the change before which to start (nil: from the newest) and the maximum count (default
+-- 100).
+-- at: Takes a change number and returns the state after that change. 0 is before all changes.
+-- restore_state: Writes what one field, or without a field name the whole object, said after that change. Like set, it's part of a change.
 --: StoredObject = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
 --:     link = Function({ String }, { Optional(StoredObject) }), links = Function({ String }, { List(StoredObject) }), content = Function({ String }, { Optional(Content) }), list_child_objects = Function({ Optional(Boolean) }, { List(StoredObject) }), is_deleted = Function({}, { Boolean }),
---:     said = Function({ String }, { List(Said) }), look = Function({}, { Look }),
---:     set = Function({ String, Optional(Plain) }, {}), set_link = Function({ String, Optional(StoredObject) }, {}), set_content = Function({ String, Optional(Content) }, {}), unsay = Function({ String }, {}),
+--:     list_field_statements = Function({ String }, { List(FieldStatement) }), create_snapshot = Function({}, { ObjectSnapshot }),
+--:     set = Function({ String, Optional(record_encoding.PlainPropertyValue) }, {}), set_link = Function({ String, Optional(StoredObject) }, {}), set_content = Function({ String, Optional(Content) }, {}), remove_own_statement = Function({ String }, {}),
 --:     add_object_link = Function({ String, StoredObject, String }, {}), remove_link = Function({ String, StoredObject }, {}), delete = Function({}, {}), restore = Function({}, {}),
---:     before = Function({ String }, { Word }), after = Function({ String }, { Word }),
---:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }),
---:     was = Function({ String, Optional(Number), Optional(Number) }, { List(Was) }), at = Function({ Number }, { Look }),
---:     log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), put_back = Function({ Number, Optional(String) }, {}) }
--- links: field -> the id of a thing that it has to link to, or several, all of them. with_parts: what is on it, and on that, counts as
--- its own: each link and condition can be on another part. All of it has to hold. conditions: as everywhere (search.property), about its fields; a number there can be one or a time. A link
--- is no property, and neither are "kind" and "where". The conditions aren't changed any more by whoever hands them in. order: a field, "title" if it isn't there. Numbers come first, then texts, folded, then those without
+--:     describe_value_before = Function({ String }, { DescriptionPart }), describe_value_after = Function({ String }, { DescriptionPart }),
+--:     change = Function({ List(DescriptionPart), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), get_undo_history = Function({ String }, { UndoHistory }),
+--:     list_past_values = Function({ String, Optional(Number), Optional(Number) }, { List(PastValue) }), at = Function({ Number }, { ObjectSnapshot }),
+--:     log = Function({ Optional(Number), Optional(Number) }, { List(ChangeEntry) }), restore_state = Function({ Number, Optional(String) }, {}) }
+-- links: Maps a field to the id of the object it has to link to, or to several ids, all required. with_parts: What the descendants of an
+-- object say counts as its own, and each link and condition can match a different one. All links and conditions have to hold. conditions:
+-- About fields (search.property). A number in a field can match as a number or a time. Links, "kind" and "where" aren't properties. The
+-- caller must not change the conditions afterward. order: The field to sort by, "title" by default. Numbers come first, then case-folded
+-- text, then objects without the field.
 --: Query = { object_type = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), conditions = Optional(List(property.Condition)), order = Optional(String) }
--- thing(id) -> nil if it isn't in this store. named: the same thing for the same name, at every place; in a smaller store, only its own
--- change(says, f, ended) -> true: all that f writes is one change: all of it or, after an error, nothing. Nothing is written outside of one.
---   False: it goes on in keeper.work, before all later ones, and then ended() is called, or ended(why) if it failed. Because
---     another process is writing, and still was after a moment. f runs as soon as nobody else writes, so f reads what it needs itself
---     or it takes long. f stands still in the middle, at something that it writes, and goes on later. Until all of it is stored, everybody else sees
---       everything as it was before
--- receive() -> where the bytes of a new content go, or nil and why
--- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
---: Then = { find_object = Function({ String }, { Optional(Look) }), find_objects = Function({ Query }, { found.Result }) }
---: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), find_object = Function({ String }, { Optional(StoredObject) }), create_object = Function({}, { StoredObject }), named = Function({ String }, { StoredObject }),
---:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find_objects = Function({ Query }, { found.Result }),
---:     within = Function({ StoredObject }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
---:     at = Function({ Number }, { Then }), put_back = Function({ Number }, {}) }
--- person: the store as the person at the device has it. for_program(author, thing): what a program is handed, all of it or a thing with
--- what's on it. notice() -> whether another process changed something, and tells who reads it; before each picture, and now and then
--- without one. work(ms) -> after how many ms it should be called again, or nil if there is no more: goes on for about
--- so long with what isn't done yet. waiting() -> how many changes aren't stored yet, and whether the first of them is under way: how many values it has
--- written, and of how many, if that's known. Without that, something else is storing.
--- erase(things, says, ended): removes them for good, with all that is on them, everything that was ever said about them, and the contents that nothing else has named. It can't be taken back, so
--- whoever calls it asks the person first, or does what a rule of theirs says. As with `change`, false: it goes on later. The file doesn't have it any more a moment after that
--- take_in(path, done): makes a content of a file, as it is now; the file stays. taking() -> how many contents aren't in yet; closing
--- loses them. path_of(content) -> its file, to open it with sys.open_picture and so on; nobody may write to it. settle(done) ->
--- whether all of it would survive a power cut now; if not, done() is called as soon as it would. close() stores the changes that still
--- wait -> how many are lost, as another process was writing for some seconds without a pause
---: StoreManager = { person = Store, for_program = Function({ Author, Optional(StoredObject) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
---:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
---:     erase = Function({ List(StoredObject), List(Word), Optional(CompletionCallback) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
---:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
--- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
--- written until now is on the disk. is_there() -> false once it has ended; then this process does it. What it was asked, too: done(false)
--- take(name, path, done): contents:taking there; done(true, hash, size, why)
---: Helper = { take = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
---:     tidy = Function({}, {}), settle = Function({ Function({ Boolean }, {}) }, {}), is_there = Function({}, { Boolean }), close = Function({}, {}) }
--- A change that waits. run(is_again, ms) -> whether it was done. ms: when it should stand still if it isn't
---: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = CompletionCallback }
--- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
--- done: tells that something was written
---: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
---:     contents = Optional(contents_of_stores.Contents), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
+-- find_object: Returns nil if the object isn't in this store. get_named_object: Returns the same object for the same name on every device;
+-- a limited store has its own names.
+-- change(description, run_change, on_complete): Everything that run_change writes is one change, and after an error nothing is written.
+-- Nothing can be written outside of a change. Returns whether it's complete. If not, it continues in process_pending_work before all later
+-- changes and then calls on_complete. This happens in two cases:
+--   - Another process writes, and still did after a moment. run_change runs once nobody else writes, so it has to read what it needs
+--     itself.
+--   - It takes long. run_change is suspended while writing something and resumed later. Until all of it is stored, all others see the state
+--     from before.
+-- create_incoming_content: Returns nil and an error message if it can't write.
+-- find_last_change_until: Takes Unix seconds. at(change).find_objects searches the state after that change. restore_objects: Writes what
+-- all objects said after that change.
+--: PastStore = { find_object = Function({ String }, { Optional(ObjectSnapshot) }), find_objects = Function({ Query }, { query_results.QueryResult }) }
+--: Store = { create_incoming_content = Function({}, { Optional(IncomingContent), Optional(String) }), find_object = Function({ String }, { Optional(StoredObject) }), create_object = Function({}, { StoredObject }), get_named_object = Function({ String }, { StoredObject }),
+--:     change = Function({ List(DescriptionPart), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), get_undo_history = Function({ String }, { UndoHistory }), get_combined_undo_history = Function({ String }, { CombinedUndoHistory }), find_objects = Function({ Query }, { query_results.QueryResult }),
+--:     create_limited_store = Function({ StoredObject }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(ChangeEntry) }), find_last_change_until = Function({ Number }, { Number }),
+--:     at = Function({ Number }, { PastStore }), restore_objects = Function({ Number }, {}) }
+-- user_store: The store as the user of the device sees it.
+-- create_program_store(author, object): What a program gets: everything, or one object and its descendants.
+-- detect_external_changes: Returns whether another process changed something, and notifies readers. Call it before each frame, and now and
+-- then without one.
+-- process_pending_work(max_run_ms): Works for about that long, and returns after how many ms to call it again, or nil if nothing is left.
+-- get_pending_change_count: Returns how many changes aren't stored yet, and if the first one is in progress, how many values it has written
+-- and of how many, if known. Without these, another process is writing.
+-- erase_objects(objects, description, on_complete): Permanently removes the objects, their descendants, all statements about them, and the
+-- contents that nothing else has ever referred to. This can't be undone, so the caller has to ask the user first or follow a rule that the
+-- user set. Returns like change. The file no longer contains the data a moment later.
+-- import_file(path, on_complete): Creates a content from the current bytes of a file and leaves the file. get_pending_import_count: Closing
+-- the store loses these.
+-- get_content_path: For functions that open files, such as those that decode images. Nobody may write to the file.
+-- sync(on_synced): Returns whether everything would survive a power failure now. If not, calls on_synced once it would.
+-- close: Stores the queued changes and returns how many are lost because another process kept writing for some seconds.
+--: StoreManager = { user_store = Store, create_program_store = Function({ Author, Optional(StoredObject) }, { Store }), detect_external_changes = Function({}, { Boolean }), process_pending_work = Function({ Number }, { Optional(Number) }),
+--:     import_file = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), get_pending_import_count = Function({}, { Number }), get_content_path = Function({ Content }, { String }),
+--:     erase_objects = Function({ List(StoredObject), List(DescriptionPart), Optional(CompletionCallback) }, { Boolean }), get_pending_change_count = Function({}, { Number, Optional(Number), Optional(Number) }), sync = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
+--: StoreOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
+--:     content_files = Optional(content_files.ContentFiles), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Optional(Function({}, {})), store_worker = Optional(StoreWorker) }
+--: is_data_type(StoreOptions)
+-- A worker process that does what takes long. notify_pending_work: There may be work. sync: Calls back with true once everything written
+-- until now is on the disk. is_running: False once it has ended; then this process does the work, and unanswered calls get false.
+-- store_content(name, path, callback): Runs the store step of content_files there. The callback gets true, the digest, the size and an
+-- error message.
+local StoreWorker = {} --: is_interface(StoreWorker)
+function StoreWorker.store_content(content_name, source_path, on_stored)
+	--: is(content_name, String); is(source_path, Optional(String)); is(on_stored, Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}))
+	--: returns()
+end
+function StoreWorker.notify_pending_work()
+	--: returns()
+end
+function StoreWorker.sync(on_synced)
+	--: is(on_synced, Function({ Boolean }, {}))
+	--: returns()
+end
+function StoreWorker.is_running()
+	--: returns(Boolean)
+end
+function StoreWorker.close()
+	--: returns()
+end
+-- run(has_waited, max_run_ms): Returns whether the change is complete. After max_run_ms, it's suspended.
+--: QueuedChange = { run = Function({ Boolean, Number }, { Boolean }), on_complete = CompletionCallback }
+-- What all records of one manager share. queued_changes: Oldest first. notify_database_work: Something was written that has to be indexed,
+-- sorted or synced.
+--: SharedState = { now_ms = Function({}, { Number }), object_lists = query_results.ObjectLists, queued_changes = List(QueuedChange), schedule_processing = Function({}, {}), notify_database_work = Function({}, {}), log = Function({ String }, {}),
+--:     content_storage = Optional(content_files.ContentFiles), queue_content = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
 
-local PERSON = { program = "", version = "" }
---: is(PERSON, Author)
+local USER_AUTHOR = { program = "", version = "" }
+--: is(USER_AUTHOR, Author)
 
--- So deep can parts be on parts.
-local DEEP = 100
--- So many characters of a value are quoted in the words of a change.
-local QUOTED = 60
-local MOST = 100
--- How long closing waits for another process, for the sake of changes that aren't stored yet.
-local CLOSING_MS = 5000
--- A change may take so long at once. What takes longer goes on in keeper.work. A test makes it small.
-M.AMOUNTS = { change_ms = 30 }
-local AMOUNTS = M.AMOUNTS
--- How often who shows how far a change is, is told of it.
-local TOLD_MS = 100
--- How long until what another process is in the way of, or has to do first, is tried again.
-local AGAIN_MS = 20
+-- How deeply children can be nested.
+local MAX_PARENT_DEPTH = 100
+-- Of a value in a description.
+local MAX_QUOTED_CHARACTERS = 60
+local DEFAULT_MAX_COUNT = 100
+-- How long close waits for another process without progress, to store queued changes.
+local CLOSE_TIMEOUT_MS = 5000
+-- max_change_run_ms: How long a change runs before it's suspended and continued in process_pending_work. Tests make it small.
+M.WORK_LIMITS = { max_change_run_ms = 30 }
+local WORK_LIMITS = M.WORK_LIMITS
+-- How often readers are notified of the progress of a change.
+local PROGRESS_INTERVAL_MS = 100
+-- How long until the next attempt when another process is in the way or has to finish something first.
+local RETRY_DELAY_MS = 20
 
 -- Reading -----------------------------------------------------------------------------------------------------------------
 
--- 0 for a person; nil for a program that never said anything.
-local function source_of(scope)
-	--: is(scope, Scope)
+-- 0 for the user, nil for a program that has never written anything.
+local function find_source_number(scope)
+	--: is(scope, AccessScope)
 	--: returns(Optional(Number))
 	if scope.author.program == "" then return 0 end
-	return scope.kept:name(scope.author.program)
+	return scope.database:find_name_number(scope.author.program)
 end
 
-local function inside(scope, id)
-	--: is(scope, Scope)
+local function is_object_accessible(scope, id)
+	--: is(scope, AccessScope)
 	--: is(id, String)
 	--: returns(Boolean)
-	local root = scope.root
-	if not root or id == root then return true end
-	local kept = scope.kept
-	local thing, top = kept:find(id), kept:find(root)
-	for _ = 1, DEEP do
-		thing = thing and kept:on(thing, nil)
-		if not thing then return false end
-		if thing == top then return true end
+	local root_id = scope.root_id
+	if not root_id or id == root_id then return true end
+	local database = scope.database
+	local object_number, root_number = database:find_object_number(id), database:find_object_number(root_id)
+	for _ = 1, MAX_PARENT_DEPTH do
+		object_number = object_number and database:get_parent(object_number, nil)
+		if not object_number then return false end
+		if object_number == root_number then return true end
 	end
 	return false
 end
 
--- What is heard in a field, packed.
-local function read(scope, id, field)
-	--: is(scope, Scope)
+-- The effective value of a field, encoded.
+local function get_encoded_value(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
 	--: returns(Optional(String))
-	local kept = scope.kept
-	-- Whoever changes much reads much first.
-	kept:pause()
-	kept.changes:read(id)
-	if field ~= "title" and not inside(scope, id) then error("only the title of this can be read here", 0) end
-	local thing, name = kept:find(id), kept:name(field)
-	if not thing or not name then return nil end
-	return (kept:heard(thing, name, 0, scope.at))
+	local database = scope.database
+	-- A change that writes much usually reads much first, so it can be suspended here too.
+	database:pause_if_due()
+	database.changes:record_read(id)
+	if field ~= "title" and not is_object_accessible(scope, id) then error("only the title of this can be read here", 0) end
+	local object_number, field_number = database:find_object_number(id), database:find_name_number(field)
+	if not object_number or not field_number then return nil end
+	return (database:get_effective_value(object_number, field_number, 0, scope.as_of_change))
 end
 
-local function plain(scope, id, field)
-	--: is(scope, Scope)
+local function get_plain_value(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
-	--: returns(Optional(Plain))
-	local value = read(scope, id, field)
-	return value and packed.plain(value)
+	--: returns(Optional(record_encoding.PlainPropertyValue))
+	local value = get_encoded_value(scope, id, field)
+	return value and record_encoding.decode_plain_value(value)
 end
 
-local function text(scope, id, field)
-	--: is(scope, Scope)
+local function get_text(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
 	--: returns(Optional(String))
-	local value = plain(scope, id, field)
+	local value = get_plain_value(scope, id, field)
 	if type(value) == "string" then return value end
 	return nil
 end
 
-local function number(scope, id, field)
-	--: is(scope, Scope)
+local function get_number(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
 	--: returns(Optional(Number))
-	local value = plain(scope, id, field)
+	local value = get_plain_value(scope, id, field)
 	if type(value) == "number" then return value end
 	return nil
 end
 
-local function flag(scope, id, field)
-	--: is(scope, Scope)
+local function get_boolean(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
 	--: returns(Optional(Boolean))
-	local value = plain(scope, id, field)
+	local value = get_plain_value(scope, id, field)
 	if type(value) == "boolean" then return value end
 	return nil
 end
 
-local function linked_id(scope, value)
-	--: is(scope, Scope)
+local function get_linked_object_id(scope, value)
+	--: is(scope, AccessScope)
 	--: is(value, Optional(String))
 	--: returns(Optional(String))
-	local thing = value and packed.linked(value)
-	return thing and scope.kept:id(thing)
+	local object_number = value and record_encoding.decode_link(value)
+	return object_number and scope.database:get_object_id(object_number)
 end
 
-local function content_of(scope, value)
-	--: is(scope, Scope)
+local function create_content(scope, value)
+	--: is(scope, AccessScope)
 	--: is(value, Optional(String))
 	--: returns(Optional(Content))
 	if not value then return nil end
-	local hashed, size = packed.contained(value)
-	local contents = scope.shared.contents
-	if not hashed then return nil end
-	local content = { hash = hash.hex_from_bytes(hashed), size = size, read = function(at, count)
-			--: is(at, Number); is(count, Number)
-			if not contents then return nil, "this store was opened without its contents" end
-			return contents:read(hashed, at, count)
+	local digest, size = record_encoding.decode_content_reference(value)
+	local files = scope.shared_state.content_storage
+	if not digest then return nil end
+	local content = { hash = hash.hex_from_bytes(digest), size = size, read = function(offset, byte_count)
+			--: is(offset, Number); is(byte_count, Number)
+			if not files then return nil, "this store was opened without its contents" end
+			return files:read_content(digest, offset, byte_count)
 		end }
 	--: is(content, Content)
-	scope.issued.contents[content] = { hash = hashed, size = size }
+	scope.issued_records.issued_contents[content] = { hash = digest, size = size }
 	return content
 end
 
--- The ids of a set, in their order.
-local function links(scope, id, field)
-	--: is(scope, Scope)
+-- The ids of a set, sorted by position.
+local function list_linked_object_ids(scope, id, field)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
 	--: returns(List(String))
-	read(scope, id, field)
-	local kept, ids, places = scope.kept, {}, {}
+	get_encoded_value(scope, id, field)
+	local database, ids, position_keys = scope.database, {}, {}
 	--: is(ids, List(String))
-	--: is(places, Map(String, String))
-	local thing, name = kept:find(id), kept:name(field)
-	if not thing or not name then return ids end
-	for _, one in ipairs(kept:in_set(thing, name, scope.at)) do
-		local item = kept:id(one.item)
-		ids[#ids + 1], places[item] = item, one.place
+	--: is(position_keys, Map(String, String))
+	local object_number, field_number = database:find_object_number(id), database:find_name_number(field)
+	if not object_number or not field_number then return ids end
+	for _, set_item in ipairs(database:list_set_items(object_number, field_number, scope.as_of_change)) do
+		local linked_object_id = database:get_object_id(set_item.item_number)
+		ids[#ids + 1], position_keys[linked_object_id] = linked_object_id, set_item.position_key
 	end
 	table.sort(ids, function(a, b)
 		--: is(a, String)
 		--: is(b, String)
-		if places[a] == places[b] then return a < b end
-		return (places[a] or "") < (places[b] or "")
+		if position_keys[a] == position_keys[b] then return a < b end
+		return (position_keys[a] or "") < (position_keys[b] or "")
 	end)
 	return ids
 end
 
 -- What is on it, by their ids.
-local function parts(scope, id, with_deleted)
-	--: is(scope, Scope)
+local function list_child_object_ids(scope, id, with_deleted)
+	--: is(scope, AccessScope)
 	--: is(id, String)
 	--: is(with_deleted, Optional(Boolean))
 	--: returns(List(String))
-	read(scope, id, "of")
-	local kept, at, ids, known = scope.kept, scope.at, {}, {}
+	get_encoded_value(scope, id, "of")
+	local database, as_of_change, ids, checked = scope.database, scope.as_of_change, {}, {}
 	--: is(ids, List(String))
-	--: is(known, Map(Number, Boolean))
-	kept.changes:read("parts/" .. id)
-	local thing, of = kept:find(id), kept:name("of")
-	if not thing or not of then return ids end
-	local function add(part)
-		--: is(part, Number)
+	--: is(checked, Map(Number, Boolean))
+	database.changes:record_read("parts/" .. id)
+	local object_number, parent_field = database:find_object_number(id), database:find_name_number("of")
+	if not object_number or not parent_field then return ids end
+	local function add_if_child(child_number)
+		--: is(child_number, Number)
 		--: returns()
-		if known[part] then return end
-		known[part] = true
-		local value = kept:heard(part, of, 0, at)
-		if value and packed.linked(value) == thing and (with_deleted or not kept:is_gone(part, at)) then ids[#ids + 1] = kept:id(part) end
+		if checked[child_number] then return end
+		checked[child_number] = true
+		local value = database:get_effective_value(child_number, parent_field, 0, as_of_change)
+		if value and record_encoding.decode_link(value) == object_number and (with_deleted or not database:is_deleted(child_number, as_of_change)) then ids[#ids + 1] = database:get_object_id(child_number) end
 	end
-	for _, part in ipairs(kept:linking(of, thing, 0, 2 ^ 31)) do add(part) end
-	-- What was on it then and isn't any more has changed since.
-	if at then kept:changed_since(at, 2 ^ 53, 2 ^ 31, add) end
+	for _, child_number in ipairs(database:list_linking_objects(parent_field, object_number, 0, 2 ^ 31)) do add_if_child(child_number) end
+	-- An object that was a child then and isn't one any more has changed since.
+	if as_of_change then database:for_each_changed_object(as_of_change, 2 ^ 53, 2 ^ 31, add_if_child) end
 	table.sort(ids)
 	return ids
 end
 
 -- Words -------------------------------------------------------------------------------------------------------------------
 
--- 0, a length and a text; 1 or 2, a thing and a field: what it says before or after the change; 3 and a change: that one's words.
-local function pack_words(scope, says)
-	--: is(scope, Scope)
-	--: is(says, List(Word))
+-- Encodes a description. The parts are 0, a length and text; 1 or 2, an object and a field, for its value before or after the change; and
+-- 3 and a change, for the description of that change.
+local function encode_description(scope, description)
+	--: is(scope, AccessScope)
+	--: is(description, List(DescriptionPart))
 	--: returns(String)
-	local kept, out = scope.kept, {}
-	--: is(out, List(String))
-	for i, word in ipairs(says) do
-		if type(word) == "string" then
-			if not packed.is_text(word) then error("not words: they aren't UTF-8", 0) end
-			out[i] = "\0" .. packed.number(#word) .. word
+	local database, encoded_parts = scope.database, {}
+	--: is(encoded_parts, List(String))
+	for i, part in ipairs(description) do
+		if type(part) == "string" then
+			if not record_encoding.is_utf8(part) then error("not words: they aren't UTF-8", 0) end
+			encoded_parts[i] = "\0" .. record_encoding.encode_leb128(#part) .. part
 		else
-			local meant = scope.issued.words[word]
-			if not meant then error("words come from the `before` and `after` of a thing", 0) end
-			out[i] = (meant.after and "\2" or "\1") .. packed.number(kept:add(meant.thing)) .. packed.number(kept:add_name(meant.field))
+			local reference = scope.issued_records.issued_description_parts[part]
+			if not reference then error("words come from the `before` and `after` of a thing", 0) end
+			encoded_parts[i] = (reference.is_after_change and "\2" or "\1") .. record_encoding.encode_leb128(database:ensure_object_number(reference.object_id)) .. record_encoding.encode_leb128(database:ensure_name_number(reference.referenced_field))
 		end
 	end
-	return table.concat(out)
+	return table.concat(encoded_parts)
 end
 
--- A value as it's quoted in words, which are one line: a title fits, a text only begins.
-local function short(value)
+-- Shortens a value for a description, which is one line: a title fits, of a text only the beginning.
+local function shorten_quote(value)
 	--: is(value, String)
 	--: returns(String)
-	-- As a character has at most 4 bytes, that's enough to see whether there are more.
-	local text = kept_things.beginning(value, QUOTED * 8):gsub("%s+", " ")
-	local at, count = 1, 0
-	while at <= #text do
-		if count == QUOTED then return text:sub(1, at - 1) .. "…" end
-		count, at = count + 1, at + 1
-		while (text:byte(at) or 0) >= 128 and (text:byte(at) or 0) < 192 do at = at + 1 end
+	-- A character has at most 4 bytes, so this is enough to see whether there are more.
+	local line = store_database.truncate_text(value, MAX_QUOTED_CHARACTERS * 8):gsub("%s+", " ")
+	local position, character_count = 1, 0
+	while position <= #line do
+		if character_count == MAX_QUOTED_CHARACTERS then return line:sub(1, position - 1) .. "…" end
+		character_count, position = character_count + 1, position + 1
+		while (line:byte(position) or 0) >= 128 and (line:byte(position) or 0) < 192 do position = position + 1 end
 	end
-	return #value > QUOTED * 8 and text .. "…" or text
+	return #value > MAX_QUOTED_CHARACTERS * 8 and line .. "…" or line
 end
 
-local function words_of(scope, n)
-	--: is(scope, Scope)
-	--: is(n, Number)
+local function decode_description(scope, change_number)
+	--: is(scope, AccessScope)
+	--: is(change_number, Number)
 	--: returns(Optional(String))
-	local kept, said = scope.kept, {}
-	--: is(said, List(String))
-	local change = kept:changed(n)
+	local database, texts = scope.database, {}
+	--: is(texts, List(String))
+	local change = database:get_change(change_number)
 	if not change then return nil end
-	-- A program reads what it said itself, as others say more than it may know.
-	if scope.author.program ~= "" and change.program ~= scope.author.program then return nil end
-	local says, at = change.says, 1
-	while at <= #says do
-		local kind, thing, field = says:byte(at), 0, 0
-		at = at + 1
-		thing, at = packed.read(says, at)
-		if kind == 0 then
-			said[#said + 1] = says:sub(at, at + thing - 1)
-			at = at + thing
-		elseif kind == 3 then
-			said[#said + 1] = words_of(scope, thing) or "…"
+	-- Descriptions by others can say more than a program may know.
+	if scope.author.program ~= "" and change.program_name ~= scope.author.program then return nil end
+	local encoded, position = change.encoded_description, 1
+	while position <= #encoded do
+		local part_kind, operand, field_number = encoded:byte(position), 0, 0
+		position = position + 1
+		operand, position = record_encoding.decode_leb128(encoded, position)
+		if part_kind == 0 then
+			texts[#texts + 1] = encoded:sub(position, position + operand - 1)
+			position = position + operand
+		elseif part_kind == 3 then
+			texts[#texts + 1] = decode_description(scope, operand) or "…"
 		else
-			field, at = packed.read(says, at)
+			field_number, position = record_encoding.decode_leb128(encoded, position)
 			local value = nil
 			--: is(value, Optional(String))
-			-- What was in reach when it was written may not be any more.
-			if kept:text(field) == "title" or inside(scope, kept:id(thing)) then value = kept:heard(thing, field, 0, kind == 2 and n or n - 1) end
-			local shown = value and packed.plain(value)
-			said[#said + 1] = shown ~= nil and short(tostring(shown)) or "…"
+			-- An object that was accessible when this was written may not be any more.
+			if database:get_name(field_number) == "title" or is_object_accessible(scope, database:get_object_id(operand)) then value = database:get_effective_value(operand, field_number, 0, part_kind == 2 and change_number or change_number - 1) end
+			local plain_value = value and record_encoding.decode_plain_value(value)
+			texts[#texts + 1] = plain_value ~= nil and shorten_quote(tostring(plain_value)) or "…"
 		end
 	end
-	return table.concat(said)
+	return table.concat(texts)
 end
 
 -- History -----------------------------------------------------------------------------------------------------------------
 
-local function entry_of(scope, n)
-	--: is(scope, Scope)
-	--: is(n, Number)
-	--: returns(Optional(Entry))
-	local change = scope.kept:changed(n)
+local function create_change_entry(scope, change_number)
+	--: is(scope, AccessScope)
+	--: is(change_number, Number)
+	--: returns(Optional(ChangeEntry))
+	local change = scope.database:get_change(change_number)
 	if not change then return nil end
-	local wrote = change.wrote
-	return { change = n, time = change.time, author = { program = change.program, version = change.version }, says = words_of(scope, n),
+	local encoded_addresses = change.encoded_addresses
+	return { change_number = change_number, changed_at_unix_seconds = change.made_at_unix_seconds, author = { program = change.program_name, version = change.program_version }, description = decode_description(scope, change_number),
 		list_changed_object_ids = function()
-			local ids, known = {}, {}
+			local ids, known_objects = {}, {}
 			--: is(ids, List(String))
-			--: is(known, Map(Number, Boolean))
-			packed.each_address(wrote, function(thing)
-				--: is(thing, Number)
-				if known[thing] then return end
-				known[thing] = true
-				local id = scope.kept:id(thing)
-				if inside(scope, id) then ids[#ids + 1] = id end
+			--: is(known_objects, Map(Number, Boolean))
+			record_encoding.for_each_address(encoded_addresses, function(object_number)
+				--: is(object_number, Number)
+				if known_objects[object_number] then return end
+				known_objects[object_number] = true
+				local id = scope.database:get_object_id(object_number)
+				if is_object_accessible(scope, id) then ids[#ids + 1] = id end
 			end)
 			return ids
 		end }
 end
 
--- The last changes to some things, from their own past, so that a long history of others costs nothing.
-local function log_of(scope, ids, before, most)
-	--: is(scope, Scope)
+-- Reads the last changes from the objects' own history, so a long history of others costs nothing.
+local function list_changes_to_objects(scope, ids, before_change, max_count)
+	--: is(scope, AccessScope)
 	--: is(ids, List(String))
-	--: is(before, Number); is(most, Number)
-	--: returns(List(Entry))
-	local kept, known, numbers, list = scope.kept, {}, {}, {}
-	--: is(known, Map(Number, Boolean))
-	--: is(numbers, List(Number))
-	--: is(list, List(Entry))
-	local function add(n)
-		--: is(n, Optional(Number))
+	--: is(before_change, Number); is(max_count, Number)
+	--: returns(List(ChangeEntry))
+	local database, known_changes, change_numbers, entries = scope.database, {}, {}, {}
+	--: is(known_changes, Map(Number, Boolean))
+	--: is(change_numbers, List(Number))
+	--: is(entries, List(ChangeEntry))
+	local function add_change(change_number)
+		--: is(change_number, Optional(Number))
 		--: returns()
-		if n and n < before and not known[n] then numbers[#numbers + 1], known[n] = n, true end
+		if change_number and change_number < before_change and not known_changes[change_number] then change_numbers[#change_numbers + 1], known_changes[change_number] = change_number, true end
 	end
 	for _, id in ipairs(ids) do
-		kept.changes:read(id)
-		local thing = kept:find(id)
-		for _, address in ipairs(thing and kept:addresses(thing, nil) or {}) do
-			for _, one in ipairs(kept:began(address, before, most)) do
-				add(one.made)
-				add(one.ended)
+		database.changes:record_read(id)
+		local object_number = database:find_object_number(id)
+		for _, address in ipairs(object_number and database:list_statement_addresses(object_number, nil) or {}) do
+			for _, period in ipairs(database:list_statement_periods(address, before_change, max_count)) do
+				add_change(period.began_by_change)
+				add_change(period.ended_by_change)
 			end
 		end
 	end
-	table.sort(numbers, function(a, b)
+	table.sort(change_numbers, function(a, b)
 		--: is(a, Number)
 		--: is(b, Number)
 		return a > b
 	end)
-	for i = 1, math.min(#numbers, most) do list[#list + 1] = entry_of(scope, numbers[i] or 0) end
-	return list
+	for i = 1, math.min(#change_numbers, max_count) do entries[#entries + 1] = create_change_entry(scope, change_numbers[i] or 0) end
+	return entries
 end
 
--- The ids of a thing and all that is on it, also what was deleted, but not what was moved away.
-local function all_inside(scope, root)
-	--: is(scope, Scope)
-	--: is(root, String)
+-- The ids of an object and all its descendants, including deleted ones but not those that were moved elsewhere. The object is first.
+local function list_object_tree_ids(scope, root_id)
+	--: is(scope, AccessScope)
+	--: is(root_id, String)
 	--: returns(List(String))
-	local kept, ids, known = scope.kept, { root }, { [root] = true }
-	--: is(known, Map(String, Boolean))
-	local of, i = kept:name("of"), 1
-	while ids[i] do
-		local id = ids[i] or ""
-		kept.changes:read("parts/" .. id)
-		local thing = kept:find(id)
-		for _, part in ipairs(thing and of and kept:linking(of, thing, 0, 2 ^ 31) or {}) do
-			local other = kept:id(part)
-			local value = kept:heard(part, of or 0, 0, nil)
-			if not known[other] and value and packed.linked(value) == thing then ids[#ids + 1], known[other] = other, true end
+	local database, ids, known_ids = scope.database, { root_id }, { [root_id] = true }
+	--: is(known_ids, Map(String, Boolean))
+	local parent_field, index = database:find_name_number("of"), 1
+	while ids[index] do
+		local id = ids[index] or ""
+		database.changes:record_read("parts/" .. id)
+		local object_number = database:find_object_number(id)
+		for _, child_number in ipairs(object_number and parent_field and database:list_linking_objects(parent_field, object_number, 0, 2 ^ 31) or {}) do
+			local child_id = database:get_object_id(child_number)
+			local value = database:get_effective_value(child_number, parent_field or 0, 0, nil)
+			if not known_ids[child_id] and value and record_encoding.decode_link(value) == object_number then ids[#ids + 1], known_ids[child_id] = child_id, true end
 		end
-		i = i + 1
+		index = index + 1
 	end
 	return ids
 end
 
-local function log_of_store(scope, before, most)
-	--: is(scope, Scope)
-	--: is(before, Number); is(most, Number)
-	--: returns(List(Entry))
-	if scope.root then return log_of(scope, all_inside(scope, scope.root), before, most) end
-	scope.kept.changes:read("*")
-	local list, n = {}, math.min(before - 1, scope.kept:last())
-	--: is(list, List(Entry))
-	while n > 0 and #list < most do
-		list[#list + 1] = entry_of(scope, n)
-		n = n - 1
+local function list_store_changes(scope, before_change, max_count)
+	--: is(scope, AccessScope)
+	--: is(before_change, Number); is(max_count, Number)
+	--: returns(List(ChangeEntry))
+	if scope.root_id then return list_changes_to_objects(scope, list_object_tree_ids(scope, scope.root_id), before_change, max_count) end
+	scope.database.changes:record_read("*")
+	local entries, change_number = {}, math.min(before_change - 1, scope.database:get_last_change_number())
+	--: is(entries, List(ChangeEntry))
+	while change_number > 0 and #entries < max_count do
+		entries[#entries + 1] = create_change_entry(scope, change_number)
+		change_number = change_number - 1
 	end
-	return list
+	return entries
 end
 
-local function was(scope, id, field, before, most)
-	--: is(scope, Scope)
+local function list_past_values(scope, id, field, before_change, max_count)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
-	--: is(before, Number); is(most, Number)
-	--: returns(List(Was))
-	read(scope, id, field)
-	local kept, all, list = scope.kept, {}, {}
-	--: is(all, List(Was))
-	--: is(list, List(Was))
-	local thing, name = kept:find(id), kept:name(field)
-	if not thing or not name then return list end
-	for _, address in ipairs(kept:addresses(thing, name)) do
+	--: is(before_change, Number); is(max_count, Number)
+	--: returns(List(PastValue))
+	get_encoded_value(scope, id, field)
+	local database, past_values, newest_values = scope.database, {}, {}
+	--: is(past_values, List(PastValue))
+	--: is(newest_values, List(PastValue))
+	local object_number, field_number = database:find_object_number(id), database:find_name_number(field)
+	if not object_number or not field_number then return newest_values end
+	for _, address in ipairs(database:list_statement_addresses(object_number, field_number)) do
 		if address.item == 0 then
-			for _, one in ipairs(kept:began(address, before, most)) do
-				local made, change = one.made, kept:changed(one.made)
-				local function value() return (kept:valid(thing, name, address.source, 0, made)) end
+			for _, period in ipairs(database:list_statement_periods(address, before_change, max_count)) do
+				local change_number, change = period.began_by_change, database:get_change(period.began_by_change)
+				local function read_statement() return (database:get_statement_value(object_number, field_number, address.source, 0, change_number)) end
 				if change then
-					local entry = { value = function()
-							local bytes = value()
-							return bytes and packed.plain(bytes)
-						end, link = function() return linked_id(scope, value()) end, content = function() return content_of(scope, value()) end,
-						author = { program = change.program, version = change.version }, change = made, time = change.time, says = words_of(scope, made), ended = one.ended }
-					--: is(entry, Was)
-					all[#all + 1] = entry
+					local past_value = { read_value = function()
+							local encoded_value = read_statement()
+							return encoded_value and record_encoding.decode_plain_value(encoded_value)
+						end, read_linked_object_id = function() return get_linked_object_id(scope, read_statement()) end, read_content = function() return create_content(scope, read_statement()) end,
+						author = { program = change.program_name, version = change.program_version }, change_number = change_number, changed_at_unix_seconds = change.made_at_unix_seconds, description = decode_description(scope, change_number), superseded_by_change = period.ended_by_change }
+					--: is(past_value, PastValue)
+					past_values[#past_values + 1] = past_value
 				end
 			end
 		end
 	end
-	table.sort(all, function(a, b)
-		--: is(a, Was)
-		--: is(b, Was)
-		return a.change > b.change
+	table.sort(past_values, function(a, b)
+		--: is(a, PastValue)
+		--: is(b, PastValue)
+		return a.change_number > b.change_number
 	end)
-	for i = 1, math.min(#all, most) do list[i] = all[i] end
-	return list
+	for i = 1, math.min(#past_values, max_count) do newest_values[i] = past_values[i] end
+	return newest_values
 end
 
 -- Writing -----------------------------------------------------------------------------------------------------------------
 
--- Who is changing something in each open store.
-local writing = weak_map()
---: is(writing, Map(kept_things.Kept, Author))
+-- The author of the change in progress in each open store.
+local current_authors = weak_map()
+--: is(current_authors, Map(store_database.StoreDatabase, Author))
 
--- Whether something was there and isn't any more: deleted, or what made it was taken back.
-local function is_lost(kept, thing)
-	--: is(kept, kept_things.Kept)
-	--: is(thing, Number)
+-- Whether an object existed and doesn't any more, because it was deleted or its creation was reverted.
+local function is_deleted_or_reverted(database, object_number)
+	--: is(database, store_database.StoreDatabase)
+	--: is(object_number, Number)
 	--: returns(Boolean)
-	return kept:is_gone(thing, nil) or kept:is_known(thing) and not kept:was_there(thing, nil)
+	return database:is_deleted(object_number, nil) or database:was_ever_changed(object_number) and not database:had_statements(object_number, nil)
 end
 
-local function write(scope, id, field, item, value)
-	--: is(scope, Scope)
+local function write_value(scope, id, field, linked_object_id, value)
+	--: is(scope, AccessScope)
 	--: is(id, String); is(field, String)
-	--: is(item, Optional(String))
+	--: is(linked_object_id, Optional(String))
 	--: is(value, Optional(String))
 	--: returns()
-	local kept, root = scope.kept, scope.root
-	local author = writing[kept]
+	local database, root_id = scope.database, scope.root_id
+	local author = current_authors[database]
 	if not author then error("nothing is written outside of a change", 0) end
 	if author ~= scope.author then error("this change belongs to a different author", 0) end
-	local thing = kept:add(id)
-	local source = scope.author.program == "" and 0 or kept:add_name(scope.author.program)
-	if root and not inside(scope, id) then
-		-- Neither what others said something about nor what they only link to until now.
-		if not kept:is_new(thing) then error("this can't be changed here", 0) end
-		if is_lost(kept, kept:add(root)) then error("what this would be on is deleted", 0) end
-		-- What is made in a smaller store belongs to its thing.
-		kept:put(thing, kept:add_name("of"), source, 0, packed.link(kept:add(root)))
+	local object_number = database:ensure_object_number(id)
+	local source_number = scope.author.program == "" and 0 or database:ensure_name_number(scope.author.program)
+	if root_id and not is_object_accessible(scope, id) then
+		-- An object that others wrote to, or that is only linked to until now, can't be claimed by writing to it.
+		if not database:is_new_in_change(object_number) then error("this can't be changed here", 0) end
+		if is_deleted_or_reverted(database, database:ensure_object_number(root_id)) then error("what this would be on is deleted", 0) end
+		-- What is created in a limited store belongs to its object.
+		database:write_statement(object_number, database:ensure_name_number("of"), source_number, 0, record_encoding.encode_link(database:ensure_object_number(root_id)))
 	end
-	-- Else a program could move what is in a smaller store to somewhere else, or something else into it.
-	if root and field == "of" then
-		local to = value and packed.linked(value)
-		if id == root or item or not to or not inside(scope, kept:id(to)) then error("this can't be moved out of here", 0) end
+	-- Otherwise a program could move objects out of a limited store or into it.
+	if root_id and field == "of" then
+		local parent_number = value and record_encoding.decode_link(value)
+		if id == root_id or linked_object_id or not parent_number or not is_object_accessible(scope, database:get_object_id(parent_number)) then error("this can't be moved out of here", 0) end
 	end
-	kept:put(thing, kept:add_name(field), source, item and kept:add(item) or 0, value)
+	database:write_statement(object_number, database:ensure_name_number(field), source_number, linked_object_id and database:ensure_object_number(linked_object_id) or 0, value)
 end
 
--- With all that is on it, but not again what is deleted already: so `restore` knows what went at once.
-local function delete(scope, id)
-	--: is(scope, Scope)
+-- Deletes an object and its descendants, but not what is deleted already, so restore_object knows what was deleted together.
+local function delete_object(scope, id)
+	--: is(scope, AccessScope)
 	--: is(id, String)
 	--: returns()
-	local kept, went = scope.kept, nil
-	--: is(went, Optional(Number))
-	for i, other in ipairs(all_inside(scope, id)) do
-		local thing, gone = kept:find(other), kept:name("gone")
-		local value, when = nil, 0
+	local database, deletion_change = scope.database, nil
+	--: is(deletion_change, Optional(Number))
+	for i, descendant_id in ipairs(list_object_tree_ids(scope, id)) do
+		local object_number, deleted_field = database:find_object_number(descendant_id), database:find_name_number("gone")
+		local value, change_number = nil, 0
 		--: is(value, Optional(String))
-		if thing and gone then value, when = kept:heard(thing, gone, 0, nil) end
-		if i == 1 and value == "t" then went = when end
-		-- Who deletes what is deleted already says it of all that went with it, or not all of it would come back.
-		if i == 1 or value ~= "t" or when == went then write(scope, other, "gone", nil, packed.value(true)) end
+		if object_number and deleted_field then value, change_number = database:get_effective_value(object_number, deleted_field, 0, nil) end
+		if i == 1 and value == "t" then deletion_change = change_number end
+		-- Deleting something deleted repeats the statement for all that was deleted with it. Otherwise, restoring wouldn't restore all of
+		-- it.
+		if i == 1 or value ~= "t" or change_number == deletion_change then write_value(scope, descendant_id, "gone", nil, record_encoding.encode_value(true)) end
 	end
 end
 
-local function restore(scope, id)
-	--: is(scope, Scope)
+local function restore_object(scope, id)
+	--: is(scope, AccessScope)
 	--: is(id, String)
 	--: returns()
-	if flag(scope, id, "gone") ~= true then return end
-	local kept, thing, gone, source = scope.kept, scope.kept:find(id), scope.kept:name("gone"), source_of(scope)
-	if not thing or not gone then return end
-	local _, made = kept:heard(thing, gone, 0, nil)
-	local on, all, is_circle = kept:on(thing, nil), all_inside(scope, id), false
-	-- Things can be on each other in a circle, and then come back together.
-	for _, other in ipairs(all) do is_circle = is_circle or kept:find(other) == on end
-	if on and not is_circle and is_lost(kept, on) then error("what this is on is deleted", 0) end
-	for _, other in ipairs(all) do
-		local part = kept:find(other) or 0
-		local value, when = kept:heard(part, gone, 0, nil)
-		if value == "t" and when == made then
-			if source and kept:valid(part, gone, source, 0, nil) then write(scope, other, "gone", nil, nil) end
-			-- Somebody else said it.
-			if kept:is_gone(part, nil) then write(scope, other, "gone", nil, packed.NOTHING) end
+	if get_boolean(scope, id, "gone") ~= true then return end
+	local database, object_number, deleted_field, source_number = scope.database, scope.database:find_object_number(id), scope.database:find_name_number("gone"), find_source_number(scope)
+	if not object_number or not deleted_field then return end
+	local _, deletion_change = database:get_effective_value(object_number, deleted_field, 0, nil)
+	local parent_number, tree_ids, is_circle = database:get_parent(object_number, nil), list_object_tree_ids(scope, id), false
+	-- Objects can be nested in a circle, and are then restored together.
+	for _, descendant_id in ipairs(tree_ids) do is_circle = is_circle or database:find_object_number(descendant_id) == parent_number end
+	if parent_number and not is_circle and is_deleted_or_reverted(database, parent_number) then error("what this is on is deleted", 0) end
+	for _, descendant_id in ipairs(tree_ids) do
+		local descendant_number = database:find_object_number(descendant_id) or 0
+		local value, change_number = database:get_effective_value(descendant_number, deleted_field, 0, nil)
+		if value == "t" and change_number == deletion_change then
+			if source_number and database:get_statement_value(descendant_number, deleted_field, source_number, 0, nil) then write_value(scope, descendant_id, "gone", nil, nil) end
+			-- Another author deleted it.
+			if database:is_deleted(descendant_number, nil) then write_value(scope, descendant_id, "gone", nil, record_encoding.ENCODED_NULL) end
 		end
 	end
 end
 
--- The id of a thing that somebody hands in to link to it. A link gives whoever has this one what is behind it, so it has to be one that
--- they could have themselves: from the same store and in the same name. An id that somebody only knows isn't.
-local function linkable(scope, thing)
-	--: is(scope, Scope)
-	--: is(thing, StoredObject)
+-- The id of an object that a caller wants to link to. A link gives access to its target, so the caller must have been able to get that
+-- object
+-- itself: from the same store and as the same author. Knowing an id isn't enough.
+local function get_linkable_object_id(scope, object)
+	--: is(scope, AccessScope)
+	--: is(object, StoredObject)
 	--: returns(String)
-	local given = scope.issued.things[thing]
-	if not given then error("this is no thing of this store", 0) end
-	local other = given.scope
-	if other.author ~= scope.author or other.root and other.root ~= scope.root then error("this is a thing of another store than this one", 0) end
-	return given.id
+	local issued = scope.issued_records.issued_objects[object]
+	if not issued then error("this is no thing of this store", 0) end
+	local issuing_scope = issued.scope
+	if issuing_scope.author ~= scope.author or issuing_scope.root_id and issuing_scope.root_id ~= scope.root_id then error("this is a thing of another store than this one", 0) end
+	return issued.id
 end
 
--- Changes that wait their turn go first, so that they come in the order in which they were made. is_again: they don't wait for the
--- other process, not even a moment. ms: for about how long. -> whether none is left
-local function do_waiting(shared, is_again, ms)
-	--: is(shared, Shared)
-	--: is(is_again, Boolean)
-	--: is(ms, Number)
+-- Runs the queued changes first, so changes apply in the order in which they were made. has_waited: Don't wait for another process, not
+-- even a moment. max_run_ms: Approximate. Returns whether the queue is empty.
+local function run_queued_changes(database, shared_state, has_waited, max_run_ms)
+	--: is(database, store_database.StoreDatabase)
+	--: is(shared_state, SharedState)
+	--: is(has_waited, Boolean)
+	--: is(max_run_ms, Number)
 	--: returns(Boolean)
-	local from = shared.now_ms()
-	while shared.queue[1] and not writing[shared.kept] do
-		local first = shared.queue[1]
-		if not first.run(is_again, ms) or shared.now_ms() - from >= ms then break end
+	local started_at_ms = shared_state.now_ms()
+	while shared_state.queued_changes[1] and not current_authors[database] do
+		local first = shared_state.queued_changes[1]
+		if not first.run(has_waited, max_run_ms) or shared_state.now_ms() - started_at_ms >= max_run_ms then break end
 	end
-	return #shared.queue == 0
+	return #shared_state.queued_changes == 0
 end
 
--- ended: called only if it isn't done at once. -> whether it is
-local function perform(scope, doing, says, f, ended)
-	--: is(scope, Scope)
-	--: is(doing, String)
-	--: is(says, Function({}, { String }))
-	--: is(f, Function({}, {}))
-	--: is(ended, Optional(CompletionCallback))
+-- Returns whether the change is complete. on_complete is called only if it isn't.
+local function run_or_queue_change(scope, undo_name, create_encoded_description, run_change, on_complete)
+	--: is(scope, AccessScope)
+	--: is(undo_name, String)
+	--: is(create_encoded_description, Function({}, { String }))
+	--: is(run_change, Function({}, {}))
+	--: is(on_complete, Optional(CompletionCallback))
 	--: returns(Boolean)
-	local kept, shared = scope.kept, scope.shared
-	if writing[kept] then error("a change inside of a change", 0) end
-	local making = { says = "", program = scope.author.program, version = scope.author.version, doing = doing }
-	--: is(making, kept_things.Making)
-	local is_begun = false
-	-- -> "done", "waiting", or nil and why it failed
-	local function try(is_again, ms)
-		--: is(is_again, Boolean)
-		--: is(ms, Number)
-		--: returns(Optional(String), Optional(String))
-		local worked, result_or_why = pcall(function()
+	local database, shared_state = scope.database, scope.shared_state
+	if current_authors[database] then error("a change inside of a change", 0) end
+	local new_change = { encoded_description = "", program_name = scope.author.program, program_version = scope.author.version, undo_name = undo_name }
+	--: is(new_change, store_database.NewChange)
+	local has_started = false
+	-- Returns nil and an error message if the change failed.
+	local function attempt_change(has_waited, max_run_ms)
+		--: is(has_waited, Boolean)
+		--: is(max_run_ms, Number)
+		--: returns(Optional(OneOf("done", "waiting")), Optional(String))
+		local ok, outcome_or_error = pcall(function()
 			local is_done
-			if is_begun then
-				writing[kept] = scope.author
-				is_done = kept:go_on(ms)
+			if has_started then
+				current_authors[database] = scope.author
+				is_done = database:continue_change(max_run_ms)
 			else
-				is_done = kept:change(making, function()
-					writing[kept], is_begun = scope.author, true
-					f()
-					making.says = says()
-				end, is_again, ms)
+				is_done = database:make_change(new_change, function()
+					current_authors[database], has_started = scope.author, true
+					run_change()
+					new_change.encoded_description = create_encoded_description()
+				end, { has_waited = has_waited, max_run_ms = max_run_ms })
 			end
 			return is_done and "done" or "waiting"
 		end)
-		writing[kept] = nil
-		shared.lists:leave()
-		if not worked then return nil, result_or_why end
-		return result_or_why, nil
+		current_authors[database] = nil
+		shared_state.object_lists:restore_lists_after_change()
+		if not ok then return nil, outcome_or_error end
+		return outcome_or_error, nil
 	end
-	-- What is under way already is for `work`.
-	if not kept.going and do_waiting(shared, true, AMOUNTS.change_ms) then
-		local result, why = try(false, AMOUNTS.change_ms)
-		if result == "done" then
-			shared.tidy()
+	-- A change in progress continues only in process_pending_work.
+	if not database.pausable_change and run_queued_changes(database, shared_state, true, WORK_LIMITS.max_change_run_ms) then
+		local outcome, error_message = attempt_change(false, WORK_LIMITS.max_change_run_ms)
+		if outcome == "done" then
+			shared_state.notify_database_work()
 			return true
 		end
-		if not result then error(why or "", 0) end
+		if not outcome then error(error_message or "", 0) end
 	end
-	local waiting = { ended = ended or function() end, run = function(is_again, ms)
-			--: is(is_again, Boolean)
-			--: is(ms, Number)
-			local result, why = try(is_again, ms)
-			if result == "waiting" then return false end
-			table.remove(shared.queue, 1)
-			shared.tidy()
-			kept.changes:tell("waiting")
-			if ended then ended(why) elseif why then shared.log("a change that had to wait failed: " .. why) end
+	local queued_change = { on_complete = on_complete or function() end, run = function(has_waited, max_run_ms)
+			--: is(has_waited, Boolean)
+			--: is(max_run_ms, Number)
+			local outcome, error_message = attempt_change(has_waited, max_run_ms)
+			if outcome == "waiting" then return false end
+			table.remove(shared_state.queued_changes, 1)
+			shared_state.notify_database_work()
+			database.changes:notify_readers("waiting")
+			if on_complete then on_complete(error_message) elseif error_message then shared_state.log("a change that had to wait failed: " .. error_message) end
 			return true
 		end }
-	--: is(waiting, Waiting)
-	shared.queue[#shared.queue + 1] = waiting
-	kept.changes:tell("waiting")
-	shared.later()
+	--: is(queued_change, QueuedChange)
+	shared_state.queued_changes[#shared_state.queued_changes + 1] = queued_change
+	database.changes:notify_readers("waiting")
+	shared_state.schedule_processing()
 	return false
 end
 
--- What undo finds at an address
---: There = { value = Optional(String), when = Optional(Number), is_as_left = Boolean, wanted = Optional(String), wanted_when = Optional(Number) }
+-- What undo finds at an address: the current value with the change that wrote it, whether that's as the reverted change left it, and the
+-- value from before that change with the change that wrote it.
+--: UndoTarget = { current_value = Optional(String), current_change = Optional(Number), is_unchanged_since = Boolean, reverted_value = Optional(String), reverted_value_change = Optional(Number) }
 
--- What a change made that is to be taken back is only there because of it. So it goes, unless a person has written on it since, or on what is
--- on it. What programs said about it, and put on it, goes with it. -> for each thing: "keep", or "delete": it goes with all that is on it;
--- nil: nothing else is said about it, so what was said about it can be unsaid.
--- made: those things. is_ours(address, value, made): whether that change wrote it, and nobody else since
---: Fates = Map(Number, String)
-local function fates_of(scope, made, is_ours)
-	--: is(scope, Scope)
-	--: is(made, Map(Number, Boolean))
-	--: is(is_ours, Function({ packed.Address, String, Number }, { Boolean }))
-	--: returns(Fates)
-	local kept, source, fates = scope.kept, source_of(scope), {}
-	--: is(fates, Fates)
-	local of = kept:name("of")
-	-- What others said about this one thing.
-	local function said_of(thing)
-		--: is(thing, Number)
-		--: returns(Optional(String))
+-- What undoing its creation does to an object. It exists only because of that change, so it's deleted with all its descendants, including
+-- what programs wrote to it and added to it. It's kept if the user has written to it or to a descendant since. No fate means that nobody
+-- else wrote to it, so removing the statements is enough.
+-- created_objects: The objects that the change created. is_change_statement(address, value, written_by): Whether that change wrote the
+-- statement and nobody has since.
+--: ObjectFate = OneOf("keep", "delete")
+--: ObjectFates = Map(Number, ObjectFate)
+local function determine_object_fates(scope, created_objects, is_change_statement)
+	--: is(scope, AccessScope)
+	--: is(created_objects, Map(Number, Boolean))
+	--: is(is_change_statement, Function({ record_encoding.StatementAddress, String, Number }, { Boolean }))
+	--: returns(ObjectFates)
+	local database, source_number, fates = scope.database, find_source_number(scope), {}
+	--: is(fates, ObjectFates)
+	local parent_field = database:find_name_number("of")
+	-- Considers only the statements about this object.
+	local function get_fate_by_other_statements(object_number)
+		--: is(object_number, Number)
+		--: returns(Optional(ObjectFate))
 		local found_fate = nil
-		--: is(found_fate, Optional(String))
-		for _, address in ipairs(kept:addresses(thing, nil)) do
-			local value, when = kept:valid(thing, address.field, address.source, address.item, nil)
-			if value and when and not is_ours(address, value, when) then
-				if address.source == 0 or address.source == source then return "keep" end
+		--: is(found_fate, Optional(ObjectFate))
+		for _, address in ipairs(database:list_statement_addresses(object_number, nil)) do
+			local value, change_number = database:get_statement_value(object_number, address.field, address.source, address.item, nil)
+			if value and change_number and not is_change_statement(address, value, change_number) then
+				if address.source == 0 or address.source == source_number then return "keep" end
 				found_fate = "delete"
 			end
 		end
 		return found_fate
 	end
-	-- The outermost of the things around it that were made as well.
-	local function top_of(from)
-		--: is(from, Number)
+	-- The outermost ancestor that the same change created.
+	local function find_outermost_created_parent(start_number)
+		--: is(start_number, Number)
 		--: returns(Number)
-		local thing = from
-		for _ = 1, DEEP do
-			local on = kept:on(thing, nil)
-			if not on or not made[on] or on == from then break end
-			thing = on
+		local object_number = start_number
+		for _ = 1, MAX_PARENT_DEPTH do
+			local parent_number = database:get_parent(object_number, nil)
+			if not parent_number or not created_objects[parent_number] or parent_number == start_number then break end
+			object_number = parent_number
 		end
-		return thing
+		return object_number
 	end
-	for thing in pairs(made) do
-		kept:pause()
-		local fate, top = said_of(thing), top_of(thing)
-		for _, part in ipairs(of and kept:linking(of, thing, 0, 2 ^ 31) or {}) do
-			if not made[part] and kept:on(part, nil) == thing then
+	for object_number in pairs(created_objects) do
+		database:pause_if_due()
+		local fate, outermost_number = get_fate_by_other_statements(object_number), find_outermost_created_parent(object_number)
+		for _, child_number in ipairs(parent_field and database:list_linking_objects(parent_field, object_number, 0, 2 ^ 31) or {}) do
+			if not created_objects[child_number] and database:get_parent(child_number, nil) == object_number then
 				fate = fate or "delete"
-				for _, other in ipairs(all_inside(scope, kept:id(part))) do
-					if said_of(kept:find(other) or 0) == "keep" then fate = "keep" end
+				for _, descendant_id in ipairs(list_object_tree_ids(scope, database:get_object_id(child_number))) do
+					if get_fate_by_other_statements(database:find_object_number(descendant_id) or 0) == "keep" then fate = "keep" end
 				end
 			end
 		end
-		if fate and fates[top] ~= "keep" then fates[top] = fate end
+		if fate and fates[outermost_number] ~= "keep" then fates[outermost_number] = fate end
 	end
-	local all = {}
-	--: is(all, Fates)
-	for thing in pairs(made) do
-		local fate = fates[top_of(thing)]
-		if fate then all[thing] = fate end
+	local all_fates = {}
+	--: is(all_fates, ObjectFates)
+	for object_number in pairs(created_objects) do
+		local fate = fates[find_outermost_created_parent(object_number)]
+		if fate then all_fates[object_number] = fate end
 	end
-	return all
+	return all_fates
 end
 
--- Takes back what the change n wrote, inside of another change. What was written there since stays, as does what is deleted now.
-local function take_back(scope, n, wrote, back)
-	--: is(scope, Scope)
-	--: is(n, Number)
-	--: is(wrote, String)
-	--: is(back, Back)
+-- Reverts what a change wrote, as part of another change. What was written since stays, as does what is deleted now.
+local function revert_change(scope, change_number, encoded_addresses, result)
+	--: is(scope, AccessScope)
+	--: is(change_number, Number)
+	--: is(encoded_addresses, String)
+	--: is(result, UndoResult)
 	--: returns()
-	local kept = scope.kept
-	local of, gone = kept:name("of"), kept:name("gone")
-	local known = {}
-	--: is(known, Map(String, Boolean))
-	local function note_changed(thing)
-		--: is(thing, Number)
+	local database = scope.database
+	local parent_field, deleted_field = database:find_name_number("of"), database:find_name_number("gone")
+	local noted = {}
+	--: is(noted, Map(String, Boolean))
+	local function note_changed(object_number)
+		--: is(object_number, Number)
 		--: returns()
-		local id = kept:id(thing)
-		if known[id] then return end
-		known[id], back.changed[#back.changed + 1] = true, id
+		local id = database:get_object_id(object_number)
+		if noted[id] then return end
+		noted[id], result.changed_object_ids[#result.changed_object_ids + 1] = true, id
 	end
-	local function note_left(thing, field, why)
-		--: is(thing, Number); is(field, Number)
-		--: is(why, String)
+	local function note_unreverted(object_number, field_number, reason)
+		--: is(object_number, Number); is(field_number, Number)
+		--: is(reason, UnrevertedReason)
 		--: returns()
-		local id = kept:id(thing)
-		local key = id .. field .. why
-		if known[key] then return end
-		local one = { id = id, field = kept:text(field), why = why }
-		--: is(one, Left)
-		known[key], back.left[#back.left + 1] = true, one
+		local id = database:get_object_id(object_number)
+		local key = id .. field_number .. reason
+		if noted[key] then return end
+		local unreverted_field = { id = id, field = database:get_name(field_number), unreverted_reason = reason }
+		--: is(unreverted_field, UnrevertedField)
+		noted[key], result.unreverted_fields[#result.unreverted_fields + 1] = true, unreverted_field
 	end
-	-- Whether what is said there now is still what that change left there, and nobody has said it again.
-	local function is_ours(address, value, made)
-		--: is(address, packed.Address)
-		--: is(value, String); is(made, Number)
+	-- Whether the current statement is still what that change left, and nobody has written it again.
+	local function is_change_statement(address, value, written_by)
+		--: is(address, record_encoding.StatementAddress)
+		--: is(value, String); is(written_by, Number)
 		--: returns(Boolean)
-		if made == n then return true end
-		local then_, when = kept:valid(address.thing, address.field, address.source, address.item, n)
-		return then_ ~= nil and then_ == value and when ~= nil and kept:whose(address, value, made) == kept:whose(address, then_, when)
+		if written_by == change_number then return true end
+		local value_then, written_by_then = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number)
+		return value_then ~= nil and value_then == value and written_by_then ~= nil and database:find_original_change(address, value, written_by) == database:find_original_change(address, value_then, written_by_then)
 	end
-	local function is_as_left(address)
-		--: is(address, packed.Address)
+	local function is_unchanged_since(address)
+		--: is(address, record_encoding.StatementAddress)
 		--: returns(Boolean)
-		local value, made = kept:valid(address.thing, address.field, address.source, address.item, nil)
-		if value and made then return is_ours(address, value, made) end
-		return kept:valid(address.thing, address.field, address.source, address.item, n) == nil
+		local value, written_by = database:get_statement_value(address.object_number, address.field, address.source, address.item, nil)
+		if value and written_by then return is_change_statement(address, value, written_by) end
+		return database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number) == nil
 	end
-	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
-	local function look(address)
-		--: is(address, packed.Address)
-		--: returns(There)
-		local value, when = kept:valid(address.thing, address.field, address.source, address.item, nil)
-		local wanted, wanted_when = kept:valid(address.thing, address.field, address.source, address.item, n - 1)
-		local found_there = { value = value, when = when, is_as_left = is_as_left(address), wanted = wanted, wanted_when = wanted_when }
-		--: is(found_there, There)
-		return found_there
+	-- Reads the current statement and the one before the change.
+	local function read_undo_target(address)
+		--: is(address, record_encoding.StatementAddress)
+		--: returns(UndoTarget)
+		local current_value, current_change = database:get_statement_value(address.object_number, address.field, address.source, address.item, nil)
+		local previous_value, previous_change = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number - 1)
+		local target = { current_value = current_value, current_change = current_change, is_unchanged_since = is_unchanged_since(address), reverted_value = previous_value, reverted_value_change = previous_change }
+		--: is(target, UndoTarget)
+		return target
 	end
-	-- Asked twice, and each time it costs as much as writing. Only for whole things, so by the thing and who says it.
-	local of_gone, of_on = {}, {}
-	--: is(of_gone, Map(Number, There))
-	--: is(of_on, Map(Number, There))
-	local function place_of(address)
-		--: is(address, packed.Address)
+	-- Each is needed twice, and reading one costs as much as writing. Only for the parent and the deletion, so object and source identify
+	-- it.
+	local deletion_targets, parent_targets = {}, {}
+	--: is(deletion_targets, Map(Number, UndoTarget))
+	--: is(parent_targets, Map(Number, UndoTarget))
+	local function get_statement_key(address)
+		--: is(address, record_encoding.StatementAddress)
 		--: returns(Number)
-		return address.source * 2 ^ 32 + address.thing
+		return address.source * 2 ^ 32 + address.object_number
 	end
-	-- Before anything is taken back, as each of these can be a part of it.
-	-- fixed: why nothing of a thing is taken back. made: what is only there since. here: what is there and not deleted. returns: what is deleted
-	-- or not there, and then won't be; goes: the other way round. moves: what it will be on, 0 for nothing
-	local fixed, made, here, returns, goes, moves, seen, count = {}, {}, {}, {}, {}, {}, {}, 0
-	--: is(fixed, Map(Number, String))
-	--: is(made, Map(Number, Boolean))
-	--: is(here, Map(Number, Boolean))
-	--: is(returns, Map(Number, Boolean))
-	--: is(goes, Map(Number, Boolean))
-	--: is(moves, Map(Number, Number))
-	--: is(seen, Map(Number, Boolean))
-	packed.each_address(wrote, function(thing, field, source, item)
-		--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
-		kept:pause()
-		count = count + 1
-		if not seen[thing] then
-			seen[thing] = true
-			local was_there = kept:was_there(thing, n - 1)
-			local is_there = kept:was_there(thing, nil)
-			here[thing] = is_there and not kept:is_gone(thing, nil)
-			if is_there and not inside(scope, kept:id(thing)) then
-				fixed[thing] = "elsewhere"
-			elseif here[thing] and not was_there then
-				made[thing] = true
+	-- Computed before anything is reverted, because the objects can depend on each other.
+	-- unreverted_reasons: Why nothing of an object is reverted. created_objects: Exist only since the change. present_objects: Exist and
+	-- aren't deleted. returning_objects: Deleted or missing now, but not after the undo. disappearing_objects: The opposite. new_parents:
+	-- The parent after the undo, 0 for none.
+	local unreverted_reasons, created_objects, present_objects, returning_objects, disappearing_objects, new_parents, visited, value_count = {}, {}, {}, {}, {}, {}, {}, 0
+	--: is(unreverted_reasons, Map(Number, UnrevertedReason))
+	--: is(created_objects, Map(Number, Boolean))
+	--: is(present_objects, Map(Number, Boolean))
+	--: is(returning_objects, Map(Number, Boolean))
+	--: is(disappearing_objects, Map(Number, Boolean))
+	--: is(new_parents, Map(Number, Number))
+	--: is(visited, Map(Number, Boolean))
+	record_encoding.for_each_address(encoded_addresses, function(object_number, field_number, source_number, item_number)
+		--: is(object_number, Number); is(field_number, Number); is(source_number, Number); is(item_number, Number)
+		database:pause_if_due()
+		value_count = value_count + 1
+		if not visited[object_number] then
+			visited[object_number] = true
+			local was_there = database:had_statements(object_number, change_number - 1)
+			local is_there = database:had_statements(object_number, nil)
+			present_objects[object_number] = is_there and not database:is_deleted(object_number, nil)
+			if is_there and not is_object_accessible(scope, database:get_object_id(object_number)) then
+				unreverted_reasons[object_number] = "moved_out"
+			elseif present_objects[object_number] and not was_there then
+				created_objects[object_number] = true
 			elseif not is_there and was_there then
-				returns[thing] = true
+				returning_objects[object_number] = true
 			end
 		end
-		if item ~= 0 or field ~= of and field ~= gone or fixed[thing] then return end
-		local address = { thing = thing, field = field, source = source, item = item }
-		--: is(address, packed.Address)
-		local there = look(address)
-		local list = field == of and of_on or of_gone
-		list[place_of(address)] = there
-		if not there.is_as_left then return end
-		local wanted = there.wanted
-		if field == of then
-			moves[thing] = wanted and packed.linked(wanted) or 0
-		elseif wanted ~= "t" then
-			returns[thing] = returns[thing] or not here[thing]
-		elseif here[thing] then
-			goes[thing] = true
+		if item_number ~= 0 or field_number ~= parent_field and field_number ~= deleted_field or unreverted_reasons[object_number] then return end
+		local address = { object_number = object_number, field = field_number, source = source_number, item = item_number }
+		--: is(address, record_encoding.StatementAddress)
+		local target = read_undo_target(address)
+		local targets = field_number == parent_field and parent_targets or deletion_targets
+		targets[get_statement_key(address)] = target
+		if not target.is_unchanged_since then return end
+		local previous_value = target.reverted_value
+		if field_number == parent_field then
+			new_parents[object_number] = previous_value and record_encoding.decode_link(previous_value) or 0
+		elseif previous_value ~= "t" then
+			returning_objects[object_number] = returning_objects[object_number] or not present_objects[object_number]
+		elseif present_objects[object_number] then
+			disappearing_objects[object_number] = true
 		end
 	end)
-	kept:expect(count)
-	-- Whether a thing will be there and not deleted. depth: things can be on each other in a circle
-	local function will_be(thing, depth)
-		--: is(thing, Number); is(depth, Number)
+	database:set_expected_value_count(value_count)
+	-- Whether an object will exist and not be deleted. depth: Objects can be nested in a circle.
+	local function will_be_present(object_number, depth)
+		--: is(object_number, Number); is(depth, Number)
 		--: returns(Boolean)
-		local is_here = here[thing]
-		if is_here == nil then is_here = not is_lost(kept, thing) end
-		if goes[thing] or fixed[thing] == "deleted" or not (is_here or returns[thing]) then return false end
-		if not returns[thing] or depth > DEEP then return true end
-		local on = moves[thing] or kept:on(thing, nil) or 0
-		return on == 0 or will_be(on, depth + 1)
+		local is_present = present_objects[object_number]
+		if is_present == nil then is_present = not is_deleted_or_reverted(database, object_number) end
+		if disappearing_objects[object_number] or unreverted_reasons[object_number] == "deleted" or not (is_present or returning_objects[object_number]) then return false end
+		if not returning_objects[object_number] or depth > MAX_PARENT_DEPTH then return true end
+		local parent_number = new_parents[object_number] or database:get_parent(object_number, nil) or 0
+		return parent_number == 0 or will_be_present(parent_number, depth + 1)
 	end
-	for thing in pairs(seen) do
-		kept:pause()
-		local on = moves[thing] or 0
-		-- What is deleted stays as it is, and nothing comes back to where it would be on something deleted.
-		if not fixed[thing] and (not here[thing] and not returns[thing] or returns[thing] and not will_be(thing, 0)
-			or on ~= 0 and not made[thing] and not goes[thing] and not will_be(on, 0)) then
-			fixed[thing] = "deleted"
+	for object_number in pairs(visited) do
+		database:pause_if_due()
+		local new_parent = new_parents[object_number] or 0
+		-- A deleted object stays as it is, and nothing is restored into a deleted parent.
+		if not unreverted_reasons[object_number] and (not present_objects[object_number] and not returning_objects[object_number] or returning_objects[object_number] and not will_be_present(object_number, 0)
+			or new_parent ~= 0 and not created_objects[object_number] and not disappearing_objects[object_number] and not will_be_present(new_parent, 0)) then
+			unreverted_reasons[object_number] = "deleted"
 		end
 	end
-	local fates = fates_of(scope, made, function(address, value, when)
-		if when == n then return true end
-		-- What was put on something since may be older than that change.
-		local _, then_ = kept:valid(address.thing, address.field, address.source, address.item, n)
-		return then_ == n and is_ours(address, value, when)
+	local fates = determine_object_fates(scope, created_objects, function(address, value, written_by)
+		if written_by == change_number then return true end
+		-- What was added to an object since can be older than that change.
+		local _, written_by_then = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number)
+		return written_by_then == change_number and is_change_statement(address, value, written_by)
 	end)
-	-- What nothing is said about any more doesn't tell by which change.
-	local unsaid, is_told = {}, {}
-	--: is(unsaid, Map(String, Boolean))
-	-- By place_of: that something is deleted, and that was dealt with. An address can have been written twice.
-	--: is(is_told, Map(Number, Boolean))
-	packed.each_address(wrote, function(thing, field, source, item)
-		--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
-		local why = fixed[thing]
-		if why then
-			-- That somebody deleted it can be taken back also if somebody else did it before, and it stays deleted.
-			local place = source * 2 ^ 32 + thing
-			if field == gone and is_told[place] then return end
-			local there = field == gone and of_gone[place]
-			if why ~= "deleted" or not there or not there.is_as_left or there.wanted ~= "t" then return note_left(thing, field, why) end
+	-- A removed statement no longer has a change that wrote it.
+	local removed_statements, handled_deletions = {}, {}
+	--: is(removed_statements, Map(String, Boolean))
+	-- By get_statement_key: deletions that were already handled. A change can have written an address twice.
+	--: is(handled_deletions, Map(Number, Boolean))
+	record_encoding.for_each_address(encoded_addresses, function(object_number, field_number, source_number, item_number)
+		--: is(object_number, Number); is(field_number, Number); is(source_number, Number); is(item_number, Number)
+		local reason = unreverted_reasons[object_number]
+		if reason then
+			-- A deletion can be reverted even if another author deleted the object before. The object stays deleted then.
+			local statement_key = source_number * 2 ^ 32 + object_number
+			if field_number == deleted_field and handled_deletions[statement_key] then return end
+			local deletion_target = field_number == deleted_field and deletion_targets[statement_key]
+			if reason ~= "deleted" or not deletion_target or not deletion_target.is_unchanged_since or deletion_target.reverted_value ~= "t" then return note_unreverted(object_number, field_number, reason) end
 		end
-		if fates[thing] == "keep" then return note_left(thing, field, "changed") end
-		if fates[thing] then return end
-		local address = { thing = thing, field = field, source = source, item = item }
-		--: is(address, packed.Address)
-		local known_there = item == 0 and (field == of and of_on[place_of(address)] or field == gone and of_gone[place_of(address)]) or nil
-		if known_there then
-			-- Written twice, and taken back already: then that isn't so any more.
-			local list = field == of and of_on or of_gone
-			list[place_of(address)] = nil
-			if field == gone then is_told[place_of(address)] = true end
+		if fates[object_number] == "keep" then return note_unreverted(object_number, field_number, "changed") end
+		if fates[object_number] then return end
+		local address = { object_number = object_number, field = field_number, source = source_number, item = item_number }
+		--: is(address, record_encoding.StatementAddress)
+		local known_target = item_number == 0 and (field_number == parent_field and parent_targets[get_statement_key(address)] or field_number == deleted_field and deletion_targets[get_statement_key(address)]) or nil
+		if known_target then
+			-- The address was written twice and is already reverted, so the value read before is outdated.
+			local targets = field_number == parent_field and parent_targets or deletion_targets
+			targets[get_statement_key(address)] = nil
+			if field_number == deleted_field then handled_deletions[get_statement_key(address)] = true end
 		end
-		local there = known_there or look(address)
-		local value, when, wanted = there.value, there.when, there.wanted
-		if when and kept:is_now(when) or not value and unsaid[packed.address(address, 0)] then return end
-		if not there.is_as_left then return note_left(thing, field, value == wanted and "already" or "changed") end
-		if value == wanted and when == there.wanted_when then return end
-		local before = kept:heard(thing, field, item, nil)
-		kept:put(thing, field, source, item, wanted, true)
-		if not wanted then unsaid[packed.address(address, 0)] = true end
-		if before ~= (kept:heard(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "said") end
+		local target = known_target or read_undo_target(address)
+		local current_value, current_change, previous_value = target.current_value, target.current_change, target.reverted_value
+		if current_change and database:is_current_change(current_change) or not current_value and removed_statements[record_encoding.encode_address(address, 0)] then return end
+		if not target.is_unchanged_since then return note_unreverted(object_number, field_number, current_value == previous_value and "already_reverted" or "changed") end
+		if current_value == previous_value and current_change == target.reverted_value_change then return end
+		local effective_value_before = database:get_effective_value(object_number, field_number, item_number, nil)
+		database:write_statement(object_number, field_number, source_number, item_number, previous_value, true)
+		if not previous_value then removed_statements[record_encoding.encode_address(address, 0)] = true end
+		if effective_value_before ~= (database:get_effective_value(object_number, field_number, item_number, nil)) then note_changed(object_number) else note_unreverted(object_number, field_number, "same_value_by_others") end
 	end)
-	for thing, fate in pairs(fates) do
-		if fate == "delete" and not kept:is_gone(thing, nil) then
-			local on = kept:on(thing, nil)
-			if not on or not made[on] then
-				for _, other in ipairs(all_inside(scope, kept:id(thing))) do
-					if not kept:is_gone(kept:find(other) or 0, nil) then note_changed(kept:find(other) or 0) end
+	for object_number, fate in pairs(fates) do
+		if fate == "delete" and not database:is_deleted(object_number, nil) then
+			local parent_number = database:get_parent(object_number, nil)
+			if not parent_number or not created_objects[parent_number] then
+				for _, descendant_id in ipairs(list_object_tree_ids(scope, database:get_object_id(object_number))) do
+					if not database:is_deleted(database:find_object_number(descendant_id) or 0, nil) then note_changed(database:find_object_number(descendant_id) or 0) end
 				end
-				delete(scope, kept:id(thing))
+				delete_object(scope, database:get_object_id(object_number))
 			end
 		end
 	end
 end
 
--- Taking back is a change like any other, so it reaches other places and can itself be looked up. Doing it again takes back that one.
-local function step(scope, doing, forth, ended)
-	--: is(scope, Scope)
-	--: is(doing, String)
-	--: is(forth, Boolean)
-	--: is(ended, Optional(Function({ Optional(String), Optional(Back) }, {})))
-	--: returns(Optional(Back))
-	local kept, changed, left = scope.kept, {}, {}
-	--: is(changed, List(String))
-	--: is(left, List(Left))
-	local back = { changed = changed, left = left, change = nil }
-	--: is(back, Back)
-	local target = 0
-	local is_done = perform(scope, "", function()
-		local start = forth and "again: " or "take back: "
-		return "\0" .. packed.number(#start) .. start .. "\3" .. packed.number(target)
+-- Undo is a change like any other, so it can be synchronized and appears in the history. Redo reverts the undo.
+local function undo_or_redo(scope, undo_name, direction, on_complete)
+	--: is(scope, AccessScope)
+	--: is(undo_name, String)
+	--: is(direction, store_database.UndoDirection)
+	--: is(on_complete, Optional(UndoCallback))
+	--: returns(Optional(UndoResult))
+	local database, changed_object_ids, unreverted_fields = scope.database, {}, {}
+	--: is(changed_object_ids, List(String))
+	--: is(unreverted_fields, List(UnrevertedField))
+	local result = { changed_object_ids = changed_object_ids, unreverted_fields = unreverted_fields, undo_change_number = nil }
+	--: is(result, UndoResult)
+	local target_change = 0
+	local is_done = run_or_queue_change(scope, "", function()
+		local prefix = direction == "redo" and "again: " or "take back: "
+		return "\0" .. record_encoding.encode_leb128(#prefix) .. prefix .. "\3" .. record_encoding.encode_leb128(target_change)
 	end, function()
-		-- Asked only here, as another process may have done something until now.
-		target = kept:step(doing, forth) or 0
-		local n = forth and kept:undone_by(target) or target
-		local change = kept:changed(n)
+		-- Read only here, because another process may have changed something until now.
+		target_change = database:find_next_undo_step(undo_name, direction) or 0
+		local reverted_change = direction == "redo" and database:get_undoing_change(target_change) or target_change
+		local change = database:get_change(reverted_change)
 		if not change then return end
-		kept:undoes(n)
-		take_back(scope, n, change.wrote, back)
-		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
-		local has_written = kept:has_written()
-		if has_written then back.change = kept:last() + 1 end
-		kept:mark(target, not has_written and "nothing" or forth and "back" or "again")
-	end, function(why)
-		kept.changes:record_change("doing/" .. doing)
-		kept.changes:record_change("doing/any")
-		if ended then ended(why, not why and back or nil) end
+		database:set_undone_change(reverted_change)
+		revert_change(scope, reverted_change, change.encoded_addresses, result)
+		-- If there was nothing to revert, the next undo is about another change. Otherwise, nobody could ever get past this one.
+		local has_written = database:has_written()
+		if has_written then result.undo_change_number = database:get_last_change_number() + 1 end
+		database:set_undo_state(target_change, not has_written and "settled" or direction == "redo" and "applied" or "undone")
+	end, function(error_message)
+		database.changes:record_change("doing/" .. undo_name)
+		database.changes:record_change("doing/any")
+		if on_complete then on_complete(error_message, not error_message and result or nil) end
 	end)
-	kept.changes:record_change("doing/" .. doing)
-	kept.changes:record_change("doing/any")
-	return is_done and back or nil
+	database.changes:record_change("doing/" .. undo_name)
+	database.changes:record_change("doing/any")
+	return is_done and result or nil
 end
 
--- Writes what the author of this scope said then. A person also says what was heard then from others, if they say something else now:
--- so it looks as it did, and no program's words are changed.
-local function put_back(scope, id, change, only)
-	--: is(scope, Scope)
+-- Writes what the author of this scope said after a change. The user also says what others said then, if they say something else now. So
+-- the object looks as it did, and no program's statements change.
+local function restore_object_state(scope, id, change_number, only_field)
+	--: is(scope, AccessScope)
 	--: is(id, String)
-	--: is(change, Number)
-	--: is(only, Optional(String))
+	--: is(change_number, Number)
+	--: is(only_field, Optional(String))
 	--: returns()
-	local kept, source, is_person = scope.kept, source_of(scope), scope.author.program == ""
-	local thing, field, of = kept:find(id), only and kept:name(only), kept:name("of")
-	if thing and kept:is_known(thing) and not inside(scope, id) then error("this can't be changed here", 0) end
-	if not thing or not source or only and not field then return end
-	-- As it says all that it said, it can be restored.
-	if is_person and not only and not kept:was_there(thing, change) then
-		if kept:was_there(thing, nil) and not kept:is_gone(thing, nil) then delete(scope, id) end
+	local database, source_number, is_user = scope.database, find_source_number(scope), scope.author.program == ""
+	local object_number, field_number, parent_field = database:find_object_number(id), only_field and database:find_name_number(only_field), database:find_name_number("of")
+	if object_number and database:was_ever_changed(object_number) and not is_object_accessible(scope, id) then error("this can't be changed here", 0) end
+	if not object_number or not source_number or only_field and not field_number then return end
+	-- Its statements stay, so it can be restored.
+	if is_user and not only_field and not database:had_statements(object_number, change_number) then
+		if database:had_statements(object_number, nil) and not database:is_deleted(object_number, nil) then delete_object(scope, id) end
 		return
 	end
-	local addresses = kept:addresses(thing, field)
-	local function say(one, value)
-		--: is(one, packed.Address)
+	local addresses = database:list_statement_addresses(object_number, field_number)
+	local function restore_statement(address, value)
+		--: is(address, record_encoding.StatementAddress)
 		--: is(value, Optional(String))
 		--: returns()
-		write(scope, id, kept:text(one.field), one.item ~= 0 and kept:id(one.item) or nil, value)
+		write_value(scope, id, database:get_name(address.field), address.item ~= 0 and database:get_object_id(address.item) or nil, value)
 	end
-	for _, one in ipairs(addresses) do
-		-- What is in a smaller store stays in it.
-		if one.source == source and not (scope.root and one.field == of) then
-			local value = kept:valid(thing, one.field, source, one.item, change)
-			if value ~= kept:valid(thing, one.field, source, one.item, nil) then say(one, value) end
+	for _, address in ipairs(addresses) do
+		-- Objects in a limited store stay in it.
+		if address.source == source_number and not (scope.root_id and address.field == parent_field) then
+			local value = database:get_statement_value(object_number, address.field, source_number, address.item, change_number)
+			if value ~= database:get_statement_value(object_number, address.field, source_number, address.item, nil) then restore_statement(address, value) end
 		end
 	end
-	if not is_person then return end
-	for _, one in ipairs(addresses) do
-		if one.source ~= 0 and not (scope.root and one.field == of) then
-			local value = kept:heard(thing, one.field, one.item, change)
-			if value ~= (kept:heard(thing, one.field, one.item, nil)) then say(one, value or packed.NOTHING) end
+	if not is_user then return end
+	for _, address in ipairs(addresses) do
+		if address.source ~= 0 and not (scope.root_id and address.field == parent_field) then
+			local value = database:get_effective_value(object_number, address.field, address.item, change_number)
+			if value ~= (database:get_effective_value(object_number, address.field, address.item, nil)) then restore_statement(address, value or record_encoding.ENCODED_NULL) end
 		end
 	end
 end
 
 -- What is handed out ------------------------------------------------------------------------------------------------------
 
-local look_at, thing_of, store_of
+local create_object_snapshot, create_stored_object, create_store
 
-function look_at(scope, id)
-	--: is(scope, Scope)
+function create_object_snapshot(scope, id)
+	--: is(scope, AccessScope)
 	--: is(id, String)
-	--: returns(Look)
-	local function looks(ids)
+	--: returns(ObjectSnapshot)
+	local function create_snapshots(ids)
 		--: is(ids, List(String))
-		--: returns(List(Look))
-		local list = {}
-		--: is(list, List(Look))
-		for i, other in ipairs(ids) do list[i] = look_at(scope, other) end
-		return list
+		--: returns(List(ObjectSnapshot))
+		local snapshots = {}
+		--: is(snapshots, List(ObjectSnapshot))
+		for i, linked_object_id in ipairs(ids) do snapshots[i] = create_object_snapshot(scope, linked_object_id) end
+		return snapshots
 	end
 	return {
 		id = id,
-		text = function(field) return text(scope, id, field) end,
-		number = function(field) return number(scope, id, field) end,
-		flag = function(field) return flag(scope, id, field) end,
+		text = function(field) return get_text(scope, id, field) end,
+		number = function(field) return get_number(scope, id, field) end,
+		flag = function(field) return get_boolean(scope, id, field) end,
 		link = function(field)
-			local to = linked_id(scope, read(scope, id, field))
-			return to and look_at(scope, to)
+			local linked_object_id = get_linked_object_id(scope, get_encoded_value(scope, id, field))
+			return linked_object_id and create_object_snapshot(scope, linked_object_id)
 		end,
-		links = function(field) return looks(links(scope, id, field)) end,
-		content = function(field) return content_of(scope, read(scope, id, field)) end,
-		list_child_objects = function(with_deleted) return looks(parts(scope, id, with_deleted)) end,
-		is_deleted = function() return flag(scope, id, "gone") == true end,
+		links = function(field) return create_snapshots(list_linked_object_ids(scope, id, field)) end,
+		content = function(field) return create_content(scope, get_encoded_value(scope, id, field)) end,
+		list_child_objects = function(with_deleted) return create_snapshots(list_child_object_ids(scope, id, with_deleted)) end,
+		is_deleted = function() return get_boolean(scope, id, "gone") == true end,
 	}
 end
 
-local function scope_at(scope, change)
-	--: is(scope, Scope)
-	--: is(change, Number)
-	--: returns(Scope)
-	return { kept = scope.kept, shared = scope.shared, issued = scope.issued, author = scope.author, root = scope.root, at = change }
+local function create_past_scope(scope, change_number)
+	--: is(scope, AccessScope)
+	--: is(change_number, Number)
+	--: returns(AccessScope)
+	return { database = scope.database, shared_state = scope.shared_state, issued_records = scope.issued_records, author = scope.author, root_id = scope.root_id, as_of_change = change_number }
 end
 
--- Undo reaches only what was done through this record, so its name counts only within what the record is for.
-local function doing_of(scope, about, name)
-	--: is(scope, Scope)
-	--: is(about, String); is(name, String)
-	--: returns(Doing)
-	if not packed.is_text(name) then error("not a name: it isn't UTF-8", 0) end
-	local doing = table.concat({ scope.author.program, about, name }, "\0")
-	local kept = scope.kept
+-- Undo reverts only what was done through this record, so its name is only valid within what the record is about.
+local function create_undo_history(scope, subject_id, name)
+	--: is(scope, AccessScope)
+	--: is(subject_id, String); is(name, String)
+	--: returns(UndoHistory)
+	if not record_encoding.is_utf8(name) then error("not a name: it isn't UTF-8", 0) end
+	local undo_name = table.concat({ scope.author.program, subject_id, name }, "\0")
+	local database = scope.database
 	return {
-		change = function(says, f, ended) return perform(scope, doing, function() return pack_words(scope, says) end, f, ended) end,
-		says = function()
-			kept.changes:read("doing/" .. doing)
-			kept.changes:read("doing/*")
-			local back, forth = kept:step(doing, false), kept:step(doing, true)
-			return back and words_of(scope, back), forth and words_of(scope, forth)
+		change = function(description, run_change, on_complete) return run_or_queue_change(scope, undo_name, function() return encode_description(scope, description) end, run_change, on_complete) end,
+		describe_next_steps = function()
+			database.changes:record_read("doing/" .. undo_name)
+			database.changes:record_read("doing/*")
+			local undo_change, redo_change = database:find_next_undo_step(undo_name, "undo"), database:find_next_undo_step(undo_name, "redo")
+			return undo_change and decode_description(scope, undo_change), redo_change and decode_description(scope, redo_change)
 		end,
-		step = function(forth, ended) return step(scope, doing, forth, ended) end,
+		undo_last_change = function(on_complete) return undo_or_redo(scope, undo_name, "undo", on_complete) end,
+		redo_last_change = function(on_complete) return undo_or_redo(scope, undo_name, "redo", on_complete) end,
 	}
 end
 
--- All undos of one name that this author has, on whatever things: the last change of all of them is the next to be taken back.
-local function doings_of(scope, name)
-	--: is(scope, Scope)
+-- All undo histories of one name by this author, on any object: undo reverts the last change of all of them.
+local function create_combined_undo_history(scope, name)
+	--: is(scope, AccessScope)
 	--: is(name, String)
-	--: returns(Doings)
-	local kept, start, finish = scope.kept, scope.author.program .. "\0", "\0" .. name
-	local function fits(doing)
-		--: is(doing, String)
+	--: returns(CombinedUndoHistory)
+	local database, author_prefix, name_suffix = scope.database, scope.author.program .. "\0", "\0" .. name
+	local function is_accessible_undo_name(undo_name)
+		--: is(undo_name, String)
 		--: returns(Boolean)
-		local about = doing:sub(1, #start) == start and doing:sub(-#finish) == finish and doing:sub(#start + 1, -#finish - 1)
-		return about and (about == "" or inside(scope, about)) or false
+		local subject_id = undo_name:sub(1, #author_prefix) == author_prefix and undo_name:sub(-#name_suffix) == name_suffix and undo_name:sub(#author_prefix + 1, -#name_suffix - 1)
+		return subject_id and (subject_id == "" or is_object_accessible(scope, subject_id)) or false
 	end
-	local function last(forth)
-		--: is(forth, Boolean)
+	local function find_last_name(direction)
+		--: is(direction, store_database.UndoDirection)
 		--: returns(Optional(String))
-		kept.changes:read("doing/any")
-		local doing, change = kept:last_doing(fits, forth)
-		local _, newest = kept:last_doing(fits, false)
-		-- After something new, nobody means what was taken back before that.
-		if forth and change and newest and newest > change then return nil end
-		return doing
+		database.changes:record_read("doing/any")
+		local undo_name, change_number = database:find_last_undo_name(is_accessible_undo_name, direction)
+		local _, newest_change = database:find_last_undo_name(is_accessible_undo_name, "undo")
+		-- After a new change, nobody expects redo to apply what was undone before it.
+		if direction == "redo" and change_number and newest_change and newest_change > change_number then return nil end
+		return undo_name
+	end
+	local function undo_or_redo_last(direction, on_complete)
+		--: is(direction, store_database.UndoDirection)
+		--: is(on_complete, Optional(UndoCallback))
+		--: returns(Optional(UndoResult))
+		local undo_name = find_last_name(direction)
+		return undo_name and undo_or_redo(scope, undo_name, direction, on_complete) or nil
 	end
 	return {
-		says = function()
-			local back, forth = last(false), last(true)
-			local n, other = back and kept:step(back, false), forth and kept:step(forth, true)
-			return n and words_of(scope, n), other and words_of(scope, other)
+		describe_next_steps = function()
+			local undo_name, redo_name = find_last_name("undo"), find_last_name("redo")
+			local undo_change, redo_change = undo_name and database:find_next_undo_step(undo_name, "undo"), redo_name and database:find_next_undo_step(redo_name, "redo")
+			return undo_change and decode_description(scope, undo_change), redo_change and decode_description(scope, redo_change)
 		end,
-		step = function(forth, ended)
-			local doing = last(forth)
-			if not doing then return nil end
-			return step(scope, doing, forth, ended)
-		end,
+		undo_last_change = function(on_complete) return undo_or_redo_last("undo", on_complete) end,
+		redo_last_change = function(on_complete) return undo_or_redo_last("redo", on_complete) end,
 	}
 end
 
-function thing_of(scope, id)
-	--: is(scope, Scope)
+function create_stored_object(scope, id)
+	--: is(scope, AccessScope)
 	--: is(id, String)
 	--: returns(StoredObject)
-	local function things(ids)
+	local function create_stored_objects(ids)
 		--: is(ids, List(String))
 		--: returns(List(StoredObject))
-		local list = {}
-		--: is(list, List(StoredObject))
-		for i, other in ipairs(ids) do list[i] = thing_of(scope, other) end
-		return list
+		local objects = {}
+		--: is(objects, List(StoredObject))
+		for i, linked_object_id in ipairs(ids) do objects[i] = create_stored_object(scope, linked_object_id) end
+		return objects
 	end
-	local function word(field, after)
+	local function create_value_reference(field, is_after_change)
 		--: is(field, String)
-		--: is(after, Boolean)
-		-- What can't be read now can't be read through words either.
-		if field ~= "title" and scope.kept:find(id) and scope.kept:is_known(scope.kept:find(id) or 0) and not inside(scope, id) then
+		--: is(is_after_change, Boolean)
+		-- A value that can't be read can't be read through a description either.
+		if field ~= "title" and scope.database:find_object_number(id) and scope.database:was_ever_changed(scope.database:find_object_number(id) or 0) and not is_object_accessible(scope, id) then
 			error("only the title of this can be read here", 0)
 		end
-		local one = { thing = id, field = field, after = after }
-		--: is(one, Word)
-		scope.issued.words[one] = { thing = id, field = field, after = after }
-		return one
+		local reference = { object_id = id, referenced_field = field, is_after_change = is_after_change }
+		--: is(reference, DescriptionPart)
+		scope.issued_records.issued_description_parts[reference] = { object_id = id, referenced_field = field, is_after_change = is_after_change }
+		return reference
 	end
-	local thing = {
+	local object = {
 		id = id,
-		text = function(field) return text(scope, id, field) end,
-		number = function(field) return number(scope, id, field) end,
-		flag = function(field) return flag(scope, id, field) end,
+		text = function(field) return get_text(scope, id, field) end,
+		number = function(field) return get_number(scope, id, field) end,
+		flag = function(field) return get_boolean(scope, id, field) end,
 		link = function(field)
-			local to = linked_id(scope, read(scope, id, field))
-			return to and thing_of(scope, to)
+			local linked_object_id = get_linked_object_id(scope, get_encoded_value(scope, id, field))
+			return linked_object_id and create_stored_object(scope, linked_object_id)
 		end,
-		links = function(field) return things(links(scope, id, field)) end,
-		content = function(field) return content_of(scope, read(scope, id, field)) end,
-		list_child_objects = function(with_deleted) return things(parts(scope, id, with_deleted)) end,
-		is_deleted = function() return flag(scope, id, "gone") == true end,
-		said = function(field)
-			read(scope, id, field)
-			local kept, all = scope.kept, {}
-			--: is(all, List(Said))
-			local thing, name = kept:find(id), kept:name(field)
-			if not thing or not name then return all end
-			for _, one in ipairs(kept:statements(thing)) do
-				local value, made = nil, nil
-				if one.field == name then value, made = kept:valid(thing, name, one.source, 0, nil) end
-				local change = made and kept:changed(made)
+		links = function(field) return create_stored_objects(list_linked_object_ids(scope, id, field)) end,
+		content = function(field) return create_content(scope, get_encoded_value(scope, id, field)) end,
+		list_child_objects = function(with_deleted) return create_stored_objects(list_child_object_ids(scope, id, with_deleted)) end,
+		is_deleted = function() return get_boolean(scope, id, "gone") == true end,
+		list_field_statements = function(field)
+			get_encoded_value(scope, id, field)
+			local database, statements = scope.database, {}
+			--: is(statements, List(FieldStatement))
+			local object_number, field_number = database:find_object_number(id), database:find_name_number(field)
+			if not object_number or not field_number then return statements end
+			for _, address in ipairs(database:get_statements(object_number)) do
+				local value, written_by = nil, nil
+				if address.field == field_number then value, written_by = database:get_statement_value(object_number, field_number, address.source, 0, nil) end
+				local change = written_by and database:get_change(written_by)
 				if value and change then
-					all[#all + 1] = { value = packed.plain(value), link = linked_id(scope, value), content = content_of(scope, value), author = { program = change.program, version = change.version } }
+					statements[#statements + 1] = { value = record_encoding.decode_plain_value(value), linked_object_id = get_linked_object_id(scope, value), content = create_content(scope, value), author = { program = change.program_name, version = change.program_version } }
 				end
 			end
-			table.sort(all, function(a, b)
-				--: is(a, Said)
-				--: is(b, Said)
+			table.sort(statements, function(a, b)
+				--: is(a, FieldStatement)
+				--: is(b, FieldStatement)
 				return a.author.program < b.author.program
 			end)
-			return all
+			return statements
 		end,
-		look = function() return look_at(scope, id) end,
+		create_snapshot = function() return create_object_snapshot(scope, id) end,
 		set = function(field, value)
-			if value == nil then write(scope, id, field, nil, packed.NOTHING) else write(scope, id, field, nil, packed.value(value)) end
+			if value == nil then write_value(scope, id, field, nil, record_encoding.ENCODED_NULL) else write_value(scope, id, field, nil, record_encoding.encode_value(value)) end
 		end,
-		set_link = function(field, thing)
-			local to = thing and linkable(scope, thing)
-			local kept = scope.kept
-			if to and field == "of" and is_lost(kept, kept:add(to)) then error("what this would be on is deleted", 0) end
-			write(scope, id, field, nil, to and packed.link(scope.kept:add(to)) or packed.NOTHING)
+		set_link = function(field, linked_object)
+			local linked_object_id = linked_object and get_linkable_object_id(scope, linked_object)
+			local database = scope.database
+			if linked_object_id and field == "of" and is_deleted_or_reverted(database, database:ensure_object_number(linked_object_id)) then error("what this would be on is deleted", 0) end
+			write_value(scope, id, field, nil, linked_object_id and record_encoding.encode_link(scope.database:ensure_object_number(linked_object_id)) or record_encoding.ENCODED_NULL)
 		end,
 		set_content = function(field, content)
-			if not content then return write(scope, id, field, nil, packed.NOTHING) end
-			local named, kept, contents = scope.issued.contents[content], scope.kept, scope.shared.contents
-			if not named or not contents then error("this is no content of this store", 0) end
-			-- What nothing names isn't kept forever. In a change nobody can take it away any more.
-			if not kept:is_content(named.hash) and not contents:is_there(named.hash) then error("this content no longer exists, because it was never used", 0) end
-			write(scope, id, field, nil, packed.content(named.hash, named.size))
+			if not content then return write_value(scope, id, field, nil, record_encoding.ENCODED_NULL) end
+			local reference, database, files = scope.issued_records.issued_contents[content], scope.database, scope.shared_state.content_storage
+			if not reference or not files then error("this is no content of this store", 0) end
+			-- A content that nothing refers to is deleted some time later. During a change, nobody can delete it.
+			if not database:is_known_content(reference.hash) and not files:has_content(reference.hash) then error("this content no longer exists, because it was never used", 0) end
+			write_value(scope, id, field, nil, record_encoding.encode_content_reference(reference.hash, reference.size))
 		end,
-		unsay = function(field) write(scope, id, field, nil, nil) end,
-		add_object_link = function(field, thing, at) write(scope, id, field, linkable(scope, thing), packed.value(at)) end,
-		remove_link = function(field, thing) write(scope, id, field, linkable(scope, thing), packed.NOTHING) end,
-		delete = function() delete(scope, id) end,
-		restore = function() restore(scope, id) end,
-		before = function(field) return word(field, false) end,
-		after = function(field) return word(field, true) end,
-		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
-		doing = function(name) return doing_of(scope, id, name) end,
-		was = function(field, before, most) return was(scope, id, field, before or math.huge, most or MOST) end,
-		at = function(change) return look_at(scope_at(scope, change), id) end,
-		log = function(before, most)
-			read(scope, id, "of")
-			return log_of(scope, { id }, before or 2 ^ 53, most or MOST)
+		remove_own_statement = function(field) write_value(scope, id, field, nil, nil) end,
+		add_object_link = function(field, linked_object, position) write_value(scope, id, field, get_linkable_object_id(scope, linked_object), record_encoding.encode_value(position)) end,
+		remove_link = function(field, linked_object) write_value(scope, id, field, get_linkable_object_id(scope, linked_object), record_encoding.ENCODED_NULL) end,
+		delete = function() delete_object(scope, id) end,
+		restore = function() restore_object(scope, id) end,
+		describe_value_before = function(field) return create_value_reference(field, false) end,
+		describe_value_after = function(field) return create_value_reference(field, true) end,
+		change = function(description, run_change, on_complete) return run_or_queue_change(scope, "", function() return encode_description(scope, description) end, run_change, on_complete) end,
+		get_undo_history = function(name) return create_undo_history(scope, id, name) end,
+		list_past_values = function(field, before_change, max_count) return list_past_values(scope, id, field, before_change or math.huge, max_count or DEFAULT_MAX_COUNT) end,
+		at = function(change_number) return create_object_snapshot(create_past_scope(scope, change_number), id) end,
+		log = function(before_change, max_count)
+			get_encoded_value(scope, id, "of")
+			return list_changes_to_objects(scope, { id }, before_change or 2 ^ 53, max_count or DEFAULT_MAX_COUNT)
 		end,
-		put_back = function(change, field) put_back(scope, id, change, field) end,
+		restore_state = function(change_number, field) restore_object_state(scope, id, change_number, field) end,
 	}
-	--: is(thing, StoredObject)
-	scope.issued.things[thing] = { scope = scope, id = id }
-	return thing
+	--: is(object, StoredObject)
+	scope.issued_records.issued_objects[object] = { scope = scope, id = id }
+	return object
 end
 
 -- Finding -----------------------------------------------------------------------------------------------------------------
 
--- Whether something on another part can make it wrong, so all of them have to be known.
-local function is_about_all(condition)
+-- Whether a statement of another descendant can make the condition false, so all of them have to be known.
+local function needs_whole_tree(condition)
 	--: is(condition, property.Condition)
 	--: returns(Boolean)
 	if condition.discriminator == "not" then return true end
 	if condition.discriminator ~= "any of" then return false end
-	for _, one in ipairs(condition.conditions) do if is_about_all(one) then return true end end
+	for _, nested_condition in ipairs(condition.conditions) do if needs_whole_tree(nested_condition) then return true end end
 	return false
 end
 
--- What a query asks for.
-local function asked(scope, query)
-	--: is(scope, Scope)
+-- Translates a query for query_results.
+local function create_object_query(scope, query)
+	--: is(scope, AccessScope)
 	--: is(query, Query)
-	--: returns(found.Wanted)
-	local kept, root, kind, with_parts, links = scope.kept, scope.root, query.object_type, query.with_parts == true, {}
-	--: is(links, List(found.Link))
-	-- Copies, as whoever asked can change theirs later.
+	--: returns(query_results.ObjectQuery)
+	local database, root_id, object_type, includes_parts, links = scope.database, scope.root_id, query.object_type, query.with_parts == true, {}
+	--: is(links, List(query_results.LinkCondition))
+	-- Copied, because the caller can change its table later.
 	for field, ids in pairs(query.links or {}) do
-		local all = type(ids) == "string" and { ids } or ids
-		--: is(all, List(String))
-		for _, id in ipairs(all) do links[#links + 1] = { field = field, id = id } end
+		local required_ids = type(ids) == "string" and { ids } or ids
+		--: is(required_ids, List(String))
+		for _, id in ipairs(required_ids) do links[#links + 1] = { field = field, id = id } end
 	end
-	-- leading: those that things can be found by. of_all: those that need all parts
-	local conditions, leading, of_all, has_more = {}, {}, {}, false
-	--: is(conditions, List(property.Condition)); is(leading, List(found.Leading)); is(of_all, List(property.Condition))
-	for _, one in ipairs(property.case_fold_conditions(query.conditions or {})) do
-		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
-			conditions[#conditions + 1] = one
-			if kept.values:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
+	-- indexed_conditions: Those that the index can find objects by. whole_tree_conditions: Those that need all descendants.
+	local conditions, indexed_conditions, whole_tree_conditions, has_unindexed_conditions = {}, {}, {}, false
+	--: is(conditions, List(property.Condition)); is(indexed_conditions, List(query_results.IndexedCondition)); is(whole_tree_conditions, List(property.Condition))
+	for _, condition in ipairs(property.case_fold_conditions(query.conditions or {})) do
+		if includes_parts and needs_whole_tree(condition) then whole_tree_conditions[#whole_tree_conditions + 1], has_unindexed_conditions = condition, true else
+			conditions[#conditions + 1] = condition
+			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time would reveal something.
+			if not root_id and database.property_index:create_condition_cursors(condition)[1] then indexed_conditions[#indexed_conditions + 1] = { condition = condition, position_in_query = #conditions } else has_unindexed_conditions = true end
 		end
 	end
-	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.
-	-- Names that nothing uses yet can be used later, so they're looked up each time.
-	local function meets(thing, i, at)
-		--: is(thing, Number); is(i, Number)
-		--: is(at, Optional(Number))
+	-- Whether an object by itself meets a requirement: one of the links, or after them, one of the conditions.
+	-- A name or object that doesn't exist yet can be created later, so it's looked up each time.
+	local function object_meets_requirement(object_number, requirement_number, as_of_change)
+		--: is(object_number, Number); is(requirement_number, Number)
+		--: is(as_of_change, Optional(Number))
 		--: returns(Boolean)
-		local link = links[i]
+		local link = links[requirement_number]
 		if not link then
-			return property.matches_case_folded_conditions(kept:says(thing, at), { conditions[i - #links] }) == true
+			return property.matches_case_folded_conditions(database:get_searchable_properties(object_number, as_of_change), { conditions[requirement_number - #links] }) == true
 		end
-		local name, to = kept:name(link.field), kept:find(link.id)
-		if not name or not to then return false end
-		local single = kept:heard(thing, name, 0, at)
-		if single and packed.linked(single) == to then return true end
-		local item = kept:heard(thing, name, to, at)
-		return item ~= nil and item ~= packed.NOTHING
+		local field_number, linked_number = database:find_name_number(link.field), database:find_object_number(link.id)
+		if not field_number or not linked_number then return false end
+		local single_value = database:get_effective_value(object_number, field_number, 0, as_of_change)
+		if single_value and record_encoding.decode_link(single_value) == linked_number then return true end
+		local item_value = database:get_effective_value(object_number, field_number, linked_number, as_of_change)
+		return item_value ~= nil and item_value ~= record_encoding.ENCODED_NULL
 	end
-	local count = #links + #conditions
-	local function never() return false end
-	--: is(never, found.Try)
-	local function always() return true end
-	--: is(always, found.Try)
-	local function trying(thing, at, parts_then, met)
-		--: is(thing, Number); is(met, Optional(Number))
-		--: is(at, Optional(Number))
-		--: is(parts_then, Optional(Map(Number, List(Number))))
-		--: returns(found.Try)
-		if kept:is_gone(thing, at) or root and not inside(scope, kept:id(thing)) then return never end
-		if kind then
-			local own = kept:kind(thing, at)
-			if own == 0 or own ~= kept:name(kind) then return never end
+	local requirement_count = #links + #conditions
+	local function never_matches() return false end
+	--: is(never_matches, query_results.MatchStepFunction)
+	local function always_matches() return true end
+	--: is(always_matches, query_results.MatchStepFunction)
+	local function create_match_step_function(object_number, as_of_change, changed_children, met_requirement)
+		--: is(object_number, Number); is(met_requirement, Optional(Number))
+		--: is(as_of_change, Optional(Number))
+		--: is(changed_children, Optional(Map(Number, List(Number))))
+		--: returns(query_results.MatchStepFunction)
+		if database:is_deleted(object_number, as_of_change) or root_id and not is_object_accessible(scope, database:get_object_id(object_number)) then return never_matches end
+		if object_type then
+			local own_type = database:get_object_type(object_number, as_of_change)
+			if own_type == 0 or own_type ~= database:find_name_number(object_type) then return never_matches end
 		end
-		if count + #of_all == 0 then return kept:was_there(thing, at) and always or never end
-		local missing, of = {}, kept:name("of")
-		--: is(missing, List(Number))
-		for i = 1, count do if i ~= met and not meets(thing, i, at) then missing[#missing + 1] = i end end
-		if #missing == 0 and #of_all == 0 then return always end
-		if not with_parts then return never end
-		local all, known, next_, last, together = { thing }, { [thing] = true }, 1, 0, {}
-		--: is(together, List(property.Property))
-		if #of_all > 0 then for i, one in ipairs(kept:says(thing, at)) do together[i] = one end end
-		if not of then return #missing == 0 and property.matches_case_folded_conditions(together, of_all) == true and always or never end
-		--: is(all, List(Number))
-		--: is(known, Map(Number, Boolean))
-		local function look_at(part)
-			--: is(part, Number)
+		if requirement_count + #whole_tree_conditions == 0 then return database:had_statements(object_number, as_of_change) and always_matches or never_matches end
+		local missing_requirements, parent_field = {}, database:find_name_number("of")
+		--: is(missing_requirements, List(Number))
+		for i = 1, requirement_count do if i ~= met_requirement and not object_meets_requirement(object_number, i, as_of_change) then missing_requirements[#missing_requirements + 1] = i end end
+		if #missing_requirements == 0 and #whole_tree_conditions == 0 then return always_matches end
+		if not includes_parts then return never_matches end
+		local tree_numbers, known_objects, tree_index, last_child, tree_properties = { object_number }, { [object_number] = true }, 1, 0, {}
+		--: is(tree_properties, List(property.Property))
+		if #whole_tree_conditions > 0 then for i, own_property in ipairs(database:get_searchable_properties(object_number, as_of_change)) do tree_properties[i] = own_property end end
+		if not parent_field then return #missing_requirements == 0 and property.matches_case_folded_conditions(tree_properties, whole_tree_conditions) == true and always_matches or never_matches end
+		--: is(tree_numbers, List(Number))
+		--: is(known_objects, Map(Number, Boolean))
+		local function check_child(child_number)
+			--: is(child_number, Number)
 			--: returns()
-			if known[part] or kept:on(part, at) ~= all[next_] or kept:is_gone(part, at) then return end
-			all[#all + 1], known[part] = part, true
-			for i = #missing, 1, -1 do if meets(part, missing[i] or 0, at) then table.remove(missing, i) end end
-			if #of_all > 0 then for _, one in ipairs(kept:says(part, at)) do together[#together + 1] = one end end
+			if known_objects[child_number] or database:get_parent(child_number, as_of_change) ~= tree_numbers[tree_index] or database:is_deleted(child_number, as_of_change) then return end
+			tree_numbers[#tree_numbers + 1], known_objects[child_number] = child_number, true
+			for i = #missing_requirements, 1, -1 do if object_meets_requirement(child_number, missing_requirements[i] or 0, as_of_change) then table.remove(missing_requirements, i) end end
+			if #whole_tree_conditions > 0 then for _, child_property in ipairs(database:get_searchable_properties(child_number, as_of_change)) do tree_properties[#tree_properties + 1] = child_property end end
 		end
-		return function(most)
-			local whole = all[next_]
-			if not whole then return false end
-			local found_parts = kept:linking(of, whole, last, most)
-			for _, part in ipairs(found_parts) do look_at(part) end
-			local reached = found_parts[most]
-			if reached then
-				last = reached
+		return function(max_count)
+			local parent_number = tree_numbers[tree_index]
+			if not parent_number then return false end
+			local child_numbers = database:list_linking_objects(parent_field, parent_number, last_child, max_count)
+			for _, child_number in ipairs(child_numbers) do check_child(child_number) end
+			local last_listed = child_numbers[max_count]
+			if last_listed then
+				last_child = last_listed
 			else
-				for _, part in ipairs(parts_then and parts_then[whole] or {}) do look_at(part) end
-				next_, last = next_ + 1, 0
+				for _, child_number in ipairs(changed_children and changed_children[parent_number] or {}) do check_child(child_number) end
+				tree_index, last_child = tree_index + 1, 0
 			end
-			if #missing == 0 and #of_all == 0 then return true end
-			if not all[next_] then return #missing == 0 and property.matches_case_folded_conditions(together, of_all) == true end
+			if #missing_requirements == 0 and #whole_tree_conditions == 0 then return true end
+			if not tree_numbers[tree_index] then return #missing_requirements == 0 and property.matches_case_folded_conditions(tree_properties, whole_tree_conditions) == true end
 			return nil
 		end
 	end
-	return { kind = kind, order = query.order, links = links, with_parts = with_parts, leading = leading, has_more = has_more, root = root, trying = trying, meets = meets,
-		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
+	return { object_type_name = object_type, sort_field = query.order, links = links, includes_parts = includes_parts, indexed_conditions = indexed_conditions, has_unindexed_conditions = has_unindexed_conditions, root_object_id = root_id, create_match_step_function = create_match_step_function, object_meets_requirement = object_meets_requirement,
+		is_object_accessible = function(object_number) return is_object_accessible(scope, database:get_object_id(object_number)) end }
 end
 
-function store_of(scope)
-	--: is(scope, Scope)
+function create_store(scope)
+	--: is(scope, AccessScope)
 	--: returns(Store)
-	local kept, root = scope.kept, scope.root
-	local function is_here(id)
+	local database, root_id = scope.database, scope.root_id
+	local function is_accessible_id(id)
 		--: is(id, String)
 		--: returns(Boolean)
-		local thing = kept:find(id)
-		return thing ~= nil and kept:is_known(thing) and inside(scope, id)
+		local object_number = database:find_object_number(id)
+		return object_number ~= nil and database:was_ever_changed(object_number) and is_object_accessible(scope, id)
 	end
 	return {
-		find_object = function(id) return is_here(id) and thing_of(scope, id) or nil end,
-		receive = function()
-			local contents, shared = scope.shared.contents, scope.shared
-			if not contents then return nil, "this store was opened without its contents" end
-			local incoming, why = contents:begin()
-			if not incoming then return nil, why end
-			local is_over, trouble = false, nil
-			--: is(trouble, Optional(String))
+		find_object = function(id) return is_accessible_id(id) and create_stored_object(scope, id) or nil end,
+		create_incoming_content = function()
+			local files, shared_state = scope.shared_state.content_storage, scope.shared_state
+			if not files then return nil, "this store was opened without its contents" end
+			local incoming, error_message = files:create_incoming_file()
+			if not incoming then return nil, error_message end
+			local is_finished, first_error = false, nil
+			--: is(first_error, Optional(String))
 			return {
 				write = function(bytes)
-					if is_over then return nil, "this is over" end
-					local ok, reason = incoming:write(bytes)
-					trouble = trouble or reason
-					return ok, reason
+					if is_finished then return nil, "this is over" end
+					local ok, append_error = incoming:append(bytes)
+					first_error = first_error or append_error
+					return ok, append_error
 				end,
-				finish = function(done)
-					if is_over then error("this is over", 0) end
-					is_over = true
+				finish = function(on_complete)
+					if is_finished then error("this is over", 0) end
+					is_finished = true
 					incoming:close()
-					-- A part of it is another content.
-					if trouble then
-						contents:drop(incoming.name)
+					-- Part of the bytes would be a different content.
+					if first_error then
+						files:remove_incoming_file(incoming.name)
 					end
-					shared.take(incoming.name, nil, done, trouble)
+					shared_state.queue_content(incoming.name, nil, on_complete, first_error)
 				end,
 				cancel = function()
-					if is_over then return end
-					is_over = true
+					if is_finished then return end
+					is_finished = true
 					incoming:close()
-					contents:drop(incoming.name)
+					files:remove_incoming_file(incoming.name)
 				end,
 			}
 		end,
-		create_object = function() return thing_of(scope, hash.hex_from_bytes(kept.random(16))) end,
-		-- In a smaller store it's another name than outside, or a program could ask what there is.
-		named = function(name) return thing_of(scope, hash.hex_from_bytes(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
-		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
-		doing = function(name) return doing_of(scope, root or "", name) end,
-		doings = function(name) return doings_of(scope, name) end,
+		create_object = function() return create_stored_object(scope, hash.hex_from_bytes(database.random_bytes(16))) end,
+		-- A limited store has its own names. Otherwise, a program could find out what exists outside.
+		get_named_object = function(name) return create_stored_object(scope, hash.hex_from_bytes(hash.sha256((root_id and "in " .. root_id .. "\0" or "") .. name)):sub(1, 32)) end,
+		change = function(description, run_change, on_complete) return run_or_queue_change(scope, "", function() return encode_description(scope, description) end, run_change, on_complete) end,
+		get_undo_history = function(name) return create_undo_history(scope, root_id or "", name) end,
+		get_combined_undo_history = function(name) return create_combined_undo_history(scope, name) end,
 		find_objects = function(query)
-			return scope.shared.lists:find(asked(scope, query))
+			return scope.shared_state.object_lists:find_objects(create_object_query(scope, query))
 		end,
-		within = function(thing)
-			local id = linkable(scope, thing)
-			if not inside(scope, id) then error("this isn't in here", 0) end
-			return store_of({ kept = kept, shared = scope.shared, issued = scope.issued, author = scope.author, root = id, at = nil })
+		create_limited_store = function(object)
+			local id = get_linkable_object_id(scope, object)
+			if not is_object_accessible(scope, id) then error("this isn't in here", 0) end
+			return create_store({ database = database, shared_state = scope.shared_state, issued_records = scope.issued_records, author = scope.author, root_id = id, as_of_change = nil })
 		end,
-		log = function(before, most) return log_of_store(scope, before or 2 ^ 53, most or MOST) end,
-		moment = function(time) return kept:moment(time) end,
-		at = function(change)
-			local past = scope_at(scope, change)
+		log = function(before_change, max_count) return list_store_changes(scope, before_change or 2 ^ 53, max_count or DEFAULT_MAX_COUNT) end,
+		find_last_change_until = function(unix_seconds) return database:find_last_change_until(unix_seconds) end,
+		at = function(change_number)
+			local past_scope = create_past_scope(scope, change_number)
 			return {
-				find_object = function(id) return is_here(id) and look_at(past, id) or nil end,
-				find_objects = function(query) return scope.shared.lists:past(asked(scope, query), change) end,
+				find_object = function(id) return is_accessible_id(id) and create_object_snapshot(past_scope, id) or nil end,
+				find_objects = function(query) return scope.shared_state.object_lists:find_past_objects(create_object_query(scope, query), change_number) end,
 			}
 		end,
-		put_back = function(change)
-			local things, known = {}, {}
-			--: is(things, List(Number))
-			--: is(known, Map(Number, Boolean))
-			kept:changed_since(change, 2 ^ 53, 2 ^ 31, function(thing)
-				--: is(thing, Number)
-				if not known[thing] then things[#things + 1], known[thing] = thing, true end
+		restore_objects = function(change_number)
+			local object_numbers, known_objects = {}, {}
+			--: is(object_numbers, List(Number))
+			--: is(known_objects, Map(Number, Boolean))
+			database:for_each_changed_object(change_number, 2 ^ 53, 2 ^ 31, function(object_number)
+				--: is(object_number, Number)
+				if not known_objects[object_number] then object_numbers[#object_numbers + 1], known_objects[object_number] = object_number, true end
 			end)
-			for _, thing in ipairs(things) do
-				local id = kept:id(thing)
-				if inside(scope, id) then put_back(scope, id, change, nil) end
+			for _, object_number in ipairs(object_numbers) do
+				local id = database:get_object_id(object_number)
+				if is_object_accessible(scope, id) then restore_object_state(scope, id, change_number, nil) end
 			end
 		end,
 	}
 end
 
 function M.open(options)
-	--: is(options, Options)
+	--: is(options, StoreOptions)
 	--: returns(Optional(StoreManager), Optional(String))
-	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, clock = options.clock,
-		now_ms = options.now_ms, is_helped = options.helper ~= nil })
-	if not opened then return nil, why end
-	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()
-	--: is(named, Map(Content, Named))
-	--: is(things, Map(StoredObject, Given))
-	--: is(words, Map(Word, Meant))
-	local issued = { things = things, words = words, contents = named }
-	--: is(issued, Issued)
-	local queue = {}
-	--: is(queue, List(Waiting))
-	local later, helper = options.later or function() end, options.helper
-	-- What has to be on the disk, for want of a helper.
-	local settling = {}
-	--: is(settling, List(Function({}, {})))
-	local function is_helped()
+	local opened_database, error_message = store_database.open_store_database({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+		now_ms = options.now_ms, is_helped = options.store_worker ~= nil })
+	if not opened_database then return nil, error_message end
+	local database, issued_objects, issued_description_parts, issued_contents = opened_database, weak_map(), weak_map(), weak_map()
+	--: is(issued_contents, Map(Content, ContentReference))
+	--: is(issued_objects, Map(StoredObject, IssuedObject))
+	--: is(issued_description_parts, Map(DescriptionPart, ValueReference))
+	local issued_records = { issued_objects = issued_objects, issued_description_parts = issued_description_parts, issued_contents = issued_contents }
+	--: is(issued_records, IssuedRecords)
+	local queued_changes = {}
+	--: is(queued_changes, List(QueuedChange))
+	local schedule_processing, store_worker = options.schedule_processing or function() end, options.store_worker
+	-- Waiting for this process to sync, without a worker process.
+	local sync_callbacks = {}
+	--: is(sync_callbacks, List(Function({}, {})))
+	local function is_worker_running()
 		--: returns(Boolean)
-		return helper ~= nil and helper.is_there()
+		return store_worker ~= nil and store_worker.is_running()
 	end
-	local function tidy() if helper and helper.is_there() then helper.tidy() else later() end end
-	local anywhere = nil
-	--: is(anywhere, Optional(Scope))
-	-- Contents that this process brings in, for want of a helper.
-	-- told: when it was last said how far a change is.
-	local contents, jobs, coming, told = options.contents, {}, 0, 0
-	--: is(jobs, List({ step = contents_of_stores.Step, done = Function({ Optional(String), Optional(Number), Optional(String) }, {}) }))
-	-- refused: it came to nothing already, which is said later as well.
-	local function take(name, path, done, refused)
+	local function notify_pending_work() if store_worker and store_worker.is_running() then store_worker.notify_pending_work() else schedule_processing() end end
+	local user_scope = nil
+	--: is(user_scope, Optional(AccessScope))
+	-- import_jobs: Contents that this process stores, without a worker process.
+	local files, import_jobs, pending_import_count, progress_notified_at_ms = options.content_files, {}, 0, 0
+	--: is(import_jobs, List({ step = content_files.StoreContentStep, done = Function({ Optional(String), Optional(Number), Optional(String) }, {}) }))
+	-- earlier_error: The content is already lost. This is also reported later rather than at once.
+	local function queue_content(name, path, on_complete, earlier_error)
 		--: is(name, String)
 		--: is(path, Optional(String))
-		--: is(done, Function({ Optional(Content), Optional(String) }, {}))
-		--: is(refused, Optional(String))
+		--: is(on_complete, Function({ Optional(Content), Optional(String) }, {}))
+		--: is(earlier_error, Optional(String))
 		--: returns()
-		local why_not = refused or not contents and "this store was opened without its contents" or nil
-		if not contents or why_not then
-			jobs[#jobs + 1] = { step = function() return true, nil, nil, why_not end, done = function(_, _, why) done(nil, why) end }
-			return later()
+		local refusal = earlier_error or not files and "this store was opened without its contents" or nil
+		if not files or refusal then
+			import_jobs[#import_jobs + 1] = { step = function() return true, nil, nil, refusal end, done = function(_, _, import_error) on_complete(nil, import_error) end }
+			return schedule_processing()
 		end
-		coming = coming + 1
-		local function finish(hashed, size, why)
-			--: is(hashed, Optional(String)); is(size, Optional(Number)); is(why, Optional(String))
+		pending_import_count = pending_import_count + 1
+		local function finish(digest, size, error_message)
+			--: is(digest, Optional(String)); is(size, Optional(Number)); is(error_message, Optional(String))
 			--: returns()
-			coming = coming - 1
-			kept.changes:tell("taking")
-			done(hashed and anywhere and content_of(anywhere, packed.content(hashed, size or 0)) or nil, why)
+			pending_import_count = pending_import_count - 1
+			database.changes:notify_readers("taking")
+			on_complete(digest and user_scope and create_content(user_scope, record_encoding.encode_content_reference(digest, size or 0)) or nil, error_message)
 		end
-		local function here()
-			jobs[#jobs + 1] = { step = contents:taking(name, path), done = finish }
-			later()
+		local function store_in_this_process()
+			import_jobs[#import_jobs + 1] = { step = files:create_store_step_function(name, path), done = finish }
+			schedule_processing()
 		end
-		kept.changes:tell("taking")
-		if not helper or not helper.is_there() then return here() end
-		helper.take(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
+		database.changes:notify_readers("taking")
+		if not store_worker or not store_worker.is_running() then return store_in_this_process() end
+		store_worker.store_content(name, path, function(is_done, digest, size, import_error) if is_done then finish(digest, size, import_error) else store_in_this_process() end end)
 	end
-	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
-		contents = contents, take = take }
-	--: is(shared, Shared)
-	anywhere = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
+	local shared_state = { now_ms = options.now_ms, object_lists = query_results.create_object_lists(database, options.memory, options.now_ms, schedule_processing, notify_pending_work), queued_changes = queued_changes, schedule_processing = schedule_processing, notify_database_work = notify_pending_work, log = options.log,
+		content_storage = files, queue_content = queue_content }
+	--: is(shared_state, SharedState)
+	user_scope = { database = database, shared_state = shared_state, issued_records = issued_records, author = USER_AUTHOR, root_id = nil, as_of_change = nil }
 	return {
-		person = store_of({ kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }),
-		for_program = function(author, thing)
+		user_store = create_store({ database = database, shared_state = shared_state, issued_records = issued_records, author = USER_AUTHOR, root_id = nil, as_of_change = nil }),
+		create_program_store = function(author, object)
 			if author.program == "" or author.program:find("\0", 1, true) then error("a program needs a name", 0) end
-			if not packed.is_text(author.program .. "\n" .. author.version) then error("not a name: it isn't UTF-8", 0) end
-			local given = thing and things[thing]
-			if thing and not given then error("this is no thing of this store", 0) end
-			-- A copy, so that nobody can change afterwards who is speaking.
-			return store_of({ kept = kept, shared = shared, issued = issued, author = { program = author.program, version = author.version }, root = given and given.id, at = nil })
+			if not record_encoding.is_utf8(author.program .. "\n" .. author.version) then error("not a name: it isn't UTF-8", 0) end
+			local issued_object = object and issued_objects[object]
+			if object and not issued_object then error("this is no thing of this store", 0) end
+			-- Copied, so nobody can change the author afterward.
+			return create_store({ database = database, shared_state = shared_state, issued_records = issued_records, author = { program = author.program, version = author.version }, root_id = issued_object and issued_object.id, as_of_change = nil })
 		end,
-		notice = function() return kept:notice() end,
-		erase = function(list, says, ended)
-			--: is(list, List(StoredObject)); is(says, List(Word)); is(ended, Optional(CompletionCallback))
-			local scope = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
-			--: is(scope, Scope)
+		detect_external_changes = function() return database:detect_external_changes() end,
+		erase_objects = function(objects, description, on_complete)
+			--: is(objects, List(StoredObject)); is(description, List(DescriptionPart)); is(on_complete, Optional(CompletionCallback))
+			local scope = { database = database, shared_state = shared_state, issued_records = issued_records, author = USER_AUTHOR, root_id = nil, as_of_change = nil }
+			--: is(scope, AccessScope)
 			local ids = {} --: is(ids, List(String))
-			for i, one in ipairs(list) do
-				local given = things[one]
-				if not given then error("this is no thing of this store", 0) end
-				ids[i] = given.id
+			for i, object in ipairs(objects) do
+				local issued_object = issued_objects[object]
+				if not issued_object then error("this is no thing of this store", 0) end
+				ids[i] = issued_object.id
 			end
-			return perform(scope, "", function() return pack_words(scope, says) end, function()
+			return run_or_queue_change(scope, "", function() return encode_description(scope, description) end, function()
 				for _, id in ipairs(ids) do
-					for _, other in ipairs(all_inside(scope, id)) do
-						local thing = kept:find(other)
-						if thing then kept:erase(thing) end
+					for _, descendant_id in ipairs(list_object_tree_ids(scope, id)) do
+						local object_number = database:find_object_number(descendant_id)
+						if object_number then database:erase_object(object_number) end
 					end
 				end
-			end, ended)
+			end, on_complete)
 		end,
-		take_in = function(path, done) take(contents and contents:new_name() or "", path, done) end,
-		taking = function()
-			kept.changes:read("taking")
-			return coming
+		import_file = function(path, on_complete) queue_content(files and files:create_incoming_name() or "", path, on_complete) end,
+		get_pending_import_count = function()
+			database.changes:record_read("taking")
+			return pending_import_count
 		end,
-		path_of = function(content)
-			local one = named[content]
-			if not one or not contents then error("this is no content of this store", 0) end
-			return contents:path(one.hash)
+		get_content_path = function(content)
+			local reference = issued_contents[content]
+			if not reference or not files then error("this is no content of this store", 0) end
+			return files:get_path(reference.hash)
 		end,
-		work = function(ms)
-			local from = options.now_ms()
-			-- What somebody did comes first, then what somebody looks at, then what nobody notices.
-			local is_free = do_waiting(shared, true, ms)
-			local is_going = kept.going ~= nil
-			if is_going and from - told >= TOLD_MS then
-				told = from
-				kept.changes:tell("waiting")
+		process_pending_work = function(max_run_ms)
+			local started_at_ms = options.now_ms()
+			-- In the order of importance: the user's changes, then the lists on the screen, then what nobody notices.
+			local is_queue_empty = run_queued_changes(database, shared_state, true, max_run_ms)
+			local has_paused_change = database.pausable_change ~= nil
+			if has_paused_change and started_at_ms - progress_notified_at_ms >= PROGRESS_INTERVAL_MS then
+				progress_notified_at_ms = started_at_ms
+				database.changes:notify_readers("waiting")
 			end
-			-- Lists that wait for being sorted.
-			local has_orders = kept:has_orders()
-			if not has_orders and helper then helper.tidy() end
-			-- Each gets its share.
-			local more, is_locked = shared.lists:work(is_going and 0 or ms), false
-			-- One piece each time, as somebody waits for it, but not for the next picture.
-			local job = jobs[1]
-			if job then
-				local is_done, hashed, size, reason = job.step()
+			-- Lists that wait for objects to be sorted.
+			local has_no_requested_orders = database:retry_requested_orders()
+			if not has_no_requested_orders and store_worker then store_worker.notify_pending_work() end
+			-- Each kind of work gets its share.
+			local has_more_work, is_locked = shared_state.object_lists:process_pending_work(has_paused_change and 0 or max_run_ms), false
+			-- One piece per call: someone waits for it, but not for the next frame.
+			local import_job = import_jobs[1]
+			if import_job then
+				local is_done, digest, size, import_error = import_job.step()
 				if is_done then
-					table.remove(jobs, 1)
-					job.done(hashed, size, reason)
+					table.remove(import_jobs, 1)
+					import_job.done(digest, size, import_error)
 				end
 			end
-			-- At least a little of it, however long the rest took.
-			if not more and is_free and not is_helped() then
+			-- At least one step, however long the rest took.
+			if not has_more_work and is_queue_empty and not is_worker_running() then
 				do
-					more, is_locked = kept:finish_erasing(function(named, time)
-						--: is(named, String); is(time, Number)
-						if contents then contents:erase(named, time) end
+					has_more_work, is_locked = database:finish_erasing(function(digest, erased_at_unix_seconds)
+						--: is(digest, String); is(erased_at_unix_seconds, Number)
+						if files then files:remove_erased_content(digest, erased_at_unix_seconds) end
 					end)
 				end
-				if not more then repeat more, is_locked = kept:tidy() until not more or is_locked or options.now_ms() - from >= ms end
-				if settling[1] and kept:settle() then
-					local done = settling
-					settling = {}
-					for _, one in ipairs(done) do one() end
+				if not has_more_work then repeat has_more_work, is_locked = database:process_pending_work() until not has_more_work or is_locked or options.now_ms() - started_at_ms >= max_run_ms end
+				if sync_callbacks[1] and database:sync_to_disk() then
+					local callbacks = sync_callbacks
+					sync_callbacks = {}
+					for _, callback in ipairs(callbacks) do callback() end
 				end
-				if is_locked then more = false end
-				is_locked = is_locked or settling[1] ~= nil
+				if is_locked then has_more_work = false end
+				is_locked = is_locked or sync_callbacks[1] ~= nil
 			end
-			-- What is sorted now can be shown so.
-			if more or is_going or jobs[1] or shared.lists:work(0) then return 0 end
-			return (is_locked or not is_free or not kept:has_orders()) and AGAIN_MS or nil
+			-- Lists can now use what was just sorted.
+			if has_more_work or has_paused_change or import_jobs[1] or shared_state.object_lists:process_pending_work(0) then return 0 end
+			return (is_locked or not is_queue_empty or not database:retry_requested_orders()) and RETRY_DELAY_MS or nil
 		end,
-		waiting = function()
-			kept.changes:read("waiting")
-			return #queue, kept:progress()
+		get_pending_change_count = function()
+			database.changes:record_read("waiting")
+			return #queued_changes, database:get_change_progress()
 		end,
-		settle = function(done)
-			if not is_helped() and not kept.going and kept:settle() then return true end
-			local function wait()
-				settling[#settling + 1] = done
-				later()
+		sync = function(on_synced)
+			if not is_worker_running() and not database.pausable_change and database:sync_to_disk() then return true end
+			local function sync_later()
+				sync_callbacks[#sync_callbacks + 1] = on_synced
+				schedule_processing()
 			end
-			if helper and helper.is_there() then helper.settle(function(is_settled) if is_settled then done() else wait() end end) else wait() end
+			if store_worker and store_worker.is_running() then store_worker.sync(function(is_synced) if is_synced then on_synced() else sync_later() end end) else sync_later() end
 			return false
 		end,
 		close = function()
-			local from, left = options.now_ms(), #queue
-			while not do_waiting(shared, false, CLOSING_MS) and options.now_ms() - from < CLOSING_MS do
-				-- Not while something goes forward.
-				if #queue < left or kept.going then from, left = options.now_ms(), #queue end
+			local last_progress_at_ms, queued_count = options.now_ms(), #queued_changes
+			while not run_queued_changes(database, shared_state, false, CLOSE_TIMEOUT_MS) and options.now_ms() - last_progress_at_ms < CLOSE_TIMEOUT_MS do
+				-- The timeout only counts without progress.
+				if #queued_changes < queued_count or database.pausable_change then last_progress_at_ms, queued_count = options.now_ms(), #queued_changes end
 			end
-			if queue[1] then options.log(#queue .. " changes are lost, as another process was writing all the time") end
-			if coming > 0 then options.log(coming .. " contents weren't in yet and are lost") end
-			if helper then helper.close() end
-			kept:close()
-			return #queue
+			if queued_changes[1] then options.log(#queued_changes .. " changes are lost, as another process was writing all the time") end
+			if pending_import_count > 0 then options.log(pending_import_count .. " contents weren't in yet and are lost") end
+			if store_worker then store_worker.close() end
+			database:close()
+			return #queued_changes
 		end,
 	}
 end
 
+M.StoreWorker = StoreWorker
 return M

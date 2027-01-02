@@ -2,7 +2,7 @@
 --
 --   web_loading.new(options) -> Loading
 --     network: linux.network's. settings(), allow(rule): the rules for everything, as pdog.web_access has them. files, saving, now_unix_seconds, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
---     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image's read
+--     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image_reader's read
 --   Loading:
 --     access: an pdog.web_access. may_schema(address), allow_schema(host) -> why not, or nil; host nil: everything
 --     get(address, path, is_once, told): told(bytes), or told(nil, why). path: of the document that has the picture, or nil. is_once: whatever the rules say
@@ -12,19 +12,20 @@ local drawn_document = require("pdog.drawn_document")
 local indexed = require("search.indexed_source")
 local on_disk = require("files.file_system")
 local networks = require("net.network")
-local paints = require("draw.gradients_and_images")
-local pictures = require("image.image")
+local paints = require("draw.paint")
+local pictures = require("image.image_reader")
 local remote_pictures = require("pdog.remote_images")
 local results = require("results")
 local rules = require("pdog.web_rules")
 local savings = require("files.save_queue")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local web_access = require("pdog.web_access")
 
 --: local Network = networks.Network
 --: local Fit = drawn_document.Fit
---: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
+--: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.FileSystem, saving = savings.SaveQueue, now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
 --:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.GetStorageProperties, read_picture = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
+--: is_data_type(Options)
 --: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), way = document_way.Web, drawn = drawn_document.Web }
 
 local M = {}
@@ -36,7 +37,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Loading)
 	local access = web_access.new({ settings = o.settings, allow = o.allow, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
-	local pictures = remote_pictures.new({ to = o.network.create_tcp_connector, secure = o.network.secure, tools = o.network.dependencies, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, now_unix_seconds = o.now_unix_seconds, log = o.log })
+	local pictures = remote_pictures.new({ to = o.network.create_tcp_connector, secure = o.network.create_tls_connector, tools = o.network.dependencies, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, now_unix_seconds = o.now_unix_seconds, log = o.log })
 	local function get(address, path, is_once, told)
 		--: is(address, String); is(path, Optional(String)); is(is_once, Boolean); is(told, remote_pictures.Heard)
 		--: returns(results.Operation)
@@ -62,7 +63,7 @@ function M.new(o)
 		local is_over = false
 		local running = get(address, path, is_once, function(bytes, why)
 			if not bytes then return done(nil, why) end
-			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { fit = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
+			o.read_picture({ path = nil, bytes = bytes, vector_image_scale = nil }, { max_output_size = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
 		end)
 		return { cancel = function()
 			is_over = true

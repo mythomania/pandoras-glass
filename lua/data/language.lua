@@ -32,7 +32,31 @@ M.WHOLE = -1
 -- above, behind: comments. why: what is wrong with it. note: what one should know of it, though nothing is wrong. uses: how many other places mean this very one, so that they change with it; nil: none.
 --: Entry = { key = String, node_type = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, start_byte = Number, end_byte = Number, first = Number, full_end_byte = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, trailing_comment = Optional(String), error_message = Optional(String), info_message = Optional(String), uses = Optional(Number) }
 -- ends: where it's closed, or the end of the text.
---: ContainerContent = { at = Number, key = String, node_type = String, count = Number, size = Number, entry = Function({ Number }, { Optional(Entry) }), item = Function({ Number }, { Optional(Entry) }), item_at = Function({ Number }, { Number }), item_of = Function({ String }, { Optional(Number) }), ends = Number, is_closed = Boolean, listed = Optional(Listed) }
+local ContainerContent = {} --: is_interface(ContainerContent)
+ContainerContent.at = {} --: is_interface_field(ContainerContent.at, Number)
+ContainerContent.key = {} --: is_interface_field(ContainerContent.key, String)
+ContainerContent.node_type = {} --: is_interface_field(ContainerContent.node_type, String)
+ContainerContent.count = {} --: is_interface_field(ContainerContent.count, Number)
+ContainerContent.size = {} --: is_interface_field(ContainerContent.size, Number)
+function ContainerContent.entry(entry_index)
+	--: is(entry_index, Number)
+	--: returns(Optional(Entry))
+end
+function ContainerContent.item(item_index)
+	--: is(item_index, Number)
+	--: returns(Optional(Entry))
+end
+function ContainerContent.item_at(byte_offset)
+	--: is(byte_offset, Number)
+	--: returns(Number)
+end
+function ContainerContent.item_of(item_key)
+	--: is(item_key, String)
+	--: returns(Optional(Number))
+end
+ContainerContent.ends = {} --: is_interface_field(ContainerContent.ends, Number)
+ContainerContent.is_closed = {} --: is_interface_field(ContainerContent.is_closed, Boolean)
+ContainerContent.listed = {} --: is_interface_field(ContainerContent.listed, Optional(Listed))
 --: Listed = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
 -- key: of the entry that it was about, as it is then, or nil if there is none. after: where that is. lost: how many comments go with it.
 --: Edit = { parts = List(edits.TextReplacement), key = Optional(String), after = Number, lost = Number }
@@ -42,9 +66,86 @@ M.WHOLE = -1
 --: Mistake = { byte_offset = Number, error_message = String }
 -- doc: as it was. from, to: what of it is another text now, by: how much longer that is.
 --: Before = { doc = Doc, from = Number, to = Number, by = Number }
---: Doc = { content = pieces.PieceTree, get_text_range = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), get_container_content = Function({ Number, String }, { ContainerContent }), around = Function({ Number }, { List(Entry) }), mistakes = Function({ Optional(Function({}, {})) }, { List(Mistake) }), apart = Optional(Function({}, { Doc })), tell_parts = Optional(Function({}, {})), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
+local Doc = {} --: is_interface(Doc)
+Doc.content = {} --: is_interface_field(Doc.content, pieces.PieceTree)
+function Doc.get_text_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(String)
+end
+function Doc.whole()
+	--: returns(String)
+end
+function Doc.found()
+	--: returns(Optional(List(Mistake)))
+end
+function Doc.get_container_content(value_start_byte, container_key)
+	--: is(value_start_byte, Number); is(container_key, String)
+	--: returns(ContainerContent)
+end
+function Doc.around(byte_offset)
+	--: is(byte_offset, Number)
+	--: returns(List(Entry))
+end
+function Doc.mistakes(pause)
+	--: is(pause, Optional(Function({}, {})))
+	--: returns(List(Mistake))
+end
+Doc.apart = {} --: is_interface_field(Doc.apart, Optional(Function({}, { Doc })))
+Doc.tell_parts = {} --: is_interface_field(Doc.tell_parts, Optional(Function({}, {})))
+function Doc.set(entry, value_source)
+	--: is(entry, Entry); is(value_source, String)
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.set_all(value_changes)
+	--: is(value_changes, List(Value))
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.add_all(insertions)
+	--: is(insertions, List(Place))
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.rename(entry, new_name)
+	--: is(entry, Entry); is(new_name, String)
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.move(entry, direction)
+	--: is(entry, Entry); is(direction, Number)
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.remove(removed_entries)
+	--: is(removed_entries, List(Entry))
+	--: returns(Optional(Edit), Optional(String))
+end
+function Doc.add(container_start_byte, container_key, preceding_entry_count, new_entries)
+	--: is(container_start_byte, Number); is(container_key, String); is(preceding_entry_count, Number); is(new_entries, List(New))
+	--: returns(Optional(Edit), Optional(String))
+end
 --: Pause = Optional(Function({}, {}))
---: Language = { read = Function({ pieces.PieceTree, Optional(Before), Pause }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+local Language = {} --: is_interface(Language)
+function Language.read(content, text_before, pause)
+	--: is(content, pieces.PieceTree); is(text_before, Optional(Before)); is(pause, Pause)
+	--: returns(Doc)
+end
+function Language.source_of(typed_text, value_kind)
+	--: is(typed_text, String); is(value_kind, String)
+	--: returns(Optional(String), Optional(String))
+end
+function Language.typed_of(doc, entry)
+	--: is(doc, Doc); is(entry, Entry)
+	--: returns(String, Boolean, Optional(String))
+end
+function Language.glimpse(doc, entry)
+	--: is(doc, Doc); is(entry, Entry)
+	--: returns(String)
+end
+function Language.copied(doc, copied_entries)
+	--: is(doc, Doc); is(copied_entries, List(Entry))
+	--: returns(String)
+end
+function Language.pieces(pasted_text, needs_names)
+	--: is(pasted_text, String); is(needs_names, Boolean)
+	--: returns(Optional(List(New)), Optional(String))
+end
 
 function M.holds_others(entry)
 	--: is(entry, Entry)
@@ -90,4 +191,7 @@ function M.read_text(spoken, text)
 	return spoken.read(pieces.from_text(text), nil, nil)
 end
 
+M.ContainerContent = ContainerContent
+M.Doc = Doc
+M.Language = Language
 return M

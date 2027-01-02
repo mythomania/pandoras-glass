@@ -16,6 +16,7 @@ local zones = require("times.time_zones")
 
 
 --: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, zone = zones.TimeZone, say = Function({ String }, {}), file_name = String }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
@@ -25,9 +26,8 @@ return function(o)
 	local stores_at = state .. "/stores"
 	local function open_store()
 		--: returns(Optional(stores.StoreManager), Optional(String))
-		if not sys.files.make_private(stores_at) then return nil, "can't create " .. stores_at end
-		return sys.open_object_store(require("files.former_app_name").path_in(sys.files, stores_at))
-
+		if not sys.files.create_private_directories(stores_at) then return nil, "can't create " .. stores_at end
+		return sys.open_object_store(stores_at .. "/pdog")
 	end
 	local keeper, why_no_store = open_store()
 	if not keeper then log("The clipboard history is only kept until the program ends: " .. tostring(why_no_store)) end

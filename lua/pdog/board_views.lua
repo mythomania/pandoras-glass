@@ -11,6 +11,22 @@ local results = require("results")
 --: What = { file = files.File, text = Optional(results.Content(String)), format = String }
 --: ToChange = { file = files.File, format = String, edits = List(boards.Edit) }
 --: Changed = { content = results.Content(String), unfit = List(boards.Edit) }
---: BoardViews = { change = results.ReadOnly(Function({ ToChange, results.ResultCallback(Changed) }, { results.Operation })), read = results.ReadOnly(Function({ What, results.ResultCallback(results.Content(String)) }, { results.Operation })) }
+local BoardViews = {} --: is_interface(BoardViews)
+function BoardViews.change(board_change_request, on_board_views_change_result)
+	--: is(board_change_request, ToChange)
+	--: is(on_board_views_change_result, results.ResultCallback(Changed))
+	--: returns(results.Operation)
+end
+function BoardViews.read(board_read_request, on_board_views_read_result)
+	--: is(board_read_request, What)
+	--: is(on_board_views_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(results.Operation)
+end
 
-return {}
+local board_views_interface_function_effects = {
+	[BoardViews.change] = { changes_nothing_observable = true },
+	[BoardViews.read] = { changes_nothing_observable = true },
+}
+--: is(board_views_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { BoardViews = BoardViews, board_views_interface_function_effects = board_views_interface_function_effects }

@@ -15,7 +15,7 @@ local kind = { id = "glass", label = "Glass", keywords = "lens distort refractio
 	return x * by, y * by
 end, draw = function(on, x, y, r)
 	-- Light from the top left.
-	on:shape({ x = x - r, y = y - r, w = 2 * r, h = 2 * r, corner_radius = r }, { discriminator = "linear", x0 = x - r * 0.7, y0 = y - r * 0.7, x1 = x + r * 0.7, y1 = y + r * 0.7,
+	on:shape({ x = x - r, y = y - r, width = 2 * r, height = 2 * r, corner_radius = r }, { discriminator = "linear", x0 = x - r * 0.7, y0 = y - r * 0.7, x1 = x + r * 0.7, y1 = y + r * 0.7,
 		color_stops = { { 0, 0x40ffffff }, { 0.35, 0x08ffffff }, { 0.7, 0x00ffffff }, { 1, 0x28ffffff } } })
 end }
 --: is(kind, lenses.LensType)

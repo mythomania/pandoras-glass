@@ -9,6 +9,7 @@
 --     trashes(address): whether what is dropped there is moved to the trash (pdog.trash_actions); nil: nothing is
 --   drops.verb(given, folder) -> "copy", "move", "link", "put" (on the shelf) or "trash"; nil if it isn't dropped into a folder, and what is dropped is only opened
 --   drops.text(given, folder) -> for example "Move to “Pictures”", or "" if nothing would happen
+-- A folder that was dragged out of a window's path (handed.DRAGGED_OUT_OF_FOLDER_PATH) is only copied, moved or linked while the keys for that are held, and never moved to the trash.
 --
 -- The keys come from the window under the pointer, or from the start of the drag if the desktop doesn't report them later (window.data_exchange' Given).
 local handed = require("pdog.item_transfer")
@@ -19,6 +20,7 @@ local M = {}
 
 --: local Thing = thing.Resource
 --: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })) }
+--: is_data_type(Options)
 --: Drops = { set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
 
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
@@ -39,9 +41,9 @@ function M.new(o)
 		local held = keys and keys()
 		if not held then return nil end
 		local names = {} --: is(names, List(String))
-		if held.ctrl then names[#names + 1] = "ctrl" end
-		if held.shift then names[#names + 1] = "shift" end
-		if held.alt then names[#names + 1] = "alt" end
+		if held.is_ctrl_pressed then names[#names + 1] = "ctrl" end
+		if held.is_shift_pressed then names[#names + 1] = "shift" end
+		if held.is_alt_pressed then names[#names + 1] = "alt" end
 		return o.keys[table.concat(names, "+")]
 	end
 
@@ -51,14 +53,15 @@ function M.new(o)
 		if not folder then return nil end
 		local holds = o.holds
 		if holds and holds(folder.address) then return "put" end
-		local trashes = o.trashes
-		if trashes and trashes(folder.address) then return (given.types[handed.OWN] or given.types[FILES]) and "trash" or nil end
-		local is_own, wanted = given.types[handed.OWN] == true, asked(given)
-		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
+		local trashes, is_dragged_out_of_folder_path = o.trashes, given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] == true
+		if trashes and trashes(folder.address) then return not is_dragged_out_of_folder_path and (given.media_types[handed.OWN] or given.media_types[FILES]) and "trash" or nil end
+		local is_own, wanted = given.media_types[handed.OWN] == true, asked(given)
+		if wanted == "link" and not (o.can_link and (is_own or given.media_types[FILES])) then wanted = nil end
+		if is_dragged_out_of_folder_path then return wanted end
 		if is_own then return not can_move_own and "copy" or wanted or usual end
 		-- Only files are moved, and only if the other program allows it: a text would be lost if saving it failed.
 		local can_move = given.is_move_allowed
-		if wanted == "move" and not (given.types[FILES] and can_move and can_move()) then wanted = nil end
+		if wanted == "move" and not (given.media_types[FILES] and can_move and can_move()) then wanted = nil end
 		return wanted or "copy"
 	end
 
@@ -74,10 +77,11 @@ function M.new(o)
 		end
 	end, verb = verb, text = function(given, folder)
 		local does = verb(given, folder)
+		if folder and not does and given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] and not (o.trashes and o.trashes(folder.address)) then return "Hold Ctrl to copy or Shift to move" end
 		if not folder or not does then return "" end
-		if does == "put" then return given.types[ON_SHELF] and "" or "Put on shelf" end
+		if does == "put" then return given.media_types[ON_SHELF] and "" or "Put on shelf" end
 		if does == "trash" then return "Move to trash" end
-		if does == "move" and given.types[handed.OWN] and from and from == thing.strip_version(folder.address) then return "" end
+		if does == "move" and given.media_types[handed.OWN] and from and from == thing.strip_version(folder.address) then return "" end
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }
 end

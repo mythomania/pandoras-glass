@@ -3368,3 +3368,54 @@ export function known(first, second) {
 export function top(wave) {
 	return wave.height.get();
 }
+== Module
+-- Interfaces declared as code.
+local M = {}
+
+-- A clock.
+local Clock = {} --: is_interface(Clock)
+function Clock.get_time()
+	--: returns(Number)
+	-- In seconds.
+end
+Clock.clock_name = {} --: is_interface_field(Clock.clock_name, String)
+
+local AlarmClock = {} --: is_interface(AlarmClock); extends(AlarmClock, Clock)
+AlarmClock.get_time = Clock.get_time
+AlarmClock.clock_name = Clock.clock_name
+
+M.read_only_members = { [AlarmClock.get_time] = true } --: is(M.read_only_members, Map(InterfaceMember, Boolean))
+
+function M.is_clock_name_member(member)
+	--: is(member, InterfaceMember)
+	return member == M.AlarmClock.clock_name
+end
+
+M.Clock = Clock
+M.AlarmClock = AlarmClock
+return M
+== JavaScript
+// Interfaces declared as code.
+
+/**
+ * A clock.
+ * @typedef {object} Clock
+ * @property {() => number} get_time
+ * @property {string} clock_name
+ */
+
+// In seconds.
+
+/**
+ * @typedef {object} AlarmClock
+ * @property {() => number} get_time
+ * @property {string} clock_name
+ */
+
+/** @type {Map<symbol, boolean>} */
+export const read_only_members = new Map([[Symbol.for("one.Clock.get_time"), true]]);
+
+/** @param {symbol} member */
+export function is_clock_name_member(member) {
+	return member === Symbol.for("one.Clock.clock_name");
+}

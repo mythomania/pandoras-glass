@@ -10,9 +10,9 @@ local IMPLS = {}
 
 -- In a process of its own, which goes on without this one.
 local function reach_keeper(world, directory, environment)
-	local watching = require("linux.watcher")({ c = support.libc, memory = support.memory, socket = world.sockets })
-	local reach = require("linux.daemon_launcher")({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = world.sockets, now_ms = world.tools.now_ms }, watching.process, "terminals",
-		{ private_directory = directory, stays_ms = 300, keeper_numbers = { 4 * 1048576 } })
+	local watching = require("linux.watcher").create_watcher({ c = support.libc, memory = support.memory, socket_event_loop = world.sockets })
+	local reach = require("linux.daemon_launcher").create_daemon_connector({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket_event_loop = world.sockets, now_ms = world.tools.now_ms }, watching.watch_process, "terminals",
+		{ daemon_folder_path = directory, exit_when_idle_ms = 300, max_kept_bytes = 4 * 1048576 })
 	local list = {}
 	for i, entry in ipairs(environment) do list[i] = { name = entry:match("^[^=]+"), value = entry:match("=(.*)$") } end
 	local reach_broken, cut, mend = world.breakable(reach)

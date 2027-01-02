@@ -9,7 +9,8 @@ local leading = require("files.link_resolution")
 local M = {}
 
 --: Hear = Function({}, {})
---: Options = { files = leading.WatchedFiles, follow = following.Follow, at_of = Function({ String }, { String }) }
+--: Options = { files = leading.WatchPathInspector, follow = following.Follow, at_of = Function({ String }, { String }) }
+--: is_data_type(Options)
 
 function M.new(o)
 	--: is(o, Options)
@@ -28,7 +29,7 @@ function M.new(o)
 			--: returns()
 			if is_over then return end
 			local all, names = leading.list_watch_locations(o.files, path), {} --: is(names, List(String))
-			for i, one in ipairs(all) do names[i] = one.directory .. "\0" .. one.name end
+			for i, one in ipairs(all) do names[i] = one.directory_path .. "\0" .. one.base_name end
 			local now = table.concat(names, "\0")
 			if now == said and not is_replaced then return end
 			local before = stops
@@ -36,7 +37,7 @@ function M.new(o)
 			-- Otherwise folders in both are followed without a gap.
 			if is_replaced then stop_all(before) end
 			for i, one in ipairs(all) do
-				local is_above = one.is_above
+				local is_above = one.is_ancestor
 				local function changed()
 					if is_over then return end
 					again(is_above)
@@ -49,7 +50,7 @@ function M.new(o)
 					hear()
 				end
 				--: is(began, following.Hear)
-				stops[i] = o.follow(o.at_of(one.directory), one.name, changed, began)
+				stops[i] = o.follow(o.at_of(one.directory_path), one.base_name, changed, began)
 			end
 			if not is_replaced then stop_all(before) end
 		end

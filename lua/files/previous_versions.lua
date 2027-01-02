@@ -1,26 +1,32 @@
--- What a file had at an earlier point that somebody compares it with, such as the last commit of a repository.
---
---   Earlier:
---     label: what that point is called, such as "last commit"
---     follow(path, told) -> stop(), or nil if it knows at once that this file has none. told(bytes): as soon as they're known, and again whenever they're others; nil: it has none, or isn't known any more
---   earlier.first(list) -> an Earlier that asks each in turn, and takes the first that doesn't answer nil at once; its label is that of the first
+-- Earlier versions of files to compare with, such as the one in the last commit of a repository.
 local M = {}
 
+-- The callback of PreviousVersionSource.subscribe. Takes the content, or nil if the file has no earlier version or it isn't known any more.
 --: PreviousContentCallback = Function({ Optional(String) }, {})
---: PreviousVersionSource = { label = String, follow = Function({ String, PreviousContentCallback }, { Optional(Function({}, {})) }) }
-
-function M.first_available_source(list)
-	--: is(list, List(PreviousVersionSource))
-	--: returns(PreviousVersionSource)
-	local first = list[1]
-	local own = { label = first and first.label or "", follow = function(path, told)
-		for _, one in ipairs(list) do
-			local stop = one.follow(path, told)
-			if stop then return stop end
-		end
-		return nil
-	end } --: is(own, PreviousVersionSource)
-	return own
+-- label: Names the version, such as "last commit".
+-- subscribe(path, callback): Calls back once the content is known and whenever it changes. Returns a function that unsubscribes, or nil if
+--   it's clear at once that the file has no earlier version.
+local PreviousVersionSource = {} --: is_interface(PreviousVersionSource)
+PreviousVersionSource.label = {} --: is_interface_field(PreviousVersionSource.label, String)
+function PreviousVersionSource.subscribe(file_path, on_content)
+	--: is(file_path, String); is(on_content, PreviousContentCallback)
+	--: returns(Optional(Function({}, {})))
 end
 
+-- Returns a source that uses the first of the sources that doesn't return nil for a path. Its label is the label of the first source.
+function M.create_first_available_source(sources)
+	--: is(sources, List(PreviousVersionSource))
+	--: returns(PreviousVersionSource)
+	local first_source = sources[1]
+	local combined_source = { label = first_source and first_source.label or "", subscribe = function(path, callback)
+		for _, source in ipairs(sources) do
+			local unsubscribe = source.subscribe(path, callback)
+			if unsubscribe then return unsubscribe end
+		end
+		return nil
+	end } --: is(combined_source, PreviousVersionSource)
+	return combined_source
+end
+
+M.PreviousVersionSource = PreviousVersionSource
 return M

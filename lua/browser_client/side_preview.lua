@@ -15,6 +15,7 @@ local thing = require("pdog.resource")
 --:   owner = Function({}, { Function({}, { String }) }),
 --:   open = Function({ parts.Named, presentations.WindowOptions }, { Optional(presentations.Window), Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 -- What is chosen has to stay so for this long until it's opened (ms), so that moving through a folder with the arrow keys asks the computer for nothing on the way.
 local SETTLED_MS = 150
@@ -110,7 +111,7 @@ return function(o)
 			end
 			timer = browser.setTimeout(follow, SETTLED_MS)
 		end
-		reader = changes.reader(function() browser.queueMicrotask(look) end)
+		reader = changes.create_change_reader(function() browser.queueMicrotask(look) end)
 		-- Once the window is on the desk.
 		browser.queueMicrotask(look)
 		local closed = options.on_closed
@@ -119,7 +120,7 @@ return function(o)
 			gone.abort()
 			browser.clearTimeout(timer)
 			local own, take_out = reader, undock
-			if own then changes.forget(own) end
+			if own then changes.stop_tracking_reads(own) end
 			reader, undock = nil, nil
 			clear()
 			if take_out then take_out() end

@@ -16,11 +16,11 @@ local listeners = require("linux.listeners")
 local memories = require("bind.memory")
 local noted = require("pdog_tests.noted")
 local servers = require("web.server")
-local sockets_of = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local values = require("web.json_validation")
 
---: extends(connections.Connection, servers.Connection)
---: extends(listeners.Listener, servers.Listener)
+--: extends(connections.SocketConnection, servers.Connection)
+--: extends(listeners.SocketListener, servers.Listener)
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -98,7 +98,7 @@ end
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
 
---: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.AnswerWriterCallback), ends = List(lines.ChangeResultCallback), done = List(String), during = Function({ String }, {}) }
+--: Songs = { titles = Map(String, String), changes = changes.ChangeLog, waiting = List(lines.AnswerWriterCallback), ends = List(lines.ChangeResultCallback), done = List(String), during = Function({ String }, {}) }
 
 local function songs_of()
 	--: returns(Songs)
@@ -107,7 +107,7 @@ local function songs_of()
 	--: is(ends, List(lines.ChangeResultCallback))
 	--: is(done, List(String))
 	--: is(during, Function({ String }, {}))
-	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.new(), waiting = waiting, ends = ends, done = done, during = during }
+	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.create_change_log(), waiting = waiting, ends = ends, done = done, during = during }
 	--: is(songs, Songs)
 	return songs
 end
@@ -120,7 +120,7 @@ local function things_of(songs)
 		values.expect_argument_count(given, 1)
 		local id = values.expect_text(given[1])
 		return function()
-			songs.changes:read(id)
+			songs.changes:record_read(id)
 			if id == "bad" then error("/home/secret can't be read") end
 			if id == "slow" and not songs.titles.slow then return nil end
 			local title = songs.titles[id]
@@ -596,22 +596,22 @@ local function pump()
 	--: returns()
 	assert(idle_end.fd)
 	while true do
-		local got = idle:recv(16, 0)
-		if not got or not got.served then return end
+		local got = idle:receive(16, 0)
+		if not got or not got.has_served_others then return end
 	end
 end
 
 local OWN = "https://machine.example"
---: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
+--: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { socket_event_loops.Socket }), log = List(String) }
 
-local listen = listeners(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
+local listen = listeners.create_listen_function(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
 local function connect(port)
 	--: is(port, Number)
-	--: returns(sockets_of.Socket)
+	--: returns(socket_event_loops.Socket)
 	local c = support.libc
 	local fd = c.socket(c.AF_INET, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	if not fd or not c.connect(fd, support.memory.view(string.char(c.AF_INET, 0, math.floor(port / 256), port % 256, 127, 0, 0, 1) .. ("\0"):rep(8))) then error("nothing listens at " .. port) end
-	return sockets.socket(fd)
+	return sockets.socket_from_descriptor(fd)
 end
 
 local function house_of(saved, songs, content)
@@ -644,19 +644,19 @@ local QUIET = 60
 
 -- All that comes, until nothing has come for a while (ms) or it is closed.
 local function hear(socket, quiet)
-	--: is(socket, sockets_of.Socket)
+	--: is(socket, socket_event_loops.Socket)
 	--: is(quiet, Optional(Number))
 	--: returns(String, Boolean)
 	local parts, is_closed = {}, false
 	--: is(parts, List(String))
 	while true do
 		pump()
-		local got, why = socket:recv(1000000, quiet or QUIET)
+		local got, why = socket:receive(1000000, quiet or QUIET)
 		if not got then
 			is_closed = why == "closed"
 			break
 		end
-		if got.data == "" and not got.served then break end
+		if got.data == "" and not got.has_served_others then break end
 		parts[#parts + 1] = got.data
 	end
 	return table.concat(parts), is_closed
@@ -737,7 +737,7 @@ end
 local function open(house, cookie)
 	--: is(house, House)
 	--: is(cookie, String)
-	--: returns(sockets_of.Socket, String)
+	--: returns(socket_event_loops.Socket, String)
 	local socket = house.come()
 	socket:send(request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie))
 	local answer = hear(socket)
@@ -939,7 +939,7 @@ function T.requests_of_others()
 	house.clock.now = house.clock.now + 10000 house.handing:schedule_processing()
 	local _, is_closed = hear(slow) eq(is_closed, true)
 	local all = {}
-	--: is(all, List(sockets_of.Socket))
+	--: is(all, List(socket_event_loops.Socket))
 	for i = 1, 129 do all[i] = house.come() end
 	local first, last = all[1], all[129]
 	assert(first and last)
@@ -1041,7 +1041,7 @@ function T.nonsense_over_sockets()
 	-- The end of a connection can arrive late on a busy machine. One that never ends still fails here.
 	for _ = 1, 100 do
 		if #house.handing.http_connections == 0 then break end
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 	eq(#house.handing.http_connections, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
 	for _, message in ipairs(house.log) do

@@ -21,10 +21,10 @@ local looks = require("terminals.looks")
 local parser = require("terminals.parser")
 local pictures = require("terminals.kitty_graphics")
 local rows_of = require("terminals.cell_rows")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local terminal = require("terminals.terminal")
 local utf8 = require("unicode.utf8")
-local widths = require("unicode.width")
+local widths = require("unicode.cell_width")
 
 local M = {}
 
@@ -35,6 +35,7 @@ local byte, char, floor, max, min = string.byte, string.char, math.floor, math.m
 --: Event = OneOf({ discriminator = "rang" }, { discriminator = "wants to copy", text = String, is_selection = Boolean }, { discriminator = "notifies", title = String, text = String }, { discriminator = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { discriminator = "waits for a command" }, { discriminator = "command begins" }, { discriminator = "command ended", exit_code = Optional(Number) })
 --: Colors = { text = Number, back = Number, cursor = Number, palette = Map(Number, Number), is_dark = Boolean }
 --: Options = { columns = Number, rows = Number, history_bytes = Number, answer = Function({ String }, {}), tell = Function({ Event }, {}), decompress = Optional(Function({ String }, { Optional(String) })), has_screen_reading = Optional(Boolean) }
+--: is_data_type(Options)
 --: local CursorShape = terminal.CursorShape
 --: local Cursor = terminal.Cursor
 --: PointerWish = OneOf("none", "presses", "presses and releases", "drags", "moves")
@@ -55,7 +56,7 @@ local LINES = {}
 do
 	local all = { 0xA0, 0x25C6, 0x2592, 0x2409, 0x240C, 0x240D, 0x240A, 0xB0, 0xB1, 0x2424, 0x240B, 0x2518, 0x2510, 0x250C, 0x2514, 0x253C, 0x23BA, 0x23BB, 0x2500,
 		0x23BC, 0x23BD, 0x251C, 0x2524, 0x2534, 0x252C, 0x2502, 0x2264, 0x2265, 0x3C0, 0x2260, 0xA3, 0xB7 }
-	for i, cp in ipairs(all) do LINES[0x5E + i] = utf8.char(cp) end
+	for i, cp in ipairs(all) do LINES[0x5E + i] = utf8.encode_code_point(cp) end
 end
 
 -- Of the modes that can be set: whether they are at first. All others are unknown, and a program that asks is told so.
@@ -81,12 +82,12 @@ function M.harmless(text, longest)
 	--: returns(String)
 	local parts, count = {}, 0
 	--: is(parts, List(String))
-	for _, cp in ipairs(utf8.decode(text)) do
+	for _, cp in ipairs(utf8.decode_lossy(text)) do
 		local is_bad = cp < 32 or cp >= 127 and cp < 160 or cp >= 0x200E and cp <= 0x200F or cp >= 0x2028 and cp <= 0x202E or cp >= 0x2066 and cp <= 0x2069 or cp == 0x061C or cp == 0xFFFD
 			or cp >= 0xE0000 and cp <= 0xE0FFF
 		if count == longest then break end
 		if not is_bad then
-			parts[#parts + 1] = utf8.char(cp)
+			parts[#parts + 1] = utf8.encode_code_point(cp)
 			count = count + 1
 		end
 	end
@@ -393,7 +394,7 @@ function Screen:text(bytes, from, to)
 			-- The letters before the next ASCII, decoded together.
 			local last = at
 			while last < to and (byte(bytes, last + 1) or 0) >= 128 do last = last + 1 end
-			local points, starts = utf8.decode(bytes:sub(at, last))
+			local points, starts = utf8.decode_lossy(bytes:sub(at, last))
 			for i, cp in ipairs(points) do self:point(cp, cp == 0xFFFD and "\239\191\189" or bytes:sub(at + (starts[i] or 0), at + (starts[i + 1] or 0) - 1)) end
 			at = last + 1
 		end
@@ -421,12 +422,12 @@ function Screen:join(cp, text, cells)
 	if column > 1 and row.text[column] == "" then column = column - 1 end
 	local before = row.text[column]
 	if not before or before == " " and cells > 0 then return false end
-	local points = utf8.decode(before)
+	local points = utf8.decode_lossy(before)
 	local count = #points
 	if count >= MOST_POINTS then return cells == 0 end
 	if self.dec[2027] then
 		points[count + 1] = cp
-		if segment.grapheme_breaks(points)[count] then return cells == 0 end
+		if segment.find_grapheme_cluster_boundaries(points)[count] then return cells == 0 end
 	elseif cells > 0 then
 		return false
 	end
@@ -1300,7 +1301,7 @@ local ACTS = {
 	a = function(s, n) s:go(s.x + n(1, 1), s.y) end,
 	b = function(s, n, _, _, text)
 		if not text then return end
-		local cells = widths.get_cell_width(utf8.decode(text)[1] or 32)
+		local cells = widths.get_cell_width(utf8.decode_lossy(text)[1] or 32)
 		for _ = 1, min(n(1, 1), s.columns * s.count) do s:put(text, max(1, cells)) end
 		s.repeated = nil
 	end,
@@ -1428,7 +1429,7 @@ local ACTS = {
 	["$x"] = function(s, n, all)
 		local cp, area = n(1, 32), s:rectangle(all, 2)
 		if not area or cp < 32 or cp > 126 and cp < 160 or cp > 255 then return end
-		local text, style = utf8.char(cp), s.pen:style()
+		local text, style = utf8.encode_code_point(cp), s.pen:style()
 		for y = area.top, area.bottom do
 			local row = s:row(y)
 			rows_of.clear_split_characters(row, area.left, area.right)
@@ -1463,7 +1464,7 @@ local ACTS = {
 		if area then
 			for y = area.top, area.bottom do
 				for column = area.left, area.right do
-					for _, cp in ipairs(utf8.decode(s:row(y).text[column] or " ")) do sum = sum + cp end
+					for _, cp in ipairs(utf8.decode_lossy(s:row(y).text[column] or " ")) do sum = sum + cp end
 				end
 			end
 		end

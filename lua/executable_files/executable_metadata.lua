@@ -27,15 +27,16 @@ local windows = require("executable_files.random_access_reader")
 
 local M = {}
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 --: local Shown = entries.JsonDocumentView
 --: Options = { file_exists = Optional(Function({ String }, { Boolean })) }
+--: is_data_type(Options)
 --: ExecutableMetadataReader = {
 --:   is_named = Function({ String }, { Boolean }),
 --:   matches = Function({ String }, { Boolean }),
 --:   read_json_view = Function({ files.File, Optional(String), results.ResultCallback(Optional(Shown)) }, { results.Operation }),
 --:   icon = Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation }),
---:   find_by = Function({ file_finding.ReadProperties }, { file_finding.ReadProperties }),
+--:   find_by = Function({ file_finding.PropertyReader }, { file_finding.PropertyReader }),
 --: }
 --: Found = { elf = Optional(elfs.Found), pe = Optional(pes.Found) }
 
@@ -65,7 +66,7 @@ local function list_texts(texts)
 	--: is(texts, List(String))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(texts) do out[i] = json.serialize_text(bytes.text(one)) end
+	for i, one in ipairs(texts) do out[i] = json.serialize_text(bytes.utf8_from_utf8_or_latin1(one)) end
 	return "[" .. table.concat(out, ", ") .. "]"
 end
 
@@ -81,16 +82,16 @@ local function show_elf(found, is_there)
 	local interpreter = found.interpreter
 	if interpreter then entries.add_text(out, "Interpreter", interpreter .. (is_there and not is_there(interpreter) and " (not found)" or "")) end
 	entries.add_text(out, "SONAME", found.soname)
-	if #found.needed > 0 then out[#out + 1] = entries.source("Needed libraries", list_texts(found.needed)) end
+	if #found.needed > 0 then out[#out + 1] = entries.create_json_entry("Needed libraries", list_texts(found.needed)) end
 	entries.add_text(out, "RPATH", found.rpath)
 	entries.add_text(out, "RUNPATH", found.runpath)
 	entries.add_text(out, "Build ID", found.build_id)
-	out[#out + 1] = entries.source("Stripped", found.is_stripped and "true" or "false")
-	if found.has_debug_info then out[#out + 1] = entries.source("Debug info", "true") end
+	out[#out + 1] = entries.create_json_entry("Stripped", found.is_stripped and "true" or "false")
+	if found.has_debug_info then out[#out + 1] = entries.create_json_entry("Debug info", "true") end
 	local rows = {} --: is(rows, List(String))
-	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.serialize_text(bytes.text(one.name)), json.serialize_text(one.type), one.size_bytes) end
-	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
-	local shown = { json = entries.write(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
+	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.serialize_text(bytes.utf8_from_utf8_or_latin1(one.name)), json.serialize_text(one.type), one.size_bytes) end
+	if #rows > 0 then out[#out + 1] = entries.create_json_entry("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
+	local shown = { json = entries.serialize_entries(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
 	return shown
 end
 
@@ -132,22 +133,22 @@ local function show_pe(found)
 		local languages = {} --: is(languages, List(Entry))
 		for i, version in ipairs(found.versions) do
 			local strings = {} --: is(strings, List(Entry))
-			for _, one in ipairs(version.strings) do strings[#strings + 1] = entries.text(one.key, one.value) end
-			languages[i] = entries.group(version.language, strings)
+			for _, one in ipairs(version.strings) do strings[#strings + 1] = entries.create_text_entry(one.key, one.value) end
+			languages[i] = entries.create_group_entry(version.language, strings)
 		end
-		out[#out + 1] = entries.group("Version information", languages)
+		out[#out + 1] = entries.create_group_entry("Version information", languages)
 		if #languages == 1 then open[#open + 1] = "/0/Version information" end
 	end
-	if #found.imports > 0 then out[#out + 1] = entries.source("Imported libraries", list_texts(found.imports)) end
-	if #found.delayed_imports > 0 then out[#out + 1] = entries.source("Delay-loaded libraries", list_texts(found.delayed_imports)) end
+	if #found.imports > 0 then out[#out + 1] = entries.create_json_entry("Imported libraries", list_texts(found.imports)) end
+	if #found.delayed_imports > 0 then out[#out + 1] = entries.create_json_entry("Delay-loaded libraries", list_texts(found.delayed_imports)) end
 	entries.add_text(out, "Library name", found.library_name)
 	local exported = found.export_count
-	if exported then out[#out + 1] = entries.source("Exports", json.serialize_number(exported)) end
+	if exported then out[#out + 1] = entries.create_json_entry("Exports", json.serialize_number(exported)) end
 	local rows = {} --: is(rows, List(String))
 	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Virtual bytes": %.0f, "Bytes": %.0f }'):format(json.serialize_text(one.name), one.virtual_bytes, one.size_bytes) end
-	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
+	if #rows > 0 then out[#out + 1] = entries.create_json_entry("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
 	entries.add_text(out, "Manifest", found.manifest)
-	local shown = { json = entries.write(out), open = open } --: is(shown, Shown)
+	local shown = { json = entries.serialize_entries(out), open = open } --: is(shown, Shown)
 	return shown
 end
 
@@ -192,7 +193,7 @@ local function read(file, name, told)
 	local function need(at, count, give)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		if is_over then return end
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = at, byte_count = count }, function(got)
 			if got.discriminator == "done" then return give(got.value) end
 			is_over = true
 			told(got)
@@ -241,23 +242,23 @@ function M.new(o)
 		end)
 	end
 	local function find_by(others)
-		--: is(others, file_finding.ReadProperties)
-		--: returns(file_finding.ReadProperties)
+		--: is(others, file_finding.PropertyReader)
+		--: returns(file_finding.PropertyReader)
 		local function read_properties(file, name, told)
 			--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
 			-- Programs of Linux have no ending.
-			if not name or not is_named(name) and name:find(".", 2, true) then return others.read(file, name, told) end
+			if not name or not is_named(name) and name:find(".", 2, true) then return others.read_properties(file, name, told) end
 			return read(file, name, function(read_)
 				-- Without them, the file can still be found by its name.
 				if read_.discriminator == "failed" then return told(results.success(nil)) end
 				if read_.discriminator ~= "done" then return told(read_) end
 				local found = read_.value
-				if not found then return others.read(file, name, told) end
+				if not found then return others.read_properties(file, name, told) end
 				told(results.success(list_properties(found)))
 			end)
 		end
-		--: is(read_properties, file_finding.ReadPropertiesOf)
-		local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
+		--: is(read_properties, file_finding.ReadPropertiesFunction)
+		local own = { reader_version = others.reader_version .. ", " .. VERSION, read_properties = read_properties } --: is(own, file_finding.PropertyReader)
 		return own
 	end
 	local new = { is_named = is_named, matches = matches, read_json_view = show, icon = icon, find_by = find_by } --: is(new, ExecutableMetadataReader)

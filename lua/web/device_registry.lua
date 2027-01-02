@@ -23,6 +23,7 @@ local MAX_USER_AGENT_BYTES = 400
 -- initial_devices: What on_devices_changed received last.
 -- on_devices_changed(devices): Called immediately with all devices when one was added or removed. Invitations aren't included.
 --: DeviceRegistryOptions = { random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
+--: is_data_type(DeviceRegistryOptions)
 
 local DeviceRegistry = {}
 DeviceRegistry.__index = DeviceRegistry
@@ -40,7 +41,7 @@ function M.new(options)
 	--: is(devices, List(Device))
 	--: is(invitations_by_token_hash, Map(String, DeviceInvitation))
 	for index, device in ipairs(options.initial_devices or {}) do devices[index] = { id = device.id, registered_at_unix_seconds = device.registered_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
-	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random_bytes, now_ms = options.now_ms, unix_time = options.now_unix_seconds, changes = changes.new() }, DeviceRegistry)
+	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random_bytes, now_ms = options.now_ms, unix_time = options.now_unix_seconds, changes = changes.create_change_log() }, DeviceRegistry)
 end
 
 local function notify_devices_changed(self)
@@ -71,7 +72,7 @@ end
 function DeviceRegistry:find_remaining_token_ms(token)
 	--: is(token, String)
 	--: returns(Optional(Number))
-	self.changes:read("words")
+	self.changes:record_read("words")
 	local invitation, now_ms = self.invitations_by_token_hash[hash_secret(token)], self.now_ms()
 	return invitation and invitation.valid_until_ms > now_ms and invitation.valid_until_ms - now_ms or nil
 end
@@ -127,7 +128,7 @@ end
 -- Returns the devices, the one that was connected first at the start. Readers of `changes` are notified when the list changes.
 function DeviceRegistry:list_devices()
 	--: returns(List(DeviceInfo))
-	self.changes:read("list")
+	self.changes:record_read("list")
 	local devices = {}
 	--: is(devices, List(DeviceInfo))
 	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, registered_since_unix_seconds = device.registered_at_unix_seconds, reported_user_agent = device.user_agent, granted_access = device.granted_access, is_connection_private = device.is_connection_private == true } end

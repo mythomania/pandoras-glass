@@ -31,12 +31,49 @@ local M = {}
 --: local Json = json.Json
 -- is_mark: a few words for the line beside the name, instead of a notice.
 --: ModelWarning = { text = String, is_minor = Boolean, is_mark = Optional(Boolean) }
---: ModelRenderer = { bounds_min = List(Number), bounds_max = List(Number), warnings = List(ModelWarning), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), subscribe_to_changes = Function({ Function({}, {}) }, {}), load = Optional(Function({}, {})) }
+local ModelRenderer = {} --: is_interface(ModelRenderer)
+ModelRenderer.bounds_min = {} --: is_interface_field(ModelRenderer.bounds_min, List(Number))
+ModelRenderer.bounds_max = {} --: is_interface_field(ModelRenderer.bounds_max, List(Number))
+ModelRenderer.warnings = {} --: is_interface_field(ModelRenderer.warnings, List(ModelWarning))
+function ModelRenderer.draw(camera_projection, width_px, height_px, on_frame_drawn)
+	--: is(camera_projection, cameras.Projection); is(width_px, Number); is(height_px, Number); is(on_frame_drawn, Function({ Boolean, Optional(String) }, {}))
+	--: returns()
+end
+function ModelRenderer.subscribe_to_changes(on_model_changed)
+	--: is(on_model_changed, Function({}, {}))
+	--: returns()
+end
+ModelRenderer.load = {} --: is_interface_field(ModelRenderer.load, Optional(Function({}, {})))
+
 -- front: a Scene's.
---: OpenedModel = { cameras = List(cameras.FileCamera), front = Number, warnings = List(ModelWarning), create_renderer = Function({ Function({ Optional(ModelRenderer), Optional(String) }, {}) }, {}),
---:     surface = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}) }, { shown.DocumentView }), close = Function({}, {}) }
---: Opener = { open = Function({ way.ViewerContext, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }
+local OpenedModel = {} --: is_interface(OpenedModel)
+OpenedModel.cameras = {} --: is_interface_field(OpenedModel.cameras, List(cameras.FileCamera))
+OpenedModel.front = {} --: is_interface_field(OpenedModel.front, Number)
+OpenedModel.warnings = {} --: is_interface_field(OpenedModel.warnings, List(ModelWarning))
+function OpenedModel.create_renderer(on_renderer_created)
+	--: is(on_renderer_created, Function({ Optional(ModelRenderer), Optional(String) }, {}))
+	--: returns()
+end
+function OpenedModel.surface(get_control_properties, on_surface_resized)
+	--: is(get_control_properties, Function({}, { controls.ControlProperties })); is(on_surface_resized, Function({ Number, Number }, {}))
+	--: returns(shown.DocumentView)
+end
+function OpenedModel.close()
+	--: returns()
+end
+
+local Opener = {} --: is_interface(Opener)
+function Opener.open(viewer_context, on_model_opened)
+	--: is(viewer_context, way.ViewerContext); is(on_model_opened, Function({ Optional(OpenedModel), Optional(String) }, {}))
+	--: returns()
+end
+function Opener.create_thumbnail(max_size_px, on_thumbnail_created, thumbnail_request)
+	--: is(max_size_px, Number); is(on_thumbnail_created, Function({ Optional(way.Thumbnail) }, {})); is(thumbnail_request, way.ThumbnailRequest)
+	--: returns()
+end
+
 --: Options = { now_ms = Function({}, { Number }), opener = Opener }
+--: is_data_type(Options)
 
 local floor, max, min, pi = math.floor, math.max, math.min, math.pi
 
@@ -61,7 +98,7 @@ local STILL = "Large model: shown as an image."
 local function is_model(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	local folded = texts.fold(name)
+	local folded = texts.lowercase_ascii(name)
 	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil or folded:find("%.vrm$") ~= nil
 end
 
@@ -130,7 +167,7 @@ function M.new(o)
 				if why then around.refuse(why) end
 				return told(nil)
 			end
-			local noted, timers = changes.new(), around.kept:timers()
+			local noted, timers = changes.create_change_log(), around.kept:get_timer_queue()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(ModelRenderer)); is(trouble, Optional(String))
 			-- standing: which of the file's cameras the view is from, 0 for none.
@@ -200,22 +237,22 @@ function M.new(o)
 			local wheel = function(_, _, _) end
 			--: is(wheel, Function({ Number, Number, Number }, {}))
 			local function point(p)
-				--: is(p, controls.Pointing)
+				--: is(p, controls.PointerInput)
 				--: returns(Boolean)
 				local seen = view
 				if p.discriminator == "wheel" and seen then
 					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
-					if p.dy == 0 or around.drag_of("content:" .. (p.shift and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
-					wheel(p.dy, p.x, p.y)
+					if p.scroll_dy == 0 or around.drag_of("content:" .. (p.is_shift_pressed and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
+					wheel(p.scroll_dy, p.x, p.y)
 					return true
 				elseif p.discriminator == "press" and seen then
 					if p.button == "right" then return false end
-					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
+					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.is_shift_pressed and "shift+" or p.is_ctrl_pressed and "ctrl+" or "") .. "drag")
 					if does ~= "turn view" and does ~= "pan view" then return false end
 					held, held_x, held_y = does, p.x, p.y
 					return true
 				elseif p.discriminator == "move" and held and seen then
-					local dx, dy = (p.x - held_x) / max(1, p.h), (p.y - held_y) / max(1, p.h)
+					local dx, dy = (p.x - held_x) / max(1, p.element_height), (p.y - held_y) / max(1, p.element_height)
 					held_x, held_y = p.x, p.y
 					if dx ~= 0 or dy ~= 0 then
 						moved()
@@ -246,15 +283,15 @@ function M.new(o)
 				look(new)
 			end
 			wheel = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end
-			local is = { role = "img", name = around.resource.name, focusable = true, is_focus_requested = true, on_pointer_input = function(p)
-				size_w, size_h = p.w, p.h
+			local is = { role = "img", name = around.resource.name, is_focusable = true, is_focus_requested = true, on_pointer_input = function(p)
+				size_w, size_h = p.element_width, p.element_height
 				return point(p)
-			end, pan = function(dx, dy)
+			end, pan_by = function(dx, dy)
 				local seen = view
 				if not seen then return end
 				moved()
 				look(cameras.move(seen, -dx / max(1, size_h), dy / max(1, size_h)))
-			end, can_pan = function() return view ~= nil end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
+			end, can_pan = function() return view ~= nil end, zoom_at = function(dy, x, y) wheel(dy, x, y) end, on_focus_change = function() asks = false end }
 			--: is(is, controls.ControlProperties)
 			local document = opened.surface(function()
 				is.is_focus_requested = asks
@@ -332,16 +369,16 @@ function M.new(o)
 			end
 
 			local chooser = { id = "camera", label = around.label("camera") or "Camera", get_value_text = function()
-				noted:read("camera")
+				noted:record_read("camera")
 				local camera = opened.cameras[standing]
 				return camera and camera.name or nil
-			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
-				noted:read("camera")
+			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
+				noted:record_read("camera")
 				local choices = { { id = "0", label = "Orbit", is_checked = standing == 0 } }
-				--: is(choices, List(choosers.Choice))
+				--: is(choices, List(choosers.ChooserChoice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_checked = standing == index } end
 				return { { label = "", discriminator = "one", choices = choices } }
-			end, pick = function(id)
+			end, select_choice = function(id)
 				if id == "0" then return reset() end
 				for index in ipairs(opened.cameras) do if id == ("%d"):format(index) then return stand(index) end end
 			end }
@@ -392,7 +429,7 @@ function M.new(o)
 				local light, is_other = how.light, (how.smooth or 2) ~= smoothed
 				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
 				if is_other and #lit > 0 then request() end
-				noted:read("says")
+				noted:record_read("says")
 				local sheet, top = around.get_theme("model", around.resource).picture(behind(), around.tried_background()), {} --: is(top, List(things.PageElement))
 				local now = showing
 				local load = now and now.load
@@ -400,13 +437,13 @@ function M.new(o)
 					top[#top + 1] = { discriminator = "text", key = "still", style_rule = sheet.trouble, text = STILL }
 					top[#top + 1] = { discriminator = "group", key = "still ways", style_rule = sheet.both, children = { { discriminator = "button", key = "model_load_anyway", style_rule = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
 				end
-				return { title = name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "model", document = "model", label = name } }
+				return { title = name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "model", document_name = "model", accessible_name = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
 				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
 			end, about = function()
-				noted:read("says")
+				noted:record_read("says")
 				-- What isn't worth a notice, but is to be seen: fewer pixels in its textures than the file has.
 				local now, out = showing, nil --: is(out, Optional(String))
 				for _, lack in ipairs(now and now.warnings or opened.warnings) do
@@ -418,7 +455,7 @@ function M.new(o)
 				if behind() ~= "nothing" then return nil end
 				return {}
 			end, get_status_message = function()
-				noted:read("says")
+				noted:record_read("says")
 				if trouble then return trouble end
 				local now = showing
 				for _, lack in ipairs(now and now.warnings or opened.warnings) do

@@ -13,9 +13,9 @@ local results = require("results")
 
 local M = {}
 
---: local Block = documents.Block
+--: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
---: local Mark = documents.Mark
+--: local Mark = documents.InlineMark
 --: local Note = notebooks.Note
 --: local Page = notebooks.Page
 --: local Notebook = notebooks.Notebook
@@ -57,18 +57,18 @@ local function copied(blocks, without)
 			elseif block.discriminator == "code" then all[i] = { discriminator = "code", text = block.text, marks = marks_of(block), language = block.language }
 			elseif block.discriminator == "list" then
 				local items = {}
-				--: is(items, List(documents.Item))
+				--: is(items, List(documents.ListItem))
 				for k, item in ipairs(block.items) do items[k] = { blocks = inner(item.blocks), is_checked = item.is_checked } end
-				all[i] = { discriminator = "list", items = items, is_numbered = block.is_numbered, first_number = block.first_number }
+				all[i] = { discriminator = "list", items = items, is_ordered = block.is_ordered, first_item_number = block.first_item_number }
 			elseif block.discriminator == "quote" then all[i] = { discriminator = "quote", blocks = inner(block.blocks) }
 			elseif block.discriminator == "group" then all[i] = { discriminator = "group", group_role = block.group_role, blocks = inner(block.blocks) }
 			elseif block.discriminator == "table" then
 				local rows = {}
-				--: is(rows, List(List(documents.Cell)))
+				--: is(rows, List(List(documents.DocumentTableCell)))
 				for k, row in ipairs(block.rows) do
 					local cells = {}
-					--: is(cells, List(documents.Cell))
-					for m, cell in ipairs(row) do cells[m] = { blocks = inner(cell.blocks), is_heading = cell.is_heading, columns = cell.columns, rows = cell.rows } end
+					--: is(cells, List(documents.DocumentTableCell))
+					for m, cell in ipairs(row) do cells[m] = { blocks = inner(cell.blocks), is_header = cell.is_header, column_span = cell.column_span, row_span = cell.row_span } end
 					rows[k] = cells
 				end
 				all[i] = { discriminator = "table", rows = rows }
@@ -82,7 +82,7 @@ end
 local function number_of(blocks, wanted)
 	--: is(blocks, List(Block)); is(wanted, Optional(Block))
 	--: returns(Optional(Number))
-	for i, one in ipairs(documents.texts(blocks)) do if one == wanted then return i end end
+	for i, one in ipairs(documents.list_text_blocks(blocks)) do if one == wanted then return i end end
 	return nil
 end
 
@@ -168,7 +168,7 @@ function M.plan(from, to, told)
 			local function write()
 				--: returns()
 				for _, one in ipairs(showing) do
-					local file, block = added[one.file], documents.texts(one.of.new.blocks)[one.link.number]
+					local file, block = added[one.file], documents.list_text_blocks(one.of.new.blocks)[one.link.number]
 					local links = one.of.new.links or {}
 					if file and block then
 						local shown = { block = block, from_byte = one.link.from_byte, to_byte = one.link.to_byte, is_embedded = one.link.is_embedded, to = { discriminator = "file", file = file } } --: is(shown, notebooks.NewNoteLink)
@@ -212,7 +212,7 @@ function M.plan(from, to, told)
 		for _, own in ipairs(all) do
 			if own.is_out then continue end
 			notes[#notes + 1] = own.new
-			local texts = documents.texts(own.new.blocks)
+			local texts = documents.list_text_blocks(own.new.blocks)
 			local links = {}
 			--: is(links, List(notebooks.NewNoteLink))
 			for _, one in ipairs(own.links) do
@@ -238,7 +238,7 @@ function M.plan(from, to, told)
 					else
 						local at = spot.block and number_of(spot.page.document.blocks, spot.block)
 						if (spot.block or spot.is_part_lost) and not at then lose(title, "the part that a link points to", "it can't be found", name) end
-						links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { discriminator = "new note", note = goal.new, block = at and documents.texts(goal.new.blocks)[at] } }
+						links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { discriminator = "new note", note = goal.new, block = at and documents.list_text_blocks(goal.new.blocks)[at] } }
 					end
 				elseif target.discriminator == "unknown" then lose(title, "a link", target.why, name)
 				else continue end
@@ -346,8 +346,8 @@ function M.plan(from, to, told)
 				continue
 			end
 			for _, mark in ipairs(block.marks) do
-				local is_one = mark.discriminator == "link" or mark.discriminator == "picture" or mark.discriminator == "embedded"
-				if is_one and mark.from_byte == link.from_byte and mark.to_byte == link.to_byte then without[mark] = true end
+				local is_one = mark.discriminator == "link" or mark.discriminator == "image" or mark.discriminator == "embed"
+				if is_one and mark.start_byte == link.from_byte and mark.end_byte == link.to_byte then without[mark] = true end
 			end
 			links[#links + 1] = { number = number, from_byte = link.from_byte, to_byte = link.to_byte, is_embedded = link.is_embedded, to = to_, spot = nil }
 		end

@@ -1,84 +1,84 @@
--- Operations on text that mean the same in UTF-8 and in UTF-16, for code that also runs in a page. There,
--- page/unicode/text_operations.js stands for this file. No position ever comes out of them, and no length but that of size.
---
---   starts(text, beginning) -> whether it begins with that
---   after(text, beginning) -> what follows that beginning, or nil if it begins with something else
---   fold(text) -> with small letters for A to Z, and nothing else changed
---   capital(text) -> with capital letters for a to z, and nothing else changed
---   repeats(text, part) -> whether it is part again and again, at least once
---   size(text) -> how many bytes it takes in UTF-8, to know how much is kept
---   first(text, count) -> its first characters, that many or all it has; characters are those of Unicode
---   last(text, count) -> its last characters, likewise
---   split_at_bytes(text, positions) -> its parts, cut where so many bytes of UTF-8 are before; positions: never falling, and each between two characters
+-- Operations on texts that have the same result in UTF-8 and in UTF-16, for code that also runs in a page. There,
+-- page/unicode/text_operations.js replaces this file. No operation returns a position, and byte counts
+-- and offsets are those in UTF-8.
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
-function M.starts(text, beginning)
+function M.starts_with(text, prefix)
 	--: is(text, String)
-	--: is(beginning, String)
+	--: is(prefix, String)
 	--: returns(Boolean)
-	return text:sub(1, #beginning) == beginning
+	return text:sub(1, #prefix) == prefix
 end
 
-function M.strip_prefix(text, beginning)
+-- Returns the text after the prefix, or nil if the text doesn't start with it.
+function M.strip_prefix(text, prefix)
 	--: is(text, String)
-	--: is(beginning, String)
+	--: is(prefix, String)
 	--: returns(Optional(String))
-	return M.starts(text, beginning) and text:sub(#beginning + 1) or nil
+	return M.starts_with(text, prefix) and text:sub(#prefix + 1) or nil
 end
 
-function M.fold(text)
+-- Converts A to Z to lowercase, and nothing else.
+function M.lowercase_ascii(text)
 	--: is(text, String)
 	--: returns(String)
 	return text:lower()
 end
 
-function M.capital(text)
+-- Converts a to z to uppercase, and nothing else.
+function M.uppercase_ascii(text)
 	--: is(text, String)
 	--: returns(String)
 	return text:upper()
 end
 
+-- Returns whether the text consists of one or more repetitions of `part`.
 function M.is_repetition_of(text, part)
 	--: is(text, String)
 	--: is(part, String)
 	--: returns(Boolean)
-	local times = #text / #part
-	return part ~= "" and times >= 1 and times % 1 == 0 and text == part:rep(times)
+	local repetition_count = #text / #part
+	return part ~= "" and repetition_count >= 1 and repetition_count % 1 == 0 and text == part:rep(repetition_count)
 end
 
-function M.size(text)
+-- Returns the length in bytes that the text has in UTF-8.
+function M.utf8_byte_count(text)
 	--: is(text, String)
 	--: returns(Number)
 	return #text
 end
 
-function M.first_characters(text, count)
+-- Returns the first `count` code points, or the whole text if it has fewer.
+function M.first_code_points(text, count)
 	--: is(text, String)
 	--: is(count, Number)
 	--: returns(String)
-	local _, starts = utf8.decode(text)
-	return text:sub(1, starts[count + 1] or #text)
+	local _, byte_offsets = utf8.decode_lossy(text)
+	return text:sub(1, byte_offsets[count + 1] or #text)
 end
 
-function M.last_characters(text, count)
+-- Returns the last `count` code points, or the whole text if it has fewer.
+function M.last_code_points(text, count)
 	--: is(text, String)
 	--: is(count, Number)
 	--: returns(String)
-	local _, starts = utf8.decode(text)
-	local first = starts[#starts - count]
-	return first and text:sub(first + 1) or text
+	local _, byte_offsets = utf8.decode_lossy(text)
+	local start_offset = byte_offsets[#byte_offsets - count]
+	return start_offset and text:sub(start_offset + 1) or text
 end
 
-function M.split_at_bytes(text, positions)
+-- Splits the text at byte offsets in UTF-8, which must be in ascending order and between code points. Returns one part more than there are
+-- offsets.
+function M.split_at_utf8_byte_offsets(text, byte_offsets)
 	--: is(text, String)
-	--: is(positions, List(Number))
+	--: is(byte_offsets, List(Number))
 	--: returns(List(String))
-	local parts, from = {}, 0
+	local parts, part_start = {}, 0
 	--: is(parts, List(String))
-	for i, to in ipairs(positions) do parts[i], from = text:sub(from + 1, to), to end
-	parts[#parts + 1] = text:sub(from + 1)
+	for i, byte_offset in ipairs(byte_offsets) do parts[i], part_start = text:sub(part_start + 1, byte_offset), byte_offset end
+	parts[#parts + 1] = text:sub(part_start + 1)
 	return parts
 end
 

@@ -1,57 +1,59 @@
--- window.desktop_window_positions on Windows.
---
---   standing(sys) -> Stands, or nil if the screens differ in density: then nothing says how logical pixels go on from one to the next. sys: of windows.native_window's System
-local desks = require("windows.window_events")
-local memories = require("bind.memory")
-local stands = require("window.desktop_window_positions")
-local win = require("c.win")
-local windows = require("window.window")
+-- Implements window.desktop_window_positions on Windows.
+local desktop_window_positions = require("window.desktop_window_positions")
+local monitor_lists = require("windows.monitors")
+local native_windows = require("windows.native_window")
 
---: System = { c = win.Library, memory = memories.Memory, desk = desks.Desk, windows = Map(windows.Window, Function({}, {})) }
+--: local NativeWindowSystem = native_windows.NativeWindowSystem
 
-return function(sys)
-	--: is(sys, System)
-	local c, room = sys.c, 64
-	local function scale_of(screens)
-		--: is(screens, List(desks.Screen))
+-- Returns nil if the monitors differ in scale, because then there are no logical coordinates that all of them share.
+return function(system)
+	--: is(system, NativeWindowSystem)
+	--: returns(Optional(desktop_window_positions.DesktopWindowService))
+	local c, max_window_count = system.c, 64
+	-- Returns nil if there is no common scale.
+	local function find_common_scale(monitors)
+		--: is(monitors, List(monitor_lists.Monitor))
 		--: returns(Optional(Number))
-		local first = screens[1]
-		for _, one in ipairs(screens) do if first and one.scale ~= first.scale then return nil end end
-		return first and first.scale
+		local first_monitor = monitors[1]
+		for _, monitor in ipairs(monitors) do if first_monitor and monitor.scale ~= first_monitor.scale then return nil end end
+		return first_monitor and first_monitor.scale
 	end
-	if not scale_of(sys.desk.screens()) then return nil end
+	if not find_common_scale(system.monitors.list_monitors()) then return nil end
 
-	local function look(told)
-		--: is(told, Function({ Optional(stands.DesktopSnapshot) }, {}))
+	local function read_desktop_snapshot(callback)
+		--: is(callback, Function({ Optional(desktop_window_positions.DesktopSnapshot) }, {}))
 		--: returns()
-		local screens = sys.desk.screens()
-		local scale = scale_of(screens)
-		if not scale then return told(nil) end
-		local numbers = sys.memory.Doubles(room * c.WIN_STAND)
-		local count = c.win_stands(numbers)
-		if not count then return told(nil) end
-		if count > room then
-			room = count + 16
-			return look(told)
+		local monitors = system.monitors.list_monitors()
+		local scale = find_common_scale(monitors)
+		if not scale then return callback(nil) end
+		local window_values = system.memory.Doubles(max_window_count * c.WIN_STAND)
+		local count = c.win_stands(window_values)
+		if not count then return callback(nil) end
+		if count > max_window_count then
+			max_window_count = count + 16
+			return read_desktop_snapshot(callback)
 		end
-		local ours, standing = {}, { screens = {}, windows = {} } --: is(ours, Set(String)); is(standing, stands.DesktopSnapshot)
-		for window in pairs(sys.windows) do if window.tag then ours[window.tag] = true end end
-		for _, one in ipairs(screens) do standing.screens[#standing.screens + 1] = { name = one.name, x = one.all.x / scale, y = one.all.y / scale, w = one.all.w / scale, h = one.all.h / scale } end
-		for i = count - 1, 0, -1 do
-			local at = i * c.WIN_STAND
-			local number = numbers:get(at)
-			local tag = number ~= 0 and ("%d"):format(number) or nil
-			-- What of this program is pinned isn't there for whoever asks.
-			if not tag or ours[tag] then
-				standing.windows[#standing.windows + 1] = { tag = tag, x = numbers:get(at + 1) / scale, y = numbers:get(at + 2) / scale, w = numbers:get(at + 3) / scale, h = numbers:get(at + 4) / scale }
+		local own_tags, snapshot = {}, { screens = {}, windows = {} } --: is(own_tags, Set(String)); is(snapshot, desktop_window_positions.DesktopSnapshot)
+		for window in pairs(system.monitor_change_handlers) do if window.tag then own_tags[window.tag] = true end end
+		for _, monitor in ipairs(monitors) do
+			local bounds = monitor.bounds
+			snapshot.screens[#snapshot.screens + 1] = { name = monitor.name, x = bounds.x / scale, y = bounds.y / scale, width = bounds.width / scale, height = bounds.height / scale }
+		end
+		for window_index = count - 1, 0, -1 do
+			local offset = window_index * c.WIN_STAND
+			local window_number = window_values:get(offset)
+			local tag = window_number ~= 0 and ("%d"):format(window_number) or nil
+			-- Windows of this program without a tag are pinned ones, which aren't part of the snapshot.
+			if not tag or own_tags[tag] then
+				snapshot.windows[#snapshot.windows + 1] = { tag = tag, x = window_values:get(offset + 1) / scale, y = window_values:get(offset + 2) / scale, width = window_values:get(offset + 3) / scale, height = window_values:get(offset + 4) / scale }
 			end
 		end
-		told(standing)
+		callback(snapshot)
 	end
 
-	local out = { read_desktop_snapshot = look, focus_window = function(tag)
-		for window in pairs(sys.windows) do if window.tag == tag then window:switch_to_window() end end
-	-- Each event of the pointer says where the window was then, so nobody has to look whether that's right.
-	end, read_pointer_position = nil, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = false } --: is(out, stands.DesktopWindowService)
-	return out
+	local service = { read_desktop_snapshot = read_desktop_snapshot, focus_window = function(tag)
+		for window in pairs(system.monitor_change_handlers) do if window.tag == tag then window:switch_to_window() end end
+	-- nil, because every pointer event contains the position that the window had at that moment.
+	end, read_pointer_position = nil, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = false } --: is(service, desktop_window_positions.DesktopWindowService)
+	return service
 end

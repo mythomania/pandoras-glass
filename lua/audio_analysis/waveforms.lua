@@ -1,19 +1,26 @@
--- The waveform of a whole audio file, for who is far from the file: a page draws it as the timeline. pdog.serving_waveforms has them.
+-- The waveforms of whole audio files, for clients that can't read the files themselves, such as pages.
 --
---   Waveforms:
---     read(file, told): told once all of the file is measured. levels: for each of COLUMNS stretches of equal length the least and then the largest sample, from -127 to 127,
---       all channels mixed. seconds: how long what they cover is
+-- Remote windows and pages can use Waveforms (waveforms_codec.lua, which lua/web/codecs_from_annotations/write_codecs.lua generates).
 local files = require("files.file")
 local results = require("results")
 
---: local File = files.File
---: local Running = results.Operation
+-- sample_ranges: the smallest and the largest sample of each of COLUMN_COUNT parts of equal length, so 2 * COLUMN_COUNT numbers from -127 to 127. All channels are mixed.
+-- duration_seconds: how much of the file the columns cover.
 --: Waveform = {
---:   levels = List(Number),
---:   seconds = Number,
+--:   sample_ranges = List(Number),
+--:   duration_seconds = Number,
 --: }
---: Waveforms = {
---:   read = results.ImmutableResult(Function({ File, results.ResultCallback(Waveform) }, { Running })),
---: }
+-- read_waveform(file, callback): takes as long as decoding the whole file.
+local Waveforms = {} --: is_interface(Waveforms)
+function Waveforms.read_waveform(waveform_audio_file, on_waveforms_read_waveform_result)
+	--: is(waveform_audio_file, files.File)
+	--: is(on_waveforms_read_waveform_result, results.ResultCallback(Waveform))
+	--: returns(results.Operation)
+end
 
-return { COLUMNS = 128 }
+local waveforms_interface_function_effects = {
+	[Waveforms.read_waveform] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(waveforms_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { COLUMN_COUNT = 128, Waveforms = Waveforms, waveforms_interface_function_effects = waveforms_interface_function_effects }

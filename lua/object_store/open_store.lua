@@ -1,145 +1,145 @@
--- Opens stores (object_store.store) so that no window ever stands still for them: with a process that does what takes long (object_store.store_worker_tasks),
--- and with what is left done in small pieces while the program waits for something.
---
---   keepers({ start, memory, library, wake, files, random, now_unix_seconds, now_ms, log }) -> open
---     start: of worker_process.lua; library: c.sqlite; files: files.file_system's Files
---   open(path) -> a keeper of object_store.store, or nil and why. Makes the file, not its directory. Its large contents are in <path>-contents
---     (object_store.blob_files). Without the process it works, too:
---     then waiting for the disk is felt, a little
+-- Opens stores (object_store.store) in a way that never blocks a window: a worker process does the long tasks
+-- (object_store.store_worker_tasks), and this process does the rest in small steps while the program is idle.
 local c_sqlite = require("c.sqlite")
-local contents = require("object_store.blob_files")
+local content_files = require("object_store.content_files")
 local worker_processes = require("worker_process")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local memories = require("bind.memory")
 local messages = require("object_store.length_prefixed_messages")
 local streams = require("net.streams")
-local things = require("object_store.store")
+local object_store = require("object_store.store")
 
--- For how long it goes on with something before it looks whether something else has to be done.
-local WORK_MS = 4
--- It's told of changes at most so often.
-local TELL_MS = 20
+-- How long process_pending_work may run before the program can do something else.
+local WORK_SLICE_MS = 4
+-- The minimum interval between two notifications of the worker.
+local MIN_NOTIFY_INTERVAL_MS = 20
 
---: Options = { start = worker_processes.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
+-- schedule(callback, at_ms): Calls callback() at this time of now_ms(). Replaces an earlier time for the same callback. nil: cancels it.
+--: OpenStoreOptions = { start_worker_process = worker_processes.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = file_system.FileSystem,
 --:     random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(OpenStoreOptions)
 
-return function(opts)
-	--: is(opts, Options)
+-- Returns open(path), which returns a StoreManager, or nil and an error message. It creates the file if it doesn't exist, but not its
+-- directory. The large contents are in the directory "<path>-contents" (object_store.content_files). If the worker process can't be
+-- started, or ends, this process does its work. Then waiting for the disk is slightly noticeable.
+return function(options)
+	--: is(options, OpenStoreOptions)
+	--: returns(Function({ String }, { Optional(object_store.StoreManager), Optional(String) }))
 
-	-- heard(): the store may have changed in a way that it isn't told of otherwise.
-	local function start(path, heard)
+	-- on_worker_message(): Called after each batch of messages from the worker, and when it ends.
+	local function start_worker(path, on_worker_message)
 		--: is(path, String)
-		--: is(heard, Function({}, {}))
-		--: returns(Optional(things.Helper), Optional(String))
-		local stream, why = opts.start("object_store/store_worker_start.lua", { path })
-		if not stream then return nil, why end
-		local link, is_there = nil, true
+		--: is(on_worker_message, Function({}, {}))
+		--: returns(Optional(object_store.StoreWorker), Optional(String))
+		local stream, error_message = options.start_worker_process("object_store/store_worker_start.lua", { path })
+		if not stream then return nil, error_message end
+		local link, is_running = nil, true
 		--: is(link, Optional(streams.Link))
-		local function say(text)
+		local function send_message(text)
 			--: is(text, String)
 			--: returns()
-			local own = link
-			if own then own:send(messages.framed(text)) end
+			local open_link = link
+			if open_link then open_link:send(messages.encode_message(text)) end
 		end
-		-- Whether it was told lately that there is something to do, and whether there was more since.
-		local is_told, is_more = false, false
-		local function tell()
-			is_told = is_more
-			if not is_more then return end
-			is_more = false
-			say("t")
-			opts.schedule(tell, opts.now_ms() + TELL_MS)
+		-- was_notified: the worker was notified less than MIN_NOTIFY_INTERVAL_MS ago. has_new_work: there was more work since then.
+		local was_notified, has_new_work = false, false
+		local function notify_worker()
+			was_notified = has_new_work
+			if not has_new_work then return end
+			has_new_work = false
+			send_message("t")
+			options.schedule(notify_worker, options.now_ms() + MIN_NOTIFY_INTERVAL_MS)
 		end
-		local settling = {}
-		--: is(settling, List(Function({ Boolean }, {})))
-		local taking = {}
-		--: is(taking, List(Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {})))
-		local function ended()
-			if not is_there then return end
-			is_there = false
-			opts.schedule(tell, nil)
-			local own = link
-			if own then own:close() end
-			local all = settling
-			settling = {}
-			local coming = taking
-			taking = {}
-			for _, done in ipairs(all) do done(false) end
-			for _, done in ipairs(coming) do done(false, nil, nil, nil) end
+		local sync_callbacks = {}
+		--: is(sync_callbacks, List(Function({ Boolean }, {})))
+		local content_callbacks = {}
+		--: is(content_callbacks, List(Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {})))
+		local function stop_worker()
+			if not is_running then return end
+			is_running = false
+			options.schedule(notify_worker, nil)
+			local open_link = link
+			if open_link then open_link:close() end
+			local pending_sync_callbacks = sync_callbacks
+			sync_callbacks = {}
+			local pending_content_callbacks = content_callbacks
+			content_callbacks = {}
+			for _, callback in ipairs(pending_sync_callbacks) do callback(false) end
+			for _, callback in ipairs(pending_content_callbacks) do callback(false, nil, nil, nil) end
 		end
-		local trouble = nil
-		--: is(trouble, Optional(String))
-		local read = messages.reader()
-		link = streams.link(stream, { on_data = function(data)
-			for _, message in ipairs(read(data)) do
-				local kind, rest = message:sub(1, 1), message:sub(2)
-				if kind == "e" then trouble = rest end
-				if kind == "s" then
-					local done = table.remove(settling, 1)
-					if done then done(true) end
+		local worker_error = nil
+		--: is(worker_error, Optional(String))
+		local decode_messages = messages.create_message_decoder()
+		link = streams.create_link(stream, { on_data = function(data)
+			for _, message in ipairs(decode_messages(data)) do
+				local message_type, message_content = message:sub(1, 1), message:sub(2)
+				if message_type == "e" then worker_error = message_content end
+				if message_type == "s" then
+					local callback = table.remove(sync_callbacks, 1)
+					if callback then callback(true) end
 				end
-				if kind == "c" or kind == "x" then
-					local done = table.remove(taking, 1)
-					if done and kind == "c" then done(true, rest:sub(1, 32), tonumber((rest:sub(33))), nil) end
-					if done and kind == "x" then done(true, nil, nil, rest) end
+				if message_type == "c" or message_type == "x" then
+					local callback = table.remove(content_callbacks, 1)
+					if callback and message_type == "c" then callback(true, message_content:sub(1, 32), tonumber((message_content:sub(33))), nil) end
+					if callback and message_type == "x" then callback(true, nil, nil, message_content) end
 				end
 			end
-			heard()
+			on_worker_message()
 		end, on_ended = function()
-			opts.log("the process that helps with " .. path .. " has ended, so this one does its work" .. (trouble and ": " .. trouble or ""))
-			ended()
-			heard()
+			options.log("the process that helps with " .. path .. " has ended, so this one does its work" .. (worker_error and ": " .. worker_error or ""))
+			stop_worker()
+			on_worker_message()
 		end })
-		local helper = { tidy = function()
-				if not is_there then return end
-				is_more = true
-				if not is_told then tell() end
-			end, settle = function(done)
-				settling[#settling + 1] = done
-				say("s")
-			end, take = function(name, from, done)
-				taking[#taking + 1] = done
-				say("c" .. name .. (from and "\0" .. from or ""))
-			end, is_there = function() return is_there end, close = ended }
-		--: is(helper, things.Helper)
-		return helper
+		local store_worker = { notify_pending_work = function()
+				if not is_running then return end
+				has_new_work = true
+				if not was_notified then notify_worker() end
+			end, sync = function(callback)
+				sync_callbacks[#sync_callbacks + 1] = callback
+				send_message("s")
+			end, store_content = function(name, source_path, callback)
+				content_callbacks[#content_callbacks + 1] = callback
+				send_message("c" .. name .. (source_path and "\0" .. source_path or ""))
+			end, is_running = function() return is_running end, close = stop_worker }
+		--: is(store_worker, object_store.StoreWorker)
+		return store_worker
 	end
 
 	return function(path)
 		--: is(path, String)
-		local keeper, is_closed = nil, false
-		--: is(keeper, Optional(things.StoreManager))
-		local function work()
-			local open = keeper
-			local after = open and not is_closed and open.work(WORK_MS)
-			if after then opts.schedule(work, opts.now_ms() + after) end
+		local store_manager, is_closed = nil, false
+		--: is(store_manager, Optional(object_store.StoreManager))
+		local function process_pending_work()
+			local open = store_manager
+			local delay_ms = open and not is_closed and open.process_pending_work(WORK_SLICE_MS)
+			if delay_ms then options.schedule(process_pending_work, options.now_ms() + delay_ms) end
 		end
-		local function later() if not is_closed then opts.schedule(work, opts.now_ms()) end end
-		-- The file has to be a store before somebody helps with it.
-		local first, trouble = things.open({ library = opts.library, memory = opts.memory, path = path, random_bytes = opts.random_bytes, clock = opts.now_unix_seconds,
-			now_ms = opts.now_ms, log = opts.log })
-		if not first then return nil, trouble end
-		local own = contents.open({ files = opts.files, memory = opts.memory, directory = path .. "-contents", random_bytes = opts.random_bytes, clock = opts.now_unix_seconds })
-		local helper, problem = start(path, function()
-			local open = keeper
+		local function schedule_processing() if not is_closed then options.schedule(process_pending_work, options.now_ms()) end end
+		-- Creates the store before the worker process opens it.
+		local temporary_manager, open_error = object_store.open({ library = options.library, memory = options.memory, path = path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+			now_ms = options.now_ms, log = options.log })
+		if not temporary_manager then return nil, open_error end
+		local store_contents = content_files.open_content_files({ files = options.files, memory = options.memory, directory = path .. "-contents", random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds })
+		local store_worker, worker_error = start_worker(path, function()
+			local open = store_manager
 			if open and not is_closed then
-				open.notice()
-				later()
+				open.detect_external_changes()
+				schedule_processing()
 			end
 		end)
-		if not helper then opts.log(problem or "") end
-		local made, why = things.open({ library = opts.library, memory = opts.memory, path = path, random_bytes = opts.random_bytes, clock = opts.now_unix_seconds,
-			now_ms = opts.now_ms, log = opts.log, contents = own, later = later, helper = helper })
-		first.close()
-		if not made then return nil, why end
-		keeper = made
-		if not helper then later() end
-		local close = made.close
-		made.close = function()
+		if not store_worker then options.log(worker_error or "") end
+		local opened_manager, reopen_error = object_store.open({ library = options.library, memory = options.memory, path = path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+			now_ms = options.now_ms, log = options.log, content_files = store_contents, schedule_processing = schedule_processing, store_worker = store_worker })
+		temporary_manager.close()
+		if not opened_manager then return nil, reopen_error end
+		store_manager = opened_manager
+		if not store_worker then schedule_processing() end
+		local close_manager = opened_manager.close
+		opened_manager.close = function()
 			is_closed = true
-			opts.schedule(work, nil)
-			return close()
+			options.schedule(process_pending_work, nil)
+			return close_manager()
 		end
-		return made
+		return opened_manager
 	end
 end

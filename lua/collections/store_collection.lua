@@ -1,7 +1,7 @@
 -- Files in our own store (object_store.store, docs/store.md): each is a thing of one kind with a content, and its properties are fields.
 --
 --   in_store({ tools, store, kind, content_field, tag_field, tag_kind, fields }) -> a collection.Collection
---     store: what the files are in. It's the store of one author, whom the changes are by. Its keeper has to be worked by somebody else (object_store.open_store)
+--     store: what the files are in. It's the store of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
 --     tag_field: links to the tags of a file, which are things of their own, of the kind tag_kind, with the tag as their title
 --     fields: what the other properties are called, and what each is: a store can't say which fields a thing has, so what isn't here isn't a property
 --
@@ -11,6 +11,7 @@ local files = require("files.file")
 local named_texts = require("files.text_properties")
 local property = require("search.property")
 local results = require("results")
+local record_encoding = require("object_store.record_encoding")
 local stores = require("object_store.store")
 local things_found = require("object_store.query_results")
 
@@ -70,7 +71,7 @@ return function(options)
 	-- What a field has to say for a property that is no tag, or nil and why it can't.
 	local function plain_of(this_property)
 		--: is(this_property, property.Property)
-		--: returns(Optional(stores.Plain), Optional(String))
+		--: returns(Optional(record_encoding.PlainPropertyValue), Optional(String))
 		local kind = fields[this_property.name]
 		if not kind then return nil, "files there can't have the property " .. this_property.name end
 		if this_property.discriminator ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.discriminator end
@@ -97,7 +98,7 @@ return function(options)
 		--: returns()
 		if this_property.name == TAG then
 			if this_property.discriminator ~= "text" then return end
-			local tag = store.named(options.tag_kind .. " " .. this_property.text)
+			local tag = store.get_named_object(options.tag_kind .. " " .. this_property.text)
 			if tag.is_deleted() then tag.restore() end
 			if tag.text("title") ~= this_property.text then
 				tag.set("kind", options.tag_kind)
@@ -138,9 +139,9 @@ return function(options)
 	-- make(content): what is done with it once it's all there
 	local function receiving(make)
 		--: is(make, Function({ stores.Content, results.ResultCallback(files.File) }, {}))
-		--: returns(Function({ results.ResultCallback(files.Writing) }, { Running }))
+		--: returns(Function({ results.ResultCallback(files.FileContentWriter) }, { Running }))
 		return function(told)
-			local coming, why = store.receive()
+			local coming, why = store.create_incoming_content()
 			if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 			local writing = { write = function(piece, wrote)
 				local ok, trouble = coming.write(piece)
@@ -153,7 +154,7 @@ return function(options)
 			end, cancel = function(gone)
 				coming.cancel()
 				return results.deliver_later(tools, gone, results.success_without_value)
-			end } --: is(writing, files.Writing)
+			end } --: is(writing, files.FileContentWriter)
 			return results.deliver_later(tools, told, results.success(writing))
 		end
 	end
@@ -190,7 +191,7 @@ return function(options)
 			if why then return results.deliver_later(tools, told, results.failed(why)) end
 			return changing("set " .. this_property.name, function(thing)
 				local now = value_of(thing, this_property.name)
-				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can only have one property called " .. this_property.name end
+				if now and not is_only and not named_texts.is_same_property(now, this_property) then return "files there can only have one property called " .. this_property.name end
 				put(thing, this_property)
 				if this_property.name == TAG and is_only then take_tags(thing, function(title) return this_property.discriminator == "text" and title ~= this_property.text end) end
 				return nil
@@ -213,14 +214,14 @@ return function(options)
 				local now = thing and thing.content(content_field)
 				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
 				if now.hash ~= content.hash then return results.deliver_later(tools, told, results.failed(CHANGED)) end
-				local bytes, why = content.read(range.from_byte, range.count_bytes)
+				local bytes, why = content.read(range.from_byte, range.byte_count)
 				return results.deliver_later(tools, told, bytes and results.success(bytes) or results.failed(why or "it can't be read"))
 			end, read = function(told)
 				local thing = there()
 				local now = thing and thing.content(content_field)
 				if not now then return results.deliver_later(tools, told, results.failed(GONE)) end
-				return files.read_whole(M.file(id, now), told)
-			end, replace = function(bytes, told) return files.write_whole(begin, bytes, files.PIECE, told) end, replace_in_pieces = function(_, told) return begin(told) end,
+				return files.read_whole_file(M.file(id, now), told)
+			end, replace = function(bytes, told) return files.write_in_chunks(begin, bytes, files.COPY_CHUNK_BYTES, told) end, replace_in_chunks = function(_, told) return begin(told) end,
 			delete_everywhere = function(told)
 				return changing("deleted it", function(thing)
 					thing.delete()
@@ -237,7 +238,7 @@ return function(options)
 						return nil
 					end
 					local now = value_of(thing, this_property.name)
-					if now and named_texts.is_same(now, this_property) then thing.set(this_property.name, nil) end
+					if now and named_texts.is_same_property(now, this_property) then thing.set(this_property.name, nil) end
 					return nil
 				end, told)
 			end } --: is(own, files.File)
@@ -267,7 +268,7 @@ return function(options)
 
 	local function adding(properties)
 		--: is(properties, List(property.Property))
-		--: returns(Optional(Function({ results.ResultCallback(files.Writing) }, { Running })), Optional(String))
+		--: returns(Optional(Function({ results.ResultCallback(files.FileContentWriter) }, { Running })), Optional(String))
 		local seen = {} --: is(seen, Set(String))
 		for _, one in ipairs(properties) do
 			local why = problem_of(one)
@@ -293,7 +294,7 @@ return function(options)
 		--: is(steps, results.OperationSequence); is(queries, List(stores.Query)); is(stopped, Function({ results.ErrorResult }, {})); is(next_, Function({ List(String) }, {}))
 		--: returns()
 		local lists = {}
-		--: is(lists, List(things_found.Result))
+		--: is(lists, List(things_found.QueryResult))
 		for i, query in ipairs(queries) do lists[i] = store.find_objects(query) end
 		local function look()
 			--: returns()
@@ -358,11 +359,11 @@ return function(options)
 	local own = { find_items = find, add_file = function(file, told)
 		local begin, why = adding(file.properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return files.write_whole(begin, file.content, files.PIECE, told)
+		return files.write_in_chunks(begin, file.content, files.COPY_CHUNK_BYTES, told)
 	end, add_file_in_chunks = function(properties, told)
 		local begin, why = adding(properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return begin(told)
-	end, list_property_names = function(told) return collections.list_names(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
+	end, list_property_names = function(told) return collections.list_property_names_of_files(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
 	return own
 end

@@ -7,6 +7,7 @@ return {
 		is = true, is_whole = true, returns = true, extends = true, is_function = true,
 		Function = true, Optional = true, String = true, Nil = true, List = true, Number = true, Boolean = true,
 		Map = true, Set = true, OneOf = true, Method = true, Rest = true, Mutable = true, True = true, False = true, LuaErrorMessage = true,
+		is_interface = true, is_interface_field = true, is_data_type = true, InterfaceMember = true,
 	},
 
 	-- Which files find their modules in which directories.
@@ -49,6 +50,7 @@ return {
 		["lua/net/from_specifications/extract.lua"] = true,
 		["lua/net/from_specifications/select_operations.lua"] = true,
 		["lua/data/from_schemastore.lua"] = true,
+		["lua/writing/from_emojibase.lua"] = true,
 		["lua/script_host.lua"] = true,
 		["lua/built_from_source/native.lua"] = true,
 		["lua/built_from_source/luajit.lua"] = true,
@@ -63,9 +65,8 @@ return {
 		["lua/pages/from_whatwg.lua"] = true,
 		["lua/input/from_xkbcommon.lua"] = true,
 		["lua/unicode/from_ucd/ucd.lua"] = true,
-		["lua/unicode/from_ucd/unicode.lua"] = true,
+		["lua/unicode/from_ucd/property_tables.lua"] = true,
 		["lua/net/from_specifications/generate_module.lua"] = true,
-		["lua/watching_from_annotations/write_wrappers.lua"] = true,
 		["lua/web/codecs_from_annotations/write_codecs.lua"] = true,
 		["lua/sandboxed_process/child_start.lua"] = true,
 		["lua/object_store/store_worker_start.lua"] = true,
@@ -74,7 +75,7 @@ return {
 		["lua/search/index_process_start.lua"] = true,
 		["lua/files/save_worker_start.lua"] = true,
 		["lua/image/conversion_process_start.lua"] = true,
-		["lua/writing/unpacking_start.lua"] = true,
+		["lua/writing/grammar_unpacking_process_start.lua"] = true,
 		["lua/writing/language_server_start.lua"] = true,
 		["lua/linux/daemon_start.lua"] = true,
 		["lua/library_process/child_start.lua"] = true,
@@ -113,6 +114,15 @@ return {
 			id = "a function that other files get has declared types", each = "function", except = "data/conventions/undeclared_functions.txt",
 			refuse = function() return true end,
 		},
+		{
+			id = "a type with functions is declared as an interface or as data", each = "undeclared_interface", except = "data/conventions/undeclared_interfaces.txt",
+			refuse = function() return true end,
+		},
+		{
+			id = "only the composition root loads implementations", each = "loaded_implementation", except = "data/conventions/loaded_implementations.txt",
+			-- A test puts its own objects together.
+			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/pdog_tests/") end,
+		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.
 	generated_file_patterns = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by data/browsers/" },
@@ -126,6 +136,7 @@ return {
 	-- Whose types lua/annotated_lua/all.lua checks: all files in these directories, except those that can't be, each with the reason; and these files, in the folders below.
 	typed_places = { "lua/", "lua/annotated_lua/javascript/tests/page/",
 		"lua/annotated_lua/assigned.lua",
+		"lua/annotated_lua/form/saving.lua",
 		"lua/annotated_lua/javascript/paths.lua",
 		"lua/annotated_lua/javascript/provided.lua",
 		"lua/annotated_lua/javascript/refusals.lua",
@@ -181,7 +192,7 @@ return {
 	},
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/pdog_tests/",
-		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/watching_from_annotations/", "lua/web/codecs_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
+		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/web/codecs_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
 	-- Of files without types, only the names are checked that they use of declared types (docs/types.md, "Files without types"). Not even those in these folders, each with the reason.
 	unchecked_names = {
 		["lua/annotated_lua/"] = "is part of the checker",
@@ -200,12 +211,12 @@ return {
 		["lua/pdog_tests/store_lists_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
 		["lua/pdog_tests/support.lua"] = "uses names that no type has, and nobody has gone through them yet",
 		["lua/pdog_tests/tasks_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
-		["lua/pdog_tests/watching_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
 	},
 	untyped = {
 		["lua/pdog/conventions.lua"] = "has no types yet",
 		["lua/library_process/inline_functions.lua"] = "has no types yet",
 		["lua/data/from_schemastore.lua"] = "has no types yet",
+		["lua/writing/from_emojibase.lua"] = "has no types yet",
 		["lua/pdog/formatted_text.lua"] = "has no types yet",
 		["lua/input/from_libx11.lua"] = "has no types yet",
 		["lua/input/from_ucd.lua"] = "has no types yet",
@@ -224,6 +235,7 @@ return {
 		["lua/windows.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/pdog/start.lua"] = "starts a program: hands it arg, io, os, xpcall and dofile",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",
+		["lua/revocable_access.lua"] = "forwards the functions of any object, whose types it can't state",
 		["lua/sandboxed_process/child_start.lua"] = "starts a program, with jit and dofile",
 		["lua/object_store/store_worker_start.lua"] = "starts a program, with dofile",
 		["lua/files/disk_worker_start.lua"] = "starts a program, with dofile",
@@ -232,7 +244,7 @@ return {
 		["lua/files/save_worker_start.lua"] = "starts a program, with dofile",
 		["lua/image/conversion_process_start.lua"] = "starts a program, with dofile",
 		["lua/writing/language_server_start.lua"] = "starts a program, with arg and dofile",
-		["lua/writing/unpacking_start.lua"] = "starts a program, with dofile",
+		["lua/writing/grammar_unpacking_process_start.lua"] = "starts a program, with dofile",
 		["lua/linux/daemon_start.lua"] = "starts a program, with dofile and pcall",
 		["lua/library_process/child_start.lua"] = "starts a program, with the FFI, dofile and loadfile",
 		["lua/library_process/child_main.lua"] = "takes the FFI, in the process of a library",

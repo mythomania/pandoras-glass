@@ -16,8 +16,8 @@ return function(outside)
 	if path == "" or not token:find("^%x+$") then return false end
 	-- A line there has at most 4096 bytes.
 	local question = (outside.arguments[1] or ""):sub(1, 1900):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end)
-	local socket = require("linux.sockets")(few.c, few.memory, function() end)
-	local answer = require("linux.request_socket").awaiting(few.c, few.memory, socket)(path, token .. " " .. kind .. " " .. question, 2000)
+	local socket = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop(few.c, few.memory, function() end)
+	local answer = require("linux.request_socket").create_request_sender(socket)(path, token .. " " .. kind .. " " .. question, 2000)
 	local status, text = (answer or ""):match("^(%d)\n(.*)$")
 	if status ~= "0" or not text then return false end
 	outside.write(text .. "\n")

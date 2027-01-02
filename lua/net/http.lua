@@ -1,49 +1,47 @@
--- Requests over HTTP/1.1 (RFC 9110, 9112), one for each connection, and what comes back, in pieces as it arrives.
---
---   http.ask(tools, reach, request, hearing) -> stop(). It goes on while the program waits for something
---     tools: { now_ms, wake, decoder }: of the system; decoder: inflate's, for answers that come packed anyway
---     reach: a net.streams' Reach. Redirections aren't followed, as they can lead to where nobody allowed anything: they are answers
---     request: { method, target, headers, body, silent_ms }. target: begins with "/". headers: a list of { name, value }. Host, Content-Length
---       and Connection are added. silent_ms: how long nothing may happen before it's given up; nil: SILENT_MS
---   Hearing: head(Head): once, unless it fails before. body(piece): as it comes. sent(done, all): bytes of the body.
---     ended(Ending): once, always, but not after stop()
---   Head: { status, reason, headers }: headers by their names in small letters; one that comes twice is joined with ", "
---   Ending.discriminator: "whole": all has arrived. "unreachable": nothing was sent, or not all of what is needed. "cut": it may have
---     arrived, but the answer didn't or not all of it. "odd": the answer isn't HTTP
---   http.escape(text, keep) -> with everything but letters, digits, "-._~" and what's in keep as %XX
---   http.links(value) -> what a Link header has, by relation: { next = "/items?page=2" } (RFC 8288)
---   http.seconds(date) -> since 1970, of a date as headers have it ("Sat, 03 Jan 2026 10:00:00 GMT"), or nil
---   http.after_ms(headers, unix_time) -> what Retry-After says, or nil
+-- An HTTP/1.1 client (RFC 9110, 9112) that opens one connection per request and delivers the response in pieces as it arrives.
 local streams = require("net.streams")
 
 local M = {}
 
---: Header = { String, String }
---: Request = { method = String, target = String, headers = List(Header), body = String, silent_ms = Optional(Number) }
---: Head = { status = Number, reason = String, headers = Map(String, String) }
---: Ending = { discriminator = OneOf("whole", "unreachable", "cut", "odd"), error_message = String }
---: Hearing = { head = Function({ Head }, {}), body = Function({ String }, {}), on_ended = Function({ Ending }, {}), on_upload_progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: Decoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }), finish = Method({}, { Optional(Boolean), Optional(String) }) }
---: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { Decoder }) }
+--: HeaderField = { String, String }
+-- target: Begins with "/". headers: Host, Content-Length and Connection are added. idle_timeout_ms: How long nothing may happen before the
+-- request is given up, DEFAULT_IDLE_TIMEOUT_MS by default.
+--: ClientRequest = { method = String, target = String, headers = List(HeaderField), body = String, idle_timeout_ms = Optional(Number) }
+-- headers: By lowercase name. The values of a repeated header are joined with ", ".
+--: ResponseHead = { status = Number, reason = String, headers = Map(String, String) }
+-- complete: The whole response has arrived.
+-- unreachable: The server didn't get the whole request head, so it can't have done anything.
+-- interrupted: The server may have got the request, but the response is missing or incomplete.
+-- invalid: The response isn't HTTP.
+--: RequestEnding = { discriminator = OneOf("complete", "unreachable", "interrupted", "invalid"), error_message = String }
+-- on_head: Called at most once. on_body_bytes: Called for each piece. on_ended: Called exactly once, unless the request was stopped.
+-- on_upload_progress(sent_bytes, total_bytes): About the request body.
+--: ResponseHandlers = { on_head = Function({ ResponseHead }, {}), on_body_bytes = Function({ String }, {}), on_ended = Function({ RequestEnding }, {}), on_upload_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: is_data_type(ResponseHandlers)
+-- Decompresses gzip and deflate. push calls its callback with the decompressed bytes. Both functions return true, or nil and an error
+-- message.
+--: ContentDecoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }), finish = Method({}, { Optional(Boolean), Optional(String) }) }
+--: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { ContentDecoder }) }
+--: is_data_type(HttpClientDependencies)
 
-local SILENT_MS = 60000
-M.SILENT_MS = SILENT_MS
--- Of a head, and of a line in a body in chunks (bytes).
-local MOST_HEAD, MOST_LINE = 262144, 4096
+local DEFAULT_IDLE_TIMEOUT_MS = 60000
+-- The maximum size of a response head, and of a line in a chunked body.
+local MAX_HEAD_BYTES, MAX_CHUNK_LINE_BYTES = 262144, 4096
 
-function M.escape(text, keep)
+-- Encodes everything as %XX except letters, digits, "-._~" and allowed_characters.
+function M.percent_encode(text, allowed_characters)
 	--: is(text, String)
-	--: is(keep, Optional(String))
+	--: is(allowed_characters, Optional(String))
 	--: returns(String)
-	local kept = keep or ""
-	return (text:gsub("[^%w%-%._~]", function(one)
-		--: is(one, String)
-		if kept:find(one, 1, true) then return one end
-		return ("%%%02X"):format(one:byte() or 0)
+	local allowed = allowed_characters or ""
+	return (text:gsub("[^%w%-%._~]", function(character)
+		--: is(character, String)
+		if allowed:find(character, 1, true) then return character end
+		return ("%%%02X"):format(character:byte() or 0)
 	end))
 end
 
-function M.unescape(text)
+function M.percent_decode(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(digits)
@@ -52,101 +50,107 @@ function M.unescape(text)
 	end))
 end
 
-function M.links(value)
-	--: is(value, String)
+-- Returns the targets of a Link header by relation (RFC 8288), such as { next = "/items?page=2" }. The first link of a relation counts.
+function M.parse_link_header(header_value)
+	--: is(header_value, String)
 	--: returns(Map(String, String))
-	local found = {}
-	--: is(found, Map(String, String))
-	for target, rest in value:gmatch("<([^>]*)>([^<]*)") do
-		local relations = rest:match('[Rr][Ee][Ll]%s*=%s*"([^"]*)"') or rest:match("[Rr][Ee][Ll]%s*=%s*([^%s;,]+)") or ""
+	local targets = {}
+	--: is(targets, Map(String, String))
+	for target, parameters in header_value:gmatch("<([^>]*)>([^<]*)") do
+		local relations = parameters:match('[Rr][Ee][Ll]%s*=%s*"([^"]*)"') or parameters:match("[Rr][Ee][Ll]%s*=%s*([^%s;,]+)") or ""
 		for relation in relations:gmatch("%S+") do
-			if not found[relation] then found[relation] = target end
+			if not targets[relation] then targets[relation] = target end
 		end
 	end
-	return found
+	return targets
 end
 
 local MONTHS = { Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6, Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12 }
 --: is(MONTHS, Map(String, Number))
 
--- Seconds since 1970 of a day of the Gregorian calendar.
-function M.days(year, month, day)
+-- Returns the number of days from 1970-01-01 to a date of the Gregorian calendar.
+function M.unix_day_from_date(year, month, day)
+	--: is(year, Number); is(month, Number); is(day, Number)
+	--: returns(Number)
 	if month <= 2 then year = year - 1 month = month + 12 end
 	return math.floor(365.25 * year) - math.floor(year / 100) + math.floor(year / 400) + math.floor(30.6001 * (month + 1)) + day - 719591
 end
 
-function M.seconds(date)
+-- Reads a date such as "Sat, 03 Jan 2026 10:00:00 GMT". Returns nil for the two obsolete formats of RFC 9110, section 5.6.7.
+function M.unix_seconds_from_http_date(date)
 	--: is(date, String)
 	--: returns(Optional(Number))
 	local day, month, year, hour, minute, second = date:match("(%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT")
 	if not day or not month or not year or not hour or not minute or not second then return nil end
-	local days = M.days(tonumber(year) or 1970, MONTHS[month] or 1, tonumber(day) or 1)
-	return days * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
+	local unix_day = M.unix_day_from_date(tonumber(year) or 1970, MONTHS[month] or 1, tonumber(day) or 1)
+	return unix_day * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
 end
 
-function M.after_ms(headers, unix_time)
+-- Returns what Retry-After says, or nil if it's missing or can't be read.
+function M.retry_after_ms_from_headers(headers, now_unix_seconds)
 	--: is(headers, Map(String, String))
-	--: is(unix_time, Number)
+	--: is(now_unix_seconds, Number)
 	--: returns(Optional(Number))
-	local said = headers["retry-after"]
-	if not said then return nil end
-	if said:find("^%d+$") then return (tonumber(said) or 0) * 1000 end
-	local at = M.seconds(said)
-	return at and math.max(0, at - unix_time) * 1000
+	local header_value = headers["retry-after"]
+	if not header_value then return nil end
+	if header_value:find("^%d+$") then return (tonumber(header_value) or 0) * 1000 end
+	local retry_at_unix_seconds = M.unix_seconds_from_http_date(header_value)
+	return retry_at_unix_seconds and math.max(0, retry_at_unix_seconds - now_unix_seconds) * 1000
 end
 
--- The head that text begins with, and where the body begins; nil: more has to come. An error: it isn't one.
-local function read_head(text)
+-- Returns the head and the position after it, or nil if more has to arrive. Raises an error if it isn't HTTP.
+local function parse_response_head(text)
 	--: is(text, String)
-	--: returns(Optional(Head), Number)
-	local _, stop = text:find("\r?\n\r?\n")
-	if not stop then
-		if #text > MOST_HEAD then error("a head without an end", 0) end
+	--: returns(Optional(ResponseHead), Number)
+	local _, head_end = text:find("\r?\n\r?\n")
+	if not head_end then
+		if #text > MAX_HEAD_BYTES then error("a head without an end", 0) end
 		return nil, 0
 	end
-	local status, reason, after = text:match("^HTTP/1%.%d (%d%d%d) ?([^\r\n]*)\r?\n()")
-	if not status or not reason or not after then error("it isn't HTTP/1: " .. text:sub(1, 40):gsub("[^ -~]", "?"), 0) end
+	local status, reason, fields_start = text:match("^HTTP/1%.%d (%d%d%d) ?([^\r\n]*)\r?\n()")
+	if not status or not reason or not fields_start then error("it isn't HTTP/1: " .. text:sub(1, 40):gsub("[^ -~]", "?"), 0) end
 	local headers = {}
 	--: is(headers, Map(String, String))
-	for line in text:sub(after, stop):gmatch("([^\r\n]+)") do
+	for line in text:sub(fields_start, head_end):gmatch("([^\r\n]+)") do
 		--: is(line, String)
 		local name, value = line:match("^([^%s:]+)%s*:%s*(.-)%s*$")
 		if name and value then
 			name = name:lower()
-			local before = headers[name]
-			headers[name] = before and before .. ", " .. value or value
+			local earlier_value = headers[name]
+			headers[name] = earlier_value and earlier_value .. ", " .. value or value
 		end
 	end
-	return { status = tonumber(status) or 0, reason = reason, headers = headers }, stop + 1
+	return { status = tonumber(status) or 0, reason = reason, headers = headers }, head_end + 1
 end
 
--- Takes a body in chunks apart. push(data) -> whether it's done; emit gets the pieces. An error: it isn't one.
-local function chunks(emit)
-	--: is(emit, Function({ String }, {}))
+-- Decodes a chunked body. The returned function takes the next bytes, passes the content to on_bytes, and returns whether the body is
+-- complete. It raises an error if the bytes aren't a chunked body.
+local function create_chunk_decoder(on_bytes)
+	--: is(on_bytes, Function({ String }, {}))
 	--: returns(Function({ String }, { Boolean }))
-	local input, left, step = "", 0, "size"
-	return function(data)
-		--: is(data, String)
-		input = input .. data
+	local input, remaining_bytes, state = "", 0, "size"
+	return function(bytes)
+		--: is(bytes, String)
+		input = input .. bytes
 		while true do
-			if step == "data" then
-				local piece = input:sub(1, left)
-				if #piece > 0 then emit(piece) end
-				input, left = input:sub(#piece + 1), left - #piece
-				if left > 0 then return false end
-				step = "after"
+			if state == "data" then
+				local piece = input:sub(1, remaining_bytes)
+				if #piece > 0 then on_bytes(piece) end
+				input, remaining_bytes = input:sub(#piece + 1), remaining_bytes - #piece
+				if remaining_bytes > 0 then return false end
+				state = "after"
 			end
-			local line, at = input:match("^([^\r\n]*)\r?\n()")
-			if not line or not at then
-				if #input > MOST_LINE then error("a chunk without a length", 0) end
+			local line, next_position = input:match("^([^\r\n]*)\r?\n()")
+			if not line or not next_position then
+				if #input > MAX_CHUNK_LINE_BYTES then error("a chunk without a length", 0) end
 				return false
 			end
-			input = input:sub(at)
-			if step == "size" then
-				left = tonumber(line:match("^%x+") or "", 16) or error("a chunk without a length", 0)
-				step = left == 0 and "trailer" or "data"
-			elseif step == "after" then
-				step = "size"
+			input = input:sub(next_position)
+			if state == "size" then
+				remaining_bytes = tonumber(line:match("^%x+") or "", 16) or error("a chunk without a length", 0)
+				state = remaining_bytes == 0 and "trailer" or "data"
+			elseif state == "after" then
+				state = "size"
 			elseif line == "" then
 				return true
 			end
@@ -154,151 +158,154 @@ local function chunks(emit)
 	end
 end
 
-function M.ask(tools, reach, request, hearing)
-	--: is(tools, HttpClientDependencies)
-	--: is(reach, streams.Connector)
-	--: is(request, Request)
-	--: is(hearing, Hearing)
+-- Sends a request and calls the handlers from the event loop. Redirects aren't followed, because they can lead to a place that the caller
+-- didn't allow: they're delivered like any other response. Returns a function that stops the request. No handler is called after that. It
+-- returns whether the server may have got the request.
+function M.send_request(dependencies, connector, request, handlers)
+	--: is(dependencies, HttpClientDependencies)
+	--: is(connector, streams.Connector)
+	--: is(request, ClientRequest)
+	--: is(handlers, ResponseHandlers)
 	--: returns(Function({}, { Boolean }))
-	local link, is_over, is_sent = nil, false, false
+	local link, has_ended, is_sent = nil, false, false
 	--: is(link, Optional(streams.Link))
-	local silent_ms = request.silent_ms or SILENT_MS
-	local cancel = function() end
-	local on_silence
+	local idle_timeout_ms = request.idle_timeout_ms or DEFAULT_IDLE_TIMEOUT_MS
+	local cancel_opening = function() end
+	local on_idle_timeout
 
-	local function finish(kind, why)
-		--: is(kind, OneOf("whole", "unreachable", "cut", "odd"))
-		--: is(why, String)
+	local function finish(discriminator, error_message)
+		--: is(discriminator, OneOf("complete", "unreachable", "interrupted", "invalid"))
+		--: is(error_message, String)
 		--: returns()
-		if is_over then return end
-		is_over = true
-		tools.schedule(on_silence, nil)
+		if has_ended then return end
+		has_ended = true
+		dependencies.schedule(on_idle_timeout, nil)
 		if link then link:close() end
-		hearing.on_ended({ discriminator = kind, error_message = why })
+		handlers.on_ended({ discriminator = discriminator, error_message = error_message })
 	end
-	function on_silence()
-		if not link then cancel() end
-		finish(is_sent and "cut" or "unreachable", "no data for " .. silent_ms / 1000 .. " s")
+	function on_idle_timeout()
+		if not link then cancel_opening() end
+		finish(is_sent and "interrupted" or "unreachable", "no data for " .. idle_timeout_ms / 1000 .. " s")
 	end
-	local function alive() tools.schedule(on_silence, tools.now_ms() + silent_ms) end
+	local function restart_idle_timeout() dependencies.schedule(on_idle_timeout, dependencies.now_ms() + idle_timeout_ms) end
 
-	local head_text, head, left, push = "", nil, nil, nil
-	--: is(head, Optional(Head))
-	--: is(left, Optional(Number))
-	--: is(push, Optional(Function({ String }, { Boolean })))
-	local unpacked = nil
-	--: is(unpacked, Optional(Decoder))
+	local head_bytes, head, remaining_bytes, decode_chunks = "", nil, nil, nil
+	--: is(head, Optional(ResponseHead))
+	--: is(remaining_bytes, Optional(Number))
+	--: is(decode_chunks, Optional(Function({ String }, { Boolean })))
+	local decoder = nil
+	--: is(decoder, Optional(ContentDecoder))
 
-	local function piece(data)
-		--: is(data, String)
+	local function deliver_body(bytes)
+		--: is(bytes, String)
 		--: returns()
-		if is_over or data == "" then return end
-		if not unpacked then return hearing.body(data) end
-		local ok, why = unpacked:push(data, function(part)
-			if not is_over then hearing.body(part) end
+		if has_ended or bytes == "" then return end
+		if not decoder then return handlers.on_body_bytes(bytes) end
+		local ok, error_message = decoder:push(bytes, function(decoded)
+			if not has_ended then handlers.on_body_bytes(decoded) end
 		end)
-		if not ok then error(why or "it can't be unpacked", 0) end
+		if not ok then error(error_message or "it can't be unpacked", 0) end
 	end
-	local function whole()
-		if unpacked then
-			local ok, why = unpacked:finish()
-			if not ok then return finish("cut", why or "") end
+	local function complete()
+		if decoder then
+			local ok, error_message = decoder:finish()
+			if not ok then return finish("interrupted", error_message or "") end
 		end
-		finish("whole", "")
+		finish("complete", "")
 	end
-	local function take_body(data)
-		--: is(data, String)
+	local function receive_body(bytes)
+		--: is(bytes, String)
 		--: returns()
-		if push then
-			if push(data) then whole() end
-		elseif left then
-			local due = left
-			local own = data:sub(1, due)
-			local still = due - #own
-			left = still
-			piece(own)
-			if still == 0 then whole() end
+		if decode_chunks then
+			if decode_chunks(bytes) then complete() end
+		elseif remaining_bytes then
+			local expected_bytes = remaining_bytes
+			local body_bytes = bytes:sub(1, expected_bytes)
+			local still_expected = expected_bytes - #body_bytes
+			remaining_bytes = still_expected
+			deliver_body(body_bytes)
+			if still_expected == 0 then complete() end
 		else
-			piece(data)
+			deliver_body(bytes)
 		end
 	end
-	local function take_head()
-		while not head and not is_over do
-			local own, body_at = read_head(head_text)
-			if not own then return end
-			head_text = head_text:sub(body_at)
-			-- 1xx come before the real one (RFC 9110, section 15.2).
-			if own.status >= 200 then
-				head = own
-				local headers = own.headers
-				local packing = (headers["content-encoding"] or "identity"):lower()
-				if packing == "gzip" or packing == "x-gzip" or packing == "deflate" then unpacked = tools.decoder()
-				elseif packing ~= "identity" then error("packed as " .. packing, 0) end
+	local function receive_head()
+		while not head and not has_ended do
+			local parsed_head, body_start = parse_response_head(head_bytes)
+			if not parsed_head then return end
+			head_bytes = head_bytes:sub(body_start)
+			-- Interim responses (1xx) come before the final one (RFC 9110, section 15.2).
+			if parsed_head.status >= 200 then
+				head = parsed_head
+				local headers = parsed_head.headers
+				local content_coding = (headers["content-encoding"] or "identity"):lower()
+				if content_coding == "gzip" or content_coding == "x-gzip" or content_coding == "deflate" then decoder = dependencies.decoder()
+				elseif content_coding ~= "identity" then error("packed as " .. content_coding, 0) end
 				-- RFC 9112, section 6.3.
-				if request.method == "HEAD" or own.status == 204 or own.status == 304 then left = 0 unpacked = nil
-				elseif (headers["transfer-encoding"] or ""):lower():find("chunked", 1, true) then push = chunks(piece)
-				else left = tonumber(headers["content-length"]) end
-				hearing.head(own)
-				if is_over then return end
-				local rest = head_text
-				head_text = ""
-				if left == 0 then return whole() end
-				if rest ~= "" then take_body(rest) end
+				if request.method == "HEAD" or parsed_head.status == 204 or parsed_head.status == 304 then remaining_bytes = 0 decoder = nil
+				elseif (headers["transfer-encoding"] or ""):lower():find("chunked", 1, true) then decode_chunks = create_chunk_decoder(deliver_body)
+				else remaining_bytes = tonumber(headers["content-length"]) end
+				handlers.on_head(parsed_head)
+				if has_ended then return end
+				local first_body_bytes = head_bytes
+				head_bytes = ""
+				if remaining_bytes == 0 then return complete() end
+				if first_body_bytes ~= "" then receive_body(first_body_bytes) end
 			end
 		end
 	end
 
-	cancel = reach.open(function(stream, why)
-		if is_over then return end
-		if not stream then return finish("unreachable", why or "") end
-		local parts = { request.method .. " " .. request.target .. " HTTP/1.1\r\nHost: " .. reach.name:gsub(":80$", ""):gsub(":443$", "") .. "\r\n" }
-		--: is(parts, List(String))
+	cancel_opening = connector.open(function(stream, error_message)
+		if has_ended then return end
+		if not stream then return finish("unreachable", error_message or "") end
+		local head_parts = { request.method .. " " .. request.target .. " HTTP/1.1\r\nHost: " .. connector.name:gsub(":80$", ""):gsub(":443$", "") .. "\r\n" }
+		--: is(head_parts, List(String))
 		for _, header in ipairs(request.headers) do
 			if header[1]:find("[^%w!#$%%&'*+.^_`|~-]") or header[2]:find("[%z\r\n]") then return finish("unreachable", "not a header: " .. header[1]) end
-			parts[#parts + 1] = header[1] .. ": " .. header[2] .. "\r\n"
+			head_parts[#head_parts + 1] = header[1] .. ": " .. header[2] .. "\r\n"
 		end
 		if request.body ~= "" or request.method == "POST" or request.method == "PUT" or request.method == "PATCH" then
-			parts[#parts + 1] = "Content-Length: " .. #request.body .. "\r\n"
+			head_parts[#head_parts + 1] = "Content-Length: " .. #request.body .. "\r\n"
 		end
-		parts[#parts + 1] = "Connection: close\r\n\r\n"
-		local start = table.concat(parts)
-		local sent = 0
-		local own_link = streams.link(stream, {
-			on_data = function(data)
-				if is_over then return end
-				alive()
-				local ok, trouble = pcall(function()
-					if head then take_body(data) else head_text = head_text .. data take_head() end
+		head_parts[#head_parts + 1] = "Connection: close\r\n\r\n"
+		local request_head = table.concat(head_parts)
+		local sent_bytes = 0
+		local opened_link = streams.create_link(stream, {
+			on_data = function(bytes)
+				if has_ended then return end
+				restart_idle_timeout()
+				local ok, parse_error = pcall(function()
+					if head then receive_body(bytes) else head_bytes = head_bytes .. bytes receive_head() end
 				end)
-				-- One after the end isn't about the answer, but of whoever heard it.
-				if not ok and is_over then error(trouble or "", 0) end
-				if not ok then finish("odd", trouble) end
+				-- An error after the end comes from a handler, not from the response.
+				if not ok and has_ended then error(parse_error or "", 0) end
+				if not ok then finish("invalid", parse_error) end
 			end,
 			on_ended = function(reason)
-				if is_over then return end
-				-- Without a length, the end is that of the connection.
-				if head and not left and not push and reason == "closed" then return whole() end
-				finish(is_sent and "cut" or "unreachable", reason == "closed" and "the connection ended early" or reason)
+				if has_ended then return end
+				-- Without a length, the body ends when the connection closes.
+				if head and not remaining_bytes and not decode_chunks and reason == "closed" then return complete() end
+				finish(is_sent and "interrupted" or "unreachable", reason == "closed" and "the connection ended early" or reason)
 			end,
-			on_bytes_sent = function(count)
-				alive()
-				sent = sent + count
-				-- With the first byte of a body, something can already happen.
-				if sent >= #start then is_sent = true end
-				local told = hearing.on_upload_progress
-				if told and request.body ~= "" then told(math.max(0, sent - #start), #request.body) end
+			on_bytes_sent = function(byte_count)
+				restart_idle_timeout()
+				sent_bytes = sent_bytes + byte_count
+				-- From the first byte of the body on, the server can act on the request.
+				if sent_bytes >= #request_head then is_sent = true end
+				local on_upload_progress = handlers.on_upload_progress
+				if on_upload_progress and request.body ~= "" then on_upload_progress(math.max(0, sent_bytes - #request_head), #request.body) end
 			end,
 		})
-		link = own_link
-		own_link:send(start)
-		own_link:send(request.body)
+		link = opened_link
+		opened_link:send(request_head)
+		opened_link:send(request.body)
 	end)
-	alive()
+	restart_idle_timeout()
 	return function()
-		if is_over then return is_sent end
-		is_over = true
-		tools.schedule(on_silence, nil)
-		if link then link:close() else cancel() end
+		if has_ended then return is_sent end
+		has_ended = true
+		dependencies.schedule(on_idle_timeout, nil)
+		if link then link:close() else cancel_opening() end
 		return is_sent
 	end
 end

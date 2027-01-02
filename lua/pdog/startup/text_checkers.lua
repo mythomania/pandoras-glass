@@ -24,6 +24,7 @@ local ALL = { require("writing.checkers.shellcheck") }
 local HANDED = { "HOME", "XDG_CONFIG_HOME", "PATH", "LANG", "LC_ALL" }
 
 --: Options = { sys = abilities.Computer, settings = own_settings.Settings, languages = List(languages.Language), path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
@@ -55,7 +56,7 @@ return function(o)
 	end
 	-- The folder that a run can read, and the file's own in it. Never the home folder for a settings file in it: settings_of hands that file alone.
 	local function place_of(commands, folder, checker)
-		--: is(commands, running.ProgramOpener); is(folder, String); is(checker, checked.Checker)
+		--: is(commands, running.ProgramOpener); is(folder, String); is(checker, checked.ExternalChecker)
 		--: returns(Optional(places.PathCapability))
 		local root, home = folder, o.sys.getenv("HOME")
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
@@ -65,7 +66,7 @@ return function(o)
 	end
 	-- The person's own settings for a checker that are there.
 	local function settings_of(commands, checker)
-		--: is(commands, running.ProgramOpener); is(checker, checked.Checker)
+		--: is(commands, running.ProgramOpener); is(checker, checked.ExternalChecker)
 		--: returns(List(places.PathCapability))
 		local out, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME") --: is(out, List(places.PathCapability))
 		if not config or config == "" then config = home and home .. "/.config" end
@@ -82,9 +83,9 @@ return function(o)
 		return out
 	end
 	local function wants(checker, name, text)
-		--: is(checker, checked.Checker); is(name, String); is(text, String)
+		--: is(checker, checked.ExternalChecker); is(name, String); is(text, String)
 		--: returns(Boolean)
-		local language = languages.find_by_file(o.languages, name, text:sub(1, 4096))
+		local language = languages.find_language_by_file(o.languages, name, text:sub(1, 4096))
 		local named = language and settings.now().text_checking.checkers[language.name]
 		for _, one in ipairs(named and named.value or {}) do if one == checker.name then return true end end
 		return false
@@ -93,12 +94,12 @@ return function(o)
 		if around.is_derived then return end
 		local function path() return not around.is_draft and o.path_of(around.get_address()) or nil end
 		local help = text_help(around, tools, field, "text")
-		-- After a save, a chmod, or a change of the file by another program: what the Helpers found may no longer hold.
+		-- After a save, a chmod, or a change of the file by another program: what the LanguageAssistants found may no longer hold.
 		local folder_at, file_name = thing.split_entry_address(around.get_address())
-		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:ask_again() end end) end
-		help:add_helper(shebang.helper({ event_loop = tools, installed = installed, path = path }))
+		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:request_problems_again() end end) end
+		help:add_assistant(shebang.create_assistant({ event_loop = tools, installed = installed, path = path }))
 		for _, checker in ipairs(ALL) do
-			help:add_helper(checked.helper({ event_loop = tools, checker = checker, start = function(name, text)
+			help:add_assistant(checked.create_assistant({ event_loop = tools, checker = checker, start = function(name, text)
 				local folder = (path() or ""):match("^(.+)/[^/]*$")
 				if not folder or not wants(checker, name, text) then return nil end
 				local program_path, commands = installs.find_program_path(installed, checker.program), commands_now()
@@ -109,7 +110,7 @@ return function(o)
 				return { program = program, directory = place, readable_paths = settings_of(commands, checker), environment = environment }
 			end, limits = function()
 				local own = settings.now().text_checking
-				return { seconds = own.max_check_seconds.value, output_bytes = own.max_output_mebibytes.value * 2 ^ 20 }
+				return { max_duration_seconds = own.max_check_seconds.value, max_output_bytes = own.max_output_mebibytes.value * 2 ^ 20 }
 			end }))
 		end
 	end

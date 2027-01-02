@@ -14,7 +14,7 @@ local s = outside.library("formatting.style")
 local random = outside.random(tonumber(outside.arguments[1]))
 local count = tonumber(outside.arguments[2])
 local grammar = flat.grammar
-local tools = { reader = flat, compile = outside.compile }
+local tools = { syntax_tree_reader = flat, compile_to_bytecode = outside.compile }
 local failures = 0
 local function fail(...)
 	failures = failures + 1
@@ -36,8 +36,8 @@ table.sort(keys)
 local function spaced(text)
 	local program = flat.read(text, false)
 	local edits, reached = {}, 0
-	places.each(program, grammar, function(kind, after, before, token)
-		local to = program.ends[token - 1] or 0
+	places.for_each_gap(program, grammar, function(kind, after, before, token)
+		local to = program.token_end[token - 1] or 0
 		local from = to
 		while from > 0 and text:find("^[ \t\n]", from) do
 			from = from - 1
@@ -61,7 +61,7 @@ local function condition()
 		s.ends_with("Function Table"), s.next_is("Table Call"), s.last_is("Function"), s.more_than(random(0, 2), pick({ "items", "args", "body", "key" })), s.only("Name String Number"), s.has_block(),
 		s.inside(pick({ "Call", "Table", "Function" })),
 	})
-	return random(4) == 1 and s.no(one) or one
+	return random(4) == 1 and s.not_(one) or one
 end
 local function override()
 	local inside, after, before = pick(keys):match("^(.-)\t(.-)\t(.*)$")
@@ -76,7 +76,7 @@ local function random_style()
 		of[index] = override()
 	end
 	local own = {
-		pieces.comments_stay, pieces.annotations_stay, pieces.blocks(pick({ s.fits(width), s.all_of({ s.no(s.more_than(1, pieces.BLOCKS)), s.fits(width) }), s.no(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))) })),
+		pieces.comments_stay, pieces.annotations_stay, pieces.blocks(pick({ s.fits(width), s.all_of({ s.not_(s.more_than(1, pieces.BLOCKS)), s.fits(width) }), s.not_(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))) })),
 		pick({ pieces.author_blanks, pieces.no_blanks, pieces.blanks_around_long(width) }), pick({ pieces.filled_tables(width), pieces.listed_tables(width) }), pieces.filled_lists(width),
 		pieces.operators_lead(width), pieces.ternaries_lead(width), pieces.usual_spaces, pieces.indentation, pieces.line_break_groups,
 	}
@@ -84,13 +84,13 @@ local function random_style()
 		of[#of + 1] = one
 	end
 	local names = {}
-	for name in pairs(spelling.CHOICES) do
+	for name in pairs(spelling.ANSWERS_BY_CHOICE) do
 		names[#names + 1] = name
 	end
 	table.sort(names)
 	for _, name in ipairs(names) do
 		if random(3) == 1 then
-			of[#of + 1] = s.spelling(name, pick(spelling.CHOICES[name]))
+			of[#of + 1] = s.spelling(name, pick(spelling.ANSWERS_BY_CHOICE[name]))
 		end
 	end
 	of[#of + 1] = pieces.spelled_as_is
@@ -110,19 +110,21 @@ function program()
 	return flat.read(text, false) and outside.compile(text) and text or program()
 end
 
-local plainest = assert(formatter.new(tools, outside.library("formatting.canonical_style")))
+local plainest = assert(formatter.create_formatter(tools, outside.library("formatting.canonical_style")))
 local sound, tried, texts = 0, 0, 0
 while sound < count and tried < 40 * count do
 	tried = tried + 1
 	local style = random_style()
-	local format = formatter.new(tools, style)
+	local format = formatter.create_formatter(tools, style)
 	if format then
 		sound = sound + 1
 		local text = program()
 		for _, source in ipairs({ text, spaced(text) }) do
 			texts = texts + 1
-			local edits, new = format.edits(source)
-			if not edits then
+			local ran, edits, new = pcall(format.list_edits, source)
+			if not ran then
+				fail("style " .. tried .. ": " .. edits, source)
+			elseif not edits then
 				fail("style " .. tried .. ": " .. new, source)
 			elseif source_edits.apply(source, edits) ~= new then
 				fail("style " .. tried .. ": the edits don't make the text", source)
@@ -130,8 +132,8 @@ while sound < count and tried < 40 * count do
 		end
 		local bare = text:gsub("%-%-[^\n]*", "")
 		if flat.read(bare, false) then
-			local _, one = plainest.edits(bare)
-			local other_edits, other = plainest.edits(spaced(bare))
+			local _, one = plainest.list_edits(bare)
+			local other_edits, other = plainest.list_edits(spaced(bare))
 			if not other_edits or one ~= other then
 				fail("the plainest style makes two texts of one program:", one, other)
 			end
@@ -185,9 +187,9 @@ for _, can_exchange in ipairs({ true, false }) do
 			end
 			local files = {
 				realpath = function(path) return not moment() and path or nil end,
-				status = function() return not moment() and { rights = 420 } or nil end,
-				is_free = function(path) return not moment() and disk[path] == nil end,
-				set_rights = function() return not moment() end,
+				status = function() return not moment() and { permission_bits = 420 } or nil end,
+				is_path_free = function(path) return not moment() and disk[path] == nil end,
+				set_permissions = function() return not moment() end,
 				read_file = function(path) return not moment() and disk[path] or nil end,
 				replace_file = function(path, bytes)
 					if moment() then
@@ -196,28 +198,28 @@ for _, can_exchange in ipairs({ true, false }) do
 					disk[path] = bytes
 					return true
 				end,
-				exchange = function(one, other)
+				exchange_names = function(one, other)
 					if not can_exchange or moment() then
 						return nil
 					end
 					disk[one], disk[other] = disk[other], disk[one]
 					return true
 				end,
-				rename = function(one, other)
+				rename_and_replace = function(one, other)
 					if moment() then
 						return nil, "no"
 					end
 					disk[other], disk[one] = disk[one], nil
 					return true
 				end,
-				remove = function(path)
+				remove_file_or_link = function(path)
 					if not moment() then
 						disk[path] = nil
 					end
 					return true
 				end,
 			}
-			local good = source_edits.put(files, function(bytes) return "hash of " .. bytes end, "file", "hash of old", "new")
+			local good = source_edits.write_if_unchanged(files, function(bytes) return "hash of " .. bytes end, "file", "hash of old", "new")
 			local has_others = false
 			for _, bytes in pairs(disk) do
 				has_others = has_others or bytes == "another's"
@@ -233,7 +235,7 @@ for _, can_exchange in ipairs({ true, false }) do
 	end
 end
 
-local own = assert(formatter.new(tools, outside.library("formatting.repository")))
+local own = assert(formatter.create_formatter(tools, outside.library("formatting.repository")))
 -- Which blocks this repository has on one line: { source, what it becomes }, the same if there is no second.
 for _, case in ipairs({
 	{ "for _, one in ipairs(all) do if one then return true end end", "for _, one in ipairs(all) do\n\tif one then return true end\nend" },
@@ -250,11 +252,26 @@ for _, case in ipairs({
 	{ "if a then b() else c() end" }, { "for i = 1, 2 do a(i) end" }, { "function a() return 1 end" }, { "a(function() b() end)" },
 }) do
 	local wanted = (case[2] or case[1]) .. "\n"
-	local edits, new = own.edits(case[1] .. "\n")
+	local edits, new = own.list_edits(case[1] .. "\n")
 	if not edits or new ~= wanted then
 		fail("the repository's style makes this:", new, "and not this:", wanted)
 	end
 end
+
+local repository_style = outside.library("formatting.repository")
+-- Here a condition is only used by a depth. The first program that a formatter gets has to be formatted like any later one.
+local formatter_with_deeper_end = assert(formatter.create_formatter(tools, s.first_match({ s.when(s.inside("Chunk"), s.depth(s.position_pattern("While", "body", "end"), "deeper")), repository_style })))
+for call = 1, 2 do
+	local _, new = formatter_with_deeper_end.list_edits("while a do\n\tif b then c() end\nend\n")
+	if new ~= "while a do\n\tif b then c() end\n\tend\n" then fail("call " .. call .. " of a formatter with a deeper `end` makes this:", new) end
+end
+-- This style puts a block on its own lines if the author has a line break after its `do`, `then` and so on. If that line break is always removed, formatting
+-- twice can give another result, unless nothing in the same node asks about it.
+local author_line_break_blocks = pieces.blocks(s.not_(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))))
+local space_after_do, space_before_end = s.gap(s.position_pattern("GenericFor", "do", "body"), "space"), s.gap(s.position_pattern("GenericFor", "body", "end"), "space")
+if formatter.create_formatter(tools, s.first_match({ space_after_do, author_line_break_blocks, repository_style })) then fail("no fault is found in a style that removes a line break that it asks about") end
+local _, faults = formatter.create_formatter(tools, s.first_match({ space_after_do, space_before_end, author_line_break_blocks, repository_style }))
+for _, one in ipairs(faults) do fail("a fault is found in a style that removes a line break that it doesn't ask about: " .. one.message) end
 
 local LONG = 5000
 for name, text in pairs({
@@ -265,7 +282,7 @@ for name, text in pairs({
 	-- What LuaJIT itself has no room for isn't of interest.
 	if outside.compile(text) then
 		local began = outside.clock()
-		local edits, why = own.edits(text)
+		local edits, why = own.list_edits(text)
 		if not edits then
 			fail(name .. ": " .. why)
 		elseif outside.clock() - began > 5 then

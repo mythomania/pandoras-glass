@@ -2,17 +2,18 @@
 -- below counts: another own window in the same way, and else the screen, where only the mixed color can be read.
 --
 --   eyedropper.new(options) -> pick(got). got(color, inside): 0xAARRGGBB, not premultiplied; nil: canceled. inside: the window that has the keyboard and still exists during this call, for the clipboard, or nil. A second call cancels the first one. options:
---     stands(): window.desktop_window_positions' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
+--     stands(): window.desktop_window_positions' DesktopWindowService, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
 --     pick_elsewhere(told): lets the desktop pick a mixed color with its own means: told(color), or told(nil, why); nil: not supported
 --     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking_menu's. write(color): as text
 --
 -- Where the desktop says where windows are and lets a program cover the screen, it covers all screens with their picture until a color is picked. Elsewhere it only works within the program's windows, and a click on
 -- something fully transparent there starts pick_elsewhere.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local markings = require("ui.marking_menu")
+local pixel_images = require("draw.pixel_image")
 local places = require("window.window_role")
 local raster = require("draw.raster")
 local regions = require("draw.region")
@@ -26,13 +27,14 @@ local M = {}
 
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
---: Pictures = Map(String, raster.Image)
---: extends(layouts.Layout, display.Layout)
+--: Pictures = Map(String, pixel_images.PixelImage)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
---: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
+--: Options = { windows = shows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
 --:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.TextStyle }),
---:   colors = Function({}, { markings.Colors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
+--:   colors = Function({}, { markings.ControlColors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
+--: is_data_type(Options)
 -- What a window of the program showed when the picking began, by its tag.
 --: Snapshot = { list = display.DisplayList, scale = Number }
 -- color: not premultiplied. is_mixed: it includes what's behind. nil: nothing can be read there
@@ -88,7 +90,7 @@ local function draw_view(o, list, view)
 	--: is(o, Options); is(list, display.DisplayList); is(view, View)
 	--: returns()
 	local colors, read, left, top = o.colors(), view.read, box_of(view)
-	list:round_rect(left, top, BOTH, HIGH, colors.corner_radius_px, colors.fill, 1, colors.line)
+	list:round_rect(left, top, BOTH, HIGH, colors.corner_radius_px, colors.background_color, 1, colors.border_color)
 	local x, y = left + PAD, top + PAD
 	checkers(list, x, y, SIDE, SIDE)
 	for j = -REACH, REACH do for i = -REACH, REACH do
@@ -104,15 +106,15 @@ local function draw_view(o, list, view)
 	if read then
 		checkers(list, x, y, SWATCH, SWATCH)
 		list:fill(x, y, SWATCH, SWATCH, read.color)
-		list:round_rect(x, y, SWATCH, SWATCH, 0, nil, 1, colors.line)
+		list:round_rect(x, y, SWATCH, SWATCH, 0, nil, 1, colors.border_color)
 		x = x + SWATCH + PAD
 		text, note = o.write(read.color), read.is_mixed and "Mixed color" or nil
 	end
 	local size = (read and #text <= 12) and LETTERS or SMALL
-	local laid, room = layouts.new(text, o.style(size)), left + PAD + SIDE - x
-	if laid.width > room then laid = layouts.new(text, o.style(size * room / laid.width)) end
-	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.text_halo)
-	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
+	local laid, room = layouts.create_layout(text, o.style(size)), left + PAD + SIDE - x
+	if laid.width > room then laid = layouts.create_layout(text, o.style(size * room / laid.width)) end
+	list:text(laid, x, y + (note and -2 or 4), colors.text_color, nil, colors.text_halo)
+	if note then list:text(layouts.create_layout(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
 end
 
 -- The premultiplied colors around a place of a list: x, y: in logical pixels.
@@ -121,11 +123,11 @@ local function around(o, own, x, y)
 	--: returns(Function({ Number, Number }, { Number }))
 	local side, s = 2 * REACH + 1, own.scale
 	local out = display.new()
-	out:group(own.list, { translation_xy = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
+	out:group(own.list, { translation_x = (REACH - floor(x * s)) / s, translation_y = (REACH - floor(y * s)) / s })
 	local surface = o.picture_of(out, side, side, s)
 	return function(i, j)
 		--: is(i, Number); is(j, Number)
-		return surface.px:get((j + REACH) * surface.stride + i + REACH)
+		return surface.pixels:get((j + REACH) * surface.stride + i + REACH)
 	end
 end
 
@@ -136,29 +138,29 @@ local function none(_, _)
 end
 local function empty()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} }
 end
 
 local function snapshot_of(inside)
 	--: is(inside, shows.WindowContext)
 	--: returns(Optional(Snapshot))
-	local list = inside.list()
-	return list and { list = list, scale = inside.win.scale } or nil
+	local list = inside.get_display_list()
+	return list and { list = list, scale = inside.window.scale } or nil
 end
 
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
---: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.Rect), is_stale = Boolean }
+--: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.PixelBounds), is_stale = Boolean }
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(inside, shows.WindowContext); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
-	--: returns(shows.Overlay)
-	local win, is_down = inside.win, false
+	--: returns(shows.WindowOverlay)
+	local win, is_down = inside.window, false
 	local function move(x, y)
 		--: is(x, Number); is(y, Number)
 		--: returns()
-		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.w - 1, x)), max(0, min(win.h - 1, y)), true, true
+		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.device_width - 1, x)), max(0, min(win.device_height - 1, y)), true, true
 	end
-	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, on_unhandled_key = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
+	local overlay = { uses_pointer = true, choose_cursor_shape = function() return "crosshair" end, on_unhandled_key = function() return false end, is_redraw_needed = function() return point.is_stale end, filter_event = function(e)
 		--: is(e, windows.WindowEvent)
 		if e.discriminator == "pointer_move" then move(e.x, e.y)
 		elseif e.discriminator == "pointer_leave" then point.is_here, point.is_stale = false, true
@@ -169,29 +171,29 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 			elseif e.button ~= 1 then cancel()
 			elseif is_down then press(point.x, point.y) end
 		elseif e.discriminator == "key" then
-			local by = e.shift and 10 or 1
-			if e.key == "escape" then cancel()
-			elseif e.key == "enter" or e.key == "space" then if point.is_here then press(point.x, point.y) end
-			elseif e.key == "left" then move(point.x - by, point.y) elseif e.key == "right" then move(point.x + by, point.y)
-			elseif e.key == "up" then move(point.x, point.y - by) elseif e.key == "down" then move(point.x, point.y + by) end
+			local by = e.is_shift_pressed and 10 or 1
+			if e.key_name == "escape" then cancel()
+			elseif e.key_name == "enter" or e.key_name == "space" then if point.is_here then press(point.x, point.y) end
+			elseif e.key_name == "left" then move(point.x - by, point.y) elseif e.key_name == "right" then move(point.x + by, point.y)
+			elseif e.key_name == "up" then move(point.x, point.y - by) elseif e.key_name == "down" then move(point.x, point.y + by) end
 		elseif e.discriminator == "scroll" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "text" then return nil
 		else return e end
 		return nil
-	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
-		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.Rect)); is(view, Optional(View))
+	end, draw_over = function(list, changed)
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
+		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.PixelBounds)); is(view, Optional(View))
 		for _, one in ipairs(changed) do all[#all + 1] = one end
 		if before then all[#all + 1] = before end
 		point.drawn, point.is_stale = nil, false
 		if point.is_here then
 			local s, new = win.scale, view_at(point.x, point.y)
 			local x, y = box_of(new)
-			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.w, ceil((x + BOTH) * s) + 1), min(win.h, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.Rect)
+			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.device_width, ceil((x + BOTH) * s) + 1), min(win.device_height, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.PixelBounds)
 			view, point.drawn, all[#all + 1] = new, rect, rect
 		end
 		return wrap(list, view), all
 	end }
-	--: is(overlay, shows.Overlay)
+	--: is(overlay, shows.WindowOverlay)
 	return overlay
 end
 local function new_point()
@@ -207,7 +209,7 @@ local function over_screens(o, standing, pictures, done)
 	--: returns(Optional(Function({}, {})), Optional(String))
 	local opened, own, is_over = {}, {}, false --: is(opened, List(shows.WindowContentHandle)); is(own, Map(String, Snapshot))
 	for _, inside in ipairs(o.windows:list_window_contexts()) do
-		local tag, snapshot = inside.win.tag, snapshot_of(inside)
+		local tag, snapshot = inside.window.tag, snapshot_of(inside)
 		if tag and snapshot then own[tag] = snapshot end
 	end
 	local function close()
@@ -228,7 +230,7 @@ local function over_screens(o, standing, pictures, done)
 		--: returns(Optional(Function({ Number, Number }, { Number })))
 		for i = #standing.windows, 1, -1 do
 			local stand = standing.windows[i]
-			if stand and x >= stand.x and y >= stand.y and x < stand.x + stand.w and y < stand.y + stand.h then
+			if stand and x >= stand.x and y >= stand.y and x < stand.x + stand.width and y < stand.y + stand.height then
 				local snapshot = stand.tag and own[stand.tag]
 				if not snapshot then return nil end
 				local pixel = around(o, snapshot, x - stand.x, y - stand.y)
@@ -241,10 +243,10 @@ local function over_screens(o, standing, pictures, done)
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
 		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, reserved_space_mode = PINNED.reserved_space_mode, screen = screen.name, keyboard_focus_mode = "all" } --: is(where, places.PinnedWindow)
-		local window, why = o.windows:open({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return screen.w, screen.h end, min_w = 1, min_h = 1, frame = function(root) return root end,
-			paused = function() end, log = o.log, root = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
+		local window, why = o.windows:open_window({ title = "Pick a color", user_preferences = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return screen.width, screen.height end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
+			on_focus_lost = function() end, log = o.log, create_root_element = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
 				--: is(inside, shows.WindowContext)
-				local win = inside.win
+				local win = inside.window
 				local function read(x, y)
 					--: is(x, Number); is(y, Number)
 					--: returns(Optional(Read), Function({ Number, Number }, { Number }))
@@ -252,11 +254,11 @@ local function over_screens(o, standing, pictures, done)
 					local pixel, seen = mine or none, nil --: is(seen, Optional(Read))
 					if mine then seen = { color = plain(mine(0, 0)), is_mixed = false } end
 					if picture then
-						local by_x, by_y = picture.w / win.w, picture.h / win.h
+						local by_x, by_y = picture.width / win.device_width, picture.height / win.device_height
 						local at_x, at_y = floor(x * by_x), floor(y * by_y)
 						pixel = function(i, j)
 							local u, v = at_x + i, at_y + j
-							return u >= 0 and v >= 0 and u < picture.w and v < picture.h and picture.px:get(v * picture.w + u) or 0
+							return u >= 0 and v >= 0 and u < picture.width and v < picture.height and picture.pixels:get(v * picture.width + u) or 0
 						end
 						seen = seen or { color = pixel(0, 0), is_mixed = true }
 					end
@@ -265,7 +267,7 @@ local function over_screens(o, standing, pictures, done)
 				local shown = display.new()
 				inside.set_overlay(overlay_of(inside, point, function(x, y)
 					local seen, pixel = read(x, y)
-					return { x = x / win.scale, y = y / win.scale, w = win.w / win.scale, h = win.h / win.scale, read = seen, pixel = pixel, hint = o.pick_elsewhere and "Click for other windows" or "Can't be read" }
+					return { x = x / win.scale, y = y / win.scale, w = win.device_width / win.scale, h = win.device_height / win.scale, read = seen, pixel = pixel, hint = o.pick_elsewhere and "Click for other windows" or "Can't be read" }
 				end, function(x, y)
 					local seen, elsewhere = read(x, y), o.pick_elsewhere
 					if seen then return finish(seen.color, inside) end
@@ -278,12 +280,12 @@ local function over_screens(o, standing, pictures, done)
 					end)
 				end, function() finish(nil, nil) end, function(_, view)
 					shown = display.new()
-					if picture then shown:image(picture, 0, 0, win.w / win.scale, win.h / win.scale, true) end
+					if picture then shown:image(picture, 0, 0, win.device_width / win.scale, win.device_height / win.scale, true) end
 					if view then draw_view(o, shown, view) end
 					return shown
 				end))
-				return { event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end,
-					field = function() return nil, 0, 0, nil end }
+				return { handle_event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end,
+					get_focused_text_field = function() return nil, 0, 0, nil end }
 			end }, where)
 		if not window then
 			close()
@@ -311,7 +313,7 @@ local function in_windows(o, done)
 		done(color, inside)
 	end
 	for _, inside in ipairs(o.windows:list_window_contexts()) do
-		local own, win, point = snapshot_of(inside), inside.win, new_point()
+		local own, win, point = snapshot_of(inside), inside.window, new_point()
 		if not own then continue end
 		covered[#covered + 1] = inside
 		inside.set_overlay(overlay_of(inside, point, function(x, y)
@@ -319,7 +321,7 @@ local function in_windows(o, done)
 			local pixel = around(o, own, x / s, y / s)
 			local seen = nil --: is(seen, Optional(Read))
 			if alpha(pixel(0, 0)) > 0 then seen = { color = plain(pixel(0, 0)), is_mixed = false } end
-			return { x = x / s, y = y / s, w = win.w / s, h = win.h / s, read = seen, pixel = pixel, hint = o.pick_elsewhere and "Click for other windows" or "Transparent" }
+			return { x = x / s, y = y / s, w = win.device_width / s, h = win.device_height / s, read = seen, pixel = pixel, hint = o.pick_elsewhere and "Click for other windows" or "Transparent" }
 		end, function(x, y)
 			local color, elsewhere = around(o, own, x / win.scale, y / win.scale)(0, 0), o.pick_elsewhere
 			if alpha(color) > 0 or not elsewhere then return finish(plain(color), inside) end
@@ -376,7 +378,7 @@ function M.new(o)
 		o.wake(function()
 			if is_over then return end
 			local desktop = o.stands()
-			if not desktop or o.windows:problem_with(PINNED) then return within() end
+			if not desktop or o.windows:find_window_role_error(PINNED) then return within() end
 			local standing, pictures, waiting = nil, nil, 2 --: is(standing, Optional(Standing)); is(pictures, Optional(Pictures)); is(waiting, Number)
 			local function go_on()
 				waiting = waiting - 1

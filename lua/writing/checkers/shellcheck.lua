@@ -1,87 +1,90 @@
--- ShellCheck (shellcheck.net), for scripts of sh, bash, dash and ksh: a checked.Checker.
+-- ShellCheck (shellcheck.net), for scripts of sh, bash, dash and ksh.
 --
--- Its output is that of --format=json1 (shellcheck(1), "FORMATS"): { "comments": [ { line, endLine, column, endColumn, level, code, message, fix } ] }, lines and columns from 1, a tab one column.
--- Its settings: shellcheck(1), "RC FILES": .shellcheckrc or shellcheckrc beside the script or above, else ~/.shellcheckrc, else $XDG_CONFIG_HOME/shellcheckrc.
--- fix: null or { "replacements": [ { line, endLine, column, endColumn, insertionPoint, precedence, replacement } ] }. It returns 0 if nothing was found, 1 if something was, and more if it couldn't check.
-local checked = require("writing.external_checker")
-local helpers = require("writing.language_assistant")
+-- Reads the output of --format=json1 (shellcheck(1), "FORMATS"): { "comments": [ { line, endLine, column, endColumn, level, code, message,
+-- fix } ] }. Lines and columns are from 1, and a tab is one column. fix is null or { "replacements": [ { line, endLine, column, endColumn,
+-- insertionPoint, precedence, replacement } ] }. The exit code is 0 if there are no problems, 1 if there are some, and
+-- higher after an error.
+--
+-- For its settings files, see shellcheck(1), "RC FILES".
+local external_checker = require("writing.external_checker")
+local language_assistants = require("writing.language_assistant")
 local json = require("web.json")
 
--- The levels of shellcheck(1), "--severity".
-local KINDS = { error = "mistake", warning = "doubt", info = "hint", style = "hint" } --: is(KINDS, Map(String, helpers.ProblemKind))
--- The endings by which it knows a dialect itself when it has the file's name, which it doesn't here (shellcheck(1), "--shell").
-local DIALECTS = { bash = "bash", bats = "bats", dash = "dash", ksh = "ksh" } --: is(DIALECTS, Map(String, String))
+-- By the levels of the option --severity (shellcheck(1)).
+local SEVERITY_BY_LEVEL = { error = "mistake", warning = "doubt", info = "hint", style = "hint" } --: is(SEVERITY_BY_LEVEL, Map(String, language_assistants.DiagnosticSeverity))
+-- By file extension. ShellCheck chooses the dialect by extension itself, but here it gets the text without a file name.
+local DIALECT_BY_EXTENSION = { bash = "bash", bats = "bats", dash = "dash", ksh = "ksh" } --: is(DIALECT_BY_EXTENSION, Map(String, String))
 
 --: local Json = json.Json
 
-local function field(value, name)
+local function get_field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
 	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	return value.fields[name]
 end
 
-local function items_of(value)
+local function list_items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
 	if type(value) ~= "table" or value.discriminator ~= "list" then return {} end
 	return value.items
 end
 
-local function number(value, name)
+local function get_number(value, name)
 	--: is(value, Json); is(name, String)
 	--: returns(Number)
-	local own = field(value, name)
-	return type(own) == "number" and own or 1
+	local field_value = get_field(value, name)
+	return type(field_value) == "number" and field_value or 1
 end
 
--- from, to: the bytes that an entry with line, endLine, column and endColumn is about.
-local function span(one, lines)
-	--: is(one, Json); is(lines, checked.Lines)
+-- Returns the start and end byte of an object with line, endLine, column and endColumn.
+local function get_byte_range(json_range, line_index)
+	--: is(json_range, Json); is(line_index, external_checker.LineIndex)
 	--: returns(Number, Number)
-	local from = lines.byte_at(number(one, "line"), number(one, "column"))
-	return from, math.max(from, lines.byte_at(number(one, "endLine"), number(one, "endColumn")))
+	local start_byte = line_index.byte_offset_from_position(get_number(json_range, "line"), get_number(json_range, "column"))
+	return start_byte, math.max(start_byte, line_index.byte_offset_from_position(get_number(json_range, "endLine"), get_number(json_range, "endColumn")))
 end
 
-local function fits(name, text)
-	--: is(name, String); is(text, String)
+local function fits(relative_path, text)
+	--: is(relative_path, String); is(text, String)
 	--: returns(Boolean)
 	local line = text:match("^#![^\r\n]*") or ""
 	if line:find("zsh", 1, true) or line:find("fish", 1, true) then return false end
-	return line ~= "" or not (name:find("zsh", 1, true) or name:find("%.fish$"))
+	return line ~= "" or not (relative_path:find("zsh", 1, true) or relative_path:find("%.fish$"))
 end
 
-local function words(name, text)
-	--: is(name, String); is(text, String)
+local function words(relative_path, text)
+	--: is(relative_path, String); is(text, String)
 	--: returns(List(String))
-	local out = { "--format=json1", "--color=never" } --: is(out, List(String))
-	local dialect = DIALECTS[name:match("%.([^./]+)$") or ""]
-	if dialect and not text:find("^#!") then out[#out + 1] = "--shell=" .. dialect end
-	out[#out + 1] = "-"
-	return out
+	local arguments = { "--format=json1", "--color=never" } --: is(arguments, List(String))
+	local dialect = DIALECT_BY_EXTENSION[relative_path:match("%.([^./]+)$") or ""]
+	if dialect and not text:find("^#!") then arguments[#arguments + 1] = "--shell=" .. dialect end
+	arguments[#arguments + 1] = "-"
+	return arguments
 end
 
-local function read(ended, lines)
-	--: is(ended, checked.Ended); is(lines, checked.Lines)
-	if ended.code > 1 then return nil, ended.said:match("^%s*(.-)%s*$") end
-	local value, why = json.parse(ended.output)
-	if value == nil then return nil, why end
-	local out = {} --: is(out, List(checked.Found))
-	for _, one in ipairs(items_of(field(value, "comments"))) do
-		local from, to = span(one, lines)
-		local level, code, message = field(one, "level"), field(one, "code"), field(one, "message")
-		local changes = {} --: is(changes, List(checked.Change))
-		for _, part in ipairs(items_of(field(field(one, "fix"), "replacements"))) do
-			local first, last = span(part, lines)
-			local text = field(part, "replacement")
-			changes[#changes + 1] = { from_byte = first, to_byte = last, text = type(text) == "string" and text or "" }
+local function read_output(output, line_index)
+	--: is(output, external_checker.CheckerOutput); is(line_index, external_checker.LineIndex)
+	if output.exit_code > 1 then return nil, output.stderr_text:match("^%s*(.-)%s*$") end
+	local value, error_message = json.parse(output.stdout_text)
+	if value == nil then return nil, error_message end
+	local problems = {} --: is(problems, List(external_checker.CheckerProblem))
+	for _, comment in ipairs(list_items(get_field(value, "comments"))) do
+		local start_byte, end_byte = get_byte_range(comment, line_index)
+		local level, code, message = get_field(comment, "level"), get_field(comment, "code"), get_field(comment, "message")
+		local edits = {} --: is(edits, List(external_checker.CheckerEdit))
+		for _, replacement in ipairs(list_items(get_field(get_field(comment, "fix"), "replacements"))) do
+			local replaced_start_byte, replaced_end_byte = get_byte_range(replacement, line_index)
+			local new_text = get_field(replacement, "replacement")
+			edits[#edits + 1] = { start_byte = replaced_start_byte, end_byte = replaced_end_byte, new_text = type(new_text) == "string" and new_text or "" }
 		end
-		local name = type(code) == "number" and ("SC%d"):format(code) or "ShellCheck"
-		out[#out + 1] = { from_byte = from, to_byte = to, kind = KINDS[type(level) == "string" and level or ""] or "hint", message = (type(message) == "string" and message or "") .. " (" .. name .. ")",
-			fixes = #changes > 0 and { { title = "Apply fix for " .. name, changes = changes } } or {} }
+		local rule_name = type(code) == "number" and ("SC%d"):format(code) or "ShellCheck"
+		problems[#problems + 1] = { start_byte = start_byte, end_byte = end_byte, diagnostic_severity = SEVERITY_BY_LEVEL[type(level) == "string" and level or ""] or "hint", message = (type(message) == "string" and message or "") .. " (" .. rule_name .. ")",
+			fixes = #edits > 0 and { { title = "Apply fix for " .. rule_name, edits = edits } } or {} }
 	end
-	return out, nil
+	return problems, nil
 end
 
-local own = { name = "shellcheck", program = "shellcheck", settings_files = { ".shellcheckrc", "shellcheckrc" }, home_settings = { ".shellcheckrc" }, config_settings = { "shellcheckrc", "shellcheck" }, fits = fits, words = words, read = read } --: is(own, checked.Checker)
-return own
+local checker = { name = "shellcheck", program = "shellcheck", settings_files = { ".shellcheckrc", "shellcheckrc" }, home_settings = { ".shellcheckrc" }, config_settings = { "shellcheckrc", "shellcheck" }, fits = fits, words = words, read = read_output } --: is(checker, external_checker.ExternalChecker)
+return checker

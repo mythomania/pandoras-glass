@@ -13,6 +13,13 @@
 --   the size and the place that the window had there. A window with several tabs stays as it is.
 --     is_place(at): what is at this address can be a place, if its view is one (Own.is_place)
 --     parent_of(at) -> the address and the name of the folder that contains what is at this address, and the name that this has there; nil: there is none
+--     add_as_tab_beside_window(new, beside): `new`, which was opened in beside.tab_here(), is a tab of that window from now on
+--     With `from` nil, open() shows what is opened without replacing anything: in a window of its own, also if one shows it already, or in `into`, a tab_here()
+--   travel.list_parent_folders(at) -> the folders above what is at this address, the nearest first: parent_folder_address, parent_folder_name, and selected_entry_name: what the next one on the way back down is
+--     called in it
+--   travel.show_in_parent_folder(own, at, folder_levels_up, open_destination): goes from `own` to the folder that is `folder_levels_up` above what is at `at` (1: the one that contains it), with the entry on the way there
+--     selected. In own's window, so that Back returns, unless open_destination says otherwise, or replacing what the window shows would hide unsaved changes or stop something
+--     (Own.replacing_view_would_lose_unsaved_or_running_work)
 --     visits(saved) -> the pdog.navigation_history of a window, if they aren't made as that file makes them
 --   Where addresses are paths on a disk, pdog.disk_navigation has both.
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
@@ -36,7 +43,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --: local Own = thing_window.ResourceWindow
 --: Options = {
 --:   types = described.TypeDescriptions,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.ViewRequest) }, {}),
+--:   open = Function({ String, String, Json, Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(Own), Optional(thing_window.ViewRequest) }, {}),
 --:   find_saved_state = Function({ String }, { Optional(Json) }),
 --:   on_resource_reopened = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
@@ -45,7 +52,9 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   can_be_navigation_container = Function({ String }, { Boolean }),
 --:   parent_of = Function({ String }, { Optional(String), String, String }),
 --:   visits = Optional(Function({ Optional(Json) }, { visits.Visits })),
+--:   add_as_tab_beside_window = Function({ Own, Own }, {}),
 --: }
+--: is_data_type(Options)
 
 local function fields_of(state)
 	--: is(state, Optional(Json))
@@ -167,6 +176,49 @@ function M.new(o)
 
 	local parent_of = o.parent_of
 
+	-- More than any real path is deep.
+	local MOST_PARENT_FOLDERS = 512
+	local function list_parent_folders(at)
+		--: is(at, String)
+		--: returns(List(thing_window.ParentFolder))
+		local out, below = {}, at --: is(out, List(thing_window.ParentFolder)); is(below, String)
+		for i = 1, MOST_PARENT_FOLDERS do
+			local folder_at, folder_name, entry_name = parent_of(below)
+			if not folder_at then break end
+			out[i] = { parent_folder_address = folder_at, parent_folder_name = folder_name, selected_entry_name = entry_name }
+			below = folder_at
+		end
+		return out
+	end
+
+	local function show_in_parent_folder(own, at, folder_levels_up, open_destination)
+		--: is(own, Own); is(at, String); is(folder_levels_up, Number); is(open_destination, Optional(String))
+		--: returns()
+		local folder = list_parent_folders(at)[folder_levels_up]
+		if not folder then return end
+		if not open_destination and (not own.again_here() or own.replacing_view_would_lose_unsaved_or_running_work()) then open_destination = "new_window" end
+		if open_destination then
+			local into = open_destination == "new_tab" and own.tab_here() or nil
+			local state = { discriminator = "object", fields = { at = folder.parent_folder_address } } --: is(state, Json)
+			return o.open(folder.parent_folder_address, folder.parent_folder_name, state, into, function(new, why)
+				if not new then
+					if why ~= "" then own.show_message(why) end
+					return
+				end
+				if into then o.add_as_tab_beside_window(new, own) end
+				if folder.selected_entry_name ~= "" then new.select(folder.selected_entry_name) end
+			end, nil, nil)
+		end
+		in_turn(own, function(now)
+			-- A folder that is gone to from a folder stays as large; one that takes the place of a file gets its own size.
+			go(now, folder.parent_folder_address, folder.parent_folder_name, nil, nil, is_place(now), function(new, left)
+				left_by(new, left)
+				-- As file managers do, so that Return leads back in.
+				if folder.selected_entry_name ~= "" then new.select(folder.selected_entry_name) end
+			end)
+		end)
+	end
+
 	local function revisit(own, is_forth)
 		--: is(own, Own); is(is_forth, Boolean)
 		--: returns(Optional(Function({}, {})))
@@ -220,21 +272,7 @@ function M.new(o)
 	end, prepare_navigation_to_address = function(at, name, own)
 		if not is_place(own) or own.resource.address == at then return nil end
 		return function() if not waiting[own.id] then go(own, at, name, nil, nil, true, left_by, nil, nil) end end
-	end, prepare_navigation_back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
-		if not is_place(own) then return nil end
-		if not (parent_of(own.resource.address)) then return nil end
-		return function()
-			in_turn(own, function(now)
-				local at, name, from = parent_of(now.resource.address)
-				if not at then return end
-				go(now, at, name, nil, nil, true, function(new, left)
-					left_by(new, left)
-					-- As file managers do, so that Return leads back in.
-					if from ~= "" then new.select(from) end
-				end)
-			end)
-		end
-	end }
+	end, prepare_navigation_back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, list_parent_folders = list_parent_folders, show_in_parent_folder = show_in_parent_folder }
 end
 
 return M

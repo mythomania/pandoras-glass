@@ -1,7 +1,7 @@
 -- "Hide all windows": the desktop takes the app's windows away and brings them back as they were, and what plays is paused meanwhile if the settings say so.
 --
 --   hiding.new({ set_hidden, stage, sound }) -> Hiding
---     set_hidden(is_hidden, done): the system's (linux.desktops' set_hidden); nil: this system has none
+--     set_hidden(is_hidden, done): the system's (linux.desktops' set_windows_hidden); nil: this system has none
 --     stage: pdog.exclusive_playback's. sound(): the setting sound.while_windows_hidden, "play" or "pause"
 --   Hiding.set(is_hidden, done): done(true), or done(false, why); why: for a person, as the end of "Can't hide windows: "; nil: unknown
 local one_playing = require("pdog.exclusive_playback")
@@ -14,9 +14,12 @@ local M = {}
 --:   stage = one_playing.Stage,
 --:   sound = Function({}, { String }),
 --: }
---: Hiding = {
---:   set = Function({ Boolean, Done }, {}),
---: }
+--: is_data_type(Options)
+local Hiding = {} --: is_interface(Hiding)
+function Hiding.set(are_windows_hidden, on_hiding_finished)
+	--: is(are_windows_hidden, Boolean); is(on_hiding_finished, Done)
+	--: returns()
+end
 
 function M.new(o)
 	--: is(o, Options)

@@ -1,100 +1,99 @@
--- Regions of device pixels as lists of rectangles { x0, y0, x1, y1 }
--- (half-open: x0 <= x < x1), kept few by merging.
---: Rect = { Number, Number, Number, Number }
+-- Regions of device pixels: lists of rectangles that don't touch each other.
+
+-- x0, y0, x1, y1. The pixels at x1 and y1 aren't included.
+--: PixelBounds = { Number, Number, Number, Number }
 
 local M = {}
 
 local min, max = math.min, math.max
 
--- The maximum number of rectangles in a region. Beyond that, some are merged into
--- their bounding boxes, which repaints slightly more but limits the number of operations
--- for each repaint and present.
-M.LIMIT = 16
+-- With more rectangles, two are replaced by their bounding box. That repaints slightly more pixels, but limits the number of operations for
+-- each frame.
+local MAX_RECTANGLES = 16
 
-local function touches(a, b)
-	--: is(a, Rect)
-	--: is(b, Rect)
+local function are_touching(rect, other_rect)
+	--: is(rect, PixelBounds)
+	--: is(other_rect, PixelBounds)
 	--: returns(Boolean)
-	return a[1] <= b[3] and b[1] <= a[3] and a[2] <= b[4] and b[2] <= a[4]
+	return rect[1] <= other_rect[3] and other_rect[1] <= rect[3] and rect[2] <= other_rect[4] and other_rect[2] <= rect[4]
 end
 
-local function union(a, b)
-	--: is(a, Rect); is(b, Rect)
-	--: returns(Rect)
-	return { min(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3]), max(a[4], b[4]) }
+local function calculate_union(rect, other_rect)
+	--: is(rect, PixelBounds); is(other_rect, PixelBounds)
+	--: returns(PixelBounds)
+	return { min(rect[1], other_rect[1]), min(rect[2], other_rect[2]), max(rect[3], other_rect[3]), max(rect[4], other_rect[4]) }
 end
 
-local function area(r)
-	--: is(r, Rect)
+local function calculate_area(rect)
+	--: is(rect, PixelBounds)
 	--: returns(Number)
-	return (r[3] - r[1]) * (r[4] - r[2])
+	return (rect[3] - rect[1]) * (rect[4] - rect[2])
 end
 
-local function first_touching(region, r)
-	for i, other in ipairs(region) do
-		if touches(other, r) then return i, other end
+local function find_touching(region, pixel_bounds)
+	for index, other_bounds in ipairs(region) do
+		if are_touching(other_bounds, pixel_bounds) then return index, other_bounds end
 	end
 	return nil, nil
 end
 
--- The two rectangles whose bounding box adds the least area, and that box.
-local function closest(region)
+-- Returns the positions of the two rectangles whose bounding box adds the least area, and that box.
+local function find_cheapest_merge(region)
 	local best, first, second, merged
-	for i, a in ipairs(region) do
-		for j, b in ipairs(region) do
-			if j > i then
-				local both = union(a, b)
-				local cost = area(both) - area(a) - area(b)
-				if not best or cost < best then best, first, second, merged = cost, i, j, both end
+	for index, rect in ipairs(region) do
+		for other_index, other_rect in ipairs(region) do
+			if other_index > index then
+				local bounding_box = calculate_union(rect, other_rect)
+				local cost = calculate_area(bounding_box) - calculate_area(rect) - calculate_area(other_rect)
+				if not best or cost < best then best, first, second, merged = cost, index, other_index, bounding_box end
 			end
 		end
 	end
 	return first, second, merged
 end
 
--- Adds rectangle r (nothing if nil or empty) to the region, merging it with
--- rectangles it overlaps or touches.
-function M.add_rect(region, r)
-	--: is(region, List(Rect))
-	--: is(r, Optional(Rect))
+-- Merges the added rectangle with those that it touches. Does nothing if it is nil or empty.
+function M.add_rect(region, added_rect)
+	--: is(region, List(PixelBounds))
+	--: is(added_rect, Optional(PixelBounds))
 	--: returns()
-	if not r or r[1] >= r[3] or r[2] >= r[4] then return end
-	local rect = { r[1], r[2], r[3], r[4] }
-	--: is(rect, Rect)
-	local i, other = first_touching(region, rect)
-	while i and other do
-		table.remove(region, i)
-		rect = union(other, rect)
-		i, other = first_touching(region, rect)
+	if not added_rect or added_rect[1] >= added_rect[3] or added_rect[2] >= added_rect[4] then return end
+	local rect = { added_rect[1], added_rect[2], added_rect[3], added_rect[4] }
+	--: is(rect, PixelBounds)
+	local index, other_rect = find_touching(region, rect)
+	while index and other_rect do
+		table.remove(region, index)
+		rect = calculate_union(other_rect, rect)
+		index, other_rect = find_touching(region, rect)
 	end
 	region[#region + 1] = rect
-	if #region > M.LIMIT then
-		local first, second, merged = closest(region)
+	if #region > MAX_RECTANGLES then
+		local first, second, merged = find_cheapest_merge(region)
 		table.remove(region, second)
 		table.remove(region, first)
 		M.add_rect(region, merged)
 	end
 end
 
-function M.add_all(region, other)
-	--: is(region, List(Rect))
-	--: is(other, List(Rect))
+function M.add_rects(region, added_rects)
+	--: is(region, List(PixelBounds))
+	--: is(added_rects, List(PixelBounds))
 	--: returns()
-	for _, r in ipairs(other) do M.add_rect(region, r) end
+	for _, rect in ipairs(added_rects) do M.add_rect(region, rect) end
 end
 
--- Clips the rectangles to w x h pixels and rounds them outward to whole pixels.
-function M.clip_to_size(rects, w, h)
-	--: is(rects, List(Rect))
-	--: is(w, Number)
-	--: is(h, Number)
-	--: returns(List(Rect))
-	local out = {}
-	--: is(out, List(Rect))
-	for _, r in ipairs(rects) do
-		M.add_rect(out, { max(0, math.floor(r[1])), max(0, math.floor(r[2])), min(w, math.ceil(r[3])), min(h, math.ceil(r[4])) })
+-- Returns the region of rects, rounded outward to whole pixels, within a surface of this size.
+function M.clip_to_size(rects, width, height)
+	--: is(rects, List(PixelBounds))
+	--: is(width, Number)
+	--: is(height, Number)
+	--: returns(List(PixelBounds))
+	local clipped_rects = {}
+	--: is(clipped_rects, List(PixelBounds))
+	for _, rect in ipairs(rects) do
+		M.add_rect(clipped_rects, { max(0, math.floor(rect[1])), max(0, math.floor(rect[2])), min(width, math.ceil(rect[3])), min(height, math.ceil(rect[4])) })
 	end
-	return out
+	return clipped_rects
 end
 
 return M

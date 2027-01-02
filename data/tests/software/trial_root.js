@@ -1,9 +1,9 @@
-// Makes a made-up system to try the sources of installed software against (lua/software/, docs/software.md): a root with the records of Nix, Flatpak, dpkg, pacman
+// Makes a made-up system to try the sources of installed software against (lua/packages/, docs/software.md): a root with the records of Nix, Flatpak, dpkg, pacman
 // and apk, and a home with a Nix profile, programs that are only files, and settings. Nothing in it is real software; every name begins with "trial".
 //
 //   bun data/tests/software/trial_root.js ROOT HOME DATA_HOME CONFIG_HOME [CONFIGURATION]
 //
-// CONFIGURATION: which NixOS configuration ROOT/etc/nixos has (lua/software/nixos_configuration.lua): "plain" (the default): configuration.nix with an import,
+// CONFIGURATION: which NixOS configuration ROOT/etc/nixos has (lua/packages/nixos_configuration_package_names.lua): "plain" (the default): configuration.nix with an import,
 //   older than the system. "flake": the same behind a flake.nix. "newer": as plain, but changed after the system was built. "none": no configuration.
 //   The configuration names trial-editor (plainly), trial-tool (as an override, which can't be read), trial-zlib (in an imported file; nothing links to it),
 //   and turns on a module for trial-browser.
@@ -195,7 +195,7 @@ if (CONFIGURATION !== "none") {
 }
 
 // --- Flatpak: the system's installation ------------------------------------------------------------------------------
-// `deploy`, a GVariant of type (ssasta{sv}) (lua/software/flatpak.lua says what is in it).
+// `deploy`, a GVariant of type (ssasta{sv}) (lua/packages/flatpak_installed_package_reader.lua says what is in it).
 const deploy = (origin, commit, size, named) => {
 	const pad = (buffer) => Buffer.concat([buffer, Buffer.alloc((8 - buffer.length % 8) % 8)])
 	const wide = (size) => size <= 0xff ? 1 : size <= 0xffff ? 2 : 4
@@ -229,6 +229,8 @@ const deploy = (origin, commit, size, named) => {
 }
 const flatpak = ROOT + "/var/lib/flatpak"
 put(flatpak + "/repo/config", "[core]\nrepo_version=1\nmode=bare-user-only\n\n[remote \"trialhub\"]\nurl=https://trialhub.example/repo/\n")
+// Flatpak writes this file whenever it installs, updates or removes something.
+put(flatpak + "/.changed", "")
 const deployed = (kind, id, branch, commit, size, metadata, named) => {
 	const at = flatpak + "/" + kind + "/" + id + "/x86_64/" + branch + "/" + commit
 	put(at + "/metadata", metadata)

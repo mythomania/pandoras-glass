@@ -21,7 +21,36 @@ local results = require("results")
 --: Rendered = { html = results.Content(String), css = String, next = Optional(String) }
 --: Block = { format = String, text = results.Content(String), number = Number }
 --: Picture = { format = String, file = Optional(File), address = results.Content(String), is_once = Boolean }
---: RenderedTexts = { read = results.ReadOnly(Function({ What, results.ResultCallback(Rendered) }, { Running })), read_beginning = results.ReadOnly(Function({ Beginning, results.ResultCallback(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.ResultCallback(Optional(Number)) }, { Running })),
---:   load_picture = results.ImmutableResult(Function({ Picture, results.ResultCallback(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.ResultCallback(results.NoValue) }, { Running }))) }
+local RenderedTexts = {} --: is_interface(RenderedTexts)
+function RenderedTexts.read(rendered_text_request, on_rendered_texts_read_result)
+	--: is(rendered_text_request, What)
+	--: is(on_rendered_texts_read_result, results.ResultCallback(Rendered))
+	--: returns(Running)
+end
+function RenderedTexts.read_beginning(text_beginning_request, on_rendered_texts_read_beginning_result)
+	--: is(text_beginning_request, Beginning)
+	--: is(on_rendered_texts_read_beginning_result, results.ResultCallback(Rendered))
+	--: returns(Running)
+end
+function RenderedTexts.find_block(text_block_request, on_rendered_texts_find_block_result)
+	--: is(text_block_request, Block)
+	--: is(on_rendered_texts_find_block_result, results.ResultCallback(Optional(Number)))
+	--: returns(Running)
+end
+function RenderedTexts.load_picture(text_picture_request, on_rendered_texts_load_picture_result)
+	--: is(text_picture_request, Picture)
+	--: is(on_rendered_texts_load_picture_result, results.ResultCallback(File))
+	--: returns(Running)
+end
+RenderedTexts.allow_pictures = {} --: is_interface_field(RenderedTexts.allow_pictures, Optional(Function({ File, results.ResultCallback(results.NoValue) }, { Running })))
 
-return {}
+local rendered_texts_interface_function_effects = {
+	[RenderedTexts.read] = { changes_nothing_observable = true },
+	[RenderedTexts.read_beginning] = { changes_nothing_observable = true },
+	[RenderedTexts.find_block] = { changes_nothing_observable = true },
+	[RenderedTexts.load_picture] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[RenderedTexts.allow_pictures] = { is_safe_to_repeat = true },
+}
+--: is(rendered_texts_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { RenderedTexts = RenderedTexts, rendered_texts_interface_function_effects = rendered_texts_interface_function_effects }

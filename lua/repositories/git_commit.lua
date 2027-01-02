@@ -23,14 +23,15 @@ local MOST, MOST_ASKED, MOST_STEPS, SMALL = 10 * 2 ^ 20, 2 ^ 24, 50000, 4096
 local START_MS, STEP_MS, IDLE_MS, GATHER_MS = 10000, 20000, 2000, 150
 local LIMITS = { max_memory_bytes = 768 * 2 ^ 20, max_shared_memory_bytes = MOST + 65536 } --: is(LIMITS, processes.SandboxLimits)
 
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.FileSystem, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 -- path: in the repository. known: the id of what it was told.
 --: Listener = { path = String, known = String, told = earlier.PreviousContentCallback, is_asked = Boolean }
 --: Watch = { name = String, stop = Function({}, {}) }
 -- own: the folder of this working tree, with HEAD; common: that of all working trees of the repository. Nil until they're known. watches: by the folder that is followed, as a path in the repository's.
 --: Repository = { own = Optional(folders.Folder), common = Optional(folders.Folder), listeners = List(Listener), watches = Map(String, Watch), is_changed = Boolean, look = Function({}, {}) }
 --: Job = { repository = Repository, listener = Listener, steps = Number, found = Map(String, file_of.File) }
---: Run = { process = processes.SandboxedProcess, film = on_disk.File }
+--: Run = { process = processes.SandboxedProcess, film = on_disk.OpenFile }
 
 local function is_allowed(name)
 	--: is(name, String)
@@ -145,7 +146,7 @@ return function(o)
 		local function part(file)
 			--: is(file, file_of.File)
 			--: returns()
-			file.read_part({ from_byte = from, count_bytes = count }, function(result)
+			file.read_part({ from_byte = from, byte_count = count }, function(result)
 				if job ~= own then return end
 				if result.discriminator ~= "done" then return fail(own, results.error_message_from_result(result)) end
 				give(own, result.value)
@@ -224,7 +225,7 @@ return function(o)
 			now = nil
 		end
 		if not now then
-			local film, trouble = o.files.in_memory("repository", "")
+			local film, trouble = o.files.create_memory_file("repository", "")
 			if not film then return fail(own, trouble or "no room for what is read") end
 			local process, why = o.start({ module_folder_path = o.root .. "/lua/", module_name = "repositories/git_objects_work", libraries = {}, input_file = film, readable_file_paths = {}, limits = LIMITS, max_start_cpu_ms = START_MS })
 			if not process then
@@ -277,7 +278,7 @@ return function(o)
 			folder.find_entry_by_name(name, function(found)
 				local one = found.discriminator == "done" and found.value or nil
 				if not one or one.discriminator ~= "file" then return told(nil) end
-				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
+				one.file.read_part({ from_byte = 0, byte_count = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
 			end)
 		end
 		local function based(base, to)
@@ -320,7 +321,7 @@ return function(o)
 		return own, true
 	end
 
-	local last_commit = { label = "last commit", follow = function(path, told)
+	local last_commit = { label = "last commit", subscribe = function(path, told)
 		local whole = o.files.realpath(path) or path
 		local above, last = paths.dirname(whole), whole
 		while above ~= last and not o.files.find_file_type(paths.join(above, ".git")) do above, last = paths.dirname(above), above end

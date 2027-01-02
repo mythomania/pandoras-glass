@@ -9,7 +9,7 @@
 --     again(): measures the folder anew, if it was wanted. stop(): what is being measured ends; what is known so far stays
 --     is_running(). says() -> how far it is, for people, such as "Measuring: 12,340 files"; nil: it isn't running
 --     notes() -> what was measured and what the numbers leave out, for people; nil: nothing was measured
---     use(key) -> the space_use Use of what is there; nil: not known (yet), or too small to be kept
+--     use(key) -> the DiskUsageEntry (disks.disk_usage) of what is there; nil: not known (yet), or too small to be kept
 --     children(key) -> the keys of what is kept directly in it, the largest first. parent(key) -> nil: of the window's folder. name(key)
 --     enter(key): a view shows the folder there as a whole: if the measuring that covers it kept too little of it, it's measured by itself
 --     version() -> another number whenever something here is different
@@ -17,7 +17,7 @@
 --   measuring.supply(supply, measured, written) -> an arranging Supply that also has the parts that are `measured`: the bytes of each thing with its contents
 --     A file has its own size before anything was measured. With folders in it that can't be read, it says "≥"
 --
--- A measuring keeps what has at least space_use.SHARE of its bytes. So one of the window's folder says little about a folder far below; such a folder gets a measuring of its
+-- A measuring keeps what has at least space_use.DEFAULT_MIN_SHARE of its bytes. So one of the window's folder says little about a folder far below; such a folder gets a measuring of its
 -- own once a view enters it, and up to MOST of those are kept, each bounded as space_use says.
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
@@ -34,6 +34,7 @@ local M = {}
 --:   changed = Function({}, {}),
 --:   written = Optional(arranging.PropertyFormatter),
 --: }
+--: is_data_type(Options)
 -- root: the key of the folder it measures. uses: by key from the window's folder. state: "running", "done", "stopped", or "failed" with why.
 --: Pass = {
 --:   root = String,
@@ -70,7 +71,7 @@ local NO_KEYS = {} --: is(NO_KEYS, List(String))
 local function is_below(key, root)
 	--: is(key, String); is(root, String)
 	--: returns(Boolean)
-	return root == "" or key == root or texts.starts(key, root .. "/")
+	return root == "" or key == root or texts.starts_with(key, root .. "/")
 end
 
 local function parent_of(key)
@@ -95,7 +96,7 @@ function M.new(o)
 		--: returns(Optional(Pass))
 		local best = nil --: is(best, Optional(Pass))
 		for _, pass in ipairs(passes) do
-			if is_below(key, pass.root) and pass.uses[key] and (not best or texts.size(pass.root) >= texts.size(best.root)) then best = pass end
+			if is_below(key, pass.root) and pass.uses[key] and (not best or texts.utf8_byte_count(pass.root) >= texts.utf8_byte_count(best.root)) then best = pass end
 		end
 		return best
 	end
@@ -113,9 +114,9 @@ function M.new(o)
 		end
 		local going = running({ on_started = function() end, on_event = function(changed)
 			if pass.state ~= "running" then return end
-			for _, key in ipairs(changed.deleted_keys) do pass.uses[key_of(key)] = nil end
+			for _, key in ipairs(changed.removed_keys) do pass.uses[key_of(key)] = nil end
 			for _, row in ipairs(changed.changed_rows) do
-				local use = space_use.use_of(row)
+				local use = space_use.disk_usage_entry_from_row(row)
 				use.key = key_of(use.key)
 				pass.uses[use.key] = use
 			end
@@ -160,7 +161,7 @@ function M.new(o)
 				local parent = parent_of(key)
 				if not parent or pass_of(key) ~= pass then continue end
 				local list = all[parent] or {}
-				list[#list + 1], bytes[key] = key, use.bytes
+				list[#list + 1], bytes[key] = key, use.contained_bytes
 				all[parent] = list
 			end
 		end
@@ -209,10 +210,10 @@ function M.new(o)
 		if first.state == "failed" then return "Can't measure: " .. (first.why or "") .. "." end
 		if not all then return nil end
 		local written = o.written
-		local size = written and written("contained_bytes", all.bytes) or json.serialize_number(all.bytes) .. " bytes"
-		local out = { (all.unknown > 0 and "At least " or "") .. size .. " in " .. count_text(all.files, "file", "files") } --: is(out, List(String))
+		local size = written and written("contained_bytes", all.contained_bytes) or json.serialize_number(all.contained_bytes) .. " bytes"
+		local out = { (all.unreadable_folder_count > 0 and "At least " or "") .. size .. " in " .. count_text(all.contained_file_count, "file", "files") } --: is(out, List(String))
 		if first.state == "stopped" then out[#out + 1] = "stopped early" end
-		if all.unknown > 0 then out[#out + 1] = count_text(all.unknown, "folder", "folders") .. " unreadable" end
+		if all.unreadable_folder_count > 0 then out[#out + 1] = count_text(all.unreadable_folder_count, "folder", "folders") .. " unreadable" end
 		-- What holds for every measuring is in the hover texts of the actions that start one (pdog.default_configuration), as this line is beside the name.
 		return table.concat(out, " · ")
 	end, use = use, children = function(key) return children_now()[key] or NO_KEYS end, parent = parent_of, name = function(key) return key:match("[^/]*$") or key end, enter = function(key)
@@ -221,7 +222,7 @@ function M.new(o)
 		if not pass or not own_use or not all or not own_use.is_folder or pass.root == key or pass.state == "running" then return end
 		local depth = 0
 		for _ in (texts.strip_prefix(key, pass.root) or ""):gmatch("/") do depth = depth + 1 end
-		if own_use.bytes >= all.bytes * COARSE and depth < space_use.MOST_DEPTH / 2 then return end
+		if own_use.contained_bytes >= all.contained_bytes * COARSE and depth < space_use.DEFAULT_MAX_DEPTH / 2 then return end
 		-- The window's folder is the first and stays.
 		if #passes > MOST then
 			local old = table.remove(passes, 2)
@@ -231,7 +232,7 @@ function M.new(o)
 		tell()
 	end, version = function() return version end, area = function(key)
 		local known = use(key)
-		return known and { size = known.bytes, has_inside = known.is_folder, smaller_count = known.smaller_count, smaller_size = known.smaller_bytes } or nil
+		return known and { size = known.contained_bytes, has_inside = known.is_folder, smaller_count = known.omitted_item_count, smaller_size = known.omitted_bytes } or nil
 	end } --: is(own, Measured)
 	return own
 end
@@ -249,7 +250,7 @@ function M.supply(supply, measured, written)
 		--: is(key, String)
 		--: returns(Optional(Number))
 		local use = measured.use(key)
-		if use then return use.bytes end
+		if use then return use.contained_bytes end
 		if supply.is_folder(key) then return nil end
 		local own = supply.value(key, "size")
 		return type(own) == "number" and own or nil
@@ -273,10 +274,10 @@ function M.supply(supply, measured, written)
 		local use, bytes = measured.use(key), bytes_of(key)
 		if not bytes then return "" end
 		local text = written and written("contained_bytes", bytes) or tostring(bytes)
-		return use and use.unknown > 0 and "≥ " .. text or text
+		return use and use.unreadable_folder_count > 0 and "≥ " .. text or text
 	end, want = supply.want, there = supply.there, reading = supply.reading, is_read = supply.is_read, is_least = function(key, part)
 		local use = is_measured(part) and measured.use(key) or nil
-		return use ~= nil and use.unknown > 0
+		return use ~= nil and use.unreadable_folder_count > 0
 	end } --: is(own, arranging.Supply)
 	return own
 end

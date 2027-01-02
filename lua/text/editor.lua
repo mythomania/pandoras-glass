@@ -1,1558 +1,1630 @@
--- Shows a text that is being edited (text.edit): its layout, where the caret and the selection are, moving by what is seen,
--- and an input method's preedit. It draws nothing and binds no keys: whoever shows the
--- text says what a key or the pointer does, draws what visible() and
--- caret() give, and scrolls.
+-- Shows a text that is being edited (text.edit): lays it out, says where carets, selections and marks are, moves the carets on the screen,
+-- and handles the preedit of an input method. It draws nothing and handles no keys. The caller decides what a key or the pointer does,
+-- draws what the methods return, and scrolls.
 --
---   editor.new(on, style) -> ed; on: from text.edit, which only one can show; style: text.layout's
---     One of several lines is laid out only where it is seen (text.virtualized_layout). A password shows a bullet per character (see restyle), and input methods are told of its purpose and not its text.
---   ed.on: the text. What is typed, pasted, selected and undone goes there. ed.layout: a
---     layout to draw the lines of: what shows, so with any preedit in it. ed:shown_text() -> its text
+-- edited_text: The text. Typing, pasting and undo use it directly. Only one editor can show it.
+-- layout: The text.layout to draw, which includes the preedit.
 --
---   Positions on the screen are in the layout's coordinates: logical pixels
---   from the top left of the first line.
+-- Coordinates are those of the layout: logical pixels from the upper left corner of the first line. A text with several lines is only laid
+-- out near the viewport (text.virtualized_layout), so coordinates elsewhere are estimated. A password is displayed as one bullet for each
+-- character, and input methods are told only that it is a password.
 --
---   ed:set_width(width): wraps lines at width; nil: not at all.
---   ed:restyle(style, revealed): lays the text out in another style;
---     revealed shows a password's text.
---   ed:show(top, bottom) -> by: this part is visible from now on; the content has moved down by so much since the last call (text.virtualized_layout).
---     ed:height(): of all lines
---   ed:visible(top, bottom) -> { first, last (indices in ed.layout.lines),
---     selection, underline, highlight, pair }: what shows between top and bottom, pair being the bracket at the caret and its other one;
---     all four are lists of { x, y, w, h, line }: of the selection, the
---     preedit, and the part of it being converted.
---   ed:compare(comparison): shows what differs from another version (text.comparison): what is only there in rows between the lines, and unchanged parts folded to a row each. nil: not any more
---     ed:visible(...).changes -> { rows, added, words }, or nil: rows are { kind, y, h, sub, words, lines, from }: "removed": sub is a text.layout of what is visible of it, from y + sub_y on, words: the
---     rectangles in it that differ; "fold": so many unchanged lines. added: the y and h of lines that the other version doesn't have; words: rectangles within them
---   ed:fold_with(folding): hides what is folded there (text.folding). ed:fold_marks(first, last) -> which of these lines can be folded or are. A press on such a mark, or in the gap beside the line, folds or opens it. ed:is_on_control(x, y): whether a press there does that, or shows unchanged lines, and changes nothing in the selection
---   ed:point(x, y): the pointer is there, nil: nowhere -> whether something looks otherwise now, and the fold whose sign it is over, or nil. ed:foldable(first, last) -> the y and h of the lines that a press would fold, or nil
---   ed:caret_rect() -> x, y, height, or nil while the input method hides the
---     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
---   ed.coloring: what is known of its colors (writing.live_highlighting), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
---     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
---   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
---   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
---   ed.tokens: between(from, to) gives the tokens there (ui.text_field's), or nil. ed:token_boxes(first, last) -> where they are in these lines, and where their names are
---   ed.differs: a text.comparison whose differences are only marked beside the lines, or nil. ed:change_marks(first, last) -> for these lines, where they are: kind "added", "changed" or "removed", y, h (0 for "removed")
---   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
---   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
---     where the layout's origin is at device pixel (x, y).
---
---   ed:carets() -> { x, y, h } of each selection's near what is visible, the main one last; none while the input method hides it
---   ed:press(x, y, unit, extend, adds), then ed:drag(x, y) as the pointer moves:
---     selects by unit "char", "word" or "paragraph"; extend keeps the anchor; adds keeps the other selections, and takes one away where one is.
---   ed:position_at(x, y) -> position and affinity
---   ed:byte_under(x, y) -> the position of the character there, or nil where there is none. ed:place_of(at) -> x, y, height of a caret at this position, or nil if it's folded
---
---   Moving the carets of all selections, with extend the anchors staying where they are:
---   ed:move_left(extend), ed:move_right(extend): by a grapheme cluster on the
---     screen, or without extend to that end of the selection
---   ed:move_word_left(extend), ed:move_word_right(extend): to the start of the
---     word before or the end of the word after in the text's order, left
---     being forward in a right-to-left line
---   ed:move_lines(n, extend): n lines down (negative: up) at the same x, the
---     x kept over consecutive moves; past the first or last line, to the
---     text's start or end
---   ed:move_line_start(extend), ed:move_line_end(extend): of the line as
---     wrapped
---   ed:move_start(extend), ed:move_end(extend): of the text
---
---   ed:add_caret(dir): on the line above the topmost (-1) or below the lowest caret (1), at the same x
---   ed:select_same(): the word at each caret; or if something is selected, also the next text that is the same. -> whether there was more
---     After it has selected a word itself, only whole words are the same
---   ed:select_all_same(): everything that is the same as the main selection, or whole words that are the same as the one at its caret
---
---   ed:delete(direction, unit): deletes the selections, or if all are empty one "char" or
---     "word" before (-1) or after (1) each caret.
---   ed:ime(event): a window's ime event.
---   ed:drop_preedit(): shows no preedit; for when the focus is lost.
+-- What callers can set:
+--   highlighting: The colors of the text (writing.live_highlighting), or nil.
+--   font_style_by_mark_name: Which highlighted text is "bold", "italic" or "bold italic". A mark such as "function.call" also gets the
+--   style of "function".
+--   search_match_provider: The search matches to mark (ui.field_search), or nil.
+--   token_provider: The tokens of the text (ui.text_field), or nil.
+--   problem_provider: The problems to mark (ui.field_help), or nil.
+--   marked_comparison: A text.comparison whose differences are only marked next to the lines, or nil.
+--   should_scroll_to_caret: Scrolls to the caret when it is drawn next, even without the focus.
 local brackets = require("text.brackets")
 local comparisons = require("text.comparison")
-local colorers = require("writing.syntax_highlighter")
-local colorings = require("writing.live_highlighting")
+local syntax_highlighters = require("writing.syntax_highlighter")
+local live_highlighting = require("writing.live_highlighting")
 local difference = require("text.difference")
 local edits = require("text.edit")
 local foldings = require("text.folding")
-local helped = require("writing.assisted_text")
+local assisted_texts = require("writing.assisted_text")
 local line_edits = require("text.line_edits")
-local layout = require("text.layout")
-local long = require("text.virtualized_layout")
-local pattern = require("text.regular_expression")
-local pieces = require("text.piece_tree")
-local segment = require("unicode.segment")
+local input_methods = require("input.input_method")
+local layouts = require("text.layout")
+local virtualized_layouts = require("text.virtualized_layout")
+local regular_expressions = require("text.regular_expression")
+local piece_trees = require("text.piece_tree")
+local segmentation = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
-local one_line = edits.one_line
+local one_line = edits.collapse_line_breaks
 
--- About how many bytes of text around the caret the input method is given.
-local SURROUNDING = 4000
+-- About how many bytes of text around the caret input methods get.
+local MAX_SURROUNDING_BYTES = 4000
 
---: SearchMatchProvider = { list_matches_in_range = Function({ Number, Number }, { List(pattern.Match) }) }
---: ProblemProvider = { marks = Method({ Number, Number }, { List(helped.LocatedProblem) }) }
--- A part of the text that is one thing to who reads it, such as a name with its value in a search: from, to: its bytes, the first and the one after its last, from 0.
--- colon: the byte after its name. All of it stays text that is typed and deleted letter by letter.
---: Token = { start_byte = Number, colon = Number, end_byte = Number }
---: Tokens = { list_tokens_in_range = Function({ Number, Number }, { List(Token) }) }
-
--- Where the text shows, in positions in the text itself: a layout, or what
--- hides a password behind one.
---: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), hit_line = Method({ layout.Line, Number }, { Number, String }), line_from = Method({ Number, String, Number }, { Optional(layout.Line) }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
-
--- What an input method composes. cursor: nil hides the caret. Byte offsets in
--- text.
---: Clause = { start = Number, finish = Number, style = String }
---: Preedit = { text = String, cursor = Optional(Number), segments = List(Clause) }
---: Composed = { text = String, cursor_begin = Optional(Number), segments = Optional(List(Clause)) }
---: Deletion = { before_length = Number, after_length = Number }
---: Update = { preedit = Optional(Composed), commit = Optional(String), delete = Optional(Deletion) }
-
--- first, last: what was selected by the unit where the pointer went down.
--- In the base: from, to; first, last: the unit that was pressed first. selected, stamp: of the text and the comparison when it was made, as it goes when these change.
---: BaseChosen = { from = Number, to = Number, first = Number, last = Number, unit = String, selected = List(edits.Selection), stamp = Number }
---: Pressed = { unit = String, first = Number, last = Number, others = List(edits.Selection) }
-
--- The largest code point boundary of s at or before byte offset i.
-local function boundary_before(s, i)
-	--: is(s, pieces.PieceTree)
-	--: returns(Number)
-	i = max(0, min(i, s.bytes))
-	while i > 0 and pieces.get_text_range(s, i, i + 1):find("^[\128-\191]") do i = i - 1 end
-	return i
+local SearchMatchProvider = {} --: is_interface(SearchMatchProvider)
+function SearchMatchProvider.list_matches_in_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(List(regular_expressions.Match))
+end
+--: ProblemProvider = { list_problems_in_range = Method({ Number, Number }, { List(assisted_texts.LocatedProblem) }) }
+-- A part of the text that is displayed as one unit, such as a name with its value in a search. It is still edited character by character.
+-- name_end_byte: After its name.
+--: TextToken = { start_byte = Number, name_end_byte = Number, end_byte = Number }
+local TokenProvider = {} --: is_interface(TokenProvider)
+function TokenProvider.list_tokens_in_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(List(TextToken))
 end
 
-local function boundary_after(s, i)
-	--: is(s, pieces.PieceTree)
+-- What a layout has to provide, with positions in the edited text.
+--: DisplayedText = { get_line_at_y = Method({ Number }, { layouts.Line }), get_line_at = Method({ Number, Optional(String) }, { layouts.Line }), get_line_direction = Method({ layouts.Line }, { String }), get_caret_rectangle = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), find_caret_position = Method({ Number, Number }, { Number, String }), find_caret_position_in_line = Method({ layouts.Line, Number }, { Number, String }), get_line_relative_to = Method({ Number, String, Number }, { Optional(layouts.Line) }), list_selection_rectangles = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layouts.LineRectangle) }), find_next_grapheme_offset = Method({ Number, Number }, { Number }), find_visually_adjacent_position = Method({ Number, String, Number }, { Number, String }), find_word_boundary = Method({ Number, Number, String }, { Number }), get_line_bounds = Method({ Number, String }, { Number, String, Number, String }), get_word_range = Method({ Number }, { Number, Number }), get_paragraph_content_range = Method({ Number }, { Number, Number }), replace_text_range = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
+
+-- Text that an input method is composing. cursor_byte: In this text. nil hides the caret.
+--: local PreeditSegment = input_methods.PreeditSegment
+--: Preedit = { text = String, cursor_byte = Optional(Number), segments = List(PreeditSegment) }
+
+-- A selection in the base of a comparison. text_selections, comparison_revision: Those at the time it was made. The selection ends when
+-- they change.
+-- pressed_start_byte, pressed_end_byte: The unit where the pointer was pressed.
+--: BaseSelection = { start_byte = Number, end_byte = Number, pressed_start_byte = Number, pressed_end_byte = Number, selection_unit = String, text_selections = List(edits.Selection), comparison_revision = Number }
+--: PointerSelection = { selection_unit = String, pressed_start_byte = Number, pressed_end_byte = Number, other_selections = List(edits.Selection) }
+
+-- Returns the last code point boundary at or before the offset.
+local function get_code_point_boundary_before(content, byte_offset)
+	--: is(content, piece_trees.PieceTree)
 	--: returns(Number)
-	i = max(0, min(i, s.bytes))
-	while pieces.get_text_range(s, i, i + 1):find("^[\128-\191]") do i = i + 1 end
-	return i
+	byte_offset = max(0, min(byte_offset, content.byte_count))
+	while byte_offset > 0 and piece_trees.get_text_range(content, byte_offset, byte_offset + 1):find("^[\128-\191]") do byte_offset = byte_offset - 1 end
+	return byte_offset
+end
+
+local function get_code_point_boundary_after(content, byte_offset)
+	--: is(content, piece_trees.PieceTree)
+	--: returns(Number)
+	byte_offset = max(0, min(byte_offset, content.byte_count))
+	while piece_trees.get_text_range(content, byte_offset, byte_offset + 1):find("^[\128-\191]") do byte_offset = byte_offset + 1 end
+	return byte_offset
 end
 
 -- Masked text ---------------------------------------------------------------
 
--- What a password shows for each grapheme cluster.
-local MASK = "\226\128\162"
+-- Is displayed for each grapheme cluster of a password.
+local MASK_CHARACTER = "\226\128\162"
 
--- Masked text: value, with shown, the layout of the bullets, one for each
--- grapheme cluster. Words don't show, so word movement goes to the text's
--- ends and a word is the whole text. bounds: the grapheme cluster boundaries
--- in order; bullets: how many bullets are before each.
-local Masked = {}
-Masked.__index = Masked
+-- A password: its text, and mask_layout with one bullet for each grapheme cluster. Words aren't recognizable, so the whole text counts as
+-- one word.
+-- bullet_count_by_offset: How many bullets are before each grapheme boundary.
+local MaskedText = {}
+MaskedText.__index = MaskedText
 
-function Masked:take(text)
+function MaskedText:set_text(text)
 	--: is(text, String)
 	--: returns()
-	local cps, starts = utf8.decode(text)
-	local breaks = segment.grapheme_breaks(cps)
-	local bounds, bullets = { 0 }, { [0] = 0 }
-	--: is(bullets, Map(Number, Number))
-	for i, start in ipairs(starts) do
-		if i > 1 and (breaks[i - 1] or i > #cps) then
-			bullets[start] = #bounds
-			bounds[#bounds + 1] = start
+	local code_points, code_point_starts = utf8.decode_lossy(text)
+	local grapheme_ends = segmentation.find_grapheme_cluster_boundaries(code_points)
+	local grapheme_boundaries, bullet_count_by_offset = { 0 }, { [0] = 0 }
+	--: is(bullet_count_by_offset, Map(Number, Number))
+	for i, code_point_start in ipairs(code_point_starts) do
+		if i > 1 and (grapheme_ends[i - 1] or i > #code_points) then
+			bullet_count_by_offset[code_point_start] = #grapheme_boundaries
+			grapheme_boundaries[#grapheme_boundaries + 1] = code_point_start
 		end
 	end
-	self.value, self.bounds, self.bullets = text, bounds, bullets
-	self.shown:replace(0, #self.shown.text, MASK:rep(#bounds - 1))
+	self.text, self.grapheme_boundaries, self.bullet_count_by_offset = text, grapheme_boundaries, bullet_count_by_offset
+	self.mask_layout:replace_text_range(0, #self.mask_layout.text, MASK_CHARACTER:rep(#grapheme_boundaries - 1))
 end
 
-local function masked(text, style)
-	local self = setmetatable({ value = "", bounds = { 0 }, bullets = { [0] = 0 }, shown = layout.new("", style) }, Masked)
-	self:take(text)
-	return self
+local function create_masked_text(text, style)
+	local masked_text = setmetatable({ text = "", grapheme_boundaries = { 0 }, bullet_count_by_offset = { [0] = 0 }, mask_layout = layouts.create_layout("", style) }, MaskedText)
+	masked_text:set_text(text)
+	return masked_text
 end
 
--- The shown position of text position v (a grapheme cluster boundary, else
--- the one before it), and back.
-function Masked:to_shown(v)
-	--: is(v, Number)
+-- For an offset within a grapheme cluster, returns the position of its start.
+function MaskedText:get_mask_offset(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(Number)
-	local n = self.bullets[v]
-	while not n do
-		v = v - 1
-		n = self.bullets[v]
+	local bullet_count = self.bullet_count_by_offset[byte_offset]
+	while not bullet_count do
+		byte_offset = byte_offset - 1
+		bullet_count = self.bullet_count_by_offset[byte_offset]
 	end
-	return n * #MASK
+	return bullet_count * #MASK_CHARACTER
 end
 
-function Masked:to_text(m) return self.bounds[floor(m / #MASK) + 1] or #self.value end
+function MaskedText:get_text_offset(mask_offset) return self.grapheme_boundaries[floor(mask_offset / #MASK_CHARACTER) + 1] or #self.text end
 
-function Masked:set_width(w, box) self.shown:set_width(w, box) end
+function MaskedText:set_width(max_width, box_width) self.mask_layout:set_width(max_width, box_width) end
 
-function Masked:replace(a, b, s) self:take(self.value:sub(1, a) .. s .. self.value:sub(b + 1)) end
+function MaskedText:replace_text_range(start_byte, end_byte, inserted_text) self:set_text(self.text:sub(1, start_byte) .. inserted_text .. self.text:sub(end_byte + 1)) end
 
-function Masked:line_at_y(y) return self.shown:line_at_y(y) end
+function MaskedText:get_line_at_y(y) return self.mask_layout:get_line_at_y(y) end
 
-function Masked:line_direction(line) return self.shown:line_direction(line) end
+function MaskedText:get_line_direction(line) return self.mask_layout:get_line_direction(line) end
 
-function Masked:line_of(pos, aff) return self.shown:line_of(self:to_shown(pos), aff) end
+function MaskedText:get_line_at(byte_offset, affinity) return self.mask_layout:get_line_at(self:get_mask_offset(byte_offset), affinity) end
 
-function Masked:caret_rect(pos, aff) return self.shown:caret_rect(self:to_shown(pos), aff) end
+function MaskedText:get_caret_rectangle(byte_offset, affinity) return self.mask_layout:get_caret_rectangle(self:get_mask_offset(byte_offset), affinity) end
 
-function Masked:hit_test(x, y)
-	local pos, aff = self.shown:hit_test(x, y)
-	return self:to_text(pos), aff
+function MaskedText:find_caret_position(x, y)
+	local mask_offset, affinity = self.mask_layout:find_caret_position(x, y)
+	return self:get_text_offset(mask_offset), affinity
 end
 
-function Masked:hit_line(line, x)
-	local pos, aff = self.shown:hit_line(line, x)
-	return self:to_text(pos), aff
+function MaskedText:find_caret_position_in_line(line, x)
+	local mask_offset, affinity = self.mask_layout:find_caret_position_in_line(line, x)
+	return self:get_text_offset(mask_offset), affinity
 end
 
-function Masked:line_from(pos, aff, n) return self.shown:line_from(self:to_shown(pos), aff, n) end
+function MaskedText:get_line_relative_to(byte_offset, affinity, line_offset) return self.mask_layout:get_line_relative_to(self:get_mask_offset(byte_offset), affinity, line_offset) end
 
-function Masked:selection_rects(a, b, first, last)
-	return self.shown:selection_rects(self:to_shown(a), self:to_shown(b), first, last)
+function MaskedText:list_selection_rectangles(start_byte, end_byte, first_line_index, last_line_index)
+	return self.mask_layout:list_selection_rectangles(self:get_mask_offset(start_byte), self:get_mask_offset(end_byte), first_line_index, last_line_index)
 end
 
-function Masked:move_logical(pos, dir) return self:to_text(self.shown:move_logical(self:to_shown(pos), dir)) end
+function MaskedText:find_next_grapheme_offset(byte_offset, direction) return self:get_text_offset(self.mask_layout:find_next_grapheme_offset(self:get_mask_offset(byte_offset), direction)) end
 
-function Masked:move_visual(pos, aff, dir)
-	local p, a = self.shown:move_visual(self:to_shown(pos), aff, dir)
-	return self:to_text(p), a
+function MaskedText:find_visually_adjacent_position(byte_offset, affinity, direction)
+	local mask_offset, new_affinity = self.mask_layout:find_visually_adjacent_position(self:get_mask_offset(byte_offset), affinity, direction)
+	return self:get_text_offset(mask_offset), new_affinity
 end
 
-function Masked:move_word(_, dir) return dir > 0 and #self.value or 0 end
+function MaskedText:find_word_boundary(_, direction) return direction > 0 and #self.text or 0 end
 
-function Masked:line_bounds(pos, aff)
-	local s, sa, f, fa = self.shown:line_bounds(self:to_shown(pos), aff)
-	return self:to_text(s), sa, self:to_text(f), fa
+function MaskedText:get_line_bounds(byte_offset, affinity)
+	local start_offset, start_affinity, end_offset, end_affinity = self.mask_layout:get_line_bounds(self:get_mask_offset(byte_offset), affinity)
+	return self:get_text_offset(start_offset), start_affinity, self:get_text_offset(end_offset), end_affinity
 end
 
-function Masked:word_at() return 0, #self.value end
+function MaskedText:get_word_range() return 0, #self.text end
 
-function Masked:paragraph_at() return 0, #self.value end
---: extends(Masked, Shown)
---: extends(layout.Layout, Shown)
---: extends(long.Long, Shown)
+function MaskedText:get_paragraph_content_range() return 0, #self.text end
+--: extends(MaskedText, DisplayedText)
+--: extends(layouts.TextLayout, DisplayedText)
+--: extends(virtualized_layouts.VirtualizedLayout, DisplayedText)
 
 -- The editor ------------------------------------------------------------------
 
--- text and tl (what shows) are the same but for the preedit, which tl also
--- holds, at the caret. There is no selection beside a preedit, and whatever
--- moves the caret or changes the text drops the preedit first.
-local Editor = {}
-Editor.__index = Editor
+-- displayed_text is the edited text, with the preedit inserted at the caret. There is no selection while there is a preedit. Everything
+-- that moves the caret or changes the text removes the preedit first.
+local TextEditor = {}
+TextEditor.__index = TextEditor
 
--- What shows text, the layout that is drawn, and if it has several lines, what decides which part that is. before: the same in another style
-local function lay_out(on, style, revealed, before)
-	--: is(on, edits.Text)
-	--: is(style, layout.TextStyle)
-	--: is(revealed, Boolean)
-	--: is(before, Optional(long.Long))
-	--: returns(Shown, layout.Layout, Optional(long.Long))
-	if on.password and not revealed then
-		local mask = masked(on:text(), style)
-		return mask, mask.shown, nil
-	elseif on.multiline then
-		local parts = long.new(on.content, style, before)
-		return parts, parts.viewport_layout, parts
+-- Returns what displays the text, the layout to draw, and for a text with several lines, its virtualized layout. previous_layout: The one
+-- in another style.
+local function create_displayed_text(edited_text, style, is_password_visible, previous_layout)
+	--: is(edited_text, edits.Text)
+	--: is(style, layouts.TextStyle)
+	--: is(is_password_visible, Boolean)
+	--: is(previous_layout, Optional(virtualized_layouts.VirtualizedLayout))
+	--: returns(DisplayedText, layouts.TextLayout, Optional(virtualized_layouts.VirtualizedLayout))
+	if edited_text.password and not is_password_visible then
+		local masked_text = create_masked_text(edited_text:text(), style)
+		return masked_text, masked_text.mask_layout, nil
+	elseif edited_text.multiline then
+		local virtualized_layout = virtualized_layouts.create_virtualized_layout(edited_text.content, style, previous_layout)
+		return virtualized_layout, virtualized_layout.viewport_layout, virtualized_layout
 	end
-	local plain = layout.new(on:text(), style)
-	return plain, plain, nil
+	local text_layout = layouts.create_layout(edited_text:text(), style)
+	return text_layout, text_layout, nil
 end
 
--- editor.named(all, name): what a map has for the name of a mark: who has nothing for "function.call" means it as "function".
-local function named(all, name)
-	--: is(name, String)
-	local found = all[name]
-	while not found and name:find(".", 1, true) do
-		name = name:match("^(.*)%.") or ""
-		found = all[name]
+-- Returns the value for the name of a mark. If there is none for "function.call", returns that of "function".
+local function find_by_mark_name(value_by_mark_name, mark_name)
+	--: is(value_by_mark_name, Map(String, T))
+	--: is(mark_name, String)
+	--: returns(Optional(T))
+	local value = value_by_mark_name[mark_name]
+	while not value and mark_name:find(".", 1, true) do
+		mark_name = mark_name:match("^(.*)%.") or ""
+		value = value_by_mark_name[mark_name]
 	end
-	return found
+	return value
 end
-M.named = named
+M.find_by_mark_name = find_by_mark_name
 
-function M.new(on, style)
-	--: is(on, edits.Text)
-	--: returns(Editor)
-	local tl, drawn, parts = lay_out(on, style, false, nil)
-	local coloring = nil
-	--: is(coloring, Optional(colorings.Coloring))
-	local emphasis, marks_seen = nil, nil
-	--: is(emphasis, Optional(Map(String, String)))
-	--: is(marks_seen, Optional(List(colorers.HighlightedRange)))
-	local comparison, removed, compared = nil, {}, -1
-	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
-	local differs = nil --: is(differs, Optional(comparisons.Comparison))
-	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
-	local help = nil --: is(help, Optional(ProblemProvider))
-	local unit_of = nil --: is(unit_of, Optional(pieces.PieceTree))
-	local found, words_selected = nil, nil --: is(found, Optional(SearchMatchProvider)); is(words_selected, Optional(List(edits.Selection)))
-	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, search_match_provider = found, tokens = nil, words_selected = words_selected, wants_sight = false, edited_text = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, virtualized_layout = parts, width = nil, preedit = nil, pressed = nil, pointed_fold = nil }, Editor)
-	--: is(self.pointed_fold, Optional(Number)); is(self.tokens, Optional(Tokens))
-	on.shown = {
-		before = function() self:drop_preedit() end,
-		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
-		shares = function(content) if parts then parts.content = content end end,
+function M.create_editor(edited_text, style)
+	--: is(style, layouts.TextStyle)
+	--: is(edited_text, edits.Text)
+	--: returns(TextEditor)
+	local displayed_text, drawn_layout, virtualized_layout = create_displayed_text(edited_text, style, false, nil)
+	local highlighting = nil
+	--: is(highlighting, Optional(live_highlighting.LiveHighlighting))
+	local font_style_by_mark_name, displayed_marks = nil, nil
+	--: is(font_style_by_mark_name, Optional(Map(String, String)))
+	--: is(displayed_marks, Optional(List(syntax_highlighters.HighlightedRange)))
+	local comparison, removed_text_layouts, displayed_revision = nil, {}, -1
+	--: is(comparison, Optional(comparisons.Comparison)); is(removed_text_layouts, Map(String, virtualized_layouts.VirtualizedLayout))
+	local marked_comparison = nil --: is(marked_comparison, Optional(comparisons.Comparison))
+	local base_selection, folding = nil, nil --: is(base_selection, Optional(BaseSelection)); is(folding, Optional(foldings.Folding))
+	local problem_provider = nil --: is(problem_provider, Optional(ProblemProvider))
+	local pointer_selection = nil --: is(pointer_selection, Optional(PointerSelection))
+	local indentation_unit_content = nil --: is(indentation_unit_content, Optional(piece_trees.PieceTree))
+	local search_match_provider, selected_whole_words = nil, nil --: is(search_match_provider, Optional(SearchMatchProvider)); is(selected_whole_words, Optional(List(edits.Selection)))
+	local editor = setmetatable({ indentation_unit = "    ", indentation_unit_content = indentation_unit_content, problem_provider = problem_provider, search_match_provider = search_match_provider, token_provider = nil, selected_whole_words = selected_whole_words, should_scroll_to_caret = false, edited_text = edited_text, folding = folding, comparison = comparison, marked_comparison = marked_comparison, removed_text_layouts = removed_text_layouts, displayed_revision = displayed_revision, is_base_beside_text = false, base_offset_x = 0, base_edge_distance = 0, base_selection = base_selection, height_below_text = 0, highlighting = highlighting, font_style_by_mark_name = font_style_by_mark_name, displayed_marks = displayed_marks, highlights_brackets = false, displayed_text = displayed_text, layout = drawn_layout, virtualized_layout = virtualized_layout, width = nil, preedit = nil, pointer_selection = pointer_selection, hovered_fold_offset = nil }, TextEditor)
+	--: is(editor.hovered_fold_offset, Optional(Number)); is(editor.token_provider, Optional(TokenProvider))
+	edited_text.view = {
+		on_before_change = function() editor:drop_preedit() end,
+		on_text_replaced = function(start_byte, end_byte, inserted_text) editor.displayed_text:replace_text_range(start_byte, end_byte, inserted_text) end,
+		on_content_shared = function(content) if virtualized_layout then virtualized_layout.content = content end end,
 	}
-	self:follow_marks()
-	return self
+	editor:connect_emphasis()
+	return editor
 end
 
--- The marks between two places in what is laid out, which has the preedit that they don't know of. is_seen: whether that is drawn now.
-function Editor:marks(first, last, is_seen)
-	--: is(first, Number)
-	--: is(last, Number)
-	--: is(is_seen, Boolean)
-	--: returns(List(colorers.HighlightedRange))
-	local coloring, pe, caret = self.coloring, self.preedit, self.edited_text.caret
-	if not coloring or self.edited_text.password then return {} end
-	local longer = pe and #pe.text or 0
-	local from = first <= caret and first or max(caret, first - longer)
-	local to = last <= caret and last or max(caret, last - longer)
-	if is_seen then coloring:request_range(from, to) end
-	local marks = coloring:get_ranges_between(from, to)
-	return pe and colorers.apply_edits(marks, { { start_byte = caret, removed = 0, added = pe.text } }) or marks
+-- Returns the highlighting marks in a range of the displayed text, with the preedit taken into account. is_visible: Whether the range is
+-- drawn now.
+function TextEditor:list_marks(start_byte, end_byte, is_visible)
+	--: is(start_byte, Number)
+	--: is(end_byte, Number)
+	--: is(is_visible, Boolean)
+	--: returns(List(syntax_highlighters.HighlightedRange))
+	local highlighting, preedit, caret = self.highlighting, self.preedit, self.edited_text.caret
+	if not highlighting or self.edited_text.password then return {} end
+	local preedit_byte_count = preedit and #preedit.text or 0
+	local text_start_byte = start_byte <= caret and start_byte or max(caret, start_byte - preedit_byte_count)
+	local text_end_byte = end_byte <= caret and end_byte or max(caret, end_byte - preedit_byte_count)
+	if is_visible then highlighting:request_range(text_start_byte, text_end_byte) end
+	local marks = highlighting:get_ranges_between(text_start_byte, text_end_byte)
+	return preedit and syntax_highlighters.move_ranges_by_edits(marks, { { start_byte = caret, removed_byte_count = 0, added_text = preedit.text } }) or marks
 end
 
-function Editor:follow_marks()
-	local parts = self.virtualized_layout
-	if not parts then return end
-	parts.emphasis = function(from, to)
-		local out, emphasis = {}, self.emphasis
-		--: is(out, List(layout.Emphasis))
-		if not emphasis then return out end
-		for _, one in ipairs(self:marks(from, to, false)) do
-			local kind = named(emphasis, one.name)
-			if kind then out[#out + 1] = { start_byte = one.from_byte, end_byte = one.to_byte, font_style = kind } end
+function TextEditor:connect_emphasis()
+	--: returns()
+	local virtualized_layout = self.virtualized_layout
+	if not virtualized_layout then return end
+	virtualized_layout.list_emphasis = function(start_byte, end_byte)
+		--: is(start_byte, Number); is(end_byte, Number)
+		--: returns(List(layouts.Emphasis))
+		local emphasis_ranges, font_style_by_mark_name = {}, self.font_style_by_mark_name
+		--: is(emphasis_ranges, List(layouts.Emphasis))
+		if not font_style_by_mark_name then return emphasis_ranges end
+		for _, mark in ipairs(self:list_marks(start_byte, end_byte, false)) do
+			local font_style = find_by_mark_name(font_style_by_mark_name, mark.highlight_name)
+			if font_style then emphasis_ranges[#emphasis_ranges + 1] = { start_byte = mark.start_byte, end_byte = mark.end_byte, font_style = font_style } end
 		end
-		return out
+		return emphasis_ranges
 	end
 end
 
--- What draw.list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
-local function color_lines(lines, first, last, marks, by, colors)
-	--: is(lines, List(layout.Line)); is(first, Number); is(last, Number); is(marks, List(colorers.HighlightedRange)); is(by, Number); is(colors, Map(String, Number))
-	--: returns(Map(Number, List(layout.ColoredRange)))
-	local out = {} --: is(out, Map(Number, List(layout.ColoredRange)))
-	local i = 1
-	for index = first, last do
-		local line, list = lines[index], {}
-		--: is(list, List(layout.ColoredRange))
-		local one = marks[i]
-		while line and one and one.from_byte - by < line.finish do
-			local color = named(colors, one.name)
-			if color and one.to_byte - by > line.start then
-				local par, base = line.par, line.start - line.rstart
-				local a, b = par:cp_index(max(one.from_byte - by, line.start) - base), par:cp_index(min(one.to_byte - by, line.finish) - 1 - base)
-				list[#list + 1] = { first_code_point_index = a - line.first_code_point_index, last_code_point_index = b - line.first_code_point_index, color = color }
+-- Returns the colored ranges of each line, as draw.display_list needs them. layout_start_byte: Where the text of the lines begins in the
+-- text of the marks.
+local function get_colored_ranges_by_line(lines, first_line_index, last_line_index, marks, layout_start_byte, color_by_mark_name)
+	--: is(lines, List(layouts.Line)); is(first_line_index, Number); is(last_line_index, Number); is(marks, List(syntax_highlighters.HighlightedRange)); is(layout_start_byte, Number); is(color_by_mark_name, Map(String, Number))
+	--: returns(Map(Number, List(layouts.ColoredRange)))
+	local colored_ranges_by_line = {} --: is(colored_ranges_by_line, Map(Number, List(layouts.ColoredRange)))
+	local mark_index = 1
+	for line_index = first_line_index, last_line_index do
+		local line, colored_ranges = lines[line_index], {}
+		--: is(colored_ranges, List(layouts.ColoredRange))
+		local mark = marks[mark_index]
+		while line and mark and mark.start_byte - layout_start_byte < line.end_byte do
+			local color = find_by_mark_name(color_by_mark_name, mark.highlight_name)
+			if color and mark.end_byte - layout_start_byte > line.start_byte then
+				local paragraph, paragraph_start = line.paragraph, line.start_byte - line.start_in_paragraph
+				local first_index, last_index = paragraph:get_code_point_index(max(mark.start_byte - layout_start_byte, line.start_byte) - paragraph_start), paragraph:get_code_point_index(min(mark.end_byte - layout_start_byte, line.end_byte) - 1 - paragraph_start)
+				colored_ranges[#colored_ranges + 1] = { first_code_point_offset = first_index - line.first_code_point_index, last_code_point_offset = last_index - line.first_code_point_index, color = color }
 			end
-			-- One that goes on in the next line is wanted there again.
-			if one.to_byte - by > line.finish then break end
-			i = i + 1
-			one = marks[i]
+			-- If it continues in the next line, it is needed there too.
+			if mark.end_byte - layout_start_byte > line.end_byte then break end
+			mark_index = mark_index + 1
+			mark = marks[mark_index]
 		end
-		if #list > 0 then out[index] = list end
+		if #colored_ranges > 0 then colored_ranges_by_line[line_index] = colored_ranges end
 	end
-	return out
+	return colored_ranges_by_line
 end
-M.color_lines = color_lines
+M.get_colored_ranges_by_line = get_colored_ranges_by_line
 
-function Editor:colors(first, last, colors)
-	--: is(first, Number)
-	--: is(last, Number)
-	--: is(colors, Map(String, Number))
-	--: returns(Map(Number, List(layout.ColoredRange)))
-	local coloring, lines = self.coloring, self.layout.lines
-	local top, bottom = lines[first], lines[last]
-	if not coloring or not top or not bottom or self.edited_text.password then return {} end
-	return color_lines(lines, first, last, self:marks(top.start, bottom.finish, true), 0, colors)
-end
-
-
--- As ed:colors, for the lines of a removed row.
-function Editor:row_colors(row, colors)
-	--: is(row, RemovedLines); is(colors, Map(String, Number))
-	--: returns(Map(Number, List(layout.ColoredRange)))
-	local coloring, lines = self.comparison and self.comparison.coloring, row.removed_text_layout.viewport_layout.lines
-	local top, bottom = lines[row.first_line_index], lines[row.last_line_index]
-	if not coloring or not top or not bottom then return {} end
-	return color_lines(lines, row.first_line_index, row.last_line_index, coloring:get_ranges_between(row.base + top.start, row.base + bottom.finish), row.base, colors)
+-- Returns the colored ranges by line index, for the lines that have any. color_by_mark_name: See find_by_mark_name.
+function TextEditor:get_line_colors(first_line_index, last_line_index, color_by_mark_name)
+	--: is(first_line_index, Number)
+	--: is(last_line_index, Number)
+	--: is(color_by_mark_name, Map(String, Number))
+	--: returns(Map(Number, List(layouts.ColoredRange)))
+	local highlighting, lines = self.highlighting, self.layout.lines
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not highlighting or not first_line or not last_line or self.edited_text.password then return {} end
+	return get_colored_ranges_by_line(lines, first_line_index, last_line_index, self:list_marks(first_line.start_byte, last_line.end_byte, true), 0, color_by_mark_name)
 end
 
--- As ed:colors, for a line that the base has too, by bytes further on; nil if nothing is known of the base's colors.
-function Editor:same_colors(index, by, colors)
-	--: is(index, Number); is(by, Number); is(colors, Map(String, Number))
-	--: returns(Optional(List(layout.ColoredRange)))
-	local coloring, lines = self.comparison and self.comparison.coloring, self.layout.lines
-	local line = lines[index]
-	if not coloring or not line then return nil end
-	return color_lines(lines, index, index, coloring:get_ranges_between(line.start + by, line.finish + by), by, colors)[index]
+
+-- Does the same as get_line_colors for the lines of removed text.
+function TextEditor:get_removed_line_colors(removed_lines, color_by_mark_name)
+	--: is(removed_lines, RemovedLines); is(color_by_mark_name, Map(String, Number))
+	--: returns(Map(Number, List(layouts.ColoredRange)))
+	local highlighting, lines = self.comparison and self.comparison.coloring, removed_lines.removed_text_layout.viewport_layout.lines
+	local first_line, last_line = lines[removed_lines.first_line_index], lines[removed_lines.last_line_index]
+	if not highlighting or not first_line or not last_line then return {} end
+	return get_colored_ranges_by_line(lines, removed_lines.first_line_index, removed_lines.last_line_index, highlighting:get_ranges_between(removed_lines.base_start_byte + first_line.start_byte, removed_lines.base_start_byte + last_line.end_byte), removed_lines.base_start_byte, color_by_mark_name)
 end
 
-function Editor:restyle(style, revealed)
-	--: is(style, layout.TextStyle)
-	--: is(revealed, Optional(Boolean))
+-- Does the same as get_line_colors for a line that the base has too. base_byte_delta: How much further it is in the base. Returns nil if
+-- the colors of the base aren't known.
+function TextEditor:get_unchanged_line_colors(line_index, base_byte_delta, color_by_mark_name)
+	--: is(line_index, Number); is(base_byte_delta, Number); is(color_by_mark_name, Map(String, Number))
+	--: returns(Optional(List(layouts.ColoredRange)))
+	local highlighting, lines = self.comparison and self.comparison.coloring, self.layout.lines
+	local line = lines[line_index]
+	if not highlighting or not line then return nil end
+	return get_colored_ranges_by_line(lines, line_index, line_index, highlighting:get_ranges_between(line.start_byte + base_byte_delta, line.end_byte + base_byte_delta), base_byte_delta, color_by_mark_name)[line_index]
+end
+
+-- Lays out the text in another style. is_password_visible: Displays the text of a password.
+function TextEditor:set_style(style, is_password_visible)
+	--: is(style, layouts.TextStyle)
+	--: is(is_password_visible, Optional(Boolean))
 	--: returns()
 	self:drop_preedit()
-	self.tl, self.layout, self.virtualized_layout = lay_out(self.edited_text, style, revealed == true, self.virtualized_layout)
-	self.removed, self.compared = {}, -1
-	self:follow_marks()
-	self.tl:set_width(self.width)
+	self.displayed_text, self.layout, self.virtualized_layout = create_displayed_text(self.edited_text, style, is_password_visible == true, self.virtualized_layout)
+	self.removed_text_layouts, self.displayed_revision = {}, -1
+	self:connect_emphasis()
+	self.displayed_text:set_width(self.width)
 end
 
-local MOST_ROUNDS = 8
+local MAX_LAYOUT_ROUNDS = 8
 
-function Editor:set_visible_range(top, bottom)
+-- See the method of text.virtualized_layout.
+function TextEditor:set_visible_range(top, bottom)
 	--: is(top, Number)
 	--: is(bottom, Number)
-	local parts, coloring = self.virtualized_layout, self.coloring
-	if not parts then return 0 end
-	local marks = coloring and self.emphasis and coloring.marks or nil
-	if marks ~= self.marks_seen then
-		self.marks_seen = marks
-		parts:emphasize()
+	--: returns(Number)
+	local virtualized_layout, highlighting = self.virtualized_layout, self.highlighting
+	if not virtualized_layout then return 0 end
+	local marks = highlighting and self.font_style_by_mark_name and highlighting.ranges or nil
+	if marks ~= self.displayed_marks then
+		self.displayed_marks = marks
+		virtualized_layout:update_emphasis()
 	end
 	if not self.comparison then
-		self:show_folds(parts)
-		return parts:show(top, bottom)
+		self:update_fold_rows(virtualized_layout)
+		return virtualized_layout:show_range(top, bottom)
 	end
-	self:set_rows(parts)
-	local by, rounds, is_other = 0, 0, false
+	self:update_comparison_rows(virtualized_layout)
+	local movement, round_count, has_changed = 0, 0, false
 	repeat
-		by, rounds = by + parts:show(top + by, bottom + by), rounds + 1
-		is_other = self:show_removed(parts, top + by, bottom + by)
-		if is_other then
-			self.compared = -1
-			self:set_rows(parts)
+		movement, round_count = movement + virtualized_layout:show_range(top + movement, bottom + movement), round_count + 1
+		has_changed = self:lay_out_removed_text(virtualized_layout, top + movement, bottom + movement)
+		if has_changed then
+			self.displayed_revision = -1
+			self:update_comparison_rows(virtualized_layout)
 		end
-	-- Real heights replace estimated ones, so this ends soon; if not, the rows are right with the next frame.
-	until not is_other or rounds == MOST_ROUNDS
-	return by
+	-- This ends soon, because real heights replace estimated ones. Otherwise, the rows are correct in the next frame.
+	until not has_changed or round_count == MAX_LAYOUT_ROUNDS
+	return movement
 end
 
--- While it's compared, only unchanged lines are folded.
-function Editor:show_folds(parts)
-	--: is(parts, long.Long)
+-- While a comparison is displayed, only unchanged lines are folded.
+function TextEditor:update_fold_rows(virtualized_layout)
+	--: is(virtualized_layout, virtualized_layouts.VirtualizedLayout)
 	--: returns()
 	local folding = self.folding
 	if not folding then return end
-	folding:follow_carets()
-	if self.compared == folding.stamp then return end
-	self.compared = folding.stamp
-	local rows = {} --: is(rows, List(long.Row))
-	for i, one in ipairs(folding:folds()) do rows[i] = { start_byte = one.start_byte, to = one.end_byte, height = 0, name = ("fold %d %d"):format(one.lines, one.start_byte) } end
-	parts:set_rows(rows)
+	folding:open_folds_at_selections()
+	if self.displayed_revision == folding.revision then return end
+	self.displayed_revision = folding.revision
+	local rows = {} --: is(rows, List(virtualized_layouts.BlockRow))
+	for i, fold in ipairs(folding:list_outermost_folds()) do rows[i] = { start_byte = fold.start_byte, end_byte = fold.end_byte, height = 0, name = ("fold %d %d"):format(fold.hidden_line_count, fold.start_byte) } end
+	virtualized_layout:set_rows(rows)
 end
 
-function Editor:fold_with(folding)
+-- Hides the folded lines of a text.folding.
+function TextEditor:set_folding(folding)
 	--: is(folding, Optional(foldings.Folding))
 	--: returns()
 	if self.folding == folding then return end
-	self.folding, self.compared = folding, -1
-	local parts = self.virtualized_layout
-	if parts and not folding and not self.comparison then parts:set_rows({}) end
+	self.folding, self.displayed_revision = folding, -1
+	local virtualized_layout = self.virtualized_layout
+	if virtualized_layout and not folding and not self.comparison then virtualized_layout:set_rows({}) end
 end
 
--- x, y, w, h: of what stands for the hidden lines after the end of the line; it's only drawn if is_folded. top, ascent: of the first line that it is wrapped to. at: where it begins in the text.
---: FoldMark = { x = Number, y = Number, w = Number, h = Number, ascent = Number, is_folded = Boolean, at = Number, top = Number }
--- The lines from first to last that can be folded, or are.
-function Editor:fold_marks(first, last)
-	--: is(first, Number); is(last, Number)
+-- x, y, width, height: Of the mark that replaces the hidden lines, after the end of the line. It is only drawn if is_folded. line_top,
+-- ascent: Of the first line that the paragraph is wrapped to. line_start_byte: Where the paragraph begins.
+--: FoldMark = { x = Number, y = Number, width = Number, height = Number, ascent = Number, is_folded = Boolean, line_start_byte = Number, line_top = Number }
+-- Returns a mark for each line that is folded or can be.
+function TextEditor:list_fold_marks(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
 	--: returns(List(FoldMark))
-	local out, folding, parts, lines = {}, self.folding, self.virtualized_layout, self.layout.lines --: is(out, List(FoldMark))
-	if not folding or not parts or self.comparison then return out end
-	local size = parts.style.size
-	for i = first, last do
-		local line, below, before = lines[i], lines[i + 1], lines[i - 1]
-		-- The mark stands after the last line of the paragraph, and the sign beside its first.
-		if line and not line.par.is_continued and (not before or before.par ~= line.par) then
-			local ends = line
-			while below and below.par == line.par do ends, below = below, lines[below.index + 1] end
-			local is_folded = below ~= nil and below.par.skipped > 0
-			if is_folded or folding:can_fold(line.start) then
-				local w = size * 1.5
-				out[#out + 1] = { x = max(0, min(ends.x + ends.width + size * 0.5, (self.width or math.huge) - w)), y = ends.top, w = w, h = ends.height, ascent = line.ascent, is_folded = is_folded, at = line.start, top = line.top }
+	local fold_marks, folding, virtualized_layout, lines = {}, self.folding, self.virtualized_layout, self.layout.lines --: is(fold_marks, List(FoldMark))
+	if not folding or not virtualized_layout or self.comparison then return fold_marks end
+	local font_size = virtualized_layout.style.size
+	for line_index = first_line_index, last_line_index do
+		local line, next_line, previous_line = lines[line_index], lines[line_index + 1], lines[line_index - 1]
+		-- The mark is after the last line of the paragraph, and the control next to its first line.
+		if line and not line.paragraph.is_continued and (not previous_line or previous_line.paragraph ~= line.paragraph) then
+			local last_wrapped_line = line
+			while next_line and next_line.paragraph == line.paragraph do last_wrapped_line, next_line = next_line, lines[next_line.index + 1] end
+			local is_folded = next_line ~= nil and next_line.paragraph.hidden_byte_count > 0
+			if is_folded or folding:can_fold(line.start_byte) then
+				local mark_width = font_size * 1.5
+				fold_marks[#fold_marks + 1] = { x = max(0, min(last_wrapped_line.x + last_wrapped_line.width + font_size * 0.5, (self.width or math.huge) - mark_width)), y = last_wrapped_line.top, width = mark_width, height = last_wrapped_line.height, ascent = line.ascent, is_folded = is_folded, line_start_byte = line.start_byte, line_top = line.top }
 			end
 		end
 	end
-	return out
+	return fold_marks
 end
 
--- The start of the lines that a press there folds or opens, or nil.
-local function fold_at(self, x, y)
-	--: is(self, Editor); is(x, Number); is(y, Number)
+-- Returns the start of the lines that a press at this point folds or unfolds, or nil.
+local function get_fold_control_at(self, x, y)
+	--: is(self, TextEditor); is(x, Number); is(y, Number)
 	--: returns(Optional(Number))
-	local parts, folding = self.virtualized_layout, self.folding
-	if not parts or not folding or self.comparison then return nil end
-	local index = parts:line_at_y(y).index
+	local virtualized_layout, folding = self.virtualized_layout, self.folding
+	if not virtualized_layout or not folding or self.comparison then return nil end
+	local line_index = virtualized_layout:get_line_at_y(y).index
 	local lines = self.layout.lines
-	while index > 1 and (lines[index - 1] or error("no line")).par == (lines[index] or error("no line")).par do index = index - 1 end
-	local mark = self:fold_marks(index, index)[1]
-	if not mark then return nil end
-	local is_on = mark.is_folded and x >= mark.x and x < mark.x + mark.w and y >= mark.y and y < mark.y + mark.h
-	local is_beside = x < 0 and x >= -parts.style.size and y >= mark.top and y < mark.y + mark.h
-	return (is_on or is_beside) and mark.at or nil
+	while line_index > 1 and (lines[line_index - 1] or error("no line")).paragraph == (lines[line_index] or error("no line")).paragraph do line_index = line_index - 1 end
+	local fold_mark = self:list_fold_marks(line_index, line_index)[1]
+	if not fold_mark then return nil end
+	local is_on_mark = fold_mark.is_folded and x >= fold_mark.x and x < fold_mark.x + fold_mark.width and y >= fold_mark.y and y < fold_mark.y + fold_mark.height
+	local is_in_gutter = x < 0 and x >= -virtualized_layout.style.size and y >= fold_mark.line_top and y < fold_mark.y + fold_mark.height
+	return (is_on_mark or is_in_gutter) and fold_mark.line_start_byte or nil
 end
 
-function Editor:set_pointer_position(x, y)
+-- Handles a movement of the pointer; nil means that it isn't over the text. Returns whether anything has to be drawn differently, and the
+-- start of the folded lines whose mark it is over, or nil.
+function TextEditor:set_pointer_position(x, y)
 	--: is(x, Optional(Number)); is(y, Optional(Number))
 	--: returns(Boolean, Optional(foldings.Fold))
-	local at = x and y and not self:is_in_base(x) and fold_at(self, x, y) or nil
-	local is_new, folding = at ~= self.pointed_fold, self.folding
-	self.pointed_fold = at
-	return is_new, at and folding and folding:hidden(at) or nil
+	local fold_offset = x and y and not self:is_in_base_column(x) and get_fold_control_at(self, x, y) or nil
+	local has_changed, folding = fold_offset ~= self.hovered_fold_offset, self.folding
+	self.hovered_fold_offset = fold_offset
+	return has_changed, fold_offset and folding and folding:get_fold_below(fold_offset) or nil
 end
 
-function Editor:foldable(first, last)
-	--: is(first, Number); is(last, Number)
+-- Returns the y coordinate and height of the lines that a press would fold, or nil.
+function TextEditor:get_hovered_foldable_area(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
 	--: returns(Optional(Number), Optional(Number))
-	local folding, at, lines = self.folding, self.pointed_fold, self.layout.lines
-	local final = lines[last]
-	if not folding or not at or not final or folding:hidden(at) or not folding:can_fold(at) then return nil, nil end
-	local reach, top, bottom = folding:reach(at, final.start), nil, 0 --: is(top, Optional(Number))
-	if not reach then return nil, nil end
-	for i = first, last do
-		local line = lines[i]
-		if line and line.start >= reach.start_byte and line.start < reach.end_byte then top, bottom = top or line.top, line.top + line.height end
+	local folding, fold_offset, lines = self.folding, self.hovered_fold_offset, self.layout.lines
+	local last_line = lines[last_line_index]
+	if not folding or not fold_offset or not last_line or folding:get_fold_below(fold_offset) or not folding:can_fold(fold_offset) then return nil, nil end
+	local foldable_range, top, bottom = folding:get_foldable_range(fold_offset, last_line.start_byte), nil, 0 --: is(top, Optional(Number))
+	if not foldable_range then return nil, nil end
+	for line_index = first_line_index, last_line_index do
+		local line = lines[line_index]
+		if line and line.start_byte >= foldable_range.start_byte and line.start_byte < foldable_range.end_byte then top, bottom = top or line.top, line.top + line.height end
 	end
 	return top, top and bottom - top
 end
 
--- The unchanged lines of a comparison that a press there shows, by the first of them, or nil.
-local function hidden_at(self, y)
-	--: is(self, Editor); is(y, Number)
+-- Returns the start of the unchanged lines that a press at this height displays, or nil.
+local function get_unchanged_run_at(self, y)
+	--: is(self, TextEditor); is(y, Number)
 	--: returns(Optional(Number))
-	local parts = self.virtualized_layout
-	if not self.comparison or not parts then return nil end
-	for _, placed in ipairs(parts:rows_between(y, y + 1)) do if placed.row.to > placed.row.start_byte then return placed.row.start_byte end end
+	local virtualized_layout = self.virtualized_layout
+	if not self.comparison or not virtualized_layout then return nil end
+	for _, placed_row in ipairs(virtualized_layout:list_rows_between(y, y + 1)) do if placed_row.row.end_byte > placed_row.row.start_byte then return placed_row.row.start_byte end end
 	return nil
 end
 
-function Editor:is_on_control(x, y)
+-- Returns whether a press at this point folds, unfolds or displays lines, rather than changing the selection.
+function TextEditor:is_control_at(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Boolean)
-	return hidden_at(self, y) ~= nil or not self:is_in_base(x) and fold_at(self, x, y) ~= nil
+	return get_unchanged_run_at(self, y) ~= nil or not self:is_in_base_column(x) and get_fold_control_at(self, x, y) ~= nil
 end
 
-function Editor:compare(comparison)
+-- Displays the differences from another version (text.comparison): removed lines in rows between the lines, and unchanged parts folded into
+-- a row each.
+-- nil: Displays none.
+function TextEditor:set_comparison(comparison)
 	--: is(comparison, Optional(comparisons.Comparison))
 	--: returns()
 	if self.comparison == comparison then return end
-	self.comparison, self.removed, self.compared = comparison, {}, -1
-	local parts = self.virtualized_layout
-	if parts and not comparison then parts:set_rows({}) end
-	self.compared = -1
+	self.comparison, self.removed_text_layouts, self.displayed_revision = comparison, {}, -1
+	local virtualized_layout = self.virtualized_layout
+	if virtualized_layout and not comparison then virtualized_layout:set_rows({}) end
+	self.displayed_revision = -1
 end
 
--- How high the row of a fold is, in lines.
-local FOLD = 1.5
+-- The height of the row for folded lines.
+local FOLD_ROW_LINES = 1.5
 
-local function name_of(region)
+local function get_region_name(region)
 	--: is(region, difference.Region)
 	--: returns(String)
-	return ("%d %d"):format(region.from_before, region.before_end_byte)
+	return ("%d %d"):format(region.before_start_byte, region.before_end_byte)
 end
 
--- By how much the removed lines of a region are higher than those that replaced them.
-local function gap_of(self, parts, region)
-	--: is(self, Editor); is(parts, long.Long); is(region, difference.Region)
+-- Returns how much higher the removed lines of a region are than those that replaced them, or 0.
+local function get_gap_height(self, virtualized_layout, region)
+	--: is(self, TextEditor); is(virtualized_layout, virtualized_layouts.VirtualizedLayout); is(region, difference.Region)
 	--: returns(Number)
-	local sub = self.removed[name_of(region)]
-	if not sub then return 0 end
-	local from, to = region.from_after, region.after_end_byte
-	local added = to > from and parts:y_at(to) - parts:y_at(from) or 0
-	-- At the end of a text without a line break nothing stands above.
-	if to > from and not self:is_open_end(to) then added = added - parts:above(to) end
-	return max(0, sub:height() - added)
+	local removed_text_layout = self.removed_text_layouts[get_region_name(region)]
+	if not removed_text_layout then return 0 end
+	local start_byte, end_byte = region.after_start_byte, region.after_end_byte
+	local added_height = end_byte > start_byte and virtualized_layout:get_paragraph_y(end_byte) - virtualized_layout:get_paragraph_y(start_byte) or 0
+	-- At the end of a text without a line break there, there is no row above.
+	if end_byte > start_byte and not self:is_end_without_line_break(end_byte) then added_height = added_height - virtualized_layout:get_rows_height_above(end_byte) end
+	return max(0, removed_text_layout:get_height() - added_height)
 end
 
--- Whether this is the end of a text without a line break there, below which there can't be a row.
-function Editor:is_open_end(at)
-	--: is(at, Number)
+-- Returns whether the text ends here without a line break. There can't be a row below then.
+function TextEditor:is_end_without_line_break(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(Boolean)
 	local content = self.edited_text.content
-	return at > 0 and at == content.bytes and not pieces.get_text_range(content, at - 1, at):find("[\r\n]")
+	return byte_offset > 0 and byte_offset == content.byte_count and not piece_trees.get_text_range(content, byte_offset - 1, byte_offset):find("[\r\n]")
 end
 
--- Whether the base is shown beside the text, rather than what was removed between its lines. by: how far left of the text it is; edge: how far left of the text its column ends.
-function Editor:set_beside(is_beside, by, edge)
-	--: is(is_beside, Boolean); is(by, Number); is(edge, Number)
+-- Displays the base of the comparison next to the text, rather than removed lines between those of the text. base_offset_x: How far to the
+-- left of the text the base is. base_edge_distance: How far to the left of the text its column ends.
+function TextEditor:set_base_beside_text(is_base_beside_text, base_offset_x, base_edge_distance)
+	--: is(is_base_beside_text, Boolean); is(base_offset_x, Number); is(base_edge_distance, Number)
 	--: returns()
-	self.base_by, self.base_edge = by, edge
-	if self.is_beside == is_beside then return end
-	self.is_beside, self.compared, self.base_chosen = is_beside, -1, nil
+	self.base_offset_x, self.base_edge_distance = base_offset_x, base_edge_distance
+	if self.is_base_beside_text == is_base_beside_text then return end
+	self.is_base_beside_text, self.displayed_revision, self.base_selection = is_base_beside_text, -1, nil
 end
 
--- Whether a place, relative to the text, lies in the column of the base.
-function Editor:is_in_base(x)
+-- Returns whether an x coordinate is in the column of the base.
+function TextEditor:is_in_base_column(x)
 	--: is(x, Number)
 	--: returns(Boolean)
-	return self.is_beside and self.comparison ~= nil and x < -self.base_edge
+	return self.is_base_beside_text and self.comparison ~= nil and x < -self.base_edge_distance
 end
 
--- How much further in the base is what follows a region, or what precedes all of them.
-local function shift_of(region)
+-- Returns how much further the text after a region is in the base. nil stands for the text before all regions.
+local function get_base_byte_delta(region)
 	--: is(region, Optional(difference.Region))
 	--: returns(Number)
 	return region and region.before_end_byte - region.after_end_byte or 0
 end
 
--- The place in the base at x, y in its column, and where the unit around it begins and ends.
-local function base_at(self, x, y, unit)
-	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String)
+-- Returns the position in the base at a point in its column, and the start and end of the unit there.
+local function get_base_position_at(self, x, y, selection_unit)
+	--: is(self, TextEditor); is(x, Number); is(y, Number); is(selection_unit, String)
 	--: returns(Number, Number, Number)
-	local comparison, parts = self.comparison, self.virtualized_layout
-	if not comparison or not parts then return 0, 0, 0 end
-	local tl, inner_y, shift = parts, y, 0
-	local block = self:removed_between(y, y + 0.01)[1]
-	if block then
-		tl, inner_y, shift = block.sub, y - block.y, block.region.from_before
+	local comparison, virtualized_layout = self.comparison, self.virtualized_layout
+	if not comparison or not virtualized_layout then return 0, 0, 0 end
+	local displayed_text, y_in_displayed_text, base_byte_delta = virtualized_layout, y, 0
+	local removed_block = self:list_removed_blocks_between(y, y + 0.01)[1]
+	if removed_block then
+		displayed_text, y_in_displayed_text, base_byte_delta = removed_block.removed_text_layout, y - removed_block.y, removed_block.region.before_start_byte
 	else
-		local line = parts:line_at_y(y)
-		local index = comparison:get_first_region_index(line.start)
-		local one = comparison.regions[index]
-		-- Beside added lines there is nothing in the base.
-		if one and one.from_after <= line.start and one.after_end_byte > line.start then return one.before_end_byte, one.before_end_byte, one.before_end_byte end
-		if one and one.after_end_byte == line.start then index = index + 1 end
-		shift = shift_of(comparison.regions[index - 1])
+		local line = virtualized_layout:get_line_at_y(y)
+		local region_index = comparison:get_first_region_index(line.start_byte)
+		local region = comparison.regions[region_index]
+		-- Next to added lines, the base column is empty.
+		if region and region.after_start_byte <= line.start_byte and region.after_end_byte > line.start_byte then return region.before_end_byte, region.before_end_byte, region.before_end_byte end
+		if region and region.after_end_byte == line.start_byte then region_index = region_index + 1 end
+		base_byte_delta = get_base_byte_delta(comparison.regions[region_index - 1])
 	end
-	local at = tl:hit_test(x, inner_y)
-	local from, to = at, at
-	if unit == "word" then from, to = tl:word_at(at) elseif unit ~= "char" then from, to = tl:paragraph_at(at) end
-	return at + shift, from + shift, to + shift
+	local byte_offset = displayed_text:find_caret_position(x, y_in_displayed_text)
+	local start_byte, end_byte = byte_offset, byte_offset
+	if selection_unit == "word" then start_byte, end_byte = displayed_text:get_word_range(byte_offset) elseif selection_unit ~= "char" then start_byte, end_byte = displayed_text:get_paragraph_content_range(byte_offset) end
+	return byte_offset + base_byte_delta, start_byte + base_byte_delta, end_byte + base_byte_delta
 end
 
-local function press_base(self, x, y, unit, extend)
-	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String); is(extend, Boolean)
+local function start_base_selection(self, x, y, selection_unit, should_extend)
+	--: is(self, TextEditor); is(x, Number); is(y, Number); is(selection_unit, String); is(should_extend, Boolean)
 	--: returns()
-	local comparison, on, before = self.comparison, self.edited_text, self:chosen_in_base()
+	local comparison, edited_text, previous_selection = self.comparison, self.edited_text, self:get_base_selection()
 	if not comparison then return end
 	self:drop_preedit()
-	on:select(on.caret, on.caret)
-	local _, from, to = base_at(self, x + self.base_by, y, unit)
-	if extend and before then from, to = min(before.from, from), max(before.to, to) end
-	local chosen = { from = from, to = to, first = from, last = to, unit = unit, selected = on.selected, stamp = comparison.stamp } --: is(chosen, BaseChosen)
-	self.base_chosen = chosen
+	edited_text:select(edited_text.caret, edited_text.caret)
+	local _, start_byte, end_byte = get_base_position_at(self, x + self.base_offset_x, y, selection_unit)
+	if should_extend and previous_selection then start_byte, end_byte = min(previous_selection.start_byte, start_byte), max(previous_selection.end_byte, end_byte) end
+	local base_selection = { start_byte = start_byte, end_byte = end_byte, pressed_start_byte = start_byte, pressed_end_byte = end_byte, selection_unit = selection_unit, text_selections = edited_text.selected, comparison_revision = comparison.revision } --: is(base_selection, BaseSelection)
+	self.base_selection = base_selection
 end
 
--- What is selected in the base, until something is selected or changed in the text.
-function Editor:chosen_in_base()
-	--: returns(Optional(BaseChosen))
-	local chosen, comparison = self.base_chosen, self.comparison
-	if chosen and comparison and chosen.selected == self.edited_text.selected and chosen.stamp == comparison.stamp then return chosen end
+-- Returns the selection in the base, or nil. It ends when something is selected or changed in the text.
+function TextEditor:get_base_selection()
+	--: returns(Optional(BaseSelection))
+	local base_selection, comparison = self.base_selection, self.comparison
+	if base_selection and comparison and base_selection.text_selections == self.edited_text.selected and base_selection.comparison_revision == comparison.revision then return base_selection end
 	return nil
 end
 
--- The text that is selected, in the base or here, or nil; and whether it is in the base.
-function Editor:selected_text()
+-- Returns the selected text or nil, and whether it is in the base.
+function TextEditor:get_selected_text()
 	--: returns(Optional(String), Boolean)
-	local chosen, comparison = self:chosen_in_base(), self.comparison
-	if chosen and comparison and chosen.from < chosen.to then return pieces.get_text_range(comparison.base, chosen.from, chosen.to), true end
+	local base_selection, comparison = self:get_base_selection(), self.comparison
+	if base_selection and comparison and base_selection.start_byte < base_selection.end_byte then return piece_trees.get_text_range(comparison.base, base_selection.start_byte, base_selection.end_byte), true end
 	return self.edited_text:selected_text(), false
 end
 
--- The rows of the comparison, if anything of it has changed. Their names: "fold", how many lines it stands for, and where it begins; the place of a region in the base, for its removed lines; "gap" and that
--- place for what they need below the added ones when they are beside these.
-function Editor:set_rows(parts)
-	--: is(parts, long.Long)
+-- Updates the rows of the comparison if it has changed. The names of the rows:
+--   "fold", the number of lines, and their start: Folded unchanged lines.
+--   The range of a region in the base: Its removed lines.
+--   "gap" and this range: The room that they need below the added lines if the base is next to the text.
+function TextEditor:update_comparison_rows(virtualized_layout)
+	--: is(virtualized_layout, virtualized_layouts.VirtualizedLayout)
 	--: returns()
 	local comparison, caret = self.comparison, self.edited_text.caret
-	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
-	self.compared = comparison.stamp
-	local rows, folds, next_fold, before = {}, comparison:folds(), 1, self.removed
-	--: is(rows, List(long.Row))
-	local function add_folds(upto)
-		--: is(upto, Number)
+	if not comparison or self.displayed_revision == comparison.revision and not virtualized_layout:is_hidden(caret) then return end
+	self.displayed_revision = comparison.revision
+	local rows, unchanged_runs, next_run_index, previous_layouts = {}, comparison:list_unchanged_runs(), 1, self.removed_text_layouts
+	--: is(rows, List(virtualized_layouts.BlockRow))
+	local function add_unchanged_runs(end_byte)
+		--: is(end_byte, Number)
 		--: returns()
-		local one = folds[next_fold]
-		while one and one.from < upto do
-			rows[#rows + 1] = { start_byte = one.from, to = one.to, height = parts.line_height * FOLD, name = ("fold %d %d"):format(one.lines, one.from) }
-			next_fold = next_fold + 1
-			one = folds[next_fold]
+		local unchanged_run = unchanged_runs[next_run_index]
+		while unchanged_run and unchanged_run.start_byte < end_byte do
+			rows[#rows + 1] = { start_byte = unchanged_run.start_byte, end_byte = unchanged_run.end_byte, height = virtualized_layout.line_height * FOLD_ROW_LINES, name = ("fold %d %d"):format(unchanged_run.hidden_line_count, unchanged_run.start_byte) }
+			next_run_index = next_run_index + 1
+			unchanged_run = unchanged_runs[next_run_index]
 		end
 	end
-	self.removed, self.tail = {}, 0
-	for _, one in ipairs(comparison.regions) do
-		if one.before_end_byte > one.from_before then
-			add_folds(one.from_after)
-			local name = name_of(one)
-			local sub = before[name] or long.new(pieces.from_text(comparison:base_text(one)), parts.style, nil)
-			sub:set_width(self.width)
-			self.removed[name] = sub
-			if self.is_beside then
-				local gap = gap_of(self, parts, one)
-				if self:is_open_end(one.after_end_byte) then self.tail = gap
-				elseif gap > 0 then rows[#rows + 1] = { start_byte = one.after_end_byte, to = one.after_end_byte, height = gap, name = "gap " .. name } end
-			elseif self:is_open_end(one.from_after) then self.tail = sub:height()
+	self.removed_text_layouts, self.height_below_text = {}, 0
+	for _, region in ipairs(comparison.regions) do
+		if region.before_end_byte > region.before_start_byte then
+			add_unchanged_runs(region.after_start_byte)
+			local region_name = get_region_name(region)
+			local removed_text_layout = previous_layouts[region_name] or virtualized_layouts.create_virtualized_layout(piece_trees.from_text(comparison:get_base_text(region)), virtualized_layout.style, nil)
+			removed_text_layout:set_width(self.width)
+			self.removed_text_layouts[region_name] = removed_text_layout
+			if self.is_base_beside_text then
+				local gap_height = get_gap_height(self, virtualized_layout, region)
+				if self:is_end_without_line_break(region.after_end_byte) then self.height_below_text = gap_height
+				elseif gap_height > 0 then rows[#rows + 1] = { start_byte = region.after_end_byte, end_byte = region.after_end_byte, height = gap_height, name = "gap " .. region_name } end
+			elseif self:is_end_without_line_break(region.after_start_byte) then self.height_below_text = removed_text_layout:get_height()
 			else
-				rows[#rows + 1] = { start_byte = one.from_after, to = one.from_after, height = sub:height(), name = name }
+				rows[#rows + 1] = { start_byte = region.after_start_byte, end_byte = region.after_start_byte, height = removed_text_layout:get_height(), name = region_name }
 			end
 		end
 	end
-	add_folds(math.huge)
-	parts:set_rows(rows)
+	add_unchanged_runs(math.huge)
+	virtualized_layout:set_rows(rows)
 end
 
---: Block = { region = difference.Region, sub = long.Long, y = Number, h = Number }
+--: RemovedBlock = { region = difference.Region, removed_text_layout = virtualized_layouts.VirtualizedLayout, y = Number, height = Number }
 
--- The regions that have something between top and bottom.
-function Editor:regions_between(top, bottom)
+-- Returns the regions that are visible between two y coordinates.
+function TextEditor:list_regions_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
 	--: returns(List(difference.Region))
-	local out, comparison, parts = {}, self.comparison, self.virtualized_layout
-	--: is(out, List(difference.Region))
-	if not comparison or not parts then return out end
-	local from, to = parts:line_at_y(top).start, parts:line_at_y(bottom).finish
-	-- What was removed right above the first line belongs to a region that ends there.
-	local index = max(1, comparison:get_first_region_index(from) - 1)
-	local one = comparison.regions[index]
-	while one and one.from_after <= to do
-		out[#out + 1] = one
-		index = index + 1
-		one = comparison.regions[index]
+	local regions, comparison, virtualized_layout = {}, self.comparison, self.virtualized_layout
+	--: is(regions, List(difference.Region))
+	if not comparison or not virtualized_layout then return regions end
+	local start_byte, end_byte = virtualized_layout:get_line_at_y(top).start_byte, virtualized_layout:get_line_at_y(bottom).end_byte
+	-- Lines that were removed directly above the first line belong to a region that ends there.
+	local region_index = max(1, comparison:get_first_region_index(start_byte) - 1)
+	local region = comparison.regions[region_index]
+	while region and region.after_start_byte <= end_byte do
+		regions[#regions + 1] = region
+		region_index = region_index + 1
+		region = comparison.regions[region_index]
 	end
-	return out
+	return regions
 end
 
--- The removed lines that are visible between top and bottom.
-function Editor:removed_between(top, bottom)
+-- Returns the removed lines that are visible between two y coordinates.
+function TextEditor:list_removed_blocks_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
-	--: returns(List(Block))
-	local out, parts = {}, self.virtualized_layout
-	--: is(out, List(Block))
-	if not parts then return out end
-	for _, one in ipairs(self:regions_between(top, bottom)) do
-		local sub = self.removed[name_of(one)]
-		if sub then
-			local h = sub:height()
-			local y = parts:y_at(one.from_after)
-			if not self.is_beside or one.after_end_byte == one.from_after and not self:is_open_end(one.after_end_byte) then y = y - parts:above(one.from_after) end
-			if y < bottom and y + h > top and h > 0 then out[#out + 1] = { region = one, sub = sub, y = y, h = h } end
+	--: returns(List(RemovedBlock))
+	local removed_blocks, virtualized_layout = {}, self.virtualized_layout
+	--: is(removed_blocks, List(RemovedBlock))
+	if not virtualized_layout then return removed_blocks end
+	for _, region in ipairs(self:list_regions_between(top, bottom)) do
+		local removed_text_layout = self.removed_text_layouts[get_region_name(region)]
+		if removed_text_layout then
+			local height = removed_text_layout:get_height()
+			local y = virtualized_layout:get_paragraph_y(region.after_start_byte)
+			if not self.is_base_beside_text or region.after_end_byte == region.after_start_byte and not self:is_end_without_line_break(region.after_end_byte) then y = y - virtualized_layout:get_rows_height_above(region.after_start_byte) end
+			if y < bottom and y + height > top and height > 0 then removed_blocks[#removed_blocks + 1] = { region = region, removed_text_layout = removed_text_layout, y = y, height = height } end
 		end
 	end
-	return out
+	return removed_blocks
 end
 
--- Lays out the removed lines between top and bottom, and says whether the rows are of another height by that.
-function Editor:show_removed(parts, top, bottom)
-	--: is(parts, long.Long); is(top, Number); is(bottom, Number)
+-- Lays out the removed lines between two y coordinates, and returns whether the height of a row has changed.
+function TextEditor:lay_out_removed_text(virtualized_layout, top, bottom)
+	--: is(virtualized_layout, virtualized_layouts.VirtualizedLayout); is(top, Number); is(bottom, Number)
 	--: returns(Boolean)
-	local high, is_other = bottom - top, false
-	for _, one in ipairs(self:removed_between(top - high, bottom + high)) do
-		local sub, region = one.sub, one.region
-		sub:show(max(0, top - one.y), min(one.h, bottom - one.y))
-		if self.is_beside then
-			local wanted = gap_of(self, parts, region)
-			local known = self:is_open_end(region.after_end_byte) and self.tail or parts:above(region.after_end_byte)
-			is_other = is_other or math.abs(wanted - known) > 0.01
+	local range_height, has_changed = bottom - top, false
+	for _, removed_block in ipairs(self:list_removed_blocks_between(top - range_height, bottom + range_height)) do
+		local removed_text_layout, region = removed_block.removed_text_layout, removed_block.region
+		removed_text_layout:show_range(max(0, top - removed_block.y), min(removed_block.height, bottom - removed_block.y))
+		if self.is_base_beside_text then
+			local gap_height = get_gap_height(self, virtualized_layout, region)
+			local displayed_gap_height = self:is_end_without_line_break(region.after_end_byte) and self.height_below_text or virtualized_layout:get_rows_height_above(region.after_end_byte)
+			has_changed = has_changed or math.abs(gap_height - displayed_gap_height) > 0.01
 		else
-			is_other = is_other or sub:height() ~= one.h
+			has_changed = has_changed or removed_text_layout:get_height() ~= removed_block.height
 		end
 	end
-	return is_other
+	return has_changed
 end
 
--- base: where its text begins in the base; number: of its first line there.
---: RemovedLines = { discriminator = "removed", base = Number, number = Number, y = Number, h = Number, removed_text_layout = long.Long, removed_word_rects = List(layout.Rect), first_line_index = Number, last_line_index = Number }
---: FoldedLines = { discriminator = "fold", y = Number, h = Number, lines = Number, from = Number }
---: ShownRow = OneOf(RemovedLines, FoldedLines)
---: Across = { y = Number, h = Number }
--- same: the lines that both texts have, by index, with the number of each in the base and how much further its bytes are there; only if that is shown beside the text.
---: SameLine = { number = Number, base_byte_delta = Number }
--- base_selection: what is selected in the base, relative to its column.
---: Changes = { base_selection = List(layout.Rect), rows = List(ShownRow), added = List(Across), added_word_rects = List(layout.Rect), unchanged_lines_by_index = Optional(Map(Number, SameLine)) }
+-- base_start_byte, line_number: The first line in the base.
+--: RemovedLines = { discriminator = "removed", base_start_byte = Number, line_number = Number, y = Number, height = Number, removed_text_layout = virtualized_layouts.VirtualizedLayout, removed_word_rectangles = List(layouts.LineRectangle), first_line_index = Number, last_line_index = Number }
+--: FoldedLines = { discriminator = "fold", y = Number, height = Number, line_count = Number, start_byte = Number }
+--: ComparisonRow = OneOf(RemovedLines, FoldedLines)
+--: VerticalRange = { y = Number, height = Number }
+-- An unchanged line, for the base next to the text. base_line_number: Its number in the base. base_byte_delta: How much further it is
+-- there.
+--: SameLine = { base_line_number = Number, base_byte_delta = Number }
+-- base_selection_rectangles: Relative to the column of the base. unchanged_lines_by_index: Only if the base is next to the text.
+--: DisplayedChanges = { base_selection_rectangles = List(layouts.LineRectangle), comparison_rows = List(ComparisonRow), added_line_ranges = List(VerticalRange), added_word_rectangles = List(layouts.LineRectangle), unchanged_lines_by_index = Optional(Map(Number, SameLine)) }
 
--- How much of the base is asked for its colors at once: what is visible of it can be far apart, as unchanged lines between are folded.
-local MOST_COLORED = 262144
+-- How many bytes of the base are highlighted at once. Visible parts of it can be far apart, because unchanged lines are folded.
+local MAX_HIGHLIGHTED_BASE_BYTES = 262144
 
--- What the comparison has to show between top and bottom, where the lines from first to last are.
-function Editor:changes(top, bottom, first, last)
-	--: is(top, Number); is(bottom, Number); is(first, Number); is(last, Number)
-	--: returns(Optional(Changes))
-	local comparison, parts, lines = self.comparison, self.virtualized_layout, self.layout.lines
-	if not comparison or not parts then return nil end
-	local out = { base_selection = {}, rows = {}, added = {}, added_word_rects = {}, unchanged_lines_by_index = nil } --: is(out, Changes)
-	local start, finish = lines[first], lines[last]
-	if not start or not finish then return out end
-	local index = comparison:get_first_region_index(start.start)
-	local one = comparison.regions[index]
-	while one and one.from_after <= finish.finish do
-		if one.after_end_byte > one.from_after then
-			local _, words = comparison:words(one)
-			for _, word in ipairs(words or {}) do
-				for _, r in ipairs(parts:selection_rects(one.from_after + word.from_byte, one.from_after + word.to_byte, first, last)) do out.added_word_rects[#out.added_word_rects + 1] = r end
+-- Returns what to draw for the comparison between two y coordinates, or nil. first_line_index, last_line_index: The lines there.
+function TextEditor:get_displayed_changes(top, bottom, first_line_index, last_line_index)
+	--: is(top, Number); is(bottom, Number); is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(Optional(DisplayedChanges))
+	local comparison, virtualized_layout, lines = self.comparison, self.virtualized_layout, self.layout.lines
+	if not comparison or not virtualized_layout then return nil end
+	local displayed_changes = { base_selection_rectangles = {}, comparison_rows = {}, added_line_ranges = {}, added_word_rectangles = {}, unchanged_lines_by_index = nil } --: is(displayed_changes, DisplayedChanges)
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not first_line or not last_line then return displayed_changes end
+	local region_index = comparison:get_first_region_index(first_line.start_byte)
+	local changed_region = comparison.regions[region_index]
+	while changed_region and changed_region.after_start_byte <= last_line.end_byte do
+		if changed_region.after_end_byte > changed_region.after_start_byte then
+			local _, word_ranges = comparison:get_changed_words(changed_region)
+			for _, word_range in ipairs(word_ranges or {}) do
+				for _, rectangle in ipairs(virtualized_layout:list_selection_rectangles(changed_region.after_start_byte + word_range.from_byte, changed_region.after_start_byte + word_range.to_byte, first_line_index, last_line_index)) do displayed_changes.added_word_rectangles[#displayed_changes.added_word_rectangles + 1] = rectangle end
 			end
 		end
-		index = index + 1
-		one = comparison.regions[index]
+		region_index = region_index + 1
+		changed_region = comparison.regions[region_index]
 	end
-	index = comparison:get_first_region_index(start.start)
-	one = comparison.regions[index]
-	local function line_in(content, at)
-		--: is(content, pieces.PieceTree); is(at, Number)
+	region_index = comparison:get_first_region_index(first_line.start_byte)
+	changed_region = comparison.regions[region_index]
+	local function get_line_number(content, byte_offset)
+		--: is(content, piece_trees.PieceTree); is(byte_offset, Number)
 		--: returns(Number)
-		return (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1
+		return (piece_trees.get_measured_values_before(content, byte_offset, piece_trees.line_and_utf16_measure)[1] or 0) + 1
 	end
-	-- By how much the number of an unchanged line is higher in the base.
-	local function shift_after(region)
+	-- Returns how much higher the number of an unchanged line is in the base.
+	local function get_line_number_delta(region)
 		--: is(region, Optional(difference.Region))
 		--: returns(Number)
-		return region and line_in(comparison.base, region.before_end_byte) - line_in(comparison.compared_content, region.after_end_byte) or 0
+		return region and get_line_number(comparison.base, region.before_end_byte) - get_line_number(comparison.compared_content, region.after_end_byte) or 0
 	end
-	local same = {} --: is(same, Map(Number, SameLine))
-	local base_from, base_to = math.huge, 0
-	local shift, bytes = shift_after(comparison.regions[index - 1]), shift_of(comparison.regions[index - 1])
-	local chosen, selection = self:chosen_in_base(), out.base_selection
-	for i = first, last do
-		local line = lines[i]
-		while line and one and one.after_end_byte <= line.start do
-			shift, bytes = shift_after(one), shift_of(one)
-			index = index + 1
-			one = comparison.regions[index]
+	local unchanged_lines = {} --: is(unchanged_lines, Map(Number, SameLine))
+	local base_start_byte, base_end_byte = math.huge, 0
+	local line_number_delta, base_byte_delta = get_line_number_delta(comparison.regions[region_index - 1]), get_base_byte_delta(comparison.regions[region_index - 1])
+	local base_selection, selection_rectangles = self:get_base_selection(), displayed_changes.base_selection_rectangles
+	for line_index = first_line_index, last_line_index do
+		local line = lines[line_index]
+		while line and changed_region and changed_region.after_end_byte <= line.start_byte do
+			line_number_delta, base_byte_delta = get_line_number_delta(changed_region), get_base_byte_delta(changed_region)
+			region_index = region_index + 1
+			changed_region = comparison.regions[region_index]
 		end
 		if line then
-			if one and line.start >= one.from_after and one.after_end_byte > one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height }
-			elseif self.is_beside then
-				same[i] = { number = parts:line_number(line.start) + shift, base_byte_delta = bytes }
-				base_from, base_to = min(base_from, line.start + bytes), max(base_to, line.finish + bytes)
-				local from, to = max(line.start, (chosen and chosen.from or 0) - bytes), min(line.finish, (chosen and chosen.to or 0) - bytes)
-				if chosen and from < to then for _, r in ipairs(parts:selection_rects(from, to, i, i)) do selection[#selection + 1] = r end end
+			if changed_region and line.start_byte >= changed_region.after_start_byte and changed_region.after_end_byte > changed_region.after_start_byte then displayed_changes.added_line_ranges[#displayed_changes.added_line_ranges + 1] = { y = line.top, height = line.height }
+			elseif self.is_base_beside_text then
+				unchanged_lines[line_index] = { base_line_number = virtualized_layout:get_line_number(line.start_byte) + line_number_delta, base_byte_delta = base_byte_delta }
+				base_start_byte, base_end_byte = min(base_start_byte, line.start_byte + base_byte_delta), max(base_end_byte, line.end_byte + base_byte_delta)
+				local start_byte, end_byte = max(line.start_byte, (base_selection and base_selection.start_byte or 0) - base_byte_delta), min(line.end_byte, (base_selection and base_selection.end_byte or 0) - base_byte_delta)
+				if base_selection and start_byte < end_byte then for _, rectangle in ipairs(virtualized_layout:list_selection_rectangles(start_byte, end_byte, line_index, line_index)) do selection_rectangles[#selection_rectangles + 1] = rectangle end end
 			end
 		end
 	end
-	if self.is_beside then out.unchanged_lines_by_index = same end
-	for _, block in ipairs(self:removed_between(top, bottom)) do
-		local sub, y, h, base = block.sub, block.y, block.h, block.region.from_before
-		sub:show(max(0, top - y), min(h, bottom - y))
-		local layout_lines = sub.viewport_layout.lines
-		local from, to = sub:line_at_y(max(0, top - y)).index, sub:line_at_y(min(h, bottom - y)).index
-		local words = {} --: is(words, List(layout.Rect))
-		if #layout_lines > 0 then
-			for _, word in ipairs((comparison:words(block.region)) or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
+	if self.is_base_beside_text then displayed_changes.unchanged_lines_by_index = unchanged_lines end
+	for _, removed_block in ipairs(self:list_removed_blocks_between(top, bottom)) do
+		local removed_text_layout, y, height, block_base_start = removed_block.removed_text_layout, removed_block.y, removed_block.height, removed_block.region.before_start_byte
+		removed_text_layout:show_range(max(0, top - y), min(height, bottom - y))
+		local removed_lines = removed_text_layout.viewport_layout.lines
+		local first_removed_index, last_removed_index = removed_text_layout:get_line_at_y(max(0, top - y)).index, removed_text_layout:get_line_at_y(min(height, bottom - y)).index
+		local word_rectangles = {} --: is(word_rectangles, List(layouts.LineRectangle))
+		if #removed_lines > 0 then
+			for _, word_range in ipairs((comparison:get_changed_words(removed_block.region)) or {}) do for _, rectangle in ipairs(removed_text_layout:list_selection_rectangles(word_range.from_byte, word_range.to_byte, first_removed_index, last_removed_index)) do word_rectangles[#word_rectangles + 1] = rectangle end end
 		end
-		if chosen and #layout_lines > 0 then
-			local a, b = max(0, chosen.from - base), min(sub.content.bytes, chosen.to - base)
-			if a < b then for _, r in ipairs(sub:selection_rects(a, b, from, to)) do selection[#selection + 1] = { x = r.x, y = r.y + y, w = r.w, h = r.h, line = r.line } end end
+		if base_selection and #removed_lines > 0 then
+			local start_byte, end_byte = max(0, base_selection.start_byte - block_base_start), min(removed_text_layout.content.byte_count, base_selection.end_byte - block_base_start)
+			if start_byte < end_byte then for _, rectangle in ipairs(removed_text_layout:list_selection_rectangles(start_byte, end_byte, first_removed_index, last_removed_index)) do selection_rectangles[#selection_rectangles + 1] = { x = rectangle.x, y = rectangle.y + y, width = rectangle.width, height = rectangle.height, line_index = rectangle.line_index } end end
 		end
-		local above, below = layout_lines[from], layout_lines[to]
-		if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
-		out.rows[#out.rows + 1] = { discriminator = "removed", base = base, number = line_in(comparison.base, base), y = y, h = h, removed_text_layout = sub, removed_word_rects = words, first_line_index = from, last_line_index = to }
+		local first_removed_line, last_removed_line = removed_lines[first_removed_index], removed_lines[last_removed_index]
+		if first_removed_line and last_removed_line then base_start_byte, base_end_byte = min(base_start_byte, block_base_start + first_removed_line.start_byte), max(base_end_byte, block_base_start + last_removed_line.end_byte) end
+		displayed_changes.comparison_rows[#displayed_changes.comparison_rows + 1] = { discriminator = "removed", base_start_byte = block_base_start, line_number = get_line_number(comparison.base, block_base_start), y = y, height = height, removed_text_layout = removed_text_layout, removed_word_rectangles = word_rectangles, first_line_index = first_removed_index, last_line_index = last_removed_index }
 	end
-	for _, placed in ipairs(parts:rows_between(top, bottom)) do
-		local count = placed.row.name:match("^fold (%d+)")
-		if count then out.rows[#out.rows + 1] = { discriminator = "fold", y = placed.y, h = placed.row.height, lines = tonumber(count) or 0, from = placed.row.start_byte } end
+	for _, placed_row in ipairs(virtualized_layout:list_rows_between(top, bottom)) do
+		local hidden_line_count = placed_row.row.name:match("^fold (%d+)")
+		if hidden_line_count then displayed_changes.comparison_rows[#displayed_changes.comparison_rows + 1] = { discriminator = "fold", y = placed_row.y, height = placed_row.row.height, line_count = tonumber(hidden_line_count) or 0, start_byte = placed_row.row.start_byte } end
 	end
-	table.sort(out.rows, function(a, b) return a.y < b.y end)
-	local coloring = comparison.coloring
-	if coloring and base_from < base_to then coloring:request_range(base_from, min(base_to, base_from + MOST_COLORED)) end
-	return out
+	table.sort(displayed_changes.comparison_rows, function(a, b) return a.y < b.y end)
+	local highlighting = comparison.coloring
+	if highlighting and base_start_byte < base_end_byte then highlighting:request_range(base_start_byte, min(base_end_byte, base_start_byte + MAX_HIGHLIGHTED_BASE_BYTES)) end
+	return displayed_changes
 end
 
---: ChangeMark = { change_category = String, y = Number, h = Number }
-function Editor:change_marks(first, last)
-	--: is(first, Number); is(last, Number)
+--: ChangeMark = { change_category = String, y = Number, height = Number }
+-- Returns marks for the differences of marked_comparison in these lines. change_category: "added", "changed" or "removed", which has the
+-- height 0.
+function TextEditor:list_change_marks(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
 	--: returns(List(ChangeMark))
-	local out, marks, lines = {}, self.differs, self.layout.lines --: is(out, List(ChangeMark))
-	-- A comparison that is shown says more.
-	if not marks or self.comparison or #marks.regions == 0 then return out end
-	local before, before_kind = nil, "" --: is(before, Optional(difference.Region))
-	for i = first, last do
-		local line, below = lines[i], lines[i + 1]
-		local from, to = line and line.start or 0, below and below.start or self.edited_text.content.bytes + 1
-		local index = marks:get_first_region_index(from)
-		local one, kind = marks.regions[index], ""
-		if line and one and one.from_after < to then
-			local next_one = marks.regions[index + 1]
-			if one.after_end_byte == one.from_after then kind = "removed" elseif one.before_end_byte == one.from_before then kind = "added" else kind = "changed" end
-			-- Lines that are folded here have others, or something is missing beside what was added.
-			if next_one and next_one.from_after < to and next_one.after_end_byte > next_one.from_after then kind = "changed" end
-			local above = out[#out]
-			if kind == "removed" then out[#out + 1] = { change_category = kind, y = one.from_after > from and line.top + line.height or line.top, h = 0 }
-			elseif above and before == one and before_kind == kind then above.h = line.top + line.height - above.y
-			else out[#out + 1] = { change_category = kind, y = line.top, h = line.height } end
+	local change_marks, comparison, lines = {}, self.marked_comparison, self.layout.lines --: is(change_marks, List(ChangeMark))
+	-- A displayed comparison already shows the differences.
+	if not comparison or self.comparison or #comparison.regions == 0 then return change_marks end
+	local previous_region, previous_category = nil, "" --: is(previous_region, Optional(difference.Region))
+	for line_index = first_line_index, last_line_index do
+		local line, next_line = lines[line_index], lines[line_index + 1]
+		local start_byte, end_byte = line and line.start_byte or 0, next_line and next_line.start_byte or self.edited_text.content.byte_count + 1
+		local region_index = comparison:get_first_region_index(start_byte)
+		local region, change_category = comparison.regions[region_index], ""
+		if line and region and region.after_start_byte < end_byte then
+			local next_region = comparison.regions[region_index + 1]
+			if region.after_end_byte == region.after_start_byte then change_category = "removed" elseif region.before_end_byte == region.before_start_byte then change_category = "added" else change_category = "changed" end
+			-- Folded lines after this one differ too, or lines are missing next to the added ones.
+			if next_region and next_region.after_start_byte < end_byte and next_region.after_end_byte > next_region.after_start_byte then change_category = "changed" end
+			local previous_mark = change_marks[#change_marks]
+			if change_category == "removed" then change_marks[#change_marks + 1] = { change_category = change_category, y = region.after_start_byte > start_byte and line.top + line.height or line.top, height = 0 }
+			elseif previous_mark and previous_region == region and previous_category == change_category then previous_mark.height = line.top + line.height - previous_mark.y
+			else change_marks[#change_marks + 1] = { change_category = change_category, y = line.top, height = line.height } end
 		end
-		before, before_kind = one, kind
+		previous_region, previous_category = region, change_category
 	end
-	return out
+	return change_marks
 end
 
-function Editor:height()
-	local parts = self.virtualized_layout
-	if parts then return parts:height() + (self.comparison and self.tail or 0) end
+function TextEditor:get_height()
+	--: returns(Number)
+	local virtualized_layout = self.virtualized_layout
+	if virtualized_layout then return virtualized_layout:get_height() + (self.comparison and self.height_below_text or 0) end
 	return self.layout.height
 end
 
-function Editor:shown_text()
-	local parts = self.virtualized_layout
-	if parts then return pieces.get_text(parts.content) end
+function TextEditor:get_displayed_text()
+	--: returns(String)
+	local virtualized_layout = self.virtualized_layout
+	if virtualized_layout then return piece_trees.get_text(virtualized_layout.content) end
 	return self.layout.text
 end
 
-function Editor:sees_caret()
-	local parts = self.virtualized_layout
-	return not parts or parts:is_laid_out(self.edited_text.caret)
+-- Returns whether the caret is near the viewport. Its y coordinate is only estimated otherwise.
+function TextEditor:is_caret_laid_out()
+	--: returns(Boolean)
+	local virtualized_layout = self.virtualized_layout
+	return not virtualized_layout or virtualized_layout:is_laid_out(self.edited_text.caret)
 end
 
-function Editor:set_width(width)
+-- Wraps lines at this width. nil: Doesn't wrap lines.
+function TextEditor:set_width(width)
 	--: is(width, Optional(Number))
 	--: returns()
-	-- Removed lines wrap at it, too.
-	if width ~= self.width then self.compared = -1 end
+	-- Removed lines are wrapped at the same width.
+	if width ~= self.width then self.displayed_revision = -1 end
 	self.width = width
-	self.tl:set_width(width)
+	self.displayed_text:set_width(width)
 end
 
-function Editor:visible(top, bottom)
-	local tl = self.tl
-	-- This may lay out others.
-	local first = tl:line_at_y(top).index
-	local lines, last = self.layout.lines, first
-	local below = lines[last + 1]
-	while below and below.top < bottom do
-		last = last + 1
-		below = lines[last + 1]
+--: VisibleContent = { first_line_index = Number, last_line_index = Number, selection_rectangles = List(layouts.LineRectangle), underline_rectangles = List(layouts.LineRectangle), highlight_rectangles = List(layouts.LineRectangle), bracket_rectangles = List(layouts.LineRectangle), displayed_changes = Optional(DisplayedChanges) }
+
+-- Returns what to draw between two y coordinates. underline_rectangles: Of the preedit. highlight_rectangles: Of the part of it that is
+-- being converted.
+-- bracket_rectangles: Of the bracket at the caret and its partner.
+function TextEditor:get_visible_content(top, bottom)
+	--: is(top, Number); is(bottom, Number)
+	--: returns(VisibleContent)
+	local displayed_text = self.displayed_text
+	-- This can lay out more lines.
+	local first_line_index = displayed_text:get_line_at_y(top).index
+	local lines, last_line_index = self.layout.lines, first_line_index
+	local next_line = lines[last_line_index + 1]
+	while next_line and next_line.top < bottom do
+		last_line_index = last_line_index + 1
+		next_line = lines[last_line_index + 1]
 	end
-	local a, b = self.edited_text:selection()
-	local underline, highlight = {}, {}
-	--: is(underline, List(layout.Rect))
-	--: is(highlight, List(layout.Rect))
-	local pe = self.preedit
-	if pe then
-		underline = tl:selection_rects(a, a + #pe.text, first, last)
-		for _, clause in ipairs(pe.segments) do
-			if clause.style == "highlight" then
-				for _, r in ipairs(tl:selection_rects(a + clause.start, a + clause.finish, first, last)) do
-					highlight[#highlight + 1] = r
+	local selection_start = self.edited_text:selection()
+	local underline_rectangles, highlight_rectangles = {}, {}
+	--: is(underline_rectangles, List(layouts.LineRectangle))
+	--: is(highlight_rectangles, List(layouts.LineRectangle))
+	local preedit = self.preedit
+	if preedit then
+		underline_rectangles = displayed_text:list_selection_rectangles(selection_start, selection_start + #preedit.text, first_line_index, last_line_index)
+		for _, preedit_segment in ipairs(preedit.segments) do
+			if preedit_segment.style == "highlight" then
+				for _, rectangle in ipairs(displayed_text:list_selection_rectangles(selection_start + preedit_segment.start_byte, selection_start + preedit_segment.end_byte, first_line_index, last_line_index)) do
+					highlight_rectangles[#highlight_rectangles + 1] = rectangle
 				end
 			end
 		end
 	end
-	local selection, start, finish = {}, lines[first], lines[last]
-	--: is(selection, List(layout.Rect))
-	for _, one in ipairs(self.edited_text.selected) do
-		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
-		if from < to and (#self.edited_text.selected == 1 or start and finish and from < finish.finish and to > start.start) then
-			for _, r in ipairs(tl:selection_rects(from, to, first, last)) do selection[#selection + 1] = r end
+	local selection_rectangles, first_line, last_line = {}, lines[first_line_index], lines[last_line_index]
+	--: is(selection_rectangles, List(layouts.LineRectangle))
+	for _, selected_range in ipairs(self.edited_text.selected) do
+		local start_byte, end_byte = min(selected_range.anchor, selected_range.caret), max(selected_range.anchor, selected_range.caret)
+		if start_byte < end_byte and (#self.edited_text.selected == 1 or first_line and last_line and start_byte < last_line.end_byte and end_byte > first_line.start_byte) then
+			for _, rectangle in ipairs(displayed_text:list_selection_rectangles(start_byte, end_byte, first_line_index, last_line_index)) do selection_rectangles[#selection_rectangles + 1] = rectangle end
 		end
 	end
-	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last), changes = self:changes(top, bottom, first, last) }
+	return { first_line_index = first_line_index, last_line_index = last_line_index, selection_rectangles = selection_rectangles, underline_rectangles = underline_rectangles, highlight_rectangles = highlight_rectangles, bracket_rectangles = self:list_bracket_rectangles(first_line_index, last_line_index), displayed_changes = self:get_displayed_changes(top, bottom, first_line_index, last_line_index) }
 end
 
--- What a search has found in these lines, besides what is selected.
-function Editor:found_boxes(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(layout.Rect))
-	local out, found, lines = {}, self.search_match_provider, self.layout.lines --: is(out, List(layout.Rect))
-	local start, finish = lines[first], lines[last]
-	if not found or not start or not finish or self.preedit then return out end
-	for _, one in ipairs(found.list_matches_in_range(start.start, finish.finish)) do
-		if not self.virtualized_layout or self.virtualized_layout:is_laid_out(one.start_byte) then
-			for _, r in ipairs(self.tl:selection_rects(one.start_byte, one.end_byte, first, last)) do out[#out + 1] = r end
+-- Returns the rectangles of the search matches in these lines.
+function TextEditor:list_search_match_rectangles(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(layouts.LineRectangle))
+	local rectangles, search_match_provider, lines = {}, self.search_match_provider, self.layout.lines --: is(rectangles, List(layouts.LineRectangle))
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not search_match_provider or not first_line or not last_line or self.preedit then return rectangles end
+	for _, search_match in ipairs(search_match_provider.list_matches_in_range(first_line.start_byte, last_line.end_byte)) do
+		if not self.virtualized_layout or self.virtualized_layout:is_laid_out(search_match.start_byte) then
+			for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(search_match.start_byte, search_match.end_byte, first_line_index, last_line_index)) do rectangles[#rectangles + 1] = rectangle end
 		end
 	end
-	return out
+	return rectangles
 end
 
--- The tokens in these lines: where each is, and where its name is.
-function Editor:token_boxes(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(layout.Rect), List(layout.Rect))
-	local whole, names, tokens, lines = {}, {}, self.tokens, self.layout.lines --: is(whole, List(layout.Rect)); is(names, List(layout.Rect))
-	local start, finish = lines[first], lines[last]
-	if not tokens or not start or not finish or self.preedit then return whole, names end
-	for _, one in ipairs(tokens.list_tokens_in_range(start.start, finish.finish)) do
-		for _, r in ipairs(self.tl:selection_rects(one.start_byte, one.end_byte, first, last)) do whole[#whole + 1] = r end
-		for _, r in ipairs(self.tl:selection_rects(one.start_byte, one.colon, first, last)) do names[#names + 1] = r end
+-- Returns the rectangles of the tokens in these lines, and those of their names.
+function TextEditor:list_token_rectangles(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(layouts.LineRectangle), List(layouts.LineRectangle))
+	local token_rectangles, name_rectangles, token_provider, lines = {}, {}, self.token_provider, self.layout.lines --: is(token_rectangles, List(layouts.LineRectangle)); is(name_rectangles, List(layouts.LineRectangle))
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not token_provider or not first_line or not last_line or self.preedit then return token_rectangles, name_rectangles end
+	for _, token in ipairs(token_provider.list_tokens_in_range(first_line.start_byte, last_line.end_byte)) do
+		for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(token.start_byte, token.end_byte, first_line_index, last_line_index)) do token_rectangles[#token_rectangles + 1] = rectangle end
+		for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(token.start_byte, token.name_end_byte, first_line_index, last_line_index)) do name_rectangles[#name_rectangles + 1] = rectangle end
 	end
-	return whole, names
+	return token_rectangles, name_rectangles
 end
 
--- Text that is selected on one line is marked in other places, too, up to this many bytes. If it's a whole word, only as one.
-local MOST_SAME = 200
+-- Other occurrences of selected text are marked if it is on one line and has at most this many bytes. If it is a whole word, only whole
+-- words are.
+local MAX_REPEATED_TEXT_BYTES = 200
 local function is_word_byte(byte)
 	--: is(byte, Optional(Number))
 	--: returns(Boolean)
 	return byte ~= nil and (byte >= 128 or byte == 95 or byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 97 and byte <= 122)
 end
 
-function Editor:same_boxes(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(layout.Rect))
-	local out, on, lines = {}, self.edited_text, self.layout.lines --: is(out, List(layout.Rect))
-	local start, finish = lines[first], lines[last]
-	local from, to = on:selection()
-	if not start or not finish or self.preedit or #on.selected ~= 1 or to <= from or to - from > MOST_SAME then return out end
-	local wanted = pieces.get_text_range(on.content, from, to)
-	if not wanted:find("%S") or wanted:find("[\r\n]") then return out end
-	local begins = max(0, start.start - 1)
-	local text = pieces.get_text_range(on.content, begins, min(on.content.bytes, finish.finish + 1))
-	local function is_alone(a, b)
-		--: is(a, Number); is(b, Number)
+function TextEditor:list_repeated_text_rectangles(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(layouts.LineRectangle))
+	local rectangles, edited_text, lines = {}, self.edited_text, self.layout.lines --: is(rectangles, List(layouts.LineRectangle))
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	local selection_start, selection_end = edited_text:selection()
+	if not first_line or not last_line or self.preedit or #edited_text.selected ~= 1 or selection_end <= selection_start or selection_end - selection_start > MAX_REPEATED_TEXT_BYTES then return rectangles end
+	local selected_text = piece_trees.get_text_range(edited_text.content, selection_start, selection_end)
+	if not selected_text:find("%S") or selected_text:find("[\r\n]") then return rectangles end
+	local searched_start = max(0, first_line.start_byte - 1)
+	local searched_text = piece_trees.get_text_range(edited_text.content, searched_start, min(edited_text.content.byte_count, last_line.end_byte + 1))
+	local function is_whole_word(first_position, last_position)
+		--: is(first_position, Number); is(last_position, Number)
 		--: returns(Boolean)
-		return (not is_word_byte(text:byte(a)) or not is_word_byte(text:byte(a - 1))) and (not is_word_byte(text:byte(b)) or not is_word_byte(text:byte(b + 1)))
+		return (not is_word_byte(searched_text:byte(first_position)) or not is_word_byte(searched_text:byte(first_position - 1))) and (not is_word_byte(searched_text:byte(last_position)) or not is_word_byte(searched_text:byte(last_position + 1)))
 	end
-	local around = pieces.get_text_range(on.content, max(0, from - 1), min(on.content.bytes, to + 1))
-	local shift = from > 0 and 1 or 0
-	local is_whole = not wanted:find("[^%w_\128-\255]") and not is_word_byte(from > 0 and around:byte(1) or nil) and not is_word_byte(around:byte(shift + #wanted + 1))
-	local at = 1
+	local surrounding_text = piece_trees.get_text_range(edited_text.content, max(0, selection_start - 1), min(edited_text.content.byte_count, selection_end + 1))
+	local preceding_byte_count = selection_start > 0 and 1 or 0
+	local is_selection_whole_word = not selected_text:find("[^%w_\128-\255]") and not is_word_byte(selection_start > 0 and surrounding_text:byte(1) or nil) and not is_word_byte(surrounding_text:byte(preceding_byte_count + #selected_text + 1))
+	local position = 1
 	while true do
-		local a, b = text:find(wanted, at, true)
-		if not a or not b then return out end
-		local place = begins + a - 1
-		if place ~= from and (not is_whole or is_alone(a, b)) and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(place)) then
-			for _, r in ipairs(self.tl:selection_rects(place, place + #wanted, first, last)) do out[#out + 1] = r end
+		local match_start, match_end = searched_text:find(selected_text, position, true)
+		if not match_start or not match_end then return rectangles end
+		local match_offset = searched_start + match_start - 1
+		if match_offset ~= selection_start and (not is_selection_whole_word or is_whole_word(match_start, match_end)) and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(match_offset)) then
+			for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(match_offset, match_offset + #selected_text, first_line_index, last_line_index)) do rectangles[#rectangles + 1] = rectangle end
 		end
-		at = b + 1
+		position = match_end + 1
 	end
 end
 
--- Longer indentation isn't looked at (bytes).
-local MOST_INDENT = 200
--- Where the levels of indentation begin, as vertical lines. A line without text goes along with the shallower one of its neighbors.
-function Editor:guides(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(layout.Rect))
-	-- What a text is indented with is decided by its beginning, so it's only looked at again after an edit.
-	if self.unit_of ~= self.edited_text.content then self.unit, self.unit_of = line_edits.indentation(self.edited_text.content) or "    ", self.edited_text.content end
-	local unit = self.unit
-	local lines, out, places, is_empty = self.layout.lines, {}, {}, {} --: is(out, List(layout.Rect)); is(places, List(List(Number))); is(is_empty, List(Boolean))
-	local spaces, before, none = unit == "\t" and 0 or #unit, nil, {} --: is(before, Optional(layout.Para)); is(none, List(Number)); is(spaces, Number)
-	for i = first, last do
-		local line, n = lines[i], i - first + 1
-		places[n], is_empty[n] = none, false
+-- Longer indentation is ignored.
+local MAX_INDENTATION_BYTES = 200
+-- Returns vertical lines for the levels of indentation. An empty line has those of its neighbor with fewer levels.
+function TextEditor:list_indentation_guides(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(layouts.LineRectangle))
+	-- The indentation unit is computed from the start of the text, so it is only updated after an edit.
+	if self.indentation_unit_content ~= self.edited_text.content then self.indentation_unit, self.indentation_unit_content = line_edits.detect_indentation_unit(self.edited_text.content) or "    ", self.edited_text.content end
+	local indentation_unit = self.indentation_unit
+	local lines, rectangles, guide_positions_by_line, is_blank_by_line = self.layout.lines, {}, {}, {} --: is(rectangles, List(layouts.LineRectangle)); is(guide_positions_by_line, List(List(Number))); is(is_blank_by_line, List(Boolean))
+	local space_count, previous_paragraph, no_positions = indentation_unit == "\t" and 0 or #indentation_unit, nil, {} --: is(previous_paragraph, Optional(layouts.Paragraph)); is(no_positions, List(Number)); is(space_count, Number)
+	for line_index = first_line_index, last_line_index do
+		local line, index = lines[line_index], line_index - first_line_index + 1
+		guide_positions_by_line[index], is_blank_by_line[index] = no_positions, false
 		if not line then continue end
-		if line.par == before or line.rstart > 0 or line.par.is_continued then
-			-- Wrapped: like the line that it belongs to.
-			places[n], is_empty[n] = places[n - 1] or none, is_empty[n - 1] or false
-			before = line.par
+		if line.paragraph == previous_paragraph or line.start_in_paragraph > 0 or line.paragraph.is_continued then
+			-- A wrapped line has the same lines as its paragraph.
+			guide_positions_by_line[index], is_blank_by_line[index] = guide_positions_by_line[index - 1] or no_positions, is_blank_by_line[index - 1] or false
+			previous_paragraph = line.paragraph
 			continue
 		end
-		before = line.par
-		local text = pieces.get_text_range(self.edited_text.content, line.start, min(line.content_end, line.start + MOST_INDENT))
-		local indent, all, wide = text:match("^[ \t]*") or "", {}, 0 --: is(all, List(Number)); is(wide, Number)
-		if indent == text then
-			is_empty[n] = true
+		previous_paragraph = line.paragraph
+		local text = piece_trees.get_text_range(self.edited_text.content, line.start_byte, min(line.content_end_byte, line.start_byte + MAX_INDENTATION_BYTES))
+		local indentation, guide_positions, column_count = text:match("^[ \t]*") or "", {}, 0 --: is(guide_positions, List(Number)); is(column_count, Number)
+		if indentation == text then
+			is_blank_by_line[index] = true
 			continue
 		end
-		for j = 1, #indent do
-			local is_tab = indent:byte(j) == 9
-			if is_tab or spaces > 0 and wide % spaces == 0 then
-				local x = self.tl:caret_rect(line.start + j - 1, "down")
-				all[#all + 1] = x
+		for position = 1, #indentation do
+			local is_tab = indentation:byte(position) == 9
+			if is_tab or space_count > 0 and column_count % space_count == 0 then
+				local x = self.displayed_text:get_caret_rectangle(line.start_byte + position - 1, "down")
+				guide_positions[#guide_positions + 1] = x
 			end
-			wide = is_tab and 0 or wide + 1
+			column_count = is_tab and 0 or column_count + 1
 		end
-		places[n] = all
+		guide_positions_by_line[index] = guide_positions
 	end
-	local count = last - first + 1
-	for n = 1, count do
-		if not is_empty[n] then continue end
-		local a, b = n - 1, n + 1
-		while b <= count and is_empty[b] do b = b + 1 end
-		local above, below = places[a] or none, places[b] or none
-		places[n], is_empty[n] = #above < #below and above or below, false
+	local line_count = last_line_index - first_line_index + 1
+	for index = 1, line_count do
+		if not is_blank_by_line[index] then continue end
+		local previous_index, next_index = index - 1, index + 1
+		while next_index <= line_count and is_blank_by_line[next_index] do next_index = next_index + 1 end
+		local previous_positions, next_positions = guide_positions_by_line[previous_index] or no_positions, guide_positions_by_line[next_index] or no_positions
+		guide_positions_by_line[index], is_blank_by_line[index] = #previous_positions < #next_positions and previous_positions or next_positions, false
 	end
-	for n = 1, count do
-		local line = lines[first + n - 1]
-		if line then for _, x in ipairs(places[n] or none) do out[#out + 1] = { x = x, y = line.top, w = 1, h = line.height, line = first + n - 1 } end end
+	for index = 1, line_count do
+		local line = lines[first_line_index + index - 1]
+		if line then for _, x in ipairs(guide_positions_by_line[index] or no_positions) do rectangles[#rectangles + 1] = { x = x, y = line.top, width = 1, height = line.height, line_index = first_line_index + index - 1 } end end
 	end
-	return out
+	return rectangles
 end
 
--- Spaces and tabs in these lines. is_tab: whether it's a tab
---: Blank = { x = Number, y = Number, w = Number, h = Number, is_tab = Boolean }
-function Editor:blanks(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(Blank))
-	local out, lines = {}, self.layout.lines --: is(out, List(Blank))
-	if self.preedit then return out end
-	for i = first, last do
-		local line = lines[i]
+-- A space or a tab.
+--: WhitespaceMark = { x = Number, y = Number, width = Number, height = Number, is_tab = Boolean }
+function TextEditor:list_whitespace_marks(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(WhitespaceMark))
+	local whitespace_marks, lines = {}, self.layout.lines --: is(whitespace_marks, List(WhitespaceMark))
+	if self.preedit then return whitespace_marks end
+	for line_index = first_line_index, last_line_index do
+		local line = lines[line_index]
 		if not line then continue end
-		local text = pieces.get_text_range(self.edited_text.content, line.start, line.finish)
-		local at = 1
+		local text = piece_trees.get_text_range(self.edited_text.content, line.start_byte, line.end_byte)
+		local position = 1
 		while true do
-			local a = text:find("[ \t]", at)
-			if not a then break end
-			for _, r in ipairs(self.tl:selection_rects(line.start + a - 1, line.start + a, i, i)) do out[#out + 1] = { x = r.x, y = r.y, w = r.w, h = r.h, is_tab = text:byte(a) == 9 } end
-			at = a + 1
+			local found_position = text:find("[ \t]", position)
+			if not found_position then break end
+			for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(line.start_byte + found_position - 1, line.start_byte + found_position, line_index, line_index)) do whitespace_marks[#whitespace_marks + 1] = { x = rectangle.x, y = rectangle.y, width = rectangle.width, height = rectangle.height, is_tab = text:byte(found_position) == 9 } end
+			position = found_position + 1
 		end
 	end
-	return out
+	return whitespace_marks
 end
 
---: MarkBox = { x = Number, y = Number, w = Number, h = Number }
---: Marked = { problem_severity = String, text_rects = List(MarkBox) }
-function Editor:problem_marks(first, last)
-	--: is(first, Number); is(last, Number)
-	--: returns(List(Marked))
-	local out, help, lines = {}, self.help, self.layout.lines --: is(out, List(Marked))
-	local start, finish = lines[first], lines[last]
-	if not help or not start or not finish or self.preedit then return out end
-	for _, one in ipairs(help:marks(start.start, finish.finish)) do
-		-- What is folded has its mark on the line that stays.
-		if one.marked_end_byte >= start.start and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(one.from_byte)) then
-			local rects = {} --: is(rects, List(MarkBox))
-			for i, r in ipairs(self.tl:selection_rects(one.from_byte, max(one.marked_end_byte, one.from_byte), first, last)) do rects[i] = { x = r.x, y = r.y, w = r.w, h = r.h } end
-			if one.marked_end_byte <= one.from_byte then
-				local x, y, _, h = self.tl:caret_rect(one.from_byte, "down")
-				rects[1] = { x = x, y = y, w = 0, h = h }
+--: TextRectangle = { x = Number, y = Number, width = Number, height = Number }
+--: ProblemMark = { problem_severity = String, text_rectangles = List(TextRectangle) }
+-- Returns what to mark for the problems in these lines.
+function TextEditor:list_problem_marks(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
+	--: returns(List(ProblemMark))
+	local problem_marks, problem_provider, lines = {}, self.problem_provider, self.layout.lines --: is(problem_marks, List(ProblemMark))
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not problem_provider or not first_line or not last_line or self.preedit then return problem_marks end
+	for _, located_problem in ipairs(problem_provider:list_problems_in_range(first_line.start_byte, last_line.end_byte)) do
+		-- The mark for folded lines is on the line that stays visible.
+		if located_problem.marked_end_byte >= first_line.start_byte and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(located_problem.start_byte)) then
+			local text_rectangles = {} --: is(text_rectangles, List(TextRectangle))
+			for i, rectangle in ipairs(self.displayed_text:list_selection_rectangles(located_problem.start_byte, max(located_problem.marked_end_byte, located_problem.start_byte), first_line_index, last_line_index)) do text_rectangles[i] = { x = rectangle.x, y = rectangle.y, width = rectangle.width, height = rectangle.height } end
+			if located_problem.marked_end_byte <= located_problem.start_byte then
+				local x, y, _, height = self.displayed_text:get_caret_rectangle(located_problem.start_byte, "down")
+				text_rectangles[1] = { x = x, y = y, width = 0, height = height }
 			end
-			out[#out + 1] = { problem_severity = one.problem.diagnostic_severity, text_rects = rects }
+			problem_marks[#problem_marks + 1] = { problem_severity = located_problem.problem.diagnostic_severity, text_rectangles = text_rectangles }
 		end
 	end
-	return out
+	return problem_marks
 end
 
 --: FoldedProblem = { fold_mark = FoldMark, problem_severity = String }
-function Editor:folded_problems(first, last)
-	--: is(first, Number); is(last, Number)
+-- Returns the fold marks whose hidden lines contain problems, with the highest severity of these.
+function TextEditor:list_folded_problems(first_line_index, last_line_index)
+	--: is(first_line_index, Number); is(last_line_index, Number)
 	--: returns(List(FoldedProblem))
-	local out, help, folding = {}, self.help, self.folding --: is(out, List(FoldedProblem))
-	if not help or not folding or #folding.folded == 0 or self.comparison then return out end
-	local folds = folding:folds()
-	for _, mark in ipairs(self:fold_marks(first, last)) do
-		if not mark.is_folded then continue end
+	local folded_problems, problem_provider, folding = {}, self.problem_provider, self.folding --: is(folded_problems, List(FoldedProblem))
+	if not problem_provider or not folding or #folding.folds == 0 or self.comparison then return folded_problems end
+	local folds = folding:list_outermost_folds()
+	for _, fold_mark in ipairs(self:list_fold_marks(first_line_index, last_line_index)) do
+		if not fold_mark.is_folded then continue end
 		for _, fold in ipairs(folds) do
-			if fold.start_byte <= mark.at then continue end
-			local worst = nil --: is(worst, Optional(String))
-			for _, one in ipairs(help:marks(fold.start_byte, fold.end_byte - 1)) do
-				local kind = one.problem.diagnostic_severity
-				if kind == "mistake" or not worst or worst == "hint" then worst = kind end
+			if fold.start_byte <= fold_mark.line_start_byte then continue end
+			local worst_severity = nil --: is(worst_severity, Optional(String))
+			for _, located_problem in ipairs(problem_provider:list_problems_in_range(fold.start_byte, fold.end_byte - 1)) do
+				local severity = located_problem.problem.diagnostic_severity
+				if severity == "mistake" or not worst_severity or worst_severity == "hint" then worst_severity = severity end
 			end
-			if worst then out[#out + 1] = { fold_mark = mark, problem_severity = worst } end
+			if worst_severity then folded_problems[#folded_problems + 1] = { fold_mark = fold_mark, problem_severity = worst_severity } end
 			break
 		end
 	end
-	return out
+	return folded_problems
 end
 
--- How far away the other bracket is looked for each time the caret moves.
-local NEAR = 65536
+-- The partner of a bracket is searched within this distance each time the caret moves.
+local MAX_BRACKET_DISTANCE_BYTES = 65536
 
--- The bracket at the caret and the one that belongs to it, as far as they are in these lines.
-function Editor:pair(first, last)
-	--: is(first, Number)
-	--: is(last, Number)
-	--: returns(List(layout.Rect))
-	local out, on, lines = {}, self.edited_text, self.layout.lines
-	--: is(out, List(layout.Rect))
-	local start, finish = lines[first], lines[last]
-	if not self.pairs or self.preedit or on.anchor ~= on.caret or not start or not finish then return out end
-	local at = brackets.find_adjacent(on.content, on.caret)
-	local other = at and brackets.partner(on.content, at, self.coloring, NEAR)
-	if not at or not other then return out end
-	for _, place in ipairs({ at, other }) do
-		if place >= start.start and place < finish.finish then
-			for _, r in ipairs(self.tl:selection_rects(place, place + 1, first, last)) do out[#out + 1] = r end
+-- Returns the rectangles of the bracket at the caret and its partner, as far as they are in these lines.
+function TextEditor:list_bracket_rectangles(first_line_index, last_line_index)
+	--: is(first_line_index, Number)
+	--: is(last_line_index, Number)
+	--: returns(List(layouts.LineRectangle))
+	local rectangles, edited_text, lines = {}, self.edited_text, self.layout.lines
+	--: is(rectangles, List(layouts.LineRectangle))
+	local first_line, last_line = lines[first_line_index], lines[last_line_index]
+	if not self.highlights_brackets or self.preedit or edited_text.anchor ~= edited_text.caret or not first_line or not last_line then return rectangles end
+	local bracket_offset = brackets.find_adjacent_bracket(edited_text.content, edited_text.caret)
+	local partner_offset = bracket_offset and brackets.find_partner(edited_text.content, bracket_offset, self.highlighting, MAX_BRACKET_DISTANCE_BYTES)
+	if not bracket_offset or not partner_offset then return rectangles end
+	for _, offset in ipairs({ bracket_offset, partner_offset }) do
+		if offset >= first_line.start_byte and offset < last_line.end_byte then
+			for _, rectangle in ipairs(self.displayed_text:list_selection_rectangles(offset, offset + 1, first_line_index, last_line_index)) do rectangles[#rectangles + 1] = rectangle end
 		end
 	end
-	return out
+	return rectangles
 end
 
-local function caret_place(self)
-	--: is(self, Editor)
+local function get_displayed_caret(self)
+	--: is(self, TextEditor)
 	--: returns(Number, Number, Number)
-	local pe = self.preedit
-	local pos = pe and self.edited_text.caret + (pe.cursor or #pe.text) or self.edited_text.caret
-	local x, y, _, h = self.tl:caret_rect(pos, pe and "down" or self.edited_text.affinity)
-	return x, y, h
+	local preedit = self.preedit
+	local byte_offset = preedit and self.edited_text.caret + (preedit.cursor_byte or #preedit.text) or self.edited_text.caret
+	local x, y, _, height = self.displayed_text:get_caret_rectangle(byte_offset, preedit and "down" or self.edited_text.affinity)
+	return x, y, height
 end
 
-function Editor:caret_rect()
-	if self.preedit and not self.preedit.cursor then return nil end
-	return caret_place(self)
+-- Returns x, y and height, or nil while the input method hides the caret.
+function TextEditor:get_caret_rectangle()
+	--: returns(Number, Number, Number)
+	--: returns(Nil, Nil, Nil)
+	if self.preedit and not self.preedit.cursor_byte then return nil end
+	return get_displayed_caret(self)
 end
 
---: Caret = { x = Number, y = Number, h = Number }
-function Editor:carets()
-	--: returns(List(Caret))
-	local out, parts = {}, self.virtualized_layout
-	--: is(out, List(Caret))
+--: CaretRectangle = { x = Number, y = Number, height = Number }
+-- Returns the carets of all selections near the viewport, the main one last. Returns none while the input method hides the caret.
+function TextEditor:list_caret_rectangles()
+	--: returns(List(CaretRectangle))
+	local caret_rectangles, virtualized_layout = {}, self.virtualized_layout
+	--: is(caret_rectangles, List(CaretRectangle))
 	if not self.preedit then
-		for i, one in ipairs(self.edited_text.selected) do
-			if i < #self.edited_text.selected and (not parts or parts:is_laid_out(one.caret)) then
-				local x, y, _, h = self.tl:caret_rect(one.caret, one.affinity or "down")
-				out[#out + 1] = { x = x, y = y, h = h }
+		for selection_index, selection in ipairs(self.edited_text.selected) do
+			if selection_index < #self.edited_text.selected and (not virtualized_layout or virtualized_layout:is_laid_out(selection.caret)) then
+				local x, y, _, height = self.displayed_text:get_caret_rectangle(selection.caret, selection.affinity or "down")
+				caret_rectangles[#caret_rectangles + 1] = { x = x, y = y, height = height }
 			end
 		end
 	end
-	local x, y, h = self:caret_rect()
-	if x and y and h and self:sees_caret() then out[#out + 1] = { x = x, y = y, h = h } end
-	return out
+	local x, y, height = self:get_caret_rectangle()
+	if x and y and height and self:is_caret_laid_out() then caret_rectangles[#caret_rectangles + 1] = { x = x, y = y, height = height } end
+	return caret_rectangles
 end
 
--- cursor, anchor: byte offsets in text. rect: the caret, device pixels.
---: Rect = { x = Number, y = Number, w = Number, h = Number }
---: Input = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String) }
-function Editor:text_input(ox, oy, scale)
-	--: is(ox, Number); is(oy, Number); is(scale, Number)
-	--: returns(Input)
-	local x, y, h = caret_place(self)
-	local rect = { x = ox + x * scale, y = oy + y * scale, w = scale, h = h * scale }
-	--: is(rect, Rect)
-	if self.edited_text.password then return { text = "", cursor = 0, anchor = 0, rect = rect, purpose = "password" } end
+-- What input methods are told. caret_rectangle: In device pixels.
+--: DeviceRectangle = { x = Number, y = Number, width = Number, height = Number }
+--: InputMethodContext = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rectangle = DeviceRectangle, multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")) }
+-- origin_x, origin_y: Where the layout begins, in device pixels.
+function TextEditor:get_text_input_state(origin_x, origin_y, scale)
+	--: is(origin_x, Number); is(origin_y, Number); is(scale, Number)
+	--: returns(InputMethodContext)
+	local x, y, height = get_displayed_caret(self)
+	local caret_rectangle = { x = origin_x + x * scale, y = origin_y + y * scale, width = scale, height = height * scale }
+	--: is(caret_rectangle, DeviceRectangle)
+	if self.edited_text.password then return { text = "", cursor_byte = 0, anchor_byte = 0, caret_rectangle = caret_rectangle, purpose = "password" } end
 	local content = self.edited_text.content
-	local a = boundary_before(content, self.edited_text.caret - SURROUNDING / 2)
-	local b = boundary_before(content, a + SURROUNDING)
-	return { text = self.edited_text:get_text_range(a, b), cursor = self.edited_text.caret - a, anchor = min(max(self.edited_text.anchor, a), b) - a, rect = rect,
+	local start_byte = get_code_point_boundary_before(content, self.edited_text.caret - MAX_SURROUNDING_BYTES / 2)
+	local end_byte = get_code_point_boundary_before(content, start_byte + MAX_SURROUNDING_BYTES)
+	return { text = self.edited_text:get_text_range(start_byte, end_byte), cursor_byte = self.edited_text.caret - start_byte, anchor_byte = min(max(self.edited_text.anchor, start_byte), end_byte) - start_byte, caret_rectangle = caret_rectangle,
 		multiline = self.edited_text.multiline }
 end
 
 -- Moving and selecting ----------------------------------------------------------
 
--- Moves the caret of each selection to where to(selection) says.
-local function move(self, extend, to)
-	--: is(self, Editor)
-	--: is(extend, Optional(Boolean))
-	--: is(to, Function({ edits.Selection }, { Number, String }))
+-- Moves the caret of each selection to get_new_position(selection). should_extend: The anchors stay where they are.
+local function move_carets(self, should_extend, get_new_position)
+	--: is(self, TextEditor)
+	--: is(should_extend, Optional(Boolean))
+	--: is(get_new_position, Function({ edits.Selection }, { Number, String }))
 	--: returns()
 	self:drop_preedit()
-	local all = {}
-	--: is(all, List(edits.Selection))
-	for i, one in ipairs(self.edited_text.selected) do
-		local pos, affinity = to(one)
-		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity }
+	local new_selections = {}
+	--: is(new_selections, List(edits.Selection))
+	for i, selection in ipairs(self.edited_text.selected) do
+		local byte_offset, affinity = get_new_position(selection)
+		new_selections[i] = { anchor = should_extend and selection.anchor or byte_offset, caret = byte_offset, affinity = affinity }
 	end
-	self.edited_text:select_several(all)
+	self.edited_text:select_ranges(new_selections)
 end
 
--- The same as one selection beside the others that were there when the pointer went down.
-local function choose(self, others, anchor, caret, affinity)
-	--: is(self, Editor)
-	--: is(others, List(edits.Selection))
+-- Selects a range in addition to the selections from before the pointer was pressed.
+local function select_beside_others(self, other_selections, anchor, caret, affinity)
+	--: is(self, TextEditor)
+	--: is(other_selections, List(edits.Selection))
 	--: is(anchor, Number)
 	--: is(caret, Number)
 	--: is(affinity, Optional(String))
 	--: returns()
-	local all = {}
-	--: is(all, List(edits.Selection))
-	for i, one in ipairs(others) do all[i] = one end
-	all[#all + 1] = { anchor = anchor, caret = caret, affinity = affinity }
-	self.edited_text:select_several(all)
+	local new_selections = {}
+	--: is(new_selections, List(edits.Selection))
+	for i, selection in ipairs(other_selections) do new_selections[i] = selection end
+	new_selections[#new_selections + 1] = { anchor = anchor, caret = caret, affinity = affinity }
+	self.edited_text:select_ranges(new_selections)
 end
 
-function Editor:position_at(x, y)
-	local pos, affinity = self.tl:hit_test(x, y)
-	local pe = self.preedit
-	if pe and pos > self.edited_text.caret then pos = max(self.edited_text.caret, pos - #pe.text) end
-	return pos, affinity
+-- Returns the nearest position and its affinity.
+function TextEditor:get_position_at(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Number, String)
+	local byte_offset, affinity = self.displayed_text:find_caret_position(x, y)
+	local preedit = self.preedit
+	if preedit and byte_offset > self.edited_text.caret then byte_offset = max(self.edited_text.caret, byte_offset - #preedit.text) end
+	return byte_offset, affinity
 end
 
-function Editor:byte_under(x, y)
+-- Returns the start of the character at this point, or nil if there is none.
+function TextEditor:get_character_offset_at(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Optional(Number))
-	if y < 0 or y > self:height() then return nil end
-	local size = 0
-	local line = self.tl:line_at_y(y)
-	if self.virtualized_layout then size = self.virtualized_layout.style.size end
-	if x < line.x - size / 2 or x > line.x + line.width + size / 2 then return nil end
-	return (self:position_at(x, y))
+	if y < 0 or y > self:get_height() then return nil end
+	local font_size = 0
+	local line = self.displayed_text:get_line_at_y(y)
+	if self.virtualized_layout then font_size = self.virtualized_layout.style.size end
+	if x < line.x - font_size / 2 or x > line.x + line.width + font_size / 2 then return nil end
+	return (self:get_position_at(x, y))
 end
 
-function Editor:find_caret_position(at)
-	--: is(at, Number)
+-- Returns x, y and height of a caret at this position, or nil if it is folded.
+function TextEditor:get_laid_out_caret(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(Optional(Number), Optional(Number), Optional(Number))
-	local parts = self.virtualized_layout
-	if parts and not parts:is_laid_out(at) then return nil, nil, nil end
-	local x, y, _, h = self.tl:caret_rect(at, "down")
-	return x, y, h
+	local virtualized_layout = self.virtualized_layout
+	if virtualized_layout and not virtualized_layout:is_laid_out(byte_offset) then return nil, nil, nil end
+	local x, y, _, height = self.displayed_text:get_caret_rectangle(byte_offset, "down")
+	return x, y, height
 end
 
-local function unit_at(self, pos, unit)
-	--: is(self, Editor)
-	if unit == "word" then return self.tl:word_at(pos) end
-	return self.tl:paragraph_at(pos)
+local function get_unit_range(self, byte_offset, selection_unit)
+	--: is(self, TextEditor)
+	if selection_unit == "word" then return self.displayed_text:get_word_range(byte_offset) end
+	return self.displayed_text:get_paragraph_content_range(byte_offset)
 end
 
-function Editor:press(x, y, unit, extend, adds)
-	--: is(unit, String)
-	--: is(extend, Optional(Boolean))
-	--: is(adds, Optional(Boolean))
-	local comparison, hidden = self.comparison, hidden_at(self, y)
-	if comparison and hidden then
-		self.pressed = nil
-		return comparison:unfold(hidden)
+-- Handles a press of the pointer: folds or unfolds lines, displays unchanged lines, or selects. selection_unit: "char", "word" or
+-- "paragraph". should_extend: The anchor stays where it is. should_keep_others: Keeps the other selections, and removes one that is at this
+-- point.
+function TextEditor:start_pointer_selection(x, y, selection_unit, should_extend, should_keep_others)
+	--: is(x, Number); is(y, Number)
+	--: is(selection_unit, String)
+	--: is(should_extend, Optional(Boolean))
+	--: is(should_keep_others, Optional(Boolean))
+	--: returns()
+	local comparison, unchanged_run_start = self.comparison, get_unchanged_run_at(self, y)
+	if comparison and unchanged_run_start then
+		self.pointer_selection = nil
+		return comparison:show_unchanged_run(unchanged_run_start)
 	end
-	if self:is_in_base(x) then
-		self.pressed = nil
-		return press_base(self, x, y, unit, extend == true)
+	if self:is_in_base_column(x) then
+		self.pointer_selection = nil
+		return start_base_selection(self, x, y, selection_unit, should_extend == true)
 	end
-	self.base_chosen = nil
-	local folding, foldable = self.folding, unit == "char" and not extend and not adds and fold_at(self, x, y)
-	if folding and foldable and folding:toggle(foldable) then
-		self.pressed = nil
+	self.base_selection = nil
+	local folding, fold_offset = self.folding, selection_unit == "char" and not should_extend and not should_keep_others and get_fold_control_at(self, x, y)
+	if folding and fold_offset and folding:toggle(fold_offset) then
+		self.pointer_selection = nil
 		return
 	end
-	local pos, affinity = self:position_at(x, y)
+	local byte_offset, affinity = self:get_position_at(x, y)
 	self:drop_preedit()
-	local others, s, f = {}, pos, pos
-	--: is(others, List(edits.Selection))
-	-- A double click has made one with its first press already.
-	if adds then for i, one in ipairs(self.edited_text.selected) do if unit == "char" or i < #self.edited_text.selected then others[#others + 1] = one end end end
-	if unit == "char" then
-		local left = {}
-		--: is(left, List(edits.Selection))
-		for _, one in ipairs(others) do
-			if pos < min(one.anchor, one.caret) or pos > max(one.anchor, one.caret) then left[#left + 1] = one end
+	local other_selections, start_byte, end_byte = {}, byte_offset, byte_offset
+	--: is(other_selections, List(edits.Selection))
+	-- The first press of a double click has already added a selection.
+	if should_keep_others then for i, selection in ipairs(self.edited_text.selected) do if selection_unit == "char" or i < #self.edited_text.selected then other_selections[#other_selections + 1] = selection end end end
+	if selection_unit == "char" then
+		local remaining_selections = {}
+		--: is(remaining_selections, List(edits.Selection))
+		for _, selection in ipairs(other_selections) do
+			if byte_offset < min(selection.anchor, selection.caret) or byte_offset > max(selection.anchor, selection.caret) then remaining_selections[#remaining_selections + 1] = selection end
 		end
-		if #left > 0 and #left < #others then
-			self.edited_text:select_several(left)
-			self.pressed = nil
+		if #remaining_selections > 0 and #remaining_selections < #other_selections then
+			self.edited_text:select_ranges(remaining_selections)
+			self.pointer_selection = nil
 			return
 		end
-		choose(self, others, extend and self.edited_text.anchor or pos, pos, affinity)
+		select_beside_others(self, other_selections, should_extend and self.edited_text.anchor or byte_offset, byte_offset, affinity)
 	else
-		s, f = unit_at(self, pos, unit)
-		if extend then s, f = min(s, self.edited_text.anchor), max(f, self.edited_text.anchor) end
-		choose(self, others, s, f)
+		start_byte, end_byte = get_unit_range(self, byte_offset, selection_unit)
+		if should_extend then start_byte, end_byte = min(start_byte, self.edited_text.anchor), max(end_byte, self.edited_text.anchor) end
+		select_beside_others(self, other_selections, start_byte, end_byte)
 	end
-	self.pressed = { unit = unit, first = s, last = f, others = others }
+	self.pointer_selection = { selection_unit = selection_unit, pressed_start_byte = start_byte, pressed_end_byte = end_byte, other_selections = other_selections }
 end
 
-function Editor:drag(x, y)
-	local p, chosen = self.pressed, self:chosen_in_base()
-	if chosen then
-		local _, from, to = base_at(self, x + self.base_by, y, chosen.unit)
-		chosen.from, chosen.to = min(chosen.first, from), max(chosen.last, to)
+-- Handles a movement of the pointer after start_pointer_selection.
+function TextEditor:extend_pointer_selection(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns()
+	local pointer_selection, base_selection = self.pointer_selection, self:get_base_selection()
+	if base_selection then
+		local _, start_byte, end_byte = get_base_position_at(self, x + self.base_offset_x, y, base_selection.selection_unit)
+		base_selection.start_byte, base_selection.end_byte = min(base_selection.pressed_start_byte, start_byte), max(base_selection.pressed_end_byte, end_byte)
 		return
 	end
-	if not p then return end
-	local pos, affinity = self:position_at(x, y)
-	if p.unit == "char" then return choose(self, p.others, self.edited_text.anchor, pos, affinity) end
-	local s, f = unit_at(self, pos, p.unit)
-	if s < p.first then
-		choose(self, p.others, p.last, s)
+	if not pointer_selection then return end
+	local byte_offset, affinity = self:get_position_at(x, y)
+	if pointer_selection.selection_unit == "char" then return select_beside_others(self, pointer_selection.other_selections, self.edited_text.anchor, byte_offset, affinity) end
+	local start_byte, end_byte = get_unit_range(self, byte_offset, pointer_selection.selection_unit)
+	if start_byte < pointer_selection.pressed_start_byte then
+		select_beside_others(self, pointer_selection.other_selections, pointer_selection.pressed_end_byte, start_byte)
 	else
-		choose(self, p.others, p.first, max(f, p.last))
+		select_beside_others(self, pointer_selection.other_selections, pointer_selection.pressed_start_byte, max(end_byte, pointer_selection.pressed_end_byte))
 	end
 end
 
-local function right_to_left(self, one)
-	--: is(self, Editor)
-	--: is(one, edits.Selection)
-	return self.tl:line_direction(self.tl:line_of(one.caret, one.affinity or "down")) == "rtl"
+local function is_in_right_to_left_line(self, selection)
+	--: is(self, TextEditor)
+	--: is(selection, edits.Selection)
+	return self.displayed_text:get_line_direction(self.displayed_text:get_line_at(selection.caret, selection.affinity or "down")) == "rtl"
 end
 
-local function move_char(self, dir, extend)
-	--: is(self, Editor)
-	--: is(dir, Number)
-	--: is(extend, Optional(Boolean))
-	move(self, extend, function(one)
-		if one.anchor ~= one.caret and not extend then
-			return ((dir > 0) ~= right_to_left(self, one) and max or min)(one.anchor, one.caret), "down"
+-- Moves to the next grapheme on the screen. Without should_extend, moves to the end of the selection if there is one.
+local function move_by_grapheme(self, direction, should_extend)
+	--: is(self, TextEditor)
+	--: is(direction, Number)
+	--: is(should_extend, Optional(Boolean))
+	move_carets(self, should_extend, function(selection)
+		if selection.anchor ~= selection.caret and not should_extend then
+			return ((direction > 0) ~= is_in_right_to_left_line(self, selection) and max or min)(selection.anchor, selection.caret), "down"
 		end
-		return self.tl:move_visual(one.caret, one.affinity or "down", dir)
+		return self.displayed_text:find_visually_adjacent_position(selection.caret, selection.affinity or "down", direction)
 	end)
 end
 
-function Editor:move_left(extend) move_char(self, -1, extend) end
-
-function Editor:move_right(extend) move_char(self, 1, extend) end
-
-local function move_word(self, dir, extend)
-	--: is(self, Editor)
-	--: is(extend, Optional(Boolean))
-	move(self, extend, function(one) return self.tl:move_word(one.caret, right_to_left(self, one) and -dir or dir, "end"), "down" end)
+function TextEditor:move_left(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_by_grapheme(self, -1, should_extend)
 end
 
-function Editor:move_word_left(extend) move_word(self, -1, extend) end
+function TextEditor:move_right(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_by_grapheme(self, 1, should_extend)
+end
 
-function Editor:move_word_right(extend) move_word(self, 1, extend) end
+-- Moves to the start of the previous word or the end of the next one in logical order. In a right-to-left line, the next one is to the
+-- left.
+local function move_by_word(self, direction, should_extend)
+	--: is(self, TextEditor)
+	--: is(should_extend, Optional(Boolean))
+	move_carets(self, should_extend, function(selection) return self.displayed_text:find_word_boundary(selection.caret, is_in_right_to_left_line(self, selection) and -direction or direction, "end"), "down" end)
+end
 
-function Editor:move_lines(n, extend)
-	--: is(extend, Optional(Boolean))
+function TextEditor:move_word_left(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_by_word(self, -1, should_extend)
+end
+
+function TextEditor:move_word_right(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_by_word(self, 1, should_extend)
+end
+
+-- line_offset: 1 for the next line, negative for lines above. The caret keeps its x coordinate over consecutive moves. Beyond the first or
+-- last line, it goes to the start or end of the text.
+function TextEditor:move_lines(line_offset, should_extend)
+	--: is(line_offset, Number)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
 	self:drop_preedit()
-	local all = {}
-	--: is(all, List(edits.Selection))
-	for i, one in ipairs(self.edited_text.selected) do
-		local pos, affinity, goal = self:beside(one, n)
-		if not pos then pos = n < 0 and 0 or self.edited_text:length() end
-		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity, goal = goal }
+	local new_selections = {}
+	--: is(new_selections, List(edits.Selection))
+	for i, selection in ipairs(self.edited_text.selected) do
+		local byte_offset, affinity, preferred_x = self:find_position_in_other_line(selection, line_offset)
+		if not byte_offset then byte_offset = line_offset < 0 and 0 or self.edited_text:length() end
+		new_selections[i] = { anchor = should_extend and selection.anchor or byte_offset, caret = byte_offset, affinity = affinity, preferred_x = preferred_x }
 	end
-	self.edited_text:select_several(all)
+	self.edited_text:select_ranges(new_selections)
 end
 
--- The place n lines below a caret (negative: above), or nil if there is none; its affinity; and the x that it keeps.
-function Editor:beside(one, n)
-	--: is(one, edits.Selection)
-	--: is(n, Number)
+-- Returns the position at the same x coordinate in another line, its affinity, and the x coordinate to keep. The position is nil if there
+-- is no such line.
+-- line_offset: 1 for the next line, negative for lines above.
+function TextEditor:find_position_in_other_line(selection, line_offset)
+	--: is(selection, edits.Selection)
+	--: is(line_offset, Number)
 	--: returns(Optional(Number), String, Number)
-	local tl, affinity = self.tl, one.affinity or "down"
-	local goal = one.goal or (tl:caret_rect(one.caret, affinity))
-	local line = tl:line_from(one.caret, affinity, n)
-	if not line then return nil, "down", goal end
-	local pos, other = tl:hit_line(line, goal)
-	return pos, other, goal
+	local displayed_text, affinity = self.displayed_text, selection.affinity or "down"
+	local preferred_x = selection.preferred_x or (displayed_text:get_caret_rectangle(selection.caret, affinity))
+	local line = displayed_text:get_line_relative_to(selection.caret, affinity, line_offset)
+	if not line then return nil, "down", preferred_x end
+	local byte_offset, new_affinity = displayed_text:find_caret_position_in_line(line, preferred_x)
+	return byte_offset, new_affinity, preferred_x
 end
 
-function Editor:move_line_start(extend)
-	move(self, extend, function(one)
-		local pos, affinity = self.tl:line_bounds(one.caret, one.affinity or "down")
-		return pos, affinity
+function TextEditor:move_line_start(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_carets(self, should_extend, function(selection)
+		local byte_offset, affinity = self.displayed_text:get_line_bounds(selection.caret, selection.affinity or "down")
+		return byte_offset, affinity
 	end)
 end
 
-function Editor:move_line_end(extend)
-	move(self, extend, function(one)
-		local _, _, pos, affinity = self.tl:line_bounds(one.caret, one.affinity or "down")
-		return pos, affinity
+function TextEditor:move_line_end(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_carets(self, should_extend, function(selection)
+		local _, _, byte_offset, affinity = self.displayed_text:get_line_bounds(selection.caret, selection.affinity or "down")
+		return byte_offset, affinity
 	end)
 end
 
-function Editor:move_start(extend) move(self, extend, function() return 0, "down" end) end
+function TextEditor:move_text_start(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_carets(self, should_extend, function() return 0, "down" end)
+end
 
-function Editor:move_end(extend) move(self, extend, function() return self.edited_text:length(), "down" end) end
+function TextEditor:move_text_end(should_extend)
+	--: is(should_extend, Optional(Boolean))
+	--: returns()
+	move_carets(self, should_extend, function() return self.edited_text:length(), "down" end)
+end
 
-function Editor:add_caret(dir)
-	--: is(dir, Number)
+-- Adds a caret on the line above the first one (direction -1) or below the last one (1), at the same x coordinate.
+function TextEditor:add_caret(direction)
+	--: is(direction, Number)
+	--: returns()
 	if not self.edited_text.multiline then return end
 	self:drop_preedit()
-	local all = self.edited_text:in_order()
-	local outer = dir < 0 and all[1] or all[#all]
-	if not outer then return end
-	local pos, affinity, goal = self:beside(outer, dir)
-	if not pos then return end
-	local with = {}
-	--: is(with, List(edits.Selection))
-	for i, one in ipairs(self.edited_text.selected) do with[i] = one end
-	with[#with + 1] = { anchor = pos, caret = pos, affinity = affinity, goal = goal }
-	self.edited_text:select_several(with)
+	local ordered_selections = self.edited_text:list_selections_in_order()
+	local outermost_selection = direction < 0 and ordered_selections[1] or ordered_selections[#ordered_selections]
+	if not outermost_selection then return end
+	local byte_offset, affinity, preferred_x = self:find_position_in_other_line(outermost_selection, direction)
+	if not byte_offset then return end
+	local new_selections = {}
+	--: is(new_selections, List(edits.Selection))
+	for i, selection in ipairs(self.edited_text.selected) do new_selections[i] = selection end
+	new_selections[#new_selections + 1] = { anchor = byte_offset, caret = byte_offset, affinity = affinity, preferred_x = preferred_x }
+	self.edited_text:select_ranges(new_selections)
 end
 
--- The first place at or after `from` where this text is; is_word: not within a longer word.
-local function next_same(content, text, from, is_word)
-	--: is(content, pieces.PieceTree); is(text, String); is(from, Number); is(is_word, Boolean)
+-- Returns the offset of the next occurrence of the text, or nil. must_be_whole_word: Skips occurrences within longer words.
+local function find_next_occurrence(content, text, start_byte, must_be_whole_word)
+	--: is(content, piece_trees.PieceTree); is(text, String); is(start_byte, Number); is(must_be_whole_word, Boolean)
 	--: returns(Optional(Number))
-	local at = pieces.search(content, text, from)
-	while at and is_word and (pieces.get_text_range(content, at - 1, at) .. " " .. pieces.get_text_range(content, at + #text, at + #text + 1)):find("[%w_\128-\255]") do
-		at = pieces.search(content, text, at + #text)
+	local match_offset = piece_trees.search(content, text, start_byte)
+	while match_offset and must_be_whole_word and (piece_trees.get_text_range(content, match_offset - 1, match_offset) .. " " .. piece_trees.get_text_range(content, match_offset + #text, match_offset + #text + 1)):find("[%w_\128-\255]") do
+		match_offset = piece_trees.search(content, text, match_offset + #text)
 	end
-	return at
+	return match_offset
 end
 
-function Editor:select_same()
+-- Selects the word at each caret. If something is selected already, adds the next occurrence of the main selection; only of whole words if
+-- this method has selected the word. Returns whether the selection has changed.
+function TextEditor:add_next_occurrence()
+	--: returns(Boolean)
 	self:drop_preedit()
-	local on = self.edited_text
-	if on.password then return false end
-	local all, is_new = {}, false
-	--: is(all, List(edits.Selection))
-	for i, one in ipairs(on.selected) do
-		all[i] = one
-		if one.anchor == one.caret then
-			local from, to = self.tl:word_at(one.caret)
-			if from < to then all[i], is_new = { anchor = from, caret = to }, true end
+	local edited_text = self.edited_text
+	if edited_text.password then return false end
+	local new_selections, has_selected_word = {}, false
+	--: is(new_selections, List(edits.Selection))
+	for i, selection in ipairs(edited_text.selected) do
+		new_selections[i] = selection
+		if selection.anchor == selection.caret then
+			local word_start, word_end = self.displayed_text:get_word_range(selection.caret)
+			if word_start < word_end then new_selections[i], has_selected_word = { anchor = word_start, caret = word_end }, true end
 		end
 	end
-	if is_new then
-		on:select_several(all)
-		self.words_selected = on.selected
+	if has_selected_word then
+		edited_text:select_ranges(new_selections)
+		self.selected_whole_words = edited_text.selected
 		return true
 	end
-	local is_word = self.words_selected == on.selected
-	local main = on.selected[#on.selected]
-	if not main or main.anchor == main.caret then return false end
-	local text, from = on:get_text_range(min(main.anchor, main.caret), max(main.anchor, main.caret)), max(main.anchor, main.caret)
-	local taken = {}
-	--: is(taken, Set(Number))
-	for _, one in ipairs(on.selected) do taken[min(one.anchor, one.caret)] = true end
-	-- From the main one on, and from the start again.
-	local at = next_same(on.content, text, from, is_word)
-	while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
-	if not at then
-		at = next_same(on.content, text, 0, is_word)
-		while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
+	local must_be_whole_word = self.selected_whole_words == edited_text.selected
+	local main_selection = edited_text.selected[#edited_text.selected]
+	if not main_selection or main_selection.anchor == main_selection.caret then return false end
+	local text, selection_end = edited_text:get_text_range(min(main_selection.anchor, main_selection.caret), max(main_selection.anchor, main_selection.caret)), max(main_selection.anchor, main_selection.caret)
+	local is_offset_selected = {}
+	--: is(is_offset_selected, Set(Number))
+	for _, selection in ipairs(edited_text.selected) do is_offset_selected[min(selection.anchor, selection.caret)] = true end
+	-- Searches from the main selection to the end, and then from the start.
+	local match_offset = find_next_occurrence(edited_text.content, text, selection_end, must_be_whole_word)
+	while match_offset and is_offset_selected[match_offset] do match_offset = find_next_occurrence(edited_text.content, text, match_offset + #text, must_be_whole_word) end
+	if not match_offset then
+		match_offset = find_next_occurrence(edited_text.content, text, 0, must_be_whole_word)
+		while match_offset and is_offset_selected[match_offset] do match_offset = find_next_occurrence(edited_text.content, text, match_offset + #text, must_be_whole_word) end
 	end
-	if not at then return false end
-	all[#all + 1] = { anchor = at, caret = at + #text }
-	on:select_several(all)
-	if is_word then self.words_selected = on.selected end
+	if not match_offset then return false end
+	new_selections[#new_selections + 1] = { anchor = match_offset, caret = match_offset + #text }
+	edited_text:select_ranges(new_selections)
+	if must_be_whole_word then self.selected_whole_words = edited_text.selected end
 	return true
 end
 
-function Editor:select_all_same()
+-- Selects all occurrences of the main selection, or of the word at its caret as a whole word.
+function TextEditor:select_all_occurrences()
+	--: returns()
 	self:drop_preedit()
-	local on = self.edited_text
-	local from, to = on:selection()
-	if on.password then return end
-	local is_word = from == to or self.words_selected == on.selected
-	if from == to then from, to = self.tl:word_at(on.caret) end
-	if from == to then return end
-	local text, all = on:get_text_range(from, to), {}
-	--: is(all, List(edits.Selection))
-	local at = next_same(on.content, text, 0, is_word)
-	while at do
-		if at ~= from then all[#all + 1] = { anchor = at, caret = at + #text } end
-		at = next_same(on.content, text, at + #text, is_word)
+	local edited_text = self.edited_text
+	local start_byte, end_byte = edited_text:selection()
+	if edited_text.password then return end
+	local must_be_whole_word = start_byte == end_byte or self.selected_whole_words == edited_text.selected
+	if start_byte == end_byte then start_byte, end_byte = self.displayed_text:get_word_range(edited_text.caret) end
+	if start_byte == end_byte then return end
+	local text, new_selections = edited_text:get_text_range(start_byte, end_byte), {}
+	--: is(new_selections, List(edits.Selection))
+	local match_offset = find_next_occurrence(edited_text.content, text, 0, must_be_whole_word)
+	while match_offset do
+		if match_offset ~= start_byte then new_selections[#new_selections + 1] = { anchor = match_offset, caret = match_offset + #text } end
+		match_offset = find_next_occurrence(edited_text.content, text, match_offset + #text, must_be_whole_word)
 	end
-	all[#all + 1] = { anchor = from, caret = to }
-	on:select_several(all)
+	new_selections[#new_selections + 1] = { anchor = start_byte, caret = end_byte }
+	edited_text:select_ranges(new_selections)
 end
 
 -- Editing ---------------------------------------------------------------------
 
-function Editor:delete(direction, unit)
+-- Deletes the selections. If all are empty, deletes one unit ("char" or "word") before (direction -1) or after (1) each caret.
+function TextEditor:delete_text(direction, deleted_unit)
+	--: is(deleted_unit, String)
 	--: is(direction, Number)
+	--: returns()
 	if not self.edited_text.can_change then return end
 	self:drop_preedit()
-	local on = self.edited_text
-	for _, one in ipairs(on.selected) do if one.anchor ~= one.caret then return on:replace_selections({ "" }, "delete") end end
-	local parts, after, shift, main = {}, {}, 0, on.caret
-	--: is(parts, List(edits.TextReplacement))
-	--: is(after, List(edits.Selection))
-	local last_to, main_at = 0, 1
-	for _, one in ipairs(on:in_order()) do
-		local to = unit == "word" and self.tl:move_word(one.caret, direction, "end") or self.tl:move_logical(one.caret, direction)
-		-- What two of them reach goes once.
-		local from, upto = max(last_to, min(to, one.caret)), max(to, one.caret)
-		if from < upto then parts[#parts + 1] = { pos = from, removed = on:get_text_range(from, upto), inserted = "" } end
-		after[#after + 1] = { anchor = from - shift, caret = from - shift }
-		if one.caret == main then main_at = #after end
-		shift, last_to = shift + max(0, upto - from), max(last_to, upto)
+	local edited_text = self.edited_text
+	for _, selection in ipairs(edited_text.selected) do if selection.anchor ~= selection.caret then return edited_text:replace_selections({ "" }, "delete") end end
+	local replacements, selections_after, deleted_byte_count, main_caret = {}, {}, 0, edited_text.caret
+	--: is(replacements, List(edits.TextReplacement))
+	--: is(selections_after, List(edits.Selection))
+	local last_end_byte, main_index = 0, 1
+	for _, selection in ipairs(edited_text:list_selections_in_order()) do
+		local new_offset = deleted_unit == "word" and self.displayed_text:find_word_boundary(selection.caret, direction, "end") or self.displayed_text:find_next_grapheme_offset(selection.caret, direction)
+		-- Text that two carets would delete is deleted once.
+		local start_byte, end_byte = max(last_end_byte, min(new_offset, selection.caret)), max(new_offset, selection.caret)
+		if start_byte < end_byte then replacements[#replacements + 1] = { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = "" } end
+		selections_after[#selections_after + 1] = { anchor = start_byte - deleted_byte_count, caret = start_byte - deleted_byte_count }
+		if selection.caret == main_caret then main_index = #selections_after end
+		deleted_byte_count, last_end_byte = deleted_byte_count + max(0, end_byte - start_byte), max(last_end_byte, end_byte)
 	end
-	local last = after[main_at]
-	if #parts == 0 or not last then return end
-	table.remove(after, main_at)
-	after[#after + 1] = last
-	on:change(parts, direction < 0 and "delete_before" or "delete_after", after)
+	local main_selection = selections_after[main_index]
+	if #replacements == 0 or not main_selection then return end
+	table.remove(selections_after, main_index)
+	selections_after[#selections_after + 1] = main_selection
+	edited_text:replace_ranges(replacements, direction < 0 and "delete_before" or "delete_after", selections_after)
 end
 
 -- Input methods -----------------------------------------------------------------
 
-function Editor:drop_preedit()
-	local pe = self.preedit
-	if not pe then return end
+-- Removes the preedit, such as when the focus is lost.
+function TextEditor:drop_preedit()
+	--: returns()
+	local preedit = self.preedit
+	if not preedit then return end
 	self.preedit = nil
-	self.tl:replace(self.edited_text.caret, self.edited_text.caret + #pe.text, "")
+	self.displayed_text:replace_text_range(self.edited_text.caret, self.edited_text.caret + #preedit.text, "")
 end
 
-function Editor:ime(e)
-	--: is(e, Update)
+-- Applies an event of an input method.
+function TextEditor:handle_input_method_update(update)
+	--: is(update, input_methods.InputMethodUpdate)
+	--: returns()
 	if not self.edited_text.can_change then return end
 	self:drop_preedit()
-	local deletion, composed = e.delete, e.preedit
+	local deletion, new_preedit = update.surrounding_deletion, update.preedit
 	if deletion then
-		local a, b = self.edited_text:selection()
-		local from = boundary_before(self.edited_text.content, a - deletion.before_length)
-		local to = boundary_after(self.edited_text.content, b + deletion.after_length)
-		if from < a or to > b then
-			local shift = from - a
-			self.edited_text:replace(from, to, self.edited_text:get_text_range(a, b), "ime", self.edited_text.anchor + shift, self.edited_text.caret + shift)
+		local selection_start, selection_end = self.edited_text:selection()
+		local start_byte = get_code_point_boundary_before(self.edited_text.content, selection_start - deletion.before_length_bytes)
+		local end_byte = get_code_point_boundary_after(self.edited_text.content, selection_end + deletion.after_length_bytes)
+		if start_byte < selection_start or end_byte > selection_end then
+			local byte_count_change = start_byte - selection_start
+			self.edited_text:replace(start_byte, end_byte, self.edited_text:get_text_range(selection_start, selection_end), "ime", self.edited_text.anchor + byte_count_change, self.edited_text.caret + byte_count_change)
 		end
 	end
-	if e.commit and e.commit ~= "" then self.edited_text:compose(e.commit) end
-	if composed and composed.text ~= "" then
+	if update.committed_text and update.committed_text ~= "" then self.edited_text:compose(update.committed_text) end
+	if new_preedit and new_preedit.text ~= "" then
 		self.edited_text:compose("")
-		-- The input method's text as it is shown, up to position i of it.
-		local function upto(i)
-			local text = composed.text:sub(1, boundary_before(pieces.from_text(composed.text), i))
-			return self.edited_text.multiline and text or one_line(text)
+		-- Returns the preedit up to this offset, as it is displayed.
+		local function get_displayed_prefix(byte_offset)
+			local prefix = new_preedit.text:sub(1, get_code_point_boundary_before(piece_trees.from_text(new_preedit.text), byte_offset))
+			return self.edited_text.multiline and prefix or one_line(prefix)
 		end
 		local segments = {}
-		--: is(segments, List(Clause))
-		for i, clause in ipairs(composed.segments or {}) do
-			segments[i] = { start = #upto(clause.start), finish = #upto(clause.finish), style = clause.style }
+		--: is(segments, List(PreeditSegment))
+		for i, preedit_segment in ipairs(new_preedit.segments or {}) do
+			segments[i] = { start_byte = #get_displayed_prefix(preedit_segment.start_byte), end_byte = #get_displayed_prefix(preedit_segment.end_byte), style = preedit_segment.style }
 		end
-		local text, cursor = upto(#composed.text), composed.cursor_begin
-		self.preedit = { text = text, cursor = cursor and #upto(cursor), segments = segments }
-		self.tl:replace(self.edited_text.caret, self.edited_text.caret, text)
+		local displayed_preedit, cursor = get_displayed_prefix(#new_preedit.text), new_preedit.cursor_start_byte
+		self.preedit = { text = displayed_preedit, cursor_byte = cursor and #get_displayed_prefix(cursor), segments = segments }
+		self.displayed_text:replace_text_range(self.edited_text.caret, self.edited_text.caret, displayed_preedit)
 	end
 end
+
+M.SearchMatchProvider = SearchMatchProvider
+M.TokenProvider = TokenProvider
 
 return M

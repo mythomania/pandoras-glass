@@ -22,8 +22,8 @@ local M = {}
 
 --: local Running = results.Operation
 --: extends(kept_calendars.CalendarDependencies, kept_tasks.TaskListDependencies)
---: Options = { tools = kept_calendars.CalendarDependencies, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.TimeZone, poll_ms = Number, my_addresses = List(String) }
---: BookOptions = { tools = kept_books.AddressBookDependencies, connection = services.Connection, path = String, format = content_lines.Format, poll_ms = Number }
+--: Options = { tools = kept_calendars.CalendarDependencies, connection = services.Connection, path = String, format = content_lines.ContentLineFormat, zones_of = fields.ZonesOf, here = zones.TimeZone, poll_ms = Number, my_addresses = List(String) }
+--: BookOptions = { tools = kept_books.AddressBookDependencies, connection = services.Connection, path = String, format = content_lines.ContentLineFormat, poll_ms = Number }
 
 local function list(place, component, told)
 	--: is(place, dav_cards.Place)

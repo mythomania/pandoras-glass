@@ -93,6 +93,7 @@ return function(sources)
 			elseif node.name == "True" or node.name == "False" then
 				return value ~= (node.name == "True") and tostring(value) .. " instead of " .. node.name:lower() or nil
 			end
+			if node.name == "InterfaceMember" then return type(value) ~= "function" and type(value) ~= "table" and "a " .. type(value) .. " instead of a member of an interface" or nil end
 			local kind = KINDS[node.name] or "table"
 			return type(value) ~= kind and "a " .. type(value) .. " instead of a " .. kind or nil
 		end

@@ -1,200 +1,205 @@
--- Cuts and joins files with FFmpeg, without encoding anything again.
+-- Cuts and joins files with FFmpeg without encoding them again.
 --
---   ffmpeg_cutter({ workshop, looking }) -> a FilmCutter (media.saving). workshop, looking: media.media_tool_sandbox's in the same folder, with the programs `ffmpeg` and `ffprobe`
---   It can only begin at pictures that stand for themselves, and ends before one of these, or at the end. So what was cut can be joined again. Files with sound alone are cut between
---   packets, mostly 20 to 30 ms. The programs have to be shut in (linux.commands), as a file can be from anybody: they get copies of these files in an empty folder, and no network
+-- Cuts begin at a key frame, and end before one or at the end of the file, so the parts can be joined again. Files with only sound are cut
+-- between packets, which usually last 20 to 30 ms.
+-- The programs have to be sandboxed (linux.commands), because the files can come from anybody. They get copies of the files in an empty
+-- folder, and no network access.
 local ffmpeg = require("commands.made.ffmpeg")
 local ffprobe = require("commands.made.ffprobe")
 local files = require("files.file")
-local pieces = require("media.chunked_files")
-local recognizing = require("media.format_detection")
+local file_destinations = require("media.file_destinations")
+local format_detection = require("media.format_detection")
 local results = require("results")
 local saving = require("media.saving")
-local workshops = require("media.media_tool_sandbox")
+local media_tool_sandbox = require("media.media_tool_sandbox")
 
 local M = {}
 
---: Options = { workshop = workshops.Workshop, looking = workshops.Workshop }
+-- Both sandboxes use the same folder. ffmpeg_sandbox: with the program ffmpeg. ffprobe_sandbox: with the program ffprobe.
+--: FfmpegCutterOptions = { ffmpeg_sandbox = media_tool_sandbox.ToolSandbox, ffprobe_sandbox = media_tool_sandbox.ToolSandbox }
 --: Arguments = List(ffmpeg.OfFfmpeg)
 --: Packet = { at = Number, ends = Number }
--- encoded: how each of its streams is, in words that are the same only if they can be joined. stands_alone: whether each packet of its sound can be decoded without the one before
---: Facts = { encoded = String, stream = Number, is_sound = Boolean, stands_alone = Boolean, starts_at = Number }
+-- encoding_description: text that is equal for two streams only if they can be joined. has_independent_sound_packets: whether each packet
+-- of the sound can be decoded without the previous one.
+--: EncodedFile = { encoding_description = String, stream_index = Number, is_sound = Boolean, has_independent_sound_packets = Boolean, start_seconds = Number }
 
-local command, look = ffmpeg.itself, ffprobe.itself
--- It copies at least so many bytes a second (a slow disk of a server), and a file is read and written.
-local SLOWEST = 2 ^ 22
--- Codecs without a memory.
-local ALONE = { flac = true, alac = true } --: is(ALONE, Set(String))
+local command, ffprobe_command = ffmpeg.itself, ffprobe.itself
+-- The minimum copying speed that the time limit assumes, for a slow disk of a server. A file is read and written.
+local MIN_BYTES_PER_SECOND = 2 ^ 22
+-- Codecs whose packets can be decoded independently.
+local INDEPENDENT_PACKET_CODECS = { flac = true, alac = true } --: is(INDEPENDENT_PACKET_CODECS, Set(String))
 
 return function(options)
-	--: is(options, Options)
-	local workshop, looking = options.workshop, options.looking
-	local tools = workshop.tools
-	local nothing = {} --: is(nothing, List(results.DataLoss))
+	--: is(options, FfmpegCutterOptions)
+	--: returns(saving.VideoCutter)
+	local ffmpeg_sandbox, ffprobe_sandbox = options.ffmpeg_sandbox, options.ffprobe_sandbox
+	local event_loop = ffmpeg_sandbox.event_loop
+	local no_losses = {} --: is(no_losses, List(results.DataLoss))
 
-	-- Another program, in the same folder.
-	local function ask(bench, call_arguments, next_)
-		--: is(bench, workshops.Bench(T))
-		--: is(call_arguments, List(ffprobe.OfFfprobe))
-		--: is(next_, Function({ String }, {}))
+	-- Runs ffprobe in the folder of the session.
+	local function run_ffprobe(session, requested_arguments, on_success)
+		--: is(session, media_tool_sandbox.ToolSession(T))
+		--: is(requested_arguments, List(ffprobe.OfFfprobe))
+		--: is(on_success, Function({ String }, {}))
 		--: returns()
-		local list = { look.hide_banner(), look.loglevel("error") } --: is(list, List(ffprobe.OfFfprobe))
-		for _, one in ipairs(call_arguments) do list[#list + 1] = one end
-		bench.steps.set_current_operation(workshops.ask(looking, bench.place, look.call(list), function(result)
-			if result.discriminator ~= "done" then return bench.tell(result) end
-			next_(result.value.output)
+		local ffprobe_arguments = { ffprobe_command.hide_banner(), ffprobe_command.loglevel("error") } --: is(ffprobe_arguments, List(ffprobe.OfFfprobe))
+		for _, call_argument in ipairs(requested_arguments) do ffprobe_arguments[#ffprobe_arguments + 1] = call_argument end
+		session.operation_sequence.set_current_operation(media_tool_sandbox.run_tool(ffprobe_sandbox, session.path_capability, ffprobe_command.call(ffprobe_arguments), function(result)
+			if result.discriminator ~= "done" then return session.finish(result) end
+			on_success(result.value.output)
 		end))
 	end
 
-	local function facts_of(bench, name, next_)
-		--: is(bench, workshops.Bench(T))
+	local function read_encoding(session, name, on_success)
+		--: is(session, media_tool_sandbox.ToolSession(T))
 		--: is(name, String)
-		--: is(next_, Function({ Facts }, {}))
+		--: is(on_success, Function({ EncodedFile }, {}))
 		--: returns()
-		ask(bench, { look.raw("-show_data_hash"), look.raw("md5"), look.of("compact=p=0"), look.show_entries("stream=index,codec_type,codec_name,profile,width,height,pix_fmt,sample_fmt,sample_rate,channels,channel_layout,extradata_hash:stream_disposition=attached_pic:format=start_time"), look.raw(name) }, function(output)
-			local encoded, stream, sound, codec, start = {}, nil, nil, "", 0
-			--: is(encoded, List(String))
-			--: is(stream, Optional(Number))
-			--: is(sound, Optional(Number))
+		run_ffprobe(session, { ffprobe_command.raw("-show_data_hash"), ffprobe_command.raw("md5"), ffprobe_command.of("compact=p=0"), ffprobe_command.show_entries("stream=index,codec_type,codec_name,profile,width,height,pix_fmt,sample_fmt,sample_rate,channels,channel_layout,extradata_hash:stream_disposition=attached_pic:format=start_time"), ffprobe_command.raw(name) }, function(output)
+			local stream_descriptions, video_stream_index, sound_stream_index, sound_codec, start_seconds = {}, nil, nil, "", 0
+			--: is(stream_descriptions, List(String))
+			--: is(video_stream_index, Optional(Number))
+			--: is(sound_stream_index, Optional(Number))
 			for line in output:gmatch("[^\n]+") do
-				local index, kind = tonumber(line:match("index=(%d+)") or ""), line:match("codec_type=(%a+)")
-				-- MP4 has the titles of its chapters in a stream, too, which is made anew.
-				if index and (kind == "video" or kind == "audio" or kind == "subtitle") then
-					encoded[#encoded + 1] = line
-					if kind == "video" and not line:find("attached_pic=1", 1, true) then stream = stream or index
-					elseif kind == "audio" and not sound then sound, codec = index, line:match("codec_name=([%w_]+)") or "" end
-				else start = tonumber(line:match("start_time=([%d.-]+)") or "") or start end
+				local index, codec_type = tonumber(line:match("index=(%d+)") or ""), line:match("codec_type=(%a+)")
+				-- MP4 also stores chapter titles in a stream, which is created again.
+				if index and (codec_type == "video" or codec_type == "audio" or codec_type == "subtitle") then
+					stream_descriptions[#stream_descriptions + 1] = line
+					if codec_type == "video" and not line:find("attached_pic=1", 1, true) then video_stream_index = video_stream_index or index
+					elseif codec_type == "audio" and not sound_stream_index then sound_stream_index, sound_codec = index, line:match("codec_name=([%w_]+)") or "" end
+				else start_seconds = tonumber(line:match("start_time=([%d.-]+)") or "") or start_seconds end
 			end
-			local main = stream or sound
-			if not main then return bench.tell(results.failed("there is neither a picture nor a sound in it")) end
-			next_({ encoded = table.concat(encoded, "\n"), stream = main, is_sound = not stream, stands_alone = not sound or ALONE[codec] or codec:find("^pcm_") ~= nil, starts_at = start })
+			local main_stream_index = video_stream_index or sound_stream_index
+			if not main_stream_index then return session.finish(results.failed("there is neither a picture nor a sound in it")) end
+			on_success({ encoding_description = table.concat(stream_descriptions, "\n"), stream_index = main_stream_index, is_sound = not video_stream_index, has_independent_sound_packets = not sound_stream_index or INDEPENDENT_PACKET_CODECS[sound_codec] or sound_codec:find("^pcm_") ~= nil, start_seconds = start_seconds })
 		end)
 	end
 
-	-- Which one of several, for people.
-	local function which(number, all)
-		--: is(number, Number); is(all, Number)
+	-- Describes for an error message which file is meant.
+	local function describe_file(file_number, file_count)
+		--: is(file_number, Number); is(file_count, Number)
 		--: returns(String)
-		return all == 1 and "this" or ("number %d of these"):format(number)
+		return file_count == 1 and "this" or ("number %d of these"):format(file_number)
 	end
 
-	-- Copies them there, does this, and takes everything away again.
-	local function with_files(given, start, told)
-		--: is(given, List(files.File))
-		--: is(start, Function({ workshops.Bench(T), List(String) }, {}))
-		--: is(told, results.ResultCallback(T))
+	-- Copies the files into the folder of a session, calls on_copied, and deletes everything afterward.
+	local function run_with_copies(input_files, on_copied, callback)
+		--: is(input_files, List(files.File))
+		--: is(on_copied, Function({ media_tool_sandbox.ToolSession(T), List(String) }, {}))
+		--: is(callback, results.ResultCallback(T))
 		--: returns(results.Operation)
-		local bytes = 0
-		for _, one in ipairs(given) do bytes = bytes + (one.size_bytes or 0) end
-		return workshops.work(workshops.for_longer(workshop, workshops.MOST_SECONDS + 2 * bytes / SLOWEST), {}, function(bench)
-			local names = {} --: is(names, List(String))
-			local function go_on()
+		local total_bytes = 0
+		for _, input_file in ipairs(input_files) do total_bytes = total_bytes + (input_file.size_bytes or 0) end
+		return media_tool_sandbox.run_in_temporary_folder(media_tool_sandbox.extend_time_limit(ffmpeg_sandbox, media_tool_sandbox.MAX_DURATION_SECONDS + 2 * total_bytes / MIN_BYTES_PER_SECOND), {}, function(session)
+			local file_names = {} --: is(file_names, List(String))
+			local function copy_next_file()
 				--: returns()
-				local file = given[#names + 1]
-				if not file then return start(bench, names) end
-				bench.steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
-					if begins.discriminator ~= "done" then return bench.tell(begins) end
-					local kind = recognizing.film(begins.value)
-					if not kind then return bench.tell(results.failed(which(#names + 1, #given) .. " has a format that isn't known here")) end
-					local name = bench.name(kind.ending)
-					bench.steps.set_current_operation(pieces.copy(file, pieces.in_folder({ folder = bench.folder, name = name }), function(copied)
-						if copied.discriminator ~= "done" then return bench.tell(copied) end
-						names[#names + 1] = name
-						go_on()
+				local file = input_files[#file_names + 1]
+				if not file then return on_copied(session, file_names) end
+				session.operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = format_detection.MAX_BYTES }, function(read_result)
+					if read_result.discriminator ~= "done" then return session.finish(read_result) end
+					local video_format = format_detection.detect_video_format(read_result.value)
+					if not video_format then return session.finish(results.failed(describe_file(#file_names + 1, #input_files) .. " has a format that isn't known here")) end
+					local name = session.create_file_name(video_format.file_extension)
+					session.operation_sequence.set_current_operation(file_destinations.copy_file(file, file_destinations.create_folder_destination({ folder = session.folder, name = name }), function(copy_result)
+						if copy_result.discriminator ~= "done" then return session.finish(copy_result) end
+						file_names[#file_names + 1] = name
+						copy_next_file()
 					end))
 				end))
 			end
-			go_on()
-		end, told)
+			copy_next_file()
+		end, callback)
 	end
 
-	local function put(bench, name, to, next_)
-		--: is(bench, workshops.Bench(T))
+	local function copy_to_destination(session, name, destination, on_success)
+		--: is(session, media_tool_sandbox.ToolSession(T))
 		--: is(name, String)
-		--: is(to, saving.NewFile)
-		--: is(next_, Function({ files.File }, {}))
+		--: is(destination, saving.NewFileDestination)
+		--: is(on_success, Function({ files.File }, {}))
 		--: returns()
-		bench.find(name, function(file)
-			bench.steps.set_current_operation(pieces.copy(file, to, function(copied)
-				if copied.discriminator ~= "done" then return bench.tell(copied) end
-				next_(copied.value)
+		session.find_file(name, function(file)
+			session.operation_sequence.set_current_operation(file_destinations.copy_file(file, destination, function(copy_result)
+				if copy_result.discriminator ~= "done" then return session.finish(copy_result) end
+				on_success(copy_result.value)
 			end))
 		end)
 	end
 
-	return { name = "FFmpeg", formats = recognizing.FILMS, cut = function(wanted, told)
-		--: is(wanted, saving.FileToCut)
-		local from_seconds, to_seconds = wanted.from_seconds, wanted.to_seconds
-		if to_seconds <= from_seconds then return results.deliver_later(tools, told, results.failed("there's nothing between these times")) end
-		return with_files({ wanted.file }, function(bench, names)
-			local name = names[1] or ""
-			facts_of(bench, name, function(facts)
-				ask(bench, { look.select_streams(("%d"):format(facts.stream)), look.of("csv=p=0"), look.show_entries("packet=pts_time,duration_time,flags"), look.raw(name) }, function(output)
-					local from, to, last = 0, nil, 0
-					--: is(to, Optional(Number))
-					for at, takes, flags in output:gmatch("([%d.-]+),([%d.]*)[^,\n]*,(%a*)[^\n]*\n") do
-						local shown = (tonumber(at) or 0) - facts.starts_at
-						last = math.max(last, shown + (tonumber(takes) or 0))
+	return { name = "FFmpeg", format_names = format_detection.VIDEO_FORMAT_NAMES, cut = function(video_cut, callback)
+		--: is(video_cut, saving.VideoCut)
+		local requested_start_seconds, requested_end_seconds = video_cut.start_seconds, video_cut.end_seconds
+		if requested_end_seconds <= requested_start_seconds then return results.deliver_later(event_loop, callback, results.failed("there's nothing between these times")) end
+		return run_with_copies({ video_cut.file }, function(session, file_names)
+			local name = file_names[1] or ""
+			read_encoding(session, name, function(encoded_file)
+				run_ffprobe(session, { ffprobe_command.select_streams(("%d"):format(encoded_file.stream_index)), ffprobe_command.of("csv=p=0"), ffprobe_command.show_entries("packet=pts_time,duration_time,flags"), ffprobe_command.raw(name) }, function(output)
+					local start_seconds, end_key_frame_seconds, file_end_seconds = 0, nil, 0
+					--: is(end_key_frame_seconds, Optional(Number))
+					for time_text, duration_text, flags in output:gmatch("([%d.-]+),([%d.]*)[^,\n]*,(%a*)[^\n]*\n") do
+						local packet_seconds = (tonumber(time_text) or 0) - encoded_file.start_seconds
+						file_end_seconds = math.max(file_end_seconds, packet_seconds + (tonumber(duration_text) or 0))
 						if flags:sub(1, 1) == "K" then
-							if shown <= from_seconds + 1e-6 then from = math.max(from, shown) end
-							if shown >= to_seconds - 1e-6 and (not to or shown < to) then to = shown end
+							if packet_seconds <= requested_start_seconds + 1e-6 then start_seconds = math.max(start_seconds, packet_seconds) end
+							if packet_seconds >= requested_end_seconds - 1e-6 and (not end_key_frame_seconds or packet_seconds < end_key_frame_seconds) then end_key_frame_seconds = packet_seconds end
 						end
 					end
-					if last <= from_seconds then return bench.tell(results.failed("it's over by then")) end
-					local ends, own = to or last, bench.name(name:match("%.(%w+)$") or "")
-					local list = { command.hide_banner(), command.loglevel("error") } --: is(list, Arguments)
-					-- A little later, as its times are rounded: it takes the last one before.
-					if from > 0 then list[#list + 1] = command.ss(("%.6f"):format(from + 1e-5)) end
-					list[#list + 1] = command.i(name)
-					if to then list[#list + 1] = command.t(("%.6f"):format(ends - from - 2e-5)) end
-					for _, one in ipairs({ command.map("0:v?"), command.map("0:a?"), command.map("0:s?"), command.raw("-c"), command.raw("copy"), command.map_metadata("0", nil), command.map_chapters("0") }) do list[#list + 1] = one end
-					-- Pictures aren't in their order in the file: some that belong after the end are there before others that don't.
-					if to and not facts.is_sound then for _, one in ipairs({ "-bsf:v", ("noise=drop='gte(pts*tb,%.6f)'"):format(ends - from - 1e-3) }) do list[#list + 1] = command.raw(one) end end
-					-- It would keep some sound from before the pictures, hidden, which would be heard once this is joined to something.
-					if from > 0 and not facts.is_sound then for _, one in ipairs({ "-bsf:a", "noise=drop='lt(pts*tb,-0.001)'" }) do list[#list + 1] = command.raw(one) end end
-					list[#list + 1] = command.raw(own)
-					bench.run(command.call(list), nil, function()
-						put(bench, own, wanted.to, function(there)
-							local cut = { file = there, from_seconds = from, to_seconds = ends } --: is(cut, saving.Cut)
+					if file_end_seconds <= requested_start_seconds then return session.finish(results.failed("it's over by then")) end
+					local end_seconds, output_name = end_key_frame_seconds or file_end_seconds, session.create_file_name(name:match("%.(%w+)$") or "")
+					local call_arguments = { command.hide_banner(), command.loglevel("error") } --: is(call_arguments, Arguments)
+					-- Slightly later, because FFmpeg rounds the times and would otherwise use the previous key frame.
+					if start_seconds > 0 then call_arguments[#call_arguments + 1] = command.ss(("%.6f"):format(start_seconds + 1e-5)) end
+					call_arguments[#call_arguments + 1] = command.i(name)
+					if end_key_frame_seconds then call_arguments[#call_arguments + 1] = command.t(("%.6f"):format(end_seconds - start_seconds - 2e-5)) end
+					for _, call_argument in ipairs({ command.map("0:v?"), command.map("0:a?"), command.map("0:s?"), command.raw("-c"), command.raw("copy"), command.map_metadata("0", nil), command.map_chapters("0") }) do call_arguments[#call_arguments + 1] = call_argument end
+					-- Frames aren't stored in display order: some that belong after the end are stored before others that belong before it.
+					if end_key_frame_seconds and not encoded_file.is_sound then for _, call_argument in ipairs({ "-bsf:v", ("noise=drop='gte(pts*tb,%.6f)'"):format(end_seconds - start_seconds - 1e-3) }) do call_arguments[#call_arguments + 1] = command.raw(call_argument) end end
+					-- Otherwise, FFmpeg keeps some hidden sound from before the first frame, which would be heard once the file is joined
+					-- to another.
+					if start_seconds > 0 and not encoded_file.is_sound then for _, call_argument in ipairs({ "-bsf:a", "noise=drop='lt(pts*tb,-0.001)'" }) do call_arguments[#call_arguments + 1] = command.raw(call_argument) end end
+					call_arguments[#call_arguments + 1] = command.raw(output_name)
+					session.run_tool(command.call(call_arguments), nil, function()
+						copy_to_destination(session, output_name, video_cut.destination, function(saved_file)
+							local cut_file = { file = saved_file, start_seconds = start_seconds, end_seconds = end_seconds } --: is(cut_file, saving.CutVideoFile)
 							local losses = {} --: is(losses, List(results.DataLoss))
-							if from > 0 and not facts.stands_alone then losses[1] = { lost_item_description = "the first hundredth or so of a second of its sound", reason = "it can't be decoded without what was before" } end
-							bench.tell(results.success_with_data_losses(cut, losses))
+							if start_seconds > 0 and not encoded_file.has_independent_sound_packets then losses[1] = { lost_item_description = "the first hundredth or so of a second of its sound", reason = "it can't be decoded without what was before" } end
+							session.finish(results.success_with_data_losses(cut_file, losses))
 						end)
 					end)
 				end)
 			end)
-		end, told)
-	end, join = function(wanted, told)
-		--: is(wanted, saving.FilesToJoin)
-		if #wanted.files == 0 then return results.deliver_later(tools, told, results.failed("there's nothing to join")) end
-		return with_files(wanted.files, function(bench, names)
-			local checked, encoded = 0, nil
-			--: is(encoded, Optional(String))
-			local function join()
+		end, callback)
+	end, join = function(files_to_join, callback)
+		--: is(files_to_join, saving.VideoFilesToJoin)
+		if #files_to_join.files == 0 then return results.deliver_later(event_loop, callback, results.failed("there's nothing to join")) end
+		return run_with_copies(files_to_join.files, function(session, file_names)
+			local checked_count, common_encoding = 0, nil
+			--: is(common_encoding, Optional(String))
+			local function join_files()
 				--: returns()
-				local list = {} --: is(list, List(String))
-				for i, name in ipairs(names) do list[i] = "file " .. name end
-				local own, listed = bench.name((names[1] or ""):match("%.(%w+)$") or ""), bench.name("txt")
-				bench.add(listed, table.concat(list, "\n") .. "\n", function()
-					bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.f("concat"), command.i(listed), command.map("0:v?"), command.map("0:a?"), command.map("0:s?"), command.raw("-c"), command.raw("copy"), command.raw(own) }), nil, function()
-						put(bench, own, wanted.to, function(there) bench.tell(results.success_with_data_losses(there, nothing)) end)
+				local list_lines = {} --: is(list_lines, List(String))
+				for i, name in ipairs(file_names) do list_lines[i] = "file " .. name end
+				local output_name, list_name = session.create_file_name((file_names[1] or ""):match("%.(%w+)$") or ""), session.create_file_name("txt")
+				session.add_file(list_name, table.concat(list_lines, "\n") .. "\n", function()
+					session.run_tool(command.call({ command.hide_banner(), command.loglevel("error"), command.f("concat"), command.i(list_name), command.map("0:v?"), command.map("0:a?"), command.map("0:s?"), command.raw("-c"), command.raw("copy"), command.raw(output_name) }), nil, function()
+						copy_to_destination(session, output_name, files_to_join.destination, function(saved_file) session.finish(results.success_with_data_losses(saved_file, no_losses)) end)
 					end)
 				end)
 			end
-			local function go_on()
+			local function check_next_file()
 				--: returns()
-				local name = names[checked + 1]
-				if not name then return join() end
-				facts_of(bench, name, function(facts)
-					local known = encoded
-					if known and known ~= facts.encoded then
-						return bench.tell(results.failed(which(checked + 1, #names) .. " isn't encoded in the same way as those before"))
+				local name = file_names[checked_count + 1]
+				if not name then return join_files() end
+				read_encoding(session, name, function(encoded_file)
+					local previous_encoding = common_encoding
+					if previous_encoding and previous_encoding ~= encoded_file.encoding_description then
+						return session.finish(results.failed(describe_file(checked_count + 1, #file_names) .. " isn't encoded in the same way as those before"))
 					end
-					encoded, checked = facts.encoded, checked + 1
-					go_on()
+					common_encoding, checked_count = encoded_file.encoding_description, checked_count + 1
+					check_next_file()
 				end)
 			end
-			go_on()
-		end, told)
+			check_next_file()
+		end, callback)
 	end }
 end

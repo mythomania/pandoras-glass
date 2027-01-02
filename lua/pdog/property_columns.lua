@@ -35,6 +35,7 @@ local M = {}
 --:   key_of = Function({ String }, { String }),
 --:   suggest = Optional(Function({ String, Number }, { List(arranging.Suggestion) })),
 --: }
+--: is_data_type(MoreOptions)
 
 --: Options = {
 --:   of = Function({ String }, { Optional(settable.EditableProperties) }),

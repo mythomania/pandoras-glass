@@ -87,7 +87,7 @@ function M.list_sessions(options, told)
 	end
 	local cancel = options.program({ "list-sessions", "-F", "#{session_name}" }).open(function(stream, why)
 		if not stream then return tell(results.failed(why or "")) end
-		link = streams.link(stream, { on_data = lines_of(function(line) if line ~= "" then names[#names + 1] = line end end), on_ended = function(ended_why)
+		link = streams.create_link(stream, { on_data = lines_of(function(line) if line ~= "" then names[#names + 1] = line end end), on_ended = function(ended_why)
 			if ended_why ~= "closed" and not M.is_nobody_there(ended_why) then return tell(results.failed(ended_why)) end
 			tell(results.success(names))
 		end, on_bytes_sent = nil })
@@ -392,7 +392,7 @@ function M.new(options)
 			end
 			if not stream then return broke(why or "tmux doesn't start") end
 			local own = nil --: is(own, Optional(streams.Link))
-			own = streams.link(stream, { on_data = lines_of(function(line) if link == own then heard(line) end end), on_ended = function(ended_why)
+			own = streams.create_link(stream, { on_data = lines_of(function(line) if link == own then heard(line) end end), on_ended = function(ended_why)
 				if link ~= own then return end
 				local reason = last_error or ended_why
 				-- "%exit" is said when the session ends, and when somebody detaches this client, which the next try tells apart.

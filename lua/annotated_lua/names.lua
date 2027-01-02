@@ -16,7 +16,7 @@
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
 --     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or
 --     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself; and in `function Signal(T) ... end`
---     the Name `Signal`. A capital letter that nothing declares, as in `is(x, T)`, has none: walk.lua says what it is.
+--     the Name `Signal`. For an interface, `is_interface(Notifier)`, it is the Id of its local. A capital letter that nothing declares, as in `is(x, T)`, has none: walk.lua says what it is.
 --   requires = { file, name, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
 -- errors: a list of errors of the form in source_file.lua, without their file, in source order. A place is that of the
@@ -525,8 +525,21 @@ local function checker(data, inside, files)
 			expression(node.value)
 		end,
 		CallStatement = function(node)
-			expression(node.call)
 			local name = node.call.callee and node.call.callee.name
+			if level > 0 and name and annotation_names[name] then
+				-- The word of an annotation, also where a local has the same name.
+				declarations[node.call.callee] = name
+				expressions(node.call.args)
+				-- An interface that is declared as code is a type with the name of its local.
+				local target = name == "is_interface" and node.call.args[1]
+				local interface_local = target and target.type == "Name" and declarations[target]
+				if type(interface_local) == "table" and interface_local.type == "Id" then
+					if types[target.name] then report(target, "the type '" .. target.name .. "' is declared twice", types[target.name].from) end
+					types[target.name] = types[target.name] or interface_local
+				end
+			else
+				expression(node.call)
+			end
 			local first = name and name ~= "extends" and name ~= "returns" and node.call.args[1]
 			while first and first.type == "Index" do
 				first = first.object

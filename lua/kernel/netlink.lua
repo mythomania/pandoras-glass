@@ -31,7 +31,7 @@ local yaml = require("kernel.yaml")
 --: Family = { name = String, protocol = Number, version = Number, operations = Map(String, Operation), groups = Map(String, Number),
 --:     by_reply = Map(Number, Operation), by_notice = Map(Number, Operation), by_request = Map(Number, Operation), sets = Map(String, Attributes), definitions = Map(String, Node), subs = Map(String, Node), is_generic = Boolean,
 --:     ask = Method({ String, String, Map(String, Value), Number, Number }, { Optional(String), Optional(String) }),
---:     answer = Method({ Number, String, Boolean }, { Optional(String), OneOf(String, Fields) }) }
+--:     decode_message = Method({ Number, String, Boolean }, { Optional(String), OneOf(String, Fields) }) }
 
 local M = {}
 

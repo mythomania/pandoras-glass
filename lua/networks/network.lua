@@ -24,11 +24,47 @@ local M = {}
 --: NetworkKind = OneOf("Wi-Fi", "cable", "VPN", "mobile", "other")
 --: Protection = OneOf("nothing", "password", "account", "unsafe", "unknown")
 --: InIt = { discriminator = "joined" }
---: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Credentials, results.ResultCallback(Joined) }, { Running }) }
+local NeedsPassword = {} --: is_interface(NeedsPassword)
+NeedsPassword.discriminator = {} --: is_interface_field(NeedsPassword.discriminator, "needs password")
+NeedsPassword.is_first = {} --: is_interface_field(NeedsPassword.is_first, Boolean)
+function NeedsPassword.go_on(network_credentials, on_needs_password_go_on_result)
+	--: is(network_credentials, results.Credentials)
+	--: is(on_needs_password_go_on_result, results.ResultCallback(Joined))
+	--: returns(Running)
+end
 --: Joined = OneOf(InIt, NeedsPassword)
---: Network = { name = String, of_kind = NetworkKind, is_joined = Boolean, is_known = Boolean, is_in_reach = Boolean, strength = Optional(Number), protection = Protection, join = results.Idempotent(Function({ results.ResultCallback(Joined) }, { Running })), leave = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), forget = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: Radio = { find_whether_on = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }
---: Networks = { list = results.ReadOnly(Function({ results.ResultCallback(List(Network)) }, { Running })), look_around = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), radio = Optional(Radio), follow = Optional(results.ReadOnly(Function({ results.EventListener(List(Network)) }, { Running }))) }
+local Network = {} --: is_interface(Network)
+Network.name = {} --: is_interface_field(Network.name, String)
+Network.of_kind = {} --: is_interface_field(Network.of_kind, NetworkKind)
+Network.is_joined = {} --: is_interface_field(Network.is_joined, Boolean)
+Network.is_known = {} --: is_interface_field(Network.is_known, Boolean)
+Network.is_in_reach = {} --: is_interface_field(Network.is_in_reach, Boolean)
+Network.strength = {} --: is_interface_field(Network.strength, Optional(Number))
+Network.protection = {} --: is_interface_field(Network.protection, Protection)
+function Network.join(on_network_join_result)
+	--: is(on_network_join_result, results.ResultCallback(Joined))
+	--: returns(Running)
+end
+Network.leave = {} --: is_interface_field(Network.leave, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Network.forget = {} --: is_interface_field(Network.forget, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local Radio = {} --: is_interface(Radio)
+function Radio.find_whether_on(on_radio_find_whether_on_result)
+	--: is(on_radio_find_whether_on_result, results.ResultCallback(Boolean))
+	--: returns(Running)
+end
+function Radio.change(should_radio_be_on, on_radio_change_result)
+	--: is(should_radio_be_on, Boolean)
+	--: is(on_radio_change_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Networks = {} --: is_interface(Networks)
+function Networks.list(on_networks_list_result)
+	--: is(on_networks_list_result, results.ResultCallback(List(Network)))
+	--: returns(Running)
+end
+Networks.look_around = {} --: is_interface_field(Networks.look_around, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Networks.radio = {} --: is_interface_field(Networks.radio, Optional(Radio))
+Networks.follow = {} --: is_interface_field(Networks.follow, Optional(Function({ results.EventListener(List(Network)) }, { Running })))
 
 function M.serialize_visible_state(networks)
 	--: is(networks, List(Network))
@@ -53,5 +89,18 @@ function M.order(networks)
 		return a.name < b.name
 	end)
 end
+
+M.NeedsPassword, M.Network, M.Radio, M.Networks = NeedsPassword, Network, Radio, Networks
+M.network_interface_function_effects = {
+	[Network.join] = { is_safe_to_repeat = true },
+	[Network.leave] = { is_safe_to_repeat = true },
+	[Network.forget] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Radio.find_whether_on] = { changes_nothing_observable = true },
+	[Radio.change] = { is_safe_to_repeat = true },
+	[Networks.list] = { changes_nothing_observable = true },
+	[Networks.look_around] = { is_safe_to_repeat = true },
+	[Networks.follow] = { changes_nothing_observable = true },
+}
+--: is(M.network_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

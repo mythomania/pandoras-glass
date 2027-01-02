@@ -5,7 +5,6 @@
 --   type_text(world, terminal, text)
 local results = require("results")
 local using = require("terminals.terminal_automation")
-local watched = require("terminals.terminal_observer")
 local support = ...
 
 local LONG_MS = 20000
@@ -259,17 +258,6 @@ function CHECKS.several_look_at_once(world, impl, eq)
 	world.run(function() return table.concat(texts[2]):find("n2") end)
 	eq(table.concat(texts[1]):find("n2"), nil)
 	running[2].cancel()
-end
-
-function CHECKS.can_be_logged_without_what_was_shown(world, impl, eq)
-	local terminals = watched.Terminals(impl.terminals, world.watcher)
-	local own = world.value(function(told) return terminals.start(new_one(world, impl, [[read -s x; echo "it says $((41 + 1))42"; read y]], "named"), told) end)
-	type_text(world, own, "plugh\n")
-	screen_with(world, own, "it says 4242")
-	local texts = world.texts_in_log()
-	eq(texts:find("plugh", 1, true), nil)
-	eq(texts:find("4242", 1, true), nil)
-	eq(texts:find("terminal.Terminal.follow", 1, true) ~= nil, true)
 end
 
 -- However it goes, no program of a test is left.

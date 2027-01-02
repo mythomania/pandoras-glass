@@ -14,6 +14,7 @@ local WIDE, HIGH = 1280, 720
 local SHELLS, MOST_SHELLS = { sh = true, bash = true, dash = true, zsh = true, fish = true, ksh = true }, 8
 
 --: Options = { sys = abilities.Computer, asked_folders = Function({}, { List(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
@@ -47,13 +48,13 @@ return function(o)
 	end, blank_picture = function()
 		local px = sys.memory.UInt32s(WIDE * HIGH)
 		px:fill(0, WIDE * HIGH, 0xffffffff)
-		return require("draw.png_file")(sys.memory)({ px = px, w = WIDE, h = HIGH })
+		return require("draw.png_encoder")(sys.memory).encode_image({ pixels = px, width = WIDE, height = HIGH }, {})
 	end, read_input = function(ticket)
 		for _, directory in ipairs(o.asked_folders()) do
 			local path = asked.input_path(directory, ticket)
 			local input = sys.files.read_file(path)
 			if input then
-				sys.files.remove(path)
+				sys.files.remove_file_or_link(path)
 				return input
 			end
 		end

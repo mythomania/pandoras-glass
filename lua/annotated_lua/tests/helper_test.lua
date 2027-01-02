@@ -1,8 +1,8 @@
--- helper_test.lua [<seed> [<count>]]: does the checker as a Helper (helper.lua) say of texts that somebody changes what it says of the same texts when it has
+-- helper_test.lua [<seed> [<count>]]: does the checker as a LanguageAssistant (helper.lua) say of texts that somebody changes what it says of the same texts when it has
 -- seen nothing before? count: of changes to each of two folders, one with a program of modules.lua and one with files of this repository. 1 and 40 without them
 --
 -- After each change: the problems have to be those of a checker without anything kept. Types, definitions and uses at random names have to be those of a new
---   Helper with an empty store.
+--   LanguageAssistant with an empty store.
 -- Of a text that can't be parsed: the change is made of one that can be, by adding "= =" to a line that it changes. What is said of the first then has to hold
 --   in the second.
 local outside = ...
@@ -73,17 +73,29 @@ local function value_of(begin)
 end
 
 local failures = 0
+-- The folder that is being checked: its texts as they are now, and as they were saved at first. The files of a repository folder
+-- that still are as saved aren't printed.
+local current_texts_by_path, saved_texts_by_path, is_folder_of_repository_files = {}, {}, false
+local function print_current_program()
+	local paths = {}
+	for path, text in pairs(current_texts_by_path) do
+		if not is_folder_of_repository_files or text ~= saved_texts_by_path[path] then paths[#paths + 1] = path end
+	end
+	table.sort(paths)
+	for _, path in ipairs(paths) do outside.print("=== " .. path .. "\n" .. current_texts_by_path[path]) end
+end
 local function fail(...)
 	failures = failures + 1
 	if failures < 10 then
 		outside.print("FAIL seed " .. seed .. ": " .. table.concat({ ... }, "\n  "))
 	end
+	if failures == 1 then print_current_program() end
 end
 
 local function shown_places(places)
 	local list = {}
 	for index, one in ipairs(places) do
-		list[index] = one.name .. ":" .. one.from_byte .. "-" .. one.to_byte
+		list[index] = one.relative_path .. ":" .. one.start_byte .. "-" .. one.end_byte
 	end
 	return table.concat(list, " ")
 end
@@ -93,7 +105,7 @@ end
 local function shown_problems(list, is_raw, size)
 	local all = {}
 	for index, one in ipairs(list) do
-		local from, to = one.from_byte, one.to_byte
+		local from, to = one.start_byte, one.end_byte
 		if is_raw then
 			from = math.min(one.from, size + 1) - 1
 			to = math.max(from, math.min(one.to, size))
@@ -149,15 +161,16 @@ local function check_folder(saved, paths, most_names)
 	for path, text in pairs(saved) do
 		files[path], now[path] = text, text
 	end
+	current_texts_by_path, saved_texts_by_path = now, saved
 	local helper, texts = start(files)
 	local was_changed = texts.was_changed
 	local opened = {}
 	local function set(path, text)
 		now[path] = text
 		if opened[path] then
-			opened[path] = value_of(function(told) opened[path].change(text, told) end)
+			opened[path] = value_of(function(told) opened[path].replace_content(text, told) end)
 		else
-			opened[path] = value_of(function(told) helper.open({ name = path, content = text }, told) end)
+			opened[path] = value_of(function(told) helper.open({ relative_path = path, content = text }, told) end)
 		end
 	end
 	local function new_checker()
@@ -215,7 +228,7 @@ local function check_folder(saved, paths, most_names)
 		if opened[path] and random(3) == 1 then
 			local text, answers = now[path], 0
 			opened[path].explain(random(#text + 1) - 1, function() answers = answers + 1 end)
-			opened[path].find_uses(random(#text + 1) - 1, function() answers = answers + 1 end)
+			opened[path].find_references(random(#text + 1) - 1, function() answers = answers + 1 end)
 			opened[path].list_problems(function() answers = answers + 1 end).cancel()
 			for _ = 1, random(4) do
 				table.remove(waiting, 1)()
@@ -241,9 +254,9 @@ local function check_folder(saved, paths, most_names)
 			assert(text.content == now[one])
 		end
 		if opened[path] and syntax.parse(now[path]) then
-			local other = value_of(function(told) fresh.open({ name = path, content = now[path] }, told) end)
+			local other = value_of(function(told) fresh.open({ relative_path = path, content = now[path] }, told) end)
 			for _, at in ipairs(names_in(path)) do
-				for _, name in ipairs({ "explain", "find_definitions", "find_uses" }) do
+				for _, name in ipairs({ "explain", "find_definitions", "find_references" }) do
 					local found = answer_of(function(told) opened[path][name](at, told) end)
 					local wanted = answer_of(function(told) other[name](at, told) end)
 					local first, second = name == "explain" and found.value or shown_answer(found), name == "explain" and wanted.value or shown_answer(wanted)
@@ -271,7 +284,7 @@ local function check_folder(saved, paths, most_names)
 			if syntax.parse(after) and not syntax.parse(broken) and broken:sub(1, cut) == after:sub(1, cut) then
 				set(path, broken)
 				now[path] = after
-				local other = value_of(function(told) start(now).open({ name = path, content = after }, told) end)
+				local other = value_of(function(told) start(now).open({ relative_path = path, content = after }, told) end)
 				local function there(byte) return byte <= cut and byte or byte - 4 end
 				for _, one in ipairs(names_in(path)) do
 					local place = one < cut and one or one + 4
@@ -280,11 +293,11 @@ local function check_folder(saved, paths, most_names)
 						return answer_of(function(told) opened[path][name](place, told) end), answer_of(function(told) other[name](one, told) end)
 					end
 					local where = "step " .. step .. ", at " .. one .. " of " .. path .. ", of which " .. after:sub(math.max(1, cut - 60), cut) .. " isn't finished, "
-					for _, name in ipairs({ "find_definitions", "find_uses" }) do
+					for _, name in ipairs({ "find_definitions", "find_references" }) do
 						local found, wanted = both(name)
 						for _, each in ipairs(found.value or {}) do
-							if each.name == path then
-								each.from_byte, each.to_byte = there(each.from_byte), there(each.to_byte)
+							if each.relative_path == path then
+								each.start_byte, each.end_byte = there(each.start_byte), there(each.end_byte)
 							end
 						end
 						if found.discriminator == "done" and #found.value == 0 then
@@ -321,10 +334,19 @@ for path in pairs(own) do
 	paths[#paths + 1] = path
 end
 table.sort(paths)
-check_folder(own, paths, 6)
+-- Also prints the program if the checker or this test raises an error.
+local function check_folder_and_print_on_error(...)
+	local ran, problem = pcall(check_folder, ...)
+	if not ran then
+		outside.print("seed " .. seed .. ": an error with these files")
+		print_current_program()
+		error(problem, 0)
+	end
+end
+check_folder_and_print_on_error(own, paths, 6)
 
 -- These, and all that they require.
-local ours = { "lua/net/rpc.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/schema.lua" }
+local ours = { "lua/net/json_rpc_peer.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/json_schema.lua" }
 local real, left = {}, { unpack(ours) }
 while #left > 0 do
 	local path = table.remove(left)
@@ -335,7 +357,8 @@ while #left > 0 do
 		end
 	end
 end
-check_folder(real, ours, 8)
+is_folder_of_repository_files = true
+check_folder_and_print_on_error(real, ours, 8)
 
 outside.print(("the checker as a helper: %d changes, %d of %d answers about unfinished lines, %d failures"):format(2 * count, answered, asked, failures))
 return failures == 0

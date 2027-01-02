@@ -11,6 +11,7 @@ local results = require("results")
 local sources = require("pdog.palette_sources")
 
 --: Options = { id = String, label = String, scope = List(String), tools = results.EventLoop, load = Function({}, { applications.Applications }), say = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local FRESH_MS = 5 * 60 * 1000
 
@@ -62,7 +63,7 @@ return function(o)
 							local why = started.discriminator ~= "done" and results.error_message_from_result(started) or nil
 							if why then o.say("Can't start “" .. one.name .. "”: " .. why) end
 						end)
-					end } --: is(item, palettes.Item)
+					end } --: is(item, palettes.PaletteItem)
 					out[i] = { item = item, fit = nil }
 				end
 				add(out)

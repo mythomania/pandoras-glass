@@ -13,6 +13,7 @@ local texts = require("unicode.text_operations")
 
 --: local Folder = note_files.Folder
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, path_of = Function({ String }, { Optional(String) }), read = notes_source.Read, open = Function({ String, String }, {}), tasks_of = note_files.TasksOf }
+--: is_data_type(Options)
 
 local MOST_NOTES, MOST = 30, 20
 
@@ -28,7 +29,7 @@ local function new(o)
 				return nil
 			end
 			local folded = {} --: is(folded, List(String))
-			for word in words:gmatch("%S+") do folded[#folded + 1] = texts.fold(word) end
+			for word in words:gmatch("%S+") do folded[#folded + 1] = texts.lowercase_ascii(word) end
 			local notes_read, count, reading, is_over, is_stopped, is_told, stops = 0, 0, 0, false, false, false, {}
 			--: is(stops, List(results.Operation))
 			local function maybe_end()

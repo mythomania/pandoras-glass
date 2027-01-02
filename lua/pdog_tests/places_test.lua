@@ -23,8 +23,8 @@ local TOWN = [[<?xml version="1.0" encoding="UTF-8"?><osm version="0.6">
 local A, B = { latitude = 50, longitude = 8 }, { latitude = 50.01, longitude = 8.01 }
 
 local function connect(world, port, description)
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
-	return require("net.routes").connect(world.tools, world.to(port), read.service_description, read.routes, { base = "", headers = {} })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
+	return require("net.routes").connect(world.tools, world.to(port), read.service_description, read.routes, { base_path = "", headers = {} })
 end
 local function answer_json(text) return 200, { ["Content-Type"] = "application/json" }, text end
 local function town() return assert(map.read(TOWN)) end
@@ -119,11 +119,6 @@ function LOOK.forecast(world, own)
 	own.site.close()
 	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).discriminator, "not now")
 end
-
-local watched = require("geography.geographic_location_observer")
-neighbors.add_watched(WEATHER, "weather_by_open_meteo", watched.Weather, "weather")
-function PLACES.places_in_a_map_watched(world) return watched.Places(PLACES.places_in_a_map(world), world.watcher) end
-function WAYS.ways_in_a_map_watched(world) return function(by) return watched.Ways(WAYS.ways_in_a_map(world)(by), world.watcher) end end
 
 local tests = {}
 for _, pair in ipairs({ { PLACES, FIND }, { WAYS, GO }, { WEATHER, LOOK } }) do for name, test in pairs(neighbors.each(support, pair[1], pair[2])) do tests[name] = test end end

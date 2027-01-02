@@ -29,7 +29,7 @@ local handed = require("pdog.item_transfer")
 local in_page = require("browser_client.javascript_modules")
 local json = require("web.json")
 local links = require("pdog.link_targets")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local look_here = require("browser_client.browser_appearance")
 local looking = require("pdog.appearance_layers")
 local looks = require("ui.style_sheets")
@@ -218,7 +218,7 @@ return function(browser, parts)
 	-- What is behind the windows, and what a page of one is on. A look can be transparent, for the desktop behind a window; here it's this.
 	local function dress()
 		local style = document.documentElement.style
-		style.background = looks.hex(0xff000000 + seen(nil, nil).colors.fill % 2 ^ 24)
+		style.background = looks.format_hex_color(0xff000000 + seen(nil, nil).colors.background_color % 2 ^ 24)
 		style.colorScheme = look.is_dark() and "dark" or "light"
 	end
 	local is_dark = browser.matchMedia("(prefers-color-scheme: dark)")
@@ -230,7 +230,7 @@ return function(browser, parts)
 	local here = look_here.new({ browser = browser, log = log, look = look, computer = declared.fields_at(computer, { "appearance" }), share = first.name, changed = dress })
 
 	-- These keys are the browser's: its zoom also enlarges the menus, it reloads the page, and Ctrl+N, Ctrl+Tab and Ctrl+Page Down are for its own windows and tabs, which a page never hears of.
-	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {}, new_tab = {}, next_tab = {}, previous_tab = {} })
+	local bound = bindings.create_binding_index(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {}, new_tab = {}, next_tab = {}, previous_tab = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
 	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
@@ -324,7 +324,7 @@ return function(browser, parts)
 		had_unsaved[own] = true
 		if not typed then return end
 		local now = {} --: is(now, Map(String, String))
-		for name, field in pairs(typed) do now[name] = field:text() end
+		for name, field in pairs(typed) do now[name] = field:get_text() end
 		if not_saved.keep(at, out, now) or is_told then return end
 		is_told = true
 		own.show_message("This browser can't keep unsaved changes. Save them before you close the page.")
@@ -378,7 +378,7 @@ return function(browser, parts)
 	local function is_removed(at)
 		--: is(at, String)
 		--: returns(Boolean)
-		return texts.starts(at, REMOVED .. "/")
+		return texts.starts_with(at, REMOVED .. "/")
 	end
 	-- The folders that it's in, the outermost first.
 	local function above(at)
@@ -444,7 +444,7 @@ return function(browser, parts)
 		--: is(at, String)
 		--: returns(Optional(palettes.ItemThumbnail))
 		local small = smalls.find_thumbnail_by_address(at)
-		return small and { picture = small.picture, text = small.text }
+		return small and { image = small.picture, text = small.text }
 	end
 
 	-- Files --------------------------------------------------------------------------------------------------------------
@@ -518,13 +518,13 @@ return function(browser, parts)
 		local folder_at = to and to.versioned_address
 		local does = drops.verb(given, to)
 		local beside = from and thing.split_entry_address(from.resource.address)
-		if given.types[handed.OWN] then
+		if given.media_types[handed.OWN] then
 			given.read(handed.OWN, function(own) if own then pasted.insert_transferred_items(own, folder_at, from, nil, does) end end)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Image " .. stamp())) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
-				local link = link_files.address_of(content)
-				if link then return pasted.create_file(link_files.name(link, nil), link_files.content(link), folder_at, from) end
+				local link = link_files.find_web_address(content)
+				if link then return pasted.create_file(link_files.create_shortcut_file_name(link, nil), link_files.create_shortcut_content(link), folder_at, from) end
 				pasted.create_file("Text " .. stamp() .. ".txt", content, folder_at, from)
 			end)
 		end
@@ -607,7 +607,7 @@ return function(browser, parts)
 		for name, one in pairs(value.fields) do
 			if name == "can" and type(one) == "table" and one.discriminator == "list" then
 				local items = {} --: is(items, List(Json))
-				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts(each, "read") then items[#items + 1] = each end end
+				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts_with(each, "read") then items[#items + 1] = each end end
 				out[name] = { discriminator = "list", items = items }
 			else out[name] = only_read(one) end
 		end
@@ -632,7 +632,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no Helper here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
+	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], revisit_text = nil --[[ no LanguageAssistant here tells places ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, resource_client = reach, types = types, viewers = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_broken_link = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, switches = {}, share = nil, drop_preview = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
@@ -694,7 +694,7 @@ return function(browser, parts)
 			wake(save, now_ms() + KEEP_MS)
 		end, texts = function(at)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.SavedFieldState))
-			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
+			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.create_content_from_text(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
 			return out
 		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.address, as, nil, 0) end end, buttons = { max_button_count = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.identity_layout,
 		undoable_actions = work, find_thumbnail = smalls.find_thumbnail, refresh_thumbnails = smalls.refresh_thumbnails, usage = usage, slots = slots.create_slot_assigner({ is_manual_placement_only = function(id)
@@ -706,7 +706,7 @@ return function(browser, parts)
 		end, slot_count = 8, usage_tracker = usage, slots_by_context = {}, on_slots_changed = function() end }), windows = shown.own,
 		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.address) end, open_command_palette = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()
-			local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
+			local list = field and symbols.create_symbol_list(field, function(place) field:select_quoted_text(place) end)
 			return list and function() find(from, nil, list, nil) end
 		end, pick_folder = function(from, got) find(from, got, nil, nil) end, choose = function(from, list) find(from, nil, list, nil) end, folders = function()
 			local many = 0
@@ -717,7 +717,7 @@ return function(browser, parts)
 			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, find_accepted_media_type = function(given)
 			if not first.can_arrange then return nil end
-			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.types)
+			return given.media_types[handed.OWN] and handed.OWN or given.media_types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.media_types)
 		end, on_window_closed = ended, quit = function() end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end } --: is_whole(program, thing_windows.Program)
 	for_inside = program
 

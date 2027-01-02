@@ -24,7 +24,7 @@ return function(c, memory)
 			--: is(below, String)
 			--: is(all, List(String))
 			--: returns()
-			for _, entry in ipairs(files.list(root .. "/" .. below) or {}) do
+			for _, entry in ipairs(files.list_directory(root .. "/" .. below) or {}) do
 				local path = below == "" and entry.name or below .. "/" .. entry.name
 				local status = files.status(root .. "/" .. path)
 				-- Links in /sys lead around in circles.
@@ -47,7 +47,7 @@ return function(c, memory)
 			--: is(path, String)
 			local own = whole(path)
 			local status = own and files.status(own)
-			return status ~= nil and math.floor(status.rights / 128) % 2 == 1 -- 0200
+			return status ~= nil and math.floor(status.permission_bits / 128) % 2 == 1 -- 0200
 		end }
 	end
 end

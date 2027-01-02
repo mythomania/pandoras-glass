@@ -8,7 +8,7 @@ local board_codec = require("boards.board_codec")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "c781ceb9"
+local TYPES_HASH = "9edaa35c"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local BoardViews_by_registered_object = weak_maps.create() --: is(BoardViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, board_views.BoardViews))

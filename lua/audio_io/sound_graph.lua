@@ -1,84 +1,102 @@
--- What gives sound, what takes it, and what is connected to what, without ports: one line between two things, whatever channels each has.
--- audio_io.connections has the ports; this is for showing and changing who hears whom.
+-- Which programs and devices produce and consume sound, and how they are connected. There is one connection between two endpoints, regardless of their channels. For individual channels, see audio_io.port_connections.
 --
---   SoundGraph:
---     look(told): everything as it is now
---     follow(follower): heard({}) when anything of it is different; what, look says
---     connect(pair, told): from the key of a thing that gives to the key of one that takes. Done if they are connected already. The channels of the same place are connected
---       (left to left); one with a single channel gives it to all of the other's, and gets all of them. Nothing else of either is changed: what the taker got before, it still gets
---     disconnect(pair, told): done if they aren't connected
---     levels(keys, told): told(Levels) of these things that give. nil: nothing here can listen
---   Levels: follow(follower): how loud they are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave nothing new
---
--- Every function takes one value before its `told` and a follower hears one record, so that web.codec can hand a SoundGraph to a window or a page
--- (sound_graph_codec.lua, made by lua/web/codecs_from_annotations/write_codecs.lua; made again after every change here).
---   Thing:
---     key: the same for the same thing while it exists, and never another's while the server runs
---     gives: whether sound comes from it; otherwise it takes sound. A device that plays and whose sound can be recorded is two things
---     kind: "program": what a program plays, or records with. "device": loudspeakers, headphones (they take); a microphone (it gives).
---       "monitor": what a device that plays is playing, to be recorded. "made here": what this program put there for its own use, such as its listeners for levels
---     name: the program's or the device's, for people. about: what it says that it plays or records, such as a title; nil if it says nothing
---     icon_name: of the desktop's icons, if the program says one. process_number: of the program, if the server knows
---     application_id: what the program calls itself for the desktop, as in the name of its desktop entry ("org.mozilla.firefox"), if it says so.
---       program_file: the name of the file that it was started from ("firefox"), if it says so. Both are the same for every instance of a program
---     other_side: the key of the thing that is the same one seen from the other direction, for one that gives and takes (not its monitor); nil: it has one direction
---     is_busy: whether sound goes through it now, silence too; a program that paused isn't
---   Line: from, to: keys. is_busy: sound goes through it now. made_by: "system": the session's manager connected them by its rules, and can do so again.
---     "person": somebody asked for it, here or with another program
---   Level: peak: the largest sample since the one before, from 0 to 1
+-- Remote windows and pages can use a SoundGraph (sound_graph_codec.lua, which lua/web/codecs_from_annotations/write_codecs.lua generates).
 local results = require("results")
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: Kind = OneOf("program", "device", "monitor", "made here")
---: MadeBy = OneOf("system", "person")
---: Thing = {
+-- "program": the playback or recording of a program.
+-- "device": loudspeakers or headphones if is_source is false, a microphone if it is true.
+-- "monitor": what an output device plays, as a source for recording.
+-- "internal": what this app created for its own use, such as level meters.
+--: EndpointType = OneOf("program", "device", "monitor", "internal")
+-- "system": the session manager connected them by its rules, and may do so again.
+-- "user": a user connected them, with this or another program.
+--: ConnectionCreator = OneOf("system", "user")
+-- key: identifies the endpoint while it exists, and isn't reused while the server runs.
+-- is_source: whether it produces sound, otherwise it consumes sound. A device can have one endpoint of each.
+-- name: of the program or device, for display.
+-- stream_description: what the program says that it plays or records, such as a title.
+-- icon_name: in the desktop's icon theme.
+-- app_id: the name of the program's desktop entry, such as "org.mozilla.firefox". executable_name: such as "firefox". All instances of a program have the same.
+-- opposite_endpoint_key: the endpoint of the same program or device for the other direction. Monitors don't count.
+-- is_active: whether samples are processed, including silence. False for a paused program.
+--: SoundEndpoint = {
 --:   key = results.Key(String),
 --:   is_source = Boolean,
---:   endpoint_type = Kind,
+--:   endpoint_type = EndpointType,
 --:   name = String,
 --:   stream_description = Optional(String),
 --:   icon_name = Optional(String),
---:   process_number = Optional(Number),
---:   application_id = Optional(String),
---:   program_file = Optional(String),
---:   other_side = Optional(String),
+--:   process_id = Optional(Number),
+--:   app_id = Optional(String),
+--:   executable_name = Optional(String),
+--:   opposite_endpoint_key = Optional(String),
 --:   is_active = Boolean,
 --: }
---: Line = {
+--: Connection = {
 --:   source_key = String,
 --:   destination_key = String,
 --:   is_active = Boolean,
---:   created_by = MadeBy,
+--:   created_by = ConnectionCreator,
 --: }
 --: Graph = {
---:   endpoints = List(Thing),
---:   lines = List(Line),
+--:   endpoints = List(SoundEndpoint),
+--:   connections = List(Connection),
 --: }
---: Level = {
---:   key = String,
+-- peak: the largest absolute sample value since the last measurement, from 0 to 1.
+--: PeakLevel = {
+--:   endpoint_key = String,
 --:   peak = Number,
 --: }
---: Heard = {
---:   levels = List(Level),
+-- Endpoints without new samples are left out.
+--: LevelsMeasured = {
+--:   levels = List(PeakLevel),
 --: }
---: SomethingChanged = {}
---: Pair = {
+--: GraphChanged = {}
+--: ConnectionKeys = {
 --:   source_key = String,
 --:   destination_key = String,
 --: }
---: Keys = {
---:   keys = List(String),
+--: EndpointKeys = {
+--:   endpoint_keys = List(String),
 --: }
---: Levels = {
---:   follow = results.ReadOnly(Function({ results.EventListener(Heard) }, { Running })),
---: }
---: SoundGraph = {
---:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { Running })),
---:   follow = results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running })),
---:   connect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
---:   disconnect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
---:   levels = Optional(results.ImmutableResult(Function({ Keys, results.ResultCallback(Levels) }, { Running }))),
---: }
+-- Levels are only measured while there is a subscriber, because each measured endpoint costs the server a recording.
+local LevelMeter = {} --: is_interface(LevelMeter)
+function LevelMeter.subscribe_to_levels(level_meter_subscribe_to_levels_event_listener)
+	--: is(level_meter_subscribe_to_levels_event_listener, results.EventListener(LevelsMeasured))
+	--: returns(results.Operation)
+end
+-- connect(): connects channels with the same position. A single channel is connected to all channels of the other endpoint. Other connections stay. Succeeds if the endpoints are already connected.
+-- disconnect(): succeeds if the endpoints aren't connected.
+-- create_level_meter(): for sources. nil if levels can't be measured.
+local SoundGraph = {} --: is_interface(SoundGraph)
+function SoundGraph.read_graph(on_sound_graph_read_graph_result)
+	--: is(on_sound_graph_read_graph_result, results.ResultCallback(Graph))
+	--: returns(results.Operation)
+end
+function SoundGraph.subscribe_to_changes(sound_graph_subscribe_to_changes_event_listener)
+	--: is(sound_graph_subscribe_to_changes_event_listener, results.EventListener(GraphChanged))
+	--: returns(results.Operation)
+end
+function SoundGraph.connect(sound_connection_keys, on_sound_graph_connect_result)
+	--: is(sound_connection_keys, ConnectionKeys)
+	--: is(on_sound_graph_connect_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+function SoundGraph.disconnect(sound_connection_keys, on_sound_graph_disconnect_result)
+	--: is(sound_connection_keys, ConnectionKeys)
+	--: is(on_sound_graph_disconnect_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+SoundGraph.create_level_meter = {} --: is_interface_field(SoundGraph.create_level_meter, Optional(Function({ EndpointKeys, results.ResultCallback(LevelMeter) }, { results.Operation })))
 
-return {}
+local sound_graph_interface_function_effects = {
+	[LevelMeter.subscribe_to_levels] = { changes_nothing_observable = true },
+	[SoundGraph.read_graph] = { changes_nothing_observable = true },
+	[SoundGraph.subscribe_to_changes] = { changes_nothing_observable = true },
+	[SoundGraph.connect] = { is_safe_to_repeat = true },
+	[SoundGraph.disconnect] = { is_safe_to_repeat = true },
+	[SoundGraph.create_level_meter] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(sound_graph_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { LevelMeter = LevelMeter, SoundGraph = SoundGraph, sound_graph_interface_function_effects = sound_graph_interface_function_effects }

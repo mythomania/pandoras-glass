@@ -1,601 +1,516 @@
 # Backlog
 
-What is in progress, what comes next and what waits for an answer, as of December 29, 2026. What the user has decided is in
-settled.md; the choices here that aren't marked as the user's were made by the assistant. "Report" names the transcript
-of the agent whose last message holds the design or findings, in the `subagents/` folder of the session.
+What is wanted or decided but not built, by topic. Quotes are the user's own words. Everything else was written by an LLM, including designs and priorities that aren't marked as the user's.
+What is settled is in [settled.md](settled.md), what only the user can answer in [questions.md](questions.md). Remove an item when it's done. "Report ID" names the transcript of an
+agent, in the `subagents/` folder of the session, whose last message has the design or findings.
 
-## In progress
+## Order
 
-Each on a branch of its own, from `together`.
+1. The UI as Lua that can be changed on the screen, and automation, designed together. The first trial is the controls of the picture window. New screens, such as installing software
+   and comparing branches, wait for it, as they would be built twice.
+2. The cleanup of names, comments, docs and interface texts.
+3. Holes in the type checking.
+4. Screenshots that open immediately.
+5. An icon for Edit: a pencil. (A pencil is the pen tool's sign today.)
+6. The rest of the type checking, "also pretty critical": the refactoring tool, types for unchecked files, subtyping, newtypes, errors as types, `Mutable`, linear types, name checking.
+7. Things and their properties.
 
-| Work | Then |
-|---|---|
-| Branch `file-views`: views that show a file get the real `File` instead of an address (reports a51a1252d56233cb4, ab3cd017a151fe59f). Finished, not merged: a good part of it only exists because a `File` is another one after each save | wait for the design of `File` |
+Vector instructions can be done at any time after 2: "wouldn't be super low priority". The conventions and refactoring work ("pretty important") goes beside this list, not after it.
 
-These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
+## Cleanup of names, comments, docs and texts
 
-1. The trash hands out the trashed item itself, and Undo keeps that instead of a name (steps 1 and 2 of that report).
-   Until then, Undo of a move or rename still takes another existing file that was put at that name (docs/program.md).
-2. **The image viewer on an interface,** as a trial on a branch of its own: a photo, an SVG and a shader. The rest of this item is the
-   assistant's sketch. `ImageField`: draws an area of itself into a target, which can be on the graphics card; may have bounds; an
-   animated one is asked for a moment. The viewer knows nothing about files, paths or the next item. Functions make an `ImageField` from
-   a file's content, an SVG or a shader. The window steps to the next item and picks the view. Open: how an image says "not there yet";
-   what "actual size" is without pixels; a shader that never ends can freeze the desktop.
-   The trial is on the branch `image-fields` (report a2c8b18b500683443), not merged: one interface held for all three, and stepping works.
-   Before the real viewer is built on it: a turned picture takes 53 to 341 ms a frame, as the edges of turned shapes are worked out
-   on the processor; "not there yet", "nothing here" and "reading failed" look the same; the app has no GLSL compiler; `w` and `h`.
-3. **The text editor the same way,** as the first view that also changes what it shows. Then the other views in `lua/pdog/ways/`.
-4. **`File` designed anew.** The assistant's judgment, which the user hasn't ruled on: the file is one reference that stays the same
-   through every save, and its content at one moment is something else, which never changes and can only be read. The four functions
-   for properties leave it, and metadata is kept in one place for everything, never in extended attributes. Look for where the app
-   writes those today. Attributes that other programs wrote can still be read.
-5. `Thing` and `Reach` are replaced by real interfaces (steps 3 to 8 of report a51a1252d56233cb4, to be compared with 2 to 4 first).
+All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` and the docs aren't finished. Renaming of `type` fields waits for the vocabulary (`c_type`, `lua_type`,
+`media_type`, `data_type`: "sounds about right"; otherwise the name of what it is, such as the file system of a mounted disk; a format's own `type` stays where it's read).
 
-## Consistency
+## Holes in the type checking
 
-"pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
+- **A function that other files get has declared types;** an inferred one is "not a type". Checked; `data/conventions/undeclared_functions.txt` lists what is left. A function written where
+  it's handed over is "fully contextually typed" and needs nothing.
+- Names in files without types aren't compared yet in the tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, nor in the checker's own files.
+- The methods of a resource are found by their names as text (`remote_methods` in `lua/web/resource_server.lua`), so an old name isn't noticed.
+- The checker reports no wrong arguments for a generic function that is a field of a record: `{ wrap = Function({ T }, { T }) }`.
+- **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". `library_test.lua` compares `lua_library.lua` with LuaJIT on random arguments only.
+  Add arguments chosen from the manual and LuaJIT's source; expected results come from running LuaJIT.
 
-1. **Every type name and every member name is declared once,** in plain records too. The check is built (types.md, "Our conventions"); what
-   broke it before is in `data/conventions/repeated_types.txt` and `data/conventions/repeated_members.txt`. Several types have the same field if `extends` says so.
-   Open: how the cases of a `OneOf` share the field that tells them apart, and how types share a field that is optional or narrower in
-   one of them. Until then, new code that needs this adds to the list. Names from outside, such as the browser's, are only used where we
-   talk to it.
-2. **Types that are declared more than once:** 729 of 2,081 names (report ad2d62fd697a65ca7). 98 groups are surely one thing, such as 28
-   rectangles, and become one before `File` is designed. `Options` alone is declared 528 times.
-3. **Rules of form as data:** a form that is refused, what is written instead, and nothing about either in the program. "forbidding
-   inconsistency in general": the name of the module's table and whether there is one, `local function` or another way, several names
-   assigned at once, the case and construction of names. A rewrite that can't be shown to change nothing is reported, not written.
-4. **`error` goes** ("forbidden"), about 1,000 places: failures are results.
-5. **What is written twice,** functions as well as types, found by comparing their trees; and forms that are rare beside a common one,
-   which nobody has a rule for yet. Both are proposed to a person.
-6. **Where our conventions are.** The style, the rules of form and names, and `lua/pdog/conventions.lua` belong together in a place whose
-   name says that they are ours and what each is. The parts that apply them know nothing about ours.
-7. The formatter: named items of a table that doesn't fit get a line each, and only plain lists are filled (the assistant's choice, "up
-   to u"). Working out a style from existing code, with conditions "depending on whether 'exceptions' can be grouped", isn't built.
+## The type checker and the language
 
-Formatting the repository waits for 3 and 4, as they change the layout again.
+- **Subtyping instead of `OneOf` in our code.** `OneOf`, enums, DUs and literal types "can be a thing, HOWEVER we want to avoid using them ourselves imo", "ideally sooner rather than later".
+  `extends(Circle, Shape)`, with "exhaustiveness for subtyping"; the error comes first, then our code changes ("context poisoning"). Enums are subtypes without data, each a declared value,
+  never strings ("eww strings"); text only where something leaves the program. Code asks the value instead of listing cases: "closed sets ever being right should be rare". A lint of ours
+  refuses code that lists cases, unless the type is in "a comprehensive list", with the reason it can never grow. In the way: any `{}` passes as an enum value until newtypes exist.
+  Not a one-to-one replacement. Another candidate, "worth evaluating as one potential solution with tradeoffs": the interpreter pattern (`BoardEdit = { add = , remove = }`), which only
+  helps where code doesn't need to know the case ("possibly...").
+- **Newtypes** ("newtypes my beloved"), "we should use newtypes liberally", with lints for "avoiding bare string/number". No cost at runtime.
+  - A named type is a type of its own, also of a `String`, `OneOf`, `List` or another module's type ("why do we have aliases at all"). `--: local Foo = module.Foo` is only a short name
+    ("oh. yeah."), `Foo` or `ModuleFoo`. Done for `String`, `Number` and `Boolean`; missing for the rest.
+  - `SongName = Name` is distinct; `extends(SongName, Name)` makes it count as a `Name` ("`SongName: Name`"). `FileName` doesn't promise that a folder takes it ("depends on fs").
+  - "faux refinement types forbidding casts that dont go through the single blessed constructor": only `share_of` makes a `Share`. Lists need immutability first.
+  - Operators have signatures (`is_operator(Moment, "-", Moment, Duration)`); without one it's an error. `==` between two types that are the same at runtime is an error.
+- **Errors as types, and several ways to return.** No `error` (about 700 calls left outside the checker and tests). A function returns the result or why there is none, and the caller checks
+  ("i dont like DUs... alas...", "idk i guess we do need a DU after all. OneOf it is..."). The shared `Result` with five endings goes ("im gonna cry bruh. why is this in result",
+  "result still seems very sus"); the user's idea is "subclassing...": each error is its own type, and a function says `returns(Content, Nil)` and `returns(Nil, ReadError)`, "as long as
+  they're compatible with each other" ("probably"). `Nil` is "clearly a type". "idk about having DUs but i guess this specifically is a decently standard pattern in lua". Try it on
+  reading files first and show the user the names before building on them.
+  - A function type with several returns is `Function(args, ret, ret, ret)`. Parameter names are "pretty important, maybe make them mandatory"; `{ from = Position }` "doesnt work" for fields,
+    as it has no order. Functions without a body here are declared as empty functions with a signature.
+  - An error is never a string ("why would errors ever be strings"), nor is what tells errors apart: a plain field (by metatable is "so hacky") with a declared value. Our code calls it
+    `is`, `kind`, `type` or `tag`; it becomes `discriminator` ("i dont have any better ideas").
+  - A reason as text is "awful horrible"; today's reasons are English text. A problem could be an interface; "either the way we handle it is consistent or it's not one thing". Being stopped
+    isn't a problem. What types can refuse isn't a failure. What carries values in a `OneOf` is "just DUs but idk about unions".
+  - Two fixes that don't wait: reading can't end with "unclear", and what was done but failed afterwards is not unclear.
+- **Answers returned, not passed to callbacks** (settled.md). Trial on branch `pausing` (report abfa7f9ee1223d961): works. Needs first: how failure is reported; forgetting a cleanup that
+  waits must not pass silently; a whole-program check that nothing pauses where it can't (drawing); the JavaScript; the `error` in `lua/pausing.lua`. Before the trial the user said
+  "weird control flow just seems... bad in general" and "coroutines as objects in general are questionable". Idea: stopping never resumes the function and closes what it opened;
+  open: two waiters on one answer, closing that takes time.
+- **Readonly, immutable and linear types.** To be designed with the user; "how do we stop the type system from runaway complexity". Comes before the callback conversion.
+  - `immutable(var, T)` as a fact about a value, "temporary immutable when you know you're the only owner"; inferred and written in. "readonly vs immutable": readonly is "I won't change it",
+    immutable is "nobody changes it". Both hold all the way down. Readonly is the default, "mut and immute both explicit", in every place of an annotation.
+  - Settled December 30: one can tell from any signature, without reading the code, whether what is passed can be changed, also for file-local functions. "if external functions need to
+    change it it kinda needs to be mutable": then its source says so too. What only its maker changes needs no word; filling is making ("about eventually immutable").
+  - "writeback into annotations to prevent it from changing". A table is filled, then put somewhere, and "only changed before": "that's linearity" (put somewhere at most once; an open file
+    used up exactly once). A signature says whether it borrows or keeps. "constructing all at once is more consistent": immutable records are written in one go.
+  - Built, switched off (types.md, "Readonly"): `find_mutable.lua` finds what is missing. Not built: writing `Mutable` in, error messages, the generators. `Mutable` is a provisional name.
+  - The signature at the top comes first: "the first list is supposed to be the signature", `is(out, List(String)); is(one, Condition)`, with results, checked "for validation" against the
+    body (inferring them was "does it matter").
+  - Order, each step finished for all code ("ideally no half finished step"): filled before put somewhere; the few causes of most `Mutable`; readonly; immutable with lists; what must be
+    closed. "soontm".
+  - Then also check that a function named with a verb changes something and others don't.
+- **Names that can't be wrong** ("our names should be forbidden to be wrong", "dies. needs to be enforced"): see "Working with code". Includes locals and parameters ("all names need to be
+  clear"); a duplicate "is not the real issue"; what does something else is "a different action". What names are for: "the names have to be *correct*, forcing ambiguity due to a reader not knowing makes no sense". Start from the grammar in ~/git/rhizone/step-experiments, without its word definitions ("llm slop").
+- **"everything has to be semantic"** and "fully structured" ("just saying things is bullshit"): `{ Number, Number, Number }` for a color is wrong. "maybe a tiny fraction of stuff cant be
+  checked". How far this goes isn't settled.
+- **Annotation imports:** requiring a file only for its types is a defect; "valid only for annotations", never circular ("i despise circular imports").
+- **Writing inferred annotations in** (report ab25e3cc5f6427ef5): every parameter and return type, not locals. Types of the file and of directly required modules; if a type and its parent
+  both fit, ask. Check what it writes for generics before applying it, and list every annotation written. A written one that no longer fits is an ordinary error; note in
+  `lua/annotated_lua/walk.lua` that rewriting is built only once needed.
+- **What is there from the start is declared like anything else** ("built into checker is very worrying"; the checker's own can be "can be intrinsics/builtins"). Done for Lua's library. Missing:
+  `String`, `List`, `is` and the like, and `io`, `os`, `ffi` in a file only the one permitted file sees. In the way: `OneOf` takes no `T`, and nothing can say an argument is a type.
+  "pcall is fine no? error not fine" is done; `LuaErrorMessage` as a newtype ("neat") waits for newtypes.
+- **Lints:** `extends` lower than needed; types that LuaJIT or JavaScript run badly.
+- **`inline_for_typechecking()`** was agreed for any function and left out of the checker without a decision. Unfolding needn't end (a function passed to itself).
+- **Array accesses proven in range,** as in Wuffs. Number types with ranges, facts from conditions and loops, sizes in types; no proof search. Runtime checks stay at first, as a checker
+  bug would corrupt memory. Consider non-integers, NaN, changing values, shared memory. Measure what the checks cost.
+- **Still refused though correct:** `pairs` stored under an annotated function type; using `b` after testing only `a` in `local a, b = s:match(...)`.
+- **Speed and quality** (target in settled.md): "cost shouldnt escape individual functions", and "inference needs to be correct too". Ideas, none built: unpack kept types only when read
+  (about 150 MB less per full check); walk only files that read a changed type; hash in the kernel (AF_ALG fails here) or keep the checker running. Positions of other files' nodes
+  (`places` in `interface.lua`) are in no unit, so an added comment leaves messages stale. A default worker count is unset (`CHECK_WORKERS`).
+- The user on the checker's tests: "regression tests as in what if our checker becomes unsound again".
+- **Tests too slow for every run** (`places.lua`, `moments_test.lua`, `deep_test.lua`, `kept.lua`) have no home; `tests/all.lua` runs them with the random ones.
 
-## Next, in this order
+## Working with code
 
-From December 30. Quotes are the user's, the rest is the assistant's.
+A part of the app for any project and language ("pdog is meant to be everything", "why do you always assume external"), the same in the editor, command line and for an agent. Lua first;
+`normalize` is "prior art". It comes before more rebuilding on interfaces: "why the hell are refactors expensive". "this is a fucking ux design task":
 
-1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
-2. **Holes in the type checking,** as everything else relies on it.
-   - A function that other files get has a declared type. What the checker infers from a body, such as `{ stop = Function({}, {}) }`, is "not a type". On December 30, 14 functions returned that where an `Operation` with `cancel` was meant, without an error.
-     The check is built (docs/types.md, "Our conventions"). 1,462 functions broke it on December 31: `data/conventions/undeclared_functions.txt`. They get their types folder by folder, which shortens the list.
-     A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
-   - Names in files without types are compared with the types they are used on (docs/types.md, "Files without types"). Not yet in the 13 tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, and in the checker's own files.
-   - The methods of a resource are found by their names as text (`remote_methods.cancel` in `lua/web/resource_server.lua`), so an old one isn't noticed.
-   - Planted mistakes that nothing noticed are gone through. Edge cases for Lua's own functions are written by hand (below).
-3. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
-   - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
-   - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
-   - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
-   - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
-4. **An icon for Edit:** a pencil.
-5. **The rest of the type checking,** "also pretty critical". The order is the assistant's.
-   - **Subtyping instead of `OneOf` in our own code:** `Shape`, with `extends(Circle, Shape)` and `extends(Rectangle, Shape)`, and "exhaustiveness for subtyping": an error where a case is forgotten. The error comes first, then our code is changed. It doesn't wait longer because of "context poisoning": whoever reads our code writes more of it.
-     Enums are the same without data, and never strings ("eww strings"): `Left`, `Right` and `Center` are each a `TextAlignment`, a value declared once and referred to. Text is only used where something leaves the program, such as in a saved file, and is converted there.
-     In the way: such a value is an empty table, and the checker lets any `{}` pass as one. Most `OneOf`s in our code are enums.
-     "closed sets ever being right should be rare": code asks the value, such as an alignment for the position of the text, instead of listing the cases. Then a subtype that an extension adds needs no change in our code.
-     A lint of ours, not the type checker, refuses code that lists the cases of a type, unless the type is in "a comprehensive list" for our code. The assistant's: the list is the only place where a type is said to be closed, with the reason why it can never grow.
-     So `OneOf` isn't replaced one to one. A tool can find the places that list cases; what they ask instead is thought through for each type.
-   - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
-   - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
-   - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
-   - **Linear types,** after `Mutable`: used at most once, for a table that is filled and then put somewhere, which can also become immutable that way; and exactly once, for what has to be closed. See "What can't change, and who owns a value".
-   - **Checking names** isn't designed yet.
-6. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
-   - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
-   - Properties are statically typed, the same for every kind of thing, and a value can be a thing. Metadata on our own code is no different.
-   - Views, searches and filters are one thing. These two are described under "Notes", but aren't about notes only.
-   - It needs a design first, which begins with how the code does each of these today.
-7. **The UI is Lua that can be changed on the screen,** and automations: below.
+- **Look around:** a project shows its few parts, what each is for and how they connect, recursively. An agent gets the top without asking.
+- **Find** by purpose, name, type or pointing on screen; aliases from the start ("aliases when..."). "Nothing found" says what was searched.
+- **See one piece:** what it's for, uses and is used by (of 500 uses, the count and a few).
+- **Make something new** starting from inputs and outputs, not a file; similar things are shown; it runs from the start and can stay a sketch.
+- **Change** it where shown; only what the change breaks is shown, apart from what was broken before.
+- **Remove:** what still needs it, and what nothing needs afterwards.
+- One general, composable query for rare questions (what something reaches, who implements an interface, who reads or writes a field, duplicates). Answers say where they may be incomplete.
+- **Change every place at once,** "ideally eventually this would be THE control surface for semantic refactors". Built for Lua (`change.lua`, [changing_code.md](changing_code.md)). Missing:
+  renaming locals, file moves and `Mutable` on the same base; moving code to another file; previewing and listing what can't be decided, then checking and saving all or nothing; keeping the
+  request so it can be undone, varied and compared. Nothing about a single change is built in ("hard coding is forbidden").
+- **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
+- **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
+  undefined word or an alias (`delete_file` when "delete" is an alias of "remove") is an error, per piece as it's rebuilt, with no exception list. Names from C, protocols and formats are
+  known by their declaration. Review each term that [vocabulary.md](vocabulary.md) replaced before making it an alias. `check_names.lua` has no vocabulary yet.
+- **Agents must know the commands:** "they have to FUCKING KNOW ABOUT THE TOOL" (in the text they read before each step, outside this repository).
+- **Searching functions by type** like Hoogle ("pdog hoogle when"), for our Lua "*for now*"; "name still helps tho", "aliases/fuzzy search esp. based on declared aliases/synonyms of the
+  words in the name". Synonyms are declared per word; synonym matches rank lower.
+- Tests are slow after a small change: 73 of 133 test files, 73 s, because many start the whole app.
 
-**Vector instructions** don't depend on any of these and can be done at the same time as anything after the cleanup: "wouldn't be super low priority". See "Vectors" below.
+## Conventions and consistency
 
+"forbidding inconsistency in general".
 
-## Older steps, from December 29
+- **Each type and member name is declared once** (checked; exceptions in `data/conventions/`). Open design: how `OneOf` cases share the discriminator, and how types share a field that is
+  optional or narrower in one.
+- **Types declared more than once** (`repeated_types.txt`; report ad2d62fd697a65ca7): merge what is one thing (rectangles, menu types) before `File` is designed; `Options` is the worst.
+  First a list saying for each duplicate (`Item`, `File`, `Entry`) whether it's badly named or the same thing.
+- **No two of our interfaces share a member name.** Cut them by what things are, not by what callers need. Idea: compare words ignoring case and underscores, also with outside names.
+- **Rules of form as data:** refused form and replacement, none built into the program: module table name and presence, `local function`, multiple assignment, name case and construction. No
+  rule is in force. A rewrite that can't be shown to change nothing is reported.
+- **Find duplicated code and rare forms** by comparing trees, and propose them to a person.
+- **Put our style, rules and `conventions.lua` together** in a place named as ours; the tools that apply them know nothing about them. Other people's Lua is left alone.
+- **Formatter:** switched off (`formatting` in `conventions.lua`) until the repository is formatted in one commit of its own, listed in `.git-blame-ignore-revs`, after rules of form and
+  removing `error`, which change layout. Not called by the app's editor, not run on Windows or by the generators that need downloads. Table items that don't fit go one per line when named
+  ("up to u"). Working out a style from code, with conditions "depending on whether 'exceptions' can be grouped", isn't built.
 
-What isn't finished here has no place in the order above yet, unless a step there names it.
+## Dependency injection, interfaces and capabilities
 
-From December 29, the assistant's order: the few causes of most `Mutable`; then 3 below, only the move; then 1, also for what was moved; then readonly,
-immutable with lists, and what has to be closed ("What can't change, and who owns a value"); then the callbacks. The move comes before readonly, so that
-all code is gone through once. 2 waits for the rules of form ("Consistency").
+Decided in settled.md, "Safety and privacy". Notifications are the first part built this way (`lua/pdog/startup/notifications.lua`).
 
-1. **Write inferred annotations in** (report ab25e3cc5f6427ef5), once the checker's branch is merged. Candidates: the types of
-   the file and of the modules it requires directly. Calls count within the file. If a type and its declared parent both fit,
-   a person is asked. Every parameter and return type gets written, locals don't; the report's design writes only where the
-   checker demands one, which is too narrow. Look at what it writes for the 21,900 places it wasn't tried on, generic
-   functions above all, before applying it. List every annotation it writes. Where a written one no longer fits: an ordinary
-   error, and a comment in `lua/annotated_lua/walk.lua` that rewriting is to be built only once it is needed.
-2. **Format the repository** in one commit with nothing else in it, once the branches above are merged, then list it in
-   `.git-blame-ignore-revs` in a second commit.
-3. **The checker, the tools and the tests are part of the app,** in `lua/`. They lie there, and `lua/pdog/start.lua start=MODULE` starts the checker, the page's
-   program, the language server and ssh's question. It loads only what it's asked to start, so that something broken takes nothing else down. Still to do: the tools
-   and tests get what they may read, write and start handed instead of taking it, and are started the same way; then types for them.
-   - **Types for them:** the files that have some are in `typed_places` of `lua/pdog/conventions.lua`; 355 have none yet: 148 of the checker, 160 of the tests and 47 tools. `syntax.lua` declares
-     the nodes of a tree. What the tests are handed has one type, `Support` in `lua/pdog_tests/handed.lua`. `write_types.lua` doesn't help with the rest: what is missing are types that nobody declared.
-     - **Reading a node by a computed name:** `node[field]`, with the names from `syntax.children`, is in `declared.lua`, `filled.lua`, `flat.lua`, `naming.lua`, `parse.lua`, `parser.lua`, `scan.lua`,
-       `still_true.lua` and `uses.lua`. It has no type, and allowing it would be unsound, as a value of a declared type can have further fields (`extends`). To decide: how these get at the children.
-     - **The type objects of `types.lua`** aren't declared: `walk.lua`, `closing.lua`, `generics.lua`, `definitions.lua`, `patterns.lua`, `interface.lua` and others are about them.
-     - **What the programs of `lua/annotated_lua` are handed** (`outside`, by `starting.lua`) has no declared type. The tools elsewhere aren't started by `starting.lua`: they take `arg`, `io`, `os` and `dofile` themselves.
-     - **`neighbors.lua`:** its `world` needs a declared type, which 56 tests use. It runs each test with `xpcall`, for the traceback; 21 files of the tests have an `xpcall`, and 33 a `pcall`.
-     - The checker refuses what some files are made of: `pcall`, `xpcall`, `select`, `coroutine` (`deep.lua`), and the metamethods `__mode`, `__newindex`, `__call` and an `__index` that isn't the class.
-   - **One file with `io`, `os` and `ffi`:** "only one file ever is allowed io/os/ffi" (the user). It needs a design of its own. In the way, of what the app itself runs:
-     - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/platform.lua` takes the collector and loads them with `dofile`.
-     - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/library_process/child_main.lua`, `sandbox.lua` and the
-       library files beside them.
-     - `lua/vulkan_loader.lua` and `lua/gpu/gpu_process_start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
-     - Processes that lock themselves in: `lua/sandboxed_process/child_start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/library_process/child_start.lua`
-       holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `child_main.lua`. What starts them has to load, hand and forget in just that order.
-     - The helpers with a start of their own, which only take `dofile`: `pdog/index_start.lua`, `files/disk_worker_start.lua`, `files/save_worker_start.lua`, `search/index_process_start.lua`,
-       `linux/daemon_start.lua`, `object_store/store_worker_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
-     - `lua/sandbox.lua` reads the modules with `io` and is loaded before there is anything that could be handed to it.
-     - `lua/script_host.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
-     Then the tools and the tests: they are what else `outside` in `lua/pdog/conventions.lua` lists.
-   - **`lua/writing/language_server_start.lua` goes** once the user has installed the extension for VS Code anew (types.md, "VS Code"). It only passes on: the extension that
-     is installed looks for the language server there.
-4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
-   computer and is put together once; a page is real HTML without hand-written JavaScript. Its first step, a rule in the type
-   checker, is dropped: the types in `lua/ui/page_description.lua` and the generated code that sends them do that. Unsolved: nothing
-   notices a read that answers differently for the same question.
-5. **The other C:** `tls.c`, `colors.c`, `write.c`, `comb.c`, then Windows. The Windows steps are tried in the virtual machine;
-   it has no graphics card or sound.
-6. **Files that are one huge function,** divided once annotations are written by the tool.
+1. **`require` only finds interfaces and helper modules;** only the composition root gets the loading function (not built). The checker reports violations
+   (`data/conventions/loaded_implementations.txt`), but not for interfaces in `undeclared_interfaces.txt` (interfaces as code can't have type parameters or methods with `self`).
+   `serving_editor.lua` and `workers_apart.lua` must be handed the socket event loop; `pdog/start.lua` adds it for every `start=` program; helper start files load implementations too.
+2. **No exchange through a shared module:** needs `Mutable` checked, and a rule that helper modules have no state that changes after loading (up to 155 files break it).
+3. The checker reports a function behind a revocable proxy whose results don't allow `nil` and the revoked-access failure.
+4. **Logging** where the composition root wraps constructors: function, object, parameters, result; interfaces say which functions aren't logged (audio samples) and which files a call is
+   about (`folders/file_call_filter.lua` gets none yet).
+5. **Rebuild one area at a time:** interfaces designed for what the best programs there can do, clear names, answers returned, constructors as ordinary functions. `Thing` and `Reach`
+   become real interfaces (steps 3-8 of report a51a1252d56233cb4, compared with its 2-4 first).
+6. **Which interfaces a program has** is stated in one place per protocol (HTTP, MCP, D-Bus, command line). An interface is named by a URL "like xmlns", only compared; optional additions keep
+   it.
+7. **Split up `Computer`** (about 80 fields): each part names the interfaces it needs, each system offers what it has, and what needs a missing one isn't offered. Needs a design, and
+   something replacing the check that no system forgets a field.
 
-## Older steps, from December 28, evening
+## Tools, tests and the one file with io, os and ffi
 
-The same goes for these.
+- **Tools and tests are handed what they may read, write and start,** and are started through `lua/pdog/start.lua start=MODULE` like the checker, page, language server and ssh prompt.
+- **Types for the unchecked files** of the checker, tests and tools (those not in `typed_places`); refactoring gets stuck in them. In the way: `node[field]` with computed names (unsound to
+  allow, as `extends` adds fields); the undeclared type objects of `types.lua`; the undeclared `outside` of `annotated_lua` programs (other tools take `arg`, `io`, `os`, `dofile`);
+  `neighbors.lua`'s `world` (56 tests); files that use `pcall`, `xpcall`, `select`, `coroutine` or metamethods the checker refuses. Inferred annotations don't help: the types don't exist.
+- **"only one file ever is allowed io/os/ffi".** Needs a design. Today: `linux.lua`, `windows.lua`, `platform.lua`; `bind/raw*.lua` and the library process files are handed all of `ffi`;
+  `vulkan_loader.lua` and `gpu/gpu_process_start.lua` use the machine's C library; the sandboxed and library process starts need a fixed load-then-lock order; helper starts that take
+  `dofile` (`index_start`, `disk_worker_start`, `save_worker_start`, `index_process_start`, `daemon_start`, `store_worker_start`, `grammar_unpacking_process_start`); `sandbox.lua`;
+  `script_host.lua`. Then the tools and tests (`outside` in `conventions.lua`).
+- `lua/writing/language_server_start.lua` goes once the user has reinstalled the VS Code extension.
+- **The other C** becomes Lua: `tls.c`, `colors.c`, `write.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
+- **Split the files that are one huge function,** once annotations are written by the tool.
+- **Generating code:** "in general we should codegen whenever possible?" Generators concatenate text today and most output isn't compared with them. A generator only knows a syntax
+  interface ("doesnt DIP make tree vs streaming a non-choice": tree, direct text or comparison behind it). Variables only come from declarations, not names (leaving it to the checker is a
+  "copout"); refusing out-of-scope use while generating ("yeah"). Start with PDF from the Arlington PDF Model (Apache 2.0, <https://github.com/pdf-association/arlington-pdf-model>) and one
+  existing generator; the user's `rescribe` has Office and OpenDocument schemas.
+- **JavaScript written by hand** ([javascript.md](javascript.md)): checked only by what compiled code uses of `text.edit`; giving a field `field:caret()`, `field:set_text()` would end that.
+  Classes that JavaScript stands in for aren't named (`svg_display_list.js` lacks `filtered_group`; whether `close`, `popup`, `window` are reached on a page is untested). The modules of
+  `page/` could become Lua against `web/browser.lua`, so the checker compares types.
+- **TypeScript finds 573 errors** in the generated page and errors in all 40 random modules (`javascript/tests/all.lua`, run by hand in `nix develop`). The seed 25 random module differs
+  between runs. The user on these tests: "yeah although it should be as a regression test not necessary for sound standard builds or no?", "we can always check/fuzz against ts right?". `to_js.lua` can't yet generate types for `handed.js` under `lua/annotated_lua/`.
+- The shell of `flake.nix` can't rebuild the bundled libraries (they need Alpine and MinGW-w64).
+- The workflows in `.github/workflows/` have never run; Windows and aarch64 steps are untried.
+- Claims that `getsockopt` keeps nothing aren't checked against the kernel source.
 
-What is in quotation marks is the user's; the rest is the assistant's summary.
+## Things, files and metadata
 
-- **Code gets the thing, not its path or a typed name.** The rule is old (settled.md: callers "don't pass IDs or addresses around";
-  "this is just basic ocaps"), and code breaks it: `files.trash` takes paths, so an item of the trash is told apart by the name that was
-  free there. "needs to be designed & fixed probably". The design is being made; it begins with where this happens.
-- **Annotation imports.** A file that needs another one only for its annotations has to `require` it for real today, which is a defect.
-  They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
-- **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (settled.md, "Code").
-  "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `lua/annotated_lua/check_names.lua` has no vocabulary.
-  All of them, also of locals and parameters: "all names need to be clear", said of `hsl(r, g, b)`, `two` and `tenths` in `lua/colors/notation.lua`. That a
-  name is there twice "is not the real issue". The grammar to start from is the one in ~/git/rhizone/step-experiments, where `hsl` is `hsl_from_rgb`; what its
-  words mean is written there as sentences, "llm slop", and isn't taken over.
-- **"everything has to be semantic"** and "fully structured": what something is or means isn't text that only a person can read, as "just saying things is
-  bullshit". So `{ Number, Number, Number }` for a color is as wrong as the name `two`. "maybe a tiny fraction of stuff cant be checked", but that the
-  checker can't tell is no excuse for being sloppy. How far down it goes isn't settled.
-- **Many windows over each other:** a window under others is cut into parts, and their number grows with the square of the number of windows (`lua/ui/window_fade.lua`):
-  26,000 for one window under 160.
-  Checking that a function named with a verb changes something, and that others don't, waits for readonly ("The language and the checker, later").
-- **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
-  keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
-  can't define their own". `shows_danger` is what it would replace first.
-- **Interfaces as code,** with a value for each field, so that metadata has something to be on (settled.md, "Interfaces"). Not
-  built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
-- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker (types.md, "Our
-  conventions"). Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
-  compare the words of names, without case and underscores, also with names from outside such as the browser's.
-- **Types with the same name.** At least 21 are called `Item`, 16 `File`, and more `Entry`. Each is either badly named or the same
-  thing declared again, as those of the menus in `lua/ui/` may be. First a list of all, with which of the two each is.
-- **Functions from one thing to another, and defaults for them:** a list of such functions by what goes in and what comes out. The
-  running app finds the way from a file to an image in it.
-- **Other people's Lua** is left alone. The app only says that our conventions exist and where the config is.
-- Branch `known-keys`: the checker tells the fields of a table apart when their keys are functions or tables. It works, isn't fully
-  checked, and isn't merged, because nothing needs it now that members are found by name.
-- **To settle later:** how an action gives out a token that leads to it again after a restart. What people say about actions waits for
-  that; ours doesn't.
-- History must not be what makes something else work: "what if history is corrupted".
-
-## Wanted, in no order
-
-What there should be. What is in quotation marks is the user's; much of it was an idea and not an order. The user put what comes next from it "on hold, there's no rush so i
-might as well think carefully about it".
-
-- **Kinds of things:** mail, calendar, chat, contacts, a photo library, music, anime, manga and other libraries, passwords, system
-  settings, printing, games, todo lists, alarms and a stopwatch, kanban boards. As kinds of things in this one app, not as apps of their own.
-- **Documentation and help,** also without a network, for many languages and for apps; and docs of our own code, with sorting,
-  filtering and search for declarations and implementations.
-- **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
-  (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
-  such as renaming: "i'm not a fan of string formatting" as the general form for that.
-- **Ideas from December 30,** none of them designed. Quotes are the user's, the rest is the assistant's:
-  - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
-    "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
-    <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
-    On a window that was made by hand for converting many pictures, and taken out again on December 30: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It takes one format for everything:
-    "what if they want to convert images to webp and audio to ogg". And "it has to beat every single app out there in terms of intuitiveness".
-  - **Putting programs together with the hands.** "*direct manip* is the right idea", not typing ("almost a century of ux design"). It "IS" programming, for anything that takes files; conditions don't belong to converting.
-    Talked through on December 30, nothing built. What isn't quoted is the assistant's, and the user said "sure" to how it runs:
-    - One works on the files themselves, in groups. Sorting a group by something and pulling a line, say at 5 MB, splits it ("webp if over 5mb else png"). What gives yes or no, or a kind, splits without a line. Where several fit, the first counts.
-    - While files are held, what takes them appears as places to drop them, found by types: first the interfaces, such as converting, which open when files are held over them. Files that a place can't take stay in the hand.
-    - With too many files for one line, it shows how many there are at each size, and only those next to the divider as files. What is drawn is bounded by the screen, whatever the number of files.
-    - Many splits: several dividers on one line; one split with a group for each value; splits that get a name. For a file one can see the splits that brought it where it is.
-    - "recursive splits": a side is a group like any other, and one goes into it as into a folder. A folder that is grabbed counts with all that is in it, however deep.
-    - A group is a function of a file. A split fills in an `if`, a drop is a call of what it's dropped on, and what comes out is a new group. A group is a place to drop too: dropping a later one on it is the loop.
-      The program is Lua, and the screen shows and changes that Lua; there is no second structure beside it. Single files picked from a group aren't part of the program.
-    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the program; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
-      Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
-    - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
-      The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
-      a program can also be started by a time or by a file that arrives, not only by hand.
-    - Order, proposed by the assistant: after names and prose are cleaned up; then showing and changing Lua on the screen, which the UI needs as well, first for the controls of a picture; then separate types for images, sounds and file formats, and `ConvertFrom`; then a small first version: drag files onto a conversion, split by size
-      with a line, see the results before Ctrl+S. The user tries it before loops, names for many files and schedules are added: "not sure/doubt it'll be 100% correct but feels somewhat correct".
-    - Open: whether the interfaces are few enough to show all of them at first.
-    - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
-  - **The UI is Lua that can be changed on the screen.** What is wrong today: "the fact that our ui is hardcoded at all". Talked through on December 30, nothing built. What isn't quoted is the assistant's.
-    - A UI file in a format of its own would be code too ("what's the difference between data and code"), and so would a structure that Lua is generated from ("whats the difference between the structure and the lua"). So the default UI is Lua, checked and
-      sandboxed like the user's own, and it can do nothing that the user's can't. Changing it on the screen changes the Lua. The app doesn't have to understand all code for that, and it's the same work as for automations, which need it anyway.
-    - **Controls of a window:** a function for each type gets the open items and returns the main row. By default that is what people do most with the type; for a picture: previous, next, zoom, Edit, Share, Delete. Edit and Share are groups:
-      a click shows their actions in the row. A group can contain one more level, and an action can be in several groups. An action says itself which groups it belongs to. Share, Delete, Search and Close are in every window, at the end and in the same order.
-    - **Recently used** actions of the type are on a secondary bar (the user's idea), so the main row never changes by itself. This replaces adding a button by hand. In the command palette, recently used is global.
-    - **Groups made by hand,** by dragging one button onto another. While dragging, it's visible whether the button will be moved or grouped. Without a name, a group shows the icons of its actions.
-    - **A selection** gets the row of the type that all items share. It says what is selected ("198 pictures, 2 texts"), and a click on one of these narrows the selection to it. An action that isn't possible for some says so before the click ("Rotate 195 of 198").
-    - **Shortcuts:** buttons show them while Ctrl is held. A click on a shortcut, wherever it's shown, changes it. The marking menu no longer adapts to use; it's changed by dragging entries, also from the row.
-    - **Context menu:** "right click can show the context menu and seven directions". The menu takes the place of one of the marking menu's eight directions; the assistant would take the lower one, and its action moves into the menu.
-    - **Settings** in a window with search: first what was changed, then groups by purpose, each setting with where it applies; shortcuts on a drawn keyboard. Also reachable from the tray menu.
-    - **Search** finds actions, groups and settings by aliases: "we should have a complete set of aliases". A check refuses an action without any. It also finds words with typos ("like 'trun' or 'rotte'"). Whether it does today wasn't checked.
-    - **Learning from wrong guesses:** "we want to approach zero". Somebody who opens Share, doesn't find Resize and then uses it from Edit gets it in Share too, from the first time on. Giving up counts as well. The app only adds, at the end of a group, and
-      removes only what it added itself and what was never used there. What the user moved or removed always wins.
-    - **Folders:** three functions, for the look of one file (by its type, the same in search results and on the shelf), for the arrangement, and for which files are shown in which order. An arrangement is a function like any other. Most need no code: a property of the
-      files gives their position or size (a timeline, a map, areas by size), or one arrangement contains another. It has to find the files in the visible part without going through all. Here changing the UI needs a mode of its own, as dragging moves files.
-    - **Rejected by the user:** a UI made from the interfaces, as that puts every action in a toolbar; adding a button by dragging it out of a menu, with pins, by a right-click on the row, or from a window with all actions
-      ("why is everything inside a menu", "listing them all out is clutter").
-    - **Open:** which changes on the screen turn into which changes of the Lua; what such a function is given; how the app knows that actions belong together; the player and the search window; updates of a default that the user has changed.
-  - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
-    Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
-  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29. "for all vector ops obviously we'd need vanilla as fallback": other processors, and web pages.
-    The assistant's: each operation is described once, and plain Lua and the vector versions are generated from that, with the same results. The app chooses at startup by what the processor supports.
-    Useful where many files are processed ("batch"): encoding and decoding images, resizing, checksums.
-  - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". The type checker trusts `lua/annotated_lua/lua_library.lua`, and `library_test.lua` compares it with LuaJIT by calls with random arguments.
-    Of 284 mistakes planted there, the tests missed 36 (`data/tests/annotated_lua/unnoticed.txt`), mostly in `assert`, `string.match`, `gmatch` and `gsub`. Nobody has checked how many of those are harmless.
-    The assistant's: arguments chosen by hand from the manual and LuaJIT's source, in addition to the random ones; the expected result always comes from running LuaJIT. Then the same mistakes are planted again, and each one still missed is looked at.
-  - **Array accesses proven in range by the type checker,** as in Wuffs (the user's example). Today each access to a `bind.memory` is checked at runtime. The assistant's: number types with ranges, facts from conditions and loops, memories with their size in the type;
-    the checker doesn't search for proofs, so it stays fast. A mistake in the checker or in `lua_library.lua` would then corrupt memory and break the sandbox. So the runtime checks stay in at first, and one that fails on a proven access shows a mistake in the checker.
-    To consider: numbers that aren't integers, NaN, facts about values that change, shared memory that another process shrinks. Not measured yet: what the runtime checks cost.
-  - **Notes.** Still being discussed ("we're not done"), nothing built. What isn't quoted is the assistant's.
-    - What people note down is "structured data": a list, a phone number, a sketch, a photo, and also "browser bookmarks... cli commands... software...". That it's only text while somebody writes it "is as idiotic as saying programming languages are text"; "if anything the text is garbage".
-      For "milk, eggs, bread", writing is right.
-    - Not a mode of its own: what somebody keeps are the same things that the app shows already.
-    - **All notes in one place.** That is what makes Notion, Obsidian, Evernote and the like similar, and what sticky notes, Notepad and Word don't have. It contains what the user wrote or kept, not every file on the disk. A note that sticks to a thing is there too.
-    - **Where a note belongs** can be set before, while or after it's written, and changed at any time. Many people sort their notes as they write them. "or when youre jotting something down in a rush": then nothing is asked, and the note is in "unsorted notes" until it's put somewhere.
-    - **Links.** A link is words in a sentence that are connected to a thing; there is no syntax for it in the note ("i hate dsls"). Writing the link makes the thing, not the first click on it. Editing the words doesn't change what the link is connected to.
-      The rest of this point is the assistant's:
-      - Something that is only mentioned isn't stored as a note. It exists as long as something mentions it, so a corrected typo leaves nothing behind. As soon as it has text, a property or a sticky note, it is kept.
-      - A list "Not written yet" shows what is mentioned and has no text. While somebody types a link, existing things are suggested, and it shows when the link would make a new one. Two things that turn out to be the same can be joined.
-      - A thing that the user hasn't named is called what the links to it say, with several links what most of them say. Editing a link never changes a name that the user gave.
-    - **Typing Markdown, BBCode, wikitext and the like** ("dwim?", the user's idea, not decided): a way of typing, never what the note is. The rest is the assistant's:
-      - `**bold**` becomes bold and the marks disappear. One Ctrl+Z gives back exactly what was typed. Where languages disagree, Markdown's meaning is used, and that can be changed.
-      - Typing a closing mark at the end of something steps out of it, however it was started: `]]` after a link that was picked from the suggestions, `**` after Ctrl+B. No closing marks are added by themselves in notes.
-      - Ctrl+B at the end of bold text steps out as well, and pressed again goes back in. Whether the next letter will be bold is shown at the cursor.
-    - **Grouping by properties,** not by tags: "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A property says how the two are related, and its value can be a thing. A folder is a property with one value; nobody has to use folders, and everybody can.
-    - **Properties are the same for every kind of thing** ("files should not be specialcased") and "statically typed". Today a file's properties are written into its extended attributes and everything else's into the store; declaring a type is optional; a value can't be a thing.
-      Tags are values of a property that says what they are for, "`content_tags` or similar", name open. Tags from other programs don't say what they mean, so they stay under a plain name.
-    - **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". There is one way to say what should be shown, everywhere in the program, and whatever can be typed there can be kept. The rest is the assistant's:
-      - One that is kept has a name, and can have a color, an arrangement and settings. It exists even if nothing matches. Removing it doesn't remove what it shows.
-      - "Unsorted notes" and "Not written yet" are such views, not hardcoded. So a search has to be able to ask for what is missing: no place, no text, nothing that links to it.
-      - What is written while a view is open gets a property for each condition that exactly one settable value fulfills: "work" and "not done", but not "work or study" or "longer than a page". If it still doesn't match the view, it stays visible while it is being written, and says that it won't be shown there later.
-    - **Every way to look at notes is supported,** also those that the assistant doesn't find useful: a graph of the links, a folder tree at the side, a canvas, a note for each day. "we need to support everything".
-    - **A vault is a saved view** ("'saved views'..."), so there is nothing to build for vaults alone. In two threads of the Obsidian forum, people split their notes so that the rest is out of the way and so that they notice where they are. What annoyed them: deciding where a note goes, switching, forgetting the other vault, no links between them, and setting up each one.
-      What has to be really separate goes into another instance of the program (below), not into another store of the same one.
-    - **Permissions belong to the place:** "if it's in x it has x permissions in x". They are never combined, so they can't contradict each other. Where else a thing is and who can change it there is shown to its owner, and the consequence of putting it somewhere is shown immediately.
-      In several places it is the same thing by default. It can be forked: separate from then on, or following the original until it is changed. Keys while dragging, not decided ("ok possibly"): none moves it, Alt keeps the same thing in both, Ctrl copies, Ctrl+Alt makes a copy that follows. What will happen is shown at the cursor.
-      For this, the store has to give access to a group and not only to one thing, and without the titles of linked things outside it.
-    - **A page** that shows a table, a checklist and a picture: "the page is a thing", "the table is a thing". The page only shows the table, so deleting the page doesn't delete it. What prevents this today is that views are hardcoded.
-    - **Tens of thousands of notes** are normal, so a list by date isn't enough. The assistant's ideas: record what was open when a note was written, to find it by that, without showing the note there; show related notes while somebody writes a new one.
-    - **General form,** the assistant's: things (also parts of things, days and times), connections between things, and functions that select or show things. A sticky note, a reminder, a backlink, a page and a trip are connections; a search, a table and a map are functions.
-    - **Keeping something** ("save this webpage") means to have a thing; when it's needed is often not known. People rarely want the page, but what is on it, such as a recipe or a receipt. One function for everything, with an interface that each type implements: what of it is kept.
-      If a type has no implementation: a picture of what is on the screen, and its text where the app exposes it.
-    - Exists without a UI: `lua/notes` reads and writes the notes of Obsidian, Logseq, Org, Joplin and Notion, updates links when a note is renamed, and saves a text without asking for a title or a place ([notes.md](notes.md)). The app uses it only for search and tasks.
-    - What other notes apps have and this one doesn't, from the assistant's memory: working on a note with others, sync and phone apps, databases with fields and views of one's own, backlinks, a page for each day, links to single lines, saving web pages, finding text in photos.
-    - "sticky notes + hotkey": a global shortcut opens a new note, without asking for a name or a place. "the notes you write with the hotkey shouldnt all be sticky".
-    - A sticky note reminds at the right moment without being looked for. It sticks to a thing, not to the screen, and is shown where that thing is. "page and project are things", like files, people, programs and other notes, so there is no rule for each.
-      A note that is in the way is "in the wrong place"; closing it is no answer to that.
-    - What is open in other apps comes from one interface with several implementations: a browser extension, accessibility, the files and folders that a process has open, media players, window titles. None of it was tried for this.
-    - Sticking a note, the assistant's idea: the note is put on the thing and pressed down, also on a paragraph or on a file in a folder, and pulled off again. A reminder is a note that is stuck to a time.
-    - Open: sticking a note to something that isn't on the screen; whether related notes can be found well enough.
-  - **Separate instances that can be locked down.** "if you need private stuff for work just. make another instance", with "fully lock down work stuff like enterprise grade" as a bonus. "we want the groundwork to be there". Every layer is "composable + dip + optional". The rest is the assistant's.
-    - An instance is defined from outside: where its store, settings and cache are, and which abilities it is handed. Whoever sets it up decides that: a company, a parent ("parental control"), or the user.
-    - From inside, the abilities can only be reduced.
-    - Layers: a user or a sandbox of its own, as two instances of the same user can read each other's files; encryption with a key of its own; the list of abilities; a log of what leaves the instance.
-    - Encryption needs one place through which everything is written: the store, large contents, caches, the clipboard history and temporary files. Not checked: how many places write files today.
-    - The user of an instance always sees that somebody else decides, what is restricted and what is logged; there is no setting that hides it. Deciding the list gives no right to replace the program. Whoever controls the computer can still do both.
-  - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
-    Running extensions made for those in ours: "TEMPTING".
-  - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
-  - **OSD and widgets,** as in the user's Quickshell configuration. Both show a value, and differ in when they are seen. What was wrong there: "no direct manip", and that one can't make a clock of one's own by changing its fields.
-  - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal". A miss can't be taken back, so letters are only shown where it's known that the field isn't for a password.
-  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. A pack opens as a page and
-    can be tried in its window ([key_sounds.md](key_sounds.md)); nothing sounds while other windows have the keyboard. If that is built: where each key has a sound of its own, somebody who hears them, also in a call or a
-    recording, can work out a password. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
-  - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
-- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes, and it has one
-  ([screens.md](screens.md), "The tray icon").
-- **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
-  login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
-- **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". `lua/agent_sessions/`
-  runs them (agent-sessions.md), in a process that stays ("ideally i'd want the session to survive everything restarts", "its more about api stability"); missing
-  are a view, starting that process from the app, trying the agents that speak ACP, and what is said about background tasks. Tried with Claude Code 2.1.355: a message can't be sent to a subagent over JSON, it
-  always reaches the main session.
-  What the user said of the view: on the phone the "same thing as pc ideally", so starting sessions as well as answering; it opens with a "full restore of last state", and with "the
-  list by default". A phone can be allowed everything. "wasnt it supposed to be a thin client?": what is open is kept on the computer, where the page keeps it in the browser's tab today, and
-  can be listed and brought back ("'sessions'/'tabs' that i can manage/bring back"). Open: whether all devices share what is open, or each has its own. The phone caches what it has seen.
-- **The page without a connection,** "not high prio": "bonus points if a bunch of stuff works/can work clientside". The assistant's: a service worker, which needs HTTPS, for the page's program and
-  pictures, and IndexedDB for the rest. What was typed stays marked as not sent until it has arrived, and an answer to a request that is over by then counts for nothing else. Browsers may delete
-  what they keep, so the page asks them not to and says so if they refuse.
-- **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", for a few of
-  family and friends as well as for a company's. The assistant's: a computer gets out of a bad upgrade by itself, as nobody may be able to reach it then: it
-  goes back unless the new version shows in time that it works. Open: data that a new version has converted already.
-- **A small system of its own to boot into,** "huge impact" and "pretty big", "but not necessarily high prio": "being able to, for any distro, add a boot
-  entry with a minimal immutable ish version where `everything` can run to undo an update from inside the mini version". The assistant's notes, nothing
-  tried: it uses nothing of the installed system and is never updated together with it. There has to be something to go back to, such as generations on NixOS
-  or a Btrfs snapshot; elsewhere it has to be kept before the update. In the way: encrypted disks, Secure Boot, small boot partitions, and that there is no
-  desktop for windows. It would also help with a full disk, a forgotten password, and getting files off a system that doesn't start.
-- **Going back to the app's own last version.** `bin/pdog` deletes the copies of older versions that don't run, so after a broken update there is only git.
-- **Getting what isn't here,** begun with "automatic lsp acquisition? or does that belong as part of a broader thing". It isn't only for programs ("'get me
-  this... *program*' specifically?"): also fonts, dictionaries, models, schemas, extensions. Places to get things from, by the user: "dafont, google fonts",
-  "github, huggingface, maybe gitlab, codeberg, sourcehut, s3/b2/r2 etc", SMB. Installing is separate: "if it has reason to be separate then it just is separate".
-  The assistant's: whoever needs something only says what, and not where it comes from. Some places know projects, versions and licenses, others only hold
-  files. Either it's known what is needed, or somebody looks through a catalog. Where it came from and its license stay with it. Nothing is downloaded without
-  asking, unless a setting allows it. A project can say which version it needs. Schemas are downloaded already, in a way of their own.
-- **Clouds, and what runs in them,** "just part of everything": Wrangler, the APIs of AWS and Google Cloud, workerd, LocalStack, `act` (GitHub Actions on one's
-  own computer), Cloudflare's Kitesurf (a browser engine that runs on Workers). Deno's celld was named too; it has no more releases and is being merged into workerd.
-  The assistant's: LocalStack speaks the API of AWS, so the same code can control either.
-- **Folders on SMB,** such as a NAS or a Windows share: one more implementation of `Folder`, beside SFTP, WebDAV and S3.
-- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and its relatives ([extensions.md](extensions.md)). Missing:
-  which updates there are, which needs a marketplace to be asked; other programs, GNOME Shell being the next that fits.
-- **Who gets which version:** "phased rollouts should just be compositions", and "same with perhaps a/b testing, feature flags etc". Picking computers, waiting,
-  and what counts as better are functions ("we can run arbitrary code so").
-- **Settings of every program,** as in ~/git/rhizone/settings: described by data or by Lua, one interface, and written once on top of that. Schemas that
-  exist are read: GSettings, JSON Schema, NixOS options first, then others. Installing, updating and removing software is "yes, big gap".
-- **Which interfaces a program has** is said in one place for each protocol (HTTP, MCP, D-Bus, a command line), and an interface is named by a URL "like
-  xmlns", which is only compared. Optional additions keep the URL, anything else gets a new one.
-- **Models that run here** (llama.cpp, whisper.cpp, vision.cpp, downloads from Hugging Face): the same code, processes of their own, an interface for
-  each task and none for "AI".
-- **Functions over code,** for viewing and for editing: "arbitrary functions that we can do to code", each says what it needs. Views such as a graph don't
-  know that it's code. "ideally eventually this would be THE control surface for semantic refactors".
-- **A folder's items:** looks that follow from properties and from states (hovered, open in a window, selected), also as the same highlight wherever a
-  thing is shown. Items glide to their place when they're sorted, or when the window is resized. As an option, they move out of the way of a window on
-  top, "especially if transparency-aware"; then nothing has to be darkened under it.
-- **A past state** can be dragged into a folder, as a copy, or onto the shelf, where it stays as long as something has it.
-- **Turning a model** with the keys is in steps; holding a key should turn it smoothly.
-- **Shortcuts for the whole desktop** shouldn't be proposed with Ctrl ("ctrl for global binds is weird").
-- **Saving made of parts, and history that is optional.**
+- **Code gets the thing, not a path or typed name** ("needs to be designed & fixed probably", "this is just basic ocaps"; `files.trash` takes paths). First the trash hands out the trashed item and Undo keeps it, so
+  Undo no longer acts on another file moved to that name (report a51a1252d56233cb4, steps 1-2).
+- **`File` designed anew:** one reference that survives saves; its content at a moment is a separate read-only value. The four property functions leave it; metadata is kept in one place for
+  everything, never in extended attributes (find where the app writes them; others' attributes can be read). The user hasn't ruled on this. Branch `file-views` (reports a51a1252d56233cb4,
+  ab3cd017a151fe59f) waits for it, unmerged.
+- **No separate system for properties or metadata:** "'property' makes no sense in general no?". What is said about a thing is a value of an ordinary type that refers to the thing, in "the
+  same" type system as all code and things; "files should not be specialcased". Anyone can define such types. What belongs together is one value (a size, not a width and a height). This
+  replaces `search.property`, its fixed kinds of values, `set_property` and extended attributes. Also for our own code (typed, a weak table keyed by the function, "should be an
+  implementation detail"; `shows_danger` moves there first).
+  - Proposed: the relational model, with a repository for each type; folder columns, sorting and filters are functions from a thing to a value; a browser gets columns and editors as
+    interfaces and knows nothing of the types. Parts of a picture as in W3C Web Annotation. Needs type parameters in interfaces.
+  - "who the fuck says fs is authoritative": a picture is an object of pdog's, and a file is a place where its content is stored. Whether a copy is the same thing "depends on semantics":
+    the types say it (an invoice has a number), and so do different actions (a backup, a new invoice from an old one), each recording what it did.
+  - Open: changing a type that has stored values; which object changes when a value shown for a copy came from the original.
+- **Templates from copy-and-edit** ("we should be able to extract templates from copy-and-edit"): what differs between the examples becomes the parameters of a function (anti-unification).
+  Proposed: when an invoice is copied again, mark what was changed the previous times and not yet this time. Related to repeating what was done to one file for others.
+- **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". One way to say what is shown, and anything typed can be kept, with name, color, arrangement, settings; it
+  exists when empty. Search can ask for what is missing. What is written in a view gets the properties its conditions imply uniquely, else says it won't stay there.
+- All of the above needs a design that starts from how the code does each today.
+- **Functions from one type to another, with defaults:** a list by input and output; the app finds the path (file to image).
+- **Converting is an interface,** from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`, "whatever works": only `ConvertFrom(Result, Source)`. Conversions declare it, so the app finds
+  what a thing can become.
+- **A token an action gives out to find it again after a restart** is to settle later; what people say about actions waits for it.
 - **Tagging parts of an image,** and reading its text.
-- **Presets for the abilities** that an app is handed.
-- **Sync, S3, backup.** Sending to a device nearby (AirDrop and the like).
-- **Default handler** for the kinds of files that the app supports; the user has to be asked.
-- **Fun:** looks, movement and sound that aren't plain, and no assumption in a design that rules them out.
-- **Native UI** (GTK, Qt, platform apps) and macOS, once things work.
-- **Systems:** package managers, virtual machines in each other, a distribution of our own.
-- Token counts with several tokenizers ("low prio"), "card's fields for now mostly".
-- **Managing a whole computer:** "why cant we edit and manage every os' settings/packages". That each program needs work of its own is no
-  reason against it: "if we dont do it who will". ~/git/rhizone/settings describes the settings of programs. ~/git/rhizone/run-game (runtimes and
-  saves of games) is "super niche so fine to not move up".
-- **Data from services:** browser history, YouTube and Spotify history, seen as something other than a "big list"; the goals of ~/git/pad.
-- **Sync from anywhere to anywhere:** "any source/target, any direction, any method of reconciliation".
-- **Several things in one window:** "layout? grid, rows, cols, canvas/freeform etc etc? timeline?", "possibly calendar too". Where the side
-  preview is, in the window or in one of its own, with a "global toggle for default".
+- **A past state** can be dragged into a folder (a copy) or onto the shelf.
+- **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
+- The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
+- **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
+- Undo goes to an earlier value everywhere, as settled.md says. Some code still has each change know its own way back (`take_back`). The log is planned in [program.md](program.md), "Planned: the log". An ending program or a mounted drive has no Undo.
+
+## The UI is Lua that can be changed on the screen
+
+"the fact that our ui is hardcoded at all". Designed in talk on December 30; not built. The default UI is checked, sandboxed Lua that can do nothing a user's can't, and changing it on screen
+changes the Lua (a file format of its own would also be code: "what's the difference between data and code", "whats the difference between the structure and the lua"). Same work as automation.
+
+- **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
+  are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
+- Recently used actions of the type on a secondary bar (the user's idea), replacing adding a button by hand; global in the command palette.
+- Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
+- A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
+- Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
+- "right click can show the context menu and seven directions": the menu takes one of eight (probably the lower), its action moves into the menu.
+- **"Show in folder" in the right-click menu** waits for the menu that can hold more than eight entries: every window's eight places are taken, Close and Copy path included.
+- Settings window with search: changed first, then by purpose, each with where it applies; shortcuts on a drawn keyboard; also from the tray.
+- Search finds actions, groups and settings by aliases ("we should have a complete set of aliases"; a check refuses actions without), with typos ("like 'trun' or 'rotte'"; not checked today).
+- Learning from wrong guesses ("we want to approach zero"): an action sought in Share and used from Edit is added to Share the first time, also after giving up. Only appends, only removes its
+  own unused additions; the user's moves and removals win.
+- Folders: one function each for a file's look, the arrangement, and filter and order, composable, working without visiting every file. A mode for editing, as dragging moves files.
+- **Rejected by the user:** a UI generated from interfaces (every action in a toolbar); adding buttons by dragging from a menu, pins, right-click on the row or a window of all actions
+  ("why is everything inside a menu", "listing them all out is clutter").
+- Still to design: which screen changes become which Lua; what the functions get; how actions are known to belong together; the player and search window; default updates to changed parts.
+- Building the UI in the app: "wysiwyg css + html editor".
+- **Areas for arranging things anywhere:** "sticky areas (optionally freeform) in various places", "might need canvas (infinite, 1d infinite, finite, toroidal etc)", "and 3d transforms (or
+  arbitrary remapping)) (but not monolithic)". What "sticky" means is open. Proposed: layout (where the items are), space (finite, endless, wrapping around) and projection (a function from the
+  screen to the space, as `lens/lens.lua` has for drawing and clicking) are separate functions that can be combined, generalized from boards. In a wrapping space, one item can be visible
+  several times. An endless one needs an action that brings all items into view.
+
+## Other UI
+
+- **Replaceable interface text:** "arbitrary replacement of ui text a la ~/.config/quickshell/", where `Config.speak` changes each label when it's shown. Speech styles, the person's own wording and
+  translations are all functions that can be replaced and combined. An element says by its type whether its text is interface text or content, so the checker reports each place that doesn't.
+  Interface text keeps the values in it apart from its template, so that the name in "Move “notes.txt” to trash" stays as it is. Search still finds an action by its original label.
+- **Emoji shortcodes outside open text files** (built for those: documents.md): most other fields, such as search and rename, neither replace nor suggest them, and neither do fields in the web page.
+- **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
+  `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
+- **Controls from a signature,** "design automation", "should internally be just another projection of the api": "buttons to do arbitrary things", "drop areas to do arbitrary things",
+  "multiple drop areas for multiple inputs; and multi select for list inputs". "ok example of real world usecases":
+  <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/> (PDF tool, disk usage, converting many pictures). On a hand-made batch converter,
+  since removed: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL", "what if they want to convert images to webp and audio to ogg"; "it has to beat every single app out there in terms
+  of intuitiveness".
+- **A folder's items:** looks from properties and states (also shown wherever a thing is), items glide on sort and resize, optionally move out from under a window on top ("especially if
+  transparency-aware").
+- **The menu with all actions** must become something else ("what would games do"); groups in the row would replace it.
+- **Choosing a color** ("why no picker alongside the preset list (and isn't it more standard to have a grid than a list)", "up to u"): one small window for color, fill and picture
+  background: named preset grid, recent colors, lightness/strength field, hue and transparency sliders, code to type or copy, eyedropper instead of "Pick from screen", no "Other…"; the
+  selection changes while dragging. The user tries it before it's final. Also: the first stroke after choosing a color by keyboard draws nothing, and clicking elsewhere discards typed text.
+- **Notices with actions** (button after the text; notice stays while hovered or focused): would shorten messages about drops on the desktop, clipboard history, note indexing, downloads,
+  "Load anyway", formula save, Retry, schema choice, missing FFmpeg (Build), shortcut commands (Copy), limits (open the setting). Not asked for.
 - **A preview while a key is held,** and actions and information on hover, "kinda like a marking menu".
-- **Window arrangements:** saved, loaded, several at a time, with metadata. Snapping, for windows and for resizing, with "a way to specify what to
-  snap to". One folder shown by several windows that stay in step ("a thought experiment for now").
-- **The menu with all actions** has to become something else; "what would games do". Groups in the row would replace it: "The UI is Lua" above.
-- **Interactive images:** links in areas, layers, "paperdoll dress up or scratch off one image to see another below". Areas, masks and scratch depth
-  are fields too.
-- **An editor of our own,** with language support of our own "eventually", and keys as in Vim or Emacs "maybe". A color to show as transparent.
-- **Terminal programs managed and wrapped** ("would/could we be managing and wrapping tuis").
-- **More than one person at a time:** other people's pointers, drawn as windows so that nothing clips them; multi-seat. A small menu that the pointer
-  carries along, as a "temp clipboard".
-- **Building the interface in the app:** "wysiwyg css + html editor". Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things
-  the app thinks are friction)" (never discussed further), MIDI controllers and rigging (low priority).
-- **On a phone alone,** with the computer off: Termux, by the user's answer "no and termux".
-- **An LLM app** that isn't bound to one program: "VERY difficult to design". Nothing of SillyTavern in particular goes in, except reading its files.
-- **Files of proprietary programs,** converted by those programs where the person has them.
+- **Several things in one window:** "layout? grid, rows, cols, canvas/freeform etc etc? timeline?", "possibly calendar too"; side preview inside or in its own window, "global toggle for
+  default".
+- **Interactive images:** linked areas, layers, "paperdoll dress up or scratch off one image to see another below"; areas, masks, scratch depth are fields.
+- **An image viewer on an interface,** trial on branch `image-fields` (report a2c8b18b500683443), unmerged: `ImageField` draws an area into a target, made from file content, SVG or shader;
+  it held for all three. Before the real one: turned pictures take 53-341 ms a frame (edges computed on the CPU); loading, empty and failed look the same; no GLSL compiler; `w`/`h` names;
+  what "actual size" means without pixels; a shader that never ends can freeze the desktop. Then the text editor the same way, then the views in `lua/pdog/ways/`.
+- **Turning a model** smoothly while a key is held.
+- Fun: looks, movement and sound that aren't plain, and no design that rules them out.
+- "bonus points" for page and app: long lists with logarithmic size bars ("maybe size could have logarithmic bars on their columns?").
 
-## LuaJIT
+## Automation and putting programs together
 
-"minor perf improvements" that the user expected to be here. Neither is started or designed. The source stays ordinary Lua and still
-has to run on the stock LuaJIT, only slower (the assistant's condition).
+- **When this happens, do that:** notifications and sounds for anything; custom actions (the user's script for file pages: random item, next numbered file, copy path, open an address made
+  from the name); automation over many files such as renaming, and "i'm not a fan of string formatting" as its general form. A small interpreted language is expected but can't be designed
+  properly yet.
+- **Putting programs together by hand.** "*direct manip* is the right idea", not typing ("almost a century of ux design"); it "IS" programming, for anything that takes files. Nothing built;
+  the user said "sure" to how it runs.
+  - Work on files in groups; sorting a group and dragging a divider splits it ("webp if over 5mb else png"); yes/no or kind splits without a line; first fit counts; several dividers, named
+    splits; "recursive splits": go into a side like a folder; a grabbed folder includes everything in it.
+  - Holding files shows drop targets found by type (interfaces such as converting first, opening on hover); unfitting files stay in hand. Drawing is bounded by the screen (counts per size,
+    only files near the divider).
+  - A group is a function of a file, a split an `if`, a drop a call; dropping a later group on an earlier is a loop. The program is Lua and the screen edits it. Single files picked aren't
+    part of it.
+  - To run: "check once + permissions dialog (iff necessary) + loadstring"; grabbing files permits them; results are written on Ctrl+S; calls pause, so loops can be stopped.
+  - Also wanted: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g.
+    %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc". (A counter depends on group order; a date must say which date; programs can also start by time or file arrival.)
+  - Order: after cleanup and on-screen Lua (first picture controls), separate image, sound and format types and `ConvertFrom`, then drag onto a conversion and split by size with preview before
+    Ctrl+S; the user tries it before loops, batch names and schedules ("not sure/doubt it'll be 100% correct but feels somewhat correct").
+- **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
+- **Every major image format in a fresh download:** WebP, AVIF, GIF writing needs a library each person builds.
+- **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands",
+  "intuitive for llms". Today `pdog/startup/single_instance.lua` matches options by hand. Generate commands, help and errors from the descriptions in `web/resource_server.lua`; say what
+  happened and which command does the other likely thing (`--new-window`). Missing: what an action applies to is decided in window code, and actions have no results.
+- **Who calls:** "we cant travel up parent processes? obviously still can be manipulated but still". Show the process chain on first use; the person chooses how far the answer reaches; a
+  broken chain is unknown.
 
-In a fork of our own, as patches in this repository that `lua/built_from_source/luajit.lua` puts on the pinned version, one for each improvement. After every
-update, the result is compared with the unchanged LuaJIT on random programs, as a patch can still apply and be wrong.
+## Notes
 
-- **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
-  one in a table or taking it out of a trace.
-- **Vectors that are written out,** agreed on December 29, after types and readonly: a type for several numbers at once in the compiler, and Lua that calculates
-  with it. SSE2 first, as every 64-bit PC has it, then AVX2, and NEON on ARM. It's for wherever the processor draws: with `graphics_card = "none"`, on Windows, and on computers whose graphics card we can't use.
-  It follows [Mike Pall's plan of 2012](http://lua-users.org/lists/lua-l/2012-02/msg00207.html). Instructions defined by a template of machine code are an
-  ability; other code only gets the finished vectors. It begins with one type and what the loop of `raster.image` needs, to see whether it's worth the rest.
-  Measured on a Ryzen 9 9900X, a picture with soft parts at 1920×1080: 13.9 ms with branches, 4.9 without, as it is now; gcc -O3 without branches 0.97 with SSE2 and 0.32
-  with AVX2. If the patch gets out of hand: machine code made by Lua, for the few loops that need it.
-- **Vectorizing plain loops** by itself: not planned. "Umm, err ... that's really tough" (Pall), and a mistake in it could break any loop.
-- A candidate, not asked for: compiling the making of a function whose captured variables never change (`FNEW`). A loop that makes a
-  callback each time isn't compiled today: about 80 ns for each, against 1.5 for returning the answer.
+Still being discussed ("we're not done"), nothing built.
 
-## The language and the checker, later
+- Notes are "structured data" (list, phone number, sketch, photo, "browser bookmarks... cli commands... software..."): text only while being written ("is as idiotic as saying programming
+  languages are text"; "if anything the text is garbage"). Writing is right for "milk, eggs, bread". Not a mode of their own. All notes in one place, including notes stuck to things.
+- Where a note belongs can be set before, during or after, or not at all ("or when youre jotting something down in a rush": then "unsorted notes").
+- **Links** are words connected to a thing, no syntax ("i hate dsls"); writing the link makes the thing; editing words keeps the target. Mentioned-only things aren't stored; a "Not written
+  yet" view lists them; suggest existing things while typing and show when a new one would be made; merge duplicates; an unnamed thing takes the name most links use.
+- **Typing Markdown, BBCode, wikitext** ("dwim?", undecided) as input only: marks become formatting, one Ctrl+Z restores the typed text, Markdown wins conflicts (configurable), a closing mark
+  or Ctrl+B steps out of formatting, no auto-closing, the cursor shows whether the next letter is bold.
+- **Properties, not tags:** "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A folder is a one-value property nobody has to use. Tags become values of a property named for
+  their purpose (`content_tags` or similar); others' tags stay under a plain name.
+- "Unsorted notes" and "Not written yet" are saved views. **Every way of looking at notes** ("we need to support everything"): link graph, folder tree, canvas, daily notes.
+- A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
+- **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
+  somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
+  follows. The store must give access to a group without linked titles outside it.
+- A page shows a table, checklist and picture; each is a thing of its own ("the page is a thing", "the table is a thing"). Hardcoded views prevent this today.
+- Tens of thousands of notes are normal: find by what was open while writing; show related notes while writing a new one.
+- General form: things (also parts, days, times), connections (sticky note, reminder, backlink, page, trip) and functions (search, table, map).
+- **Keeping something** ("save this webpage") means having the thing; each type implements what of it is kept (a recipe, a receipt); else a picture of the screen plus text.
+- "sticky notes + hotkey": a global shortcut makes a note without asking; "the notes you write with the hotkey shouldnt all be sticky". A sticky note sticks to a thing, not the screen ("page
+  and project are things"), reminds there; one in the way is "in the wrong place". A reminder is a note stuck to a time. Open: sticking to something not on screen.
+- What other apps have open comes from one interface (browser extension, accessibility, open files, media players, window titles); none tried.
+- Exists without UI: `lua/notes` reads and writes Obsidian, Logseq, Org, Joplin and Notion ([notes.md](notes.md)). Missing versus other apps: collaboration, sync and phone apps, database
+  fields and views, backlinks, daily pages, line links, web clipping, OCR.
 
-- **What can't change, and who owns a value:** `immutable(var, T)` as a fact about the value, "temporary immutable when you know you're the only owner",
-  linearity; inferred and written in like other annotations. The worry: "how do we stop the type system from runaway complexity".
-  "soontm": before the callbacks are converted, because closing and stopping depend on it. To be designed with the user. So far:
-  - "readonly vs immutable": readonly is "I won't change it" and takes both kinds of values; immutable is "nobody changes it".
-  - The assistant's: both hold all the way down. A list of one type can be passed as a readonly list of a more general one. What has a
-    single owner can become immutable without a copy. If an open file has to be used up exactly once, forgetting to close it is a type
-    error; then a stopped function has to run to its end, as the event loop can't just forget it.
-  - Readonly is what one gets without writing anything, "mut and immute both explicit". The assistant's, from a trial (branch `readonly`): that goes for
-    every place in an annotation, also fields, results and items: `lines = Mutable(List(Mutable(Line)))`. It says what is done through that place, not
-    whether a field can be assigned, so storing something needs no word. A table that is written out for a local can be filled by whoever wrote it.
-    Readonly doesn't cover what a function in the table does when it's called. Filling a cache counts as changing.
-  - "writeback into annotations to prevent it from changing": the checker works out where `Mutable` is needed and writes it in. From then on it compares, and
-    a function that needs more than it says is an error. What is no longer needed can be taken out by itself, except in interfaces, where it can be meant.
-  - What the trial showed on December 29: with 22,400 `Mutable` in our code and 15,100 in what is generated, all files pass, at about the same speed. Three
-    quarters only hand something on. Finding them took 19 rounds over all files and has to become one pass. Not built: writing them in, error messages, the generators.
-    About 3,300 are of `Json`, which is one type for everything: calendar and contact files, among others, are read, changed in place and written.
-    The trial's own rules cause about 1,900 in our code: a local that begins with a table that is written out and later gets another one; a
-    result that is `Mutable` as a whole because what it brings is; and a list in a new table, which its maker can't fill without a word.
-  - Built on December 30, switched off (types.md, "Readonly"): one pass finds what is missing, `find_mutable.lua`. On that day's code the trial's rules needed 38,256 `Mutable`,
-    23,181 of them in our own code; now it's 18,068 and 12,708. Not built: writing them in, and the generators. Taking out single writes hardly helps: most places have several causes.
-  - Settled with the user on December 30: `Mutable` is there so that one can tell, without reading the code, whether something that is handed over can be changed. So every signature says it, also of
-    functions that only their own file uses. "if external functions need to change it it kinda needs to be mutable": then the place it comes from says it, too, a local as well. What only
-    the function that made it changes needs no word. Filling a table is making it: after that `List(String)` isn't changed, which may be "about eventually immutable".
-  - The signature comes before writing `Mutable` in. It stands at the top of the function: "the first list is supposed to be the signature", which is `is(out, List(String)); is(one, Condition)`.
-    That was settled on December 19, in an earlier project of the user's, where it replaced `params` and `returns`. The results are to be said there, too (December 30).
-    On December 19 they came from the body and nothing was written ("does it matter"); now they are "for validation": the body is checked against them.
-    The user's form for a function that returns in several ways is a line for each: `returns(Song, Nil)` and `returns(Nil, String)`, "as long as they're compatible with each other".
-    That is "probably": as many values on each line, and the values tell which line it was. So once `song` is checked, the checker knows what `why` is. `Nil` is "clearly a type"; it doesn't exist yet.
-    Open: whether failures are returned like this, too, instead of as a `OneOf`. The user: "idk about having DUs but i guess this specifically is a decently standard pattern in lua".
-  - An error is never a string ("why would errors ever be strings"), and neither is what tells errors apart. That is a plain field; by the metatable is "so hacky". What's in the field is
-    declared once and referred to; the assistant's idea: an empty table, as each is equal only to itself. Our code has four names for the field today, about 8,200 `is = "..."`, 1,700 `kind`,
-    440 `type` and 20 `tag`. The assistant's conclusion from the next point: `discriminator`, first said by the user as a joke, then taken: "i dont have any better ideas".
-  - What names are for, December 30: that whoever reads the code, mostly an LLM, gets it right from the words alone and doesn't have to guess or go and look. "the names have to be *correct*,
-    forcing ambiguity due to a reader not knowing makes no sense". So things that mean something different have different names, and things that mean the same have the same one. How common, how long or
-    how much used elsewhere a word is doesn't count.
-  - `type` alone is ambiguous, also in code, and a definition in the docs doesn't change that for whoever reads the name. So the name says which: `c_type` for the field of a C struct, `lua_type`,
-    `media_type`, and `data_type` for one of a type system in general ("sounds about right"). What isn't one of those gets the name of what it is: `"ext4"`, the `type` of a mounted disk today, is the
-    format of its file system. Where a format of others says `type`, as a browser does for a dropped file, that stays where it's read. Renaming waits for the vocabulary.
-  - `Mutable` is only a name for now, as a refactoring can change it.
-  - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
-    that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
-    once. A signature has to say whether a function borrows what it's given or keeps it.
-  - "constructing all at once is more consistent" (said as a joke, and the assistant agrees): an immutable table with fixed fields is
-    written out in one go. Only lists, maps and sets are filled step by step.
-  - Trials on December 29, rough counts of our code without what is generated: of 5,052 declared table types, 1,652 are never seen to change and have only plain data in them, and
-    1,547 more have functions in them. With 1,618 of the first made immutable, the checker had 153 errors, 151 of them for filling a table step by step; with the
-    lists in them, 677, about 360 of them for handing a list to a function that takes a `List`. Of 4,251 tables that are made in a local and put somewhere, 80 are
-    changed through the local afterwards in the same function, and there are 119 such changes in functions inside.
-  - "Only one owner" can't hold for everything: of about 13,800 times that a table is put somewhere, it's somewhere already about 1,700 times and is of a type that
-    changes, as in `there[id], order[#order + 1] = own, own`. One owner is only asked for where it's needed: to become immutable, and for what has to be closed.
-  - Of 245 functions that return a part of what they're given, 23 have callers that change it and callers that don't. So no notation for "as changeable as what was given".
-  - Order, each step merged once it holds for all of our code ("ideally no half finished step"): filled before it's put somewhere; then the few places that cause the
-    most `Mutable`; readonly; immutable, with lists; what has to be closed.
-- **Types of our own for plain values** ("newtypes my beloved"), such as `Name`, `ReadProblem`, `Moment`, `Duration`. They cost nothing at
-  runtime. Talked through on December 29, not decided as a whole; the notations are made up. So far:
-  - Two kinds (the assistant's). A `Share` is a number between 0 and 1: it can be used as a number by itself, and operators on it give a number.
-    A `Moment` is only stored as a number and never becomes one by itself.
-  - "faux refinement types forbidding casts that dont go through the single blessed constructor": a `Share` is "whatever share_of checks", and
-    nothing else makes one. The assistant's: `--: Share = made_by(share_of)`, where `share_of` is an ordinary function that returns the value or
-    nil and looks only at what it's given. For lists this needs immutable first. Where there is nothing to check, as with `Moment`, anyone can make one.
-  - December 30: "we should use newtypes liberally", with lints for "avoiding bare string/number". "`SongName: Name`": a `SongName` is a `Name`, an `AlbumName` too, and neither is the other.
-    `FileName` is one as well, but doesn't promise that a folder takes it, as that "depends on fs": the folder says so when saving.
-    `SongName = Name` is a type of its own, and `extends(SongName, Name)` makes it count as one. Without that line, as for `Moment = Number`, it's only stored as one.
-  - Settled later on December 30, after "why do we have aliases at all": if a type gets a name, it's a type of its own, also a `String`, a `Number`, a `OneOf` or a type of another module.
-    `--: local Foo = module.Foo` is only a short name in its file for the same type ("oh. yeah."). Such a name is `Foo` or `ModuleFoo`, the two cases that the user named.
-    - Done for `String`, `Number` and `Boolean`. Missing: a `OneOf`, `List`, `Map`, `Set`, `Optional` or generic type that gets a name is still only short for what it stands for.
-    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. This hardly matters once our own code has no `OneOf`.
-  - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
-    is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
-    do something different for each, as the types are gone at runtime.
-  - `==` between types that differ at runtime is allowed, as in Lua, and false. Between two of ours that are the same at runtime, such as a `Moment`
-    and a `Duration`, it is a type error, because LuaJIT could say that they are equal.
-- Lints: `extends` that is lower than it has to be; types that LuaJIT or JavaScript run badly.
-- Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
-- **`OneOf`, enums, DUs and literal types** "can be a thing, HOWEVER we want to avoid using them ourselves imo", and "ideally sooner rather than later",
-  like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
-  texts, 151 only types of ours. What takes their place is subtyping, also for enums ("Next, in this order"). An earlier candidate, "worth evaluating as one potential solution with tradeoffs":
-  `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
-  what counts is whether code has to know which kind it has at all ("possibly...").
-- **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
-  intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
-  way: `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
-  - Done for Lua's own library: `lua/annotated_lua/lua_library.lua`. Missing: `String`, `List`, `is` and so on, and `io`, `os` and `ffi`, which stay out of what our files see, as ours is sandboxed;
-    their types go in a file that only the one file gets that may use them.
-  - "pcall is fine no? error not fine": `pcall` is there, with `returns(True, T)` and `returns(False, LuaErrorMessage)`, where `LuaErrorMessage = String` is a newtype ("neat"), and `attempt` is gone.
-    Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
-- **Generating code,** talked through on December 30, not designed as a whole. "in general we should codegen whenever possible?" Today more than ten generators each put Lua together from pieces of text,
-  and most generated files aren't compared with what their generator makes. What isn't quoted is the assistant's:
-  - A generator only knows an interface that it hands syntax to, one function for each kind of syntax, generic in what an expression and a statement are. "doesnt DIP make tree vs streaming a non-choice":
-    behind it can be a tree, text that is written right away, or a comparison with the file that is there. Turning a finished tree into text is a walk that calls the same functions.
-  - Leaving a variable that doesn't exist to the checker afterwards is a "copout" (the user). So a variable is only had by declaring it, or from what a library or another file really has, and reading one takes that and
-    not a name. The writer refuses one that is used outside of its block, while generating ("yeah").
-  - To start with: PDF, from the Arlington PDF Model (tables of all objects and their keys, Apache 2.0, <https://github.com/pdf-association/arlington-pdf-model>), for the writer in pdf_pages.md; and one of the generators
-    that exist, to see what the two share. The user's `rescribe` has schemas for Office files and OpenDocument, lists of names for them, and example files.
+## Screenshots and capture
 
-## Not planned yet
+- **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
+- **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
+- **Open immediately** ("the take a screenshot action is way too slow"; today a PNG is encoded in Lua first, blocking). Show captured pixels from shared memory (also combine screens there);
+  another process stores the unsaved screenshot as QOI (raw 33 MB at 4K is "too big"). PNG only when saved, pasted or dragged out ("shouldnt we encode only at the end", "png is too slow"),
+  with a faster encoder (row differences, previous-pixel matches, one Huffman table). Standard QOI ("idk if it's worth violating spec"). Measured, one core, 4K: app window PNG 0.91 s, fast
+  PNG 0.35 s, QOI 0.06 s; photo 4.66, 1.42, 0.15 s.
+- Capture and portal work still open is in [capture.md](capture.md).
 
-- **What is dropped where no folder is becomes a file at once,** in a folder that the app picks. It should be open and unsaved until the person saves it.
-  A dropped address of an image becomes a link file; it should show the image if the rules for loading from the web allow it, and otherwise offer to load it.
+## Windows and desktop
 
-- Trials of the app are driven by screenshots and pixel positions. The UI work may give them text to read instead.
-- `bin/luajit` and `bin/pdog` as shell made from Lua: open obstacles.
-- "Who uses this" and "what else changed when a similar feature was added" worked as lookups; asking for a place with all it is
-  linked to didn't (45 % of what a change needed).
-- The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
-- The workflows in `.github/workflows/` have never run.
-- SQLite is bound directly now (`lua/c/sqlite.lua`). Its aarch64 library was never run. The layer can't say two things yet that the
-  next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
-- The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
-  Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
-  `local a, b = s:match(...)`. What the guard doesn't notice is listed in `data/tests/annotated_lua/unnoticed.txt`.
-- The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `lua/annotated_lua/all.lua`, the others with
-  `lua/pdog_tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
-  development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
-  (`lua/pdog_tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
-- Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
-- **How an operation says how it ended** is unsolved. Every one gives a `Result` with five endings, so by its type even reading a file can
-  end with "it's unknown whether it happened". Looked at: an ending for each operation, callbacks for each ending, `Result(T, E)`,
-  effects, coroutines, two return values. Two mistakes can be fixed before that: reading can't end with "unclear", and what did happen
-  but failed afterwards ("it was renamed, but can't be found") isn't "unclear". Where an answer is there at once, nothing should use a
-  callback at all.
-  Counted on December 29, by a text search: "done" is asked for 1,212 times, "failed" 83, "stopped" 61, "not now" 31, "unclear" 13. The
-  reasons are English text in the code, so nothing can compare or translate them.
-- **Answers are returned, not handed to callbacks** (settled.md, "Interfaces"). The trial on reading files worked (branch `pausing`,
-  report abfa7f9ee1223d961, not merged). A stopped function runs to its own end, as each further wait gives "stopped" at once. Before the
-  rest is changed: how something says that it failed has to be settled, as both are in the same signatures; forgetting that a cleanup
-  waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
-  such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
-  general, before the trial: "weird control flow just seems... bad in general".
-- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Only the first point is decided; what isn't quoted is the assistant's thinking.
-  - What came of it later that day, reluctantly: a function returns either what was asked for or why there is none, as a `OneOf`, and whoever calls it checks
-    that and can return the failure as it is. "i dont like DUs... alas...", then "idk i guess we do need a DU after all. OneOf it is...". So this is where our own
-    code uses one, although it avoids them elsewhere. Two results that can each be missing also allow both or neither. Still open: what a failure has in
-    it, as a reason that is only text is "awful horrible". The assistant's: what types can refuse isn't a failure, such as a wrong argument.
-  - December 30: the shared `Result` with its five endings was objected to on December 28 already ("im gonna cry bruh. why is this in result", "result still seems very sus"). The user's idea for what
-    takes its place: "subclassing...". The assistant's reading: each error is a type of its own, `extends(NoSuchFile, ReadError)`, and a function says `returns(Content, Nil)` and `returns(Nil, ReadError)`.
-    The checker sees every `extends`, so it can tell when a case is forgotten. To be tried on reading files first, with the names shown to the user before anything is built on them.
-  - A function type with several ways to return is the user's `Function(args, ret, ret, ret)`, each `ret` a list like one `returns` line. Names of parameters are "pretty important, maybe make them mandatory":
-    what has no body here, such as `string.rep`, is declared as an empty function with a signature. For a field there is no good notation yet; `{ from = Position }` "doesnt work", as it has no order.
-  - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
-    plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
-    Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.
-  - So a problem could be an interface that answers what code asks of it, such as whether trying again helps. The user's measure: "either the way we handle it is
-    consistent or it's not one thing". By it, being stopped isn't a problem.
-  - Stopping could mean that the function is never continued, and that everything opened through what it was handed is closed. A `defer` for state of
-    one's own. The user: "coroutines as objects in general are questionable". Not solved: two that wait for the same answer, and closing that itself takes time.
-- **Blending in with the desktop:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". The first that has an
-  answer counts (the assistant's order): the app's settings, the desktop's portal, GTK's settings (`gsettings`, `settings.ini`), KDE's `kdeglobals`.
-  Missing today: everything after the portal, for light and dark and for fewer animations; a setting `reduced_animations`, `"system"` by default as with
-  `color_scheme`; fewer animations on Windows; the desktop's double click time (fixed at 400 ms), icon theme and accent color. Fonts, cursor and scroll speed weren't looked at.
-- **Waiting before what can't be taken back,** such as "undo send" for mail (the user's idea, "maybe for e.g. destructive actions"): it says what is true, "Sending in
-  10 seconds", "with send now button in case laptop super out of battery". It doesn't replace the question before deleting permanently, as nobody may be there
-  to stop it.
-- **When the state folder can't be written to any more while the app runs,** "Your changes will be lost when you restart." appears, but what is typed from then on is already gone
-  when the app is quit. Only a start chooses a place in memory (program.md).
-- **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md, "Not built"). One is kept beside the other as `stores/pdog.apart`,
-  which the app only shows as tables.
-- **Folders that can't be written to on Windows:** nothing takes their place there.
-- **Waiting on Windows:** `lua/windows/event_loop.lua` goes through everything that is watched, and all times, at every wait. `lua/scheduled_calls.lua` has the times in order.
-- **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
-  records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
-- Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
-- `lua/pdog_tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
-  have to end with the test, also when it is stopped or fails.
-- The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it
-  doesn't recognize.
-- `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
-- `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
-  decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.
-- The formatter is in and switched off (`formatting` in `lua/pdog/conventions.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
-  it wasn't run on Windows.
-  The generators that need downloaded sources weren't run with it.
-- What the computer gives the program has types now (`lua/computer/platform_interface.lua`), and the files that start the app are checked.
-  Not run since: Windows, and anything that needs D-Bus.
-- The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
-  glibc, and `lua/built_from_source/ffmpeg_build.lua` and `lua/built_from_source/image_encoder_build.lua` from start to finish. Seven short shell scripts are left, which only
-  find and start LuaJIT.
-- **Handing a picture to the compositor before the card has finished it,** with explicit synchronization (`linux-drm-syncobj`): not decided, and not tried. The program did it until December 30, with a sync file in the dma-buf
-  for the kernel to let the compositor wait. In a private sway that draws with OpenGL, 33 of 1,540 pictures at rest after scrolling were then an older one, until something else changed (21 of 980, then 12 of 560). It was 0 of 420 with
-  sway on Vulkan, and 0 of 1,540 since the picture is only handed over once it's finished. The cause isn't known, nor whether other compositors have it. It would bring the hand-over forward by the time that the card draws, 3 to 5 ms for scrolling and zooming, though
-  a screen can't show the picture before the card has finished. Films don't need it: the built-in graphics
-  shows one of 3840×2160 at 60 per second on a screen of that size without it.
+- **Blending in:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". Order: app settings, portal, GTK settings, `kdeglobals`. Missing: GTK and KDE
+  for light/dark and animations, a `reduced_animations` setting (`"system"`), fewer animations on Windows, desktop double-click time (fixed 400 ms), icon theme, accent color; fonts, cursor,
+  scroll speed not looked at.
+- **Windows in a state** (unfocused, over another window; built in part, [settings.md](settings.md)): "is it possible to make stacked windows non transparent", "not opaque just more opaque
+  (configurable)", "also potentially configurable transparency or other effect(s) for unfocused windows", "also considering clipping windows below", "only if image counts as ui that would make
+  things unreadable!", "every possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality". Not built: fading only under a view's
+  text (`readable` of a View), window shapes, states for hover, hidden, other workspace, fullscreen, tiled or floating; transitions, tint, desaturation; states for search, menus, nested parts and
+  web pages; KDE and GNOME never report "over"; another app's window moved on Hyprland or any move on sway is noticed late.
+- **Waiting before what can't be taken back,** such as "undo send" (the user's idea, "maybe for e.g. destructive actions"): "Sending in 10 seconds", "with send now button in case laptop super
+  out of battery". It doesn't replace the question before permanent deletion.
+- A window resized by hand, then "Next item": whether the size was meant for the item or the window is unsolved; not supported for now (settled.md).
+- **Every path part clickable** (from "From a file to its folder": "we should support EVERY natural way"; the user agreed to "clicking any path part
+  anywhere"): the path at the window's name is clickable ([program.md](program.md), "Show in folder"). Paths shown elsewhere aren't: the "Copy path"
+  tooltip, the metadata view, the second line of search results, dialogs. pdog in a web browser has no path at the name.
+- **Where a command-opened window appears:** "why doesnt it open on the workspace the cursor is on/under the cursor". (See questions.md.)
+- **A group of windows** that can be hidden and shown (today all or none). **Window arrangements:** saved, loaded, several, with metadata; snapping with "a way to specify what to snap to";
+  one folder in several synchronized windows ("a thought experiment for now").
+- **One process from login to logout,** started by the system in one of several ways; the Nix package exists, login start and a NixOS module don't.
+- **Notifications of other programs** in the app: undecided (questions.md).
+- **Default handler** for supported file kinds, after asking. **Presets** of the abilities an app is handed. **Shortcuts for the whole desktop** shouldn't be proposed with Ctrl ("ctrl for
+  global binds is weird").
+- **Comparing with a branch** in the file browser, not only the last commit: differing files with line counts, sortable and filterable, typed naturally; opening shows the changes.
+- **OSD and widgets** as in the user's Quickshell setup: "no direct manip" was what's wrong there, and one can't make a clock by changing its fields.
+- **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
+  a password.
+- **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key
+  sounds let listeners work out passwords. Shipping a pack or two (CC BY 4.0): "maybe yeah".
+- **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
+- Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
+- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
 
-## Questions for the user
+## Kinds of things and features
 
-- Blank lines in this repository's style: the author's are kept for now. Deciding by rule would change 38 more files.
-- Opening the page on another device: the windows and unsaved text of the desktop, or a fresh start there?
+Ideas, mostly not orders; the user put what comes next from this "on hold, there's no rush so i might as well think carefully about it". All are kinds of things in one app.
+
+- Mail, calendar, chat, contacts, photo library, music, anime, manga and other libraries, passwords, system settings, printing, games, todo lists, alarms, stopwatch, kanban boards.
+- **Documentation and help** offline, for many languages and apps, and for our code with sorting, filtering and search. "help page(s) for ur entire os", "it's already enough just to unify help
+  pages": man pages, `--help`, programs' help, linked to their thing ("x is a thing"; "one is unified 'well the docs for x is here' the other is in theory for e.g. converting into a graph of
+  things, following links etc"). "ideally we'd have a way to acquire them ahead of time lest our beloathed flaky internet stem the ability to gain knowledge" (knowing installed versions;
+  copies dated; sources such as Zeal, Kiwix, cht.sh's `--standalone-install`, the user's pointer, to `~/.cheat.sh/upstream`). After things and properties.
+- **Getting what isn't here,** "automatic lsp acquisition? or does that belong as part of a broader thing", not only programs ("'get me this... *program*' specifically?"): fonts, dictionaries,
+  models, schemas, extensions, from "dafont, google fonts", "github, huggingface, maybe gitlab, codeberg, sourcehut, s3/b2/r2 etc", SMB. Installing is separate ("if it has reason to be
+  separate then it just is separate"). Callers say what, not where from; origin and license stay with it; ask before downloading unless a setting allows; projects can pin versions.
+- **Settings of every program:** ~/git/rhizone/settings becomes part of the app, "folding their entire domain in": find, read, write, merge, version, sync, with a generated UI (ours too:
+  "Settings…" opens our file as a tree). One interface for data and Lua descriptions; GSettings, JSON Schema, NixOS options first. Installing, updating, removing software is "yes, big gap".
+- **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
+- **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
+  itself unless the new version proves itself in time. Open: data already converted.
+- **A small boot system,** "huge impact", "pretty big", "but not necessarily high prio": "being able to, for any distro, add a boot entry with a minimal immutable ish version where
+  `everything` can run to undo an update from inside the mini version". Uses nothing of the installed system; needs something to roll back to; in the way: encryption, Secure Boot, small boot
+  partitions, no desktop for windows. Also helps with full disks, forgotten passwords, rescue.
+- **Rolling back the app:** `bin/pdog` deletes older copies, so only git is left after a broken update.
+- **Who gets which version:** "phased rollouts should just be compositions", "same with perhaps a/b testing, feature flags etc"; the parts are functions ("we can run arbitrary code so").
+- **Separate instances that can be locked down:** "if you need private stuff for work just. make another instance", bonus "fully lock down work stuff like enterprise grade", "we want the
+  groundwork to be there", every layer "composable + dip + optional". Store, settings, cache and abilities are set from outside (company, parent: "parental control"); inside they can only be
+  reduced. Separate OS user or sandbox, own encryption key (one write path for store, blobs, caches, clipboard, temp files), ability list, egress log, always visible to the user.
+- **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs of Firefox, Chromium, VS Code and our windows, with "Firefox tabs sync, chromium, vscode etc state
+  sync"; running their extensions is "TEMPTING".
+- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code ([extensions.md](extensions.md)); missing: update checks, GNOME Shell next.
+- **Clouds,** "just part of everything": Wrangler, AWS and Google Cloud APIs, workerd, LocalStack, `act`, Kitesurf; Deno's celld is merging into workerd.
+- **Folders on SMB.** **Btrfs on Windows:** "filesystem 'drivers'", "we'd need to be able to install winbtrfs too". **Sync, S3, backup;** nearby sending (AirDrop-like).
+- **Sync from anywhere to anywhere:** "any source/target, any direction, any method of reconciliation (for example)". Bookmarks are one kind of end ("explicit import", "or explicit sync i guess"; import is
+  built, [bookmarks.md](bookmarks.md); `bookmark_source.lua` can't write or watch). For a browser end:
+  - Firefox: `places.sqlite` (`moz_bookmarks` joined to `moz_places`; GUID roots; tags are folders). Read a private copy of the file and its WAL, as now: reading in place blocks checkpoints or
+    misses the log. Chromium: one JSON file `Bookmarks` (`roots`, `guid`, `date_added` from 1601, checksums).
+  - Writing and watching a running browser needs a WebExtension with the `bookmarks` permission (`create`, `update`, `move`, `remove`, events); no tags; extension `id` versus file `guid` differ
+    in Chromium. Much of this is from memory, not checked. Neither BiDi nor CDP ("worst case cdp or something") has bookmarks; they could only install the extension, into a browser started with remote debugging on.
+- **Data from services:** browser, YouTube and Spotify history as more than a "big list"; the goals of ~/git/pad.
+- **Wanted in the network tools:** `dig`, `netcat`, IRC, HTTP requests, OpenAPI and GraphQL services: partly there below, nothing offers them; missing DNS record types (~/git/lua `lib/dns`) and
+  UDP.
+- **Models that run here** (llama.cpp, whisper.cpp, vision.cpp, Hugging Face downloads): the same code, own processes, an interface per task, none for "AI".
+- **An LLM app** not bound to one program: "VERY difficult to design"; of SillyTavern only reading its files.
+- **"profiler traces for various formats"**, "browsers, qml, gdb, tools people actually use, etc" (gdb meaning C: perf, Callgrind, heaptrack; Chrome traces, `.cpuprofile`, Firefox Profiler,
+  `qmlprofiler`, pprof).
+- **Systems:** package managers, nested VMs, a distribution of our own.
+- **An editor of our own** with language support "eventually", Vim or Emacs keys "maybe", a color shown as transparent. **Terminal programs managed and wrapped** ("would/could we be managing
+  and wrapping tuis").
+- **Files of proprietary programs,** converted by those programs where present.
+- **Better than VS Code:** "low prio". Same tasks in both; what's worse is a defect.
+- Token counts with several tokenizers ("low prio"), "card's fields for now mostly".
+- Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
+
+## Coding agent sessions
+
+"i want my own remote control", "it shouldnt be terminal on phone". `lua/agent_sessions/` runs them in a process that stays ([agent-sessions.md](agent-sessions.md); "ideally i'd want the session
+to survive everything restarts", "its more about api stability"). Missing: a view, starting the process from the app, trying ACP agents, showing background tasks. A message can't reach a
+subagent over JSON (Claude Code 2.1.355). Phone: "same thing as pc ideally", "full restore of last state", "the list by default", may be allowed everything. "wasnt it supposed to be a thin
+client?": what is open is kept on the computer and can be listed and brought back ("'sessions'/'tabs' that i can manage/bring back"); the phone caches what it saw.
+
+## Web page and other devices
+
+- **Without a connection** ("not high prio", "bonus points if a bunch of stuff works/can work clientside"): service worker (needs HTTPS) and IndexedDB; unsent input marked; ask for persistent
+  storage.
+- **The app in a browser without a computer** ("i like the concept but how"), not a demo: run `web/resource_server.lua` in the page, OPFS or picked folders, Web Audio, media capture, WebGPU,
+  libraries as WebAssembly. In the way: much code blocks. After `Computer` is split.
+- **On a phone alone** with the computer off: Termux ("no and termux").
+- **Missing in the page** compared with windows: setting shortcuts, Compare, "Run…", script checks and language help (needs a decision on running this computer's checkers on a device's text),
+  back navigation (folders open new windows), "Open as…", conditions as pills, sound views and process and service lists (sharing only covers one folder), history view, trash view, repository
+  signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
+- Connecting a device again with a new link leaves its earlier access valid.
+- Text fields in the page are still JavaScript, about 2,000 lines.
+
+## Platforms
+
+- **X11 and Arcan** window implementations beside Wayland and Windows (on X11 the app doesn't start; estimate for X11: 2,500-4,000 lines; Arcan only read about).
+- **macOS and native UI** (GTK, Qt) later.
+- **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
+  platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
+- **SQLite-style bindings** can't yet express memory C allocates and Lua frees, or a pointer C reads and advances.
+- Windows: `event_loop.lua` scans every watch and timer on each wait (use `scheduled_calls.lua`); nothing replaces folders that can't be written; no `disks.disk` implementation.
+- **A new window on labwc, niri, river, COSMIC and Windows can't be hidden** by "Hide all windows".
+
+## Download, readme and website
+
+- **A download for non-programmers:** none; the Windows zip (`lua/windows/packaged/package.lua`) isn't published. A repository ZIP starts on Windows 11 (unsigned warning) and on Linux only with
+  executable bits kept; without them `sh bin/pdog` fails (it could set them on its copy).
+- **The readme** for `mythomania/pandoras-glass`; draft on branch `readme` ("not shit as a starting point but not what i want", "wrong register", "its empty and not full of the right content").
+  "this readme is targeted towards users. we can show some neat features/trivia for programmers but they're not the primary audience". On top: icon, "pandora's glass" in lowercase, "- unlock
+  your computer -"; "i dont want it to sound like aislop". A list of features "misrepresents it", "no number of examples can depict that accurately". Limitations are "poisoning": "for linux and
+  windows", "needs wayland for now". Shortcuts and settings path are "worrying", `git clone` "too difficult", license a "nothingburger", the made-up garden screenshot "ew?". "readme is ux
+  design".
+- **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository with hand-written docs and changelog; reference
+  "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
+  objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is on branch `formatted-text` (still `lua/ui`); then
+  links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
+- **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
+  "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
+  i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
+- The first screen is a search field with actions; nothing shows that parts can be combined.
+
+## Performance
+
+- **LuaJIT** ("minor perf improvements"), patches on the pinned version in `built_from_source/luajit.lua`, one each, source still runs on stock; after updates compare with unchanged LuaJIT on
+  random programs. Unboxed 64-bit integers in tables and out of traces.
+- **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit" (later than the December 29 plan of compiler vectors), "for all vector ops obviously we'd need vanilla as
+  fallback": describe each operation once, generate plain Lua and vector versions with equal results, choose at startup. For image encoding, resizing, checksums, and drawing on the CPU (soft
+  picture at 1080p: 4.9 ms now, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+- Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
+- Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
+- **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).
+
+## Smaller items and known gaps
+
+- **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
+- Defects found on January 2, 2027, by reading the code:
+  - A board that is being edited takes a folder dragged out of a path, but no dropped files: one from a folder's list opens in its own window, and one dragged by its window's name does nothing.
+  - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
+    On Hyprland, `hyprland_focus_grab_v1` reports the click and keeps the keyboard in the window until then. Not known: whether the click also reaches what was clicked, what a drag
+    out of the window does, and how to tell a click on sway, KDE, GNOME and Windows.
+- Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
+- Trials are driven by screenshots; the UI work may give them text to read.
+- `bin/luajit` and `bin/pdog` as shell generated from Lua: obstacles open.
+- "Who uses this" and "what else changed" lookups worked; asking for a place with everything linked to it didn't (45%).
+- `data/x11-locale/` differs in bytes, not content, when regenerated. Six generated page files differed from their generator; nothing checks that.
+- Tests out: Unicode's test files, keymaps against libxkbcommon, programs the shell lacks. Page layout differs from Chromium in 47 of 150 random pages.
+- `pdog_tests/by_hand/running_test.lua` can leave busy loops running; they must end with the test. `terminals: interrupts_here` fails about 1 in 8 under load.
+- When the state folder becomes unwritable while running, later typing is lost at quit (program.md).
+- The disk-division warning names empty volumes whose format isn't recognized.
+- **Explicit synchronization** (`linux-drm-syncobj`) to hand over pictures 3-5 ms earlier: undecided, untried; the earlier sync-file version showed stale pictures on sway with OpenGL.
+- Archives: PDFs and database tables inside show only their name (readers take a path).
+- `.vroid` files aren't shown (undocumented format; a real file would settle the proposed preview entry in `image/flattened.lua`).
+- VRM expressions, spring bones and look-at aren't animated.
+- Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
+- Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
+- Thumbnails of a permanently deleted folder's files stay until the size limit.
+- MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
+- Sound connections: window titles in the list update only with the next sound server change.
+- Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
+- Not asked for: a place in the info panel for a window's notices and their details (which textures, which items); a help page or expandable part for the sharing window's five paragraphs; a
+  progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
+- History has no times for typing from before the last start.
+- Sound connections with chat programs, from public reports, never tried with a real client. The official Discord client records shared audio with one PulseAudio-protocol stream per playing program
+  (`application.name` "discord_capture", `media.name` "game capture"; voice input is "WEBRTC VoiceEngine" / "recStream"), so it misses programs that use PipeWire directly; unknown whether it
+  recreates captures and drops a connection, or noise-suppresses them. Vesktop (venmic) creates "vencord-sink" (muted until Vesktop unmutes it) and a virtual microphone
+  "vencord-screen-share", which it records from, and leaves others' connections alone.

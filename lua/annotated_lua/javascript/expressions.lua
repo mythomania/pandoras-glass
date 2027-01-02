@@ -596,10 +596,24 @@ return function(c)
 	expression_of.Table = table_literal
 	function expression_of.Call(node) return (c.call(node, "one")) end
 	expression_of.MethodCall = expression_of.Call
+	-- The symbol keys of the members, if the node is an interface that is declared as code: the local that holds it, or the field of a module.
+	local function interface_member_symbol_keys_of(node)
+		node = strip(node)
+		if node.type == "Name" then
+			return plan.interface_member_symbol_keys[declarations[node]]
+		end
+		local key = node.type == "Index" and strip(node.key)
+		local id = key and key.type == "String" and c.id_of(node.object)
+		local plan_of_declaring_file = id and (id == plan.module and plan or facts.modules[id] and c.plan_of(facts.modules[id]))
+		return plan_of_declaring_file and plan_of_declaring_file.interface_member_symbol_keys[plan_of_declaring_file.exported_interfaces[key.value]]
+	end
+
 	function expression_of.Name(node)
 		local id = declarations[node]
 		if type(id) == "string" then
 			return c.refuse(node, "library_value", id)
+		elseif plan.interface_member_symbol_keys[id] then
+			return c.refuse(node, "interface_used_as_value")
 		elseif c.chained[node] then
 			local js = c.chained[node]
 			js.is_chained = true
@@ -645,6 +659,19 @@ return function(c)
 			return c.refuse(node, "library_value", name)
 		end
 		local id, key = c.id_of(node.object), strip(node.key)
+		if interface_member_symbol_keys_of(node) then
+			return c.refuse(node, "interface_used_as_value")
+		end
+		local interface_member_symbol_keys = interface_member_symbol_keys_of(node.object)
+		if interface_member_symbol_keys then
+			if key.type ~= "String" then
+				return c.refuse(node, "interface_used_as_value")
+			end
+			-- One symbol per key in the whole program, whichever module asks, so nothing of the interface has to be sent.
+			local symbol_for_function = { k = "member", object = { k = "global", name = "Symbol" }, name = "for" }
+			-- The place is on the key: a source map gives a name at a place, and "Symbol" isn't a name that the Lua has there.
+			return { k = "call", f = symbol_for_function, args = { { k = "string", value = interface_member_symbol_keys[key.value], at = node.from } } }
+		end
 		if c.is_read_late(node.object, key) then
 			return c.refuse(node.object, "read_late", strip(node.object).name)
 		end
@@ -735,6 +762,8 @@ return function(c)
 			if left.type == "Call" and c.library_name(left.callee) == "type" and right.type == "String" then
 				if right.value == "nil" then
 					return binary(sign, c.value(left.args[1]), UNDEFINED, node.from)
+				elseif c.kinds_of(left.args[1]).interfacemember then
+					return c.refuse(left, "type_of_interface_member")
 				end
 				return binary(sign, { k = "unary", op = "typeof ", value = c.value(left.args[1]) },
 					{ k = "string", value = right.value == "table" and "object" or right.value }, node.from)

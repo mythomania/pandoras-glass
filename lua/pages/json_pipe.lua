@@ -1,127 +1,131 @@
--- A web engine in a process of its own that is asked in JSON, as Chromium's DevTools protocol and WebKit's inspector do it: it reads its descriptor 3 and
--- writes to 4, and each message ends with a zero byte.
---
---   asking.start(options, arguments, hearing) -> an Asked, or nil and why. options: Options: program: as linux.commands opens it. place: a folder for what the
---     engine keeps, which it may write to. Each engine needs one of its own, and it's never a person's profile. environment: more than the program gets
---     anyway. hearing: heard(message): what it says by itself. ended(why): it's gone, also after stop()
---   ask(method, params, more, told): told(answer), or told(nil, why). Never told once the engine is gone. more: fields that stand beside `params`
---   stop()
---   asking.object(fields), asking.list(items) -> a json.Json. asking.at(value, ...) -> what is there below these names, or nil. asking.text(value, ...),
---     asking.number(value, ...), asking.items(value, ...): the same, nil if it's something else
+-- Communicates with a browser engine in its own process through JSON messages, as Chromium's DevTools protocol and WebKit's inspector
+-- protocol do. The engine reads from file descriptor 3 and writes to 4. Each message ends with a zero byte.
 local commands = require("commands.process_runner")
 local json = require("web.json")
-local places = require("commands.path_capabilities")
-local words = require("commands.argument_list")
+local path_capabilities = require("commands.path_capabilities")
+local argument_list = require("commands.argument_list")
 
 local M = {}
 
 --: local Json = json.Json
+-- The fields of a JSON object.
 --: Fields = Map(String, Json)
---: Told = Function({ Optional(Json), Optional(String) }, {})
---: Options = { program = commands.Program, place = places.PathCapability, environment = List(String) }
---: Hearing = { heard = Function({ Json }, {}), ended = Function({ String }, {}) }
---: Asked = { ask = Function({ String, Fields, Fields, Told }, {}), stop = Function({}, {}) }
+-- Gets the result, or nil and an error message.
+--: EngineResponseCallback = Function({ Optional(Json), Optional(String) }, {})
+-- data_folder: a folder that the engine can write to. Each engine needs its own, never the profile of a user.
+-- environment: additional environment variables.
+--: PipeOptions = { program = commands.Program, data_folder = path_capabilities.PathCapability, environment = List(String) }
+-- on_engine_message(message): called for each message that isn't a response.
+-- on_ended(error_message): called when the process has exited, also after stop().
+--: PipeCallbacks = { on_engine_message = Function({ Json }, {}), on_ended = Function({ String }, {}) }
+--: is_data_type(PipeCallbacks)
+-- send_engine_request(method, params, other_fields, callback): other_fields are added to the message beside `params`. The callback isn't called if
+-- the process exits before it responds.
+--: JsonPipe = { send_engine_request = Function({ String, Fields, Fields, EngineResponseCallback }, {}), stop = Function({}, {}) }
 
--- The tree of what a page says to a screen reader is as deep as the page.
-local DEEPEST = 600
--- How much of what an engine says to people is kept, for why it ended (bytes).
-local MOST_SAID = 2000
+-- Large, because the accessibility tree of a page is as deep as the page itself.
+local MAX_NESTING_DEPTH = 600
+-- How much of the standard error is kept to describe why the process exited (bytes).
+local MAX_STDERR_BYTES = 2000
 
-function M.object(fields)
+function M.create_object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
 	return { discriminator = "object", fields = fields }
 end
-function M.list(items)
+function M.create_list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
 	return { discriminator = "list", items = items }
 end
 
+-- Returns the value at a path of field names, or nil.
 function M.find_nested_value(value, ...)
 	--: is(value, Optional(Json))
 	--: is(..., String)
 	--: returns(Optional(Json))
-	local now = value
+	local current_value = value
 	for _, name in ipairs({ ... }) do
-		if type(now) ~= "table" or now.discriminator ~= "object" then return nil end
-		now = now.fields[name]
+		if type(current_value) ~= "table" or current_value.discriminator ~= "object" then return nil end
+		current_value = current_value.fields[name]
 	end
-	return now
+	return current_value
 end
-function M.text(value, ...)
+function M.find_nested_text(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(Optional(String))
-	local found = M.find_nested_value(value, ...)
-	return type(found) == "string" and found or nil
+	local nested_value = M.find_nested_value(value, ...)
+	return type(nested_value) == "string" and nested_value or nil
 end
-function M.number(value, ...)
+function M.find_nested_number(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(Optional(Number))
-	local found = M.find_nested_value(value, ...)
-	return type(found) == "number" and found or nil
+	local nested_value = M.find_nested_value(value, ...)
+	return type(nested_value) == "number" and nested_value or nil
 end
-function M.items(value, ...)
+-- Returns the items of the list at a path of field names, or an empty list if there is none.
+function M.list_nested_items(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(List(Json))
-	local found = M.find_nested_value(value, ...)
-	if type(found) == "table" and found.discriminator == "list" then return found.items end
+	local nested_value = M.find_nested_value(value, ...)
+	if type(nested_value) == "table" and nested_value.discriminator == "list" then return nested_value.items end
 	return {}
 end
 
-function M.start(options, arguments, hearing)
-	--: is(options, Options)
+-- Returns nil and an error message if the program can't be started.
+function M.start_engine_process(options, arguments, callbacks)
+	--: is(options, PipeOptions)
 	--: is(arguments, List(String))
-	--: is(hearing, Hearing)
-	--: returns(Optional(Asked), Optional(String))
-	local waiting, count, said, parts = {}, 0, "", {}
-	--: is(waiting, Map(Number, Told)); is(parts, List(String))
-	local list = {} --: is(list, List(words.Argument))
-	for _, one in ipairs(arguments) do list[#list + 1] = words.create_raw_argument(one) end
+	--: is(callbacks, PipeCallbacks)
+	--: returns(Optional(JsonPipe), Optional(String))
+	local pending_callbacks, request_count, stderr_text, message_parts = {}, 0, "", {}
+	--: is(pending_callbacks, Map(Number, EngineResponseCallback)); is(message_parts, List(String))
+	local raw_arguments = {} --: is(raw_arguments, List(argument_list.Argument))
+	for _, argument in ipairs(arguments) do raw_arguments[#raw_arguments + 1] = argument_list.create_raw_argument(argument) end
 
-	local function hear(text)
+	local function handle_message(text)
 		--: is(text, String)
 		--: returns()
-		local message = json.parse(text, DEEPEST)
+		local message = json.parse(text, MAX_NESTING_DEPTH)
 		if not message then return end
-		local id = M.number(message, "id")
-		local told = id and waiting[id]
-		if not id or not told then return hearing.heard(message) end
-		waiting[id] = nil
-		local why = M.text(message, "error", "message")
-		if why then told(nil, why) else told(M.find_nested_value(message, "result") or M.object({})) end
+		local request_id = M.find_nested_number(message, "id")
+		local callback = request_id and pending_callbacks[request_id]
+		if not request_id or not callback then return callbacks.on_engine_message(message) end
+		pending_callbacks[request_id] = nil
+		local error_message = M.find_nested_text(message, "error", "message")
+		if error_message then callback(nil, error_message) else callback(M.find_nested_value(message, "result") or M.create_object({})) end
 	end
-	local run, why = options.program:run(words.create_call(options.program.name, {}, list), { process_working_directory = options.place, environment = options.environment, accepts_input = true, uses_separate_pipes = true, allows_network = nil, records_file_changes = nil }, {
+	local process, error_message = options.program:run(argument_list.create_call(options.program.name, {}, raw_arguments), { process_working_directory = options.data_folder, environment = options.environment, accepts_input = true, uses_separate_pipes = true, allows_network = nil, records_file_changes = nil }, {
 		on_output = function(bytes)
-			local from = 1
+			local start_position = 1
 			while true do
-				local stop = bytes:find("\0", from, true)
-				if not stop then break end
-				parts[#parts + 1] = bytes:sub(from, stop - 1)
-				local whole = table.concat(parts)
-				parts, from = {}, stop + 1
-				hear(whole)
+				local end_position = bytes:find("\0", start_position, true)
+				if not end_position then break end
+				message_parts[#message_parts + 1] = bytes:sub(start_position, end_position - 1)
+				local message_text = table.concat(message_parts)
+				message_parts, start_position = {}, end_position + 1
+				handle_message(message_text)
 			end
-			parts[#parts + 1] = bytes:sub(from)
+			message_parts[#message_parts + 1] = bytes:sub(start_position)
 		end,
-		on_stderr = function(bytes) said = (said .. bytes):sub(-MOST_SAID) end,
-		on_exit = function(ending)
-			waiting = {}
-			local last = said:match("([^\n]+)%s*$")
-			hearing.ended((ending.termination_signal and "ended by signal " .. ending.termination_signal or "ended with " .. (ending.process_exit_code or 0)) .. (last and ": " .. last or ""))
+		on_stderr = function(bytes) stderr_text = (stderr_text .. bytes):sub(-MAX_STDERR_BYTES) end,
+		on_exit = function(exit_result)
+			pending_callbacks = {}
+			local last_stderr_line = stderr_text:match("([^\n]+)%s*$")
+			callbacks.on_ended((exit_result.termination_signal and "ended by signal " .. exit_result.termination_signal or "ended with " .. (exit_result.process_exit_code or 0)) .. (last_stderr_line and ": " .. last_stderr_line or ""))
 		end })
-	if not run then return nil, why end
-	local own = run
-	local function ask(method, params, more, told)
-		--: is(method, String); is(params, Fields); is(more, Fields); is(told, Told)
+	if not process then return nil, error_message end
+	local started_process = process
+	local function send_engine_request(method, params, other_fields, callback)
+		--: is(method, String); is(params, Fields); is(other_fields, Fields); is(callback, EngineResponseCallback)
 		--: returns()
-		count = count + 1
-		waiting[count] = told
-		local message = { id = count, method = method, params = M.object(params) } --: is(message, Fields)
-		for name, value in pairs(more) do message[name] = value end
-		own:write(json.serialize(M.object(message)) .. "\0")
+		request_count = request_count + 1
+		pending_callbacks[request_count] = callback
+		local message = { id = request_count, method = method, params = M.create_object(params) } --: is(message, Fields)
+		for name, value in pairs(other_fields) do message[name] = value end
+		started_process:write(json.serialize(M.create_object(message)) .. "\0")
 	end
-	return { ask = ask, stop = function() own:stop() end }
+	return { send_engine_request = send_engine_request, stop = function() started_process:stop() end }
 end
 
 return M

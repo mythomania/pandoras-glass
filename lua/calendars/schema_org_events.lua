@@ -5,7 +5,7 @@ local calendars = require("calendars.calendar")
 local days = require("times.days")
 local facts = require("pages.structured_data")
 local pages = require("pages.page")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local function day_of(text)
 	--: is(text, String)
@@ -41,7 +41,7 @@ local function when_of(from_text, to_text)
 		local head, zone = text:match("^(.-T%d%d:%d%d[%d:.]*)([Z+-].*)$")
 		if not head or not zone then return nil end
 		if not head:find("T%d%d:%d%d:%d%d") then head = head .. ":00" end
-		return times.seconds(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
+		return rfc3339.unix_seconds_from_timestamp(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
 	end
 	local from, to = seconds_of(from_text), seconds_of(to_text)
 	if from then return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, to or from), zone_name = nil } end
@@ -58,25 +58,25 @@ local function on_pages(page)
 		--: is(fact, facts.StructuredDataItem)
 		--: returns()
 		local is_event = false
-		for _, one in ipairs(fact.kinds) do if one:find("Event$") or one == "Festival" then is_event = true end end
-		local from, title = facts.text(fact, "startDate"), facts.text(fact, "name")
-		local when = is_event and from and when_of(from, facts.text(fact, "endDate") or from)
+		for _, one in ipairs(fact.item_types) do if one:find("Event$") or one == "Festival" then is_event = true end end
+		local from, title = facts.find_property_text(fact, "startDate"), facts.find_property_text(fact, "name")
+		local when = is_event and from and when_of(from, facts.find_property_text(fact, "endDate") or from)
 		if when and title then
 			local event, place = calendars.new(title, when), facts.find_nested_item(fact, "location")
 			local names = {}
 			--: is(names, List(String))
 			if place then
 				local address = facts.find_nested_item(place, "address")
-				names[1] = facts.text(place, "name")
-				names[#names + 1] = facts.text(place, "address") or address and facts.text(address, "streetAddress")
-				names[#names + 1] = address and facts.text(address, "addressLocality")
-			else names[1] = facts.text(fact, "location") end
-			event.place, event.notes, event.link = table.concat(names, ", "), facts.text(fact, "description") or "", facts.text(fact, "url") or page.address
+				names[1] = facts.find_property_text(place, "name")
+				names[#names + 1] = facts.find_property_text(place, "address") or address and facts.find_property_text(address, "streetAddress")
+				names[#names + 1] = address and facts.find_property_text(address, "addressLocality")
+			else names[1] = facts.find_property_text(fact, "location") end
+			event.place, event.notes, event.link = table.concat(names, ", "), facts.find_property_text(fact, "description") or "", facts.find_property_text(fact, "url") or page.url
 			all[#all + 1] = event
 		end
-		for _, one in ipairs(fact.properties) do if one.discriminator == "thing" then look(one.nested_item) else continue end end
+		for _, one in ipairs(fact.properties) do if one.discriminator == "item" then look(one.nested_item) else continue end end
 	end
-	for _, one in ipairs(page.facts) do look(one) end
+	for _, one in ipairs(page.structured_data_items) do look(one) end
 	return all
 end
 

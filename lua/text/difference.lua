@@ -1,53 +1,48 @@
--- What is different between two texts, by lines and by words within them.
+-- Finds what is different between two texts, by lines, and by words within them.
 --
---   difference.new(before, after, how) -> work. before, after: text.piece_tree. how: ignores_space: lines that only differ in whitespace count as equal
---   work:step(lines) -> whether it is done. Does about as much work as reading that many lines, so that it can run in slices between frames
---   work.regions: once done, the Regions, in order. Between them, both texts have the same lines
---   difference.replaced(regions, before, after, from, to, length, how) -> the Regions once the bytes from `from` to `to` of what `after` was have become `length` bytes. after: as it is now.
---     Only compares the lines around the edit, so the result isn't always the shortest one
---     most: if more bytes than this would have to be compared, on both sides together, they become one region instead, and the second result is true. nil: any number is compared
---   difference.words(before, after) -> removed, added: the ranges of bytes that differ, by words; nil if the two have too little in common, or are too long
+-- A Region has whole lines, as bytes from 0. One of its two ranges can be empty. Between the regions, both texts have the same lines.
 --
--- Region: whole lines, as bytes from 0 and before `to`. One of its two ranges can be empty.
---
--- Lines that occur once in both texts are matched first (patience diff, Bram Cohen); what is between them is compared by E. W. Myers, An O(ND) difference algorithm and its variations, 1986, in
--- linear space. Where more than MOST lines differ between two matches, everything there counts as changed, so time never grows with the square of the text.
+-- Lines that occur once in both texts are matched first (patience diff, Bram Cohen). What is between them is compared as in E. W. Myers,
+-- "An O(ND) difference algorithm and its variations", 1986, in linear space. If more than MAX_EDIT_STEPS lines differ between two matches,
+-- everything between them counts as changed, so the time never grows with the square of the length.
 local pieces = require("text.piece_tree")
 
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
-local MOST = 1024
--- How often lines are matched that only occur once within what is between two others.
-local DEEPEST = 8
--- What words are compared in, at most, in bytes; and which part of the longer one has to be the same.
-M.MOST_WORDS = 65536
-local LEAST_SAME = 0.3
--- What is read of a text at once.
-local WINDOW = 65536
+local MAX_EDIT_STEPS = 1024
+-- How deeply lines are matched that only occur once between two other matches.
+local MAX_ANCHOR_DEPTH = 8
+-- Longer texts, both together, are not compared by words. Neither are texts of which less than MIN_COMMON_FRACTION of the longer one is the
+-- same.
+M.MAX_COMPARED_WORD_BYTES = 65536
+local MIN_COMMON_FRACTION = 0.3
+-- How much of a text is read at once.
+local WINDOW_BYTES = 65536
 
---: Region = { from_before = Number, before_end_byte = Number, from_after = Number, after_end_byte = Number }
+--: Region = { before_start_byte = Number, before_end_byte = Number, after_start_byte = Number, after_end_byte = Number }
+-- ignores_space: Lines that differ only in white space count as equal.
 --: DifferenceOptions = { ignores_space = Boolean }
 --: Range = { from_byte = Number, to_byte = Number }
--- Both from the first line to before the last one, counted from 1.
---: Span = { a = Number, a_end = Number, b = Number, b_end = Number, depth = Number }
---: Ids = List(Number)
---: Known = { count = Number, ids = Map(String, Number) }
--- starts: where each line starts, and at the end where the last one ends.
---: Side = { content = pieces.PieceTree, at = Number, finish = Number, rest = String, ids = Ids, starts = List(Number) }
+-- A range of lines in both texts, from 1. a_end and b_end are after the last line.
+--: CompareSpan = { a = Number, a_end = Number, b = Number, b_end = Number, depth = Number }
+--: TokenNumbers = List(Number)
+--: NumberedTokens = { count = Number, number_by_token = Map(String, Number) }
+-- line_starts: Where each line starts, and at the end where the last one ends.
+--: LineReader = { content = pieces.PieceTree, read_end_byte = Number, end_byte = Number, unfinished_line = String, line_numbers = TokenNumbers, line_starts = List(Number) }
 
 -- Two lists of numbers ------------------------------------------------------------------------
 
--- Where the shortest way from one end to the other crosses its middle, or nil if it has more than MOST steps on each side.
-local function middle(a, b, span)
-	--: is(a, Ids); is(b, Ids); is(span, Span)
+-- Returns where the shortest edit path crosses its middle, or nil if it has more than MAX_EDIT_STEPS steps on each side.
+local function find_middle_snake(a, b, span)
+	--: is(a, TokenNumbers); is(b, TokenNumbers); is(span, CompareSpan)
 	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local n, m = span.a_end - span.a, span.b_end - span.b
 	local a0, b0, delta = span.a - 1, span.b - 1, n - m
 	local is_odd = delta % 2 ~= 0
 	local forth, back = { [1] = 0 }, { [1] = 0 } --: is(forth, Map(Number, Number)); is(back, Map(Number, Number))
-	for d = 0, min(MOST, floor((n + m + 1) / 2)) do
+	for d = 0, min(MAX_EDIT_STEPS, floor((n + m + 1) / 2)) do
 		for k = -d, d, 2 do
 			local x = 0
 			if k == -d or k ~= d and (forth[k - 1] or 0) < (forth[k + 1] or 0) then x = forth[k + 1] or 0 else x = (forth[k - 1] or 0) + 1 end
@@ -70,160 +65,163 @@ local function middle(a, b, span)
 	return nil, nil, nil, nil
 end
 
--- The lines that occur once on both sides, as many as are in the same order there: pairs of indices.
-local function anchors(a, b, span)
-	--: is(a, Ids); is(b, Ids); is(span, Span)
-	--: returns(List(Link))
-	local count_a, count_b, place = {}, {}, {}
-	--: is(count_a, Map(Number, Number)); is(count_b, Map(Number, Number)); is(place, Map(Number, Number))
+-- Returns the lines that occur once in both texts, as many as are in the same order there, from the last to the first.
+local function list_unique_matches(a, b, span)
+	--: is(a, TokenNumbers); is(b, TokenNumbers); is(span, CompareSpan)
+	--: returns(List(UniqueMatch))
+	local count_a, count_b, index_in_b = {}, {}, {}
+	--: is(count_a, Map(Number, Number)); is(count_b, Map(Number, Number)); is(index_in_b, Map(Number, Number))
 	for i = span.a, span.a_end - 1 do local id = a[i] or 0 count_a[id] = (count_a[id] or 0) + 1 end
-	for i = span.b, span.b_end - 1 do local id = b[i] or 0 count_b[id], place[id] = (count_b[id] or 0) + 1, i end
-	-- The longest increasing run of places, by the smallest end for each length.
-	--: Link = { a = Number, b = Number, before = Optional(Link) }
-	local ends = {} --: is(ends, List(Link))
+	for i = span.b, span.b_end - 1 do local id = b[i] or 0 count_b[id], index_in_b[id] = (count_b[id] or 0) + 1, i end
+	-- The longest increasing sequence of indices in b, by the smallest end for each length.
+	--: UniqueMatch = { a = Number, b = Number, previous_match = Optional(UniqueMatch) }
+	local ends = {} --: is(ends, List(UniqueMatch))
 	for i = span.a, span.a_end - 1 do
 		local id = a[i] or 0
-		local at = count_a[id] == 1 and count_b[id] == 1 and place[id]
-		if at then
+		local matching_index = count_a[id] == 1 and count_b[id] == 1 and index_in_b[id]
+		if matching_index then
 			local low, high = 1, #ends + 1
 			while low < high do
 				local half = floor((low + high) / 2)
 				local one = ends[half]
-				if one and one.b < at then low = half + 1 else high = half end
+				if one and one.b < matching_index then low = half + 1 else high = half end
 			end
-			ends[low] = { a = i, b = at, before = ends[low - 1] }
+			ends[low] = { a = i, b = matching_index, previous_match = ends[low - 1] }
 		end
 	end
-	local out, one = {}, ends[#ends] --: is(out, List(Link))
+	local matches, one = {}, ends[#ends] --: is(matches, List(UniqueMatch))
 	while one do
-		out[#out + 1] = one
-		one = one.before
+		matches[#matches + 1] = one
+		one = one.previous_match
 	end
-	return out
+	return matches
 end
 
--- Takes one span off the stack and puts those on it that it splits into, the first one last. told(a, a_end, b, b_end): these differ.
-local function split(a, b, stack, told)
-	--: is(a, Ids); is(b, Ids); is(stack, List(Span)); is(told, Function({ Number, Number, Number, Number }, {}))
+-- Takes the last span off the stack, and pushes the spans that it splits into, with the first one last. Calls on_difference(a, a_end, b,
+-- b_end) for ranges that differ. Returns about how much work it was.
+local function split_span(a, b, stack, on_difference)
+	--: is(a, TokenNumbers); is(b, TokenNumbers); is(stack, List(CompareSpan)); is(on_difference, Function({ Number, Number, Number, Number }, {}))
 	--: returns(Number)
 	local span = table.remove(stack)
 	if not span then return 0 end
-	local size = span.a_end - span.a + span.b_end - span.b
+	local item_count = span.a_end - span.a + span.b_end - span.b
 	while span.a < span.a_end and span.b < span.b_end and a[span.a] == b[span.b] do span.a, span.b = span.a + 1, span.b + 1 end
 	while span.a < span.a_end and span.b < span.b_end and a[span.a_end - 1] == b[span.b_end - 1] do span.a_end, span.b_end = span.a_end - 1, span.b_end - 1 end
-	if span.a == span.a_end and span.b == span.b_end then return size end
+	if span.a == span.a_end and span.b == span.b_end then return item_count end
 	if span.a == span.a_end or span.b == span.b_end then
-		told(span.a, span.a_end, span.b, span.b_end)
-		return size
+		on_difference(span.a, span.a_end, span.b, span.b_end)
+		return item_count
 	end
-	local links = span.depth < DEEPEST and anchors(a, b, span) or {}
-	if #links > 0 then
-		-- They come from the last to the first.
+	local matches = span.depth < MAX_ANCHOR_DEPTH and list_unique_matches(a, b, span) or {}
+	if #matches > 0 then
+		-- The matches are in reverse order.
 		local a_end, b_end, depth = span.a_end, span.b_end, span.depth + 1
-		for _, one in ipairs(links) do
+		for _, one in ipairs(matches) do
 			stack[#stack + 1] = { a = one.a, a_end = a_end, b = one.b, b_end = b_end, depth = depth }
 			a_end, b_end = one.a, one.b
 		end
 		stack[#stack + 1] = { a = span.a, a_end = a_end, b = span.b, b_end = b_end, depth = depth }
-		return size * 2
+		return item_count * 2
 	end
-	local x, y, x_end, y_end = middle(a, b, span)
-	if not x or not y or not x_end or not y_end then told(span.a, span.a_end, span.b, span.b_end) return size + MOST * MOST / 16 end
-	stack[#stack + 1] = { a = span.a + x_end, a_end = span.a_end, b = span.b + y_end, b_end = span.b_end, depth = DEEPEST }
-	stack[#stack + 1] = { a = span.a, a_end = span.a + x, b = span.b, b_end = span.b + y, depth = DEEPEST }
-	return size * 2
+	local x, y, x_end, y_end = find_middle_snake(a, b, span)
+	if not x or not y or not x_end or not y_end then on_difference(span.a, span.a_end, span.b, span.b_end) return item_count + MAX_EDIT_STEPS * MAX_EDIT_STEPS / 16 end
+	stack[#stack + 1] = { a = span.a + x_end, a_end = span.a_end, b = span.b + y_end, b_end = span.b_end, depth = MAX_ANCHOR_DEPTH }
+	stack[#stack + 1] = { a = span.a, a_end = span.a + x, b = span.b, b_end = span.b + y, depth = MAX_ANCHOR_DEPTH }
+	return item_count * 2
 end
 
 -- Lines ----------------------------------------------------------------------------------------
 
-local function key_of(line, how)
-	--: is(line, String); is(how, DifferenceOptions)
+local function get_comparison_key(line, options)
+	--: is(line, String); is(options, DifferenceOptions)
 	--: returns(String)
-	if not how.ignores_space then return line end
+	if not options.ignores_space then return line end
 	return (line:gsub("%s+", ""))
 end
 
-local function side_of(content, from, finish)
-	--: is(content, pieces.PieceTree); is(from, Number); is(finish, Number)
-	--: returns(Side)
-	return { content = content, at = from, finish = finish, rest = "", ids = {}, starts = { from } }
+local function create_line_reader(content, start_byte, end_byte)
+	--: is(content, pieces.PieceTree); is(start_byte, Number); is(end_byte, Number)
+	--: returns(LineReader)
+	return { content = content, read_end_byte = start_byte, end_byte = end_byte, unfinished_line = "", line_numbers = {}, line_starts = { start_byte } }
 end
 
--- Reads some more lines; how many, 0 at the end.
-local function read(side, known, how)
-	--: is(side, Side); is(known, Known); is(how, DifferenceOptions)
+-- Reads the next lines. Returns how much work it was, counted in lines, or 0 at the end.
+local function read_lines(reader, numbered_lines, options)
+	--: is(reader, LineReader); is(numbered_lines, NumberedTokens); is(options, DifferenceOptions)
 	--: returns(Number)
-	if side.at >= side.finish then return 0 end
-	local upto = min(side.finish, side.at + WINDOW)
-	local text, base = side.rest .. pieces.get_text_range(side.content, side.at, upto), side.at - #side.rest
-	local from, count = 1, 0
-	local ids, starts = side.ids, side.starts
-	local function add(last)
-		--: is(last, Number)
+	if reader.read_end_byte >= reader.end_byte then return 0 end
+	local window_end = min(reader.end_byte, reader.read_end_byte + WINDOW_BYTES)
+	local text, text_start_byte = reader.unfinished_line .. pieces.get_text_range(reader.content, reader.read_end_byte, window_end), reader.read_end_byte - #reader.unfinished_line
+	local line_start_position, count = 1, 0
+	local line_numbers, line_starts = reader.line_numbers, reader.line_starts
+	local function add_line(line_end_position)
+		--: is(line_end_position, Number)
 		--: returns()
-		local key = key_of(text:sub(from, last), how)
-		local id = known.ids[key]
-		if not id then
-			id = known.count + 1
-			known.count, known.ids[key] = id, id
+		local key = get_comparison_key(text:sub(line_start_position, line_end_position), options)
+		local line_number = numbered_lines.number_by_token[key]
+		if not line_number then
+			line_number = numbered_lines.count + 1
+			numbered_lines.count, numbered_lines.number_by_token[key] = line_number, line_number
 		end
-		ids[#ids + 1], starts[#starts + 1], from, count = id, base + last, last + 1, count + 1
+		line_numbers[#line_numbers + 1], line_starts[#line_starts + 1], line_start_position, count = line_number, text_start_byte + line_end_position, line_end_position + 1, count + 1
 	end
-	local last = text:find("\n", from, true)
-	while last do
-		add(last)
-		last = text:find("\n", from, true)
+	local line_end_position = text:find("\n", line_start_position, true)
+	while line_end_position do
+		add_line(line_end_position)
+		line_end_position = text:find("\n", line_start_position, true)
 	end
-	if upto == side.finish and from <= #text then add(#text) end
-	side.at, side.rest = upto, text:sub(from)
-	-- A long line counts for as many as it could be.
-	return count + floor((upto - base) / 64) + 1
+	if window_end == reader.end_byte and line_start_position <= #text then add_line(#text) end
+	reader.read_end_byte, reader.unfinished_line = window_end, text:sub(line_start_position)
+	-- The number of bytes counts as well, because a line can be long.
+	return count + floor((window_end - text_start_byte) / 64) + 1
 end
 
-local Work = {}
-Work.__index = Work
+local DifferenceSearch = {}
+DifferenceSearch.__index = DifferenceSearch
 
-local function work_on(before, after, how)
-	--: is(before, Side); is(after, Side); is(how, DifferenceOptions)
-	--: returns(Work)
-	local known, stack, regions = { count = 0, ids = {} }, nil, {}
-	--: is(known, Known); is(stack, Optional(List(Span))); is(regions, List(Region))
-	return setmetatable({ before = before, after = after, how = how, known = known, stack = stack, regions = regions }, Work)
+local function create_search(before, after, options)
+	--: is(before, LineReader); is(after, LineReader); is(options, DifferenceOptions)
+	--: returns(DifferenceSearch)
+	local numbered_lines, stack, regions = { count = 0, number_by_token = {} }, nil, {}
+	--: is(numbered_lines, NumberedTokens); is(stack, Optional(List(CompareSpan))); is(regions, List(Region))
+	return setmetatable({ before = before, after = after, options = options, numbered_lines = numbered_lines, stack = stack, regions = regions }, DifferenceSearch)
 end
 
-function M.new(before, after, how)
-	--: is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(how, DifferenceOptions)
-	--: returns(Work)
-	return work_on(side_of(before, 0, before.bytes), side_of(after, 0, after.bytes), how)
+function M.new(before, after, options)
+	--: is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(options, DifferenceOptions)
+	--: returns(DifferenceSearch)
+	return create_search(create_line_reader(before, 0, before.byte_count), create_line_reader(after, 0, after.byte_count), options)
 end
 
-function Work:run_next_step(lines)
-	--: is(lines, Number)
+-- Does about as much work as reading max_line_count lines, so that a search can run between frames. Returns whether it is done. Then
+-- `regions` has the regions in order.
+function DifferenceSearch:run_next_step(max_line_count)
+	--: is(max_line_count, Number)
 	--: returns(Boolean)
-	local done, before, after = 0, self.before, self.after
-	while done < lines do
+	local done_line_count, before, after = 0, self.before, self.after
+	while done_line_count < max_line_count do
 		local stack = self.stack
 		if not stack then
-			local count = read(before, self.known, self.how)
-			if count == 0 then count = read(after, self.known, self.how) end
+			local count = read_lines(before, self.numbered_lines, self.options)
+			if count == 0 then count = read_lines(after, self.numbered_lines, self.options) end
 			if count == 0 then
-				self.known = { count = 0, ids = {} }
-				local all = { a = 1, a_end = #before.ids + 1, b = 1, b_end = #after.ids + 1, depth = 0 } --: is(all, Span)
-				local stack_of = { all } --: is(stack_of, List(Span))
-				self.stack = stack_of
+				self.numbered_lines = { count = 0, number_by_token = {} }
+				local whole_span = { a = 1, a_end = #before.line_numbers + 1, b = 1, b_end = #after.line_numbers + 1, depth = 0 } --: is(whole_span, CompareSpan)
+				local initial_stack = { whole_span } --: is(initial_stack, List(CompareSpan))
+				self.stack = initial_stack
 			end
-			done = done + count
+			done_line_count = done_line_count + count
 		elseif #stack == 0 then return true
 		else
 			local regions = self.regions
-			done = done + 1 + split(before.ids, after.ids, stack, function(a, a_end, b, b_end)
-				local last = regions[#regions]
-				local from_before, from_after = before.starts[a] or 0, after.starts[b] or 0
-				local to_before, to_after = before.starts[a_end] or 0, after.starts[b_end] or 0
-				if last and last.before_end_byte == from_before and last.after_end_byte == from_after then last.before_end_byte, last.after_end_byte = to_before, to_after
+			done_line_count = done_line_count + 1 + split_span(before.line_numbers, after.line_numbers, stack, function(a, a_end, b, b_end)
+				local last_region = regions[#regions]
+				local before_start_byte, after_start_byte = before.line_starts[a] or 0, after.line_starts[b] or 0
+				local before_end_byte, after_end_byte = before.line_starts[a_end] or 0, after.line_starts[b_end] or 0
+				if last_region and last_region.before_end_byte == before_start_byte and last_region.after_end_byte == after_start_byte then last_region.before_end_byte, last_region.after_end_byte = before_end_byte, after_end_byte
 				else
-					local new = { from_before = from_before, before_end_byte = to_before, from_after = from_after, after_end_byte = to_after } --: is(new, Region)
-					regions[#regions + 1] = new
+					local new_region = { before_start_byte = before_start_byte, before_end_byte = before_end_byte, after_start_byte = after_start_byte, after_end_byte = after_end_byte } --: is(new_region, Region)
+					regions[#regions + 1] = new_region
 				end
 			end)
 		end
@@ -232,112 +230,118 @@ function Work:run_next_step(lines)
 	return stack ~= nil and #stack == 0
 end
 
--- The start of the line with the byte before `at`, and the end of the line with `at`.
-local function around(content, at)
-	--: is(content, pieces.PieceTree); is(at, Number)
+-- Returns the start of the line with the byte before the offset, and the end of the line with the offset.
+local function get_surrounding_line_range(content, offset)
+	--: is(content, pieces.PieceTree); is(offset, Number)
 	--: returns(Number, Number)
-	local from = at
-	local first = at > 0 and at - 1 or 0
-	local function start_of(place)
-		--: is(place, Number)
+	local start_byte = offset
+	local first = offset > 0 and offset - 1 or 0
+	local function find_line_start(search_offset)
+		--: is(search_offset, Number)
 		--: returns(Number)
-		while place > 0 do
-			local window = pieces.get_text_range(content, max(0, place - 4096), place)
-			local last = window:match("^.*()\n")
-			if last then return place - #window + last end
-			place = place - #window
+		while search_offset > 0 do
+			local window = pieces.get_text_range(content, max(0, search_offset - 4096), search_offset)
+			local line_break_position = window:match("^.*()\n")
+			if line_break_position then return search_offset - #window + line_break_position end
+			search_offset = search_offset - #window
 		end
 		return 0
 	end
-	from = start_of(first)
-	local to = at
-	while to < content.bytes do
-		local window = pieces.get_text_range(content, to, to + 4096)
-		local found = window:find("\n", 1, true)
-		if found then return from, to + found end
-		to = to + #window
+	start_byte = find_line_start(first)
+	local end_byte = offset
+	while end_byte < content.byte_count do
+		local window = pieces.get_text_range(content, end_byte, end_byte + 4096)
+		local line_break_position = window:find("\n", 1, true)
+		if line_break_position then return start_byte, end_byte + line_break_position end
+		end_byte = end_byte + #window
 	end
-	return from, content.bytes
+	return start_byte, content.byte_count
 end
 
-function M.replaced(regions, before, after, from, to, length, how, most)
-	--: is(most, Optional(Number)); is(regions, List(Region)); is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(from, Number); is(to, Number); is(length, Number); is(how, DifferenceOptions)
+-- Returns the regions after the bytes from edit_start_byte to before edit_end_byte of the second text have become inserted_byte_count
+-- bytes. after: The text with this edit. Compares only the lines around the edit, so the result isn't always the shortest one.
+--
+-- max_compared_bytes: If more bytes would have to be compared, in both texts together, they become a single region, and the second result
+-- is true. nil: No limit.
+function M.update_regions(regions, before, after, edit_start_byte, edit_end_byte, inserted_byte_count, options, max_compared_bytes)
+	--: is(max_compared_bytes, Optional(Number)); is(regions, List(Region)); is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(edit_start_byte, Number); is(edit_end_byte, Number); is(inserted_byte_count, Number); is(options, DifferenceOptions)
 	--: returns(List(Region), Boolean)
-	local by = length - (to - from)
-	-- What is compared again, in `after` as it is now: the lines with the edit, the line before, and each region that touches them.
-	local first = around(after, from)
-	local _, last = around(after, from + length)
-	local head, tail, inner = {}, {}, {}
-	--: is(head, List(Region)); is(tail, List(Region)); is(inner, List(Region))
+	local offset_shift = inserted_byte_count - (edit_end_byte - edit_start_byte)
+	-- What is compared again: the edited lines, the line before them, and each region that touches them.
+	local line_range_start = get_surrounding_line_range(after, edit_start_byte)
+	local _, line_range_end = get_surrounding_line_range(after, edit_start_byte + inserted_byte_count)
+	local updated_regions, later_regions, touched_regions = {}, {}, {}
+	--: is(updated_regions, List(Region)); is(later_regions, List(Region)); is(touched_regions, List(Region))
 	for _, one in ipairs(regions) do
-		if one.after_end_byte < first then head[#head + 1] = one
-		elseif one.from_after > last - by then
-			tail[#tail + 1] = { from_before = one.from_before, before_end_byte = one.before_end_byte, from_after = one.from_after + by, after_end_byte = one.after_end_byte + by }
-		else inner[#inner + 1] = one end
+		if one.after_end_byte < line_range_start then updated_regions[#updated_regions + 1] = one
+		elseif one.after_start_byte > line_range_end - offset_shift then
+			later_regions[#later_regions + 1] = { before_start_byte = one.before_start_byte, before_end_byte = one.before_end_byte, after_start_byte = one.after_start_byte + offset_shift, after_end_byte = one.after_end_byte + offset_shift }
+		else touched_regions[#touched_regions + 1] = one end
 	end
-	local left, right = head[#head], tail[1]
-	local touched, finish = inner[1], inner[#inner]
-	-- Between two regions, a byte of one text is as far from the region before it as that of the other text.
-	local from_after, from_before = first, first - (left and left.after_end_byte - left.before_end_byte or 0)
-	if touched and touched.from_after < first then from_after, from_before = touched.from_after, touched.from_before end
-	local to_after = last
-	if finish and finish.after_end_byte + by > last then to_after = finish.after_end_byte + by end
-	local to_before = right and right.from_before - (right.from_after - to_after) or before.bytes - (after.bytes - to_after)
-	local is_whole = most ~= nil and to_before - from_before + to_after - from_after > most
-	if is_whole then head[#head + 1] = { from_before = from_before, before_end_byte = to_before, from_after = from_after, after_end_byte = to_after }
+	local previous_region, next_region = updated_regions[#updated_regions], later_regions[1]
+	local first_touched_region, last_touched_region = touched_regions[1], touched_regions[#touched_regions]
+	-- Between two regions, a byte is equally far from the previous region in both texts.
+	local after_start_byte, before_start_byte = line_range_start, line_range_start - (previous_region and previous_region.after_end_byte - previous_region.before_end_byte or 0)
+	if first_touched_region and first_touched_region.after_start_byte < line_range_start then after_start_byte, before_start_byte = first_touched_region.after_start_byte, first_touched_region.before_start_byte end
+	local after_end_byte = line_range_end
+	if last_touched_region and last_touched_region.after_end_byte + offset_shift > line_range_end then after_end_byte = last_touched_region.after_end_byte + offset_shift end
+	local before_end_byte = next_region and next_region.before_start_byte - (next_region.after_start_byte - after_end_byte) or before.byte_count - (after.byte_count - after_end_byte)
+	local exceeds_limit = max_compared_bytes ~= nil and before_end_byte - before_start_byte + after_end_byte - after_start_byte > max_compared_bytes
+	if exceeds_limit then updated_regions[#updated_regions + 1] = { before_start_byte = before_start_byte, before_end_byte = before_end_byte, after_start_byte = after_start_byte, after_end_byte = after_end_byte }
 	else
-		local work = work_on(side_of(before, from_before, to_before), side_of(after, from_after, to_after), how)
-		while not work:run_next_step(1e9) do end
-		for _, one in ipairs(work.regions) do head[#head + 1] = one end
+		local search = create_search(create_line_reader(before, before_start_byte, before_end_byte), create_line_reader(after, after_start_byte, after_end_byte), options)
+		while not search:run_next_step(1e9) do end
+		for _, one in ipairs(search.regions) do updated_regions[#updated_regions + 1] = one end
 	end
-	for _, one in ipairs(tail) do head[#head + 1] = one end
-	return head, is_whole
+	for _, one in ipairs(later_regions) do updated_regions[#updated_regions + 1] = one end
+	return updated_regions, exceeds_limit
 end
 
 -- Words ----------------------------------------------------------------------------------------
 
--- Words, runs of whitespace, and single letters of everything else.
-local function words_of(text, known)
-	--: is(text, String); is(known, Known)
-	--: returns(Ids, List(Number))
-	local ids, starts, at = {}, { 0 }, 1 --: is(ids, Ids); is(starts, List(Number))
-	while at <= #text do
-		local word = text:match("^[%w_\195-\223\128-\191]+", at) or text:match("^[ \t]+", at) or text:match("^[%z\1-\127\194-\244][\128-\191]*", at) or text:sub(at, at)
-		local id = known.ids[word]
-		if not id then
-			id = known.count + 1
-			known.count, known.ids[word] = id, id
+-- Splits a text into words, runs of white space, and single characters of everything else.
+local function split_into_words(text, numbered_words)
+	--: is(text, String); is(numbered_words, NumberedTokens)
+	--: returns(TokenNumbers, List(Number))
+	local word_numbers, word_starts, position = {}, { 0 }, 1 --: is(word_numbers, TokenNumbers); is(word_starts, List(Number))
+	while position <= #text do
+		local word = text:match("^[%w_\195-\223\128-\191]+", position) or text:match("^[ \t]+", position) or text:match("^[%z\1-\127\194-\244][\128-\191]*", position) or text:sub(position, position)
+		local word_number = numbered_words.number_by_token[word]
+		if not word_number then
+			word_number = numbered_words.count + 1
+			numbered_words.count, numbered_words.number_by_token[word] = word_number, word_number
 		end
-		at = at + #word
-		ids[#ids + 1], starts[#starts + 1] = id, at - 1
+		position = position + #word
+		word_numbers[#word_numbers + 1], word_starts[#word_starts + 1] = word_number, position - 1
 	end
-	return ids, starts
+	return word_numbers, word_starts
 end
 
+-- Returns the ranges that differ in each text, by words, or nil if the texts are too long or have too little in common.
 function M.compare_words(before, after)
 	--: is(before, String); is(after, String)
 	--: returns(Optional(List(Range)), Optional(List(Range)))
-	if before == "" or after == "" or #before + #after > M.MOST_WORDS then return nil, nil end
-	local known = { count = 0, ids = {} } --: is(known, Known)
-	local a, starts_a = words_of(before, known)
-	local b, starts_b = words_of(after, known)
-	local removed, added, stack, differs = {}, {}, { { a = 1, a_end = #a + 1, b = 1, b_end = #b + 1, depth = 0 } }, 0
-	--: is(removed, List(Range)); is(added, List(Range)); is(stack, List(Span))
-	local function put(list, from, to)
-		--: is(list, List(Range)); is(from, Number); is(to, Number)
+	if before == "" or after == "" or #before + #after > M.MAX_COMPARED_WORD_BYTES then return nil, nil end
+	local numbered_words = { count = 0, number_by_token = {} } --: is(numbered_words, NumberedTokens)
+	local a, starts_a = split_into_words(before, numbered_words)
+	local b, starts_b = split_into_words(after, numbered_words)
+	local removed, added, stack, differing_byte_count = {}, {}, { { a = 1, a_end = #a + 1, b = 1, b_end = #b + 1, depth = 0 } }, 0
+	--: is(removed, List(Range)); is(added, List(Range)); is(stack, List(CompareSpan))
+	local function add_range(ranges, start_byte, end_byte)
+		--: is(ranges, List(Range)); is(start_byte, Number); is(end_byte, Number)
 		--: returns()
-		if from >= to then return end
-		local last = list[#list]
-		if last and last.to_byte == from then last.to_byte = to else list[#list + 1] = { from_byte = from, to_byte = to } end
+		if start_byte >= end_byte then return end
+		local last_range = ranges[#ranges]
+		if last_range and last_range.to_byte == start_byte then last_range.to_byte = end_byte else ranges[#ranges + 1] = { from_byte = start_byte, to_byte = end_byte } end
 	end
 	while #stack > 0 do
-		split(a, b, stack, function(from_a, to_a, from_b, to_b)
+		split_span(a, b, stack, function(from_a, to_a, from_b, to_b)
 			local a0, a1, b0, b1 = starts_a[from_a] or 0, starts_a[to_a] or 0, starts_b[from_b] or 0, starts_b[to_b] or 0
-			put(removed, a0, a1) put(added, b0, b1)
-			differs = differs + max(a1 - a0, b1 - b0)
+			add_range(removed, a0, a1) add_range(added, b0, b1)
+			differing_byte_count = differing_byte_count + max(a1 - a0, b1 - b0)
 		end)
 	end
-	if 1 - differs / max(#before, #after) < LEAST_SAME then return nil, nil end
+	if 1 - differing_byte_count / max(#before, #after) < MIN_COMMON_FRACTION then return nil, nil end
 	return removed, added
 end
 

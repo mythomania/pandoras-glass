@@ -27,8 +27,24 @@ local M = {}
 --: local Screen = terminal.Screen
 --: local Happening = terminal.Happening
 --: local Nothing = results.NoValue
---: Program = { write = Function({ String }, { Boolean }), press = Optional(Function({ terminal.Press }, { Boolean })), resize = Optional(Function({ programs.Size }, {})), is_typing_shown = Function({}, { Boolean }), hang_up = Function({}, {}), end_now = Function({}, {}) }
+local Program = {} --: is_interface(Program)
+function Program.write(written_text)
+	--: is(written_text, String)
+	--: returns(Boolean)
+end
+Program.press = {} --: is_interface_field(Program.press, Optional(Function({ terminal.Press }, { Boolean })))
+Program.resize = {} --: is_interface_field(Program.resize, Optional(Function({ programs.Size }, {})))
+function Program.is_typing_shown()
+	--: returns(Boolean)
+end
+function Program.hang_up()
+	--: returns()
+end
+function Program.end_now()
+	--: returns()
+end
 --: Options = { tools = results.EventLoop, name = String, size = terminal.Size, history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), can_resize = Boolean, has_pointer = Boolean, load = Optional(Function({}, {})), rename = Function({ String }, {}), forget = Optional(Function({}, {})), remove = Function({}, {}) }
+--: is_data_type(Options)
 --: Held = { terminal = Terminal, run = Function({ Program }, {}), output = Function({ String }, {}), ended = Function({ terminal.ExitStatus }, {}), begin_again = Function({ Number, Number }, {}), loaded = Function({}, {}), interrupted = Function({ String }, {}), went_on = Function({}, {}), call_it = Function({ String }, {}) }
 --: Listener = { follower = results.EventListener(Happening), has_begun = Boolean }
 
@@ -54,8 +70,8 @@ local function typed(text, input)
 	if not json.is_utf8(text) then return nil, "this isn't a text" end
 	local out = {}
 	--: is(out, List(String))
-	for _, code in ipairs(utf8.decode(text)) do
-		local key = { discriminator = "character", text = utf8.char(code) } --: is(key, terminal.Key)
+	for _, code in ipairs(utf8.decode_lossy(text)) do
+		local key = { discriminator = "character", text = utf8.encode_code_point(code) } --: is(key, terminal.Key)
 		if code == 10 then key = { discriminator = "named", name = "enter" }
 		elseif code == 9 then key = { discriminator = "named", name = "tab" }
 		elseif code < 32 or code >= 127 and code < 160 then return nil, ("no key types the character U+%04X"):format(code) end
@@ -407,4 +423,5 @@ function M.new(options)
 	return held
 end
 
+M.Program = Program
 return M

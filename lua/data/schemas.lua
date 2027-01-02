@@ -17,7 +17,7 @@ local dns = require("net.dns")
 local http = require("net.http")
 local json = require("web.json")
 local percent = require("web.percent_encoding")
-local readers = require("net.schema")
+local readers = require("net.json_schema")
 local schema_names = require("data.schema_names")
 local schema_settings = require("data.schema_settings")
 local types = require("net.service_types")
@@ -28,6 +28,7 @@ local M = {}
 --: local Settings = schema_settings.Settings
 --: Fetched = Function({ Optional(String), Optional(String), Optional(String) }, {})
 --: Options = { settings = Function({}, { Settings }), is_downloaded_automatically = Function({ String }, { Boolean }), list = Function({}, { Optional(String) }), home_folder_path = String, read_local = Function({ String }, { Optional(String), Optional(String) }), read_cached_schema = Function({ String }, { Optional(String) }), write_cached_schema = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
+--: is_data_type(Options)
 --: Origin = OneOf("file", "settings", "list")
 --: SchemaLookupResult = { origin = Optional(Origin), description = Optional(descriptions.Description), missing_schema_urls = List(String), downloaded_schema_urls = List(String), error_message = Optional(String), unchecked = List(String) }
 --: Schemas = { find_schema = Function({ String, Optional(String), String, Optional(String) }, { SchemaLookupResult }), download_schemas = Function({ List(String), Function({ Optional(String) }, {}) }, {}), is_always = Function({ String }, { Boolean }), site = Function({ String }, { String }) }
@@ -41,8 +42,8 @@ local function is_near(host)
 	--: is(host, String)
 	--: returns(Boolean)
 	local bare = host:gsub("^%[", ""):gsub("%]$", ""):gsub("%.$", "")
-	local written = dns.address(bare)
-	if written then return not dns.is_public(written) end
+	local written = dns.parse_ip_address(bare)
+	if written then return not dns.is_public_address(written) end
 	return not bare:find(".", 1, true) or bare:find("%.local$") ~= nil or bare:find("%.localhost$") ~= nil or bare:find("%.internal$") ~= nil or bare:find("%.home%.arpa$") ~= nil or bare:find("^[%d.]+$") ~= nil
 end
 M.is_near = is_near
@@ -65,19 +66,19 @@ function M.new(o)
 	local function whole(said, folder, is_entered)
 		--: is(said, String); is(folder, Optional(String)); is(is_entered, Boolean)
 		--: returns(Optional(String), Optional(String))
-		local read = addresses.read(said)
+		local read = addresses.parse_url(said)
 		if not read then
 			local path = said:gsub("^~/", function() return o.home_folder_path .. "/" end)
 			if path:sub(1, 1) ~= "/" then
 				if not folder then return nil, "Enter the full path of the schema." end
 				path = folder .. "/" .. path
 			end
-			local base = addresses.read("file:///")
-			local at = base and addresses.resolve_reference(base, http.escape(path, "/"))
-			return at and addresses.write(at), nil
+			local base = addresses.parse_url("file:///")
+			local at = base and addresses.resolve_reference(base, http.percent_encode(path, "/"))
+			return at and addresses.serialize_url(at), nil
 		end
 		read.fragment = nil
-		if read.scheme == "file" then return addresses.write(read), nil end
+		if read.scheme == "file" then return addresses.serialize_url(read), nil end
 		if read.scheme ~= "https" and read.scheme ~= "http" then return nil, "Can't open schemas from URLs that begin with " .. read.scheme .. ":." end
 		if is_near(read.host) and not is_entered then return nil, "The schema is on this computer or the local network: " .. said .. ". To use it, choose it with “Choose schema…”." end
 		-- What a stranger could change on the way isn't taken; most sites have both.
@@ -85,7 +86,7 @@ function M.new(o)
 			read.scheme = "https"
 			if read.port == 80 then read.port = 443 end
 		end
-		return addresses.write(read), nil
+		return addresses.serialize_url(read), nil
 	end
 	local function path_of(address)
 		--: is(address, String)
@@ -109,7 +110,7 @@ function M.new(o)
 		--: is(all, List(String)); is(origin, Origin)
 		--: returns(SchemaLookupResult)
 		local out = { origin = origin, missing_schema_urls = {}, downloaded_schema_urls = {}, unchecked = {} } --: is(out, SchemaLookupResult)
-		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.Type)); is(names, types.Names); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
+		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.DataType)); is(names, types.NamedTypes); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
 		local function get(address, is_local)
 			--: is(address, String); is(is_local, Boolean)
 			--: returns(Optional(Json))
@@ -138,7 +139,7 @@ function M.new(o)
 			local is_local = path_of(address) ~= nil
 			local document = get(address, is_local)
 			if document == nil then continue end
-			local reader = readers.reader(document, {}, { address = address, unchecked = unchecked, find_document = function(at)
+			local reader = readers.create_type_reader(document, {}, { document_url = address, unchecked_keywords = unchecked, find_document = function(at)
 				local own, why = whole(at, nil, false)
 				if not own then
 					out.error_message = out.error_message or why
@@ -147,12 +148,12 @@ function M.new(o)
 				return get(own, is_local)
 			end })
 			parts[#parts + 1] = reader.read_type(document, "")
-			reader.finish()
-			for name, one in pairs(reader.names) do names[name] = one end
+			reader.read_referenced_types()
+			for name, one in pairs(reader.referenced_types) do names[name] = one end
 		end
 		for word in pairs(unchecked) do out.unchecked[#out.unchecked + 1] = word end
 		table.sort(out.unchecked)
-		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { discriminator = "all", types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
+		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { discriminator = "all_of", member_types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
 		return out
 	end
 
@@ -199,7 +200,7 @@ function M.new(o)
 	local function site(address)
 		--: is(address, String)
 		--: returns(String)
-		local read = addresses.read(address)
+		local read = addresses.parse_url(address)
 		return read and read.host or address
 	end
 	local function is_always(address)

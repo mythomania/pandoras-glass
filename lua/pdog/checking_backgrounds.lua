@@ -3,8 +3,8 @@
 --   checking_backgrounds.new({ read, home, told }) -> { check, check_all }. read: linux.system's read_picture. told(text, why): why is for the log
 --     check(file): this one, even if it could be read before. check_all(layers): those of these layers of the settings that couldn't be read or weren't looked at yet
 local declared_settings = require("pdog.settings_schema")
-local pictures = require("image.image")
-local sources = require("video.video_source")
+local pictures = require("image.image_reader")
+local sources = require("video.media_source")
 
 local M = {}
 
@@ -12,6 +12,7 @@ local M = {}
 local SIDE = 16
 
 --: Options = { read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), home = String, told = Function({ String, String }, {}) }
+--: is_data_type(Options)
 --: Checking = { check = Function({ String }, {}), check_all = Function({ List(declared_settings.Layer) }, {}) }
 
 function M.new(o)
@@ -25,7 +26,7 @@ function M.new(o)
 		local before = known[file]
 		if before == "reading" then return end
 		known[file] = "reading"
-		o.read({ path = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file }, { fit = { width = SIDE, height = SIDE } }, function(image, why)
+		o.read({ path = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file }, { max_output_size = { width = SIDE, height = SIDE } }, function(image, why)
 			known[file] = image and "read" or "told"
 			if not image and before ~= "told" then o.told("Can't read the background image “" .. file .. "”.", why or "") end
 		end)

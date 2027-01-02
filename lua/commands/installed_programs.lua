@@ -8,7 +8,14 @@
 local M = {}
 
 --: ProgramState = OneOf("runs", "not_executable", "missing")
---: InstalledPrograms = { get_program_state = Function({ String }, { ProgramState }), list_search_path_folders = Function({}, { List(String) }) }
+local InstalledPrograms = {} --: is_interface(InstalledPrograms)
+function InstalledPrograms.get_program_state(program_name)
+	--: is(program_name, String)
+	--: returns(ProgramState)
+end
+function InstalledPrograms.list_search_path_folders()
+	--: returns(List(String))
+end
 
 function M.find_program_path(installed_programs, name)
 	--: is(installed_programs, InstalledPrograms); is(name, String)
@@ -21,4 +28,5 @@ function M.find_program_path(installed_programs, name)
 	return nil
 end
 
+M.InstalledPrograms = InstalledPrograms
 return M

@@ -13,13 +13,14 @@ local keyboards = require("input.keyboard")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local linux_files = require("linux.files")
-local png = require("draw.png")
-local sockets = require("linux.sockets")
+local png = require("draw.png_decoder")
+local socket_event_loops = require("linux.socket_event_loop")
 local descriptors = require("linux.descriptors")
 local windows = require("window.window")
 
 --: Request = { payload = String }
---: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Kb), Optional(String) })) }
+--: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Keyboard), Optional(String) })) }
+--: is_data_type(Size)
 --: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
 --: Globals = { globals = Map(String, Number) }
 -- A new directory, which the test takes away itself.
@@ -30,13 +31,13 @@ local windows = require("window.window")
 --:     directory = Function({}, { Directory }), run = Function({ Number, Rest(String) }, { Boolean, String }),
 --:     program = Function({ String, Rest(String) }, { String }), setting = Function({ String, Number }, { Number }),
 --:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
---:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.M, glyphs = Function({ Optional(Number) }, { glyphs.M }),
+--:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.GlyphImages }),
 --:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
---:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.UiStateSnapshot }, { keeping.UiStateSnapshot }),
---:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
---:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
+--:     weighing = Function({ Number }, { layouts.LayoutFonts }), through_text = Function({ keeping.SavedUiState }, { keeping.SavedUiState }),
+--:     connections = Function({ Function({ String }, {}) }, { socket_event_loops.SocketEventLoop, descriptors.DescriptorFunctions, Function({}, { socket_event_loops.Socket, socket_event_loops.Socket }) }),
+--:     socket_pair = Function({}, { socket_event_loops.Socket, socket_event_loops.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
---:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.M,
---:     fonts = Function({ Optional(String), Optional(fonts.System) }, { fonts.Fonts }) }
+--:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.HarfBuzz,
+--:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }) }
 
 return {}

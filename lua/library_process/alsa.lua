@@ -1,5 +1,5 @@
 -- ALSA's library (libasound), in a process of its own: the kernel's sound cards without a sound server. Only names are checked in this file, as it calls C; nothing but child_start.lua may load it.
--- audio_io/alsa_library.lua is the other side.
+-- audio_io/alsa_process.lua is the other side.
 --
 -- Not by its headers, as library_process/headers.lua would do it: ALSA counts memory in frames, whose size no header and no claim can say, whoever only plays has no headers, and a line has to wake up by itself.
 -- The declarations are those of alsa-lib 1.2.16. Their versions in the library ("ALSA_0.9") promise that they stay.
@@ -11,7 +11,7 @@
 --   hear(hearer): it gets all that is told, each with the number of the hearer that is meant before it. Those come from the other side's own count
 --   follow(hearer), unfollow(hearer): the hearer is told nothing but that something changed
 --   open(name, definition, is_recording, channels, delay in ms, hearer, ports) -> { number, rate, most_samples, target_samples, subdevices, process: this one's number }. A sample is one number for each channel
---     name: such as "plughw:CARD=PCH,DEV=0". definition: what ALSA's settings would say of it, for a stream of a sound server by one of ALSA's plugins (audio_io/alsa_streams.lua); "" for a card. ports: JACK's that it is connected with, one in each line of text, or "" if it isn't JACK's. They know
+--     name: such as "plughw:CARD=PCH,DEV=0". definition: what ALSA's settings would say of it, for a stream of a sound server by one of ALSA's plugins (audio_io/alsa_pcm_streams.lua); "" for a card. ports: JACK's that it is connected with, one in each line of text, or "" if it isn't JACK's. They know
 --     what JACK and its card add to the delay, which the plugin doesn't
 --     The hearer is told, with `at` as CLOCK_MONOTONIC in ms: "room", samples, delay, at, how many were written until then, whether the delay is all of it; "samples", bytes, count, delay, at, whether that is its whole age; "missed", samples or None;
 --     "over", why

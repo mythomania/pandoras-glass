@@ -68,18 +68,67 @@ local M = {}
 --: Doing = OneOf(Runs, Changes, Delegates, OtherDoing)
 --: Speaker = OneOf("person", "agent", "program")
 --: How = OneOf("running", "done", "failed", "refused", "stopped", "unknown")
---: Text = { discriminator = "text", by = Speaker, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Thought = { discriminator = "thought", text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Action = { discriminator = "action", does = Doing, how = How, result = Optional(results.Content(String)), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Notice = { discriminator = "notice", text = results.Content(String), is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Unknown = { discriminator = "unknown", called = String, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+local Text = {} --: is_interface(Text)
+Text.discriminator = {} --: is_interface_field(Text.discriminator, "text")
+Text.by = {} --: is_interface_field(Text.by, Speaker)
+Text.text = {} --: is_interface_field(Text.text, results.Content(String))
+Text.at_unix_seconds = {} --: is_interface_field(Text.at_unix_seconds, Optional(Number))
+Text.can_go_on_from = {} --: is_interface_field(Text.can_go_on_from, Boolean)
+function Text.is_same_as(other_session_entry)
+	--: is(other_session_entry, Entry)
+	--: returns(Boolean)
+end
+local Thought = {} --: is_interface(Thought)
+Thought.discriminator = {} --: is_interface_field(Thought.discriminator, "thought")
+Thought.text = {} --: is_interface_field(Thought.text, results.Content(String))
+Thought.at_unix_seconds = {} --: is_interface_field(Thought.at_unix_seconds, Optional(Number))
+Thought.can_go_on_from = {} --: is_interface_field(Thought.can_go_on_from, Boolean)
+function Thought.is_same_as(other_session_entry)
+	--: is(other_session_entry, Entry)
+	--: returns(Boolean)
+end
+local Action = {} --: is_interface(Action)
+Action.discriminator = {} --: is_interface_field(Action.discriminator, "action")
+Action.does = {} --: is_interface_field(Action.does, Doing)
+Action.how = {} --: is_interface_field(Action.how, How)
+Action.result = {} --: is_interface_field(Action.result, Optional(results.Content(String)))
+Action.at_unix_seconds = {} --: is_interface_field(Action.at_unix_seconds, Optional(Number))
+Action.can_go_on_from = {} --: is_interface_field(Action.can_go_on_from, Boolean)
+function Action.is_same_as(other_session_entry)
+	--: is(other_session_entry, Entry)
+	--: returns(Boolean)
+end
+local Notice = {} --: is_interface(Notice)
+Notice.discriminator = {} --: is_interface_field(Notice.discriminator, "notice")
+Notice.text = {} --: is_interface_field(Notice.text, results.Content(String))
+Notice.is_trouble = {} --: is_interface_field(Notice.is_trouble, Boolean)
+Notice.at_unix_seconds = {} --: is_interface_field(Notice.at_unix_seconds, Optional(Number))
+Notice.can_go_on_from = {} --: is_interface_field(Notice.can_go_on_from, Boolean)
+function Notice.is_same_as(other_session_entry)
+	--: is(other_session_entry, Entry)
+	--: returns(Boolean)
+end
+local Unknown = {} --: is_interface(Unknown)
+Unknown.discriminator = {} --: is_interface_field(Unknown.discriminator, "unknown")
+Unknown.called = {} --: is_interface_field(Unknown.called, String)
+Unknown.text = {} --: is_interface_field(Unknown.text, results.Content(String))
+Unknown.at_unix_seconds = {} --: is_interface_field(Unknown.at_unix_seconds, Optional(Number))
+Unknown.can_go_on_from = {} --: is_interface_field(Unknown.can_go_on_from, Boolean)
+function Unknown.is_same_as(other_session_entry)
+	--: is(other_session_entry, Entry)
+	--: returns(Boolean)
+end
 --: Entry = OneOf(Text, Thought, Action, Notice, Unknown)
 --: Choice = { text = results.Content(String), description = results.Content(String) }
 --: Question = { text = results.Content(String), choices = List(Choice), can_choose_several = Boolean }
 -- A Password, as an agent can ask for one: no log ever has it.
 --: Chosen = { text = results.Confidential(String) }
 --: WaitForPermission = { discriminator = "permission", does = Doing }
---: WaitForAnswer = { discriminator = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
+local WaitForAnswer = {} --: is_interface(WaitForAnswer)
+WaitForAnswer.discriminator = {} --: is_interface_field(WaitForAnswer.discriminator, "question")
+WaitForAnswer.questions = {} --: is_interface_field(WaitForAnswer.questions, List(Question))
+WaitForAnswer.answer = {} --: is_interface_field(WaitForAnswer.answer, Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })))
+WaitForAnswer.decline_to_answer = {} --: is_interface_field(WaitForAnswer.decline_to_answer, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
 --: Idle = { discriminator = "idle" }
 --: Working = { discriminator = "working" }
@@ -93,17 +142,83 @@ local M = {}
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
---: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.ResultCallback(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))), talk = Optional(Talk) }
---: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })) }
+local Talk = {} --: is_interface(Talk)
+Talk.hears_while_working = {} --: is_interface_field(Talk.hears_while_working, Boolean)
+function Talk.send_text(sent_message_text, on_talk_send_text_result)
+	--: is(sent_message_text, results.Content(String))
+	--: is(on_talk_send_text_result, results.ResultCallback(Entry))
+	--: returns(Running)
+end
+function Talk.stop_working(on_talk_stop_working_result)
+	--: is(on_talk_stop_working_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Talk.end_session(on_talk_end_session_result)
+	--: is(on_talk_end_session_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Session = {} --: is_interface(Session)
+Session.key = {} --: is_interface_field(Session.key, results.Key(String))
+Session.about = {} --: is_interface_field(Session.about, About)
+function Session.list_entries(on_session_list_entries_result)
+	--: is(on_session_list_entries_result, results.ResultCallback(results.ListPage(Entry)))
+	--: returns(Running)
+end
+Session.find_usage = {} --: is_interface_field(Session.find_usage, Optional(Function({ results.ResultCallback(Usage) }, { Running })))
+Session.follow = {} --: is_interface_field(Session.follow, Optional(Function({ results.EventListener(Happening) }, { Running })))
+Session.talk = {} --: is_interface_field(Session.talk, Optional(Talk))
+local WayToAllow = {} --: is_interface(WayToAllow)
+WayToAllow.allows_what = {} --: is_interface_field(WayToAllow.allows_what, String)
+WayToAllow.is_only_once = {} --: is_interface_field(WayToAllow.is_only_once, Boolean)
+function WayToAllow.allow_it(on_way_to_allow_allow_it_result)
+	--: is(on_way_to_allow_allow_it_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Request = {} --: is_interface(Request)
+Request.does = {} --: is_interface_field(Request.does, Doing)
+Request.why = {} --: is_interface_field(Request.why, Optional(results.Content(String)))
+Request.who_asks = {} --: is_interface_field(Request.who_asks, Optional(String))
+function Request.is_same_as(other_permission_request)
+	--: is(other_permission_request, Request)
+	--: returns(Boolean)
+end
+Request.hears_reason = {} --: is_interface_field(Request.hears_reason, Boolean)
+Request.ways_to_allow = {} --: is_interface_field(Request.ways_to_allow, List(WayToAllow))
+function Request.refuse(permission_refusal_reason, on_request_refuse_result)
+	--: is(permission_refusal_reason, results.Content(String))
+	--: is(on_request_refuse_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: Asked = { discriminator = "asked", request = Request }
 --: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
---: Permissions = { follow_requests = results.ReadOnly(Function({ results.EventListener(Asking) }, { Running })) }
---: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Session)) }, { Running })) }
+local Permissions = {} --: is_interface(Permissions)
+function Permissions.follow_requests(permissions_follow_requests_event_listener)
+	--: is(permissions_follow_requests_event_listener, results.EventListener(Asking))
+	--: returns(Running)
+end
+local SavedSessions = {} --: is_interface(SavedSessions)
+function SavedSessions.list_sessions(on_saved_sessions_list_sessions_result)
+	--: is(on_saved_sessions_list_sessions_result, results.ResultCallback(results.ListPage(Session)))
+	--: returns(Running)
+end
+function SavedSessions.find_one(agent_session_key, on_saved_sessions_find_one_result)
+	--: is(agent_session_key, results.Key(String))
+	--: is(on_saved_sessions_find_one_result, results.ResultCallback(Optional(Session)))
+	--: returns(Running)
+end
 --: Started = { session = Session, permissions = Permissions }
---: Agent = { start_session = Function({ results.ResultCallback(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Started)) }, { Running })), go_on = Optional(Function({ Session, results.ResultCallback(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.ResultCallback(Started) }, { Running })) }
+local Agent = {} --: is_interface(Agent)
+function Agent.start_session(on_agent_start_session_result)
+	--: is(on_agent_start_session_result, results.ResultCallback(Started))
+	--: returns(Running)
+end
+function Agent.list_running(on_agent_list_running_result)
+	--: is(on_agent_list_running_result, results.ResultCallback(results.ListPage(Started)))
+	--: returns(Running)
+end
+Agent.go_on = {} --: is_interface_field(Agent.go_on, Optional(Function({ Session, results.ResultCallback(Started) }, { Running })))
+Agent.go_on_from = {} --: is_interface_field(Agent.go_on_from, Optional(Function({ Entry, results.ResultCallback(Started) }, { Running })))
 
 local function without_answers(state)
 	--: is(state, State)
@@ -183,5 +298,21 @@ function M.source(tools, saved)
 	--: returns(sources.IndexSource(Session))
 	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = saved.list_sessions, get_key = function(session) return session.key end, find_item_by_key = saved.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
+
+M.Text, M.Thought, M.Action, M.Notice, M.Unknown, M.WaitForAnswer, M.Talk, M.Session, M.WayToAllow, M.Request, M.Permissions, M.SavedSessions, M.Agent = Text, Thought, Action, Notice, Unknown, WaitForAnswer, Talk, Session, WayToAllow, Request, Permissions, SavedSessions, Agent
+M.session_interface_function_effects = {
+	[Talk.stop_working] = { is_safe_to_repeat = true },
+	[Talk.end_session] = { is_safe_to_repeat = true },
+	[Session.list_entries] = { changes_nothing_observable = true },
+	[Session.find_usage] = { changes_nothing_observable = true },
+	[Session.follow] = { changes_nothing_observable = true },
+	[WayToAllow.allow_it] = { is_safe_to_repeat = true },
+	[Request.refuse] = { is_safe_to_repeat = true },
+	[Permissions.follow_requests] = { changes_nothing_observable = true },
+	[SavedSessions.list_sessions] = { changes_nothing_observable = true },
+	[SavedSessions.find_one] = { changes_nothing_observable = true },
+	[Agent.list_running] = { changes_nothing_observable = true },
+}
+--: is(M.session_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -36,7 +36,61 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { stands = Function({ String, Json, Boolean }, {}), took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.SavedFieldState) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.SavedFieldState }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: is_data_type(Options)
+local Written_ = {} --: is_interface(Written_)
+function Written_.stands(thing_location, view_state, has_unsaved_changes)
+	--: is(thing_location, String); is(view_state, Json); is(has_unsaved_changes, Boolean)
+	--: returns()
+end
+function Written_.took(thing_location)
+	--: is(thing_location, String)
+	--: returns()
+end
+function Written_.left(thing_location, view_state, has_unsaved_changes, is_view_state_wanted)
+	--: is(thing_location, String); is(view_state, Json); is(has_unsaved_changes, Boolean); is(is_view_state_wanted, Boolean)
+	--: returns()
+end
+function Written_.forget(is_permanently_deleted)
+	--: is(is_permanently_deleted, Function({ String }, { Boolean }))
+	--: returns()
+end
+function Written_.unsaved()
+	--: returns(List(String))
+end
+function Written_.is_unsaved(thing_location)
+	--: is(thing_location, String)
+	--: returns(Boolean)
+end
+function Written_.texts(thing_location)
+	--: is(thing_location, String)
+	--: returns(Map(String, fields.SavedFieldState))
+end
+function Written_.heard(thing_location, field_name, edit_history_change_kind, text_edit, text_field)
+	--: is(thing_location, String); is(field_name, String); is(edit_history_change_kind, String); is(text_edit, edits.Edit); is(text_field, fields.Field)
+	--: returns()
+end
+function Written_.adopt(thing_location, field_name, saved_field_state)
+	--: is(thing_location, String); is(field_name, String); is(saved_field_state, fields.SavedFieldState)
+	--: returns()
+end
+function Written_.before(thing_location)
+	--: is(thing_location, String)
+	--: returns(Optional(Json))
+end
+function Written_.closed(thing_location, view_state, has_unsaved_changes, is_view_state_wanted)
+	--: is(thing_location, String); is(view_state, Json); is(has_unsaved_changes, Boolean); is(is_view_state_wanted, Boolean)
+	--: returns()
+end
+function Written_.settle()
+	--: returns()
+end
+function Written_.moved(find_location_after_move)
+	--: is(find_location_after_move, Function({ String }, { Optional(String) }))
+	--: returns()
+end
+function Written_.out()
+	--: returns(Json)
+end
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -140,7 +194,7 @@ function M.new(o)
 		if #begun > 0 then o.wake(begin_more, o.now_ms() + (journal:is_behind() and BEHIND_MS or 1)) end
 	end
 	local function begin(one, state)
-		--: is(one, Live); is(state, edits.State)
+		--: is(one, Live); is(state, edits.SavedTextState)
 		--: returns()
 		local entry = entry_of(one.key)
 		finish(entry.texts[one.name])
@@ -262,15 +316,18 @@ function M.new(o)
 			end
 			if how == "anew" then
 				one.waiting = nil
-				if one.number then begin(one, field.edited_text:state()) end
+				local state = field.edited_text:create_saved_state()
+				if one.number and state then begin(one, state) end
 				return
 			end
 			if not one.number then
-				local state = field.edited_text:state()
+				local state = field.edited_text:create_saved_state()
+				-- A password is never written to disk.
+				if not state then return end
 				if how == "new" then
 					-- Save the state from before this step.
 					table.remove(state.undo_stack)
-					state.content = edits.taken_back(state.content, edit)
+					state.content = edits.undo_edit_in_content(state.content, edit)
 					local before = edit.selections_before[#edit.selections_before]
 					if before then state.anchor, state.caret = before.anchor, before.caret end
 					wait(one, { discriminator = "new", edit = edit })

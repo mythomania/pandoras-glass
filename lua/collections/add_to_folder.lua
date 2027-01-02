@@ -10,13 +10,14 @@ local results = require("results")
 
 --: NameNewFile = Function({ List(property.Property) }, { String })
 --: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.FileEntry, List(property.Property), results.ResultCallback(files.File) }, {}) }
+--: is_data_type(Options)
 --: local Running = results.Operation
 
 local M = {}
 
 function M.new(options)
 	--: is(options, Options)
-	--: returns(Optional(Function({ collections.NewFile, results.ResultCallback(files.File) }, { Running })), Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })))
+	--: returns(Optional(Function({ collections.NewCollectionFile, results.ResultCallback(files.File) }, { Running })), Optional(Function({ List(property.Property), results.ResultCallback(files.FileContentWriter) }, { Running })))
 	local folder, name_new_file = options.folder, options.name_new_file
 	local function describe(steps, properties, told)
 		--: is(steps, results.OperationSequence)
@@ -41,8 +42,8 @@ function M.new(options)
 	end
 	local add, begin = folder.add_file, folder.add_file_in_chunks
 	local add_file, add_file_in_chunks = nil, nil
-	--: is(add_file, Optional(Function({ collections.NewFile, results.ResultCallback(files.File) }, { Running })))
-	--: is(add_file_in_chunks, Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })))
+	--: is(add_file, Optional(Function({ collections.NewCollectionFile, results.ResultCallback(files.File) }, { Running })))
+	--: is(add_file_in_chunks, Optional(Function({ List(property.Property), results.ResultCallback(files.FileContentWriter) }, { Running })))
 	if add then
 		add_file = function(file, told)
 			local steps = results.create_operation_sequence()
@@ -59,7 +60,7 @@ function M.new(options)
 					local steps = results.create_operation_sequence()
 					steps.set_current_operation(writing.finish(describe(steps, properties, finished)))
 					return steps.operation
-				end } --: is(own, files.Writing)
+				end } --: is(own, files.FileContentWriter)
 				told(results.success(own))
 			end)
 		end

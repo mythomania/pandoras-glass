@@ -29,13 +29,14 @@ local M = {}
 --: local Done = scopes.Done
 -- written_block: what `block` was in the file, which is written back, as it can have mistakes and nothing here changes it.
 --: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
---: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.Changes }
---: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
+--: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.ChangeLog }
+--: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.FileSystem, saving = savings.SaveQueue, path = String, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)
 	--: returns(Optional(List(property.Property)))
-	local address, out = addresses.read(text), {} --: is(out, List(property.Property))
+	local address, out = addresses.parse_url(text), {} --: is(out, List(property.Property))
 	if not address or address.host == "" or address.scheme ~= "https" and address.scheme ~= "http" then return nil end
 	local function add(name, value)
 		--: is(name, String); is(value, String)
@@ -86,7 +87,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Access)
-	local entries, noted = {}, changes.new() --: is(entries, List(Entry))
+	local entries, noted = {}, changes.create_change_log() --: is(entries, List(Entry))
 	local text = o.saving.read(o.path)
 	local value = text and json.parse_surrogateescape(text)
 	if type(value) == "table" and value.discriminator == "list" then
@@ -127,7 +128,7 @@ function M.new(o)
 		local at_path = nil --: is(at_path, Optional(Entry))
 		for _, one in ipairs(entries) do
 			if one.is_folder ~= is_folder then continue end
-			if one.device == status.device and one.number == status.number and one.born == status.born then
+			if one.device == status.device_id and one.number == status.inode_number and one.born == status.birth_time then
 				if one.path ~= path then
 					one.path = path
 					save(log_failure)
@@ -137,7 +138,7 @@ function M.new(o)
 			if one.path == path then at_path = one end
 		end
 		if at_path then
-			at_path.device, at_path.number, at_path.born = status.device, status.number, status.born
+			at_path.device, at_path.number, at_path.born = status.device_id, status.inode_number, status.birth_time
 			save(log_failure)
 		end
 		return at_path
@@ -162,7 +163,7 @@ function M.new(o)
 	end
 
 	local own = { may = function(path, address, kind)
-		noted:read("*")
+		noted:record_read("*")
 		local properties, settings = M.properties(address, kind), o.settings()
 		if not properties or any(settings.block, properties) then return false end
 		local is_allowed = any(settings.allow, properties)
@@ -173,7 +174,7 @@ function M.new(o)
 		return is_allowed
 	end, allow = function(given, scope, address, done)
 		if scope == "host" or scope == "everything" then
-			local read = addresses.read(address)
+			local read = addresses.parse_url(address)
 			local rule = {} --: is(rule, Rule)
 			if scope == "host" then
 				if not read then return done("it isn't a URL") end
@@ -193,13 +194,13 @@ function M.new(o)
 		if not status then return done("it no longer exists") end
 		if entry then entry.allow = { {} }
 		else
-			local new = { is_folder = is_folder, path = path, device = status.device, number = status.number, born = status.born, allow = { {} }, block = {} } --: is(new, Entry)
+			local new = { is_folder = is_folder, path = path, device = status.device_id, number = status.inode_number, born = status.birth_time, allow = { {} }, block = {} } --: is(new, Entry)
 			entries[#entries + 1] = new
 		end
 		save(done)
 		noted:record_change("*")
 	end, has_own = function(path)
-		noted:read("*")
+		noted:record_read("*")
 		return #all_for(path) > 0
 	end, forget = function(path, done)
 		local gone, left = {}, {} --: is(gone, Set(Entry)); is(left, List(Entry))

@@ -1,27 +1,13 @@
--- Recording what is there only now (media.live_media) for as long as wanted. docs/making.md
+-- Records live media (media.live_media) for any length of time. docs/making.md
 --
---   Recorder: has_pictures: whether it can record them; otherwise they are lost, and only the sound is recorded
---     record({ live, folder, seconds_per_piece, quality, pictures_per_second }, told): writes files into the folder, one after the other: each is a whole film of so many seconds, and is there
---       once it's finished and not before. So whatever happens, all but the last seconds_per_piece can be read, and no more than that is in memory. stop() is how a recording normally ends:
---       what came until then is told as done, as when the source ends by itself. If it fails in the middle, that is a loss: what came before is there
---       quality: of the pictures: "exact", or "bits per second". Sound is always exact
---       pictures_per_second: nil: the source's own. The files have that many; where one was missed, the one before stays
---       seconds_per_piece: it can become a little more, as a piece has whole pictures
---     Its Running has progress in seconds
---       folder: only for this: it fails if there's something with the names of the pieces, "000001.mkv" and so on
---   recording.list_pieces(folder, told): the pieces of a recording, in their order, also of one that somebody stopped by pulling the plug. FilmCutter.join makes one film of them
---
--- For impls:
---   recording.record(tools, memory, wanted, impl, told) -> a Running: takes what comes apart into pieces. impl: { ending, has_pictures, begin(piece) -> a Writer }
---     Writer: add_picture(image, number): that is seen from picture `number` of the piece on, from 0: larger each time, the first is 0, and the last is its last.
---       add_samples(samples): what follows those before. is_full(): it can't keep up: pictures are left out until it can. finish(told): the File is there. give_up(told): it
---       isn't
+-- A recording is a folder with numbered segments, "000001.mkv" and so on. Each one is a complete file that appears only when it is
+-- finished, so a crash costs at most the last segment, and no more than that is in memory. VideoCutter.join() makes a single file of them.
 local files = require("files.file")
 local folders = require("folders.folder")
-local images = require("media.pixel_buffer")
-local live = require("media.live_media")
+local pixel_buffer = require("media.pixel_buffer")
+local live_media = require("media.live_media")
 local memories = require("bind.memory")
-local mixing = require("media.audio_mixing")
+local audio_mixing = require("media.audio_mixing")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")
@@ -30,275 +16,302 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
---: PictureBits = { discriminator = "bits per second", pictures = Number }
---: RecordingQuality = OneOf(saving.Exact, PictureBits)
---: Recording = { live = live.Live, folder = folders.Folder, seconds_per_piece = Number, quality = RecordingQuality, pictures_per_second = Optional(Number) }
---: Recorded = { seconds = Number, count_pieces = Number }
---: Recorder = { name = String, has_pictures = Boolean, record = Function({ Recording, results.ResultCallback(results.WithDataLosses(Recorded)) }, { results.Operation }) }
-
--- place: where it's to be. shown, sounding: what it has, if any. count_pictures, count_samples: how many it will have, or fewer at the end of a recording
---: local LivePictures = live.LivePictures
---: local LiveSound = live.LiveSound
---: local Piece = { place = folders.EntryDestination, shown = Optional(LivePictures), pictures_per_second = Number, sounding = Optional(LiveSound), quality = RecordingQuality }
---: local Writer = { add_picture = Function({ images.Image, Number }, {}), add_samples = Function({ sounds.Samples }, {}), is_full = Function({}, { Boolean }), finish = Function({ results.ResultCallback(files.File) }, {}), give_up = Function({ results.ResultCallback(results.NoValue) }, {}) }
---: local Impl = { ending = String, has_pictures = Boolean, begin = Function({ Piece }, { Writer }) }
--- One that isn't finished. pictures: how many it has a picture for. last: the newest of them
---: local Open = { number = Number, writer = Writer, pictures = Number, last = Optional(images.Image) }
-
--- What comes only from one of both can be so much later than the other (seconds), before it's given up for this piece.
-local PATIENCE = 2
--- So many pieces may be under way before pictures are left out.
-local MOST_OPEN = 3
-
-function M.record(tools, memory, wanted, impl, told)
-	--: is(tools, results.EventLoop)
-	--: is(memory, memories.Memory)
-	--: is(wanted, Recording)
-	--: is(impl, Impl)
-	--: is(told, results.ResultCallback(results.WithDataLosses(Recorded)))
+-- The average bitrate of the images.
+--: ImageBitrate = { discriminator = "bitrate", image_bits_per_second = Number }
+--: RecordingQuality = OneOf(saving.LosslessQuality, ImageBitrate)
+-- folder: only for this recording. It fails if files with the names of the segments exist.
+-- segment_duration_seconds: rounded up to whole frames.
+-- quality: of the images. Sound is always lossless.
+-- frames_per_second: that of the source if nil. If a frame is missed, the previous one is repeated.
+--: RecordingOptions = { live_media = live_media.LiveMedia, folder = folders.Folder, segment_duration_seconds = Number, quality = RecordingQuality, frames_per_second = Optional(Number) }
+--: RecordingSummary = { duration_seconds = Number, segment_count = Number }
+-- supports_images: if false, images are lost, and only the sound is recorded.
+-- record(recording_options, callback): canceling the operation is the normal way to end a recording. It then succeeds with what was
+-- recorded so far, as it does when the source ends. If it fails after the first segment, it also succeeds and reports the rest as a data
+-- loss. The progress is in seconds.
+local Recorder = {} --: is_interface(Recorder)
+Recorder.name = {} --: is_interface_field(Recorder.name, String)
+Recorder.supports_images = {} --: is_interface_field(Recorder.supports_images, Boolean)
+function Recorder.record(recording_options, on_recorder_record_result)
+	--: is(recording_options, RecordingOptions)
+	--: is(on_recorder_record_result, results.ResultCallback(results.WithDataLosses(RecordingSummary)))
 	--: returns(results.Operation)
-	local source, steps, losses = wanted.live, results.create_operation_sequence_with_progress(), {}
+end
+
+--: local LiveImageFormat = live_media.LiveImageFormat
+--: local LiveSoundFormat = live_media.LiveSoundFormat
+-- destination: the file to write.
+--: local SegmentOptions = { destination = folders.EntryDestination, image_format = Optional(LiveImageFormat), frames_per_second = Number, sound_format = Optional(LiveSoundFormat), quality = RecordingQuality }
+-- add_image(image, frame_number): shows the image from this frame of the segment on. The first frame_number is 0, and each one is larger
+-- than the previous one. The last one is the last frame of the segment.
+-- add_samples(samples): appends samples.
+-- is_full(): whether the writer can't keep up. Images are dropped until it can.
+-- finish(callback): called when the file is complete. discard(callback): called when the file is gone.
+--: local SegmentWriter = { add_image = Function({ pixel_buffer.RgbaImage, Number }, {}), add_samples = Function({ sounds.SoundSamples }, {}), is_full = Function({}, { Boolean }), finish = Function({ results.ResultCallback(files.File) }, {}), discard = Function({ results.ResultCallback(results.NoValue) }, {}) }
+-- What an implementation gives to record_segments().
+--: local SegmentFormat = { file_extension = String, supports_images = Boolean, create_writer = Function({ SegmentOptions }, { SegmentWriter }) }
+-- frame_count: how many frames have an image so far. last_image: the latest of these.
+--: local OpenSegment = { segment_index = Number, writer = SegmentWriter, frame_count = Number, last_image = Optional(pixel_buffer.RgbaImage) }
+
+-- How much later images or sound can be than the other before they are given up for this segment.
+local MAX_DELAY_SECONDS = 2
+-- How many segments can be unfinished before images are dropped.
+local MAX_OPEN_SEGMENTS = 3
+
+-- Divides live media into segments. For implementations.
+function M.record_segments(event_loop, memory, recording_options, segment_format, callback)
+	--: is(event_loop, results.EventLoop)
+	--: is(memory, memories.Memory)
+	--: is(recording_options, RecordingOptions)
+	--: is(segment_format, SegmentFormat)
+	--: is(callback, results.ResultCallback(results.WithDataLosses(RecordingSummary)))
+	--: returns(results.Operation)
+	local live_source, operation_sequence, losses = recording_options.live_media, results.create_operation_sequence_with_progress(), {}
 	--: is(losses, List(results.DataLoss))
-	local shown, sounding = source.pictures, source.sound
-	if shown and not impl.has_pictures then
+	local image_format, sound_format = live_source.image_format, live_source.sound_format
+	if image_format and not segment_format.supports_images then
 		losses[1] = { lost_item_description = "the pictures", reason = "this recorder has only sound" }
-		shown = nil
+		image_format = nil
 	end
-	local pictures_per_second = shown and (wanted.pictures_per_second or shown.pictures_per_second) or 0
-	local why = not shown and not sounding and "there is nothing to record" or shown and pictures_per_second <= 0 and "its frame rate is missing"
-		or not (wanted.seconds_per_piece > 0) and "a piece needs some time" or nil
-	if why then return results.deliver_later(tools, told, results.failed(why)) end
-	local rate = sounding and sounding.samples_per_second or 0
-	-- Without pictures, a piece has whole samples.
-	local pictures_in_piece = shown and max(1, ceil(wanted.seconds_per_piece * pictures_per_second - 1e-6)) or 0
-	local seconds_in_piece = shown and pictures_in_piece / pictures_per_second or max(1, floor(wanted.seconds_per_piece * rate + 0.5)) / rate
-	local function first_sample(number)
-		--: is(number, Number)
+	local frames_per_second = image_format and (recording_options.frames_per_second or image_format.frames_per_second) or 0
+	local error_message = not image_format and not sound_format and "there is nothing to record" or image_format and frames_per_second <= 0 and "its frame rate is missing"
+		or not (recording_options.segment_duration_seconds > 0) and "a piece needs some time" or nil
+	if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+	local samples_per_second = sound_format and sound_format.samples_per_second or 0
+	-- Without images, a segment has a whole number of samples.
+	local frames_per_segment = image_format and max(1, ceil(recording_options.segment_duration_seconds * frames_per_second - 1e-6)) or 0
+	local segment_duration_seconds = image_format and frames_per_segment / frames_per_second or max(1, floor(recording_options.segment_duration_seconds * samples_per_second + 0.5)) / samples_per_second
+	local function get_first_sample(segment_index)
+		--: is(segment_index, Number)
 		--: returns(Number)
-		return floor(number * seconds_in_piece * rate + 0.5)
+		return floor(segment_index * segment_duration_seconds * samples_per_second + 0.5)
 	end
 
-	local open, first_open, count_open = {}, 0, 0
-	--: is(open, Map(Number, Open))
-	-- What comes next: a picture and a sample since the beginning. last: the newest picture, which is seen until there's another one. last_finished: the newest in what is finished
-	local next_picture, next_sample, last, last_finished, missed, trouble = 0, 0, nil, nil, {}, nil
-	--: is(last, Optional(images.Image))
-	--: is(last_finished, Optional(images.Image))
-	--: is(missed, Map(live.Kind, Number))
-	--: is(trouble, Optional(String))
-	local is_ending, has_ended, count_done, broken_at, stop_source, has_come = false, false, 0, nil, nil, false
-	--: is(broken_at, Optional(Number))
-	--: is(stop_source, Optional(Function({}, {})))
+	local open_segments, first_open_index, open_count = {}, 0, 0
+	--: is(open_segments, Map(Number, OpenSegment))
+	-- next_frame, next_sample: counted from the beginning. last_image: the newest one, which is displayed until the next.
+	-- last_finished_image: the newest one in the finished segments.
+	local next_frame, next_sample, last_image, last_finished_image, lost_seconds, failure_message = 0, 0, nil, nil, {}, nil
+	--: is(last_image, Optional(pixel_buffer.RgbaImage))
+	--: is(last_finished_image, Optional(pixel_buffer.RgbaImage))
+	--: is(lost_seconds, Map(live_media.LiveMediaKind, Number))
+	--: is(failure_message, Optional(String))
+	local is_ending, has_ended, finished_count, failed_segment_index, cancel_source, has_received = false, false, 0, nil, nil, false
+	--: is(failed_segment_index, Optional(Number))
+	--: is(cancel_source, Optional(Function({}, {})))
 
-	local function miss(what, seconds)
-		--: is(what, live.Kind); is(seconds, Number)
+	local function add_lost_time(media_kind, duration_seconds)
+		--: is(media_kind, live_media.LiveMediaKind); is(duration_seconds, Number)
 		--: returns()
-		missed[what] = (missed[what] or 0) + seconds
+		lost_seconds[media_kind] = (lost_seconds[media_kind] or 0) + duration_seconds
 	end
-	local function time()
+	local function get_recorded_seconds()
 		--: returns(Number)
-		return max(shown and next_picture / pictures_per_second or 0, sounding and next_sample / rate or 0)
+		return max(image_format and next_frame / frames_per_second or 0, sound_format and next_sample / samples_per_second or 0)
 	end
-	local function look_for_end()
+	local function complete_if_ended()
 		--: returns()
-		if not is_ending or count_open > 0 or has_ended then return end
+		if not is_ending or open_count > 0 or has_ended then return end
 		has_ended = true
-		for what, seconds in pairs(missed) do if seconds > 0 then losses[#losses + 1] = { lost_item_description = ("%.2f s of %s"):format(seconds, what), reason = "they didn't come in time" } end end
-		local broken = broken_at
-		local seconds = broken and broken * seconds_in_piece or time()
-		local words = trouble
-		if words then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(seconds), reason = words } end
-		local recorded = { seconds = seconds, count_pieces = broken or count_done } --: is(recorded, Recorded)
-		if recorded.count_pieces == 0 then return told(results.failed(words or "nothing came")) end
-		told(results.success_with_data_losses(recorded, losses))
+		for media_kind, duration_seconds in pairs(lost_seconds) do if duration_seconds > 0 then losses[#losses + 1] = live_media.create_lost_time_report(media_kind, duration_seconds) end end
+		local failed_index = failed_segment_index
+		local recorded_seconds = failed_index and failed_index * segment_duration_seconds or get_recorded_seconds()
+		local reason = failure_message
+		if reason then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(recorded_seconds), reason = reason } end
+		local summary = { duration_seconds = recorded_seconds, segment_count = failed_index or finished_count } --: is(summary, RecordingSummary)
+		if summary.segment_count == 0 then return callback(results.failed(reason or "nothing came")) end
+		callback(results.success_with_data_losses(summary, losses))
 	end
 
-	local function begin(number)
-		--: is(number, Number)
-		--: returns(Open)
-		local there = open[number]
-		if there then return there end
-		count_open = count_open + 1
-		local own = { number = number, pictures = 0, writer = impl.begin({ place = { folder = wanted.folder, name = ("%06d.%s"):format(number + 1, impl.ending) }, shown = shown, pictures_per_second = pictures_per_second, sounding = sounding, quality = wanted.quality }) } --: is(own, Open)
-		open[number] = own
-		return own
+	local function get_segment(segment_index)
+		--: is(segment_index, Number)
+		--: returns(OpenSegment)
+		local open_segment = open_segments[segment_index]
+		if open_segment then return open_segment end
+		open_count = open_count + 1
+		local segment = { segment_index = segment_index, frame_count = 0, writer = segment_format.create_writer({ destination = { folder = recording_options.folder, name = ("%06d.%s"):format(segment_index + 1, segment_format.file_extension) }, image_format = image_format, frames_per_second = frames_per_second, sound_format = sound_format, quality = recording_options.quality }) } --: is(segment, OpenSegment)
+		open_segments[segment_index] = segment
+		return segment
 	end
-	local function add_picture(own, image, number)
-		--: is(own, Open)
-		--: is(image, images.Image)
-		--: is(number, Number)
+	local function add_image(segment, image, frame_number)
+		--: is(segment, OpenSegment)
+		--: is(image, pixel_buffer.RgbaImage)
+		--: is(frame_number, Number)
 		--: returns()
-		-- What is seen at its beginning is what was seen before.
-		if own.pictures == 0 and number > 0 then own.writer.add_picture(last or image, 0) end
-		own.writer.add_picture(image, number)
-		own.pictures, own.last = number + 1, image
+		-- A segment starts with the image that was displayed before.
+		if segment.frame_count == 0 and frame_number > 0 then segment.writer.add_image(last_image or image, 0) end
+		segment.writer.add_image(image, frame_number)
+		segment.frame_count, segment.last_image = frame_number + 1, image
 	end
-	local function add_silence(own, count)
-		--: is(own, Open)
-		--: is(count, Number)
+	local function add_silence(segment, sample_count)
+		--: is(segment, OpenSegment)
+		--: is(sample_count, Number)
 		--: returns()
-		if sounding and count > 0 then own.writer.add_samples(mixing.new(memory, rate, sounding.channels, count)) end
+		if sound_format and sample_count > 0 then segment.writer.add_samples(audio_mixing.create_samples(memory, samples_per_second, sound_format.channels, sample_count)) end
 	end
 
-	-- count_pictures, until_sample: how long this piece is
-	local function finish(number, count_pictures, until_sample)
-		--: is(number, Number)
-		--: is(count_pictures, Number)
-		--: is(until_sample, Number)
+	-- frame_count, end_sample: where the segment ends.
+	local function finish_segment(segment_index, frame_count, end_sample)
+		--: is(segment_index, Number)
+		--: is(frame_count, Number)
+		--: is(end_sample, Number)
 		--: returns()
-		local own = begin(number)
-		if shown and own.pictures < count_pictures then
-			local image = own.last or last_finished
+		local segment = get_segment(segment_index)
+		if image_format and segment.frame_count < frame_count then
+			local image = segment.last_image or last_finished_image
 			if not image then
-				local width, height = shown.width_px, shown.height_px
-				image = images.new(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height })
-				for i = 0, width * height - 1 do image.values:set(i * 4 + 3, 65535) end
+				local width, height = image_format.width_px, image_format.height_px
+				image = pixel_buffer.create_image(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height })
+				for i = 0, width * height - 1 do image.rgba_values:set(i * 4 + 3, 65535) end
 			end
-			add_picture(own, image, count_pictures - 1)
+			add_image(segment, image, frame_count - 1)
 		end
-		last_finished = own.last or last_finished
-		if sounding and next_sample < until_sample then
-			add_silence(own, until_sample - next_sample)
-			if not is_ending then miss("sound", (until_sample - next_sample) / rate) end
-			next_sample = until_sample
+		last_finished_image = segment.last_image or last_finished_image
+		if sound_format and next_sample < end_sample then
+			add_silence(segment, end_sample - next_sample)
+			if not is_ending then add_lost_time("sound", (end_sample - next_sample) / samples_per_second) end
+			next_sample = end_sample
 		end
-		next_picture = max(next_picture, number * pictures_in_piece + count_pictures)
-		open[number] = nil
-		first_open = number + 1
-		own.writer.finish(function(result)
+		next_frame = max(next_frame, segment_index * frames_per_segment + frame_count)
+		open_segments[segment_index] = nil
+		first_open_index = segment_index + 1
+		segment.writer.finish(function(result)
 			--: is(result, results.Result(files.File))
-			count_open = count_open - 1
-			if result.discriminator == "done" then count_done = count_done + 1
+			open_count = open_count - 1
+			if result.discriminator == "done" then finished_count = finished_count + 1
 			else
-				-- Those after it are there or not: without this one, they are no whole any more.
-				if not broken_at or number < broken_at then broken_at, trouble = number, results.error_message_from_result(result) end
+				-- The segments after a missing one can't be joined to the ones before it.
+				if not failed_segment_index or segment_index < failed_segment_index then failed_segment_index, failure_message = segment_index, results.error_message_from_result(result) end
 				is_ending = true
-				if stop_source then stop_source() end
-				for one, other in pairs(open) do
-					open[one] = nil
-					other.writer.give_up(function()
-						count_open = count_open - 1
-						look_for_end()
+				if cancel_source then cancel_source() end
+				for other_index, other_segment in pairs(open_segments) do
+					open_segments[other_index] = nil
+					other_segment.writer.discard(function()
+						open_count = open_count - 1
+						complete_if_ended()
 					end)
 				end
 			end
-			look_for_end()
+			complete_if_ended()
 		end)
 	end
-	-- Finishes what both have gone past.
-	local function look_for_whole_ones()
+	-- Finishes the segments that both the images and the sound have passed.
+	local function finish_complete_segments()
 		--: returns()
 		while not is_ending do
-			local ends = (first_open + 1) * seconds_in_piece
-			local pictures_are = not shown or next_picture >= (first_open + 1) * pictures_in_piece
-			local sound_is = not sounding or next_sample >= first_sample(first_open + 1)
-			if not (pictures_are and sound_is) and time() < ends + PATIENCE then return end
-			finish(first_open, pictures_in_piece, first_sample(first_open + 1))
+			local end_seconds = (first_open_index + 1) * segment_duration_seconds
+			local has_all_images = not image_format or next_frame >= (first_open_index + 1) * frames_per_segment
+			local has_all_samples = not sound_format or next_sample >= get_first_sample(first_open_index + 1)
+			if not (has_all_images and has_all_samples) and get_recorded_seconds() < end_seconds + MAX_DELAY_SECONDS then return end
+			finish_segment(first_open_index, frames_per_segment, get_first_sample(first_open_index + 1))
 		end
 	end
 
-	local function end_all()
+	local function end_recording()
 		--: returns()
 		if is_ending then return end
 		is_ending = true
-		local seconds = time()
-		if has_come then
-			local most = shown and max(1, ceil(seconds * pictures_per_second - 1e-6)) or 0
-			while next(open) ~= nil or shown and first_open * pictures_in_piece < most or sounding and next_sample < floor(seconds * rate + 0.5) do
-				local before = first_open * pictures_in_piece
-				local ends = min(seconds, (first_open + 1) * seconds_in_piece)
-				finish(first_open, min(pictures_in_piece, most - before), sounding and min(floor(ends * rate + 0.5), first_sample(first_open + 1)) or 0)
+		local recorded_seconds = get_recorded_seconds()
+		if has_received then
+			local total_frame_count = image_format and max(1, ceil(recorded_seconds * frames_per_second - 1e-6)) or 0
+			while next(open_segments) ~= nil or image_format and first_open_index * frames_per_segment < total_frame_count or sound_format and next_sample < floor(recorded_seconds * samples_per_second + 0.5) do
+				local previous_frame_count = first_open_index * frames_per_segment
+				local end_seconds = min(recorded_seconds, (first_open_index + 1) * segment_duration_seconds)
+				finish_segment(first_open_index, min(frames_per_segment, total_frame_count - previous_frame_count), sound_format and min(floor(end_seconds * samples_per_second + 0.5), get_first_sample(first_open_index + 1)) or 0)
 			end
 		end
-		look_for_end()
+		complete_if_ended()
 	end
 
-	local on = { picture = nil, sound = nil, missed = function(one) miss(one.what, one.seconds) end } --: is(on, live.On)
-	if shown then
-		on.picture = function(now)
+	local listener = { on_image = nil, on_sound = nil, on_samples_lost = function(lost_samples) add_lost_time(lost_samples.media_kind, lost_samples.duration_seconds) end } --: is(listener, live_media.LiveMediaListener)
+	if image_format then
+		listener.on_image = function(live_image)
 			if is_ending then return end
-			has_come = true
-			local number = floor(now.at_seconds * pictures_per_second + 0.5)
-			-- Two for one time: the first stays. It's too late for a piece that is finished.
-			if number < max(next_picture, first_open * pictures_in_piece) then return end
-			local own = begin(floor(number / pictures_in_piece))
-			if own.writer.is_full() or count_open > MOST_OPEN then miss("pictures", 1 / pictures_per_second)
+			has_received = true
+			local frame_number = floor(live_image.timestamp_seconds * frames_per_second + 0.5)
+			-- Two images for the same frame: the first one stays. An image for a finished segment is too late.
+			if frame_number < max(next_frame, first_open_index * frames_per_segment) then return end
+			local segment = get_segment(floor(frame_number / frames_per_segment))
+			if segment.writer.is_full() or open_count > MAX_OPEN_SEGMENTS then add_lost_time("images", 1 / frames_per_second)
 			else
-				add_picture(own, now.image, number % pictures_in_piece)
-				last = now.image
+				add_image(segment, live_image.image, frame_number % frames_per_segment)
+				last_image = live_image.image
 			end
-			next_picture = number + 1
-			look_for_whole_ones()
-			steps.report_progress({ completed_count = time(), total_count = nil, unit = "seconds" })
+			next_frame = frame_number + 1
+			finish_complete_segments()
+			operation_sequence.report_progress({ completed_count = get_recorded_seconds(), total_count = nil, unit = "seconds" })
 		end
 	end
-	if sounding then
-		on.sound = function(now)
+	if sound_format then
+		listener.on_sound = function(live_sound)
 			if is_ending then return end
-			has_come = true
-			local samples, first = now.samples, floor(now.at_seconds * rate + 0.5)
-			-- Times are rounded.
-			if math.abs(first - next_sample) <= rate * 0.005 then first = next_sample end
-			while next_sample < first and not is_ending do
-				local number = first_open
-				while first_sample(number + 1) <= next_sample do number = number + 1 end
-				local count = min(first, first_sample(number + 1)) - next_sample
-				add_silence(begin(number), count)
-				next_sample = next_sample + count
-				look_for_whole_ones()
+			has_received = true
+			local samples, start_sample = live_sound.samples, floor(live_sound.timestamp_seconds * samples_per_second + 0.5)
+			-- Tolerates rounded timestamps.
+			if math.abs(start_sample - next_sample) <= samples_per_second * 0.005 then start_sample = next_sample end
+			while next_sample < start_sample and not is_ending do
+				local segment_index = first_open_index
+				while get_first_sample(segment_index + 1) <= next_sample do segment_index = segment_index + 1 end
+				local sample_count = min(start_sample, get_first_sample(segment_index + 1)) - next_sample
+				add_silence(get_segment(segment_index), sample_count)
+				next_sample = next_sample + sample_count
+				finish_complete_segments()
 			end
-			local from = next_sample - first
-			while from < samples.count and not is_ending do
-				local number = first_open
-				while first_sample(number + 1) <= next_sample do number = number + 1 end
-				local count = min(samples.count - from, first_sample(number + 1) - next_sample)
+			local offset = next_sample - start_sample
+			while offset < samples.sample_count and not is_ending do
+				local segment_index = first_open_index
+				while get_first_sample(segment_index + 1) <= next_sample do segment_index = segment_index + 1 end
+				local sample_count = min(samples.sample_count - offset, get_first_sample(segment_index + 1) - next_sample)
 				local part = samples
-				if from > 0 or count < samples.count then
-					part = mixing.new(memory, rate, samples.channels, count)
-					part.values:copy(0, samples.values, from * samples.channels, count * samples.channels)
+				if offset > 0 or sample_count < samples.sample_count then
+					part = audio_mixing.create_samples(memory, samples_per_second, samples.channels, sample_count)
+					part.interleaved_samples:copy(0, samples.interleaved_samples, offset * samples.channels, sample_count * samples.channels)
 				end
-				begin(number).writer.add_samples(part)
-				from, next_sample = from + count, next_sample + count
-				look_for_whole_ones()
+				get_segment(segment_index).writer.add_samples(part)
+				offset, next_sample = offset + sample_count, next_sample + sample_count
+				finish_complete_segments()
 			end
-			steps.report_progress({ completed_count = time(), total_count = nil, unit = "seconds" })
+			operation_sequence.report_progress({ completed_count = get_recorded_seconds(), total_count = nil, unit = "seconds" })
 		end
 	end
-	local running = source.follow(on, function(result)
-		if result.discriminator == "failed" or result.discriminator == "not now" or result.discriminator == "unclear" then trouble = trouble or results.error_message_from_result(result) else return end_all() end
-		end_all()
+	local source_operation = live_source.receive(listener, function(result)
+		if result.discriminator == "failed" or result.discriminator == "not now" or result.discriminator == "unclear" then failure_message = failure_message or results.error_message_from_result(result) else return end_recording() end
+		end_recording()
 	end)
-	stop_source = running.cancel
-	steps.set_current_operation(running)
-	return { subscribe_to_progress = steps.operation.subscribe_to_progress, cancel = function()
-		running.cancel()
-		tools.schedule(end_all, tools.now_ms())
+	cancel_source = source_operation.cancel
+	operation_sequence.set_current_operation(source_operation)
+	return { subscribe_to_progress = operation_sequence.operation.subscribe_to_progress, cancel = function()
+		source_operation.cancel()
+		event_loop.schedule(end_recording, event_loop.now_ms())
 	end }
 end
 
-function M.list_pieces(folder, told)
+-- Returns the files of a recording in their order, also if it was interrupted. Stops at the first missing number.
+function M.list_segments(folder, callback)
 	--: is(folder, folders.Folder)
-	--: is(told, results.ResultCallback(List(files.File)))
+	--: is(callback, results.ResultCallback(List(files.File)))
 	--: returns(results.Operation)
-	return results.list_all_ignoring_data_losses(folder.list, function(listed)
-		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.discriminator ~= "done" then return told(listed) end
-		local all, pieces = {}, {}
-		--: is(all, List(folders.FileEntry))
-		--: is(pieces, List(files.File))
-		for _, one in ipairs(listed.value) do
-			if one.discriminator == "file" then
-				if one.name:find("^%d%d%d%d%d%d%d*%.%w+$") then all[#all + 1] = one end
+	return results.list_all_ignoring_data_losses(folder.list, function(listing_result)
+		--: is(listing_result, results.Result(List(folders.Entry)))
+		if listing_result.discriminator ~= "done" then return callback(listing_result) end
+		local segment_entries, segment_files = {}, {}
+		--: is(segment_entries, List(folders.FileEntry))
+		--: is(segment_files, List(files.File))
+		for _, entry in ipairs(listing_result.value) do
+			if entry.discriminator == "file" then
+				if entry.name:find("^%d%d%d%d%d%d%d*%.%w+$") then segment_entries[#segment_entries + 1] = entry end
 			else continue end
 		end
-		table.sort(all, function(a, b) return (tonumber(a.name:match("^%d+")) or 0) < (tonumber(b.name:match("^%d+")) or 0) end)
-		-- What comes after one that is missing doesn't belong to them.
-		for i, one in ipairs(all) do
-			if tonumber(one.name:match("^%d+")) ~= i then break end
-			pieces[i] = one.file
+		table.sort(segment_entries, function(a, b) return (tonumber(a.name:match("^%d+")) or 0) < (tonumber(b.name:match("^%d+")) or 0) end)
+		-- Segments after a missing one don't belong to the recording.
+		for i, entry in ipairs(segment_entries) do
+			if tonumber(entry.name:match("^%d+")) ~= i then break end
+			segment_files[i] = entry.file
 		end
-		told(results.success(pieces))
+		callback(results.success(segment_files))
 	end)
 end
+
+M.Recorder = Recorder
 
 return M

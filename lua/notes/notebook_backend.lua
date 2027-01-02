@@ -26,7 +26,7 @@
 local boards = require("boards.board")
 local days = require("times.days")
 local documents = require("documents.document")
-local html = require("documents.html")
+local nested_markup = require("documents.nested_markup")
 local notebooks = require("notes.notebook")
 local property = require("search.property")
 local results = require("results")
@@ -36,13 +36,35 @@ local tasks = require("tasks.task")
 local M = {}
 
 --: local Running = results.Operation
---: Listed = { key = String, is_note = Boolean, version = String, name = Optional(String), read = Function({ results.ResultCallback(String) }, { Running }) }
+local Listed = {} --: is_interface(Listed)
+Listed.key = {} --: is_interface_field(Listed.key, String)
+Listed.is_note = {} --: is_interface_field(Listed.is_note, Boolean)
+Listed.version = {} --: is_interface_field(Listed.version, String)
+Listed.name = {} --: is_interface_field(Listed.name, Optional(String))
+function Listed.read(on_content_read)
+	--: is(on_content_read, results.ResultCallback(String))
+	--: returns(Running)
+end
 --: Write = { key = Optional(String), before = Optional(String), after = Optional(String), new_key = Optional(String) }
 --: Wrote = { key = String, content = Optional(String) }
---: Keeping = { list = Function({ results.ResultCallback(List(Listed)) }, { Running }), find_one = Optional(Function({ String, results.ResultCallback(Optional(Listed)) }, { Running })), write = Function({ Write, results.ResultCallback(Wrote) }, { Running }), write_all = Optional(Function({ List(Write), results.ResultCallback(List(Wrote)) }, { Running })), is_heard_late = Optional(Boolean), add_file = Optional(Function({ notebooks.NewFile, results.ResultCallback(String) }, { Running })), follow = Optional(Function({ Function({ Optional(String) }, {}), Function({ results.ErrorResult }, {}) }, { Running })) }
+local Keeping = {} --: is_interface(Keeping)
+function Keeping.list(on_notes_listed)
+	--: is(on_notes_listed, results.ResultCallback(List(Listed)))
+	--: returns(Running)
+end
+Keeping.find_one = {} --: is_interface_field(Keeping.find_one, Optional(Function({ String, results.ResultCallback(Optional(Listed)) }, { Running })))
+function Keeping.write(note_write, on_note_written)
+	--: is(note_write, Write)
+	--: is(on_note_written, results.ResultCallback(Wrote))
+	--: returns(Running)
+end
+Keeping.write_all = {} --: is_interface_field(Keeping.write_all, Optional(Function({ List(Write), results.ResultCallback(List(Wrote)) }, { Running })))
+Keeping.is_heard_late = {} --: is_interface_field(Keeping.is_heard_late, Optional(Boolean))
+Keeping.add_file = {} --: is_interface_field(Keeping.add_file, Optional(Function({ notebooks.NewFile, results.ResultCallback(String) }, { Running })))
+Keeping.follow = {} --: is_interface_field(Keeping.follow, Optional(Function({ Function({ Optional(String) }, {}), Function({ results.ErrorResult }, {}) }, { Running })))
 --: RawLink = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
 -- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
---: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.DueDateOrTime), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
+--: RawTask = { block = Optional(documents.DocumentBlock), title = String, due = Optional(tasks.DueDateOrTime), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
 --: Doing = OneOf({ discriminator = "finish" }, { discriminator = "reopen" }, { discriminator = "remove" }, { discriminator = "change", changes = tasks.TaskChanges })
 --: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.ParsedDocument, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask), board = Optional(boards.File) }
 --: Head = { key = String, content = String, read = Read }
@@ -56,7 +78,93 @@ local M = {}
 --: Meaning = OneOf(MeansNote, MeansFile, MeansAddress, MeansNothing, MeansUnknown)
 --: Placed = { key = Optional(String), content = String }
 --: NewText = { title = Optional(String), day = Optional(days.Day), text = String, properties = List(property.Property), board = Optional(String) }
---: Notation = { board_format = Optional(String), read = Function({ String, String }, { Optional(Read), Optional(String) }), names_of = Function({ String, Read }, { List(String) }), meaning = Function({ Index, String, String }, { Meaning }), find_part = Function({ Read, String }, { Optional(documents.Block) }), name_part = Function({ String, Read, documents.Block }, { Optional(String), Optional(String), Optional(String) }), link = Function({ Index, String, Meaning, String, Boolean }, { Optional(String), Optional(String) }), relink = Function({ Index, String, String, Meaning }, { Optional(String), Optional(String) }), retitle = Function({ Index, Head, String }, { Optional(Placed), Optional(String) }), set = Function({ Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) }), add = Function({ Index, NewText }, { Optional(Placed), Optional(String) }), write_blocks = Function({ List(documents.Block), html.DataLossCallback }, { String }), jot = Function({ Index, String }, { Optional(Placed), Optional(String) }), has_days = Boolean, say = Function({ String, Read, documents.Block, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) }), do_task = Function({ String, RawTask, Doing }, { Optional(String), Optional(String) }) }
+local Notation = {} --: is_interface(Notation)
+Notation.board_format = {} --: is_interface_field(Notation.board_format, Optional(String))
+function Notation.read(note_key, note_content)
+	--: is(note_key, String)
+	--: is(note_content, String)
+	--: returns(Optional(Read), Optional(String))
+end
+function Notation.names_of(note_key, parsed_note)
+	--: is(note_key, String)
+	--: is(parsed_note, Read)
+	--: returns(List(String))
+end
+function Notation.meaning(note_index, linking_note_key, link_address)
+	--: is(note_index, Index)
+	--: is(linking_note_key, String)
+	--: is(link_address, String)
+	--: returns(Meaning)
+end
+function Notation.find_part(parsed_note, note_part_name)
+	--: is(parsed_note, Read)
+	--: is(note_part_name, String)
+	--: returns(Optional(documents.DocumentBlock))
+end
+function Notation.name_part(note_content, parsed_note, part_block)
+	--: is(note_content, String)
+	--: is(parsed_note, Read)
+	--: is(part_block, documents.DocumentBlock)
+	--: returns(Optional(String), Optional(String), Optional(String))
+end
+function Notation.link(note_index, linking_note_key, link_meaning, link_text, is_embedded)
+	--: is(note_index, Index)
+	--: is(linking_note_key, String)
+	--: is(link_meaning, Meaning)
+	--: is(link_text, String)
+	--: is(is_embedded, Boolean)
+	--: returns(Optional(String), Optional(String))
+end
+function Notation.relink(note_index, linking_note_key, written_link, link_meaning)
+	--: is(note_index, Index)
+	--: is(linking_note_key, String)
+	--: is(written_link, String)
+	--: is(link_meaning, Meaning)
+	--: returns(Optional(String), Optional(String))
+end
+function Notation.retitle(note_index, note_head, new_title)
+	--: is(note_index, Index)
+	--: is(note_head, Head)
+	--: is(new_title, String)
+	--: returns(Optional(Placed), Optional(String))
+end
+function Notation.set(note_index, note_head, removed_properties, added_properties)
+	--: is(note_index, Index)
+	--: is(note_head, Head)
+	--: is(removed_properties, List(property.Property))
+	--: is(added_properties, List(property.Property))
+	--: returns(Optional(Placed), Optional(String))
+end
+function Notation.add(note_index, new_note_text)
+	--: is(note_index, Index)
+	--: is(new_note_text, NewText)
+	--: returns(Optional(Placed), Optional(String))
+end
+function Notation.write_blocks(document_blocks, on_data_loss)
+	--: is(document_blocks, List(documents.DocumentBlock))
+	--: is(on_data_loss, nested_markup.DataLossCallback)
+	--: returns(String)
+end
+function Notation.jot(note_index, jotted_text)
+	--: is(note_index, Index)
+	--: is(jotted_text, String)
+	--: returns(Optional(Placed), Optional(String))
+end
+Notation.has_days = {} --: is_interface_field(Notation.has_days, Boolean)
+function Notation.say(note_content, parsed_note, changed_block, removed_properties, added_properties)
+	--: is(note_content, String)
+	--: is(parsed_note, Read)
+	--: is(changed_block, documents.DocumentBlock)
+	--: is(removed_properties, List(property.Property))
+	--: is(added_properties, List(property.Property))
+	--: returns(Optional(String), Optional(String))
+end
+function Notation.do_task(note_content, changed_task, task_action)
+	--: is(note_content, String)
+	--: is(changed_task, RawTask)
+	--: is(task_action, Doing)
+	--: returns(Optional(String), Optional(String))
+end
 
 -- Kept as it was given.
 function M.create_write_result(key)
@@ -65,7 +173,7 @@ function M.create_write_result(key)
 	return { key = key, content = nil }
 end
 
--- Small letters of Latin, Greek and Cyrillic, as apps compare names without regard to them. Accents count, unlike in unicode.folding.
+-- Small letters of Latin, Greek and Cyrillic, as apps compare names without regard to them. Accents count, unlike in unicode.search_folding.
 local function lowered(letter)
 	--: is(letter, String)
 	--: returns(String)
@@ -192,5 +300,7 @@ function M.instead(notation, index, was, head)
 	end
 	return new
 end
+
+M.Listed, M.Keeping, M.Notation = Listed, Keeping, Notation
 
 return M

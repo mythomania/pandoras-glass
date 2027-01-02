@@ -32,9 +32,10 @@ local M = {}
 --:   command_working_directory = places.PathCapability,
 --:   handed_environment = List(String),
 --:   command_event_loop = results.EventLoop,
---:   disk_files = on_disk.Files,
+--:   disk_files = on_disk.FileSystem,
 --:   pack_folder = Function({ String, String, results.ResultCallback(Nothing) }, { results.Operation }),
 --: }
+--: is_data_type(RelativeParts)
 --: WaitingCommand = { given_words = List(String), changes_something = Boolean, tell_output = results.ResultCallback(String) }
 
 M.KNOWN = { { command_name = "code", relative_name = "VS Code" }, { command_name = "codium", relative_name = "VSCodium" }, { command_name = "openvscode-server", relative_name = "OpenVSCode Server" },

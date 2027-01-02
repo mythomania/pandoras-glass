@@ -1,251 +1,259 @@
--- The lists that a store finds, as sources for views (ui.control). Each holds the numbers of its things in their order, 4 bytes for
--- each, so any place in it is there at once.
+-- The lists of objects that store queries return, as sources for views (ui.control). A list holds 4 bytes per object, so any position can
+-- be read directly.
 --
--- A list of very many things can take longer to make than anybody should wait. So it's made in pieces, a few when it's asked for the
--- first time, which is all of it if few fit, or for some thousand things, and the others by `work`:
---   Until it's done, it has what was found so far, from the beginning: it only grows at its end.
---   After a change it's right again at once. Only if very much was changed, or it's to be sorted by something new, it stays as it was
---     until the new one is done; then things can be in it that don't belong there any more.
---   What was never sorted by a field is in the order of the titles until it is (kept:tidy).
+-- Building a list of very many objects takes longer than a window may be blocked, so it's done in steps: the first ones when the list is
+-- first read, the others in process_pending_work.
 --
---   found.new(kept, memory, now_ms, later, tidy) -> lists. now_ms: a clock of which only differences count. later(): called when there is
---     something for `work`; tidy(): for kept:tidy
---   lists:find(wanted) -> Result, whose keys are ids. Of an id that `can_reach` refuses it says as much as of one that nothing has: its
---     name or its place would tell what the list is sorted by
---   lists:past(wanted, change) -> Result: as it was after that change
---   lists:work(ms) -> whether there is more to do. Goes on with what was asked for last
---   Wanted: kind, order: names, which may not be used yet; nil: any, and the title. links: all that it has to link to.
---     leading: the conditions that things can be found by in kept.values, their texts folded. number: which one of all it is, for meets
---     has_more: whether something is asked for that nothing can be found by. root: only this thing and what is on it; then nothing else is looked at, so not even the time that it
---       takes says anything about the rest of the store
---     with_parts: what is on it counts as its own. meets(thing, i): whether a thing by itself has the i-th link or, after those, meets the i-th condition
---     trying(thing, at, parts_then, met) -> step(most) -> whether it belongs in it, or nil: not known yet, as it has more than `most` parts to be
---       looked at. parts_then: for the past, what was on things and may not be any more. met: the link or condition that is known to be met, by it or a part of it
---     can_reach(thing): whether anything may be said about it, fitting or not
+-- - While a list is built for the first time, it shows the objects found so far, in order. Objects that change meanwhile are left out until
+--   it's complete.
+-- - Up to WORK_LIMITS.max_updated_objects changed objects are moved to their new positions at once. After larger changes, or for another
+--   sort field, the list stays as it was until the new one is complete, and can contain objects that no longer match.
+-- - Until the store database has sorted the objects by the requested field, they are ordered by title.
 local controls = require("ui.control")
-local kept_things = require("object_store.store_database")
+local store_database = require("object_store.store_database")
 local memories = require("bind.memory")
 local property = require("search.property")
-local rows = require("object_store.sqlite_database")
+local sqlite_database = require("object_store.sqlite_database")
 
 local M = {}
 
--- is_done: whether it's all of it. A reader is told when that changes, or when there is more. ids(): all that count() has now, in their order,
--- for who wants every one of them: far faster than key_at for each, but with very many it takes a while
---: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), letters = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
---: extends(Result, controls.Source)
---: Try = Function({ Number }, { Optional(Boolean) })
---: Link = { field = String, id = String }
---: Leading = { condition = property.Condition, number = Number }
---: Wanted = { kind = Optional(String), order = Optional(String), links = List(Link), with_parts = Boolean, leading = List(Leading), has_more = Boolean, root = Optional(String),
---:     trying = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { Try }), meets = Function({ Number, Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
---: local Sorted = kept_things.Sorted
---: Things = { things = memories.UInt32s, count = Number }
--- step() -> whether it's done. into: what it has made so far
---: Job = { step = Function({}, { Boolean }), into = Things, order = Number, version = Number }
--- What gives things in their order: first() -> the next one, nil for none; next(): goes on to the one after it
---: Stream = { first = Function({}, { Optional(Sorted) }), next = Function({}, {}) }
+-- Keys are object ids. For an object that the query's is_object_accessible rejects, index_of and name return the same as for an unknown id,
+-- because its position or name would reveal its sort key.
+-- is_complete(): Returns whether the list is complete and in the requested order. Readers are notified when it is, and when it grows.
+-- ids(): Returns the ids of all objects that count() counts, in order. Much faster than calling key_at for each.
+--: QueryResult = { count_items = Function({}, { Number }), find_key_at = Function({ Number }, { Optional(String) }), find_index_of = Function({ String }, { Optional(Number), Boolean }), get_name = Function({ String }, { String }), get_font_family = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
+--: extends(QueryResult, controls.ItemSource)
+-- Called with the most parts to read. Returns whether the object matches, or nil if more parts have to be read to know.
+--: MatchStepFunction = Function({ Number }, { Optional(Boolean) })
+--: LinkCondition = { field = String, id = String }
+-- A case-folded condition that the property index has candidates for. position_in_query: Its position among all conditions of the query.
+--: IndexedCondition = { condition = property.Condition, position_in_query = Number }
+-- object_type_name: nil for all types. sort_field: nil for the title. No object has to use these names yet.
+-- links: The object has to have all of them.
+-- includes_parts: The parts of an object, and their parts, count as its own. Each link and condition can be met by another one.
+-- has_unindexed_conditions: Whether there are conditions that aren't in indexed_conditions.
+-- root_object_id: Only this object and its parts are searched. Nothing else is read, because even the time that takes would reveal
+--   something about the rest of the store.
+-- create_match_step_function(object_number, at_change, former_parts, met_requirement): Checks an object as it was after at_change, or as it
+--   is now if that's nil. former_parts has parts that objects had then and may not have now, by the number of the object.
+--   met_requirement is known to be met by the object or one of its parts.
+-- object_meets_requirement(object_number, requirement_number, at_change): Checks the object without its parts. The requirements are the
+--   links, followed by all conditions.
+-- is_object_accessible(object_number): Whether anything may be revealed about the object, whether it matches or not.
+--: ObjectQuery = { object_type_name = Optional(String), sort_field = Optional(String), links = List(LinkCondition), includes_parts = Boolean, indexed_conditions = List(IndexedCondition), has_unindexed_conditions = Boolean, root_object_id = Optional(String),
+--:     create_match_step_function = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { MatchStepFunction }), object_meets_requirement = Function({ Number, Number, Optional(Number) }, { Boolean }), is_object_accessible = Function({ Number }, { Boolean }) }
+--: is_data_type(ObjectQuery)
+--: local Sorted = store_database.SortedPosition
+--: ObjectNumberList = { object_numbers = memories.UInt32s, count = Number }
+-- step(): Does one piece of work. Returns whether the list is complete.
+-- built_list: The objects found so far.
+--: ListBuildJob = { step = Function({}, { Boolean }), built_list = ObjectNumberList, sort_field_number = Number, change_log_version = Number }
+-- peek(): Returns the current object, or nil at the end. advance(): Moves to the next one.
+--: SortedObjectStream = { peek = Function({}, { Optional(Sorted) }), advance = Function({}, {}) }
 
--- few: after a change of at most so many things, they are put where they belong at once.
--- rows, walked, read: how much one step does: rows of a table, things of a list, things that have to be read one by one. Each is far below
---   a millisecond, or a few for what has to be read.
--- parts: how many parts of a changed thing are looked at to put it where it belongs at once. With more, the list is made anew.
--- first: what is done at once when a list is first asked for: so many steps, but not for longer than MOST_FIRST_MS, and more until FIRST_MS.
--- A test makes them small.
-M.AMOUNTS = { few = 64, rows = 2000, walked = 50000, read = 50, parts = 500, first = 6 }
-local AMOUNTS = M.AMOUNTS
-local FIRST_MS, MOST_FIRST_MS = 4, 12
--- How often who shows a list that isn't done is told of what is new in it (ms).
-local TOLD_MS = 50
--- So many lists of all things of a kind are kept, as searches begin with them for which much fits.
-local BASES = 6
--- What fits is looked at one by one and sorted if it's no more than this, or this part of the things there are. Else going through all of them, which are sorted already, takes less than looking at each that fits.
-local FEW, PART = 500, 1 / 200
--- So many are looked up at first.
-local FIRST = 64
+-- max_updated_objects: The most changed objects that are moved to their new positions at once. After more, the list is rebuilt.
+-- rows_per_step, scanned_objects_per_step, checked_objects_per_step: How many table rows are read, objects of a list are scanned, or
+--   objects are read one by one in a step. A step takes far less than a millisecond, or a few milliseconds if it reads objects one by one.
+-- max_checked_parts: The most parts that are read to update changed objects at once. If there are more, the list is rebuilt.
+-- initial_step_count: How many steps run when a list is first read, for at most MAX_INITIAL_WORK_MS. More follow until MIN_INITIAL_WORK_MS.
+-- Tests set smaller values.
+M.WORK_LIMITS = { max_updated_objects = 64, rows_per_step = 2000, scanned_objects_per_step = 50000, checked_objects_per_step = 50, max_checked_parts = 500, initial_step_count = 6 }
+local WORK_LIMITS = M.WORK_LIMITS
+local MIN_INITIAL_WORK_MS, MAX_INITIAL_WORK_MS = 4, 12
+-- Minimum interval (ms) between notifications that an incomplete list has grown.
+local PROGRESS_INTERVAL_MS = 50
+-- How many lists of all objects of a type are kept. Queries with many matches are answered by filtering them.
+local MAX_CACHED_BASE_LISTS = 6
+-- Up to MIN_CANDIDATE_LIMIT candidates, or MAX_CANDIDATE_FRACTION of all objects if that's more, are checked one by one and sorted. With
+-- more, filtering the list of all objects is faster, because it's already sorted.
+local MIN_CANDIDATE_LIMIT, MAX_CANDIDATE_FRACTION = 500, 1 / 200
+-- How many candidates are read from each source in the first round. Doubles with each round.
+local INITIAL_LOOKUP_COUNT = 64
 
-local Found = {}
-Found.__index = Found
---: Base = { name = String, list = Found }
-local Lists = {}
-Lists.__index = Lists
---: Before = { list = Found, shown = Things, order = Number, job = Optional(Job), version = Number, is_partial = Boolean }
+local ObjectList = {}
+ObjectList.__index = ObjectList
+--: NamedObjectList = { cache_key = String, object_list = ObjectList }
+local ObjectLists = {}
+ObjectLists.__index = ObjectLists
+--: ObjectListSnapshot = { object_list = ObjectList, previous_objects = ObjectNumberList, previous_sort_field_number = Number, previous_job = Optional(ListBuildJob), previous_version = Number, was_partial = Boolean }
 
-function M.new(kept, memory, now_ms, later, tidy)
-	--: is(kept, kept_things.Kept)
+-- now_ms: A clock of which only differences are used.
+-- schedule_processing: Called when process_pending_work has something to do.
+-- notify_pending_work: Called when the store database has objects to sort in its own process_pending_work.
+function M.create_object_lists(database, memory, now_ms, schedule_processing, notify_pending_work)
+	--: is(database, store_database.StoreDatabase)
 	--: is(memory, memories.Memory)
 	--: is(now_ms, Function({}, { Number }))
-	--: is(later, Function({}, {}))
-	--: is(tidy, Function({}, {}))
-	--: returns(Lists)
+	--: is(schedule_processing, Function({}, {}))
+	--: is(notify_pending_work, Function({}, {}))
+	--: returns(ObjectLists)
 	local all, bases, looked = weak_map(), {}, {}
-	--: is(looked, List(Before))
-	--: is(all, Map(Found, Number))
-	--: is(bases, List(Base))
-	-- all: those that somebody has asked for something, and when they were last asked, as a count. bases: the last ones asked for.
-	-- looked: those that a change has asked, as they were before
-	return setmetatable({ kept = kept, memory = memory, now_ms = now_ms, later = later, tidy = tidy, all = all, bases = bases, asked = 0, made = 0, looked = looked }, Lists)
+	--: is(looked, List(ObjectListSnapshot))
+	--: is(all, Map(ObjectList, Number))
+	--: is(bases, List(NamedObjectList))
+	-- last_query_by_list: The value of query_count when each list was last read. cached_base_lists: The most recently used one comes first.
+	-- snapshots_before_change: The lists that were read during the current change, as they were before.
+	return setmetatable({ store_database = database, memory = memory, now_ms = now_ms, schedule_processing = schedule_processing, notify_pending_work = notify_pending_work, last_query_by_list = all, cached_base_lists = bases, query_count = 0, created_list_count = 0, snapshots_before_change = looked }, ObjectLists)
 end
 
--- Things ------------------------------------------------------------------------------------------------------------------
+-- Lists of object numbers -------------------------------------------------------------------------------------------------
 
-local function none(memory)
+local function create_number_list(memory)
 	--: is(memory, memories.Memory)
-	--: returns(Things)
-	local things = { things = memory.UInt32s(64), count = 0 }
-	--: is(things, Things)
-	return things
+	--: returns(ObjectNumberList)
+	local number_list = { object_numbers = memory.UInt32s(64), count = 0 }
+	--: is(number_list, ObjectNumberList)
+	return number_list
 end
 
-local function make_room(memory, list, count)
+local function reserve_capacity(memory, list, count)
 	--: is(memory, memories.Memory)
-	--: is(list, Things)
+	--: is(list, ObjectNumberList)
 	--: is(count, Number)
 	--: returns()
-	if count <= list.things:size() then return end
+	if count <= list.object_numbers:size() then return end
 	local larger = memory.UInt32s(count * 2)
-	larger:copy(0, list.things, 0, list.count)
-	list.things = larger
+	larger:copy(0, list.object_numbers, 0, list.count)
+	list.object_numbers = larger
 end
 
-local function add(memory, list, thing)
+local function append_number(memory, list, object_number)
 	--: is(memory, memories.Memory)
-	--: is(list, Things)
-	--: is(thing, Number)
+	--: is(list, ObjectNumberList)
+	--: is(object_number, Number)
 	--: returns()
-	if list.count == list.things:size() then make_room(memory, list, list.count + 1) end
-	list.things:set(list.count, thing)
+	if list.count == list.object_numbers:size() then reserve_capacity(memory, list, list.count + 1) end
+	list.object_numbers:set(list.count, object_number)
 	list.count = list.count + 1
 end
 
--- How many come before this one. by_of(thing): what those in it are sorted by.
-local function place_for(list, one, by_of)
-	--: is(list, Things)
-	--: is(one, Sorted)
-	--: is(by_of, Function({ Number }, { rows.Value }))
+-- Returns the 0-based position at which the object belongs. get_sort_key(object_number): Returns the sort key of an object in the list.
+local function insertion_index_of(list, sorted_object, get_sort_key)
+	--: is(list, ObjectNumberList)
+	--: is(sorted_object, Sorted)
+	--: is(get_sort_key, Function({ Number }, { sqlite_database.SqliteValue }))
 	--: returns(Number)
 	local low, high = 0, list.count
 	while low < high do
 		local middle = math.floor((low + high) / 2)
-		local other = list.things:get(middle)
-		if kept_things.comes_before(by_of(other), other, one.by, one.thing) then low = middle + 1 else high = middle end
+		local other_number = list.object_numbers:get(middle)
+		if store_database.comes_before(get_sort_key(other_number), other_number, sorted_object.sort_key, sorted_object.object_number) then low = middle + 1 else high = middle end
 	end
 	return low
 end
 
--- Takes a few out, from the place `start` on.
-local function take_out(list, few, start)
-	--: is(list, Things)
-	--: is(few, Map(Number, Boolean))
-	--: is(start, Number)
+-- Removes objects from the 0-based position start_index on.
+local function remove_objects(list, removed_objects, start_index)
+	--: is(list, ObjectNumberList)
+	--: is(removed_objects, Map(Number, Boolean))
+	--: is(start_index, Number)
 	--: returns()
-	local things, to, from = list.things, start, start
-	-- What stays is moved together, as whole parts between those that go.
-	for i = start, list.count - 1 do
-		if few[things:get(i)] then
-			if to ~= from then things:copy(to, things, from, i - from) end
-			to, from = to + i - from, i + 1
+	local object_numbers, target_index, source_index = list.object_numbers, start_index, start_index
+	-- Moves each run of remaining objects as a whole.
+	for i = start_index, list.count - 1 do
+		if removed_objects[object_numbers:get(i)] then
+			if target_index ~= source_index then object_numbers:copy(target_index, object_numbers, source_index, i - source_index) end
+			target_index, source_index = target_index + i - source_index, i + 1
 		end
 	end
-	if to ~= from then things:copy(to, things, from, list.count - from) end
-	list.count = to + list.count - from
+	if target_index ~= source_index then object_numbers:copy(target_index, object_numbers, source_index, list.count - source_index) end
+	list.count = target_index + list.count - source_index
 end
 
-local function before(a, b)
+local function is_sorted_before(a, b)
 	--: is(a, Sorted)
 	--: is(b, Sorted)
 	--: returns(Boolean)
-	return kept_things.comes_before(a.by, a.thing, b.by, b.thing)
+	return store_database.comes_before(a.sort_key, a.object_number, b.sort_key, b.object_number)
 end
 
--- Puts a few in, which aren't in it.
-local function put_in(memory, list, few, by_of)
+-- Inserts objects that aren't in the list yet. Sorts new_objects.
+local function insert_objects(memory, list, new_objects, get_sort_key)
 	--: is(memory, memories.Memory)
-	--: is(list, Things)
-	--: is(few, List(Sorted))
-	--: is(by_of, Function({ Number }, { rows.Value }))
+	--: is(list, ObjectNumberList)
+	--: is(new_objects, List(Sorted))
+	--: is(get_sort_key, Function({ Number }, { sqlite_database.SqliteValue }))
 	--: returns()
-	table.sort(few, before)
-	local places = {}
-	--: is(places, List(Number))
-	for i, one in ipairs(few) do places[i] = place_for(list, one, by_of) end
-	make_room(memory, list, list.count + #few)
-	local things, last = list.things, list.count
-	-- From the end, so that nothing is moved over what has to be moved still.
-	for i = #few, 1, -1 do
-		local place, one = places[i] or 0, few[i]
-		things:copy(place + i, things, place, last - place)
-		if one then things:set(place + i - 1, one.thing) end
-		last = place
+	table.sort(new_objects, is_sorted_before)
+	local insertion_indexes = {}
+	--: is(insertion_indexes, List(Number))
+	for i, new_object in ipairs(new_objects) do insertion_indexes[i] = insertion_index_of(list, new_object, get_sort_key) end
+	reserve_capacity(memory, list, list.count + #new_objects)
+	local object_numbers, end_index = list.object_numbers, list.count
+	-- Backwards, so that no object is overwritten before it has been moved.
+	for i = #new_objects, 1, -1 do
+		local insertion_index, new_object = insertion_indexes[i] or 0, new_objects[i]
+		object_numbers:copy(insertion_index + i, object_numbers, insertion_index, end_index - insertion_index)
+		if new_object then object_numbers:set(insertion_index + i - 1, new_object.object_number) end
+		end_index = insertion_index
 	end
-	list.count = list.count + #few
+	list.count = list.count + #new_objects
 end
 
--- Of what is in it several times only the first.
-local function each_once(memory, list, newest)
+-- Keeps the first occurrence of each object.
+local function remove_duplicates(memory, list, max_object_number)
 	--: is(memory, memories.Memory)
-	--: is(list, Things)
-	--: is(newest, Number)
+	--: is(list, ObjectNumberList)
+	--: is(max_object_number, Number)
 	--: returns()
-	local seen, things, to = memory.Bytes(newest + 1), list.things, 0
+	local seen_marks, object_numbers, kept_count = memory.Bytes(max_object_number + 1), list.object_numbers, 0
 	for i = 0, list.count - 1 do
-		local thing = things:get(i)
-		if seen:get(thing) == 0 then
-			seen:set(thing, 1)
-			things:set(to, thing)
-			to = to + 1
+		local object_number = object_numbers:get(i)
+		if seen_marks:get(object_number) == 0 then
+			seen_marks:set(object_number, 1)
+			object_numbers:set(kept_count, object_number)
+			kept_count = kept_count + 1
 		end
 	end
-	list.count = to
+	list.count = kept_count
 end
 
--- Sorting in pieces -------------------------------------------------------------------------------------------------------
+-- Sorting in steps --------------------------------------------------------------------------------------------------------
 
--- The things of a kind, from the table that has them sorted.
-local function stored(kept, kind, field)
-	--: is(kept, kept_things.Kept)
-	--: is(kind, Number); is(field, Number)
-	--: returns(Stream)
-	local page, at, last = {}, 1, nil
+local function create_table_stream(database, type_number, sort_field_number)
+	--: is(database, store_database.StoreDatabase)
+	--: is(type_number, Number); is(sort_field_number, Number)
+	--: returns(SortedObjectStream)
+	local page, page_index, last_object = {}, 1, nil
 	--: is(page, List(Sorted))
-	--: is(last, Optional(Sorted))
+	--: is(last_object, Optional(Sorted))
 	local is_end = false
 	local function fill()
-		if at <= #page or is_end then return end
+		if page_index <= #page or is_end then return end
 		local next_page = {}
 		--: is(next_page, List(Sorted))
-		kept:in_order(kind, field, last, math.ceil(AMOUNTS.rows / 4), function(thing, by)
-			local one = { thing = thing, by = by() }
-			--: is(one, Sorted)
-			next_page[#next_page + 1] = one
+		database:for_each_sorted_object(type_number, sort_field_number, last_object, math.ceil(WORK_LIMITS.rows_per_step / 4), function(object_number, get_sort_key)
+			local sorted_object = { object_number = object_number, sort_key = get_sort_key() }
+			--: is(sorted_object, Sorted)
+			next_page[#next_page + 1] = sorted_object
 		end)
-		page, at, last, is_end = next_page, 1, next_page[#next_page], #next_page == 0
+		page, page_index, last_object, is_end = next_page, 1, next_page[#next_page], #next_page == 0
 	end
-	local stream = { first = function()
+	local stream = { peek = function()
 			fill()
-			return page[at]
-		end, next = function() at = at + 1 end }
-	--: is(stream, Stream)
+			return page[page_index]
+		end, advance = function() page_index = page_index + 1 end }
+	--: is(stream, SortedObjectStream)
 	return stream
 end
 
--- Things that nothing has sorted: added one by one, they are streams of a few hundred each.
-local function sorter()
-	--: returns({ add = Function({ Sorted }, {}), streams = Function({}, { List(Stream) }) })
+-- Sorts objects that no table has sorted, in runs of 500 that merge_streams can combine.
+local function create_run_sorter()
+	--: returns({ add = Function({ Sorted }, {}), streams = Function({}, { List(SortedObjectStream) }) })
 	local streams, run = {}, {}
-	--: is(streams, List(Stream))
+	--: is(streams, List(SortedObjectStream))
 	--: is(run, List(Sorted))
 	local function finish()
-		local sorted, at = run, 1
-		table.sort(sorted, before)
-		local stream = { first = function() return sorted[at] end, next = function() at = at + 1 end }
-		--: is(stream, Stream)
-		if #sorted > 0 then streams[#streams + 1] = stream end
+		local sorted_run, run_index = run, 1
+		table.sort(sorted_run, is_sorted_before)
+		local stream = { peek = function() return sorted_run[run_index] end, advance = function() run_index = run_index + 1 end }
+		--: is(stream, SortedObjectStream)
+		if #sorted_run > 0 then streams[#streams + 1] = stream end
 		run = {}
 	end
-	return { add = function(one)
-			--: is(one, Sorted)
-			run[#run + 1] = one
+	return { add = function(sorted_object)
+			--: is(sorted_object, Sorted)
+			run[#run + 1] = sorted_object
 			if #run == 500 then finish() end
 		end, streams = function()
 			finish()
@@ -253,932 +261,937 @@ local function sorter()
 		end }
 end
 
--- Several streams as one.
-local function merged(streams)
-	--: is(streams, List(Stream))
-	--: returns(Stream)
-	-- A heap: each comes before the two at twice its place. So with many streams, few are looked at for each thing.
+local function merge_streams(streams)
+	--: is(streams, List(SortedObjectStream))
+	--: returns(SortedObjectStream)
+	-- A binary heap, so that few streams are compared for each object.
 	local heap = {}
-	--: is(heap, List({ one = Sorted, stream = Stream }))
-	local function sink(i)
+	--: is(heap, List({ sorted_object = Sorted, stream = SortedObjectStream }))
+	local function sift_down(i)
 		--: is(i, Number)
 		--: returns()
 		while true do
-			local least, at = heap[i], i
+			local smallest_entry, smallest_index = heap[i], i
 			for child = 2 * i, 2 * i + 1 do
-				local other = heap[child]
-				if other and least and before(other.one, least.one) then least, at = other, child end
+				local child_entry = heap[child]
+				if child_entry and smallest_entry and is_sorted_before(child_entry.sorted_object, smallest_entry.sorted_object) then smallest_entry, smallest_index = child_entry, child end
 			end
 			local moved = heap[i]
-			if at == i or not least or not moved then return end
-			heap[i], heap[at], i = least, moved, at
+			if smallest_index == i or not smallest_entry or not moved then return end
+			heap[i], heap[smallest_index], i = smallest_entry, moved, smallest_index
 		end
 	end
 	for _, stream in ipairs(streams) do
-		local one = stream.first()
-		if one then heap[#heap + 1] = { one = one, stream = stream } end
+		local sorted_object = stream.peek()
+		if sorted_object then heap[#heap + 1] = { sorted_object = sorted_object, stream = stream } end
 	end
-	for i = math.floor(#heap / 2), 1, -1 do sink(i) end
-	local stream = { first = function()
+	for i = math.floor(#heap / 2), 1, -1 do sift_down(i) end
+	local stream = { peek = function()
 			local top = heap[1]
-			return top and top.one
-		end, next = function()
+			return top and top.sorted_object
+		end, advance = function()
 			local top = heap[1]
 			if not top then return end
-			top.stream.next()
-			local one = top.stream.first()
-			if one then
-				top.one = one
+			top.stream.advance()
+			local next_object = top.stream.peek()
+			if next_object then
+				top.sorted_object = next_object
 			else
-				local last = table.remove(heap)
-				if last and heap[1] then heap[1] = last end
+				local last_entry = table.remove(heap)
+				if last_entry and heap[1] then heap[1] = last_entry end
 			end
-			sink(1)
+			sift_down(1)
 		end }
-	--: is(stream, Stream)
+	--: is(stream, SortedObjectStream)
 	return stream
 end
 
 -- Jobs --------------------------------------------------------------------------------------------------------------------
 
-local base_of
+local get_base_list
 
-local function job(self, order, step, into)
-	--: is(self, Found)
-	--: is(order, Number)
+local function create_job(self, sort_field_number, step, built_list)
+	--: is(self, ObjectList)
+	--: is(sort_field_number, Number)
 	--: is(step, Function({}, { Boolean }))
-	--: is(into, Things)
-	--: returns(Job)
-	return { step = step, into = into, order = order, version = self.lists.kept.changes.version }
+	--: is(built_list, ObjectNumberList)
+	--: returns(ListBuildJob)
+	return { step = step, built_list = built_list, sort_field_number = sort_field_number, change_log_version = self.object_lists.store_database.changes.version }
 end
 
--- All of a kind, or all: they are sorted already.
-local function read_all(self, kinds, order)
-	--: is(self, Found)
-	--: is(kinds, List(Number))
-	--: is(order, Number)
-	--: returns(Job)
-	local kept, memory = self.lists.kept, self.lists.memory
-	local into, kind = none(memory), kinds[1]
-	if not kind then return job(self, order, function() return true end, into) end
-	if #kinds == 1 then
-		local last = nil
-		--: is(last, Optional(Sorted))
-		return job(self, order, function()
+-- Reads the objects of the given types from the tables, where they are already sorted.
+local function create_full_list_job(self, type_numbers, sort_field_number)
+	--: is(self, ObjectList)
+	--: is(type_numbers, List(Number))
+	--: is(sort_field_number, Number)
+	--: returns(ListBuildJob)
+	local database, memory = self.object_lists.store_database, self.object_lists.memory
+	local built_list, first_type_number = create_number_list(memory), type_numbers[1]
+	if not first_type_number then return create_job(self, sort_field_number, function() return true end, built_list) end
+	if #type_numbers == 1 then
+		local last_object = nil
+		--: is(last_object, Optional(Sorted))
+		return create_job(self, sort_field_number, function()
 			local count = 0
-			kept:in_order(kind, order, last, AMOUNTS.rows, function(thing, by)
+			database:for_each_sorted_object(first_type_number, sort_field_number, last_object, WORK_LIMITS.rows_per_step, function(object_number, get_sort_key)
 				count = count + 1
-				add(memory, into, thing)
-				if count == AMOUNTS.rows then last = { thing = thing, by = by() } end
+				append_number(memory, built_list, object_number)
+				if count == WORK_LIMITS.rows_per_step then last_object = { object_number = object_number, sort_key = get_sort_key() } end
 			end)
-			return count < AMOUNTS.rows
-		end, into)
+			return count < WORK_LIMITS.rows_per_step
+		end, built_list)
 	end
-	local streams, all = {}, nil
-	--: is(streams, List(Stream))
-	--: is(all, Optional(Stream))
-	return job(self, order, function()
-		local next_kind = kinds[#streams + 1]
-		if next_kind then
-			streams[#streams + 1] = stored(kept, next_kind, order)
+	local streams, merged_stream = {}, nil
+	--: is(streams, List(SortedObjectStream))
+	--: is(merged_stream, Optional(SortedObjectStream))
+	return create_job(self, sort_field_number, function()
+		local next_type_number = type_numbers[#streams + 1]
+		if next_type_number then
+			streams[#streams + 1] = create_table_stream(database, next_type_number, sort_field_number)
 			return false
 		end
-		local stream = all or merged(streams)
-		all = stream
-		for _ = 1, math.ceil(AMOUNTS.rows / 4) do
-			local one = stream.first()
-			if not one then return true end
-			add(memory, into, one.thing)
-			stream.next()
+		local stream = merged_stream or merge_streams(streams)
+		merged_stream = stream
+		for _ = 1, math.ceil(WORK_LIMITS.rows_per_step / 4) do
+			local sorted_object = stream.peek()
+			if not sorted_object then return true end
+			append_number(memory, built_list, sorted_object.object_number)
+			stream.advance()
 		end
 		return false
-	end, into)
+	end, built_list)
 end
 
--- A job begins with another list as that is by now, which can be sorted by something else than when the job began: something new can be
--- in it that was never sorted by what's wanted.
-local function take_order(self, from)
-	--: is(self, Found)
-	--: is(from, Found)
+-- To be called when a job copies another list. That one can have got another sort field since the job was created, and can contain objects
+-- that were never sorted by the requested one.
+local function copy_sort_field(self, source_list)
+	--: is(self, ObjectList)
+	--: is(source_list, ObjectList)
 	--: returns()
-	local own = self.job
-	if own then own.order = from.order end
+	local build_job = self.build_job
+	if build_job then build_job.sort_field_number = source_list.sort_field_number end
 end
 
--- Those of a list that are in some sets.
-local function choose(self, base, order)
-	--: is(self, Found)
-	--: is(base, Found)
-	--: is(order, Number)
-	--: returns(Job)
-	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
-	local into, size = none(memory), kept:newest() + 1
-	local gather, sets = {}, {}
-	--: is(gather, List(Function({}, { Boolean })))
-	--: is(sets, List(memories.Bytes))
-	-- Fills a set by pages: page(after) -> the last number, nil if there are no more.
-	local function fill(page)
-		--: is(page, Function({ Number, memories.Bytes }, { Optional(Number) }))
+-- Keeps those objects of the base list that are in the set of each link and of each indexed condition.
+local function create_filter_job(self, base_list, sort_field_number)
+	--: is(self, ObjectList)
+	--: is(base_list, ObjectList)
+	--: is(sort_field_number, Number)
+	--: returns(ListBuildJob)
+	local database, memory, query = self.object_lists.store_database, self.object_lists.memory, self.query
+	local built_list, mark_count = create_number_list(memory), database:get_max_object_number() + 1
+	local gathering_steps, object_sets = {}, {}
+	--: is(gathering_steps, List(Function({}, { Boolean })))
+	--: is(object_sets, List(memories.Bytes))
+	-- page(after, set): Adds the next objects to the set. Returns the last number that it read, or nil at the end.
+	local function add_set(read_page)
+		--: is(read_page, Function({ Number, memories.Bytes }, { Optional(Number) }))
 		--: returns()
-		local set, last = memory.Bytes(size), 0
-		sets[#sets + 1] = set
-		gather[#gather + 1] = function()
-			local reached = page(last, set)
-			last = reached or last
-			return reached == nil
+		local object_set, last_number = memory.Bytes(mark_count), 0
+		object_sets[#object_sets + 1] = object_set
+		gathering_steps[#gathering_steps + 1] = function()
+			local reached_number = read_page(last_number, object_set)
+			last_number = reached_number or last_number
+			return reached_number == nil
 		end
 	end
-	local function mark(set, list)
-		--: is(set, memories.Bytes)
-		--: is(list, List(Number))
+	local function add_to_set(object_set, object_numbers)
+		--: is(object_set, memories.Bytes)
+		--: is(object_numbers, List(Number))
 		--: returns(Optional(Number))
-		for _, thing in ipairs(list) do if thing < size then set:set(thing, 1) end end
-		return #list == AMOUNTS.rows and list[AMOUNTS.rows] or nil
+		for _, object_number in ipairs(object_numbers) do if object_number < mark_count then object_set:set(object_number, 1) end end
+		return #object_numbers == WORK_LIMITS.rows_per_step and object_numbers[WORK_LIMITS.rows_per_step] or nil
 	end
-	for _, link in ipairs(wanted.links) do
-		local name, target = kept:name(link.field), kept:find(link.id)
-		if not name or not target then return job(self, order, function() return true end, into) end
-		fill(function(after, set) return mark(set, kept:linking(name, target, after, AMOUNTS.rows)) end)
+	for _, link in ipairs(query.links) do
+		local field_number, target_number = database:find_name_number(link.field), database:find_object_number(link.id)
+		if not field_number or not target_number then return create_job(self, sort_field_number, function() return true end, built_list) end
+		add_set(function(after, object_set) return add_to_set(object_set, database:list_linking_objects(field_number, target_number, after, WORK_LIMITS.rows_per_step)) end)
 	end
-	local unread, numbers = nil, {}
-	--: is(unread, Optional(memories.Bytes)); is(numbers, List(Number))
-	for i = 1, #wanted.links do numbers[i] = i end
-	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
-			numbers[#numbers + 1] = #wanted.links + one.number
-			-- 1 for what fits, 3 for what may.
-			fill(function(_, set)
-				local some, is_end, is_sure = lead.read_next_candidates(AMOUNTS.rows)
-				for _, thing in ipairs(some) do if thing < size and (is_sure or set:get(thing) == 0) then set:set(thing, is_sure and 1 or 3) end end
+	local unindexed_set, requirement_numbers = nil, {}
+	--: is(unindexed_set, Optional(memories.Bytes)); is(requirement_numbers, List(Number))
+	for i = 1, #query.links do requirement_numbers[i] = i end
+	for _, indexed_condition in ipairs(query.indexed_conditions) do
+		for _, condition_cursor in ipairs(database.property_index:create_condition_cursors(indexed_condition.condition)) do
+			requirement_numbers[#requirement_numbers + 1] = #query.links + indexed_condition.position_in_query
+			-- 1: matches. 3: may match.
+			add_set(function(_, object_set)
+				local candidates, is_end, are_certain = condition_cursor.read_next_candidates(WORK_LIMITS.rows_per_step)
+				for _, object_number in ipairs(candidates) do if object_number < mark_count and (are_certain or object_set:get(object_number) == 0) then object_set:set(object_number, are_certain and 1 or 3) end end
 				return not is_end and 0 or nil
 			end)
 		end
 	end
-	if #wanted.leading > 0 then
-		-- Before those: what is filed meanwhile was unread then, or is found there, or both.
-		local set, last = memory.Bytes(size), 0
-		unread = set
-		table.insert(gather, 1, function()
-			local reached = mark(set, kept:unread(last, AMOUNTS.rows))
-			last = reached or last
-			return reached == nil
+	if #query.indexed_conditions > 0 then
+		-- Read before the index: an object that is indexed meanwhile is in this set, in the results of the index, or in both.
+		local object_set, last_number = memory.Bytes(mark_count), 0
+		unindexed_set = object_set
+		table.insert(gathering_steps, 1, function()
+			local reached_number = add_to_set(object_set, database:list_unindexed_objects(last_number, WORK_LIMITS.rows_per_step))
+			last_number = reached_number or last_number
+			return reached_number == nil
 		end)
 	end
-	-- With parts, each set gets the things that what is in it is on, and that is on: 2 for what is sure and has been followed. Then all is
-	-- sure, but for what has changed since, which is put right at the end.
-	local function follow(i, set)
+	-- Adds the parents of the matching objects to each set, and their parents. 2: this object or one of its parts matches, and its parents
+	-- have been added. That is certain except for objects that changed since, which finish_job updates.
+	local function propagate_to_parents(i, object_set)
 		--: is(i, Number)
-		--: is(set, memories.Bytes)
+		--: is(object_set, memories.Bytes)
 		--: returns()
-		local thing, number, is_link = 0, numbers[i] or i, i <= #wanted.links
-		gather[#gather + 1] = function()
-			local most, followed = math.min(size - 1, thing + AMOUNTS.walked), 0
-			while thing < most and followed < AMOUNTS.read do
-				thing = thing + 1
-				local is_unread = not is_link and unread ~= nil and unread:get(thing) == 1
-				local has = set:get(thing)
-				if has == 1 or has == 3 or has == 0 and is_unread then
-					followed = followed + 1
-					local is_sure = not is_unread and has == 1
-					local on = (is_sure or wanted.meets(thing, number, nil)) and thing or nil
-					--: is(on, Optional(Number))
-					if not on then set:set(thing, 0) end
-					while on and on < size and set:get(on) ~= 2 do
-						set:set(on, 2)
-						on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+		local object_number, requirement_number, is_link = 0, requirement_numbers[i] or i, i <= #query.links
+		gathering_steps[#gathering_steps + 1] = function()
+			local end_number, checked_count = math.min(mark_count - 1, object_number + WORK_LIMITS.scanned_objects_per_step), 0
+			while object_number < end_number and checked_count < WORK_LIMITS.checked_objects_per_step do
+				object_number = object_number + 1
+				local is_unindexed = not is_link and unindexed_set ~= nil and unindexed_set:get(object_number) == 1
+				local mark = object_set:get(object_number)
+				if mark == 1 or mark == 3 or mark == 0 and is_unindexed then
+					checked_count = checked_count + 1
+					local is_certain = not is_unindexed and mark == 1
+					local parent_number = (is_certain or query.object_meets_requirement(object_number, requirement_number, nil)) and object_number or nil
+					--: is(parent_number, Optional(Number))
+					if not parent_number then object_set:set(object_number, 0) end
+					while parent_number and parent_number < mark_count and object_set:get(parent_number) ~= 2 do
+						object_set:set(parent_number, 2)
+						parent_number = not database:is_deleted(parent_number, nil) and database:get_parent(parent_number, nil) or nil
 					end
 				end
 			end
-			return thing >= size - 1
+			return object_number >= mark_count - 1
 		end
 	end
-	if wanted.with_parts then for i, set in ipairs(sets) do follow(i, set) end end
-	local at, from, count = 1, 0, 0
-	local source, try, are_sure = none(memory), nil, not wanted.has_more
-	--: is(try, Optional(Try))
-	return job(self, order, function()
-		local next_page = gather[at]
-		if next_page then
-			if next_page() then at = at + 1 end
+	if query.includes_parts then for i, object_set in ipairs(object_sets) do propagate_to_parents(i, object_set) end end
+	local gathering_index, next_index, end_index = 1, 0, 0
+	local copied_list, match_step, are_sets_sufficient = create_number_list(memory), nil, not query.has_unindexed_conditions
+	--: is(match_step, Optional(MatchStepFunction))
+	return create_job(self, sort_field_number, function()
+		local gathering_step = gathering_steps[gathering_index]
+		if gathering_step then
+			if gathering_step() then gathering_index = gathering_index + 1 end
 			return false
 		end
-		if at == #gather + 1 then
-			-- As the list is now, whatever happens to it later.
-			if not base:is_whole() then
-				base:step()
+		if gathering_index == #gathering_steps + 1 then
+			-- A copy, because the base list can change before this job ends.
+			if not base_list:refresh_and_check_built() then
+				base_list:run_build_step()
 				return false
 			end
-			source.things, source.count, at = memory.UInt32s(math.max(base.shown.count, 1)), base.shown.count, at + 1
-			source.things:copy(0, base.shown.things, 0, source.count)
-			take_order(self, base)
+			copied_list.object_numbers, copied_list.count, gathering_index = memory.UInt32s(math.max(base_list.visible_objects.count, 1)), base_list.visible_objects.count, gathering_index + 1
+			copied_list.object_numbers:copy(0, base_list.visible_objects.object_numbers, 0, copied_list.count)
+			copy_sort_field(self, base_list)
 			return false
 		end
-		local things, looked_at = source.things, 0
-		count = math.min(source.count, from + AMOUNTS.walked)
-		while from < count and looked_at < AMOUNTS.read do
-			local thing = things:get(from)
-			local is_in, is_sure = true, are_sure
-			for i = 1, #sets do
-				local set = sets[i]
-				if wanted.with_parts then
-					is_in = is_in and set ~= nil and thing < size and set:get(thing) == 2
-				-- The links are the first sets. What isn't filed yet has to be looked at.
-				elseif set and (thing >= size or set:get(thing) == 0) then
-					is_in = is_in and i > #wanted.links and unread ~= nil and (thing >= size or unread:get(thing) == 1)
-					is_sure = false
-				elseif set and i > #wanted.links and (set:get(thing) == 3 or unread and unread:get(thing) == 1) then
-					is_sure = false
+		local object_numbers, checked_count = copied_list.object_numbers, 0
+		end_index = math.min(copied_list.count, next_index + WORK_LIMITS.scanned_objects_per_step)
+		while next_index < end_index and checked_count < WORK_LIMITS.checked_objects_per_step do
+			local object_number = object_numbers:get(next_index)
+			local is_match, is_certain = true, are_sets_sufficient
+			for i = 1, #object_sets do
+				local object_set = object_sets[i]
+				if query.includes_parts then
+					is_match = is_match and object_set ~= nil and object_number < mark_count and object_set:get(object_number) == 2
+				-- The sets of the links come first. Objects that aren't indexed yet have to be checked.
+				elseif object_set and (object_number >= mark_count or object_set:get(object_number) == 0) then
+					is_match = is_match and i > #query.links and unindexed_set ~= nil and (object_number >= mark_count or unindexed_set:get(object_number) == 1)
+					is_certain = false
+				elseif object_set and i > #query.links and (object_set:get(object_number) == 3 or unindexed_set and unindexed_set:get(object_number) == 1) then
+					is_certain = false
 				end
 			end
-			if is_in and not is_sure then
-				looked_at = looked_at + 1
-				local step = try or wanted.trying(thing, nil, nil, nil)
-				local belongs = step(AMOUNTS.read)
-				try = belongs == nil and step or nil
-				if try then return false end
-				is_in = belongs == true
+			if is_match and not is_certain then
+				checked_count = checked_count + 1
+				local continue_matching = match_step or query.create_match_step_function(object_number, nil, nil, nil)
+				local belongs = continue_matching(WORK_LIMITS.checked_objects_per_step)
+				match_step = belongs == nil and continue_matching or nil
+				if match_step then return false end
+				is_match = belongs == true
 			end
-			from = from + 1
-			if is_in then add(memory, into, thing) end
+			next_index = next_index + 1
+			if is_match then append_number(memory, built_list, object_number) end
 		end
-		return from >= source.count
-	end, into)
+		return next_index >= copied_list.count
+	end, built_list)
 end
 
--- Puts all that a stream gives into a list.
-local function pour(memory, streams, into)
+-- Returns a step function that appends the merged streams to the list.
+local function create_merge_step_function(memory, streams, built_list)
 	--: is(memory, memories.Memory)
-	--: is(streams, List(Stream))
-	--: is(into, Things)
+	--: is(streams, List(SortedObjectStream))
+	--: is(built_list, ObjectNumberList)
 	--: returns(Function({}, { Boolean }))
-	local stream = merged(streams)
+	local stream = merge_streams(streams)
 	return function()
-		for _ = 1, AMOUNTS.rows do
-			local one = stream.first()
-			if not one then return true end
-			add(memory, into, one.thing)
-			stream.next()
+		for _ = 1, WORK_LIMITS.rows_per_step do
+			local sorted_object = stream.peek()
+			if not sorted_object then return true end
+			append_number(memory, built_list, sorted_object.object_number)
+			stream.advance()
 		end
 		return false
 	end
 end
 
--- Those that fit, by the link or the condition that the fewest have, as long as these are few. All are looked up in turns, more each time, until one has no more. What it gave is looked at and sorted. Else it
--- goes on as `choose`.
-local function shortest(self, base, order)
-	--: is(self, Found); is(base, Found); is(order, Number)
-	--: returns(Job)
-	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
-	local into, sort, most = none(memory), sorter(), math.max(FEW, kept:newest() * PART)
-	-- more(count) -> the next things, and whether that was all. number: which link or condition it's from
-	--: Way = { more = Function({ Number }, { List(Number), Boolean }), given = List(Number), number = Number }
-	local ways, unread = {}, {}
-	--: is(ways, List(Way)); is(unread, List(Number))
-	for i, link in ipairs(wanted.links) do
-		local name, target, last = kept:name(link.field), kept:find(link.id), 0
-		if not name or not target then return job(self, order, function() return true end, into) end
-		ways[#ways + 1] = { more = function(count)
-			local some = kept:linking(name, target, last, count)
-			last = some[#some] or last
-			return some, #some < count
-		end, given = {}, number = i }
+-- Finds the matches through the link or condition with the fewest candidates. Reads from all in turn, more in each round, until one has no
+-- more, then checks and sorts its candidates. If all have too many, continues as create_filter_job.
+local function create_index_job(self, base_list, sort_field_number)
+	--: is(self, ObjectList); is(base_list, ObjectList); is(sort_field_number, Number)
+	--: returns(ListBuildJob)
+	local database, memory, query = self.object_lists.store_database, self.object_lists.memory, self.query
+	local built_list, run_sorter, max_candidate_count = create_number_list(memory), create_run_sorter(), math.max(MIN_CANDIDATE_LIMIT, database:get_max_object_number() * MAX_CANDIDATE_FRACTION)
+	-- read_next(count): Returns the next candidates, and whether they were the last ones.
+	-- requirement_number: As in ObjectQuery.object_meets_requirement.
+	--: CandidateSource = { read_next = Function({ Number }, { List(Number), Boolean }), candidates = List(Number), requirement_number = Number }
+	local candidate_sources, unindexed_objects = {}, {}
+	--: is(candidate_sources, List(CandidateSource)); is(unindexed_objects, List(Number))
+	for i, link in ipairs(query.links) do
+		local field_number, target_number, last_number = database:find_name_number(link.field), database:find_object_number(link.id), 0
+		if not field_number or not target_number then return create_job(self, sort_field_number, function() return true end, built_list) end
+		candidate_sources[#candidate_sources + 1] = { read_next = function(count)
+			local candidates = database:list_linking_objects(field_number, target_number, last_number, count)
+			last_number = candidates[#candidates] or last_number
+			return candidates, #candidates < count
+		end, candidates = {}, requirement_number = i }
 	end
-	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
-			ways[#ways + 1] = { more = function(count)
-				local some, is_end = lead.read_next_candidates(count)
-				return some, is_end
-			end, given = {}, number = #wanted.links + one.number }
+	for _, indexed_condition in ipairs(query.indexed_conditions) do
+		for _, condition_cursor in ipairs(database.property_index:create_condition_cursors(indexed_condition.condition)) do
+			candidate_sources[#candidate_sources + 1] = { read_next = function(count)
+				local candidates, is_end = condition_cursor.read_next_candidates(count)
+				return candidates, is_end
+			end, candidates = {}, requirement_number = #query.links + indexed_condition.position_in_query }
 		end
 	end
-	local turn, size, is_any_left, last_unread, are_unread_known, chosen, finish, try = 0, FIRST, false, 0, #wanted.leading == 0, nil, nil, nil
-	--: is(is_any_left, Boolean); is(chosen, Optional(Way)); is(finish, Optional(Function({}, { Boolean }))); is(try, Optional(Try))
-	-- What may fit, each once: from the way, and with parts also what these are on.
-	local looked, at, all, known, read = {}, 0, {}, {}, 0
-	--: is(looked, Map(Number, Boolean)); is(all, List(Number)); is(known, Map(Number, Boolean))
-	local function give_up()
-		local next_job, own = choose(self, base, order), self.job
-		-- What was changed since this began comes back at the end of that one.
-		if own then next_job.version = own.version end
-		self.job = next_job
-		if self.is_partial then self.shown = next_job.into end
+	local source_index, lookup_count, is_any_left, last_unindexed_number, are_unindexed_known, chosen_source, run_merge_step, match_step = 0, INITIAL_LOOKUP_COUNT, false, 0, #query.indexed_conditions == 0, nil, nil, nil
+	--: is(is_any_left, Boolean); is(chosen_source, Optional(CandidateSource)); is(run_merge_step, Optional(Function({}, { Boolean }))); is(match_step, Optional(MatchStepFunction))
+	-- The objects to check, each once: the candidates, and with includes_parts also everything that they are part of.
+	local checked_candidates, candidate_index, objects_to_check, known_objects, checked_count = {}, 0, {}, {}, 0
+	--: is(checked_candidates, Map(Number, Boolean)); is(objects_to_check, List(Number)); is(known_objects, Map(Number, Boolean))
+	local function fall_back_to_filtering()
+		local next_job, previous_job = create_filter_job(self, base_list, sort_field_number), self.build_job
+		-- finish_job has to update the objects that changed since the first job was created.
+		if previous_job then next_job.change_log_version = previous_job.change_log_version end
+		self.build_job = next_job
+		if self.is_partial then self.visible_objects = next_job.built_list end
 		return false
 	end
-	return job(self, order, function()
-		if finish then return finish() end
-		if not are_unread_known then
-			local some = kept:unread(last_unread, AMOUNTS.rows)
-			for _, thing in ipairs(some) do unread[#unread + 1] = thing end
-			last_unread, are_unread_known = some[#some] or last_unread, #some < AMOUNTS.rows
-			if #unread > most then return give_up() end
+	return create_job(self, sort_field_number, function()
+		if run_merge_step then return run_merge_step() end
+		if not are_unindexed_known then
+			local object_numbers = database:list_unindexed_objects(last_unindexed_number, WORK_LIMITS.rows_per_step)
+			for _, object_number in ipairs(object_numbers) do unindexed_objects[#unindexed_objects + 1] = object_number end
+			last_unindexed_number, are_unindexed_known = object_numbers[#object_numbers] or last_unindexed_number, #object_numbers < WORK_LIMITS.rows_per_step
+			if #unindexed_objects > max_candidate_count then return fall_back_to_filtering() end
 			return false
 		end
-		local way = chosen
-		if not way then
-			turn = turn + 1
-			if turn > #ways then
-				if not is_any_left then return give_up() end
-				turn, size, is_any_left = 1, size * 2, false
+		local candidate_source = chosen_source
+		if not candidate_source then
+			source_index = source_index + 1
+			if source_index > #candidate_sources then
+				if not is_any_left then return fall_back_to_filtering() end
+				source_index, lookup_count, is_any_left = 1, lookup_count * 2, false
 			end
-			local own = ways[turn]
-			if not own or #own.given > most then return false end
+			local current_source = candidate_sources[source_index]
+			if not current_source or #current_source.candidates > max_candidate_count then return false end
 			is_any_left = true
-			local some, is_end = own.more(math.min(size, AMOUNTS.rows))
-			for _, thing in ipairs(some) do own.given[#own.given + 1] = thing end
-			if is_end and #own.given <= most then
-				chosen = own
-				for _, thing in ipairs(unread) do own.given[#own.given + 1] = thing end
+			local candidates, is_end = current_source.read_next(math.min(lookup_count, WORK_LIMITS.rows_per_step))
+			for _, object_number in ipairs(candidates) do current_source.candidates[#current_source.candidates + 1] = object_number end
+			if is_end and #current_source.candidates <= max_candidate_count then
+				chosen_source = current_source
+				for _, object_number in ipairs(unindexed_objects) do current_source.candidates[#current_source.candidates + 1] = object_number end
 			end
 			return false
 		end
-		for _ = 1, AMOUNTS.read do
-			local thing = all[read + 1]
-			if thing then
-				local step = try or wanted.trying(thing, nil, nil, wanted.with_parts and way.number or nil)
-				local is_in = step(AMOUNTS.read)
-				try = is_in == nil and step or nil
-				if try then return false end
-				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+		for _ = 1, WORK_LIMITS.checked_objects_per_step do
+			local object_number = objects_to_check[checked_count + 1]
+			if object_number then
+				local continue_matching = match_step or query.create_match_step_function(object_number, nil, nil, query.includes_parts and candidate_source.requirement_number or nil)
+				local is_match = continue_matching(WORK_LIMITS.checked_objects_per_step)
+				match_step = is_match == nil and continue_matching or nil
+				if match_step then return false end
+				checked_count = checked_count + 1
+				if is_match then run_sorter.add({ object_number = object_number, sort_key = database:get_sort_key(object_number, sort_field_number, nil) }) end
 				continue
 			end
-			at = at + 1
-			local given = way.given[at]
-			if not given then
-				finish = pour(memory, sort.streams(), into)
+			candidate_index = candidate_index + 1
+			local candidate = candidate_source.candidates[candidate_index]
+			if not candidate then
+				run_merge_step = create_merge_step_function(memory, run_sorter.streams(), built_list)
 				return false
 			end
-			if looked[given] then continue end
-			looked[given] = true
-			if not wanted.with_parts then all[#all + 1] = given
-			elseif not kept:is_gone(given, nil) and wanted.meets(given, way.number, nil) then
-				local on = given
-				--: is(on, Optional(Number))
-				while on and not known[on] do
-					all[#all + 1], known[on] = on, true
-					on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+			if checked_candidates[candidate] then continue end
+			checked_candidates[candidate] = true
+			if not query.includes_parts then objects_to_check[#objects_to_check + 1] = candidate
+			elseif not database:is_deleted(candidate, nil) and query.object_meets_requirement(candidate, candidate_source.requirement_number, nil) then
+				local parent_number = candidate
+				--: is(parent_number, Optional(Number))
+				while parent_number and not known_objects[parent_number] do
+					objects_to_check[#objects_to_check + 1], known_objects[parent_number] = parent_number, true
+					parent_number = not database:is_deleted(parent_number, nil) and database:get_parent(parent_number, nil) or nil
 				end
 			end
 		end
 		return false
-	end, into)
+	end, built_list)
 end
 
 
--- What is on a thing, found from there, and what is on that.
-local function walk(self, root, order)
-	--: is(self, Found)
-	--: is(root, String)
-	--: is(order, Number)
-	--: returns(Job)
-	local kept, memory, trying = self.lists.kept, self.lists.memory, self.wanted.trying
-	local into, sort, of, top = none(memory), sorter(), kept:name("of"), kept:find(root)
-	if not top then return job(self, order, function() return true end, into) end
-	local found, known, at, read, last = { top }, { [top] = true }, 1, 0, 0
-	--: is(known, Map(Number, Boolean))
-	local finish, try = nil, nil
-	--: is(finish, Optional(Function({}, { Boolean })))
-	--: is(try, Optional(Try))
-	return job(self, order, function()
-		if finish then return finish() end
-		-- As many are looked at as can be, then what is on the next one is asked for.
-		for _ = 1, AMOUNTS.read do
-			local thing = found[read + 1]
-			if not thing then break end
-			local step = try or trying(thing, nil, nil, nil)
-			local is_in = step(AMOUNTS.read)
-			try = is_in == nil and step or nil
-			if try then return false end
-			read = read + 1
-			if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+-- Finds the matches among an object and its parts, and their parts, without reading anything else in the store.
+local function create_subtree_job(self, root_id, sort_field_number)
+	--: is(self, ObjectList)
+	--: is(root_id, String)
+	--: is(sort_field_number, Number)
+	--: returns(ListBuildJob)
+	local database, memory, create_match_step_function = self.object_lists.store_database, self.object_lists.memory, self.query.create_match_step_function
+	local built_list, run_sorter, parent_field_number, root_number = create_number_list(memory), create_run_sorter(), database:find_name_number("of"), database:find_object_number(root_id)
+	if not root_number then return create_job(self, sort_field_number, function() return true end, built_list) end
+	local found_objects, known_objects, parent_index, checked_count, last_part_number = { root_number }, { [root_number] = true }, 1, 0, 0
+	--: is(known_objects, Map(Number, Boolean))
+	local run_merge_step, match_step = nil, nil
+	--: is(run_merge_step, Optional(Function({}, { Boolean })))
+	--: is(match_step, Optional(MatchStepFunction))
+	return create_job(self, sort_field_number, function()
+		if run_merge_step then return run_merge_step() end
+		-- Checks the objects found so far before it reads the parts of the next one.
+		for _ = 1, WORK_LIMITS.checked_objects_per_step do
+			local object_number = found_objects[checked_count + 1]
+			if not object_number then break end
+			local continue_matching = match_step or create_match_step_function(object_number, nil, nil, nil)
+			local is_match = continue_matching(WORK_LIMITS.checked_objects_per_step)
+			match_step = is_match == nil and continue_matching or nil
+			if match_step then return false end
+			checked_count = checked_count + 1
+			if is_match then run_sorter.add({ object_number = object_number, sort_key = database:get_sort_key(object_number, sort_field_number, nil) }) end
 		end
-		local thing = found[at]
-		if read < #found then return false end
-		if thing and of then
-			local parts = kept:linking(of, thing, last, AMOUNTS.read)
+		local object_number = found_objects[parent_index]
+		if checked_count < #found_objects then return false end
+		if object_number and parent_field_number then
+			local parts = database:list_linking_objects(parent_field_number, object_number, last_part_number, WORK_LIMITS.checked_objects_per_step)
 			for _, part in ipairs(parts) do
-				if not known[part] and self.wanted.can_reach(part) then found[#found + 1], known[part] = part, true end
+				if not known_objects[part] and self.query.is_object_accessible(part) then found_objects[#found_objects + 1], known_objects[part] = part, true end
 			end
-			last = parts[AMOUNTS.read] or 0
-			if not parts[AMOUNTS.read] then at = at + 1 end
+			last_part_number = parts[WORK_LIMITS.checked_objects_per_step] or 0
+			if not parts[WORK_LIMITS.checked_objects_per_step] then parent_index = parent_index + 1 end
 			return false
 		end
-		finish = pour(memory, sort.streams(), into)
+		run_merge_step = create_merge_step_function(memory, run_sorter.streams(), built_list)
 		return false
-	end, into)
+	end, built_list)
 end
 
--- How a list was after a change: as it is now, without all that was changed since, and with what of that belonged there then.
-local function look_back(self, now, change, order)
-	--: is(self, Found)
-	--: is(now, Found)
-	--: is(change, Number)
-	--: is(order, Number)
-	--: returns(Job)
-	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
-	local into, sort, changed, marked, parts_then = none(memory), sorter(), {}, {}, {}
-	--: is(parts_then, Map(Number, List(Number)))
-	--: is(changed, List(Number))
-	--: is(marked, Map(Number, Boolean))
-	local part, read, last, from, source = 1, 0, 0, 0, none(memory)
-	local stream, try, climbed = nil, nil, 0
-	--: is(stream, Optional(Stream))
-	--: is(try, Optional(Try))
-	-- Until which change parts_then has what was on things.
-	local known_until = 0
-	-- What a thing was on then, and is on now, can have been found by it.
-	local function climb(thing)
-		--: is(thing, Number)
+-- Builds a list as it was after a change: the current list without all objects that changed since, plus those of them that matched then.
+local function create_past_list_job(self, current_list, change_number, sort_field_number)
+	--: is(self, ObjectList)
+	--: is(current_list, ObjectList)
+	--: is(change_number, Number)
+	--: is(sort_field_number, Number)
+	--: returns(ListBuildJob)
+	local database, memory, query = self.object_lists.store_database, self.object_lists.memory, self.query
+	local built_list, run_sorter, changed_objects, known_objects, past_parts_by_parent = create_number_list(memory), create_run_sorter(), {}, {}, {}
+	--: is(past_parts_by_parent, Map(Number, List(Number)))
+	--: is(changed_objects, List(Number))
+	--: is(known_objects, Map(Number, Boolean))
+	local phase, checked_count, copied_change_number, next_position, copied_list = 1, 0, 0, 0, create_number_list(memory)
+	local sorted_stream, match_step, climbed_count = nil, nil, 0
+	--: is(sorted_stream, Optional(SortedObjectStream))
+	--: is(match_step, Optional(MatchStepFunction))
+	-- The last change that past_parts_by_parent covers.
+	local covered_change_number = 0
+	-- The parents of a part, then and now, can match because of it.
+	local function add_parents(object_number)
+		--: is(object_number, Number)
 		--: returns()
-		for _, on in ipairs({ kept:on(thing, change) or 0, kept:on(thing, last) or 0 }) do
-			if on ~= 0 and not marked[on] then changed[#changed + 1], marked[on] = on, true end
+		for _, parent_number in ipairs({ database:get_parent(object_number, change_number) or 0, database:get_parent(object_number, copied_change_number) or 0 }) do
+			if parent_number ~= 0 and not known_objects[parent_number] then changed_objects[#changed_objects + 1], known_objects[parent_number] = parent_number, true end
 		end
-		local on = kept:on(thing, change)
-		if not on then return end
-		local list = parts_then[on] or {}
-		list[#list + 1] = thing
-		parts_then[on] = list
+		local parent_number = database:get_parent(object_number, change_number)
+		if not parent_number then return end
+		local past_parts = past_parts_by_parent[parent_number] or {}
+		past_parts[#past_parts + 1] = object_number
+		past_parts_by_parent[parent_number] = past_parts
 	end
-	-- By what they were sorted by when the list was taken, as they can change later.
-	local function by_of(thing)
-		--: is(thing, Number)
-		--: returns(rows.Value)
-		return kept:sorted_by(thing, order, last)
+	-- The sort keys at the time when the list was copied, because they can change while this job runs.
+	local function get_sort_key_at_copy(object_number)
+		--: is(object_number, Number)
+		--: returns(sqlite_database.SqliteValue)
+		return database:get_sort_key(object_number, sort_field_number, copied_change_number)
 	end
-	return job(self, order, function()
-		if part == 1 then
-			if not now:is_whole() then
-				now:step()
+	return create_job(self, sort_field_number, function()
+		if phase == 1 then
+			if not current_list:refresh_and_check_built() then
+				current_list:run_build_step()
 				return false
 			end
-			source.things, source.count = memory.UInt32s(math.max(now.shown.count, 1)), now.shown.count
-			source.things:copy(0, now.shown.things, 0, source.count)
-			take_order(self, now)
-			order, last, part, from = now.order, kept.seen, 2, change
-			known_until = last
-		elseif part == 2 then
-			local reached = kept:changed_since(from, known_until, AMOUNTS.read, function(thing)
-				--: is(thing, Number)
-				if not marked[thing] then changed[#changed + 1], marked[thing] = thing, true end
+			copied_list.object_numbers, copied_list.count = memory.UInt32s(math.max(current_list.visible_objects.count, 1)), current_list.visible_objects.count
+			copied_list.object_numbers:copy(0, current_list.visible_objects.object_numbers, 0, copied_list.count)
+			copy_sort_field(self, current_list)
+			sort_field_number, copied_change_number, phase, next_position = current_list.sort_field_number, database.last_notified_change, 2, change_number
+			covered_change_number = copied_change_number
+		elseif phase == 2 then
+			local reached_change_number = database:for_each_changed_object(next_position, covered_change_number, WORK_LIMITS.checked_objects_per_step, function(object_number)
+				--: is(object_number, Number)
+				if not known_objects[object_number] then changed_objects[#changed_objects + 1], known_objects[object_number] = object_number, true end
 			end)
-			if reached then from = reached else part = wanted.with_parts and 3 or 4 end
-		elseif part == 3 then
-			for _ = 1, AMOUNTS.read do
-				local thing = changed[climbed + 1]
-				if not thing then
-					part = 4
+			if reached_change_number then next_position = reached_change_number else phase = query.includes_parts and 3 or 4 end
+		elseif phase == 3 then
+			for _ = 1, WORK_LIMITS.checked_objects_per_step do
+				local object_number = changed_objects[climbed_count + 1]
+				if not object_number then
+					phase = 4
 					return false
 				end
-				climbed = climbed + 1
-				climb(thing)
+				climbed_count = climbed_count + 1
+				add_parents(object_number)
 			end
-		elseif part == 4 then
-			for _ = 1, AMOUNTS.read do
-				local thing = changed[read + 1]
-				if not thing then break end
-				local step = try or wanted.trying(thing, change, parts_then, nil)
-				local is_in = step(AMOUNTS.read)
-				try = is_in == nil and step or nil
-				if try then return false end
-				-- What was moved away since, by whomever, wasn't found on it now nor among what was on it then.
-				local newest = not is_in and wanted.with_parts and kept:last() or known_until
-				if newest > known_until then
-					part, from, known_until = 2, known_until, newest
+		elseif phase == 4 then
+			for _ = 1, WORK_LIMITS.checked_objects_per_step do
+				local object_number = changed_objects[checked_count + 1]
+				if not object_number then break end
+				local continue_matching = match_step or query.create_match_step_function(object_number, change_number, past_parts_by_parent, nil)
+				local is_match = continue_matching(WORK_LIMITS.checked_objects_per_step)
+				match_step = is_match == nil and continue_matching or nil
+				if match_step then return false end
+				-- A part that was moved away after covered_change_number is neither among the current parts nor in past_parts_by_parent,
+				-- so the newer changes are read first.
+				local newest_change_number = not is_match and query.includes_parts and database:get_last_change_number() or covered_change_number
+				if newest_change_number > covered_change_number then
+					phase, next_position, covered_change_number = 2, covered_change_number, newest_change_number
 					return false
 				end
-				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, change) }) end
+				checked_count = checked_count + 1
+				if is_match then run_sorter.add({ object_number = object_number, sort_key = database:get_sort_key(object_number, sort_field_number, change_number) }) end
 			end
-			if read == #changed then stream, part, from = merged(sort.streams()), 5, 0 end
+			if checked_count == #changed_objects then sorted_stream, phase, next_position = merge_streams(run_sorter.streams()), 5, 0 end
 		else
-			local sorted = stream
-			for _ = 1, AMOUNTS.read do
-				local one = sorted and sorted.first()
-				-- Without a next one, all that is left, but not in one step.
-				local place = one and place_for(source, one, by_of) or source.count
-				local most = math.min(place, from + AMOUNTS.walked)
-				for i = from, most - 1 do
-					local thing = source.things:get(i)
-					if not marked[thing] then add(memory, into, thing) end
+			local merged_stream = sorted_stream
+			for _ = 1, WORK_LIMITS.checked_objects_per_step do
+				local sorted_object = merged_stream and merged_stream.peek()
+				-- After the last changed object, the rest of the list follows, also in several steps.
+				local insertion_index = sorted_object and insertion_index_of(copied_list, sorted_object, get_sort_key_at_copy) or copied_list.count
+				local end_index = math.min(insertion_index, next_position + WORK_LIMITS.scanned_objects_per_step)
+				for i = next_position, end_index - 1 do
+					local object_number = copied_list.object_numbers:get(i)
+					if not known_objects[object_number] then append_number(memory, built_list, object_number) end
 				end
-				from = math.max(from, most)
-				if from < place then return false end
-				if not one then return true end
-				add(memory, into, one.thing)
-				if sorted then sorted.next() end
+				next_position = math.max(next_position, end_index)
+				if next_position < insertion_index then return false end
+				if not sorted_object then return true end
+				append_number(memory, built_list, sorted_object.object_number)
+				if merged_stream then merged_stream.advance() end
 			end
 		end
 		return false
-	end, into)
+	end, built_list)
 end
 
 -- Lists -------------------------------------------------------------------------------------------------------------------
 
--- By what a list should be sorted. Nothing may have that field yet, and then it's by title.
-local function wanted_order(self)
-	--: is(self, Found)
+-- Falls back to the title while no object has the requested field.
+local function get_requested_sort_field(self)
+	--: is(self, ObjectList)
 	--: returns(Number)
-	local kept, order = self.lists.kept, self.wanted.order
-	return order and kept:name(order) or kept:name("title") or 0
+	local database, sort_field_name = self.object_lists.store_database, self.query.sort_field
+	return sort_field_name and database:find_name_number(sort_field_name) or database:find_name_number("title") or 0
 end
 
--- The kinds that a list can have, and by what they can be sorted now. Has them sorted as they should be, if they aren't.
-local function sorting(self)
-	--: is(self, Found)
+-- Returns the numbers of the object types, and the field by which they can be sorted now. Requests the missing sort orders.
+local function request_sorting(self)
+	--: is(self, ObjectList)
 	--: returns(List(Number), Number)
-	local kept, wanted, order = self.lists.kept, self.wanted, wanted_order(self)
-	local kinds = {}
-	--: is(kinds, List(Number))
-	if wanted.root then return kinds, order end
-	if wanted.kind then
-		local kind = kept:name(wanted.kind)
-		if kind and #kept:fields(kind) > 0 then kinds[1] = kind end
+	local database, query, sort_field_number = self.object_lists.store_database, self.query, get_requested_sort_field(self)
+	local type_numbers = {}
+	--: is(type_numbers, List(Number))
+	if query.root_object_id then return type_numbers, sort_field_number end
+	if query.object_type_name then
+		local type_number = database:find_name_number(query.object_type_name)
+		if type_number and #database:list_sort_fields(type_number) > 0 then type_numbers[1] = type_number end
 	else
-		kinds = kept:kinds()
+		type_numbers = database:list_object_types()
 	end
 	local is_sorted = true
-	for _, kind in ipairs(kinds) do
-		if not kept:is_sorted(kind, order) then
-			if not kept:is_being_sorted(kind, order) then
-				kept:sort(kind, order)
-				self.lists.tidy()
-				self.lists.later()
+	for _, type_number in ipairs(type_numbers) do
+		if not database:is_sorted(type_number, sort_field_number) then
+			if not database:is_being_sorted(type_number, sort_field_number) then
+				database:request_order(type_number, sort_field_number)
+				self.object_lists.notify_pending_work()
+				self.object_lists.schedule_processing()
 			end
-			is_sorted = kept:is_sorted(kind, order) and is_sorted
+			is_sorted = database:is_sorted(type_number, sort_field_number) and is_sorted
 		end
 	end
-	return kinds, is_sorted and order or kept:name("title") or 0
+	return type_numbers, is_sorted and sort_field_number or database:find_name_number("title") or 0
 end
 
--- Whether it's all of it, in the order that's wanted. Nothing notes that, so nothing can be noted wrongly.
-local function is_done(self)
-	--: is(self, Found)
+-- Computed each time instead of stored, so it can't be outdated.
+local function is_up_to_date(self)
+	--: is(self, ObjectList)
 	--: returns(Boolean)
-	return self.job == nil and self.version >= 0 and self.order == wanted_order(self)
+	return self.build_job == nil and self.change_log_version >= 0 and self.sort_field_number == get_requested_sort_field(self)
 end
 
-local function begin(self)
-	--: is(self, Found)
+local function start_job(self)
+	--: is(self, ObjectList)
 	--: returns()
-	local wanted, change = self.wanted, self.change
-	local kinds, order = sorting(self)
-	local base = self.base
-	if change and base then
-		self.job = look_back(self, base, change, order)
-	elseif wanted.root then
-		self.job = walk(self, wanted.root, order)
-	elseif base then
-		local is_led = #wanted.links + #wanted.leading > 0
-		self.job = is_led and shortest(self, base, order) or choose(self, base, order)
+	local query, change_number = self.query, self.at_change
+	local type_numbers, sort_field_number = request_sorting(self)
+	local base_list = self.base_list
+	if change_number and base_list then
+		self.build_job = create_past_list_job(self, base_list, change_number, sort_field_number)
+	elseif query.root_object_id then
+		self.build_job = create_subtree_job(self, query.root_object_id, sort_field_number)
+	elseif base_list then
+		local has_index_conditions = #query.links + #query.indexed_conditions > 0
+		self.build_job = has_index_conditions and create_index_job(self, base_list, sort_field_number) or create_filter_job(self, base_list, sort_field_number)
 	else
-		self.job = read_all(self, kinds, order)
+		self.build_job = create_full_list_job(self, type_numbers, sort_field_number)
 	end
-	self.lists.later()
+	self.object_lists.schedule_processing()
 end
 
-local function by_now(self)
-	--: is(self, Found)
-	--: returns(Function({ Number }, { rows.Value }))
-	local kept, order = self.lists.kept, self.order
-	return function(thing)
-		--: is(thing, Number)
-		return kept:sorted_by(thing, order, nil)
+local function create_sort_key_function(self)
+	--: is(self, ObjectList)
+	--: returns(Function({ Number }, { sqlite_database.SqliteValue }))
+	local database, sort_field_number = self.object_lists.store_database, self.sort_field_number
+	return function(object_number)
+		--: is(object_number, Number)
+		return database:get_sort_key(object_number, sort_field_number, nil)
 	end
 end
 
--- The things that were written to after a version, or nil if they're too many or can matter for others.
-local function changed_after(self, version)
-	--: is(self, Found)
+-- Returns the objects that changed after a version, or nil if there are too many or the change can affect other objects.
+local function list_changed_objects(self, version)
+	--: is(self, ObjectList)
 	--: is(version, Number)
 	--: returns(Optional(Map(Number, Boolean)))
-	local kept, few, count = self.lists.kept, {}, 0
-	--: is(few, Map(Number, Boolean))
-	local with_parts = self.wanted.with_parts
-	local function add_one(found_thing)
-		--: is(found_thing, Optional(Number))
+	local database, changed_objects, count = self.object_lists.store_database, {}, 0
+	--: is(changed_objects, Map(Number, Boolean))
+	local with_parts = self.query.includes_parts
+	local function add_changed_object(changed_number)
+		--: is(changed_number, Optional(Number))
 		--: returns()
-		local thing = found_thing
-		while thing and not few[thing] and count <= AMOUNTS.few do
-			few[thing], count = true, count + 1
-			thing = with_parts and kept:on(thing, nil) or nil
+		local object_number = changed_number
+		while object_number and not changed_objects[object_number] and count <= WORK_LIMITS.max_updated_objects do
+			changed_objects[object_number], count = true, count + 1
+			object_number = with_parts and database:get_parent(object_number, nil) or nil
 		end
 	end
-	local keys = kept.changes:since(version)
+	local keys = database.changes:list_changed_keys_since(version)
 	if not keys then return nil end
 	for _, key in ipairs(keys) do
-		-- What isn't an id says that something was put on a thing, or is about undo.
+		-- Keys with a slash aren't object ids: "parts/" and an id for an object whose parts changed, "doing/" for undo.
 		if key:find("/", 1, true) then
 			if key:sub(1, 6) == "parts/" then
-				if self.wanted.root then return nil end
-				if with_parts then add_one(kept:find(key:sub(7))) end
+				if self.query.root_object_id then return nil end
+				if with_parts then add_changed_object(database:find_object_number(key:sub(7))) end
 			end
 		else
-			add_one(kept:find(key))
+			add_changed_object(database:find_object_number(key))
 		end
-		if count > AMOUNTS.few then return nil end
+		if count > WORK_LIMITS.max_updated_objects then return nil end
 	end
-	return few
+	return changed_objects
 end
 
--- Puts what was changed where it belongs now. -> false, and nothing is changed: that takes too long
-local function put_right(self, few)
-	--: is(self, Found)
-	--: is(few, Map(Number, Boolean))
+-- Moves changed objects to their current positions. Returns false and changes nothing if too many parts have to be read.
+local function update_changed_objects(self, changed_objects)
+	--: is(self, ObjectList)
+	--: is(changed_objects, Map(Number, Boolean))
 	--: returns(Boolean)
-	if next(few) == nil then return true end
-	local fitting, most = {}, AMOUNTS.parts
-	--: is(fitting, List(Sorted))
-	for thing in pairs(few) do
-		local step = self.wanted.trying(thing, nil, nil, nil)
-		local is_in = step(AMOUNTS.read)
-		while is_in == nil do
-			most = most - AMOUNTS.read
-			if most <= 0 then return false end
-			is_in = step(AMOUNTS.read)
+	if next(changed_objects) == nil then return true end
+	local matching_objects, remaining_part_checks = {}, WORK_LIMITS.max_checked_parts
+	--: is(matching_objects, List(Sorted))
+	for object_number in pairs(changed_objects) do
+		local continue_matching = self.query.create_match_step_function(object_number, nil, nil, nil)
+		local is_match = continue_matching(WORK_LIMITS.checked_objects_per_step)
+		while is_match == nil do
+			remaining_part_checks = remaining_part_checks - WORK_LIMITS.checked_objects_per_step
+			if remaining_part_checks <= 0 then return false end
+			is_match = continue_matching(WORK_LIMITS.checked_objects_per_step)
 		end
-		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:sorted_by(thing, self.order, nil) } end
+		if is_match then matching_objects[#matching_objects + 1] = { object_number = object_number, sort_key = self.object_lists.store_database:get_sort_key(object_number, self.sort_field_number, nil) } end
 	end
-	take_out(self.shown, few, 0)
-	put_in(self.lists.memory, self.shown, fitting, by_now(self))
+	remove_objects(self.visible_objects, changed_objects, 0)
+	insert_objects(self.object_lists.memory, self.visible_objects, matching_objects, create_sort_key_function(self))
 	return true
 end
 
-function Found:tell()
-	self.told_at = self.lists.now_ms()
-	self.lists.kept.changes:tell(self.key)
+function ObjectList:notify_readers()
+	--: returns()
+	self.notified_at_ms = self.object_lists.now_ms()
+	self.object_lists.store_database.changes:notify_readers(self.change_log_key)
 end
 
-local function finish(self, job)
-	--: is(self, Found)
-	--: is(job, Job)
+local function finish_job(self, job)
+	--: is(self, ObjectList)
+	--: is(job, ListBuildJob)
 	--: returns()
-	local kept, lists = self.lists.kept, self.lists
-	self.shown, self.order, self.job, self.is_partial = job.into, job.order, nil, false
-	-- The past stays as it was, but for what may be seen of it.
-	if self.change then
-		self.version = kept.changes.version
+	local database, lists = self.object_lists.store_database, self.object_lists
+	self.visible_objects, self.sort_field_number, self.build_job, self.is_partial = job.built_list, job.sort_field_number, nil, false
+	-- A list of the past doesn't change, except for which of its objects may be shown.
+	if self.at_change then
+		self.change_log_version = database.changes.version
 		return
 	end
-	local few = changed_after(self, job.version)
-	if few and put_right(self, few) then
-		self.version = kept.changes.version
+	local changed_objects = list_changed_objects(self, job.change_log_version)
+	if changed_objects and update_changed_objects(self, changed_objects) then
+		self.change_log_version = database.changes.version
 	else
-		each_once(lists.memory, self.shown, kept:newest())
-		self.version = job.version
-		begin(self)
+		remove_duplicates(lists.memory, self.visible_objects, database:get_max_object_number())
+		self.change_log_version = job.change_log_version
+		start_job(self)
 	end
 end
 
--- A piece of what is to be done.
-function Found:step()
-	local job = self.job
-	if not job then return end
-	local count = job.into.count
-	local is_over = job.step()
-	if self.is_partial and next(self.late) ~= nil then take_out(job.into, self.late, count) end
-	if is_over then
-		finish(self, job)
-		self:tell()
-	elseif self.is_partial and job.into.count > 0 and self.lists.now_ms() - self.told_at >= TOLD_MS then
-		self:tell()
-	end
-end
-
--- Does as much at once as nobody notices.
-local function hurry(self)
-	--: is(self, Found)
+function ObjectList:run_build_step()
 	--: returns()
-	local lists, steps = self.lists, 0
-	local from = lists.now_ms()
-	while self.job and lists.now_ms() - from < (steps < AMOUNTS.first and MOST_FIRST_MS or FIRST_MS) do
-		steps = steps + 1
-		self:step()
+	local job = self.build_job
+	if not job then return end
+	local previous_count = job.built_list.count
+	local is_over = job.step()
+	if self.is_partial and next(self.deferred_objects) ~= nil then remove_objects(job.built_list, self.deferred_objects, previous_count) end
+	if is_over then
+		finish_job(self, job)
+		self:notify_readers()
+	elseif self.is_partial and job.built_list.count > 0 and self.object_lists.now_ms() - self.notified_at_ms >= PROGRESS_INTERVAL_MS then
+		self:notify_readers()
 	end
 end
 
--- Whether it's all of it, though maybe not in the order that's wanted.
-function Found:is_whole()
-	self:look()
-	return self.job == nil
+local function run_initial_steps(self)
+	--: is(self, ObjectList)
+	--: returns()
+	local lists, steps = self.object_lists, 0
+	local start_ms = lists.now_ms()
+	while self.build_job and lists.now_ms() - start_ms < (steps < WORK_LIMITS.initial_step_count and MAX_INITIAL_WORK_MS or MIN_INITIAL_WORK_MS) do
+		steps = steps + 1
+		self:run_build_step()
+	end
 end
 
--- Makes it right, or begins to.
-function Found:look()
-	local kept, lists = self.lists.kept, self.lists
-	local version = kept.changes.version
-	-- In the middle of a change, what is there now may not stay, and has to be right for who goes on writing.
-	if kept.current then
-		kept:flush()
-		local before = { list = self, shown = self.shown, order = self.order, job = self.job, version = self.version, is_partial = self.is_partial }
-		--: is(before, Before)
-		lists.looked[#lists.looked + 1] = before
+-- Returns whether no job is left. The list can still have another order than the requested one.
+function ObjectList:refresh_and_check_built()
+	--: returns(Boolean)
+	self:refresh()
+	return self.build_job == nil
+end
+
+-- Applies all changes since the last call, or starts a job that does.
+function ObjectList:refresh()
+	--: returns()
+	local database, lists = self.object_lists.store_database, self.object_lists
+	local version = database.changes.version
+	-- During a change, the list has to be complete for the code that continues writing. It's discarded afterwards, because the change can
+	-- fail.
+	if database.active_change then
+		database:flush()
+		local snapshot = { object_list = self, previous_objects = self.visible_objects, previous_sort_field_number = self.sort_field_number, previous_job = self.build_job, previous_version = self.change_log_version, was_partial = self.is_partial }
+		--: is(snapshot, ObjectListSnapshot)
+		lists.snapshots_before_change[#lists.snapshots_before_change + 1] = snapshot
 		self.is_partial = false
-		begin(self)
-		-- It can go on as another one.
-		local job, is_over = self.job, false
+		start_job(self)
+		-- A step can replace the job.
+		local job, is_over = self.build_job, false
 		while job and not is_over do
 			is_over = job.step()
-			job = self.job
+			job = self.build_job
 		end
-		if job then self.shown, self.order = job.into, job.order end
-		self.job, self.version, self.is_partial = nil, -1, false
+		if job then self.visible_objects, self.sort_field_number = job.built_list, job.sort_field_number end
+		self.build_job, self.change_log_version, self.is_partial = nil, -1, false
 		return
 	end
-	if self.version < 0 then
-		local late = {}
-		--: is(late, Map(Number, Boolean))
-		self.shown, self.is_partial, self.version, self.late = none(lists.memory), true, version, late
-		begin(self)
-		local job = self.job
-		if job then self.shown, self.order = job.into, job.order end
-		return hurry(self)
+	if self.change_log_version < 0 then
+		local deferred_objects = {}
+		--: is(deferred_objects, Map(Number, Boolean))
+		self.visible_objects, self.is_partial, self.change_log_version, self.deferred_objects = create_number_list(lists.memory), true, version, deferred_objects
+		start_job(self)
+		local job = self.build_job
+		if job then self.visible_objects, self.sort_field_number = job.built_list, job.sort_field_number end
+		return run_initial_steps(self)
 	end
-	local is_old = false
-	if self.version ~= version then
-		if self.change then
-			-- Of the past only what is in a smaller store can be other things now.
-			is_old = self.wanted.root ~= nil
+	local is_outdated = false
+	if self.change_log_version ~= version then
+		if self.at_change then
+			-- A list of the past only has to be rebuilt for a limited store, because which objects belong to that can have changed.
+			is_outdated = self.query.root_object_id ~= nil
 		else
-			local few = changed_after(self, self.version)
-			if not few then
-				-- What there is so far stays, until all is there.
-				if self.is_partial then self.is_partial, self.job = false, nil end
-				is_old = true
+			local changed_objects = list_changed_objects(self, self.change_log_version)
+			if not changed_objects then
+				-- Shows the objects found so far until the new list is complete.
+				if self.is_partial then self.is_partial, self.build_job = false, nil end
+				is_outdated = true
 			elseif self.is_partial then
-				-- They come back when the rest is there, where they belong then, and not before: they can have been read already, and be read
-				-- again at another place.
-				take_out(self.shown, few, 0)
-				for thing in pairs(few) do self.late[thing] = true end
+				-- Added again by finish_job. A reader may have read them already, and would get them a second time at another position.
+				remove_objects(self.visible_objects, changed_objects, 0)
+				for object_number in pairs(changed_objects) do self.deferred_objects[object_number] = true end
 			else
-				-- Wherever they belong in the order that it has. So it stays sorted, though they were never sorted before.
-				is_old = not put_right(self, few)
-				sorting(self)
+				-- Uses the current order of the list, even if the changed objects have not been sorted by the requested field yet.
+				is_outdated = not update_changed_objects(self, changed_objects)
+				request_sorting(self)
 			end
 		end
-		self.version = version
+		self.change_log_version = version
 	end
-	if self.job or not is_old and is_done(self) then return end
-	local _, order = sorting(self)
-	if is_old or order ~= self.order then
-		begin(self)
-		hurry(self)
+	if self.build_job or not is_outdated and is_up_to_date(self) then return end
+	local _, sort_field_number = request_sorting(self)
+	if is_outdated or sort_field_number ~= self.sort_field_number then
+		start_job(self)
+		run_initial_steps(self)
 	end
 end
 
-local function make(lists, wanted, base, change)
-	--: is(lists, Lists)
-	--: is(wanted, Wanted)
-	--: is(base, Optional(Found))
-	--: is(change, Optional(Number))
-	--: returns(Found)
-	lists.made = lists.made + 1
-	-- shown: what it has. is_partial: that is what the job has found so far. order: what it's sorted by. version: of the changes that are
-	-- in it; -1: none. late: what was changed while it's partial
-	local late = {}
-	--: is(late, Map(Number, Boolean))
-	local self = setmetatable({ lists = lists, wanted = wanted, base = base, change = change, key = "list/" .. lists.made, shown = none(lists.memory), order = 0,
-		version = -1, job = nil, is_partial = false, late = late, told_at = 0 }, Found)
-	--: is(self.job, Optional(Job))
+local function create_list(lists, query, base_list, change_number)
+	--: is(lists, ObjectLists)
+	--: is(query, ObjectQuery)
+	--: is(base_list, Optional(ObjectList))
+	--: is(change_number, Optional(Number))
+	--: returns(ObjectList)
+	lists.created_list_count = lists.created_list_count + 1
+	-- visible_objects: While is_partial, the same list as the job's built_list.
+	-- change_log_version: The version of the change log that visible_objects reflects, or -1 if it hasn't been built.
+	-- deferred_objects: Changed while is_partial, and left out until the list is complete.
+	local deferred_objects = {}
+	--: is(deferred_objects, Map(Number, Boolean))
+	local self = setmetatable({ object_lists = lists, query = query, base_list = base_list, at_change = change_number, change_log_key = "list/" .. lists.created_list_count, visible_objects = create_number_list(lists.memory), sort_field_number = 0,
+		change_log_version = -1, build_job = nil, is_partial = false, deferred_objects = deferred_objects, notified_at_ms = 0 }, ObjectList)
+	--: is(self.build_job, Optional(ListBuildJob))
 	return self
 end
 
--- All of a kind, in an order: what others are chosen from.
-function base_of(lists, wanted)
-	--: is(lists, Lists)
-	--: is(wanted, Wanted)
-	--: returns(Found)
-	local name, kept = (wanted.kind or "") .. "\0" .. (wanted.order or ""), lists.kept
-	for i, one in ipairs(lists.bases) do
-		if one.name == name then
-			table.insert(lists.bases, 1, (table.remove(lists.bases, i)))
-			return one.list
+-- Returns the list of all objects of a type, which other lists are built from.
+function get_base_list(lists, query)
+	--: is(lists, ObjectLists)
+	--: is(query, ObjectQuery)
+	--: returns(ObjectList)
+	local cache_key, database = (query.object_type_name or "") .. "\0" .. (query.sort_field or ""), lists.store_database
+	for i, cached_list in ipairs(lists.cached_base_lists) do
+		if cached_list.cache_key == cache_key then
+			table.insert(lists.cached_base_lists, 1, (table.remove(lists.cached_base_lists, i)))
+			return cached_list.object_list
 		end
 	end
-	local kind = wanted.kind
-	local all = { kind = kind, order = wanted.order, links = {}, with_parts = false, leading = {}, has_more = false, root = nil,
-		trying = function(thing, at)
-			local own = kept:kind(thing, at)
-			local is_in = not kept:is_gone(thing, at) and (not kind or own ~= 0 and own == kept:name(kind)) and kept:was_there(thing, at)
-			return function() return is_in end
-		end, meets = function() return true end, can_reach = function() return true end }
-	--: is(all, Wanted)
-	local base = { name = name, list = make(lists, all, nil, nil) }
-	--: is(base, Base)
-	table.insert(lists.bases, 1, base)
-	lists.bases[BASES + 1] = nil
-	return base.list
+	local type_name = query.object_type_name
+	local base_query = { object_type_name = type_name, sort_field = query.sort_field, links = {}, includes_parts = false, indexed_conditions = {}, has_unindexed_conditions = false, root_object_id = nil,
+		create_match_step_function = function(object_number, change_number)
+			local type_number = database:get_object_type(object_number, change_number)
+			local is_match = not database:is_deleted(object_number, change_number) and (not type_name or type_number ~= 0 and type_number == database:find_name_number(type_name)) and database:had_statements(object_number, change_number)
+			return function() return is_match end
+		end, object_meets_requirement = function() return true end, is_object_accessible = function() return true end }
+	--: is(base_query, ObjectQuery)
+	local cached_list = { cache_key = cache_key, object_list = create_list(lists, base_query, nil, nil) }
+	--: is(cached_list, NamedObjectList)
+	table.insert(lists.cached_base_lists, 1, cached_list)
+	lists.cached_base_lists[MAX_CACHED_BASE_LISTS + 1] = nil
+	return cached_list.object_list
 end
 
-local function source(self)
-	--: is(self, Found)
-	--: returns(Result)
-	local lists, kept = self.lists, self.lists.kept
-	local function now()
-		kept.changes:read("*")
-		kept.changes:read(self.key)
-		lists.asked = lists.asked + 1
-		lists.all[self] = lists.asked
-		self:look()
-		if not is_done(self) then lists.later() end
+local function create_query_result(self)
+	--: is(self, ObjectList)
+	--: returns(QueryResult)
+	local lists, database = self.object_lists, self.object_lists.store_database
+	local function refresh_for_reading()
+		database.changes:record_read("*")
+		database.changes:record_read(self.change_log_key)
+		lists.query_count = lists.query_count + 1
+		lists.last_query_by_list[self] = lists.query_count
+		self:refresh()
+		if not is_up_to_date(self) then lists.schedule_processing() end
 	end
-	local function by(thing)
-		--: is(thing, Number)
-		--: returns(rows.Value)
-		return kept:sorted_by(thing, self.order, self.change)
+	local function get_sort_key(object_number)
+		--: is(object_number, Number)
+		--: returns(sqlite_database.SqliteValue)
+		return database:get_sort_key(object_number, self.sort_field_number, self.at_change)
 	end
-	local list = { count = function()
-			now()
-			return self.shown.count
-		end, key_at = function(i)
-			now()
-			if i < 1 or i > self.shown.count then return nil end
-			return kept:id(self.shown.things:get(i - 1))
-		end, index_of = function(id)
-			now()
-			local thing = kept:find(id)
-			local can_reach = thing ~= nil and self.wanted.can_reach(thing)
-			local things = self.shown.things
-			if can_reach then for i = 0, self.shown.count - 1 do if things:get(i) == thing then return i + 1, true end end end
-			-- Whether it comes later isn't known yet. The same for what can't be reached, or it would tell that there is such a thing.
+	local list = { count_items = function()
+			refresh_for_reading()
+			return self.visible_objects.count
+		end, find_key_at = function(i)
+			refresh_for_reading()
+			if i < 1 or i > self.visible_objects.count then return nil end
+			return database:get_object_id(self.visible_objects.object_numbers:get(i - 1))
+		end, find_index_of = function(id)
+			refresh_for_reading()
+			local object_number = database:find_object_number(id)
+			local can_reach = object_number ~= nil and self.query.is_object_accessible(object_number)
+			local object_numbers = self.visible_objects.object_numbers
+			if can_reach then for i = 0, self.visible_objects.count - 1 do if object_numbers:get(i) == object_number then return i + 1, true end end end
+			-- Its position isn't known yet. The same result for inaccessible objects, so that it doesn't reveal that they exist.
 			if self.is_partial then return nil, false end
-			if not thing or not can_reach then return 1, false end
-			return place_for(self.shown, { thing = thing, by = by(thing) }, by) + 1, false
-		end, name = function(id)
-			now()
-			local thing = kept:find(id)
-			if not thing or not self.wanted.can_reach(thing) then return "" end
-			local shown = by(thing)
-			return type(shown) == "string" and shown or type(shown) == "number" and tostring(shown) or ""
+			if not object_number or not can_reach then return 1, false end
+			return insertion_index_of(self.visible_objects, { object_number = object_number, sort_key = get_sort_key(object_number) }, get_sort_key) + 1, false
+		end, get_name = function(id)
+			refresh_for_reading()
+			local object_number = database:find_object_number(id)
+			if not object_number or not self.query.is_object_accessible(object_number) then return "" end
+			local sort_key = get_sort_key(object_number)
+			return type(sort_key) == "string" and sort_key or type(sort_key) == "number" and tostring(sort_key) or ""
 		end, is_complete = function()
-			now()
-			return is_done(self)
+			refresh_for_reading()
+			return is_up_to_date(self)
 		end, ids = function()
-			now()
-			return kept:ids_of(self.shown.things, self.shown.count)
+			refresh_for_reading()
+			return database:list_object_ids(self.visible_objects.object_numbers, self.visible_objects.count)
 		end }
-	--: is(list, Result)
+	--: is(list, QueryResult)
 	return list
 end
 
-function Lists:wanted(wanted)
-	--: is(wanted, Wanted)
-	--: returns(Found)
-	if wanted.root then return make(self, wanted, nil, nil) end
-	local base = base_of(self, wanted)
-	if #wanted.leading + #wanted.links == 0 and not wanted.has_more then return base end
-	return make(self, wanted, base, nil)
+function ObjectLists:get_object_list(query)
+	--: is(query, ObjectQuery)
+	--: returns(ObjectList)
+	if query.root_object_id then return create_list(self, query, nil, nil) end
+	local base_list = get_base_list(self, query)
+	if #query.indexed_conditions + #query.links == 0 and not query.has_unindexed_conditions then return base_list end
+	return create_list(self, query, base_list, nil)
 end
 
-function Lists:find(wanted)
-	--: is(wanted, Wanted)
-	--: returns(Result)
-	return source(self:wanted(wanted))
+function ObjectLists:find_objects(query)
+	--: is(query, ObjectQuery)
+	--: returns(QueryResult)
+	return create_query_result(self:get_object_list(query))
 end
 
-function Lists:past(wanted, change)
-	--: is(wanted, Wanted)
-	--: is(change, Number)
-	--: returns(Result)
-	return source(make(self, wanted, self:wanted(wanted), change))
+-- Returns the matches as they were after a change.
+function ObjectLists:find_past_objects(query, change_number)
+	--: is(query, ObjectQuery)
+	--: is(change_number, Number)
+	--: returns(QueryResult)
+	return create_query_result(create_list(self, query, self:get_object_list(query), change_number))
 end
 
--- What a change was told isn't for anybody else: it may stand still in the middle, or come to nothing. So each list that it asked is again
--- as it was, and follows what was changed like any other.
-function Lists:leave()
-	for i = #self.looked, 1, -1 do
-		local one = self.looked[i]
-		if one then
-			local list = one.list
-			list.shown, list.order, list.job, list.version, list.is_partial = one.shown, one.order, one.job, one.version, one.is_partial
+-- Restores the lists that were read during a change, because it can be suspended or fail. They then follow its changes like any other list.
+function ObjectLists:restore_lists_after_change()
+	--: returns()
+	for i = #self.snapshots_before_change, 1, -1 do
+		local snapshot = self.snapshots_before_change[i]
+		if snapshot then
+			local object_list = snapshot.object_list
+			object_list.visible_objects, object_list.sort_field_number, object_list.build_job, object_list.change_log_version, object_list.is_partial = snapshot.previous_objects, snapshot.previous_sort_field_number, snapshot.previous_job, snapshot.previous_version, snapshot.was_partial
 		end
 	end
-	if self.looked[1] then
-		local none_yet = {}
-		--: is(none_yet, List(Before))
-		self.looked = none_yet
+	if self.snapshots_before_change[1] then
+		local no_snapshots = {}
+		--: is(no_snapshots, List(ObjectListSnapshot))
+		self.snapshots_before_change = no_snapshots
 	end
 end
 
-function Lists:work(ms)
-	--: is(ms, Number)
+-- Continues building lists for about the given time, at least one step, the most recently read list first. Returns whether there is more to
+-- do.
+function ObjectLists:process_pending_work(duration_ms)
+	--: is(duration_ms, Number)
 	--: returns(Boolean)
-	local from = self.now_ms()
-	-- All that aren't done, each time: whatever kept them from it may be over.
-	local open = {}
-	--: is(open, List(Found))
-	for list in pairs(self.all) do if not is_done(list) then open[#open + 1] = list end end
-	for _, list in ipairs(open) do list:look() end
+	local start_ms = self.now_ms()
+	-- Refreshes all incomplete lists each time, because what they waited for may have been done.
+	local incomplete_lists = {}
+	--: is(incomplete_lists, List(ObjectList))
+	for object_list in pairs(self.last_query_by_list) do if not is_up_to_date(object_list) then incomplete_lists[#incomplete_lists + 1] = object_list end end
+	for _, object_list in ipairs(incomplete_lists) do object_list:refresh() end
 	repeat
-		local newest, asked = nil, -1
-		--: is(newest, Optional(Found))
-		for list, at in pairs(self.all) do if list.job and at > asked then newest, asked = list, at end end
-		if not newest then return false end
-		newest:look()
-		newest:step()
-	until self.now_ms() - from >= ms
+		local most_recent_list, most_recent_query = nil, -1
+		--: is(most_recent_list, Optional(ObjectList))
+		for object_list, query_number in pairs(self.last_query_by_list) do if object_list.build_job and query_number > most_recent_query then most_recent_list, most_recent_query = object_list, query_number end end
+		if not most_recent_list then return false end
+		most_recent_list:refresh()
+		most_recent_list:run_build_step()
+	until self.now_ms() - start_ms >= duration_ms
 	return true
 end
-
-M.Lists, M.Found = Lists, Found
 
 return M

@@ -160,7 +160,7 @@ function CHECKS.one_file_at_two_places(world, own, eq)
 	eq(world.ask(function(told) return add_hard_link({ file = first.file, name = "inner" }, told) end).discriminator, "failed")
 	-- It could only be replaced at one of them.
 	eq(first.file.replace, nil)
-	eq(first.file.replace_in_pieces, nil)
+	eq(first.file.replace_in_chunks, nil)
 	local separate = world.value(first.break_hard_link)
 	eq(separate.known_hard_link_count, 1)
 	eq(separate.file.is_same_as(second.file), false)
@@ -241,7 +241,7 @@ end
 
 local function part(world, one, from, count)
 	local file = one.file or one
-	return world.ask(function(told) return file.read_part({ from_byte = from, count_bytes = count }, told) end)
+	return world.ask(function(told) return file.read_part({ from_byte = from, byte_count = count }, told) end)
 end
 
 function CHECKS.a_part_of_a_file(world, own, eq)
@@ -267,7 +267,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 	local function new(name, size) return begin(world, function(told) return own.folder.add_file_in_chunks({ name = name, size_bytes = size }, told) end) end
 	local function again(name, size)
 		local file = list(world, own.folder)[name].file
-		return begin(world, function(told) return file.replace_in_pieces({ size_bytes = size }, told) end)
+		return begin(world, function(told) return file.replace_in_chunks({ size_bytes = size }, told) end)
 	end
 	local piece = world.tools.random_bytes(65536):rep(48)
 	local writing = new("a", 6 * #piece + 7)

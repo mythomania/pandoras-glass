@@ -29,11 +29,25 @@ local texts = require("unicode.text_operations")
 
 local M = {}
 
---: Entry = { item = palettes.Item, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
+--: Entry = { item = palettes.PaletteItem, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
 --: SearchFunction = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Operation) })
---: Asked = { ask = SearchFunction }
+local Asked = {} --: is_interface(Asked)
+function Asked.ask(search_text, add_search_entries, on_search_ended, ask_all_sources_again)
+	--: is(search_text, String); is(add_search_entries, Function({ List(Entry) }, {})); is(on_search_ended, Function({ Optional(String) }, {})); is(ask_all_sources_again, Function({}, {}))
+	--: returns(Optional(results.Operation))
+end
 --: SearchSourceDependencies = { copy = Function({ String }, {}) }
---: Source = { is_at_once = Optional(Boolean), id = String, label = String, scope = List(String), activation_condition = OneOf("always", "when named"), open = Function({ SearchSourceDependencies }, { Optional(Asked), Optional(String) }) }
+--: is_data_type(SearchSourceDependencies)
+local Source = {} --: is_interface(Source)
+Source.is_at_once = {} --: is_interface_field(Source.is_at_once, Optional(Boolean))
+Source.id = {} --: is_interface_field(Source.id, String)
+Source.label = {} --: is_interface_field(Source.label, String)
+Source.scope = {} --: is_interface_field(Source.scope, List(String))
+Source.activation_condition = {} --: is_interface_field(Source.activation_condition, OneOf("always", "when named"))
+function Source.open(search_source_dependencies)
+	--: is(search_source_dependencies, SearchSourceDependencies)
+	--: returns(Optional(Asked), Optional(String))
+end
 --: Use = { weight = Number, at = Number }
 --: Uses = { clock = Number, uses = Map(String, Use) }
 --: State = { typed = Map(String, Uses), order = List(String), all = Uses }
@@ -94,11 +108,11 @@ end
 function M.fit(name, folded)
 	--: is(name, String); is(folded, List(String))
 	--: returns(Optional(Number))
-	local own, first = texts.fold(name), folded[1]
+	local own, first = texts.lowercase_ascii(name), folded[1]
 	if not first then return nil end
 	if own == table.concat(folded, " ") then return 1 end
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) then return nil end end
-	return texts.starts(own, first) and 2 or 3
+	return texts.starts_with(own, first) and 2 or 3
 end
 
 function M.addressed(all, text)
@@ -107,7 +121,7 @@ function M.addressed(all, text)
 	local named, rest = {}, {} --: is(named, Set(String)); is(rest, List(String))
 	local is_first = true
 	for word in text:gmatch("%S+") do
-		local folded = texts.fold(word)
+		local folded = texts.lowercase_ascii(word)
 		local scope = folded:match("^in:(.+)$")
 		-- A scope word alone at the start counts once a space follows it, so that "game" still finds things with that name while it's typed.
 		if not scope and is_first and text:find("^%s*%S+%s") then
@@ -122,7 +136,7 @@ function M.addressed(all, text)
 		return out, text, false
 	end
 	for _, source in ipairs(all) do
-		local is_in = named[texts.fold(source.id)] or false
+		local is_in = named[texts.lowercase_ascii(source.id)] or false
 		for _, own in ipairs(source.scope) do is_in = is_in or named[own] or false end
 		if is_in then out[#out + 1] = source end
 	end
@@ -163,7 +177,7 @@ function M.create_choice_history(state, changed)
 	local things = 0
 	for _ in pairs(state.all.uses) do things = things + 1 end
 	return { choose = function(text, id)
-		local typed = texts.fold(text):gsub("%s+", " ")
+		local typed = texts.lowercase_ascii(text):gsub("%s+", " ")
 		if typed ~= "" and typed ~= " " then
 			local uses = state.typed[typed] or { clock = 0, uses = {} }
 			--: is(uses, Uses)
@@ -188,11 +202,12 @@ function M.create_choice_history(state, changed)
 		end
 		changed()
 	end, score = function(text, id)
-		local typed = texts.fold(text):gsub("%s+", " ")
+		local typed = texts.lowercase_ascii(text):gsub("%s+", " ")
 		local here, anywhere = weight_in(state.typed[typed], id), weight_in(state.all, id)
 		local for_text = here / (here + HALFWAY)
 		return for_text + (1 - for_text) * 0.5 * anywhere / (anywhere + HALFWAY)
 	end }
 end
 
+M.Asked, M.Source = Asked, Source
 return M

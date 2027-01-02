@@ -45,8 +45,23 @@ local M = {}
 --: OthersWrote = { discriminator = "others wrote" }
 --: WriteOutcome = OneOf(MessageWritten, OthersWrote)
 --: Shortening = { shortened_numbers = List(Number), stand_in_text = Optional(results.Content(String)), is_loss = Boolean }
---: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.EventListener(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.ResultCallback(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.ResultCallback(Fullness) }, { Running }), end_program = results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: KeptPrograms = { follow_programs = results.ReadOnly(Function({ results.EventListener(List(KeptProgram)) }, { Running })), start_program = results.Idempotent(Function({ NewProgram, results.ResultCallback(KeptProgram) }, { Running })) }
+local KeptProgram = {} --: is_interface(KeptProgram)
+KeptProgram.kept_id = {} --: is_interface_field(KeptProgram.kept_id, results.Key(String))
+KeptProgram.program_kind = {} --: is_interface_field(KeptProgram.program_kind, String)
+KeptProgram.program_note = {} --: is_interface_field(KeptProgram.program_note, results.Content(String))
+KeptProgram.runs_in_directory = {} --: is_interface_field(KeptProgram.runs_in_directory, String)
+KeptProgram.most_kept_bytes = {} --: is_interface_field(KeptProgram.most_kept_bytes, Number)
+KeptProgram.follow_happenings = {} --: is_interface_field(KeptProgram.follow_happenings, results.ReadOnly(Function({ Number, results.EventListener(ProgramHappening) }, { Running })))
+KeptProgram.write_message = {} --: is_interface_field(KeptProgram.write_message, results.Idempotent(Function({ MessageWriting, results.ResultCallback(WriteOutcome) }, { Running })))
+function KeptProgram.shorten_messages(shortening, on_shortened)
+	--: is(shortening, Shortening); is(on_shortened, results.ResultCallback(Fullness))
+	--: returns(Running)
+end
+KeptProgram.end_program = {} --: is_interface_field(KeptProgram.end_program, results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running })))
+KeptProgram.remove_program = {} --: is_interface_field(KeptProgram.remove_program, results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })))
+local KeptPrograms = {} --: is_interface(KeptPrograms)
+KeptPrograms.follow_programs = {} --: is_interface_field(KeptPrograms.follow_programs, results.ReadOnly(Function({ results.EventListener(List(KeptProgram)) }, { Running })))
+KeptPrograms.start_program = {} --: is_interface_field(KeptPrograms.start_program, results.Idempotent(Function({ NewProgram, results.ResultCallback(KeptProgram) }, { Running })))
 --: extends(NewProgram, ProgramAbout); extends(KeptProgram, ProgramAbout)
 
 -- What writing told, as one of its cases.
@@ -62,4 +77,6 @@ function M.others_wrote()
 	return results.success(outcome)
 end
 
+M.KeptProgram = KeptProgram
+M.KeptPrograms = KeptPrograms
 return M

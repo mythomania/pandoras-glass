@@ -19,7 +19,7 @@ local noting = setmetatable({ posix_spawn = function(...)
 	last_pid = pid
 	return pid, why
 end }, { __index = c })
-local start_one = processes({ start_process = require("linux.sandboxed_process")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+local start_one = processes({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket_event_loop = sockets,
 	read_file = read_file, now_ms = support.now_ms }), schedule = sockets.schedule, now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local pids = setmetatable({}, { __mode = "k" })
@@ -40,7 +40,7 @@ local function wait_for(is_done)
 	local give_up = support.now_ms() + 30000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 end
 
@@ -121,7 +121,7 @@ end
 T.it_reads_what_it_was_given_and_we_read_what_it_writes = function()
 	local directory = support.directory()
 	directory.write("film", ("0123456789"):rep(1000))
-	local film = assert(support.files.open(directory.path .. "/film"))
+	local film = assert(support.files.open_file_for_reading(directory.path .. "/film"))
 	local process = assert(start(work({ input_file = film })))
 	eq(film:read(3), "012")
 	local answer = assert(ask(process, { 20, 5, 4000 }, "copy"))
@@ -186,7 +186,7 @@ T.whoever_waits_is_not_ended = function()
 	local answer, why
 	process:send_request({ 7 }, "echo", 50, function(...) answer, why = ... end)
 	local go_on = support.now_ms() + 1300 -- longer than it takes until it's looked after
-	while support.now_ms() < go_on do idle:recv(16, 50) end
+	while support.now_ms() < go_on do idle:receive(16, 50) end
 	eq(answer, nil)
 	eq(why, nil)
 	c.kill(pids[process], c.SIGCONT)
@@ -212,7 +212,7 @@ T.how_it_ends_by_itself = function()
 	-- More than a file may have: SIGXFSZ.
 	local directory = support.directory()
 	directory.write("film", ("x"):rep(100))
-	local film = assert(support.files.open(directory.path .. "/film"))
+	local film = assert(support.files.open_file_for_reading(directory.path .. "/film"))
 	local process = assert(start(work({ input_file = film })))
 	local answer, why = ask(process, { 100, 0, 2 ^ 20 }, "copy")
 	eq(answer, nil)

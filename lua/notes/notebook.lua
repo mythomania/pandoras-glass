@@ -61,25 +61,52 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: local Document = documents.Document
---: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })) }
+local AttachedFile = {} --: is_interface(AttachedFile)
+AttachedFile.name = {} --: is_interface_field(AttachedFile.name, String)
+function AttachedFile.is_same_as(other_attached_file)
+	--: is(other_attached_file, AttachedFile)
+	--: returns(Boolean)
+end
+function AttachedFile.read(on_attached_file_read_result)
+	--: is(on_attached_file_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
 --: NewFile = { name = String, content = results.Content(String) }
---: Note = { key = results.Key(String), title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), read = results.ReadOnly(Function({ results.ResultCallback(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.ResultCallback(List(Reference)) }, { Running })) }
---: Saying = { block = documents.Block, properties = List(property.Property) }
---: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
+local Note = {} --: is_interface(Note)
+Note.key = {} --: is_interface_field(Note.key, results.Key(String))
+Note.title = {} --: is_interface_field(Note.title, results.Content(String))
+Note.properties = {} --: is_interface_field(Note.properties, List(property.Property))
+Note.day = {} --: is_interface_field(Note.day, Optional(days.Day))
+function Note.read(on_note_read_result)
+	--: is(on_note_read_result, results.ResultCallback(Page))
+	--: returns(Running)
+end
+function Note.list_links_here(on_note_list_links_here_result)
+	--: is(on_note_list_links_here_result, results.ResultCallback(List(Reference)))
+	--: returns(Running)
+end
+--: Saying = { block = documents.DocumentBlock, properties = List(property.Property) }
+--: TaskThere = { block = Optional(documents.DocumentBlock), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.File) }
---: ToNote = { discriminator = "note", part = Optional(results.Content(String)), open = results.ReadOnly(Function({ results.ResultCallback(Spot) }, { Running })) }
+local ToNote = {} --: is_interface(ToNote)
+ToNote.discriminator = {} --: is_interface_field(ToNote.discriminator, "note")
+ToNote.part = {} --: is_interface_field(ToNote.part, Optional(results.Content(String)))
+function ToNote.open(on_to_note_open_result)
+	--: is(on_to_note_open_result, results.ResultCallback(Spot))
+	--: returns(Running)
+end
 --: ToFile = { discriminator = "file", file = AttachedFile }
 --: ToAddress = { discriminator = "address", address = results.Content(String) }
 --: ToNothing = { discriminator = "nothing yet", title = results.Content(String) }
 --: ToUnknown = { discriminator = "unknown", why = String }
 --: Target = OneOf(ToNote, ToFile, ToAddress, ToNothing, ToUnknown)
 --: Link = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
---: Spot = { page = Page, block = Optional(documents.Block), is_part_lost = Boolean }
+--: Spot = { page = Page, block = Optional(documents.DocumentBlock), is_part_lost = Boolean }
 --: Reference = { page = Page, link = Link }
---: GoalNote = { discriminator = "note", page = Page, block = Optional(documents.Block) }
+--: GoalNote = { discriminator = "note", page = Page, block = Optional(documents.DocumentBlock) }
 --: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
---: NewNote = { discriminator = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.File), links = Optional(List(NewNoteLink)) }
---: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(documents.Block) }
+--: NewNote = { discriminator = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.DocumentBlock), properties = List(property.Property), board = Optional(boards.File), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(documents.DocumentBlock) }
 --: GoalOfNew = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
 --: NewBoard = { discriminator = "new board", page = Page, board = boards.File }
@@ -87,17 +114,53 @@ local M = {}
 --: NewTitle = { discriminator = "new title", note = Note, title = results.Content(String) }
 --: NewProperties = { discriminator = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
 --: NewHeading = { discriminator = "new heading", page = Page, block = documents.TextBlock, text = results.Content(String) }
---: NewSayings = { discriminator = "new sayings", page = Page, block = documents.Block, taken = List(property.Property), put = List(property.Property) }
+--: NewSayings = { discriminator = "new sayings", page = Page, block = documents.DocumentBlock, taken = List(property.Property), put = List(property.Property) }
 --: NewLink = { discriminator = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { discriminator = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
---: Changed = { notes = List(Note), count_others = Number, losses = List(results.DataLoss), undo = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+local Changed = {} --: is_interface(Changed)
+Changed.notes = {} --: is_interface_field(Changed.notes, List(Note))
+Changed.count_others = {} --: is_interface_field(Changed.count_others, Number)
+Changed.losses = {} --: is_interface_field(Changed.losses, List(results.DataLoss))
+function Changed.undo(on_changed_undo_result)
+	--: is(on_changed_undo_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.DataLoss) }
 --: NoteAdded = { discriminator = "added", note = Note }
 --: NoteChanged = { discriminator = "changed", note = Note }
 --: NoteRemoved = { discriminator = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))) }
+local Notebook = {} --: is_interface(Notebook)
+function Notebook.find_one(note_key, on_notebook_find_one_result)
+	--: is(note_key, results.Key(String))
+	--: is(on_notebook_find_one_result, results.ResultCallback(Optional(Note)))
+	--: returns(Running)
+end
+Notebook.name = {} --: is_interface_field(Notebook.name, String)
+function Notebook.find_items(search_conditions, on_notebook_find_items_result)
+	--: is(search_conditions, List(property.Condition))
+	--: is(on_notebook_find_items_result, results.ResultCallback(results.ListPage(Note)))
+	--: returns(Running)
+end
+function Notebook.change(notebook_edits, on_notebook_change_result)
+	--: is(notebook_edits, List(Edit))
+	--: is(on_notebook_change_result, results.ResultCallback(Changed))
+	--: returns(Running)
+end
+function Notebook.foresee(notebook_edits, on_notebook_foresee_result)
+	--: is(notebook_edits, List(Edit))
+	--: is(on_notebook_foresee_result, results.ResultCallback(Foreseen))
+	--: returns(Running)
+end
+function Notebook.write_down(new_note_text, on_notebook_write_down_result)
+	--: is(new_note_text, results.Content(String))
+	--: is(on_notebook_write_down_result, results.ResultCallback(Note))
+	--: returns(Running)
+end
+Notebook.note_of_day = {} --: is_interface_field(Notebook.note_of_day, Optional(Function({ days.Day, results.ResultCallback(Note) }, { Running })))
+Notebook.add_file = {} --: is_interface_field(Notebook.add_file, Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })))
+Notebook.subscribe_to_changes = {} --: is_interface_field(Notebook.subscribe_to_changes, Optional(Function({ results.EventListener(Happening) }, { Running })))
 --: extends(Notebook, finding.SearchableSource(Note))
 
 M.names = { alias = "alias", folder = "folder" }
@@ -224,5 +287,20 @@ function M.write_down(all, text, told)
 	go_on({ discriminator = "failed", error_message = "there is no notebook to write to" })
 	return steps.operation
 end
+
+M.AttachedFile, M.Note, M.ToNote, M.Changed, M.Notebook = AttachedFile, Note, ToNote, Changed, Notebook
+M.notebook_interface_function_effects = {
+	[AttachedFile.read] = { changes_nothing_observable = true },
+	[Note.read] = { changes_nothing_observable = true },
+	[Note.list_links_here] = { changes_nothing_observable = true },
+	[ToNote.open] = { changes_nothing_observable = true },
+	[Changed.undo] = { is_safe_to_repeat = true },
+	[Notebook.find_one] = { changes_nothing_observable = true },
+	[Notebook.find_items] = { changes_nothing_observable = true },
+	[Notebook.foresee] = { changes_nothing_observable = true },
+	[Notebook.note_of_day] = { is_safe_to_repeat = true },
+	[Notebook.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(M.notebook_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

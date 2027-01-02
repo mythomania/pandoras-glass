@@ -37,7 +37,7 @@ M.MAX_SIMULTANEOUS_SOUNDS = 32
 function M.new(output, pack, decoded_pack, random_integer)
 	--: is(output, sound_outputs.SoundOutput); is(pack, mechvibes_pack.KeySoundPack); is(decoded_pack, decoded_sounds.DecodedSounds); is(random_integer, Function({ Number }, { Number }))
 	--: returns(KeySoundPlayer)
-	local playing_sounds, pressed_variants, recent_variants = {}, {}, {} --: is(playing_sounds, List(sound_outputs.Playing)); is(pressed_variants, Map(String, Number)); is(recent_variants, Map(String, RecentVariants))
+	local playing_sounds, pressed_variants, recent_variants = {}, {}, {} --: is(playing_sounds, List(sound_outputs.Playback)); is(pressed_variants, Map(String, Number)); is(recent_variants, Map(String, RecentVariants))
 	-- The maximum of the output is 1. Higher volumes are already applied to the samples (key_sounds.decoded_sounds).
 	local volume = math.min(1, pack.recommended_volume)
 
@@ -46,14 +46,14 @@ function M.new(output, pack, decoded_pack, random_integer)
 		--: returns(Boolean)
 		local decoded_sound = segment and decoded_pack.find_sound(audio_path, segment)
 		if not decoded_sound then return false end
-		local still_playing = {} --: is(still_playing, List(sound_outputs.Playing))
-		for _, playing_sound in ipairs(playing_sounds) do if not playing_sound.has_playback_ended then still_playing[#still_playing + 1] = playing_sound end end
+		local still_playing = {} --: is(still_playing, List(sound_outputs.Playback))
+		for _, playing_sound in ipairs(playing_sounds) do if not playing_sound.has_ended then still_playing[#still_playing + 1] = playing_sound end end
 		if #still_playing >= M.MAX_SIMULTANEOUS_SOUNDS then
 			local oldest_sound = table.remove(still_playing, 1)
 			if oldest_sound then oldest_sound:stop() end
 		end
 		local samples, channel_count = decoded_sound.interleaved_samples, decoded_sound.channel_count
-		still_playing[#still_playing + 1] = output:play({ rate = decoded_sound.sample_rate, channels = channel_count, count = decoded_sound.sample_count, read = function(start_frame, frame_count) return samples:subarray(start_frame * channel_count, frame_count * channel_count) end }, { volume = volume, start_sample = 0 })
+		still_playing[#still_playing + 1] = output:play({ samples_per_second = decoded_sound.sample_rate, channels = channel_count, sample_count = decoded_sound.sample_count, read_samples = function(start_frame, frame_count) return samples:subarray(start_frame * channel_count, frame_count * channel_count) end }, { volume = volume, start_sample = 0 })
 		playing_sounds = still_playing
 		return true
 	end
@@ -93,7 +93,7 @@ function M.new(output, pack, decoded_pack, random_integer)
 	end, release_keys_silently = function() pressed_variants = {} end, is_key_down = function(w3c_code) return pressed_variants[w3c_code] ~= nil end, stop_all_sounds = function()
 		for _, playing_sound in ipairs(playing_sounds) do playing_sound:stop() end
 		playing_sounds = {}
-	end, output_error_message = function() return output.problem end } --: is(player, KeySoundPlayer)
+	end, output_error_message = function() return output.error_message end } --: is(player, KeySoundPlayer)
 	return player
 end
 

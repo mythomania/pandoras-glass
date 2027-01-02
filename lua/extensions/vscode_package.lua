@@ -48,7 +48,7 @@ function M.read(folder, told)
 	local function read_text(file, most, next_)
 		--: is(file, files.File); is(most, Number); is(next_, Function({ String, Boolean }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
+		steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = most + 1 }, function(read)
 			if read.discriminator ~= "done" then return told(read) end
 			next_(read.value:sub(1, most), #read.value <= most)
 		end))
@@ -69,7 +69,7 @@ function M.read(folder, told)
 				table.sort(package.compiled_files)
 				return told(results.success(package))
 			end
-			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, count_bytes = 4 }, function(read)
+			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, byte_count = 4 }, function(read)
 				if read.discriminator == "stopped" then return told(read) end
 				if read.discriminator == "done" and BEGINS[read.value:sub(1, 4)] then package.compiled_files[#package.compiled_files + 1] = one.nameless_path else end
 				look_into(i + 1)
@@ -93,7 +93,7 @@ function M.read(folder, told)
 							package.content_bytes = package.content_bytes + (entry.file.size_bytes or 0)
 							local ending, path = entry.name:match("%.([^.]+)$"), place.path_there .. entry.name
 							if not ending then nameless[#nameless + 1] = { nameless_file = entry.file, nameless_path = path }
-							elseif COMPILED[texts.fold(ending)] then package.compiled_files[#package.compiled_files + 1] = path end
+							elseif COMPILED[texts.lowercase_ascii(ending)] then package.compiled_files[#package.compiled_files + 1] = path end
 						else end
 					end
 				end
@@ -108,7 +108,7 @@ function M.read(folder, told)
 		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.FileEntry)); is(translations, Optional(folders.FileEntry)); is(readme, Optional(folders.FileEntry))
 		for _, entry in ipairs(listed.value) do
 			if entry.discriminator ~= "file" then continue end
-			local name = texts.fold(entry.name)
+			local name = texts.lowercase_ascii(entry.name)
 			if entry.name == "package.json" then manifest_file = entry
 			elseif entry.name == "package.nls.json" then translations = entry
 			-- As VS Code finds it (extensionsScannerService.ts).

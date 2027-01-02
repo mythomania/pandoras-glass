@@ -22,8 +22,13 @@ local M = {}
 
 --: Item = { path = String, entity_tag = Optional(String), through = Optional(String) }
 -- The window that asked.
---: From = { show_message = Function({ String }, {}) }
+local From = {} --: is_interface(From)
+function From.show_message(message_text)
+	--: is(message_text, String)
+	--: returns()
+end
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: As = {
 --:   question = String,
 --:   yes = String,
@@ -156,7 +161,7 @@ function M.new(o)
 			--: is(told, trashes.TrashCompletionCallback)
 			if o.trash.is_in_trash(item.path) then
 				if not seen then return told("It's unknown whether “" .. (name or item.path) .. "” is still the same item.") end
-				steps.set_current_operation(o.trash.delete(item.path, seen, told))
+				steps.set_current_operation(o.trash.delete_permanently(item.path, seen, told))
 			else
 				local containing_folder, entry_name = o.folder(parent or "/"), name or ""
 				local function on_removed(removed)
@@ -226,7 +231,7 @@ function M.new(o)
 		if is_asking or not first then return end
 		is_asking = true
 		local seen = {} --: is(seen, List(Item))
-		local noted, sum = changes.new(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
+		local noted, sum = changes.create_change_log(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
 		local text, is_ready = "Counting…", false
 		local _, name = split(first.path)
 		local counting = count(items, sum, seen, function(why)
@@ -234,10 +239,10 @@ function M.new(o)
 			noted:record_change("counted")
 		end)
 		o.confirm({ is_destructive = true, question = as and as.question or #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", description = function()
-			noted:read("counted")
+			noted:record_read("counted")
 			return text
 		end, is_ready = function()
-			noted:read("counted")
+			noted:record_read("counted")
 			return is_ready
 		end, yes = as and as.yes or "Delete", run = function() delete(seen, from) end, closed = function()
 			is_asking = false
@@ -254,4 +259,5 @@ function M.new(o)
 	end }
 end
 
+M.From = From
 return M

@@ -12,8 +12,17 @@ local values = require("library_process.protocol")
 
 local M = {}
 
---: Files = { find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }) }
+local Files = {} --: is_interface(Files)
+function Files.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function Files.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
 --: Options = { event_loop = results.EventLoop, start = Function({ libraries.LibraryDescription }, { Optional(libraries.Library), Optional(String) }), library = String, files = Files, path = String }
+--: is_data_type(Options)
 -- used: goes up with each question, to see that there was none for a while
 --: Process = { library = libraries.Library, used = Number }
 --: Lane = { process = Optional(Process) }
@@ -183,5 +192,7 @@ function M.new(o)
 
 	return { ask = ask }
 end
+
+M.Files = Files
 
 return M

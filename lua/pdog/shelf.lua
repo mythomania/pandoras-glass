@@ -31,7 +31,7 @@ local indexed = require("search.indexed_source")
 local invoking = require("actions.action")
 local json = require("web.json")
 local manys = require("pdog.large_selection")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local links = require("pdog.link_targets")
 local naming = require("data_transfer.suggested_file_names")
 local percent = require("web.percent_encoding")
@@ -49,6 +49,7 @@ local M = {}
 --: local Thing = thing.Resource
 --: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.ResourceClient, things = things_at.ThingsAt, place_of = Function({ String }, { indexed.StorageProperties }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), lasts = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }),
 --:   copies = Function({ List(Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.DataSource }), file_with = Function({ String, String }, { Optional(String) }), offer = Function({ List(Thing), String }, { selections.DataSource }), say = Function({ String }, {}), later = Function({ Function({}, {}) }, {}), keep = Optional(Function({ List(String) }, {})) }
+--: is_data_type(Options)
 --: Whole = Function({ List(Thing), Function({ List(Thing) }, {}) }, { Function({}, {}) })
 --: OnShelf = { holds = Function({ String }, { Boolean }), real = Function({ Thing }, { Thing }), real_at = Function({ String }, { String }), can_cut = Function({ Thing }, { Boolean }), offered = Function({ List(Thing), String }, { Optional(selections.DataSource), String }), take = Function({ selections.DataOffer, doing.Done }, {}), add = Function({ List(Thing), doing.Done }, {}),
 --:   actions_of = Function({ List(Thing), doing.Done, Whole }, { List(invoking.Action) }), handed = Function({ String, Optional(String) }, {}), stays = Function({ Thing }, { Boolean }), moved = Function({ String, String, Function({ String, String, String }, { Optional(String) }) }, {}) }
@@ -253,29 +254,29 @@ function M.new(o)
 			return history.add_to_shelf(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, nil), { name = own, title = came.title or own, only_copies = true, added_at_unix_seconds = nil }, told)
 		end
 		if link then
-			local name = link_files.name(link, came.title)
-			return history.add_to_shelf(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = link_files.content(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, added_at_unix_seconds = nil }, told)
+			local name = link_files.create_shortcut_file_name(link, came.title)
+			return history.add_to_shelf(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = link_files.create_shortcut_content(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, added_at_unix_seconds = nil }, told)
 		end
 		if not text then return told(nil, "it's empty") end
 		local own, types = text, { came.media_type or formats.TEXT } --: is(types, List(String))
-		if not came.media_type then for _, one in ipairs(RICH) do if given.types[one] then types[#types + 1] = one end end end
+		if not came.media_type then for _, one in ipairs(RICH) do if given.media_types[one] then types[#types + 1] = one end end end
 		history.add_to_shelf(source_of(types, function(type_, give) if type_ == types[1] then give(own) else given.read(type_, give) end end, origin, nil), { name = nil, title = nil, only_copies = true, added_at_unix_seconds = nil }, told)
 	end
 	local function take(given, told)
 		--: is(given, selections.DataOffer); is(told, doing.Done)
 		--: returns()
-		if given.types[M.MARK] then
+		if given.media_types[M.MARK] then
 			-- It's there already.
 			given.finish_reading()
 			return
 		end
-		local many = manys.find_offered_selection(given.types)
+		local many = manys.find_offered_selection(given.media_types)
 		if many then
 			given.finish_reading()
 			local count = manys.count(many)
 			return put_all(count, function(_, hear) hear(nil, "too many items") end, nil, told)
 		end
-		if given.types[handed.OWN] then
+		if given.media_types[handed.OWN] then
 			return given.read(handed.OWN, function(text)
 				local _, addresses = handed.read(text or "")
 				-- What isn't a file is a copy in the history.
@@ -286,7 +287,7 @@ function M.new(o)
 					all[i] = { address = at, versioned_address = one, type_name = "", name = "", value = {}, can = {} }
 					has_loose = has_loose or not disk.path_from_address(at) and not at:find("^" .. HISTORY .. "/")
 				end
-				if not has_loose or not given.types["text/uri-list"] then
+				if not has_loose or not given.media_types["text/uri-list"] then
 					given.finish_reading()
 					return add(all, told)
 				end
@@ -308,7 +309,7 @@ function M.new(o)
 		local can_move = given.is_move_allowed
 		local only_copies = not (can_move and can_move())
 		-- What comes with a text is read after it, so the other program has to wait until then.
-		local still = { types = given.types, read = given.read, accept_type = given.accept_type, finish_reading = function() end } --: is(still, selections.DataOffer)
+		local still = { media_types = given.media_types, read = given.read, set_accepted_type = given.set_accepted_type, finish_reading = function() end } --: is(still, selections.DataOffer)
 		taking.read_items(still, { path_exists = function(path) return o.kind(path) ~= nil end, schedule_timeout = o.later }, function(came, why)
 			if #came == 0 then
 				given.finish_reading()
@@ -369,9 +370,9 @@ function M.new(o)
 			local content = #items == 1 and o.offered_of(first.copy) or nil
 			if content and verb == "copy" then return content, usual end
 			local own, types = base, { handed.OWN } --: is(types, List(String))
-			for _, one in ipairs(content and content.types or {}) do types[#types + 1] = one end
+			for _, one in ipairs(content and content.media_types or {}) do types[#types + 1] = one end
 			if not content or not first.copy.text then types[#types + 1] = "text/uri-list" end
-			base = { types = types, types_to_store = { "text/uri-list" }, provide_data = function(mime, give)
+			base = { media_types = types, media_types_to_store = { "text/uri-list" }, provide_data = function(mime, give)
 				if mime == handed.OWN then return own.provide_data(mime, give) end
 				if mime == "text/uri-list" then return give(files_of(items)) end
 				if content then return content.provide_data(mime, give) end
@@ -380,9 +381,9 @@ function M.new(o)
 		end
 		if verb == "copy" then return base, usual end
 		local now, types = base, {} --: is(types, List(String))
-		for i, one in ipairs(now.types) do types[i] = one end
+		for i, one in ipairs(now.media_types) do types[i] = one end
 		types[#types + 1] = M.MARK
-		return { allows_move = now.allows_move and usual == "move", types = types, types_to_store = now.types_to_store, provide_data = function(mime, give) if mime == M.MARK then give("") else now.provide_data(mime, give) end end }, usual
+		return { allows_move = now.allows_move and usual == "move", media_types = types, media_types_to_store = now.media_types_to_store, provide_data = function(mime, give) if mime == M.MARK then give("") else now.provide_data(mime, give) end end }, usual
 	end
 
 	return { holds = function(at)

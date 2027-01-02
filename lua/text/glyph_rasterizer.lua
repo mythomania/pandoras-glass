@@ -1,381 +1,368 @@
--- Glyph outlines to anti-aliased coverage: the exact area each pixel
--- covers (draw.area), after vertical hinting for text. Outlines come
--- from text.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
---
---   outline(memory) -> { coverage, mask }; memory: bind.memory
-local area = require("draw.area")
+-- Turns glyph outlines (text.harfbuzz) into antialiased coverage masks: hints them vertically, and computes the exact area that they cover
+-- of each pixel (draw.outline_area).
+local area = require("draw.outline_area")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 
 local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt
 
---: local Contour = harfbuzz.Contour
---: local Affine = harfbuzz.Affine
+--: local Contour = harfbuzz.GlyphContour
+--: local Affine = harfbuzz.AffineTransform
 --: local Floats = memories.Floats
---: local Shape = area.Shape
+--: local Shape = area.OutlinePoints
 --: local Doubles = memories.Doubles
--- An image of a glyph: its top-left corner in whole pixels from the whole
--- pixel on the baseline where the glyph is, and either alpha, its coverage, to
--- be drawn in the text color, or px, premultiplied 0xAARRGGBB, to be drawn as
--- it is; neither if it is empty. fg: whether some of px was drawn in the text
--- color.
---: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(memories.Bytes), px = Optional(memories.UInt32s), fg = Optional(Boolean) }
--- An implied point follows the hinted control points around it, so hinting
--- sees outlines without them.
-local function explicit(kind) return kind ~= 3 end
+-- left, top: The upper left corner in whole pixels, relative to the whole pixel on the baseline where the glyph is. y grows upward.
+--
+-- Has either alpha, the coverage to draw in the text color, or color_pixels, premultiplied 0xAARRGGBB pixels to draw as they are. Has
+-- neither if it is empty. uses_text_color: Whether some of color_pixels were drawn in the text color.
+--: GlyphBitmap = { width = Number, height = Number, left = Number, top = Number, alpha = Optional(memories.Bytes), color_pixels = Optional(memories.UInt32s), uses_text_color = Optional(Boolean) }
+-- Hinting ignores implied points, because they follow from the hinted control points around them.
+local function is_explicit_point(point_kind) return point_kind ~= 3 end
 
--- Vertical hinting, after FreeType's light autohinter (Werner Lemberg,
--- "The FreeType auto-hinter", and src/autofit/aflatin.c): only y moves.
--- Blue zones (baseline, x-height, cap height, ascender, descender) are
--- measured from reference characters; horizontal edges in a zone snap to
--- it, horizontal stems get a lightly quantized width with one edge on the
--- pixel grid, and every other point is interpolated between the moved
--- edges. Advances and x are left alone.
+-- Vertical hinting as in FreeType's light autohinter (Werner Lemberg, "The FreeType auto-hinter", and src/autofit/aflatin.c). It only moves
+-- y; x and the advances stay the same.
+--
+-- The blue zones (baseline, x-height, cap height, ascender, descender) are measured with reference characters. A horizontal edge in a zone
+-- snaps to it. The width of a horizontal stem is lightly quantized, and one of its edges is aligned to the pixel grid. All other points are
+-- interpolated between the moved edges.
 
--- Reference characters per zone: top zones hold the tops of their
--- characters, bottom zones the bottoms.
-local BLUES = {
-	{ top = true, chars = "THEZOCQS" },
-	{ top = true, chars = "xzroesc" },
-	{ top = true, chars = "bdhkl" },
-	{ top = false, chars = "HEZLOCUSxzroesc" },
-	{ top = false, chars = "pqgjy" },
+-- A top zone is at the top of its characters, and a bottom zone at the bottom.
+local BLUE_ZONE_REFERENCES = {
+	{ is_top = true, characters = "THEZOCQS" },
+	{ is_top = true, characters = "xzroesc" },
+	{ is_top = true, characters = "bdhkl" },
+	{ is_top = false, characters = "HEZLOCUSxzroesc" },
+	{ is_top = false, characters = "pqgjy" },
 }
 
--- Ink lies to the right of a contour's direction in TrueType outlines
--- (clockwise outer contours) and to the left in PostScript-derived ones.
--- Returns 1 for the former; decided by the contour of largest area.
-local function orientation(shape)
+-- Returns 1 if the ink is to the right of the contour's direction, as in TrueType (clockwise outer contours), and -1 if it is to the left,
+-- as in PostScript outlines. The contour with the largest area decides.
+local function get_ink_direction(shape)
 	--: is(shape, Shape)
 	--: returns(Number)
-	local at, best, sign = shape.point_data, 0, 1
-	for _, ring in ipairs(shape.rings) do
-		local a = 0
-		for i = 0, ring.size - 1 do
-			local p, q = 3 * (ring.start_point_index + i), 3 * (ring.start_point_index + (i + 1) % ring.size)
-			a = a + (at:get(p) * at:get(q + 1) - at:get(q) * at:get(p + 1))
+	local point_data, largest_area, direction = shape.point_data, 0, 1
+	for _, contour_range in ipairs(shape.contour_ranges) do
+		local doubled_area = 0
+		for i = 0, contour_range.contour_point_count - 1 do
+			local p, q = 3 * (contour_range.start_point_index + i), 3 * (contour_range.start_point_index + (i + 1) % contour_range.contour_point_count)
+			doubled_area = doubled_area + (point_data:get(p) * point_data:get(q + 1) - point_data:get(q) * point_data:get(p + 1))
 		end
-		if abs(a) > best then best, sign = abs(a), a < 0 and 1 or -1 end
+		if abs(doubled_area) > largest_area then largest_area, direction = abs(doubled_area), doubled_area < 0 and 1 or -1 end
 	end
-	return sign
+	return direction
 end
 
--- Horizontal segments of an outline: runs of consecutive points at one y
--- and lone points where the contour turns vertically. top means that the ink is
--- below it; target is where hinting puts it, in pixels.
---: Segment = { y = Number, x0 = Number, x1 = Number, top = Boolean, flat = Boolean, target = Optional(Number) }
-local function segments(shape, eps)
+-- A horizontal part of an outline: consecutive points at the same y, or a single point where the contour changes its vertical direction.
+-- is_top: The ink is below it. target_y: Where hinting moves it, in pixels.
+--: HorizontalSegment = { font_y = Number, min_x = Number, max_x = Number, is_top = Boolean, is_flat = Boolean, target_y = Optional(Number) }
+local function find_horizontal_segments(shape, tolerance)
 	--: is(shape, Shape)
-	--: returns(List(Segment))
-	local out = {}
-	--: is(out, List(Segment))
-	local at, orient = shape.point_data, orientation(shape)
-	for _, ring in ipairs(shape.rings) do
-		local n = ring.size
-		-- Where the point is that comes i after the first.
-		local function place(i) return 3 * (ring.start_point_index + i % n) end
-		if n >= 2 then
-			-- Start where y changes, so no run wraps around the end.
-			local start
-			for i = 0, n - 1 do
-				if abs(at:get(place(i) + 1) - at:get(place(i - 1) + 1)) > eps then start = i break end
+	--: returns(List(HorizontalSegment))
+	local horizontal_segments = {}
+	--: is(horizontal_segments, List(HorizontalSegment))
+	local point_data, ink_direction = shape.point_data, get_ink_direction(shape)
+	for _, contour_range in ipairs(shape.contour_ranges) do
+		local point_count = contour_range.contour_point_count
+		-- Returns the offset in point_data. Point indices wrap around.
+		local function get_point_offset(point_index) return 3 * (contour_range.start_point_index + point_index % point_count) end
+		if point_count >= 2 then
+			-- Starts where y changes, so that no run continues from the end to the beginning.
+			local start_index
+			for i = 0, point_count - 1 do
+				if abs(point_data:get(get_point_offset(i) + 1) - point_data:get(get_point_offset(i - 1) + 1)) > tolerance then start_index = i break end
 			end
-			if start then
-				local i = 0
-				while i < n do
-					local first = place(start + i)
-					local y = at:get(first + 1)
-					local k = i + 1
-					while k < n and abs(at:get(place(start + k) + 1) - y) <= eps do k = k + 1 end
-					local last, prev, nxt = place(start + k - 1), place(start + i - 1), place(start + k)
-					local x0, x1 = math.huge, -math.huge
-					for j = i, k - 1 do
-						local x = at:get(place(start + j))
-						x0, x1 = min(x0, x), max(x1, x)
+			if start_index then
+				local run_start = 0
+				while run_start < point_count do
+					local first_offset = get_point_offset(start_index + run_start)
+					local y = point_data:get(first_offset + 1)
+					local run_end = run_start + 1
+					while run_end < point_count and abs(point_data:get(get_point_offset(start_index + run_end) + 1) - y) <= tolerance do run_end = run_end + 1 end
+					local last_offset, previous_offset, next_offset = get_point_offset(start_index + run_end - 1), get_point_offset(start_index + run_start - 1), get_point_offset(start_index + run_end)
+					local min_x, max_x = math.huge, -math.huge
+					for j = run_start, run_end - 1 do
+						local x = point_data:get(get_point_offset(start_index + j))
+						min_x, max_x = min(min_x, x), max(max_x, x)
 					end
-					local prev_y, next_y = at:get(prev + 1), at:get(nxt + 1)
-					local up, down = prev_y > y and next_y > y, prev_y < y and next_y < y
-					-- Flat as FreeType has it: a straight run between on-curve
-					-- points; a run ending at a control point is a round top.
-					local horizontal = k - i >= 2 and x1 - x0 > eps
-					local flat = horizontal and at:get(first + 2) == 1 and at:get(last + 2) == 1
-					if horizontal or up or down then
-						local dx = at:get(last) - at:get(first)
-						if not horizontal then
-							local prev_x, next_x = at:get(prev), at:get(nxt)
-							dx = next_x - prev_x
-							-- A round extremum covers its neighborhood.
-							x0 = min(x0, (prev_x + x0) / 2, (next_x + x0) / 2)
-							x1 = max(x1, (prev_x + x1) / 2, (next_x + x1) / 2)
+					local previous_y, next_y = point_data:get(previous_offset + 1), point_data:get(next_offset + 1)
+					local is_minimum, is_maximum = previous_y > y and next_y > y, previous_y < y and next_y < y
+					-- As in FreeType, a straight run between points on the curve is flat. A run that ends at a control point is a round
+					-- extreme.
+					local is_horizontal_run = run_end - run_start >= 2 and max_x - min_x > tolerance
+					local is_flat = is_horizontal_run and point_data:get(first_offset + 2) == 1 and point_data:get(last_offset + 2) == 1
+					if is_horizontal_run or is_minimum or is_maximum then
+						local dx = point_data:get(last_offset) - point_data:get(first_offset)
+						if not is_horizontal_run then
+							local previous_x, next_x = point_data:get(previous_offset), point_data:get(next_offset)
+							dx = next_x - previous_x
+							-- A round extreme includes its surroundings.
+							min_x = min(min_x, (previous_x + min_x) / 2, (next_x + min_x) / 2)
+							max_x = max(max_x, (previous_x + max_x) / 2, (next_x + max_x) / 2)
 						end
 						if dx ~= 0 then
-							out[#out + 1] = { y = y, x0 = x0, x1 = x1, top = dx * orient > 0, flat = flat }
+							horizontal_segments[#horizontal_segments + 1] = { font_y = y, min_x = min_x, max_x = max_x, is_top = dx * ink_direction > 0, is_flat = is_flat }
 						end
 					end
-					i = k
+					run_start = run_end
 				end
 			end
 		end
 	end
-	return out
+	return horizontal_segments
 end
 
--- Horizontal stems: a top edge paired with the nearest bottom edge below
--- it that it overlaps, at most max_width apart, each edge in one stem,
--- narrowest first.
---: Stem = { top = Segment, bottom = Segment, width = Number }
-local function stems(segs, max_width)
-	--: is(segs, List(Segment))
-	--: returns(List(Stem))
-	local cand = {}
-	--: is(cand, List(Stem))
-	for _, t in ipairs(segs) do
-		if t.top then
-			for _, b in ipairs(segs) do
-				if not b.top and b.y < t.y and t.y - b.y <= max_width and min(t.x1, b.x1) > max(t.x0, b.x0) then
-					cand[#cand + 1] = { top = t, bottom = b, width = t.y - b.y }
+-- Pairs each top edge with the nearest bottom edge below it that overlaps it and is at most max_width away. Each edge belongs to one stem
+-- at most, and narrow stems are preferred.
+--: HorizontalStem = { top = HorizontalSegment, bottom = HorizontalSegment, width = Number }
+local function find_horizontal_stems(horizontal_segments, max_width)
+	--: is(horizontal_segments, List(HorizontalSegment))
+	--: returns(List(HorizontalStem))
+	local candidates = {}
+	--: is(candidates, List(HorizontalStem))
+	for _, top_segment in ipairs(horizontal_segments) do
+		if top_segment.is_top then
+			for _, bottom_segment in ipairs(horizontal_segments) do
+				if not bottom_segment.is_top and bottom_segment.font_y < top_segment.font_y and top_segment.font_y - bottom_segment.font_y <= max_width and min(top_segment.max_x, bottom_segment.max_x) > max(top_segment.min_x, bottom_segment.min_x) then
+					candidates[#candidates + 1] = { top = top_segment, bottom = bottom_segment, width = top_segment.font_y - bottom_segment.font_y }
 				end
 			end
 		end
 	end
-	table.sort(cand, function(p, q) return p.width < q.width end)
-	local used, out = {}, {}
-	--: is(used, Map(Segment, Boolean))
-	for _, stem in ipairs(cand) do
-		if not used[stem.top] and not used[stem.bottom] then
-			used[stem.top], used[stem.bottom] = true, true
-			out[#out + 1] = stem
+	table.sort(candidates, function(p, q) return p.width < q.width end)
+	local is_segment_used, horizontal_stems = {}, {}
+	--: is(is_segment_used, Map(HorizontalSegment, Boolean))
+	for _, stem in ipairs(candidates) do
+		if not is_segment_used[stem.top] and not is_segment_used[stem.bottom] then
+			is_segment_used[stem.top], is_segment_used[stem.bottom] = true, true
+			horizontal_stems[#horizontal_stems + 1] = stem
 		end
 	end
-	return out
+	return horizontal_stems
 end
 
-local function mean(t)
-	--: is(t, List(Number))
+local function calculate_mean(values)
+	--: is(values, List(Number))
 	--: returns(Optional(Number))
 	local sum = 0
-	for _, v in ipairs(t) do sum = sum + v end
-	return #t > 0 and sum / #t or nil
+	for _, value in ipairs(values) do sum = sum + value end
+	return #values > 0 and sum / #values or nil
 end
 
--- ref: where flat extremes of the reference characters lie, shoot: where round
--- ones do, in font units.
---: Zone = { top = Boolean, ref = Number, shoot = Number }
--- std_width: the median horizontal stem width of those characters (FreeType's
--- standard width), nil when they have none.
---: Blues = { zones = List(Zone), std_width = Optional(Number) }
+-- reference_y: Where the flat extremes of the reference characters are. overshoot_y: Where the round ones are. Both are in font units.
+--: BlueZone = { is_top = Boolean, reference_y = Number, overshoot_y = Number }
+-- standard_stem_width: The median width of the horizontal stems of these characters, which FreeType calls the standard width. nil if there
+-- are none.
+--: HintingMetrics = { blue_zones = List(BlueZone), standard_stem_width = Optional(Number) }
 
-local function measure(memory, face)
+local function measure_hinting_metrics(memory, face)
 	--: is(memory, memories.Memory)
 	--: is(face, fonts.Face)
-	--: returns(Blues)
-	local zones, widths, eps = {}, {}, face.units / 1000
-	--: is(zones, List(Zone))
-	for _, b in ipairs(BLUES) do
-		local flats, rounds = {}, {}
-		for char in b.chars:gmatch(".") do
-			local cp = char:byte()
-			local gid = cp and face.font:glyph(cp)
-			local contours = gid and face.font:outline(gid)
+	--: returns(HintingMetrics)
+	local blue_zones, stem_widths, tolerance = {}, {}, face.units_per_em / 1000
+	--: is(blue_zones, List(BlueZone))
+	for _, reference in ipairs(BLUE_ZONE_REFERENCES) do
+		local flat_extremes, round_extremes = {}, {}
+		for character in reference.characters:gmatch(".") do
+			local code_point = character:byte()
+			local glyph_id = code_point and face.harfbuzz_font:find_glyph(code_point)
+			local contours = glyph_id and face.harfbuzz_font:get_outline(glyph_id)
 			if contours then
-				local segs = segments(area.shape(memory, contours, explicit), eps)
-				local best
-				for _, sg in ipairs(segs) do
-					if sg.top == b.top and (not best or (b.top and sg.y > best.y) or (not b.top and sg.y < best.y)) then
-						best = sg
+				local horizontal_segments = find_horizontal_segments(area.create_outline_points(memory, contours, is_explicit_point), tolerance)
+				local extreme_segment
+				for _, segment in ipairs(horizontal_segments) do
+					if segment.is_top == reference.is_top and (not extreme_segment or (reference.is_top and segment.font_y > extreme_segment.font_y) or (not reference.is_top and segment.font_y < extreme_segment.font_y)) then
+						extreme_segment = segment
 					end
 				end
-				if best then
-					local list = best.flat and flats or rounds
-					list[#list + 1] = best.y
+				if extreme_segment then
+					local extremes = extreme_segment.is_flat and flat_extremes or round_extremes
+					extremes[#extremes + 1] = extreme_segment.font_y
 				end
-				for _, stem in ipairs(stems(segs, face.units / 4)) do widths[#widths + 1] = stem.width end
+				for _, stem in ipairs(find_horizontal_stems(horizontal_segments, face.units_per_em / 4)) do stem_widths[#stem_widths + 1] = stem.width end
 			end
 		end
-		local flat, round = mean(flats), mean(rounds)
-		local ref = flat or round
-		if ref then zones[#zones + 1] = { top = b.top, ref = ref, shoot = round or ref } end
+		local mean_flat_y, mean_round_y = calculate_mean(flat_extremes), calculate_mean(round_extremes)
+		local reference_y = mean_flat_y or mean_round_y
+		if reference_y then blue_zones[#blue_zones + 1] = { is_top = reference.is_top, reference_y = reference_y, overshoot_y = mean_round_y or reference_y } end
 	end
-	table.sort(widths)
-	return { zones = zones, std_width = widths[floor((#widths + 1) / 2)] }
+	table.sort(stem_widths)
+	return { blue_zones = blue_zones, standard_stem_width = stem_widths[floor((#stem_widths + 1) / 2)] }
 end
 
--- A stem's hinted width in pixels from its scaled width w: light
--- quantization as in FreeType's af_latin_compute_stem_width without
--- vertical snapping (the light and normal modes). std is the scaled
--- standard width or nil.
-local function stem_width(w, round_edge, std)
-	if round_edge then
-		if w < 80 / 64 then w = 1 end
-	elseif w < 56 / 64 then
-		w = 56 / 64
+-- Returns the hinted width of a stem in pixels, as in af_latin_compute_stem_width of FreeType without vertical snapping (the light and
+-- normal modes).
+-- scaled_width, standard_width: In pixels. standard_width can be nil.
+local function calculate_stem_width(scaled_width, has_round_edge, standard_width)
+	if has_round_edge then
+		if scaled_width < 80 / 64 then scaled_width = 1 end
+	elseif scaled_width < 56 / 64 then
+		scaled_width = 56 / 64
 	end
-	if std then
-		if abs(w - std) < 40 / 64 then return max(std, 48 / 64) end
-		if w < 3 then
-			local i = floor(w)
-			local f = w - i
-			if f >= 10 / 64 and f < 32 / 64 then
-				f = 10 / 64
-			elseif f >= 32 / 64 and f < 54 / 64 then
-				f = 54 / 64
+	if standard_width then
+		if abs(scaled_width - standard_width) < 40 / 64 then return max(standard_width, 48 / 64) end
+		if scaled_width < 3 then
+			local whole_pixels = floor(scaled_width)
+			local fraction = scaled_width - whole_pixels
+			if fraction >= 10 / 64 and fraction < 32 / 64 then
+				fraction = 10 / 64
+			elseif fraction >= 32 / 64 and fraction < 54 / 64 then
+				fraction = 54 / 64
 			end
-			return i + f
+			return whole_pixels + fraction
 		end
-		return floor(w + 0.5)
+		return floor(scaled_width + 0.5)
 	end
-	return w
+	return scaled_width
 end
 
--- A function mapping a y in font units to its hinted y in pixels (y up)
--- for a glyph of face, whose blue zones are given, at scale s pixels per unit.
-local function hint_y(face, blues, shape, s)
+-- Returns a function that converts y in font units into the hinted y in pixels, y up.
+local function create_y_hinter(face, hinting_metrics, shape, pixels_per_unit)
 	--: is(face, fonts.Face)
-	--: is(blues, Blues)
+	--: is(hinting_metrics, HintingMetrics)
 	--: is(shape, Shape)
 	--: returns(Function({ Number }, { Number }))
-	local eps = face.units / 1000
-	local segs = segments(shape, eps)
-	local std = blues.std_width and blues.std_width * s
-	local fuzz = min(face.units / 40, 0.5 / s)
-	local function round(v) return floor(v + 0.5) end
+	local tolerance = face.units_per_em / 1000
+	local horizontal_segments = find_horizontal_segments(shape, tolerance)
+	local standard_width = hinting_metrics.standard_stem_width and hinting_metrics.standard_stem_width * pixels_per_unit
+	local zone_tolerance = min(face.units_per_em / 40, 0.5 / pixels_per_unit)
+	local function round(value) return floor(value + 0.5) end
 	-- Edges in blue zones.
-	for _, sg in ipairs(segs) do
-		local best, dist
-		for _, z in ipairs(blues.zones) do
-			if z.top == sg.top then
-				local lo, hi = min(z.ref, z.shoot) - fuzz, max(z.ref, z.shoot) + fuzz
-				local d = abs(sg.y - z.ref)
-				if sg.y >= lo and sg.y <= hi and (not dist or d < dist) then best, dist = z, d end
+	for _, segment in ipairs(horizontal_segments) do
+		local nearest_zone, nearest_distance
+		for _, blue_zone in ipairs(hinting_metrics.blue_zones) do
+			if blue_zone.is_top == segment.is_top then
+				local min_y, max_y = min(blue_zone.reference_y, blue_zone.overshoot_y) - zone_tolerance, max(blue_zone.reference_y, blue_zone.overshoot_y) + zone_tolerance
+				local distance = abs(segment.font_y - blue_zone.reference_y)
+				if segment.font_y >= min_y and segment.font_y <= max_y and (not nearest_distance or distance < nearest_distance) then nearest_zone, nearest_distance = blue_zone, distance end
 			end
 		end
-		if best then sg.target = round(best.ref * s) + round((sg.y - best.ref) * s) end
+		if nearest_zone then segment.target_y = round(nearest_zone.reference_y * pixels_per_unit) + round((segment.font_y - nearest_zone.reference_y) * pixels_per_unit) end
 	end
-	-- A stem keeps its edge in a blue zone; a free stem below 1.5 pixels is
-	-- centered on a pixel row, a wider one has its lower edge rounded
-	-- (af_latin_hint_edges).
-	for _, stem in ipairs(stems(segs, face.units / 4)) do
-		local t, b = stem.top, stem.bottom
-		local w = stem_width(stem.width * s, not (t.flat and b.flat), std)
-		if t.target and not b.target then
-			b.target = t.target - w
-		elseif b.target and not t.target then
-			t.target = b.target + w
-		elseif not t.target then
-			local lower = w < 1.5 and floor((t.y + b.y) / 2 * s) + 0.5 - w / 2 or round(b.y * s)
-			b.target, t.target = lower, lower + w
+	-- A stem keeps its edge in a blue zone. Another stem below 1.5 pixels is centered on a row of pixels, and the lower edge of a wider one
+	-- is rounded (af_latin_hint_edges).
+	for _, stem in ipairs(find_horizontal_stems(horizontal_segments, face.units_per_em / 4)) do
+		local top_segment, bottom_segment = stem.top, stem.bottom
+		local scaled_stem_width = calculate_stem_width(stem.width * pixels_per_unit, not (top_segment.is_flat and bottom_segment.is_flat), standard_width)
+		if top_segment.target_y and not bottom_segment.target_y then
+			bottom_segment.target_y = top_segment.target_y - scaled_stem_width
+		elseif bottom_segment.target_y and not top_segment.target_y then
+			top_segment.target_y = bottom_segment.target_y + scaled_stem_width
+		elseif not top_segment.target_y then
+			local lower_target_y = scaled_stem_width < 1.5 and floor((top_segment.font_y + bottom_segment.font_y) / 2 * pixels_per_unit) + 0.5 - scaled_stem_width / 2 or round(bottom_segment.font_y * pixels_per_unit)
+			bottom_segment.target_y, top_segment.target_y = lower_target_y, lower_target_y + scaled_stem_width
 		end
 	end
-	local fixed = {}
-	for _, sg in ipairs(segs) do
-		if sg.target then fixed[#fixed + 1] = { y = sg.y, target = sg.target } end
+	local moved_edges = {}
+	for _, segment in ipairs(horizontal_segments) do
+		if segment.target_y then moved_edges[#moved_edges + 1] = { font_y = segment.font_y, target_y = segment.target_y } end
 	end
-	table.sort(fixed, function(p, q) return p.y < q.y end)
-	-- Rising, and one for each y.
+	table.sort(moved_edges, function(p, q) return p.font_y < q.font_y end)
+	-- In ascending order, with one for each y.
 	local knots, highest = {}, nil
-	--: is(highest, Optional({ y = Number, target = Number }))
-	for _, f in ipairs(fixed) do
-		if not highest or f.y > highest.y then
-			highest = { y = f.y, target = highest and max(f.target, highest.target) or f.target }
+	--: is(highest, Optional({ font_y = Number, target_y = Number }))
+	for _, moved_edge in ipairs(moved_edges) do
+		if not highest or moved_edge.font_y > highest.font_y then
+			highest = { font_y = moved_edge.font_y, target_y = highest and max(moved_edge.target_y, highest.target_y) or moved_edge.target_y }
 			knots[#knots + 1] = highest
 		end
 	end
-	return function(y)
-		local below
-		for _, k in ipairs(knots) do
-			if y < k.y then
-				if not below then return k.target + (y - k.y) * s end
-				return below.target + (y - below.y) * (k.target - below.target) / (k.y - below.y)
+	return function(font_y)
+		local knot_below
+		for _, knot in ipairs(knots) do
+			if font_y < knot.font_y then
+				if not knot_below then return knot.target_y + (font_y - knot.font_y) * pixels_per_unit end
+				return knot_below.target_y + (font_y - knot_below.font_y) * (knot.target_y - knot_below.target_y) / (knot.font_y - knot_below.font_y)
 			end
-			below = k
+			knot_below = knot
 		end
-		return below and below.target + (y - below.y) * s or y * s
+		return knot_below and knot_below.target_y + (font_y - knot_below.font_y) * pixels_per_unit or font_y * pixels_per_unit
 	end
 end
 
--- Coverage to alpha through a 1/GAMMA power, so the partly covered pixels
--- that thin strokes consist of keep their weight instead of washing out
--- (the purpose of Skia's text gamma tables and FreeType's stem darkening).
--- 1.2 stays close to the weight of FreeType's light rendering.
+-- Coverage is raised to the power of 1/GAMMA, so that partly covered pixels, which thin strokes consist of, don't become too light. Skia's
+-- text gamma tables and FreeType's stem darkening have the same purpose. With 1.2, the weight is about that of FreeType's light mode.
 local GAMMA = 1.2
+--: GlyphRasterizer = {
+--:   calculate_coverage = Function({ List(Contour), Number, Number, Affine }, { Floats }),
+--:   create_mask = Function({ fonts.Face, Number, Number, Number }, { GlyphBitmap }),
+--: }
 return function(memory)
 	--: is(memory, memories.Memory)
-	local M = {}
+	--: returns(GlyphRasterizer)
+	local ALPHA_BY_COVERAGE = memory.Bytes(256)
+	for i = 0, 255 do ALPHA_BY_COVERAGE:set(i, floor(255 * (i / 255) ^ (1 / GAMMA) + 0.5)) end
 
-	local ALPHA = memory.Bytes(256)
-	for i = 0, 255 do ALPHA:set(i, floor(255 * (i / 255) ^ (1 / GAMMA) + 0.5)) end
+	-- Weak, so the metrics are dropped with the face.
+	local hinting_metrics_by_face = weak_map()
+	--: is(hinting_metrics_by_face, Map(fonts.Face, HintingMetrics))
 
-	-- By face.
-	local measured = weak_map()
-	--: is(measured, Map(fonts.Face, Blues))
-
-	-- draw.area's, for whoever is handed this.
-	function M.coverage(contours, w, h, by)
-		--: is(contours, List(Contour)); is(w, Number); is(h, Number); is(by, Affine)
+	-- Does the same as draw.outline_area, for modules that only get this one.
+	local function calculate_coverage(contours, width, height, transform)
+		--: is(contours, List(Contour)); is(width, Number); is(height, Number); is(transform, Affine)
 		--: returns(Floats)
-		return (area.coverage(memory, contours, w, h, by))
+		return (area.calculate_outline_coverage(memory, contours, width, height, transform))
 	end
 
-	-- The coverage of glyph gid of face at `px` pixels per em with its origin dx
-	-- pixels (0 <= dx < 1) right of a whole pixel, hinted vertically: an Image.
-	function M.mask(face, gid, px, dx)
+	-- Returns the vertically hinted coverage of a glyph. subpixel_offset: How far its origin is to the right of a whole pixel (0 to less
+	-- than 1).
+	local function create_mask(face, glyph_id, pixels_per_em, subpixel_offset)
 		--: is(face, fonts.Face)
-		--: is(gid, Number); is(px, Number); is(dx, Number)
-		--: returns(Image)
-		local contours = face.font:outline(gid)
-		if not contours or #contours == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
-		local s = px / face.units
-		local blues = measured[face]
-		if not blues then
-			blues = measure(memory, face)
-			measured[face] = blues
+		--: is(glyph_id, Number); is(pixels_per_em, Number); is(subpixel_offset, Number)
+		--: returns(GlyphBitmap)
+		local contours = face.harfbuzz_font:get_outline(glyph_id)
+		if not contours or #contours == 0 then return { width = 0, height = 0, left = 0, top = 0 } end
+		local pixels_per_unit = pixels_per_em / face.units_per_em
+		local hinting_metrics = hinting_metrics_by_face[face]
+		if not hinting_metrics then
+			hinting_metrics = measure_hinting_metrics(memory, face)
+			hinting_metrics_by_face[face] = hinting_metrics
 		end
-		local hy = hint_y(face, blues, area.shape(memory, contours, explicit), s)
-		local shape = area.shape(memory, contours, area.every)
-		local at = shape.point_data
+		local get_hinted_y = create_y_hinter(face, hinting_metrics, area.create_outline_points(memory, contours, is_explicit_point), pixels_per_unit)
+		local shape = area.create_outline_points(memory, contours, area.include_every_point)
+		local point_data = shape.point_data
 		local x_min, y_min, x_max, y_max = math.huge, math.huge, -math.huge, -math.huge
-		for o = 0, at:size() - 3, 3 do
-			if at:get(o + 2) ~= 3 then
-				local x, y = at:get(o) * s + dx, hy(at:get(o + 1))
-				at:set(o, x)
-				at:set(o + 1, y)
+		for point_offset = 0, point_data:size() - 3, 3 do
+			if point_data:get(point_offset + 2) ~= 3 then
+				local x, y = point_data:get(point_offset) * pixels_per_unit + subpixel_offset, get_hinted_y(point_data:get(point_offset + 1))
+				point_data:set(point_offset, x)
+				point_data:set(point_offset + 1, y)
 				x_min, x_max = min(x_min, x), max(x_max, x)
 				y_min, y_max = min(y_min, y), max(y_max, y)
 			end
 		end
-		for _, ring in ipairs(shape.rings) do
-			local n = ring.size
-			for i = 0, n - 1 do
-				local o = 3 * (ring.start_point_index + i)
-				if at:get(o + 2) == 3 then
-					local a, b = 3 * (ring.start_point_index + (i - 1) % n), 3 * (ring.start_point_index + (i + 1) % n)
-					at:set(o, (at:get(a) + at:get(b)) / 2)
-					at:set(o + 1, (at:get(a + 1) + at:get(b + 1)) / 2)
+		for _, contour_range in ipairs(shape.contour_ranges) do
+			local point_count = contour_range.contour_point_count
+			for i = 0, point_count - 1 do
+				local point_offset = 3 * (contour_range.start_point_index + i)
+				if point_data:get(point_offset + 2) == 3 then
+					local previous_offset, next_offset = 3 * (contour_range.start_point_index + (i - 1) % point_count), 3 * (contour_range.start_point_index + (i + 1) % point_count)
+					point_data:set(point_offset, (point_data:get(previous_offset) + point_data:get(next_offset)) / 2)
+					point_data:set(point_offset + 1, (point_data:get(previous_offset + 1) + point_data:get(next_offset + 1)) / 2)
 				end
 			end
 		end
 		local left, top = floor(x_min), ceil(y_max)
-		local w = ceil(x_max) - left + 2
-		local h = top - floor(y_min) + 1
-		for o = 0, at:size() - 3, 3 do
-			at:set(o, at:get(o) - left)
-			at:set(o + 1, top - at:get(o + 1))
+		local width = ceil(x_max) - left + 2
+		local height = top - floor(y_min) + 1
+		for point_offset = 0, point_data:size() - 3, 3 do
+			point_data:set(point_offset, point_data:get(point_offset) - left)
+			point_data:set(point_offset + 1, top - point_data:get(point_offset + 1))
 		end
-		local acc = memory.Floats(area.stride(w) * h)
-		area.fill(acc, w, h, shape, 1)
-		local alpha = memory.Bytes(w * h)
-		local sum = 0
-		for y = 0, h - 1 do
-			local row = y * area.stride(w)
-			for x = 0, w - 1 do
-				sum = sum + acc:get(row + x)
-				alpha:set(y * w + x, ALPHA:get(min(255, floor(abs(sum) * 255 + 0.5))))
+		local accumulation_buffer = memory.Floats(area.get_accumulation_stride(width) * height)
+		area.accumulate_outline(accumulation_buffer, width, height, shape, 1)
+		local alpha = memory.Bytes(width * height)
+		local accumulated_coverage = 0
+		for y = 0, height - 1 do
+			local row_offset = y * area.get_accumulation_stride(width)
+			for x = 0, width - 1 do
+				accumulated_coverage = accumulated_coverage + accumulation_buffer:get(row_offset + x)
+				alpha:set(y * width + x, ALPHA_BY_COVERAGE:get(min(255, floor(abs(accumulated_coverage) * 255 + 0.5))))
 			end
-			sum = sum + acc:get(row + w) + acc:get(row + w + 1)
+			accumulated_coverage = accumulated_coverage + accumulation_buffer:get(row_offset + width) + accumulation_buffer:get(row_offset + width + 1)
 		end
-		return { w = w, h = h, left = left, top = top, alpha = alpha }
+		return { width = width, height = height, left = left, top = top, alpha = alpha }
 	end
 
-	return M
+	return { calculate_coverage = calculate_coverage, create_mask = create_mask }
 end

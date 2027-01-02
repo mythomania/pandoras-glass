@@ -10,7 +10,7 @@
 --   call(steps, start, fail, next): start(manager, options, done): any other call to the manager that changes something
 --   follow(name, tell) -> stop: tell(both, why) whenever anything about it changed
 --   seconds(whole): of a time or a duration in microseconds, or nil for what systemd has for "none"
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local live = require("dbus.mirrored_objects")
 local manager = require("dbus.made.org_freedesktop_systemd1_Manager")
 local problems = require("dbus.call_errors")
@@ -29,7 +29,7 @@ local M = {}
 --: JobKind = OneOf("start", "stop", "restart")
 
 local PATH = "/org/freedesktop/systemd1"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS }
 --: is(OPTIONS, services.CallOptions)
 -- org.freedesktop.systemd1(5), JobRemoved
 local WHY = { canceled = "it was canceled by another request", timeout = "it took too long", dependency = "one of its dependencies failed", skipped = "it doesn't apply here", failed = "it failed" }
@@ -58,7 +58,7 @@ function M.once(steps, follow, fail, next_)
 	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ T }, {}))
 	--: returns()
-	bus_outcomes.ask(steps, false, function(done)
+	results_from_bus_calls.run_call(steps, false, function(done)
 		local stop, is_told = function() end, false
 		local own = follow(function(all, problem)
 			if is_told then return end
@@ -85,8 +85,8 @@ function M.new(tools, service)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(UnitSummary) }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(loaded)
-			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(files)
+		results_from_bus_calls.run_call(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(loaded)
+			results_from_bus_calls.run_call(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(files)
 				local all, by_name = {}, {}
 				--: is(all, List(UnitSummary)); is(by_name, Map(String, UnitSummary))
 				for _, one in ipairs(loaded.units) do
@@ -113,7 +113,7 @@ function M.new(tools, service)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(manager.Struct_ssssssouso) }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, patterns, OPTIONS, done) end, fail, function(loaded) next_(loaded.units) end)
+		results_from_bus_calls.run_call(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, patterns, OPTIONS, done) end, fail, function(loaded) next_(loaded.units) end)
 	end
 
 	-- One that isn't loaded is, for that.
@@ -123,7 +123,7 @@ function M.new(tools, service)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ services.ObjectProxy }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return manager.call.LoadUnit(object, name, OPTIONS, done) end, fail, function(answer) next_(service.object(answer.unit)) end)
+		results_from_bus_calls.run_call(steps, false, function(done) return manager.call.LoadUnit(object, name, OPTIONS, done) end, fail, function(answer) next_(service.object(answer.unit)) end)
 	end
 	function own.read_unit_properties(steps, name, fail, next_)
 		--: is(steps, results.OperationSequence)
@@ -168,7 +168,7 @@ function M.new(tools, service)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ T }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, true, function(done) return start(object, OPTIONS, done) end, fail, next_)
+		results_from_bus_calls.run_call(steps, true, function(done) return start(object, OPTIONS, done) end, fail, next_)
 	end
 
 	-- begun(): once it's under way.
@@ -196,7 +196,7 @@ function M.new(tools, service)
 			if is_over then return end
 			if not signal then
 				is_over = true
-				return fail(bus_outcomes.error_result_from_problem(problem, true))
+				return fail(results_from_bus_calls.error_result_from_problem(problem, true))
 			end
 			ended[signal.job] = signal.result
 			if signal.job == job then finish(signal.result) end

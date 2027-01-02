@@ -9,6 +9,7 @@ local programs = require("pdog.program")
 --: Notebooks = { folders = Function({}, { List(note_files.Folder) }), has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 --: extends(Notebooks, programs.Notebooks)
 --: Options = { sys = abilities.Computer, settings = own_settings.Settings, has_index = Function({ String }, { Boolean }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
@@ -32,7 +33,7 @@ return function(o)
 	local function notebook_kind(path)
 		if sys.files.find_file_type(path .. "/logseq/config.edn") or sys.files.find_file_type(path .. "/logseq/pages-metadata.edn") then return "logseq" end
 		local has_org, has_markdown = false, false
-		for _, one in ipairs(sys.files.list(path) or {}) do
+		for _, one in ipairs(sys.files.list_directory(path) or {}) do
 			local name = one.name
 			if name:lower():match("%.org$") then has_org = true elseif name:lower():match("%.md$") then has_markdown = true end
 		end

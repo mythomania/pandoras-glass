@@ -15,14 +15,15 @@ local hash = require("web.hash")
 local repeats = require("times.recurrence")
 local results = require("results")
 local rules = require("times.recurrence_rule_format")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local zones = require("times.time_zones")
 
 local M = {}
 
 --: CalendarDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(CalendarDependencies, results.EventLoop)
---: Options = { dependencies = CalendarDependencies, card_store = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number, my_addresses = List(String) }
+--: Options = { dependencies = CalendarDependencies, card_store = card.Cards, format = content_lines.ContentLineFormat, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number, my_addresses = List(String) }
+--: is_data_type(Options)
 --: local Component = schema.Fields
 --: local Event = calendars.Event
 --: local EventChanges = calendars.EventChanges
@@ -97,7 +98,7 @@ function M.create_with_event_lookup(options)
 	local function read(own)
 		--: is(own, card.Card)
 		--: returns(Optional(Read))
-		local whole = schema.fields(content_lines.parse(format, own.text)[1])
+		local whole = schema.fields_from_json(content_lines.parse_components(format, own.text)[1])
 		if not whole then return nil end
 		local moments = fields.moments(options.zones_of, whole)
 		local found = { card = own, whole = whole, uid = "", master = nil, start = nil, length = 0, rule = nil, extra = {}, left_out = {}, others = {}, moments = moments, problem = nil }
@@ -353,7 +354,7 @@ function M.create_with_event_lookup(options)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
+		return content_lines.format_component(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	local function not_now(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))

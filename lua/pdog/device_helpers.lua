@@ -1,6 +1,6 @@
--- The Helpers for texts of other devices (pdog.helping_texts).
+-- The LanguageAssistants for texts of other devices (pdog.helping_texts).
 --
---   device_helpers(tools, { settings, list, kept }) -> helper_of. Those are data.schemas' options
+--   device_helpers(tools, { settings, list, kept }) -> get_assistant. Those are data.schemas' options
 --
 -- What a text says is the device's, so it decides neither what is read on this computer nor what is downloaded: of the schemas, only the list that ships and those that were already downloaded from the
 -- internet are used. The user's own choices for files aren't, as they can name files here.
@@ -12,6 +12,7 @@ local schema_settings = require("data.schema_settings")
 local schemas = require("data.schemas")
 
 --: Options = { settings = Function({}, { schema_settings.Settings }), list = Function({}, { Optional(String) }), kept = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(tools, o)
 	--: is(tools, results.EventLoop); is(o, Options)

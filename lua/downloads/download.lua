@@ -23,10 +23,39 @@ local M = {}
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
 --: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
 --: State = { stage = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
---: Download = { read_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), follow = results.ReadOnly(Function({ results.EventListener(State) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
---:   remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: Downloads = { start = Function({ String, results.ResultCallback(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.ResultCallback(Download) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(List(Download)) }, { Running })),
---:   limit_speed = Optional(results.Idempotent(Function({ Optional(Number), results.ResultCallback(Nothing) }, { Running }))) }
+local Download = {} --: is_interface(Download)
+function Download.read_state(on_download_read_state_result)
+	--: is(on_download_read_state_result, results.ResultCallback(State))
+	--: returns(Running)
+end
+function Download.follow(download_follow_event_listener)
+	--: is(download_follow_event_listener, results.EventListener(State))
+	--: returns(Running)
+end
+function Download.pause(on_download_pause_result)
+	--: is(on_download_pause_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Download.go_on(on_download_go_on_result)
+	--: is(on_download_go_on_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Download.remove(on_download_remove_result)
+	--: is(on_download_remove_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Downloads = {} --: is_interface(Downloads)
+function Downloads.start(download_address, on_downloads_start_result)
+	--: is(download_address, String)
+	--: is(on_downloads_start_result, results.ResultCallback(Download))
+	--: returns(Running)
+end
+Downloads.start_torrent = {} --: is_interface_field(Downloads.start_torrent, Optional(Function({ results.Content(String), results.ResultCallback(Download) }, { Running })))
+function Downloads.list(on_downloads_list_result)
+	--: is(on_downloads_list_result, results.ResultCallback(List(Download)))
+	--: returns(Running)
+end
+Downloads.limit_speed = {} --: is_interface_field(Downloads.limit_speed, Optional(Function({ Optional(Number), results.ResultCallback(Nothing) }, { Running })))
 
 function M.is_same(a, b)
 	--: is(a, State)
@@ -98,5 +127,17 @@ function M.remove_file(folder, path, told)
 	end))
 	return steps.operation
 end
+
+M.Download, M.Downloads = Download, Downloads
+M.download_interface_function_effects = {
+	[Download.read_state] = { changes_nothing_observable = true },
+	[Download.follow] = { changes_nothing_observable = true },
+	[Download.pause] = { is_safe_to_repeat = true },
+	[Download.go_on] = { is_safe_to_repeat = true },
+	[Download.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Downloads.list] = { changes_nothing_observable = true },
+	[Downloads.limit_speed] = { is_safe_to_repeat = true },
+}
+--: is(M.download_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

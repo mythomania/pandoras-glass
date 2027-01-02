@@ -31,6 +31,7 @@ local M = {}
 --:   types = described.TypeDescriptions,
 --:   title = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --: }
+--: is_data_type(Options)
 --: ThingsAt = {
 --:   find = Function({ String, Function({ Found }, {}) }, {}),
 --:   is_gone = Function({ String }, { Boolean }),

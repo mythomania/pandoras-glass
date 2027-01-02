@@ -12,6 +12,16 @@ local results = require("results")
 --: Put = { name = String }
 --: ToCopy = { folder = folders.Folder, name = String, entity_tag = String, to = folders.Folder, to_name = String }
 --: Copied = { losses = List(results.DataLoss) }
---: RemoteFiles = { put_in_trash = Function({ What, results.ResultCallback(Put) }, { results.Operation }), copy = Function({ ToCopy, results.ResultCallback(Copied) }, { results.Operation }) }
+local RemoteFiles = {} --: is_interface(RemoteFiles)
+function RemoteFiles.put_in_trash(trashed_remote_files, on_remote_files_put_in_trash_result)
+	--: is(trashed_remote_files, What)
+	--: is(on_remote_files_put_in_trash_result, results.ResultCallback(Put))
+	--: returns(results.Operation)
+end
+function RemoteFiles.copy(remote_copy_request, on_remote_files_copy_result)
+	--: is(remote_copy_request, ToCopy)
+	--: is(on_remote_files_copy_result, results.ResultCallback(Copied))
+	--: returns(results.Operation)
+end
 
-return {}
+return { RemoteFiles = RemoteFiles }

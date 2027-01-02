@@ -12,6 +12,23 @@ local results = require("results")
 --: Wanted = { query = String, content_search_mode = String }
 --: Asked = { source = String, query = String }
 --: Row = { key = String, label = String, secondary_text = String, is_first = Boolean, fit = Optional(Number), address_to_open = Optional(String), copies = Optional(String) }
---: Search = { sources = List(String), ask = results.ReadOnly(Function({ Asked, results.ResultCallback(results.ListPage(Row)) }, { results.Operation })), search_files = results.ReadOnly(Function({ Wanted, results.ResultCallback(results.ListPage(Match)) }, { results.Operation })) }
+local Search = {} --: is_interface(Search)
+Search.sources = {} --: is_interface_field(Search.sources, List(String))
+function Search.ask(search_question, on_search_ask_result)
+	--: is(search_question, Asked)
+	--: is(on_search_ask_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(results.Operation)
+end
+function Search.search_files(file_search_request, on_search_search_files_result)
+	--: is(file_search_request, Wanted)
+	--: is(on_search_search_files_result, results.ResultCallback(results.ListPage(Match)))
+	--: returns(results.Operation)
+end
 
-return {}
+local search_interface_function_effects = {
+	[Search.ask] = { changes_nothing_observable = true },
+	[Search.search_files] = { changes_nothing_observable = true },
+}
+--: is(search_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Search = Search, search_interface_function_effects = search_interface_function_effects }

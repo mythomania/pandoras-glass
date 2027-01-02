@@ -45,7 +45,8 @@ local M = {}
 --: Found = { thing = thing.Resource, places = List(String), line = Optional(String), rank = Number }
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)) }, { results.Operation }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
---: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.TypeDescriptions, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
+--: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.TypeDescriptions, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.PropertyReader), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
+--: is_data_type(Options)
 --: Only = {
 --:   these = List(String),
 --:   with_inside = List(String),
@@ -175,7 +176,7 @@ end
 local function rank_of(name, names, folded)
 	--: is(name, String); is(names, List(String)); is(folded, List(String))
 	--: returns(Optional(Number))
-	local own, first = unicode_texts.fold(name), folded[1]
+	local own, first = unicode_texts.lowercase_ascii(name), folded[1]
 	if not first then return nil end
 	local whole = table.concat(folded, " ")
 	-- A file that is called as the text is that one, whatever kind of file it is: "notes" is "notes.txt".
@@ -184,7 +185,7 @@ local function rank_of(name, names, folded)
 	local is_in_name = false
 	for _, word in ipairs(folded) do is_in_name = is_in_name or own:find(word:match("[^/]*$") or word, 1, true) ~= nil end
 	if not is_in_name then return nil end
-	return has_all(unicode_texts.fold(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
+	return has_all(unicode_texts.lowercase_ascii(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
 end
 
 function M.new(o)
@@ -212,10 +213,10 @@ function M.new(o)
 			end
 			return nil
 		end
-		local reads, read_properties = o.read_properties, nil --: is(read_properties, Optional(file_finding.ReadProperties))
+		local reads, read_properties = o.read_properties, nil --: is(read_properties, Optional(file_finding.PropertyReader))
 		if reads then
-			read_properties = { version = reads.version, read = function(file, name, told)
-				return reads.read(file, name, function(read)
+			read_properties = { reader_version = reads.reader_version, read_properties = function(file, name, told)
+				return reads.read_properties(file, name, function(read)
 					local all = read.discriminator == "done" and read.value or nil
 					if all then lines[file] = line_of(all) end
 					told(read)
@@ -228,7 +229,7 @@ function M.new(o)
 			local size = file.size_bytes
 			if not size or size > MOST_BYTES then return results.deliver_later(o.tools, told, results.success(nil)) end
 			local steps = results.create_operation_sequence()
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
+			steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = BEGINS }, function(begun)
 				if begun.discriminator ~= "done" then return told(begun) end
 				local id = text_files.recognized(begun.value, nil, BEGINS)
 				if not id then return told(results.success(nil)) end
@@ -278,7 +279,7 @@ function M.new(o)
 		end
 		local steps, count, taken = results.create_operation_sequence(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
-		for i, word in ipairs(plain) do folded[i] = unicode_texts.fold(word) end
+		for i, word in ipairs(plain) do folded[i] = unicode_texts.lowercase_ascii(word) end
 		local function found_of(root, entry, names, rank)
 			--: is(root, Root); is(entry, folders.Entry); is(names, List(String)); is(rank, Number)
 			--: returns(Optional(Found))
@@ -411,7 +412,7 @@ function M.new(o)
 					steps.set_current_operation(read_text(file, entry.name, function(read) if read.discriminator == "stopped" then return else done() end end))
 				end
 				if not read_properties then return by_text() end
-				steps.set_current_operation(read_properties.read(file, entry.name, function(read) if read.discriminator == "stopped" then return else by_text() end end))
+				steps.set_current_operation(read_properties.read_properties(file, entry.name, function(read) if read.discriminator == "stopped" then return else by_text() end end))
 			end
 			go_on()
 		end

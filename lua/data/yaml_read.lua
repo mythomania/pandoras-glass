@@ -187,7 +187,7 @@ local function unescaped(text)
 				if not low then return nil end
 				code, from = 0x10000 + (code - 0xD800) * 0x400 + ((tonumber(low, 16) or 0xDC00) - 0xDC00), from + 6
 			elseif code >= 0xDC00 and code < 0xE000 then return nil end
-			out[#out + 1] = utf8.char(code)
+			out[#out + 1] = utf8.encode_code_point(code)
 		elseif known then out[#out + 1], from = known, stop + 2
 		else return nil end
 	end

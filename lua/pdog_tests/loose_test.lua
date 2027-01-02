@@ -22,7 +22,7 @@ end
 local function given(all)
 	local types, over = {}, { count = 0 }
 	for mime in pairs(all) do types[mime] = true end
-	local from = { types = types, read = function(mime, fn) fn(all[mime]) end, accept_type = function() end, finish_reading = function() over.count = over.count + 1 end }
+	local from = { media_types = types, read = function(mime, fn) fn(all[mime]) end, set_accepted_type = function() end, finish_reading = function() over.count = over.count + 1 end }
 	--: is(from, selections.DataOffer)
 	return from, over
 end
@@ -66,13 +66,13 @@ end
 
 function T.a_place_for_others_is_used_again_and_tidied()
 	local directory, now = support.directory(), assert((support.files.stat(support.root))).mtime
-	local passed = passing.new({ files = support.files.on_disk(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
-	local first = assert((passed.put("a.png", "1")))
-	local second = assert((passed.put("a.png", "2")))
+	local passed = passing.create_temporary_files({ files = support.files.get_file_system(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
+	local first = assert((passed.create_file("a.png", "1")))
+	local second = assert((passed.create_file("a.png", "2")))
 	assert(first ~= second and first:find("/a%.png$") and second:find("/a%.png$"))
 	eq(support.files.read_file(first), "1")
 	now = assert((support.files.stat(first))).mtime + 86401
-	passed.tidy()
+	passed.delete_old_files()
 	local left = support.files.read_file(first)
 	directory.remove()
 	eq(left, nil)
@@ -86,14 +86,14 @@ function T.what_others_ask_for_is_made_once_and_only_then()
 			done("/x/a b.gif")
 		end })
 	eq(made, 0)
-	for _, mime in ipairs(offered.types) do offered.provide_data(mime, function(bytes) got[mime] = bytes end) end
+	for _, mime in ipairs(offered.media_types) do offered.provide_data(mime, function(bytes) got[mime] = bytes end) end
 	eq(made, 1)
 	eq(got["text/uri-list"], "file:///x/a%20b.gif\r\n") eq(got["x-special/gnome-copied-files"], "copy\nfile:///x/a%20b.gif")
 	eq(got["image/gif"], "bytes of /x/a b.gif") eq(got["image/png"], "P")
 end
 
 function T.pictures_that_are_written_are_the_same_when_read()
-	local write = require("draw.png_file")(memory)
+	local encoder = require("draw.png_encoder")(memory)
 	for _, alpha in ipairs({ true, false }) do
 		local w, h = 37, 11
 		local px = memory.UInt32s(w * h)
@@ -102,12 +102,12 @@ function T.pictures_that_are_written_are_the_same_when_read()
 			a = math.min(a, 255)
 			px:set(i, a * 0x1000000 + math.floor(a * (i % 7) / 7) * 65536 + math.floor(a * (i % 3) / 3) * 256 + a)
 		end
-		local read = assert((support.png.decode(write({ px = px, w = w, h = h }))))
-		eq(read.w, w) eq(read.h, h)
+		local read = assert((support.png.decode(encoder.encode_image({ pixels = px, width = w, height = h }, {}))))
+		eq(read.width, w) eq(read.height, h)
 		for i = 0, w * h - 1 do
 			for shift = 0, 24, 8 do
-				local one, other = math.floor(px:get(i) / 2 ^ shift) % 256, math.floor(read.px:get(i) / 2 ^ shift) % 256
-				if math.abs(one - other) > 1 then error(("pixel %d: %x, %x"):format(i, px:get(i), read.px:get(i))) end
+				local one, other = math.floor(px:get(i) / 2 ^ shift) % 256, math.floor(read.pixels:get(i) / 2 ^ shift) % 256
+				if math.abs(one - other) > 1 then error(("pixel %d: %x, %x"):format(i, px:get(i), read.pixels:get(i))) end
 			end
 		end
 	end

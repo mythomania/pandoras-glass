@@ -55,12 +55,12 @@ return function(o, voices, stage, repositories, more)
 			local measure = around.measure
 			local here = measure and measure(at_of(key))
 			if here then return here end
-			return space_use.listing(function(hear)
-				return space_use.walk(tools, space_use.SHARE, space_use.MOST_DEPTH, function(inner, told)
+			return space_use.create_disk_usage_listing(function(hear)
+				return space_use.measure_disk_usage(tools, space_use.DEFAULT_MIN_SHARE, space_use.DEFAULT_MAX_DEPTH, function(inner, told)
 					listed.list(reach, types, at_of(key == "" and inner or inner == "" and key or key .. "/" .. inner), function(all)
 						if not all then return told(nil) end
 						local out = {} --: is(out, List(space_use.ListedItem))
-						for i, name in ipairs(all.names) do out[i] = { name = name, is_folder = all.is_folder(i), bytes = all.size(i) or 0 } end
+						for i, name in ipairs(all.names) do out[i] = { name = name, is_folder = all.is_folder(i), size_bytes = all.size(i) or 0 } end
 						told(out)
 					end, true)
 				end, hear)
@@ -111,6 +111,7 @@ return function(o, voices, stage, repositories, more)
 				return out
 			end
 			view.label = function(id) return player.label(id) or own_label and own_label(id) end
+			view.closing_would_stop_playback_or_program = player.is_inline_media_playing
 			view.close = function(done)
 				player.close()
 				own_close(done)
@@ -189,7 +190,7 @@ return function(o, voices, stage, repositories, more)
 				local keys = {} --: is(keys, List(String))
 				for _, name in ipairs(all_now.names) do
 					local use = space.use(name)
-					local bytes = use and use.bytes or -1
+					local bytes = use and use.contained_bytes or -1
 					if bytes ~= (said_bytes[name] or -1) then keys[#keys + 1], said_bytes[name] = name, bytes end
 				end
 				shown.changed(keys)

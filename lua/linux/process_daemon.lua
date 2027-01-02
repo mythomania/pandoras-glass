@@ -1,26 +1,33 @@
--- The inside of the process that keeps programs for all processes of this user, so that they go on when those end: linux.daemon_launcher starts it, and persistent_processes.client is the other side.
--- It does as little as it can, so that it rarely has to be another one than the app that uses it (persistent_processes.protocol).
+-- A daemon that keeps processes running for all programs of this user (linux.daemon), so they continue when those programs end.
+-- persistent_processes.client connects to it.
 --
---   program_keeper(c, memory, place, say): linux.daemon's. keeper_numbers[1]: holding's most_kept_bytes
--- Nothing is written to the disk: what is said can be secret. So with this process the programs end, and what they have said and nobody has heard is gone.
-local commands_of = require("linux.commands")
-local holding = require("persistent_processes.local_processes")
-local keeper = require("linux.daemon")
+-- It does as little as possible, so that an app of a later version can rarely not use a running one (persistent_processes.protocol). It
+-- writes nothing to the disk, because output can be secret. So when it ends, the processes end, and output that nobody has read is lost.
+local daemon = require("linux.daemon")
 local libc = require("c.libc")
+local linux_commands = require("linux.commands")
+local local_processes = require("persistent_processes.local_processes")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
-local servings = require("persistent_processes.server")
-local watchings = require("linux.watcher")
+local server = require("persistent_processes.server")
+local socket_event_loops = require("linux.socket_event_loop")
+local watcher = require("linux.watcher")
 
-return function(c, memory, place, say)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(place, keeper.KeeperPlace); is(say, Function({ String }, {}))
-	keeper(c, memory, place, say, function(socket, tools, changed)
-		local watching = watchings({ c = c, memory = memory, socket = socket })
-		local commands = commands_of({ c = c, memory = memory, socket = socket, now_ms = tools.now_ms, environment = {}, shut_in = nil, watch_process = watching.process })
-		local held = holding.new(tools, processes(c).unix_time, commands, place.keeper_numbers[1] or 0, changed)
-		return { serve_connection = servings(held.held_programs, tools), end_all_kept = function()
-			held.end_all_held()
-			watching.close()
+local M = {}
+
+-- Returns when the daemon may exit.
+function M.run_process_daemon(c, memory, socket_event_loop, options, on_started)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, socket_event_loops.SocketEventLoop); is(options, daemon.DaemonOptions); is(on_started, daemon.DaemonStartedCallback)
+	--: returns()
+	daemon.run_daemon(c, memory, socket_event_loop, options, on_started, function(event_loop, on_kept_count_changed)
+		local process_watcher = watcher.create_watcher({ c = c, memory = memory, socket_event_loop = socket_event_loop })
+		local commands = linux_commands.create_command_runner({ c = c, memory = memory, socket_event_loop = socket_event_loop, now_ms = event_loop.now_ms, environment = {}, sandbox = nil, watch_process = process_watcher.watch_process })
+		local held_processes = local_processes.new(event_loop, processes.create_process_functions(c).now_unix_seconds, commands, options.max_kept_bytes, on_kept_count_changed)
+		return { serve_connection = server(held_processes.held_programs, event_loop), end_all_kept = function()
+			held_processes.end_all_held()
+			process_watcher.close()
 		end }
 	end)
 end
+
+return M

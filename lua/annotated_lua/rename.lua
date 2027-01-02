@@ -7,8 +7,8 @@
 --   --settled: also prints every rename by a rule, as a line for --list
 --   --write: writes the files, and updates the lists in data/conventions. Without it, nothing is written
 -- The list takes precedence over the rules. A symbol is only renamed if name resolution stays the same (renaming.lua), and a field only if it can be renamed in all files.
--- Files that our programs make are renamed along. The ones made from annotations get the new names from there, so run their generators after --write (lua/watching_from_annotations/write_wrappers.lua,
---   lua/web/codecs_from_annotations/write_codecs.lua). For the others it prints which names a generator has to write from now on: change them there, and run it. Then run all.lua --check.
+-- Files that our programs make are renamed along. The ones made from annotations get the new names from there, so run their generators after --write, such as
+--   lua/web/codecs_from_annotations/write_codecs.lua. For the others it prints which names a generator has to write from now on: change them there, and run it. Then run all.lua --check.
 -- The standard input lists all Lua files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
 local outside = ...
 local declared = require("annotated_lua.declared")
@@ -241,7 +241,7 @@ local function renamed_functions()
 		end)
 		for path in pairs(source_by_path) do check(path) end
 		local by_path = {}
-		for _, declaration in ipairs(check.undeclared_functions()) do
+		for _, declaration in ipairs(check.convention_declarations()["function"]) do
 			by_path[declaration.file] = by_path[declaration.file] or {}
 			table.insert(by_path[declaration.file], declaration.name)
 		end
@@ -286,7 +286,7 @@ local function rename_exceptions()
 			local path, type_name = place:match("^(%S+) (%S+)$")
 			local list = {}
 			for name in names:gmatch("%S+") do
-				local new_name = convention.each == "function" and names_of_functions[place .. "\0" .. name] or type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or convention.each == "type" and renamed_types[place .. "\0" .. name]
+				local new_name = convention.each == "function" and names_of_functions[place .. "\0" .. name] or type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or (convention.each == "type" or convention.each == "undeclared_interface") and renamed_types[place .. "\0" .. name]
 				list[#list + 1] = new_name or name
 			end
 			local new_type = type_name and renamed_types[path .. "\0" .. type_name]
@@ -319,7 +319,7 @@ if is_writing and failures == 0 then
 	for _, exception_list in ipairs(rename_exceptions()) do changed[#changed + 1] = exception_list end
 	local disk = outside.programs().files
 	for _, change in ipairs(changed) do
-		local is_written, error_message = source_edits.put(disk, outside.sha256, change.path, outside.sha256(change.before), change.after)
+		local is_written, error_message = source_edits.write_if_unchanged(disk, outside.sha256, change.path, outside.sha256(change.before), change.after)
 		if not is_written then report(change.path .. ": not written: " .. (error_message or "")) end
 	end
 end

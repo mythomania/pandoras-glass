@@ -30,6 +30,7 @@ local M = {}
 --: Opened = Function({ Optional(Own), String }, {})
 -- stays(thing): it's copied even when it's to be moved. nil: nothing is
 --: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), resource_client = reaching.ResourceClient, types = described.TypeDescriptions, work = doing.UndoableActions, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), adjust_active_operation_count = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Operation })), log = Function({ String }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
+--: is_data_type(Options)
 --: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut_state = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), create_file = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.TextProperty)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), insert_transferred_items = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.TextProperty) }
 --: Copying = { from = Optional(Own), running = results.Operation, told = doing.Done }
@@ -44,9 +45,9 @@ function M.new(o)
 	local reach, work, own_folder = o.resource_client, o.work, o.own_folder
 
 	-- What was cut and hasn't been pasted yet, by its key.
-	local cut, cut_noted = nil, changes.new() --: is(cut, Optional(Cut))
+	local cut, cut_noted = nil, changes.create_change_log() --: is(cut, Optional(Cut))
 	local cutting = { has = function(at)
-		cut_noted:read("all")
+		cut_noted:record_read("all")
 		return cut ~= nil and cut.numbers[o.key(at)] ~= nil
 	end, begin = function(what)
 		local many = o.many and o.many.of(what)

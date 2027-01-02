@@ -1,31 +1,30 @@
--- What kind of content a file has, as far as its name says: for sorting, filtering and rules, where nobody wants to read each file.
---
---   kinds.of(name) -> the id of a kind, "other" if the ending isn't known. kinds.ending(name) -> the ending in small letters, without the dot, or ""
---   kinds.all: the kinds in the order in which they are listed. label: for people, in the plural
---   kinds.type_text(name) -> what a file is, for people, such as "PNG image"
-local texts = require("unicode.text_operations")
+-- Categories of files by their name alone, for sorting, filtering and rules, which shouldn't have to read each file.
+local text_operations = require("unicode.text_operations")
 
 local M = {}
 
--- one: for one file, after its ending. counted, counted_many: what one and several of the kind are called after their count: "1 image", "9 images"
---: Kind = { id = String, label = String, one = String, count_noun_singular = String, counted_many = String }
+-- label: For the user, in the plural.
+-- type_noun: What a single file is called after its extension, as in "PNG image".
+-- count_noun_singular, count_noun_plural: What files are called after their number, as in "9 audio files".
+--: FileCategory = { id = String, label = String, type_noun = String, count_noun_singular = String, count_noun_plural = String }
 
-M.all_categories = {
-	{ id = "folder", label = "Folders", one = "folder", count_noun_singular = "folder", counted_many = "folders" },
-	{ id = "image", label = "Images", one = "image", count_noun_singular = "image", counted_many = "images" },
-	{ id = "video", label = "Videos", one = "video", count_noun_singular = "video", counted_many = "videos" },
-	{ id = "audio", label = "Audio", one = "audio", count_noun_singular = "audio file", counted_many = "audio files" },
-	{ id = "document", label = "Documents", one = "document", count_noun_singular = "document", counted_many = "documents" },
-	{ id = "table", label = "Spreadsheets and tables", one = "table", count_noun_singular = "table", counted_many = "tables" },
-	{ id = "text", label = "Text and code", one = "file", count_noun_singular = "text file", counted_many = "text files" },
-	{ id = "archive", label = "Archives", one = "archive", count_noun_singular = "archive", counted_many = "archives" },
-	{ id = "model", label = "3D models", one = "3D model", count_noun_singular = "3D model", counted_many = "3D models" },
-	{ id = "font", label = "Fonts", one = "font", count_noun_singular = "font", counted_many = "fonts" },
-	{ id = "other", label = "Other files", one = "file", count_noun_singular = "other file", counted_many = "other files" },
+-- In the order in which they are listed.
+M.categories = {
+	{ id = "folder", label = "Folders", type_noun = "folder", count_noun_singular = "folder", count_noun_plural = "folders" },
+	{ id = "image", label = "Images", type_noun = "image", count_noun_singular = "image", count_noun_plural = "images" },
+	{ id = "video", label = "Videos", type_noun = "video", count_noun_singular = "video", count_noun_plural = "videos" },
+	{ id = "audio", label = "Audio", type_noun = "audio", count_noun_singular = "audio file", count_noun_plural = "audio files" },
+	{ id = "document", label = "Documents", type_noun = "document", count_noun_singular = "document", count_noun_plural = "documents" },
+	{ id = "table", label = "Spreadsheets and tables", type_noun = "table", count_noun_singular = "table", count_noun_plural = "tables" },
+	{ id = "text", label = "Text and code", type_noun = "file", count_noun_singular = "text file", count_noun_plural = "text files" },
+	{ id = "archive", label = "Archives", type_noun = "archive", count_noun_singular = "archive", count_noun_plural = "archives" },
+	{ id = "model", label = "3D models", type_noun = "3D model", count_noun_singular = "3D model", count_noun_plural = "3D models" },
+	{ id = "font", label = "Fonts", type_noun = "font", count_noun_singular = "font", count_noun_plural = "fonts" },
+	{ id = "other", label = "Other files", type_noun = "file", count_noun_singular = "other file", count_noun_plural = "other files" },
 }
---: is(M.all_categories, List(Kind))
+--: is(M.categories, List(FileCategory))
 
-local ENDINGS = {
+local EXTENSIONS_BY_CATEGORY_ID = {
 	image = "png jpg jpeg jpe jfif gif webp avif jxl bmp svg svgz tif tiff ico heic heif psd psb xcf kra raw dng cr2 cr3 nef arw orf rw2 tga exr hdr qoi ora krz",
 	video = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg mts m2ts ogv 3gp vob",
 	audio = "mp3 m4a m4b aac flac ogg oga opus wav wma aiff aif ape alac mid midi",
@@ -36,44 +35,37 @@ local ENDINGS = {
 	model = "glb gltf obj stl fbx blend 3mf ply step stp usdz dae vrm",
 	font = "ttf otf woff woff2 ttc",
 }
---: is(ENDINGS, Map(String, String))
+--: is(EXTENSIONS_BY_CATEGORY_ID, Map(String, String))
 
-local by_ending = {} --: is(by_ending, Map(String, String))
-for id, endings in pairs(ENDINGS) do for one in endings:gmatch("%S+") do by_ending[one] = id end end
+local category_id_by_extension = {} --: is(category_id_by_extension, Map(String, String))
+for id, extensions in pairs(EXTENSIONS_BY_CATEGORY_ID) do for extension in extensions:gmatch("%S+") do category_id_by_extension[extension] = id end end
 
+-- Returns the extension in lowercase, without the dot, or "".
 function M.file_extension_from_name(name)
 	--: is(name, String)
 	--: returns(String)
-	-- What only begins with a dot has no ending.
-	return texts.fold(name:match("^.+%.([^.%s]+)$") or "")
+	-- A name that only starts with a dot has no extension.
+	return text_operations.lowercase_ascii(name:match("^.+%.([^.%s]+)$") or "")
 end
 
+-- Returns "other" if the extension isn't known.
 function M.category_id_from_file_name(name)
 	--: is(name, String)
 	--: returns(String)
-	return by_ending[M.file_extension_from_name(name)] or "other"
+	return category_id_by_extension[M.file_extension_from_name(name)] or "other"
 end
 
-local ones = {} --: is(ones, Map(String, String))
-for _, one in ipairs(M.all_categories) do ones[one.id] = one.one end
--- string.upper counts bytes, which a page has none of.
-local SMALL, LARGE = "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-local large, capitals = {}, {} --: is(large, Map(String, String)); is(capitals, List(String))
-for letter in LARGE:gmatch("%u") do capitals[#capitals + 1] = letter end
-local at = 0
-for letter in SMALL:gmatch("%l") do
-	at = at + 1
-	large[letter] = capitals[at] or letter
-end
-function M.type_text(name)
+local type_noun_by_category_id = {} --: is(type_noun_by_category_id, Map(String, String))
+for _, category in ipairs(M.categories) do type_noun_by_category_id[category.id] = category.type_noun end
+
+-- Returns what the file is, for the user, such as "PNG image".
+function M.type_label_from_file_name(name)
 	--: is(name, String)
 	--: returns(String)
-	local ending, one = M.file_extension_from_name(name), ones[M.category_id_from_file_name(name)] or "file"
-	if ending == "" then return "File" end
-	if not ending:find("^%w+$") then return ending .. " " .. one end
-	local out = {} --: is(out, List(String))
-	for letter in ending:gmatch("%w") do out[#out + 1] = large[letter] or letter end
-	return table.concat(out) .. " " .. one
+	local file_extension, type_noun = M.file_extension_from_name(name), type_noun_by_category_id[M.category_id_from_file_name(name)] or "file"
+	if file_extension == "" then return "File" end
+	if not file_extension:find("^%w+$") then return file_extension .. " " .. type_noun end
+	return text_operations.uppercase_ascii(file_extension) .. " " .. type_noun
 end
 
 return M

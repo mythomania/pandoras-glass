@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "8eeeee06"
+local TYPES_HASH = "68b55bc2"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Waveforms_by_registered_object = weak_maps.create() --: is(Waveforms_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, waveforms.Waveforms))
@@ -20,13 +20,13 @@ function M.Waveform(endpoint)
 		--: is(value, waveforms.Waveform)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("levels", codec.list(codec.number, endpoint).write(value.levels, path .. "/levels")), codec.serialize_field("seconds", codec.number.write(value.seconds, path .. "/seconds")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("sample_ranges", codec.list(codec.number, endpoint).write(value.sample_ranges, path .. "/sample_ranges")), codec.serialize_field("duration_seconds", codec.number.write(value.duration_seconds, path .. "/duration_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(waveforms.Waveform)
 		local fields = json_validation.expect_fields(value)
-		return { levels = codec.list(codec.number, endpoint).read(fields.levels), seconds = codec.number.read(fields.seconds) }
+		return { sample_ranges = codec.list(codec.number, endpoint).read(fields.sample_ranges), duration_seconds = codec.number.read(fields.duration_seconds) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))
@@ -45,10 +45,10 @@ function M.Waveforms(endpoint)
 		local address = Waveforms_addresses.get(value)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
-		local read_function = value.read
-		remote_methods["read"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+		local read_waveform_function = value.read_waveform
+		remote_methods["read_waveform"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
 			local argument = file_codec.File(endpoint).read(json_value)
-			return codec.serve_call(function(on_result) return read_function(argument, on_result) end, M.Waveform(endpoint), result_path, callback)
+			return codec.serve_call(function(on_result) return read_waveform_function(argument, on_result) end, M.Waveform(endpoint), result_path, callback)
 		end }
 		local registered_object = endpoint.register_object(path, "audio_analysis.waveforms.Waveforms", codec.join_fields({  }), remote_methods)
 		Waveforms_by_registered_object.set(registered_object, value)
@@ -64,7 +64,7 @@ function M.Waveforms(endpoint)
 			return registered_object and Waveforms_by_registered_object.get(registered_object) or json_validation.reject("Waveforms")
 		end
 		local remote_object = {
-			read = function(argument, callback) return codec.call_remote_method(endpoint, address, "read", "reads", file_codec.File(endpoint).write(argument, ""), M.Waveform(endpoint), callback) end,
+			read_waveform = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_waveform", "reads", file_codec.File(endpoint).write(argument, ""), M.Waveform(endpoint), callback) end,
 		} --: is(remote_object, waveforms.Waveforms)
 		Waveforms_addresses.set(remote_object, address)
 		return remote_object

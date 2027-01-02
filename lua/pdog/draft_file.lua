@@ -18,6 +18,7 @@ local M = {}
 -- base: the digest of the content that the draft is based on
 --: Draft = { text = String, base = String }
 --: Options = { tools = results.EventLoop, look = file_at.Look, field = fields.Field }
+--: is_data_type(Options)
 --: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.ResultCallback(String) }, { results.Operation }), rebase = Function({ results.ResultCallback(Boolean) }, { results.Operation }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }
 
 local CHANGED = "another app changed the file"
@@ -32,7 +33,7 @@ function M.new(o)
 		--: returns()
 		draft = new
 		local text = new and new.text or ""
-		if o.field:text() ~= text then o.field.edited_text:start_over(text) end
+		if o.field:get_text() ~= text then o.field.edited_text:reset_text(text) end
 	end
 	local function read_real(told)
 		--: is(told, results.ResultCallback(String))
@@ -48,9 +49,9 @@ function M.new(o)
 		--: is(real, files.File); is(own, Draft)
 		--: returns(files.File)
 		local text, replace = own.text, real.replace
-		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacks_before_bytes = nil, data_losses_on_change = real.data_losses_on_change,
+		local out = { is_same_as = function() return false end, size_bytes = #text, changed_at_unix_seconds = nil, version = nil, is_program = nil, unpacked_bytes_before_start = nil, data_losses_on_change = real.data_losses_on_change,
 			read = function(told) return results.deliver_later(tools, told, results.success(text)) end,
-			read_part = function(range, told) return results.deliver_later(tools, told, results.success(text:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end,
+			read_part = function(range, told) return results.deliver_later(tools, told, results.success(text:sub(range.from_byte + 1, range.from_byte + range.byte_count))) end,
 			replace = replace and function(content, told)
 				local steps = results.create_operation_sequence()
 				steps.set_current_operation(real.read(function(read)
@@ -95,7 +96,7 @@ function M.new(o)
 	end, back = function(saved)
 		if type(saved) ~= "table" or saved.discriminator ~= "object" then return end
 		-- Earlier versions had the text here.
-		local text, base = saved.fields.text or o.field:text(), saved.fields.base
+		local text, base = saved.fields.text or o.field:get_text(), saved.fields.base
 		if type(text) == "string" and text ~= "" and type(base) == "string" then now_draft({ text = text, base = base }) end
 	end }
 end

@@ -2,6 +2,7 @@
 --
 -- declared.start() -> all
 --   all.add(file, chunk, result, is_ours): takes one file. result: of names.lua. Not is_ours: its types only count as what others extend
+--   all.extensions() -> { file, name, parent_file, parent_name }[]: what the added files say about which type extends which
 --   all.missing() -> the files with types that others extend and that weren't added, sorted
 --   all.finish() -> { type = declaration[], member = declaration[], linked }, in the order in which the files were added
 --     linked: { lower, upper }[]: pairs of members that are the same because of `extends`, so they need the same name
@@ -11,8 +12,10 @@
 --
 -- A type is explicitly the same as another where the code names that one: `--: local Rect = shapes.Rect` declares nothing.
 -- A member is explicitly the same as that of another type where `extends`, directly or over others, says that its type is one of those. The type checker compares the two.
+-- A member of an interface that is declared as that of another one, `A.f = B.f`, is the same too, and isn't in the list of members.
 -- The fields of classes aren't here: no annotation declares them.
 local children = require("annotated_lua.syntax").children
+local read_interfaces = require("annotated_lua.declared_interfaces")
 
 local M = {}
 
@@ -24,6 +27,7 @@ function M.start()
 
 	function all.add(file, chunk, result, is_ours)
 		local declarations = result.declarations
+		local interfaces = read_interfaces(chunk, declarations)
 		local own = {}
 		by_place[file] = own
 		local files = {}
@@ -40,7 +44,7 @@ function M.start()
 			elseif node.type == "Name" then
 				local declaration = declarations[node]
 				if values[declaration] then return named(values[declaration]) end
-				if type(declaration) == "table" and declaration.type == "Name" then return file, node.name end
+				if type(declaration) == "table" and (declaration.type == "Name" or interfaces.tables[declaration]) then return file, node.name end
 			end
 			return nil
 		end
@@ -50,7 +54,7 @@ function M.start()
 				for _, item in ipairs(node.items) do
 					if item.key and item.key.type == "String" then
 						local member = { kind = "member", file = file, name = item.key.value, type = name, from = item.key.from, to = item.key.to }
-						if is_ours then members[#members + 1] = member end
+						if is_ours and not item.same_as then members[#members + 1] = member end
 						if has then has[member.name] = member end
 					end
 				end
@@ -60,9 +64,17 @@ function M.start()
 				if value and value.type then
 					add_members(value, name)
 				elseif value then
-					for index = 1, #value do add_members(value[index], name) end
+					for index = 1, #value do
+						if not value[index].same_as then add_members(value[index], name) end
+					end
 				end
 			end
+		end
+		for interface_local, type_node in pairs(interfaces.tables) do
+			local one = { kind = "type", file = file, name = interface_local.name, from = interface_local.from, to = interface_local.to, members = {} }
+			own[one.name] = one
+			if is_ours then types[#types + 1] = one end
+			add_members(type_node, one.name, one.members)
 		end
 
 		-- In the order of the source, so an alias is known before what uses it.
@@ -73,7 +85,9 @@ function M.start()
 			if node.type == "Local" then
 				for index, id in ipairs(node.names) do values[id] = node.values[index] end
 			end
-			if node.type == "Annotation" then
+			if interfaces.member_statements[node] then
+				-- Its signature is in the type of the interface.
+			elseif node.type == "Annotation" then
 				for _, statement in ipairs(node.statements) do
 					local target = statement.type == "Assign" and statement.targets[1] or statement.type == "FunctionDecl" and statement.target
 					if statement.type == "Annotation" then
@@ -91,7 +105,7 @@ function M.start()
 						own[one.name] = one
 						if is_ours then types[#types + 1] = one end
 						add_members(value, one.name, one.members)
-					else
+					elseif not (statement.type == "CallStatement" and interfaces.annotation_calls[statement.call]) then
 						add_members(statement, "-")
 						local call = statement.type == "CallStatement" and statement.call
 						if call and call.callee and call.callee.name == "extends" and #call.args == 2 then
@@ -127,6 +141,8 @@ function M.start()
 		table.sort(files)
 		return files
 	end
+
+	function all.extensions() return parents end
 
 	local function group(list, is_same)
 		local by_name = {}

@@ -1,58 +1,70 @@
--- Copying, cutting and pasting on a board: a file's (pdog.viewers.board), or what is drawn over a picture. What another program gives becomes items.
---
---   clipboards.new(options) -> Clipboard. Options:
---     board(): the one that there is now, or nil. seen(): the part of it that is visible, in its units, or nil: what is pasted has its middle in the middle of that
---     lift, remove, paste, text_item: of drawings.drawing_tools and its hands. measure(text, size of the letters) -> width, height
---     copy, copied, say: of pdog.viewer's Around
---     take: reads what another program gave; nil: only its text counts. take(given, embeds, told): told(what came, why something didn't). embeds: files that are pictures come as pictures
---     path_on(path, told): told(the address under which this board has the file with this path, or nil if it can't have it; and whether its addresses begin at a vault, instead of at its folder); nil: none can
---   Came: one of text; link: the address of a page of the web; picture: a data: URL, wide and high pixels; path: a file on this computer. name: of a file. With none of them: something that no board can have
---   Clipboard: copy() and cut() -> whether something was selected. paste()
---   clipboards.is_picture(name) -> the type of a picture that a board can have embedded, by its name; or nil
+-- Copying, cutting and pasting on a board: that of a file (pdog.viewers.board), or what is drawn over an image (drawings.image_drawing).
+-- Content from other programs becomes items.
 local boards = require("boards.board")
-local copying = require("boards.copying")
-local painting = require("boards.item_renderer")
-local percent = require("web.percent_encoding")
-local selections = require("window.data_exchange")
-local texts = require("unicode.text_operations")
+local board_copying = require("boards.copying")
+local item_renderer = require("boards.item_renderer")
+local percent_encoding = require("web.percent_encoding")
+local data_exchange = require("window.data_exchange")
+local text_operations = require("unicode.text_operations")
 
 local M = {}
 
 --: local Board = boards.Board
 --: local Item = boards.Item
--- text beside a link: what the link is called, where the board can say that.
---: PastedItem = { text = Optional(String), link = Optional(String), picture = Optional(String), width_px = Number, height_px = Number, path = Optional(String), name = String }
---: ReadPastedItems = Function({ selections.DataOffer, Boolean, Function({ List(PastedItem), Optional(String) }, {}) }, {})
---: Options = {
---:   board = Function({}, { Optional(Board) }),
---:   get_visible_box = Function({}, { Optional(painting.Box) }),
---:   lift = Function({}, { Optional(Board) }),
---:   remove = Function({ Optional(String) }, {}),
---:   paste = Function({ Board, Number, Number }, { Number }),
---:   text_item = Function({ String }, { Item }),
---:   measure = Function({ String, Number }, { Number, Number }),
---:   copy = Function({ selections.DataSource }, {}),
---:   read_clipboard = Function({ selections.DataOfferCallback }, {}),
+-- What another program offers. The item is made from the first of these that is given and that the board supports: image_data_url, path,
+-- link, text. With none of them, it's something that no board can have.
+-- link: the address of a web page. Then text is what the link is called. path: of a file on this computer. name: of the file, or "".
+-- width_px, height_px: of the image; 0: unknown.
+--: PastedItem = {
+--:   text = Optional(String), link = Optional(String), image_data_url = Optional(String), width_px = Number, height_px = Number,
+--:   path = Optional(String), name = String,
+--: }
+-- (data_offer, embeds_images, callback): reads what another program offers. embeds_images: files that are images are read as images.
+-- callback(pasted_items, error_message): error_message says why some are missing.
+--: ReadPastedItems = Function({ data_exchange.DataOffer, Boolean, Function({ List(PastedItem), Optional(String) }, {}) }, {})
+-- get_board(): nil: there is none now.
+-- get_visible_box(): in units of the board. Pasted items are centered in it. nil: nothing was drawn yet.
+-- copy_selected_items, remove_selection, paste_board, create_text_item: of drawings.drawing_tools.
+-- remove_selection(edit_name): edit_name: what the user did, such as "cut"; nil: "delete".
+-- read_clipboard(callback): calls back with the content of the clipboard, or nil.
+-- read_pasted_items: nil: only the text that another program offers is pasted.
+-- find_board_address(path, callback): calls back with the address under which this board has the file with this path, or nil if it can't
+-- have it, and with whether its addresses begin at a vault instead of at its folder. nil: this board can't have files.
+--: DrawingClipboardOptions = {
+--:   get_board = Function({}, { Optional(Board) }),
+--:   get_visible_box = Function({}, { Optional(item_renderer.Box) }),
+--:   copy_selected_items = Function({}, { Optional(Board) }),
+--:   remove_selection = Function({ Optional(String) }, {}),
+--:   paste_board = Function({ Board, Number, Number }, { Number }),
+--:   create_text_item = Function({ String }, { Item }),
+--:   measure_text = Function({ String, Number }, { Number, Number }),
+--:   write_clipboard = Function({ data_exchange.DataSource }, {}),
+--:   read_clipboard = Function({ data_exchange.DataOfferCallback }, {}),
 --:   show_message = Function({ String }, {}),
 --:   read_pasted_items = Optional(ReadPastedItems),
---:   path_on = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
+--:   find_board_address = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
 --: }
---: Clipboard = { copy = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}) }
+--: is_data_type(DrawingClipboardOptions)
+-- copy_selection() and cut_selection() return whether something was selected.
+-- paste_offered_board_data(offer, on_read_finished): adds what is offered, such as by a drop, as paste() adds what is on the clipboard. on_read_finished(): the offer isn't needed any more
+--: DrawingClipboard = { copy_selection = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}), paste_offered_board_data = Function({ data_exchange.DataOffer, Function({}, {}) }, {}) }
 
-local NOTHING, NOT_HERE = "Nothing to paste.", "Can't paste: not supported here."
--- In units of the board: between items that are pasted together; around the name of a file in its box; a link's card; a picture of which nobody knows the size.
-local APART, EDGE, LINK_WIDE, LINK_HIGH, UNKNOWN = 20, 16, 320, 80, 200
--- Of the visible part: a pasted picture is at most this large.
-local MOST = 0.6
--- The letters of a name in a box, as boards.item_renderer has them.
-local LETTERS = 20
--- What Excalidraw takes as a picture.
-local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", svg = "image/svg+xml", avif = "image/avif", bmp = "image/bmp" } --: is(PICTURES, Map(String, String))
+local NOTHING_TO_PASTE, NOT_SUPPORTED = "Nothing to paste.", "Can't paste: not supported here."
+-- In units of the board: the distance between items that are pasted together, the padding around a file name in its box, the size of a
+-- link's card, and the sides of an image whose size is unknown.
+local ITEM_GAP, FILE_NAME_PADDING, LINK_CARD_WIDTH, LINK_CARD_HEIGHT, UNKNOWN_IMAGE_SIDE = 20, 16, 320, 80, 200
+-- A pasted image takes at most this fraction of the visible width and height.
+local MAX_VISIBLE_FRACTION = 0.6
+-- As boards.item_renderer draws the text in a box.
+local FILE_NAME_TEXT_SIZE = 20
+-- The image types that Excalidraw can embed.
+local IMAGE_MIME_TYPES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", svg = "image/svg+xml", avif = "image/avif", bmp = "image/bmp" } --: is(IMAGE_MIME_TYPES, Map(String, String))
 
-function M.is_picture(name)
+-- Returns the type of an image that a board can embed, by its file name.
+function M.find_image_mime_type(name)
 	--: is(name, String)
 	--: returns(Optional(String))
-	return PICTURES[texts.fold(name:match("%.([^./]+)$") or "")]
+	return IMAGE_MIME_TYPES[text_operations.lowercase_ascii(name:match("%.([^./]+)$") or "")]
 end
 
 local function is_link(text)
@@ -61,136 +73,155 @@ local function is_link(text)
 	return text:find("^https?://%S+$") ~= nil
 end
 
--- A path as a link that leads to it from anywhere.
-local function link_to(path)
+-- Returns a link that leads to the file from anywhere.
+local function create_file_link(path)
 	--: is(path, String)
 	--: returns(String)
-	local out = "" --: is(out, String)
-	-- As pdog.board_files writes the names on the way to a file.
-	for name in path:gmatch("[^/]+") do out = out .. "/" .. percent.encode_resource_address_part(name):gsub("%?", "%%3F") end
-	return out
+	local link = "" --: is(link, String)
+	-- pdog.board_files encodes the names of a path in the same way.
+	for name in path:gmatch("[^/]+") do link = link .. "/" .. percent_encoding.encode_resource_address_part(name):gsub("%?", "%%3F") end
+	return link
 end
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Clipboard)
-	local function report(count, all, why)
-		--: is(count, Number); is(all, Number); is(why, Optional(String))
+function M.new(options)
+	--: is(options, DrawingClipboardOptions)
+	--: returns(DrawingClipboard)
+	local function show_paste_result(count, total_count, error_message)
+		--: is(count, Number); is(total_count, Number); is(error_message, Optional(String))
 		--: returns()
-		if count == 0 then o.show_message(why or all == 0 and NOTHING or NOT_HERE)
-		elseif count < all then o.show_message(why or ("Pasted %d of %d items. The others aren't supported here."):format(count, all)) end
+		if count == 0 then options.show_message(error_message or total_count == 0 and NOTHING_TO_PASTE or NOT_SUPPORTED)
+		elseif count < total_count then options.show_message(error_message or ("Pasted %d of %d items. The others aren't supported here."):format(count, total_count)) end
 	end
-	-- more: how many others there were that no item was made of.
-	local function put(source, more, why)
-		--: is(source, Board); is(more, Number); is(why, Optional(String))
+	-- skipped_count: how many pasted items became no item of the board.
+	local function paste_board(source, skipped_count, error_message)
+		--: is(source, Board); is(skipped_count, Number); is(error_message, Optional(String))
 		--: returns()
-		local box = o.get_visible_box() or { x = 0, y = 0, w = 0, h = 0 } --: is(box, painting.Box)
-		report(o.paste(source, box.x + box.w / 2, box.y + box.h / 2), #source.items + more, why)
+		local visible_box = options.get_visible_box() or { x = 0, y = 0, w = 0, h = 0 } --: is(visible_box, item_renderer.Box)
+		show_paste_result(options.paste_board(source, visible_box.x + visible_box.w / 2, visible_box.y + visible_box.h / 2), #source.items + skipped_count, error_message)
 	end
 
-	local function put_came(all, why)
-		--: is(all, List(PastedItem)); is(why, Optional(String))
+	local function paste_items(pasted_items, error_message)
+		--: is(pasted_items, List(PastedItem)); is(error_message, Optional(String))
 		--: returns()
-		local board, items, top, left_out = o.board(), {}, 0, 0 --: is(items, List(Item))
+		local board, items, next_y, skipped_count = options.get_board(), {}, 0, 0 --: is(items, List(Item))
 		if not board then return end
-		local function can(name)
-			--: is(name, String)
+		local function supports(feature)
+			--: is(feature, String)
 			--: returns(Boolean)
-			return boards.supports_feature(board, name)
+			return boards.supports_feature(board, feature)
 		end
-		local function add(what, w, h, link)
-			--: is(what, boards.ItemContent); is(w, Number); is(h, Number); is(link, Optional(String))
+		local function add_item(content, width, height, link)
+			--: is(content, boards.ItemContent); is(width, Number); is(height, Number); is(link, Optional(String))
 			--: returns()
-			items[#items + 1] = { id = tostring(#items + 1), rectangle = { x = 0, y = top, width = w, height = h, turned_radians = 0 }, content = what, metadata = { groups = {}, frame = nil, link = link, is_locked = false },
+			items[#items + 1] = { id = tostring(#items + 1), rectangle = { x = 0, y = next_y, width = width, height = height, turned_radians = 0 }, content = content, metadata = { groups = {}, frame = nil, link = link, is_locked = false },
 				style = { color = nil, fill = nil, line_width = nil, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } }
-			top = top + h + APART
+			next_y = next_y + height + ITEM_GAP
 		end
 		local function add_text(text, link)
 			--: is(text, String); is(link, Optional(String))
 			--: returns()
-			local item = o.text_item(text)
-			item.rectangle.y, item.metadata.link = top, link
-			items[#items + 1], top = item, top + item.rectangle.height + APART
+			local item = options.create_text_item(text)
+			item.rectangle.y, item.metadata.link = next_y, link
+			items[#items + 1], next_y = item, next_y + item.rectangle.height + ITEM_GAP
 		end
-		local function go(i)
-			--: is(i, Number)
+		local function add_items_from(index)
+			--: is(index, Number)
 			--: returns()
-			local one = all[i]
-			if not one then
-				if not items[1] then return report(0, left_out, why) end
-				return put({ items = items, supported_features = board.supported_features, background = nil }, left_out, why)
+			local pasted_item = pasted_items[index]
+			if not pasted_item then
+				if not items[1] then return show_paste_result(0, skipped_count, error_message) end
+				return paste_board({ items = items, supported_features = board.supported_features, background = nil }, skipped_count, error_message)
 			end
-			local text, link, picture, path, path_on = one.text, one.link, one.picture, one.path, o.path_on
+			local text, link, picture, path, path_on = pasted_item.text, pasted_item.link, pasted_item.image_data_url, pasted_item.path, options.find_board_address
 			if not link and text and is_link(text) then link = text end
-			if picture and can("picture") then
-				local seen = o.get_visible_box()
-				local w, h = one.width_px > 0 and one.width_px or UNKNOWN, one.height_px > 0 and one.height_px or UNKNOWN
-				local by = seen and seen.w > 0 and seen.h > 0 and math.min(1, MOST * seen.w / w, MOST * seen.h / h) or 1
-				add({ discriminator = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, w * by, h * by, nil)
-			elseif path and can("file") and path_on then
+			if picture and supports("picture") then
+				local visible_box = options.get_visible_box()
+				local width, height = pasted_item.width_px > 0 and pasted_item.width_px or UNKNOWN_IMAGE_SIDE, pasted_item.height_px > 0 and pasted_item.height_px or UNKNOWN_IMAGE_SIDE
+				local scale = visible_box and visible_box.w > 0 and visible_box.h > 0 and math.min(1, MAX_VISIBLE_FRACTION * visible_box.w / width, MAX_VISIBLE_FRACTION * visible_box.h / height) or 1
+				add_item({ discriminator = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, width * scale, height * scale, nil)
+			elseif path and supports("file") and path_on then
 				return path_on(path, function(address, is_vault)
-					if address then add({ discriminator = "file", address = address, subpath = nil }, LINK_WIDE, LINK_WIDE, nil) else
-						left_out = left_out + 1
-						why = why or "Can't paste “" .. one.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
+					if address then add_item({ discriminator = "file", address = address, subpath = nil }, LINK_CARD_WIDTH, LINK_CARD_WIDTH, nil) else
+						skipped_count = skipped_count + 1
+						error_message = error_message or "Can't paste “" .. pasted_item.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
 					end
-					go(i + 1)
+					add_items_from(index + 1)
 				end)
-			elseif path and can("shape") and can("shape text") and can("links") then
-				local w, h = o.measure(one.name, LETTERS)
-				add({ discriminator = "shape", shape = "rectangle", text = one.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
-			elseif link and can("links") then add_text(text and text ~= "" and text or link, link)
-			elseif link and can("address") then add({ discriminator = "address", address = link }, LINK_WIDE, LINK_HIGH, nil)
+			elseif path and supports("shape") and supports("shape text") and supports("links") then
+				local width, height = options.measure_text(pasted_item.name, FILE_NAME_TEXT_SIZE)
+				add_item({ discriminator = "shape", shape = "rectangle", text = pasted_item.name }, width + 2 * FILE_NAME_PADDING, height + 2 * FILE_NAME_PADDING, create_file_link(path))
+			elseif link and supports("links") then add_text(text and text ~= "" and text or link, link)
+			elseif link and supports("address") then add_item({ discriminator = "address", address = link }, LINK_CARD_WIDTH, LINK_CARD_HEIGHT, nil)
 			elseif text and text ~= "" then add_text(text, nil)
-			else left_out = left_out + 1 end
-			go(i + 1)
+			else skipped_count = skipped_count + 1 end
+			add_items_from(index + 1)
 		end
-		go(1)
+		add_items_from(1)
 	end
 
-	local function copy()
+	local function copy_selection()
 		--: returns(Boolean)
-		local source = o.lift()
+		local source = options.copy_selected_items()
 		if not source then return false end
-		local own, plain = copying.write(source), copying.text_from_board(source)
-		local as_text = plain and selections.create_text_source(plain) or nil
-		local types = { copying.TYPE } --: is(types, List(String))
-		for _, one in ipairs(as_text and as_text.types or {}) do types[#types + 1] = one end
-		o.copy({ types = types, provide_data = function(mime, give)
-			if mime == copying.TYPE then give(own) elseif as_text then as_text.provide_data(mime, give) else give(nil) end
+		local board_text, plain_text = board_copying.write(source), board_copying.text_from_board(source)
+		local text_source = plain_text and data_exchange.create_text_source(plain_text) or nil
+		local types = { board_copying.TYPE } --: is(types, List(String))
+		for _, mime_type in ipairs(text_source and text_source.media_types or {}) do types[#types + 1] = mime_type end
+		options.write_clipboard({ media_types = types, provide_data = function(mime_type, callback)
+			if mime_type == board_copying.TYPE then callback(board_text) elseif text_source then text_source.provide_data(mime_type, callback) else callback(nil) end
 		end })
 		return true
 	end
-	local function count_of(source)
+	local function describe_item_count(source)
 		--: is(source, Optional(Board))
 		--: returns(String)
 		local count = source and #source.items or 0
 		return count == 1 and "1 item" or ("%d items"):format(count)
 	end
 
-	return { copy = function()
-		local is_any = copy()
-		if is_any then o.show_message("Copied: " .. count_of(o.lift())) end
-		return is_any
+	local function paste_offered_board_data(data_offer, on_read_finished)
+		--: is(data_offer, Optional(data_exchange.DataOffer)); is(on_read_finished, Function({}, {}))
+		--: returns()
+		local board, read_pasted_items = options.get_board(), options.read_pasted_items
+		if not data_offer or not board then
+			on_read_finished()
+			return options.show_message(NOTHING_TO_PASTE)
+		end
+		if data_offer.media_types[board_copying.TYPE] then
+			return data_offer.read(board_copying.TYPE, function(text)
+				on_read_finished()
+				local source = text and board_copying.read(text)
+				if source then paste_board(source, 0, nil) else options.show_message(NOTHING_TO_PASTE) end
+			end)
+		end
+		if read_pasted_items then
+			return read_pasted_items(data_offer, boards.supports_feature(board, "picture"), function(pasted_items, error_message)
+				on_read_finished()
+				paste_items(pasted_items, error_message)
+			end)
+		end
+		if not data_exchange.find_text_type(data_offer.media_types) then
+			on_read_finished()
+			return options.show_message(NOT_SUPPORTED)
+		end
+		data_exchange.read_text(data_offer, function(text)
+			on_read_finished()
+			paste_items({ { text = text, link = nil, image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil)
+		end)
+	end
+
+	return { paste_offered_board_data = paste_offered_board_data, copy_selection = function()
+		local was_copied = copy_selection()
+		if was_copied then options.show_message("Copied: " .. describe_item_count(options.copy_selected_items())) end
+		return was_copied
 	end, cut_selection = function()
-		local source = o.lift()
-		if not copy() then return false end
-		o.remove("cut")
-		o.show_message("Cut: " .. count_of(source))
+		local source = options.copy_selected_items()
+		if not copy_selection() then return false end
+		options.remove_selection("cut")
+		options.show_message("Cut: " .. describe_item_count(source))
 		return true
 	end, paste = function()
-		o.read_clipboard(function(given)
-			local board, take = o.board(), o.read_pasted_items
-			if not given or not board then return o.show_message(NOTHING) end
-			if given.types[copying.TYPE] then
-				return given.read(copying.TYPE, function(text)
-					local source = text and copying.read(text)
-					if source then put(source, 0, nil) else o.show_message(NOTHING) end
-				end)
-			end
-			if take then return take(given, boards.supports_feature(board, "picture"), put_came) end
-			if not selections.find_text_type(given.types) then return o.show_message(NOT_HERE) end
-			selections.read_text(given, function(text) put_came({ { text = text, link = nil, picture = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil) end)
-		end)
+		options.read_clipboard(function(data_offer) paste_offered_board_data(data_offer, function() end) end)
 	end }
 end
 

@@ -11,7 +11,21 @@ local results = require("results")
 local text_file = require("folders.shared_text_file")
 
 --: Entry = { reference = String, properties = List(property.Property), from_byte = Number, to_byte = Number }
---: Form = { read = Function({ String }, { List(Entry), List(results.DataLoss) }), write = Function({ String, List(property.Property) }, { Optional(String), Optional(String) }), add = Function({ String, String }, { String }) }
+local Form = {} --: is_interface(Form)
+function Form.read(shelf_file_text)
+	--: is(shelf_file_text, String)
+	--: returns(List(Entry), List(results.DataLoss))
+end
+function Form.write(entry_reference, entry_properties)
+	--: is(entry_reference, String)
+	--: is(entry_properties, List(property.Property))
+	--: returns(Optional(String), Optional(String))
+end
+function Form.add(shelf_file_text, entry_text)
+	--: is(shelf_file_text, String)
+	--: is(entry_text, String)
+	--: returns(String)
+end
 --: function Options(T) return { tools = results.EventLoop, folder = folders.Folder, file_name = String, name = String, kind = marks.Kind(T), form = Form } end
 --: local Running = results.Operation
 
@@ -112,4 +126,4 @@ local function in_file(options)
 	end }
 end
 
-return { open = in_file }
+return { open = in_file, Form = Form }

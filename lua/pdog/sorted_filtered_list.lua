@@ -22,15 +22,21 @@ local ordered = require("object_store.ordered_keys")
 local M = {}
 
 --: Value = OneOf(String, Number)
---: Contents = {
---:   keys = Function({}, { List(String) }),
---:   mark = Function({ String }, { Optional(String) }),
---: }
+local Contents = {} --: is_interface(Contents)
+function Contents.keys()
+	--: returns(List(String))
+end
+function Contents.mark(item_key)
+	--: is(item_key, String)
+	--: returns(Optional(String))
+end
+
 --: Filing = {
 --:   is_down = Boolean,
 --:   filed_of = Function({ String }, { Boolean, Optional(Value), String }),
 --:   fits = Function({ String }, { Boolean }),
 --: }
+--: is_data_type(Filing)
 --: Arranged = {
 --:   show = Function({ Contents, Filing }, {}),
 --:   came = Function({ Contents }, { List(String), List(String) }),
@@ -69,8 +75,8 @@ function M.new()
 		if name ~= other_name then return name < other_name end
 		return key < other
 	end
-	--: is(before, ordered.IsBefore)
-	local order = ordered.new(before)
+	--: is(before, ordered.IsKeyBefore)
+	local order = ordered.create_ordered_keys(before)
 	local held = nil --: is(held, Optional(String))
 	-- Since the last came or changed: moved: those that are different. left: of these, the ones that were shown. after: what followed each of them when it was taken out.
 	-- After show: spots: where those that aren't shown any more were among the others.
@@ -112,7 +118,7 @@ function M.new()
 			local at = order.index_of(key)
 			if not at then continue end
 			left[key], after[key] = true, order.key_at(at + 1)
-			order.remove(key)
+			order.remove_key(key)
 			forget(key)
 		end
 		for key in pairs(moved) do
@@ -121,7 +127,7 @@ function M.new()
 			marks[key] = mark
 			if mark and now.fits(key) then
 				set(key, now.filed_of(key))
-				order.insert(key)
+				order.insert_key(key)
 			end
 		end
 		return new
@@ -148,7 +154,7 @@ function M.new()
 			set(now_held, held_first, held_value, held_name)
 			keys[#keys + 1] = now_held
 		end
-		order.fill(keys)
+		order.replace_keys(keys)
 		moved, left, after, spots, is_new = {}, {}, {}, {}, true
 		local next_ = order.count() + 1
 		for i = #old, 1, -1 do
@@ -168,14 +174,14 @@ function M.new()
 	end, changed = file, knows = function(key) return marks[key] ~= nil end, hold = function(key, is_first, value, name)
 		local old = held
 		if old then
-			order.remove(old)
+			order.remove_key(old)
 			forget(old)
 		end
 		held = key
 		if not key then return end
 		set(key, is_first, value, name)
-		order.insert(key)
-	end, count = function() return order.count() end, total = function() return total end, key_at = function(index) return order.key_at(index) end, has = function(key) return order.has(key) end,
+		order.insert_key(key)
+	end, count = function() return order.count() end, total = function() return total end, key_at = function(index) return order.key_at(index) end, has = function(key) return order.has_key(key) end,
 		index_of = function(key)
 			local at = order.index_of(key)
 			if at then return at, true end

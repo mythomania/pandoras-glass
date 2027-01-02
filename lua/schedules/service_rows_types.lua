@@ -20,7 +20,7 @@ local own_types = {
 	["schedules.service_rows.Changes"] = { discriminator = "record",
 		fields = {
 			{ name = "changed_rows", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "schedules.service_rows.Row" } } },
-			{ name = "gone", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "removed_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key_field_name = nil, extended_type_names = {  } },

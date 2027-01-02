@@ -18,6 +18,7 @@ local remotes = require("folders.remote_folders")
 
 --: Saved = { name = String, address = String }
 --: Options = { remote = remotes.RemoteFolders, saved = Function({}, { List(Saved) }), save = Function({ String, String }, { Optional(String) }), forget = Function({ String }, { Optional(String) }), again = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Action = { id = String, run = Function({}, {}) }
 --: Places = { shown = Function({ String }, { Optional(String) }), says = Function({ String }, { Optional(String) }), actions = Function({ String, String, Boolean, Function({ String }, {}) }, { List(Action) }), address_of = Function({ String }, { Optional(String) }), server_of = Function({ String }, { Optional(String) }), name = Function({ String }, { Optional(String) }), folder = Function({ String }, { Optional(folders.Folder) }) }
 

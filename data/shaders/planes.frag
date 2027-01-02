@@ -1,4 +1,4 @@
-// Converts a picture of a film from its planes (draw/planes.lua) into a picture of its own, resampled as draw/resampling.lua's `linear` does.
+// Converts a picture of a film from its planes (draw/video_frame_planes.lua) into a picture of its own, resampled as draw/resampling.lua's `linear` does.
 layout(location = 0) out vec4 result;
 
 // Whole samples, and the parts of two at the ends. gpu/shader_termination.lua only accepts constant bounds.

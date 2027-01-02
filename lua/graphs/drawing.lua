@@ -5,7 +5,7 @@
 local boxes = require("draw.bounding_box_index")
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local graphs = require("graphs.graph")
 local highlights = require("ui.highlight")
 local layouts = require("text.layout")
@@ -29,10 +29,11 @@ local PIECES, LEAST_PIECE = 24, 6
 -- More of a text is never seen in a node.
 local MOST_TEXT = 4000
 
---: Colors = { ink = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
+--: Colors = { text_color = Number, opaque_background_color = Number, accent_color = Number, text_halo = Optional(display.Halo) }
 --: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
+--: is_data_type(Options)
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
---: extends(Curve, boxes.Box); extends(layouts.Layout, display.Layout)
+--: extends(Curve, boxes.BoundingBox); extends(layouts.TextLayout, display.RecordableTextLayout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.
 --: Drawn = Map(Number, display.DisplayList)
 --: Heights = { inputs = List(Number), outputs = List(Number) }
@@ -77,16 +78,16 @@ end
 -- On one line, shortened with an ellipsis if it's wider than this.
 local function laid(text, style, most)
 	--: is(text, String); is(style, layouts.TextStyle); is(most, Number)
-	--: returns(Optional(layouts.Layout))
+	--: returns(Optional(layouts.TextLayout))
 	if most < 4 then return nil end
 	text = clean(text, false)
-	local layout = layouts.new(text, style)
+	local layout = layouts.create_layout(text, style)
 	if layout.width <= most then return layout end
-	local at = layout:hit_test(max(0, most - style.size), 0)
-	local short = layouts.new(text:sub(1, at) .. "…", style)
+	local at = layout:find_caret_position(max(0, most - style.size), 0)
+	local short = layouts.create_layout(text:sub(1, at) .. "…", style)
 	while short.width > most and at > 0 do
-		at = layout:move_logical(at, -1)
-		short = layouts.new(text:sub(1, at) .. "…", style)
+		at = layout:find_next_grapheme_offset(at, -1)
+		short = layouts.create_layout(text:sub(1, at) .. "…", style)
 	end
 	return short
 end
@@ -102,16 +103,16 @@ local function curve_of(self, link)
 	local x0, y0 = from.x + from.w, from.y + (a and a.outputs[link.from_port] or TITLE / 2)
 	local x1, y1 = to.x, to.y + (b and b.inputs[link.to_port] or TITLE / 2)
 	local bend, colors = max(abs(x1 - x0) / 2, 40), self.o.colors
-	local color = color_of(link.type) or mixed(colors.ink, colors.solid, 0.5)
+	local color = color_of(link.type) or mixed(colors.text_color, colors.opaque_background_color, 0.5)
 	-- ComfyUI's colors are for a dark background.
-	if highlights.contrast(color, colors.solid) < 2 then color = mixed(color, colors.ink, 0.7) end
+	if highlights.compute_contrast(color, colors.opaque_background_color) < 2 then color = mixed(color, colors.text_color, 0.7) end
 	return { x0 = min(x0, x1 - bend) - 2, y0 = min(y0, y1) - 2, x1 = max(x0 + bend, x1) + 2, y1 = max(y0, y1) + 2, from_x = x0, from_y = y0, to_x = x1, to_y = y1, bend = bend, color = color, link = link }
 end
 
 function M.new(graph, o)
 	--: is(graph, graphs.Graph); is(o, Options)
 	--: returns(Drawing)
-	local around, heights = {}, {} --: is(around, List(boxes.Box)); is(heights, Map(graphs.Node, Heights))
+	local around, heights = {}, {} --: is(around, List(boxes.BoundingBox)); is(heights, Map(graphs.Node, Heights))
 	for i, node in ipairs(graph.nodes) do
 		around[i] = { x0 = node.x, y0 = node.y, x1 = node.x + node.w, y1 = node.y + node.h }
 		heights[node] = { inputs = graphs.heights(node, node.inputs), outputs = graphs.heights(node, node.outputs) }
@@ -119,7 +120,7 @@ function M.new(graph, o)
 	local drawn = {} --: is(drawn, Map(graphs.Node, Drawn))
 	local drawing = setmetatable({ graph = graph, o = o, nodes = boxes(around), curves = {}, tree = boxes({}), by_node = {}, heights = heights, drawn = drawn }, Drawing)
 	local curves, by_node = drawing.curves, drawing.by_node
-	local bounds = {} --: is(bounds, List(boxes.Box))
+	local bounds = {} --: is(bounds, List(boxes.BoundingBox))
 	for i, link in ipairs(graph.links) do
 		local curve = curve_of(drawing, link)
 		curves[i], bounds[i] = curve, curve
@@ -153,22 +154,22 @@ local function node_list(self, node, detail)
 	--: is(self, Drawing); is(node, graphs.Node); is(detail, Number)
 	--: returns(display.DisplayList)
 	local list, colors, w, h = display.new(), self.o.colors, node.w, node.h
-	local ground, bar = node.ground or mixed(colors.ink, colors.solid, 0.05), node.color or mixed(colors.ink, colors.solid, 0.16)
+	local ground, bar = node.ground or mixed(colors.text_color, colors.opaque_background_color, 0.05), node.color or mixed(colors.text_color, colors.opaque_background_color, 0.16)
 	local function faded(color)
 		--: is(color, Number)
 		--: returns(Number)
 		local tint = node.tint
 		if tint then color = mixed(tint, color, 0.2) end
-		return node.is_pale and mixed(color, colors.solid, 0.5) or color
+		return node.is_pale and mixed(color, colors.opaque_background_color, 0.5) or color
 	end
 	ground, bar = faded(ground), faded(bar)
 	-- The file decides the colors of a node, so the letters go by them.
 	local function ink_on(color)
 		--: is(color, Number)
 		--: returns(Number)
-		return highlights.contrast(0xffffffff, color) > highlights.contrast(0xff000000, color) and 0xffffffff or 0xff000000
+		return highlights.compute_contrast(0xffffffff, color) > highlights.compute_contrast(0xff000000, color) and 0xffffffff or 0xff000000
 	end
-	local ink, edge = faded(mixed(ink_on(ground), ground, 0.9)), mixed(colors.ink, colors.solid, 0.35)
+	local ink, edge = faded(mixed(ink_on(ground), ground, 0.9)), mixed(colors.text_color, colors.opaque_background_color, 0.35)
 	list:round_rect(0, 0, w, h, 8, ground, 1, edge)
 	-- The lower corners of the title are straight, unless it's all there is.
 	list:round_rect(1, 1, w - 2, TITLE - 2, 7, bar, nil, nil)
@@ -192,7 +193,7 @@ local function node_list(self, node, detail)
 			local y, x, is_linked = (is_input and own.inputs or own.outputs)[i] or 0, is_input and 0 or w, linked[side .. i]
 			-- Unlinked values can only be told by their row.
 			if port.value and not is_linked or node.is_collapsed and not is_linked then continue end
-			local color = faded(color_of(port.data_type) or mixed(colors.ink, colors.solid, 0.5))
+			local color = faded(color_of(port.data_type) or mixed(colors.text_color, colors.opaque_background_color, 0.5))
 			list:round_rect(x - 5, y - 5, 10, 10, 5, is_linked and color or ground, 2, color)
 			if detail < 3 or node.is_collapsed or port.value then continue end
 			local name = laid(port.name, self.o.style(SIZE), wide)
@@ -206,7 +207,7 @@ local function node_list(self, node, detail)
 		local style, room = self.o.style(SIZE), w - 32
 		if row.is_wrapped then
 			if room < 8 then continue end
-			local text = layouts.new(clean(value.text, true), style)
+			local text = layouts.create_layout(clean(value.text, true), style)
 			text:set_width(room, room)
 			for _, line in ipairs(text.lines) do
 				if line.top + LINE > row.h then break end
@@ -226,23 +227,23 @@ local function draw_group(self, list, group, has_text)
 	--: is(self, Drawing); is(list, display.DisplayList); is(group, graphs.Group); is(has_text, Boolean)
 	--: returns()
 	local colors = self.o.colors
-	local color = group.color or mixed(colors.ink, colors.solid, 0.5)
+	local color = group.color or mixed(colors.text_color, colors.opaque_background_color, 0.5)
 	list:round_rect(group.x, group.y, group.w, group.h, 4, thin(color, 0.2), 1, thin(color, 0.8))
 	local title = has_text and laid(group.title, self.o.style(group.size), group.w - 16)
-	if title then list:text(title, group.x + 8, group.y + 4, colors.ink, nil, colors.halo) end
+	if title then list:text(title, group.x + 8, group.y + 4, colors.text_color, nil, colors.text_halo) end
 end
 
 local function draw(self, list, active, seen, scale)
 	--: is(self, Drawing); is(list, display.DisplayList); is(active, Optional(graphs.Node)); is(seen, controls.Box); is(scale, Number)
 	--: returns()
-	local x0, y0, x1, y1 = seen.x / scale, seen.y / scale, (seen.x + seen.w) / scale, (seen.y + seen.h) / scale
+	local x0, y0, x1, y1 = seen.x / scale, seen.y / scale, (seen.x + seen.width) / scale, (seen.y + seen.height) / scale
 	local inner = display.new()
 	for _, group in ipairs(self.graph.groups) do
 		if group.x < x1 and group.x + group.w > x0 and group.y < y1 and group.y + group.h > y0 then draw_group(self, inner, group, group.size * scale >= LEAST_LETTERS) end
 	end
 	local at = 1 --: is(at, Optional(Number))
 	while at do
-		at = self.tree:next(at, x0, y0, x1, y1)
+		at = self.tree:find_next_candidate(at, x0, y0, x1, y1)
 		local curve = at and self.curves[at]
 		if not at or not curve then break end
 		if not active or curve.link.source_node ~= active and curve.link.target_node ~= active then draw_curve(inner, curve, 2, scale) end
@@ -253,16 +254,16 @@ local function draw(self, list, active, seen, scale)
 	at = 1
 	while at do
 		-- The ports are half outside.
-		at = self.nodes:next(at, x0 - 5, y0, x1 + 5, y1)
+		at = self.nodes:find_next_candidate(at, x0 - 5, y0, x1 + 5, y1)
 		local node = at and self.graph.nodes[at]
 		if not at or not node then break end
 		local drawn = self.drawn[node] or {}
 		local own = drawn[detail] or node_list(self, node, detail)
 		drawn[detail], self.drawn[node] = own, drawn
-		inner:group(own, { translation_xy = { node.x, node.y } })
+		inner:group(own, { translation_x = node.x, translation_y = node.y })
 		at = at + 1
 	end
-	list:group(inner, { map = { scale, 0, 0, scale, 0, 0 } })
+	list:group(inner, { transform = { a = scale, b = 0, c = 0, d = scale, e = 0, f = 0 } })
 end
 
 local Shown = {}
@@ -271,7 +272,7 @@ Shown.__index = Shown
 function Drawing:showing(active)
 	--: is(active, Optional(graphs.Node))
 	--: returns(Shown)
-	return setmetatable({ changes = changes.new(), drawing = self, active = active }, Shown)
+	return setmetatable({ changes = changes.create_change_log(), drawing = self, active = active }, Shown)
 end
 
 function Shown:draw(list, w, _, seen, _)

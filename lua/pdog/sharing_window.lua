@@ -8,7 +8,7 @@ local controls = require("ui.control")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
 local elements = require("ui.elements")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local keeping = require("ui.persistent_state")
 local memories = require("bind.memory")
 local seens = require("pdog.theme")
@@ -19,7 +19,8 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local WIDE, HIGH = 520, 680
 local OTHER = "other"
@@ -28,11 +29,11 @@ local VIEW, CHANGE = "view", "change"
 --: Names = Map(String, String)
 local function source(keys, names)
 	--: is(keys, List(String)); is(names, Names)
-	--: returns(controls.Source)
-	return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function(key)
+	--: returns(controls.ItemSource)
+	return { count_items = function() return #keys end, find_key_at = function(i) return keys[i] end, find_index_of = function(key)
 		for i, one in ipairs(keys) do if one == key then return i, true end end
 		return nil, false
-	end, name = function(key) return names[key] or key end }
+	end, get_name = function(key) return names[key] or key end }
 end
 
 local function place_of(settings)
@@ -75,7 +76,7 @@ function M.open(o, path)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
 				return o.shown(its) .. (sharings.may_change(now, gives, device.is_connection_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
-			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
+			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy_text(text) end, timers = kept:get_timer_queue(), memory = o.memory })
 		end
 		return view
 	end
@@ -89,7 +90,7 @@ function M.open(o, path)
 		local children = {
 			{ discriminator = "heading", key = "title", style_rule = look.heading, text = "Share “" .. name .. "”" },
 			{ discriminator = "text", key = "who", text = "Who can connect:" },
-			{ discriminator = "one_of", key = "place", label = "Who can connect", style_rule = look.choice, source = source(places, names), value = place, set = function(to)
+			{ discriminator = "one_of", key = "place", accessible_name = "Who can connect", style_rule = look.choice, item_source = source(places, names), selected_key = place, set_selected_key = function(to)
 				if to ~= OTHER then change(function(own) return own.listen_addresses.create_change({ to }) end) end
 			end },
 		} --: is(children, List(things.PageElement))
@@ -105,7 +106,7 @@ function M.open(o, path)
 			say("about place", "Only devices with a link can connect. The connection isn't encrypted: others on the network can read along. The firewall must allow port " .. ("%d"):format(settings.port) .. ".")
 		end
 		local problem = trouble or sharing.problem()
-		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live = "alert" } end
+		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live_region_politeness = "alert" } end
 		local handing = sharing.handing()
 		for i, one in ipairs(handing and handing.error_messages or {}) do children[#children + 1] = { discriminator = "text", key = "trouble " .. i, text = one } end
 		children[#children + 1] = { discriminator = "group", key = "switch", style_rule = look.actions, children = {
@@ -113,11 +114,11 @@ function M.open(o, path)
 			{ discriminator = "button", key = "settings", style_rule = look.button, text = "Settings file", press = o.open_settings },
 		} }
 		say("about on", settings.is_on and "Sharing stays on until you turn it off, also without windows and after a restart." or "Sharing is off: nobody can connect.")
-		if sharing.is_preparing() then children[#children + 1] = { discriminator = "text", key = "preparing", text = "Preparing the web page… Up to a minute after an update.", live = "status" } end
+		if sharing.is_preparing() then children[#children + 1] = { discriminator = "text", key = "preparing", text = "Preparing the web page… Up to a minute after an update.", live_region_politeness = "status" } end
 		local own = view_now(bases)
 		if own then
 			children[#children + 1] = { discriminator = "text", key = "can", text = "What the next device can do:" }
-			children[#children + 1] = { discriminator = "one_of", key = "change", label = "What the next device can do", style_rule = look.choice, source = source({ VIEW, CHANGE }, { [VIEW] = "View", [CHANGE] = "View and change" }), value = can_change and CHANGE or VIEW, set = function(to)
+			children[#children + 1] = { discriminator = "one_of", key = "change", accessible_name = "What the next device can do", style_rule = look.choice, item_source = source({ VIEW, CHANGE }, { [VIEW] = "View", [CHANGE] = "View and change" }), selected_key = can_change and CHANGE or VIEW, set_selected_key = function(to)
 				can_change = to == CHANGE
 				noted:record_change("sharing")
 			end }
@@ -125,7 +126,7 @@ function M.open(o, path)
 				local kinds = {} --: is(kinds, Names)
 				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (this computer only)" or " (not encrypted)") end
 				children[#children + 1] = { discriminator = "text", key = "which", text = "URL in the link:" }
-				children[#children + 1] = { discriminator = "one_of", key = "base", label = "URL in the link", style_rule = look.choice, source = source(bases, kinds), value = base, set = function(to)
+				children[#children + 1] = { discriminator = "one_of", key = "base", accessible_name = "URL in the link", style_rule = look.choice, item_source = source(bases, kinds), selected_key = base, set_selected_key = function(to)
 					base = to
 					noted:record_change("sharing")
 				end }
@@ -134,7 +135,7 @@ function M.open(o, path)
 				local function warn(key, text)
 					--: is(key, String); is(text, String)
 					--: returns()
-					children[#children + 1] = { discriminator = "text", key = key, text = text, live = "alert" }
+					children[#children + 1] = { discriminator = "text", key = key, text = text, live_region_politeness = "alert" }
 				end
 				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. The device can change your scripts and settings files, so it can run anything on this computer and read everything in your account.")
 				elseif o.is_folder(path) then warn("scripts", "If it contains scripts or settings files, the device can change what this computer runs.") end
@@ -157,24 +158,24 @@ function M.open(o, path)
 			end
 			children[#children + 1] = { discriminator = "group", key = "connecting", style_rule = look.everything, children = own:create_elements(look) }
 		end
-		return { title = "Share “" .. name .. "”", style_sheet = look, top = {}, main = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
+		return { title = "Share “" .. name .. "”", style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
 	end
 	local function finish()
 		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	local window, why = o.windows:open({ title = "Share “" .. name .. "”", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
-		wrap_in_border = edged(function()
+	local window, why = o.windows:open_window({ title = "Share “" .. name .. "”", user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:find_image(which) end }),
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = page, find_picture = function(which) return view and view:find_image(which) end }),
 		create_extension = function()
-			return { event = function(e)
+			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end
-				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms })
-				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
-			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+				local pressed = bindings.input_from_key_event({ key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms })
+				return pressed ~= nil and bindings.run_bound_command(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end, get_focused_text_field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })
 	if not window then return why or "there is no window" end
 	opened = window

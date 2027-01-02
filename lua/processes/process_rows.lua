@@ -1,5 +1,5 @@
 -- process_rows(options) -> the processes.program_rows.Listing of this computer's kernel: every process that /proc shows, with what it uses. options:
---   tools; numbers() -> the numbers of all processes (linux.proc_and_sys's processes); read_file(path) -> text or nil, for /proc alone
+--   tools; numbers() -> the numbers of all processes (linux.proc_and_sys's list_process_ids); read_file(path) -> text or nil, for /proc alone
 --   program(pid, began) -> the processes.running_program.RunningProgram of this process (processes.processes' `one`); nil: it has ended. Its functions become the row's
 --   user_name(id) -> whose a user id is; nil: nobody knows, and the number is said. interval_ms(): between two times of looking, asked each time
 --
@@ -24,6 +24,7 @@ local running = require("processes.running_program")
 --:   user_name = Function({ Number }, { Optional(String) }),
 --:   interval_ms = Function({}, { Number }),
 --: }
+--: is_data_type(Options)
 -- began, ticks: as /proc/PID/stat has starttime and utime + stime. kernel_name: as it has the name, from which `name` and `command` were made. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
 --: Known = {
 --:   pid = Number,
@@ -245,11 +246,11 @@ return function(options)
 	local function tell(changes)
 		--: is(changes, rows.Changes)
 		--: returns()
-		if #changes.changed_rows == 0 and #changes.gone == 0 then return end
+		if #changes.changed_rows == 0 and #changes.removed_keys == 0 then return end
 		local at = 1
 		local go_on = function() end
 		go_on = function()
-			local part = { changed_rows = {}, gone = at == 1 and changes.gone or {} } --: is(part, rows.Changes)
+			local part = { changed_rows = {}, removed_keys = at == 1 and changes.removed_keys or {} } --: is(part, rows.Changes)
 			for i = at, math.min(at + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 			at = at + PART
 			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
@@ -261,7 +262,7 @@ return function(options)
 		if known[own.pid] ~= own or #followers == 0 then return end
 		local is_there, is_other = look(own.pid, tools.now_ms())
 		-- One that has ended is told by the next pass, which knows what it had started, too.
-		if is_there and is_other and known[own.pid] == own then tell({ changed_rows = { row_of(own) }, gone = {} }) end
+		if is_there and is_other and known[own.pid] == own then tell({ changed_rows = { row_of(own) }, removed_keys = {} }) end
 	end
 
 	local again = function() end
@@ -273,7 +274,7 @@ return function(options)
 		passes = passes + 1
 		if not began_at then began_at = tonumber((read_file("/proc/stat") or ""):match("\nbtime (%d+)") or "") end
 		local numbers, at = options.numbers(), 1
-		local changes = { changed_rows = {}, gone = {} } --: is(changes, rows.Changes)
+		local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, rows.Changes)
 		local others = {} --: is(others, List(Known))
 		local go_on = function() end
 		go_on = function()
@@ -286,7 +287,7 @@ return function(options)
 							known[number_], count = nil, count - 1
 							if by_key[own.key] == own then
 								by_key[own.key] = nil
-								changes.gone[#changes.gone + 1] = own.key
+								changes.removed_keys[#changes.removed_keys + 1] = own.key
 							end
 						end
 					end
@@ -322,7 +323,7 @@ return function(options)
 				local is_there, is_other = look(pid, now_ms)
 				local own = known[pid]
 				if is_there and own then
-					if before and before ~= own then changes.gone[#changes.gone + 1] = before.key end
+					if before and before ~= own then changes.removed_keys[#changes.removed_keys + 1] = before.key end
 					if is_other or not own.row then others[#others + 1] = own end
 				end
 			end

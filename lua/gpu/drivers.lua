@@ -2,7 +2,7 @@
 -- load them: a driver is built for the machine's own C library, which isn't
 -- the one this program runs with (docs/screens.md, section 2).
 --
---   drivers(outside) -> { list, starter }. outside, a Machine: list, realpath
+--   drivers(outside) -> { list, starter }. outside, a Machine: list_directory, realpath
 --     and open are those of linux.files; getenv; architecture: "x86_64" or
 --     "aarch64"
 --   list() -> the paths of the drivers' libraries, each once, in the order in
@@ -12,15 +12,28 @@
 -- Where drivers say that they are there, and what a manifest contains:
 -- https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderDriverInterface.md,
 -- "Driver Discovery on Linux" and "Driver Manifest File Format".
+local file_system = require("files.file_system")
 local paths = require("path")
 
---: Bytes_ = { size = Method({}, { Number }), text = Method({ Number, Number }, { String }) }
---: File = { size = Method({}, { Optional(Number), Optional(String) }),
---:     bytes = Method({ Number, Number }, { Optional(Bytes_), Optional(String) }), close = Method({}, {}) }
---: Machine = { list = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
---:     realpath = Function({ String }, { Optional(String), Optional(String) }),
---:     open = Function({ String }, { Optional(File), Optional(String) }),
---:     getenv = Function({ String }, { Optional(String) }), architecture = String }
+--: local File = file_system.OpenFile
+local Machine = {} --: is_interface(Machine)
+function Machine.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(paths.DirectoryEntry)), Optional(String))
+end
+function Machine.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function Machine.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(File), Optional(String))
+end
+function Machine.getenv(variable_name)
+	--: is(variable_name, String)
+	--: returns(Optional(String))
+end
+Machine.architecture = {} --: is_interface_field(Machine.architecture, String)
 -- libc: "glibc" or "musl", which the driver is built for. loader: the program
 -- that starts others with that C library. directory: where that library is, if
 -- the loader doesn't know it by itself.
@@ -63,7 +76,7 @@ return function(outside)
 		--: is(count, Number)
 		local size = file:size() or 0
 		if not (from >= 0 and count >= 0 and from + count <= size) then return nil end
-		local bytes = file:bytes(from, count)
+		local bytes = file:read_at(from, count)
 		if not bytes or bytes:size() < count then return nil end
 		return bytes:text(0, count)
 	end
@@ -148,7 +161,7 @@ return function(outside)
 		local function add(dir)
 			--: is(dir, String)
 			--: returns(Boolean)
-			local entries = outside.list(dir)
+			local entries = outside.list_directory(dir)
 			for _, entry in ipairs(entries or {}) do
 				if entry.name:find("%.json$") then list[#list + 1] = paths.join(dir, entry.name) end
 			end
@@ -170,7 +183,7 @@ return function(outside)
 	local function library_of(manifest)
 		--: is(manifest, String)
 		--: returns(Optional(String))
-		local file = outside.open(manifest)
+		local file = outside.open_file_for_reading(manifest)
 		if not file then return nil end
 		local size = file:size() or 0
 		local text = size <= LARGEST_MANIFEST and part(file, 0, size) or ""
@@ -205,7 +218,7 @@ return function(outside)
 		local name, usual = LOADERS[outside.architecture] or "", USUAL[outside.architecture] or ""
 		-- Only the machine's C library knows where that is, so it's an ordinary one.
 		if not library:find("/", 1, true) then return { libc = "glibc", loader = usual } end
-		local file, why = outside.open(library)
+		local file, why = outside.open_file_for_reading(library)
 		if not file then return nil, why end
 		local about, wrong = dynamic(file)
 		file:close()

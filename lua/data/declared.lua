@@ -39,7 +39,7 @@ local M = {}
 --: function Entries(T) return { value = Map(String, T), create_change = Function({ String, Optional(T) }, { Change }) } end
 --: function NamedTables(T) return { names = List(String), get_table = Function({ String }, { T }), create_add_change = Function({ String }, { Change }), create_remove_change = Function({ String }, { Change }) } end
 -- read: nil if it isn't valid; the function is told why.
---: function ValueType(T) return { data_type = types.Type, read = Function({ Json, Function({ String }, {}) }, { Optional(T) }), write = Function({ T }, { Json }) } end
+--: function ValueType(T) return { data_type = types.DataType, read = Function({ Json, Function({ String }, {}) }, { Optional(T) }), write = Function({ T }, { Json }) } end
 --: function More(T) return { fallback_names = Optional(List(String)), adjusted = Optional(Function({ T, String }, { T })), hidden_by_name = Optional(String), unset = Optional(String) } end
 
 local DEFAULT = "default"
@@ -101,7 +101,7 @@ end
 M.SWITCH = { data_type = { discriminator = "boolean" }, read = switch_of, write = same_switch } --: is(M.SWITCH, ValueType(Boolean))
 
 function M.text(type_, fits, must)
-	--: is(type_, types.Type); is(fits, Function({ String }, { Boolean })); is(must, String)
+	--: is(type_, types.DataType); is(fits, Function({ String }, { Boolean })); is(must, String)
 	--: returns(ValueType(String))
 	return { data_type = type_, read = function(value, wrong)
 		if type(value) == "string" and fits(value) then return value end
@@ -149,14 +149,14 @@ local function color_of(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
 	--: returns(Optional(Number))
 	local digits = type(value) == "string" and value:match("^#(%x%x%x%x%x%x)$")
-	if digits then return looks.of_hex(digits) end
+	if digits then return looks.parse_hex_digits(digits) end
 	wrong("must be a color such as #1d2127")
 	return nil
 end
 local function color_text(value)
 	--: is(value, Number)
 	--: returns(Json)
-	return looks.hex(value % 2 ^ 24 + 0xff000000)
+	return looks.format_hex_color(value % 2 ^ 24 + 0xff000000)
 end
 -- The pattern is data.description's SIX_DIGITS.
 M.COLOR = { data_type = { discriminator = "text", format = "color", pattern = "^#[0-9a-fA-F]{6}$" }, read = color_of, write = color_text } --: is(M.COLOR, ValueType(Number))
@@ -189,7 +189,7 @@ end
 -- Lines ----------------------------------------------------------------------------------------------------------
 
 local function described(at, name, type_, about)
-	--: is(at, TableContext); is(name, String); is(type_, types.Type); is(about, String)
+	--: is(at, TableContext); is(name, String); is(type_, types.DataType); is(about, String)
 	--: returns()
 	at.declared[name] = true
 	local fields = at.fields
@@ -389,7 +389,7 @@ function M.named(at, name, read, known, about)
 	if at.fields then
 		local one, fields = inside(inner, "", false, false), {} --: is(fields, List(types.Field))
 		read(one)
-		local type_ = { discriminator = "record", fields = one.fields or {} } --: is(type_, types.Type)
+		local type_ = { discriminator = "record", fields = one.fields or {} } --: is(type_, types.DataType)
 		for i, each in ipairs(known) do fields[i] = { name = each.name, data_type = type_, is_required = false, description = each.description } end
 		described(at, name, { discriminator = "record", fields = fields, additional_fields_type = type_ }, about)
 	else at.declared[name] = true end
@@ -409,7 +409,7 @@ end
 
 function M.data_type_from_declaration(read, known)
 	--: is(read, Function({ TableContext }, { T })); is(known, Map(String, List(NameSuggestion)))
-	--: returns(types.Type)
+	--: returns(types.DataType)
 	local fields = {} --: is(fields, List(types.Field))
 	read({ names = {}, layers = {}, is_wrong = false, falls_back = false, name_suggestions_by_list_name = known, declared = {}, inner = {}, fields = fields, wrong = nil, said = nil, rules = nil })
 	return { discriminator = "record", fields = fields }

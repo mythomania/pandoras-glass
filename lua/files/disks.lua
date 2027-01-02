@@ -1,148 +1,157 @@
--- Asynchronous disk access: separate processes do all blocking operations (files.disk_worker_tasks), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
---
---   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of worker_process.lua. is_low: they have low priority
---   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
---     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
---     A process without work ends after IDLE_MS
-local apart_values = require("library_process.protocol")
+-- Accesses disks without blocking the app. Separate processes do all blocking operations (files.disk_worker_tasks), so that a disk that
+-- has to spin up, or an unreachable network drive, only delays what needs it.
+local process_protocol = require("library_process.protocol")
 local worker_processes = require("worker_process")
 local streams = require("net.streams")
 
--- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
-local IDLE_MS, MOST = 10000, 32
+local M = {}
 
---: local Value = apart_values.Value
---: Done = Function({ Optional(List(Value)), Optional(String) }, {})
---: Options = { start = worker_processes.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
---: Disk = { ask = Function({ String, List(Value), Done }, {}), acquire = Function({}, {}), release = Function({}, {}) }
--- count: of requests without an answer. rest(): when it might be free
---: Process = { link = Optional(streams.Link), waiting = Map(Number, Done), last = Number, count = Number, free_since = Number, rest = Function({}, {}), ended = Function({}, {}) }
+-- When a process without work ends.
+local MAX_IDLE_MS = 10000
+-- High, because a disk that doesn't respond can block each of them. Further clients wait.
+local MAX_PROCESSES = 32
 
-return function(opts)
-	--: is(opts, Options)
-	-- free: the one that worked last is at the end, and is taken first, so that the others can end.
-	local all, free, queue = {}, {}, {}
-	--: is(all, List(Process)); is(free, List(Process)); is(queue, List(Function({}, {})))
+--: local Value = process_protocol.Value
+-- callback(values, error_message): values: nil if the task failed. Both are nil if the process ended before it responded, so the outcome is
+--   unknown.
+--: TaskCallback = Function({ Optional(List(Value)), Optional(String) }, {})
+-- has_low_priority: For the processes.
+--: DiskClientOptions = { start_worker_process = worker_processes.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), has_low_priority = Optional(Boolean) }
+--: is_data_type(DiskClientOptions)
+-- For one folder, so that a slow one only delays itself. One process carries out its tasks in order, and no other client uses that process
+-- until all of them are finished.
+-- run_task(task_name, values, callback)
+-- acquire(), release(): Keep the process in between too, because it knows the files that are being written. Each acquire needs a release.
+--: DiskClient = { run_task = Function({ String, List(Value), TaskCallback }, {}), acquire = Function({}, {}), release = Function({}, {}) }
+--: TaskRequest = { task_name = String, values = List(Value), callback = TaskCallback }
+-- on_responses_handled: Called after all responses that arrived together were handled.
+--: DiskProcess = { link = Optional(streams.Link), callbacks_by_request_id = Map(Number, TaskCallback), last_request_id = Number, pending_request_count = Number, idle_since_ms = Number, on_responses_handled = Function({}, {}), on_ended = Function({}, {}) }
+
+-- Returns two functions: one that creates a client, and one that ends all processes.
+function M.create_disk_client_factory(options)
+	--: is(options, DiskClientOptions)
+	--: returns(Function({}, { DiskClient }), Function({}, {}))
+	-- idle_processes: The last one is used first, so that the others can end.
+	local processes, idle_processes, waiting_clients = {}, {}, {}
+	--: is(processes, List(DiskProcess)); is(idle_processes, List(DiskProcess)); is(waiting_clients, List(Function({}, {})))
 	local is_closed = false
-	local function without(list, one)
-		--: is(list, List(Process)); is(one, Process)
-		for i, each in ipairs(list) do if each == one then return table.remove(list, i) end end
-		return nil
-	end
-	local function end_(process)
-		--: is(process, Process)
+	local function remove_process(list, process)
+		--: is(list, List(DiskProcess)); is(process, DiskProcess)
 		--: returns()
-		local own = process.link
-		if not own then return end
+		for i, other_process in ipairs(list) do if other_process == process then table.remove(list, i) return end end
+	end
+	local function end_process(process)
+		--: is(process, DiskProcess)
+		--: returns()
+		local link = process.link
+		if not link then return end
 		process.link = nil
-		own:close()
-		without(all, process)
-		without(free, process)
-		local left = process.waiting
-		process.waiting, process.count = {}, 0
-		process.ended()
-		for _, done in pairs(left) do done(nil, nil) end
-		local next_ = table.remove(queue, 1)
-		if next_ then next_() end
+		link:close()
+		remove_process(processes, process)
+		remove_process(idle_processes, process)
+		local pending_callbacks = process.callbacks_by_request_id
+		process.callbacks_by_request_id, process.pending_request_count = {}, 0
+		process.on_ended()
+		for _, callback in pairs(pending_callbacks) do callback(nil, nil) end
+		local start_next_client = table.remove(waiting_clients, 1)
+		if start_next_client then start_next_client() end
 	end
-	local function end_idle()
+	local function end_idle_processes()
 		--: returns()
-		local before = opts.now_ms() - IDLE_MS
-		while free[1] and free[1].free_since <= before do end_(free[1]) end
-		opts.schedule(end_idle, free[1] and free[1].free_since + IDLE_MS or nil)
+		local max_idle_since_ms = options.now_ms() - MAX_IDLE_MS
+		while idle_processes[1] and idle_processes[1].idle_since_ms <= max_idle_since_ms do end_process(idle_processes[1]) end
+		options.schedule(end_idle_processes, idle_processes[1] and idle_processes[1].idle_since_ms + MAX_IDLE_MS or nil)
 	end
-	local function nothing() end
-	local function release(process)
-		--: is(process, Process)
-		process.rest, process.ended = nothing, nothing
-		process.free_since = opts.now_ms()
-		free[#free + 1] = process
-		local next_ = table.remove(queue, 1)
-		if next_ then return next_() end
-		if #free == 1 then opts.schedule(end_idle, process.free_since + IDLE_MS) end
+	local function do_nothing() end
+	local function add_idle_process(process)
+		--: is(process, DiskProcess)
+		--: returns()
+		process.on_responses_handled, process.on_ended = do_nothing, do_nothing
+		process.idle_since_ms = options.now_ms()
+		idle_processes[#idle_processes + 1] = process
+		local start_next_client = table.remove(waiting_clients, 1)
+		if start_next_client then return start_next_client() end
+		if #idle_processes == 1 then options.schedule(end_idle_processes, process.idle_since_ms + MAX_IDLE_MS) end
 	end
-	local function start()
-		--: returns(Optional(Process), Optional(String))
-		local stream, why = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
-		if not stream then return nil, why end
-		local read = apart_values.reader()
-		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
-		process.link = streams.link(stream, { on_data = function(data)
-			local messages = read(data)
-			if not messages then return end_(process) end
+	local function start_process()
+		--: returns(Optional(DiskProcess), Optional(String))
+		local stream, error_message = options.start_worker_process("files/disk_worker_start.lua", options.has_low_priority and { "low" } or {})
+		if not stream then return nil, error_message end
+		local decode_messages = process_protocol.reader()
+		local process = { link = nil, callbacks_by_request_id = {}, last_request_id = 0, pending_request_count = 0, idle_since_ms = 0, on_responses_handled = do_nothing, on_ended = do_nothing } --: is(process, DiskProcess)
+		process.link = streams.create_link(stream, { on_data = function(data)
+			local messages = decode_messages(data)
+			if not messages then return end_process(process) end
 			for _, message in ipairs(messages) do
-				local done = process.waiting[message.id]
-				if done then
-					process.waiting[message.id], process.count = nil, process.count - 1
-					local why_not = message.values[1]
-					if message.word == "done" then done(message.values, nil) else done(nil, type(why_not) == "string" and why_not or "unknown error") end
+				local callback = process.callbacks_by_request_id[message.id]
+				if callback then
+					process.callbacks_by_request_id[message.id], process.pending_request_count = nil, process.pending_request_count - 1
+					local task_error_message = message.values[1]
+					if message.word == "done" then callback(message.values, nil) else callback(nil, type(task_error_message) == "string" and task_error_message or "unknown error") end
 				end
 			end
-			process.rest()
-		end, on_ended = function() end_(process) end })
-		all[#all + 1] = process
+			process.on_responses_handled()
+		end, on_ended = function() end_process(process) end })
+		processes[#processes + 1] = process
 		return process, nil
 	end
-	local function send(process, name, given, done)
-		--: is(process, Process); is(name, String); is(given, List(Value)); is(done, Done)
+	local function send_request(process, request)
+		--: is(process, DiskProcess); is(request, TaskRequest)
 		--: returns()
-		local own = process.link
-		if not own then return done(nil, nil) end
-		process.last, process.count = process.last + 1, process.count + 1
-		process.waiting[process.last] = done
-		local message = { word = "do", id = process.last, name = name, values = given }
-		--: is(message, apart_values.Message)
-		own:send(apart_values.write(message))
+		local link = process.link
+		if not link then return request.callback(nil, nil) end
+		process.last_request_id, process.pending_request_count = process.last_request_id + 1, process.pending_request_count + 1
+		process.callbacks_by_request_id[process.last_request_id] = request.callback
+		local message = { word = "do", id = process.last_request_id, name = request.task_name, values = request.values } --: is(message, process_protocol.Message)
+		link:send(process_protocol.write(message))
 	end
 
-	local function disk()
-		--: returns(Disk)
-		local mine, held, asked = nil, 0, {}
-		--: is(mine, Optional(Process)); is(held, Number); is(asked, List({ name = String, given = List(Value), done = Done }))
-		local function rest()
-			local own = mine
-			if not own or own.count > 0 or held > 0 then return end
-			mine = nil
-			release(own)
+	local function create_disk_client()
+		--: returns(DiskClient)
+		local current_process, acquire_count, waiting_requests = nil, 0, {}
+		--: is(current_process, Optional(DiskProcess)); is(acquire_count, Number); is(waiting_requests, List(TaskRequest))
+		local function release_process_if_finished()
+			--: returns()
+			local process = current_process
+			if not process or process.pending_request_count > 0 or acquire_count > 0 then return end
+			current_process = nil
+			add_idle_process(process)
 		end
-		local function go_on()
+		local function start_client()
 			--: returns()
 			if is_closed then return end
-			local own, why = table.remove(free), nil
-			if not own then own, why = start() end
-			local all_asked = asked
-			asked = {}
-			if not own then
-				local reason = why or "the process for disk access couldn't be started"
-				-- Later: whoever asks doesn't expect an answer yet.
-				return opts.schedule(function() for _, one in ipairs(all_asked) do one.done(nil, reason) end end, opts.now_ms())
+			local process, start_error = table.remove(idle_processes), nil
+			if not process then process, start_error = start_process() end
+			local requests = waiting_requests
+			waiting_requests = {}
+			if not process then
+				local error_message = start_error or "the process for disk access couldn't be started"
+				-- Calls back later, because the caller doesn't expect a response before run_task returns.
+				return options.schedule(function() for _, request in ipairs(requests) do request.callback(nil, error_message) end end, options.now_ms())
 			end
-			mine = own
-			own.rest, own.ended = rest, function() mine, held = nil, 0 end
-			for _, one in ipairs(all_asked) do send(own, one.name, one.given, one.done) end
+			current_process = process
+			process.on_responses_handled, process.on_ended = release_process_if_finished, function() current_process, acquire_count = nil, 0 end
+			for _, request in ipairs(requests) do send_request(process, request) end
 		end
-		local own = { ask = function(name, given, done)
-			--: is(name, String); is(given, List(Value)); is(done, Done)
-			local process = mine
-			if process then return send(process, name, given, done) end
-			asked[#asked + 1] = { name = name, given = given, done = done }
-			if #asked > 1 then return end
-			if #free > 0 or #all < MOST then return go_on() end
-			queue[#queue + 1] = go_on
-		end, acquire = function() held = held + 1 end, release = function()
-			held = math.max(0, held - 1)
-			rest()
-		end } --: is(own, Disk)
-		return own
+		local disk_client = { run_task = function(task_name, values, callback)
+			local request = { task_name = task_name, values = values, callback = callback } --: is(request, TaskRequest)
+			if current_process then return send_request(current_process, request) end
+			waiting_requests[#waiting_requests + 1] = request
+			if #waiting_requests > 1 then return end
+			if #idle_processes > 0 or #processes < MAX_PROCESSES then return start_client() end
+			waiting_clients[#waiting_clients + 1] = start_client
+		end, acquire = function() acquire_count = acquire_count + 1 end, release = function()
+			acquire_count = math.max(0, acquire_count - 1)
+			release_process_if_finished()
+		end } --: is(disk_client, DiskClient)
+		return disk_client
 	end
-	return disk, function()
+	return create_disk_client, function()
 		is_closed = true
-		opts.schedule(end_idle, nil)
-		queue = {}
-		local one = all[1]
-		while one do
-			end_(one)
-			one = all[1]
-		end
+		options.schedule(end_idle_processes, nil)
+		waiting_clients = {}
+		while processes[1] do end_process(processes[1]) end
 	end
 end
+
+return M

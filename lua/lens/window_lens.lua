@@ -1,7 +1,7 @@
 -- A lens inside of one window, as that window's overlay (ui.window). It can't leave it.
 --
 --   in_window(kind, own) -> Tool: run(inside) shows that lens over the window, in place of another, or closes it if it's there. own(): as lens.new has it, asked each time it opens
-local display = require("draw.list")
+local display = require("draw.display_list")
 local lenses = require("lens.lens")
 local regions = require("draw.region")
 local shows = require("ui.window")
@@ -13,6 +13,7 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local RADIUS, MOST = 110, 0.35
 
 --: Tool = { id = String, run = Function({ shows.WindowContext }, {}) }
+--: is_data_type(Tool)
 -- Which lens a window has.
 local open_in = weak_map()
 --: is(open_in, Map(shows.WindowContext, lenses.LensType))
@@ -20,11 +21,11 @@ local open_in = weak_map()
 local function open(inside, kind, own)
 	--: is(inside, shows.WindowContext); is(kind, lenses.LensType); is(own, lenses.LensOptions)
 	--: returns()
-	local win = inside.win
+	local win = inside.window
 	-- Asked each time, since a window can be resized while it's open.
 	local function size()
 		--: returns(Number, Number)
-		return win.w / win.scale, win.h / win.scale
+		return win.device_width / win.scale, win.device_height / win.scale
 	end
 	local first_w, first_h = size()
 	local lens = lenses.new(kind, first_w / 2, first_h / 2, min(RADIUS, MOST * min(first_w, first_h)), own)
@@ -33,15 +34,15 @@ local function open(inside, kind, own)
 	local from_x, from_y, held, is_mapped, is_out = nil, 0, 0, false, false
 	--: is(from_x, Optional(Number)); is(from_y, Number); is(held, Number)
 	-- The pointer's over the lens; nil: that of the content
-	local cursor = nil --: is(cursor, Optional(String))
+	local cursor = nil --: is(cursor, Optional(windows.MouseCursorShape))
 	-- As it was drawn last.
-	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.Rect))
+	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.PixelBounds))
 
 	local function device(x0, y0, x1, y1)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-		--: returns(regions.Rect)
+		--: returns(regions.PixelBounds)
 		local s = win.scale
-		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.w, ceil(x1 * s) + 1), min(win.h, ceil(y1 * s) + 1) }
+		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.device_width, ceil(x1 * s) + 1), min(win.device_height, ceil(y1 * s) + 1) }
 	end
 	-- Whether that part is the lens's own and not the content's.
 	local function is_own(part)
@@ -122,14 +123,14 @@ local function open(inside, kind, own)
 		--: returns(Optional(windows.WindowEvent))
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
-			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
+			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.delta_y / win.scale / lenses.SCROLLED)) end
 			return nil
 		end
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
 		return e
 	end
 
-	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
+	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, choose_cursor_shape = function(wanted) return cursor or wanted end, filter_event = function(e)
 		--: is(e, windows.WindowEvent)
 		if e.discriminator == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
@@ -158,11 +159,11 @@ local function open(inside, kind, own)
 			lens:move(min(w, lens.x), min(h, lens.y))
 			return e
 		else return e end
-	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
+	end, draw_over = function(list, changed)
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
 		local w, h = size()
-		local s, all = win.scale, {} --: is(all, List(regions.Rect))
-		lens:say(inside.scale_at(lens.x * s, lens.y * s))
+		local s, all = win.scale, {} --: is(all, List(regions.PixelBounds))
+		lens:say(inside.get_pixels_per_unit_at(lens.x * s, lens.y * s))
 		for _, one in ipairs(changed) do
 			all[#all + 1] = one
 			local x0, y0, x1, y1 = lens:box_of((one[1] or 0) / s, (one[2] or 0) / s, (one[3] or 0) / s, (one[4] or 0) / s)
@@ -177,8 +178,8 @@ local function open(inside, kind, own)
 		local out = display.new()
 		lens:draw(out, list, w, h)
 		return out, all
-	end, is_stale = function() return count ~= lens.count end }
-	--: is(overlay, shows.Overlay)
+	end, is_redraw_needed = function() return count ~= lens.count end }
+	--: is(overlay, shows.WindowOverlay)
 	open_in[inside] = kind
 	inside.set_overlay(overlay)
 end

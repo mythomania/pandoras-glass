@@ -15,7 +15,7 @@ return function(options)
 	local worker_context = options.worker_context
 	local encoded_requests, decode, is_disconnected = {}, index_protocol.create_decoder(), false
 	--: is(encoded_requests, List(String))
-	local link = streams.link(worker_context.parent_stream, { on_data = function(data) for _, message in ipairs(decode(data)) do encoded_requests[#encoded_requests + 1] = message end end, on_ended = function() is_disconnected = true end })
+	local link = streams.create_link(worker_context.parent_stream, { on_data = function(data) for _, message in ipairs(decode(data)) do encoded_requests[#encoded_requests + 1] = message end end, on_ended = function() is_disconnected = true end })
 	if not options.is_read_only then worker_context.lower_priority() end
 	index_process.serve({ create_maintenance_server = options.create_maintenance_server, schedule = worker_context.schedule, is_read_only = options.is_read_only, library = options.library, now_ms = worker_context.now_ms, wait_for_requests = function(max_ms)
 		local until_ms = worker_context.now_ms() + max_ms
@@ -30,6 +30,6 @@ return function(options)
 		encoded_requests = {}
 		return received_requests
 	end, send_encoded_response = function(text) link:send(index_protocol.encode_texts({ text })) end, delete_file = function(path)
-		for _, file_suffix in ipairs({ "", "-wal", "-shm" }) do worker_context.files.remove(path .. file_suffix) end
+		for _, file_suffix in ipairs({ "", "-wal", "-shm" }) do worker_context.files.remove_file_or_link(path .. file_suffix) end
 	end })
 end

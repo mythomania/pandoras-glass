@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 const [dir] = process.argv.slice(2);
 const { line } = await import(resolve(dir, "line.js"));
-const { reader: new_reader, track_reads: in_reading } = await import(resolve(dir, "object_store/change_tracking.js"));
+const { create_change_reader: new_reader, track_reads: in_reading } = await import(resolve(dir, "object_store/change_tracking.js"));
 const reading = (part, f) => in_reading(part, f)[0];
 const same = assert.deepEqual;
 

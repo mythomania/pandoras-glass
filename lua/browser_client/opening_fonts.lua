@@ -12,17 +12,18 @@ local files = require("files.file")
 local font_views = require("pdog.font_views")
 local font_way = require("pdog.viewers.font")
 local looks = require("ui.style_sheets")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local searching = require("ui.search")
 local selections = require("window.data_exchange")
 local thing = require("pdog.resource")
 
---: Specimen = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
+--: Specimen = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.FaceDescription, List(font_views.Section) }, {}), close = Method({}, {}) }
 --: extends(Specimen, font_way.FontPreview)
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
---: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { paints.Image }), ink = Function({}, { Number }) }
+--: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), ink = Function({}, { Number }) }
+--: is_data_type(Options)
 
 -- Of the side of a preview, that the letters fill at most.
 local FILLED = 0.7
@@ -47,7 +48,7 @@ return function(o)
 				told({ faces = first.faces, names = function(hear) hear(first.names) end, face = function(index, hear)
 					if index ~= 1 then return hear(nil, ONLY_FIRST) end
 					local text = first.face
-					local worked, face_or_why = pcall(function() return faces.read(type(text) == "string" and text or "") end)
+					local worked, face_or_why = pcall(function() return faces.parse_face_description(type(text) == "string" and text or "") end)
 					if not worked then return hear(nil, face_or_why) end
 					shown:show(face_or_why, first.sections)
 					hear(face_or_why, nil)
@@ -67,7 +68,7 @@ return function(o)
 				if own.path == "" then return told(own.text ~= "" and { picture = nil, text = own.text } or nil) end
 				local around = math.max(own.width, own.height) / FILLED
 				local left, top = own.left - (around - own.width) / 2, own.top - (around - own.height) / 2
-				told({ picture = o.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '" viewBox="' .. left .. " " .. top .. " " .. around .. " " .. around .. '"><path fill="' .. looks.hex(o.ink()) .. '" d="' .. own.path .. '"/></svg>', side, side), is_shaped = true })
+				told({ picture = o.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '" viewBox="' .. left .. " " .. top .. " " .. around .. " " .. around .. '"><path fill="' .. looks.format_hex_color(o.ink()) .. '" d="' .. own.path .. '"/></svg>', side, side), is_shaped = true })
 			end)
 		end)
 	end } --: is(opener, font_way.Opener)

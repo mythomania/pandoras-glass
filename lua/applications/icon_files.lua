@@ -21,6 +21,7 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String) }),
 --:   find_file_type = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 --: Names = {
 --:   icon = Optional(String),
 --:   ids = List(String),

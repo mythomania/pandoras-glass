@@ -1,9 +1,6 @@
--- A font file's family and style as properties (search.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
--- folders, which read many files. They are chosen as the font's own window chooses them (text.font_names): the typographic family before the family, English first.
---
---   properties.find_by({ memory }, others) -> a files.file_search ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
---     TrueType, OpenType, collections and WOFF. Not WOFF2, whose tables are compressed as one, so that all of the file would be unpacked for a name
---   properties.names(bytes) -> the entries of a name table that say a family or a style: id, language ("en", "" or "x": another one), text
+-- Reads the family and style of a font file as properties (search.property), for the index, the search and the columns of folders. Because
+-- these read many files, this only reads the name table, without a process. Like the font viewer, it prefers the typographic family to the
+-- family, and English names (text.font_names).
 -- https://learn.microsoft.com/typography/opentype/spec/name, https://www.w3.org/TR/WOFF/
 local file_finding = require("files.file_search")
 local files = require("files.file")
@@ -19,66 +16,67 @@ local M = {}
 --: Tools = {
 --:   memory = memories.Memory,
 --: }
--- Where a table is in the file. packed: how many bytes it has there, if they are compressed.
---: Place = {
+-- The position of a table in the file, in bytes. packed: Its compressed size, or nil if it isn't compressed.
+--: TablePosition = {
 --:   at = Number,
 --:   size = Number,
 --:   packed = Optional(Number),
 --: }
 
--- The names of one font, as text.font_names takes them from a face.
+-- Offers the names of a font as text.font_names expects them from a face.
 local Named = {}
 Named.__index = Named
-function Named:names()
+function Named:list_name_records()
 	--: returns(List(font_names.NameRecord))
 	return self.all
 end
-function Named:meta(_)
+function Named:read_meta_entry(_)
 	--: is(_, String)
 	--: returns(Optional(String))
 	return nil
 end
---: extends(Named, font_names.Face)
+--: extends(Named, font_names.NamedFace)
 
--- A font's table directory fits in this at up to 250 tables; a name table is read up to MOST_NAMES (bytes).
-local HEAD, MOST_NAMES = 4096, 2 ^ 20
--- The ids of the names that say a family or a style.
-local WANTED = { [1] = true, [2] = true, [16] = true, [17] = true, [21] = true }
---: is(WANTED, Map(Number, Boolean))
+-- DIRECTORY_BYTES: Bytes to read for the table directory, enough for 250 tables. MAX_NAME_TABLE_BYTES: The largest name table to read, in
+-- bytes.
+local DIRECTORY_BYTES, MAX_NAME_TABLE_BYTES = 4096, 2 ^ 20
+-- The name IDs of families and styles.
+local IS_FAMILY_OR_STYLE_ID = { [1] = true, [2] = true, [16] = true, [17] = true, [21] = true }
+--: is(IS_FAMILY_OR_STYLE_ID, Map(Number, Boolean))
 
-local function u16(s, o)
-	--: is(s, String); is(o, Number)
+local function u16(bytes, offset)
+	--: is(bytes, String); is(offset, Number)
 	--: returns(Optional(Number))
-	local high, low = s:byte(o + 1), s:byte(o + 2)
+	local high, low = bytes:byte(offset + 1), bytes:byte(offset + 2)
 	return high and low and high * 256 + low or nil
 end
-local function u32(s, o)
-	--: is(s, String); is(o, Number)
+local function u32(bytes, offset)
+	--: is(bytes, String); is(offset, Number)
 	--: returns(Optional(Number))
-	local high, low = u16(s, o), u16(s, o + 2)
+	local high, low = u16(bytes, offset), u16(bytes, offset + 2)
 	return high and low and high * 65536 + low or nil
 end
 
-local function utf8_of(code)
-	--: is(code, Number)
+local function utf8_of(code_point)
+	--: is(code_point, Number)
 	--: returns(String)
 	local floor, char = math.floor, string.char
-	if code < 0x80 then return char(code) end
-	if code < 0x800 then return char(0xC0 + floor(code / 64), 0x80 + code % 64) end
-	if code < 0x10000 then return char(0xE0 + floor(code / 4096), 0x80 + floor(code / 64) % 64, 0x80 + code % 64) end
-	return char(0xF0 + floor(code / 262144), 0x80 + floor(code / 4096) % 64, 0x80 + floor(code / 64) % 64, 0x80 + code % 64)
+	if code_point < 0x80 then return char(code_point) end
+	if code_point < 0x800 then return char(0xC0 + floor(code_point / 64), 0x80 + code_point % 64) end
+	if code_point < 0x10000 then return char(0xE0 + floor(code_point / 4096), 0x80 + floor(code_point / 64) % 64, 0x80 + code_point % 64) end
+	return char(0xF0 + floor(code_point / 262144), 0x80 + floor(code_point / 4096) % 64, 0x80 + floor(code_point / 64) % 64, 0x80 + code_point % 64)
 end
 
--- UTF-16, big-endian; nil: it isn't.
-local function from_utf16(s)
-	--: is(s, String)
+-- Converts from big-endian UTF-16. Returns nil if it's invalid.
+local function from_utf16(bytes)
+	--: is(bytes, String)
 	--: returns(Optional(String))
 	local out, i = {}, 0 --: is(out, List(String))
-	while i + 2 <= #s do
-		local unit = u16(s, i) or 0
+	while i + 2 <= #bytes do
+		local unit = u16(bytes, i) or 0
 		i = i + 2
 		if unit >= 0xD800 and unit < 0xDC00 then
-			local low = u16(s, i)
+			local low = u16(bytes, i)
 			if not low or low < 0xDC00 or low > 0xDFFF then return nil end
 			i = i + 2
 			unit = 0x10000 + (unit - 0xD800) * 1024 + (low - 0xDC00)
@@ -88,7 +86,8 @@ local function from_utf16(s)
 	return table.concat(out)
 end
 
-function M.names(bytes)
+-- Returns the families and styles in a name table. Their language is "en", "" if unknown, or "x" for any other.
+local function parse_name_table(bytes)
 	--: is(bytes, String)
 	--: returns(List(font_names.NameRecord))
 	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.NameRecord))
@@ -97,89 +96,91 @@ function M.names(bytes)
 		local at = 6 + i * 12
 		local platform, encoding, language, id, size, from = u16(bytes, at), u16(bytes, at + 2), u16(bytes, at + 4), u16(bytes, at + 6), u16(bytes, at + 8), u16(bytes, at + 10)
 		if not platform or not encoding or not language or not id or not size or not from then break end
-		if not WANTED[id] or texts_at + from + size > #bytes then continue end
-		local raw, text, said = bytes:sub(texts_at + from + 1, texts_at + from + size), nil, "x" --: is(text, Optional(String))
+		if not IS_FAMILY_OR_STYLE_ID[id] or texts_at + from + size > #bytes then continue end
+		local raw, text, language_tag = bytes:sub(texts_at + from + 1, texts_at + from + size), nil, "x" --: is(text, Optional(String))
 		if platform == 0 or platform == 3 then
 			text = from_utf16(raw)
 			-- Windows: the primary language of the id is its low 10 bits, and 9 is English. Unicode: no language is said.
-			said = platform == 0 and "" or language % 1024 == 9 and "en" or "x"
+			language_tag = platform == 0 and "" or language % 1024 == 9 and "en" or "x"
 		elseif platform == 1 and encoding == 0 and not raw:find("[\128-\255]") then
 			-- Macintosh Roman, as far as it's ASCII; language 0 is English.
-			text, said = raw, language == 0 and "en" or "x"
+			text, language_tag = raw, language == 0 and "en" or "x"
 		end
-		if text and text ~= "" then out[#out + 1] = { id = id, language = said, text = text } end
+		if text and text ~= "" then out[#out + 1] = { name_id = id, language = language_tag, text = text } end
 	end
 	return out
 end
 
--- Where the name table of the font is whose table directory begins at `from` in `head`; entry: the size of an entry, and where in it the offset is and the sizes are.
-local function place_in(head, from, count, entry, at_in, packed_in, size_in)
-	--: is(head, String); is(from, Number); is(count, Number); is(entry, Number); is(at_in, Number); is(packed_in, Optional(Number)); is(size_in, Number)
-	--: returns(Optional(Place))
-	for i = 0, count - 1 do
-		local one = from + i * entry
-		if head:sub(one + 1, one + 4) == "name" then
-			local at, size, packed = u32(head, one + at_in), u32(head, one + size_in), packed_in and u32(head, one + packed_in) or nil
-			if not at or not size then return nil end
-			local place = { at = at, size = size, packed = packed and packed < size and packed or nil } --: is(place, Place)
+-- The last three parameters are the offsets of the fields within an entry.
+local function find_name_table(directory, first_entry_offset, table_count, entry_size, offset_field_offset, compressed_size_field_offset, size_field_offset)
+	--: is(directory, String); is(first_entry_offset, Number); is(table_count, Number); is(entry_size, Number); is(offset_field_offset, Number); is(compressed_size_field_offset, Optional(Number)); is(size_field_offset, Number)
+	--: returns(Optional(TablePosition))
+	for i = 0, table_count - 1 do
+		local entry_offset = first_entry_offset + i * entry_size
+		if directory:sub(entry_offset + 1, entry_offset + 4) == "name" then
+			local table_offset, size, compressed_size = u32(directory, entry_offset + offset_field_offset), u32(directory, entry_offset + size_field_offset), compressed_size_field_offset and u32(directory, entry_offset + compressed_size_field_offset) or nil
+			if not table_offset or not size then return nil end
+			local place = { at = table_offset, size = size, packed = compressed_size and compressed_size < size and compressed_size or nil } --: is(place, TablePosition)
 			return place
 		end
 	end
 	return nil
 end
 
-function M.find_by(o, others)
-	--: is(o, Tools); is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
-	local inflater = inflate(o.memory)
-	local function read(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
-		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read(file, name, told) end
-		local steps = results.create_operation_sequence()
+-- Returns a reader of font_family and font_style for TrueType, OpenType and WOFF files, and for the first font of a collection. Files that
+-- aren't named like fonts are passed to `others`. WOFF2 isn't supported, because all of the file would have to be decompressed.
+function M.create_property_reader(options, others)
+	--: is(options, Tools); is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
+	local inflater = inflate(options.memory)
+	local function read(file, name, callback)
+		--: is(file, files.File); is(name, Optional(String)); is(callback, results.ResultCallback(Optional(List(property.Property))))
+		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read_properties(file, name, callback) end
+		local operations = results.create_operation_sequence()
 		local nothing = results.success(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
 		-- Without them, the file can still be found by its name.
-		local function part(from, count, next_)
-			--: is(from, Number); is(count, Number); is(next_, Function({ String }, {}))
+		local function read_part(start_offset, count, on_bytes)
+			--: is(start_offset, Number); is(count, Number); is(on_bytes, Function({ String }, {}))
 			--: returns()
-			steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = count }, function(got)
-				if got.discriminator == "failed" then return told(nothing) end
-				if got.discriminator ~= "done" then return told(got) end
-				next_(got.value)
+			operations.set_current_operation(file.read_part({ from_byte = start_offset, byte_count = count }, function(result)
+				if result.discriminator == "failed" then return callback(nothing) end
+				if result.discriminator ~= "done" then return callback(result) end
+				on_bytes(result.value)
 			end))
 		end
-		local function tell(place)
-			--: is(place, Optional(Place))
+		local function read_names(table_position)
+			--: is(table_position, Optional(TablePosition))
 			--: returns()
-			if not place or (place.packed or place.size) > MOST_NAMES then return told(nothing) end
-			part(place.at, place.packed or place.size, function(bytes)
-				local whole = place.packed and inflater.decompress(bytes, place.size) or bytes
-				if not whole or #whole ~= place.size then return told(nothing) end
-				local all = M.names(whole)
-				local families, style = font_names.names(setmetatable({ all = all }, Named), nil)
-				local out, family = {}, families[1] --: is(out, List(property.Property))
-				if family then out[#out + 1] = { discriminator = "text", name = "font_family", text = family } end
-				if style ~= "" then out[#out + 1] = { discriminator = "text", name = "font_style", text = style } end
-				told(results.success(#out > 0 and out or nil))
+			if not table_position or (table_position.packed or table_position.size) > MAX_NAME_TABLE_BYTES then return callback(nothing) end
+			read_part(table_position.at, table_position.packed or table_position.size, function(bytes)
+				local name_table = table_position.packed and inflater.decompress(bytes, table_position.size) or bytes
+				if not name_table or #name_table ~= table_position.size then return callback(nothing) end
+				local name_records = parse_name_table(name_table)
+				local families, style = font_names.read_names(setmetatable({ all = name_records }, Named), nil)
+				local found_properties, family = {}, families[1] --: is(found_properties, List(property.Property))
+				if family then found_properties[#found_properties + 1] = { discriminator = "text", name = "font_family", text = family } end
+				if style ~= "" then found_properties[#found_properties + 1] = { discriminator = "text", name = "font_style", text = style } end
+				callback(results.success(#found_properties > 0 and found_properties or nil))
 			end)
 		end
-		local function tell_font(head, from)
-			--: is(head, String); is(from, Number)
+		local function read_font(directory, font_offset)
+			--: is(directory, String); is(font_offset, Number)
 			--: returns()
-			tell(place_in(head, from + 12, u16(head, from + 4) or 0, 16, 8, nil, 12))
+			read_names(find_name_table(directory, font_offset + 12, u16(directory, font_offset + 4) or 0, 16, 8, nil, 12))
 		end
-		part(0, HEAD, function(head)
-			local tag = head:sub(1, 4)
-			if tag == "\0\1\0\0" or tag == "OTTO" or tag == "true" then return tell_font(head, 0) end
-			if tag == "wOFF" then return tell(place_in(head, 44, u16(head, 12) or 0, 20, 4, 8, 12)) end
-			local first = tag == "ttcf" and u32(head, 12) or nil
-			if not first then return told(nothing) end
-			part(first, HEAD, function(own) tell_font(own, 0) end)
+		read_part(0, DIRECTORY_BYTES, function(file_start)
+			local tag = file_start:sub(1, 4)
+			if tag == "\0\1\0\0" or tag == "OTTO" or tag == "true" then return read_font(file_start, 0) end
+			if tag == "wOFF" then return read_names(find_name_table(file_start, 44, u16(file_start, 12) or 0, 20, 4, 8, 12)) end
+			local first_font_offset = tag == "ttcf" and u32(file_start, 12) or nil
+			if not first_font_offset then return callback(nothing) end
+			read_part(first_font_offset, DIRECTORY_BYTES, function(directory) read_font(directory, 0) end)
 		end)
-		return steps.operation
+		return operations.operation
 	end
-	--: is(read, file_finding.ReadPropertiesOf)
+	--: is(read, file_finding.ReadPropertiesFunction)
 	-- Has to change when `read` returns something else for the same file.
-	local own = { version = others.version .. ", fonts 1", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { reader_version = others.reader_version .. ", fonts 1", read_properties = read } --: is(own, file_finding.PropertyReader)
 	return own
 end
 

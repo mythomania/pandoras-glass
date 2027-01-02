@@ -4,7 +4,7 @@
 --   history.new({ tools, now_unix_seconds }) -> Record. now_unix_seconds(): seconds since 1970
 --   Record:
 --     add(source) -> Handle: a window with steps. changed(): its steps, or what it shows, may be others now. close(): the window is gone, and its rows with it
---     edited(edit, how, at): the text of the thing at this address was edited, as text.edit's `heard` says it; the time of a new or extended edit is kept for as
+--     edited(edit, how, at): the text of the thing at this address was edited, as text.edit's `on_edit_history_changed` says it; the time of a new or extended edit is kept for as
 --       long as the edit is
 --     known(edit) -> id, time: what tells this edit from every other one, and when it was made; nil: before the program started
 --     listing() -> the history_rows Listing. now_unix_seconds(): as it was given. at, title: the address of that list, and what its window is called
@@ -39,12 +39,20 @@ local M = {}
 --:   trouble = Optional(String),
 --:   is_left = Boolean,
 --: }
---: Source = {
---:   name = Function({}, { String }),
---:   at = Function({}, { String }),
---:   steps = Function({}, { List(Step) }),
---:   go = Function({ String, Boolean, Function({ Optional(String) }, {}) }, {}),
---: }
+local Source = {} --: is_interface(Source)
+function Source.name()
+	--: returns(String)
+end
+function Source.at()
+	--: returns(String)
+end
+function Source.steps()
+	--: returns(List(Step))
+end
+function Source.go(step_id, is_after_step, on_step_reached)
+	--: is(step_id, String); is(is_after_step, Boolean); is(on_step_reached, Function({ Optional(String) }, {}))
+	--: returns()
+end
 --: Handle = {
 --:   changed = Function({}, {}),
 --:   close = Function({}, {}),
@@ -62,6 +70,7 @@ local M = {}
 --:   tools = results.EventLoop,
 --:   now_unix_seconds = Function({}, { Number }),
 --: }
+--: is_data_type(Options)
 --: KnownEdit = {
 --:   id = Number,
 --:   time = Optional(Number),
@@ -156,9 +165,9 @@ function M.new(o)
 	local function tell(changes)
 		--: is(changes, Changes)
 		--: returns()
-		if #changes.changed_rows == 0 and #changes.gone == 0 then return end
+		if #changes.changed_rows == 0 and #changes.removed_keys == 0 then return end
 		for from = 1, math.max(#changes.changed_rows, 1), PART do
-			local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+			local part = { changed_rows = {}, removed_keys = from == 1 and changes.removed_keys or {} } --: is(part, Changes)
 			for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 		end
@@ -175,12 +184,12 @@ function M.new(o)
 			if before and before.sign == one.sign then one = before else changes.changed_rows[#changes.changed_rows + 1] = one.row end
 			new[one.row.key] = one
 		end
-		for key in pairs(entry.rows) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
+		for key in pairs(entry.rows) do if not new[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 		entry.rows = new
 	end
 
 	local function read_stale()
-		local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
+		local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, Changes)
 		for _, entry in ipairs(entries) do if is_all_stale or stale[entry] then read(entry, changes) end end
 		stale, is_all_stale = {}, false
 		tell(changes)
@@ -225,7 +234,7 @@ function M.new(o)
 		--: is(told, results.ResultCallback(Optional(Row)))
 		local entry = entry_of(key)
 		if entry then
-			local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
+			local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, Changes)
 			read(entry, changes)
 			stale[entry] = nil
 			tell(changes)
@@ -262,8 +271,8 @@ function M.new(o)
 				end
 			end
 			stale[entry] = nil
-			local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
-			for key in pairs(entry.rows) do changes.gone[#changes.gone + 1] = key end
+			local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, Changes)
+			for key in pairs(entry.rows) do changes.removed_keys[#changes.removed_keys + 1] = key end
 			entry.rows = {}
 			if #followers > 0 then tell(changes) end
 		end }

@@ -35,7 +35,22 @@ local M = {}
 --: DueTime = { discriminator = "time", unix_seconds = Number, zone_name = Optional(String) }
 --: DueDateOrTime = OneOf(DueDay, DueTime)
 --: Priority = OneOf("high", "normal", "low")
---: Task = { key = results.Key(String), title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), is_recurring = Boolean, subtasks = List(Task), finish = Optional(Function({ results.ResultCallback(Task) }, { Running })), reopen = Optional(results.Idempotent(Function({ results.ResultCallback(Task) }, { Running }))), change = Optional(results.Idempotent(Function({ TaskChanges, results.ResultCallback(Task) }, { Running }))), add_part = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+local Task = {} --: is_interface(Task)
+Task.key = {} --: is_interface_field(Task.key, results.Key(String))
+Task.title = {} --: is_interface_field(Task.title, results.Content(String))
+Task.notes = {} --: is_interface_field(Task.notes, results.Content(String))
+Task.due = {} --: is_interface_field(Task.due, Optional(DueDateOrTime))
+Task.priority = {} --: is_interface_field(Task.priority, Optional(Priority))
+Task.labels = {} --: is_interface_field(Task.labels, List(String))
+Task.is_done = {} --: is_interface_field(Task.is_done, Boolean)
+Task.done_at_unix_seconds = {} --: is_interface_field(Task.done_at_unix_seconds, Optional(Number))
+Task.is_recurring = {} --: is_interface_field(Task.is_recurring, Boolean)
+Task.subtasks = {} --: is_interface_field(Task.subtasks, List(Task))
+Task.finish = {} --: is_interface_field(Task.finish, Optional(Function({ results.ResultCallback(Task) }, { Running })))
+Task.reopen = {} --: is_interface_field(Task.reopen, Optional(Function({ results.ResultCallback(Task) }, { Running })))
+Task.change = {} --: is_interface_field(Task.change, Optional(Function({ TaskChanges, results.ResultCallback(Task) }, { Running })))
+Task.add_part = {} --: is_interface_field(Task.add_part, Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })))
+Task.remove = {} --: is_interface_field(Task.remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 --: TaskChanges = { title = Optional(results.Content(String)), notes = Optional(results.Content(String)), due = Optional(DueDateOrTime), is_without_due = Optional(Boolean), priority = Optional(Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
 --: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
 --: TimeUnit = OneOf("day", "week", "month", "year")
@@ -44,8 +59,26 @@ local M = {}
 --: TaskChanged = { discriminator = "changed", task = Task }
 --: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
+local TaskList = {} --: is_interface(TaskList)
+TaskList.name = {} --: is_interface_field(TaskList.name, String)
+function TaskList.list_tasks(on_task_list_list_tasks_result)
+	--: is(on_task_list_list_tasks_result, results.ResultCallback(results.WithDataLosses(List(Task))))
+	--: returns(Running)
+end
+function TaskList.find_one(task_list_task_key, on_task_list_find_one_result)
+	--: is(task_list_task_key, results.Key(String))
+	--: is(on_task_list_find_one_result, results.ResultCallback(Optional(Task)))
+	--: returns(Running)
+end
+TaskList.add_task = {} --: is_interface_field(TaskList.add_task, Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })))
+TaskList.subscribe_to_changes = {} --: is_interface_field(TaskList.subscribe_to_changes, Optional(Function({ results.EventListener(TaskHappening) }, { Running })))
+TaskList.remove_with_all_tasks = {} --: is_interface_field(TaskList.remove_with_all_tasks, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local TaskAccount = {} --: is_interface(TaskAccount)
+function TaskAccount.list_task_lists(on_task_account_list_task_lists_result)
+	--: is(on_task_account_list_task_lists_result, results.ResultCallback(List(TaskList)))
+	--: returns(Running)
+end
+TaskAccount.add_task_list = {} --: is_interface_field(TaskAccount.add_task_list, Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })))
 
 -- What only has a title.
 function M.new(title)
@@ -117,5 +150,18 @@ function M.source(tools, list, unix_of)
 	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = listing(list), get_key = function(task) return task.key end, find_item_by_key = list.find_one, properties_from_item = function(task) return M.properties_of(task, unix_of) end,
 		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
+
+M.Task, M.TaskList, M.TaskAccount = Task, TaskList, TaskAccount
+M.task_interface_function_effects = {
+	[Task.reopen] = { is_safe_to_repeat = true },
+	[Task.change] = { is_safe_to_repeat = true },
+	[Task.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[TaskList.list_tasks] = { changes_nothing_observable = true },
+	[TaskList.find_one] = { changes_nothing_observable = true },
+	[TaskList.subscribe_to_changes] = { changes_nothing_observable = true },
+	[TaskList.remove_with_all_tasks] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[TaskAccount.list_task_lists] = { changes_nothing_observable = true },
+}
+--: is(M.task_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

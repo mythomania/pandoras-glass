@@ -63,26 +63,53 @@ local M = {}
 --:   where = Optional(Function({ String }, { String })),
 --:   today = Optional(Function({}, { days.Day })),
 --: }
+--: is_data_type(Options)
 -- A result of the source whose name is still to be asked for.
 --: Unnamed = {
---:   item = palettes.Item,
+--:   item = palettes.PaletteItem,
 --:   at = String,
 --: }
 --: Kept = {
 --:   at = String,
 --:   name = String,
 --: }
---: SetProperties = {
---:   find_kept = Function({ String, Function({ List(Kept) }, {}), Optional(List(String)) }, {}),
---:   key_of = Function({ String }, { String }),
---:   of = Function({ Thing }, { settable.EditableProperties }),
---:   actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),
---:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
---:   kind_of = Function({ String }, { Optional(property_kind.PropertyType) }),
---:   names = Function({}, { List(String) }),
---:   follow = Function({ Function({ Optional(List(String)) }, {}) }, { Function({}, {}) }),
---:   suggest = Function({ Boolean, Optional(Function({}, { List(String) })) }, { finders.Conditions }),
---: }
+local SetProperties = {} --: is_interface(SetProperties)
+function SetProperties.find_kept(search_text, on_kept_things_found, property_names)
+	--: is(search_text, String); is(on_kept_things_found, Function({ List(Kept) }, {})); is(property_names, Optional(List(String)))
+	--: returns()
+end
+function SetProperties.key_of(thing_address)
+	--: is(thing_address, String)
+	--: returns(String)
+end
+function SetProperties.of(thing_resource)
+	--: is(thing_resource, Thing)
+	--: returns(settable.EditableProperties)
+end
+function SetProperties.actions_of(thing_resources, on_action_done)
+	--: is(thing_resources, List(Thing)); is(on_action_done, doing.Done)
+	--: returns(List(invoking.Action))
+end
+function SetProperties.source(source_id, source_label, property_names, open_thing_at)
+	--: is(source_id, String); is(source_label, String); is(property_names, List(String)); is(open_thing_at, Function({ String, String }, {}))
+	--: returns(sources.Source)
+end
+function SetProperties.kind_of(property_name)
+	--: is(property_name, String)
+	--: returns(Optional(property_kind.PropertyType))
+end
+function SetProperties.names()
+	--: returns(List(String))
+end
+function SetProperties.follow(on_kept_properties_changed)
+	--: is(on_kept_properties_changed, Function({ Optional(List(String)) }, {}))
+	--: returns(Function({}, {}))
+end
+function SetProperties.suggest(suggests_for_search, list_more_property_names)
+	--: is(suggests_for_search, Boolean); is(list_more_property_names, Optional(Function({}, { List(String) })))
+	--: returns(finders.Conditions)
+end
+
 -- One thing's part of a step: what it lost and what it got.
 --: Step = {
 --:   key = String,
@@ -388,7 +415,7 @@ function M.new(o)
 						for _, one in ipairs(property_kind.with_values_parsed_from_texts(held.properties)) do known[#known + 1] = one end
 						if title and where ~= at then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.matches_conditions(known, conditions) == true then
-							local item = { key = "set " .. at, label = name, secondary_text = table.concat(said, " · "), run = function() end } --: is(item, palettes.Item)
+							local item = { key = "set " .. at, label = name, secondary_text = table.concat(said, " · "), run = function() end } --: is(item, palettes.PaletteItem)
 							item.run = function() open(at, item.label) end
 							out[#out + 1] = { item = item, fit = 5, opens = at }
 							if not title and not o.path_of(at) then unnamed[#unnamed + 1] = { item = item, at = at } end

@@ -20,7 +20,30 @@ local MOST = 50
 
 --: local Json = json.Json
 --: Entry = { address = String, name = String, view = Optional(Json), kept = Optional(Json), steps = Optional(Json), w = Optional(Json), h = Optional(Json), place = Optional(Json) }
---: Visits = { left = Function({ Entry }, {}), next = Function({ Boolean }, { Optional(Entry) }), went = Function({ Boolean, Entry }, {}), drop = Function({ Boolean }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), out = Function({}, { Optional(Json) }) }
+local Visits = {} --: is_interface(Visits)
+function Visits.left(left_history_entry)
+	--: is(left_history_entry, Entry)
+	--: returns()
+end
+function Visits.next(is_forward)
+	--: is(is_forward, Boolean)
+	--: returns(Optional(Entry))
+end
+function Visits.went(is_forward, left_history_entry)
+	--: is(is_forward, Boolean); is(left_history_entry, Entry)
+	--: returns()
+end
+function Visits.drop(is_forward)
+	--: is(is_forward, Boolean)
+	--: returns()
+end
+function Visits.update_moved_addresses(find_moved_address)
+	--: is(find_moved_address, Function({ String }, { Optional(String), Optional(String) }))
+	--: returns()
+end
+function Visits.out()
+	--: returns(Optional(Json))
+end
 
 local function read(saved)
 	--: is(saved, Json)
@@ -92,4 +115,5 @@ function M.new(saved)
 	return own
 end
 
+M.Visits = Visits
 return M

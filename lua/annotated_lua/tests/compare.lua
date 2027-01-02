@@ -9,18 +9,12 @@ local check_names = checker({ provided = nothing, annotation_names = {}, module_
 
 return function(outside)
 	local compare = { failures = 0, code_limits = 0 }
-	-- `original`: what `source` was made from; what is printed starts shortly before their first difference.
+	-- `original`: what `source` was made from, "" if it was generated; with it, `source` is printed, as it is in no file.
 	function compare.report(name, message, source, original)
 		compare.failures = compare.failures + 1
 		if compare.failures <= 20 then
 			outside.print("FAIL " .. name .. ": " .. message)
-			if original then
-				local at = 1
-				while source:byte(at) == original:byte(at) and at <= #source do
-					at = at + 1
-				end
-				outside.print(("%q"):format(source:sub(math.max(at - 60, 1), at + 120)))
-			end
+			if original then outside.print(("%q"):format(source)) end
 		end
 	end
 

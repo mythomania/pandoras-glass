@@ -4,10 +4,10 @@
 --   calling({ c, memory, source, log, exit, environment, execute, read_input })(action, given, state, more): doesn't return. given: what came after the action's name: a JSON object, a path, or "". more: the other arguments; after a JSON object, the first that isn't an option is the path
 --     state: the folder that `state=` named, or nil: where the system has such things
 --     source: where the program's files are, for starting it. exit(status), environment(name), execute(line): os.exit, os.getenv and os.execute. read_input(): all of the standard input. write(text): to the standard output
-local earlier_name = require("files.former_app_name")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local asks = require("pdog.open_requests")
+local request_socket = require("linux.request_socket")
 local json = require("web.json")
 
 -- How long an instance may take until it listens, and how long one that is ending may take to be gone; between two looks at it (ms).
@@ -32,12 +32,13 @@ end
 --:   read_input = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
 	local c, memory, log = o.c, o.memory, o.log
 	local files = require("linux.files")(c, memory)
-	local on_disk, join = files.on_disk(), require("path").join
+	local on_disk, join = files.get_file_system(), require("path").join
 	local function refuse(why)
 		log(why)
 		o.exit(asks.EXIT.wrong)
@@ -48,17 +49,17 @@ return function(o)
 		if not directory then
 			local state_home = o.environment("XDG_STATE_HOME") or ""
 			if state_home == "" then state_home = join(o.environment("HOME") or "/", ".local/state") end
-			directory = earlier_name.path_in(on_disk, state_home)
+			directory = join(state_home, "pdog")
 		end
 		-- The one that runs is known by the folder that it was to use, also where that can't be written to and another stands in for it.
 		local known_as = directory
-		local place = require("linux.app_folders")(c, memory, files, o.environment, nil).state_place_for(known_as)
-		local folder = place.place_path
+		local place = require("linux.app_folders")(c, memory, files, o.environment, nil).choose_state_folder(known_as)
+		local folder = place.path
 		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
 		local function sockets_there()
 			--: returns(List(String))
 			local there = {} --: is(there, List(String))
-			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+			for _, one in ipairs({ folder, unpack(place.list_other_existing_paths()) }) do
 				local path = one .. "/asked/answer.socket"
 				if on_disk.find_file_type(path) then there[#there + 1] = path end
 			end
@@ -86,8 +87,8 @@ return function(o)
 		local thing = fields.thing
 		if type(thing) == "string" then fields.thing = on_disk.path_from_native_path(thing) or thing end
 		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-		local ok, trouble = on_disk.make_private(folder)
-		if ok then ok, trouble = on_disk.make_private(folder .. "/asked") end
+		local ok, trouble = on_disk.create_private_directories(folder)
+		if ok then ok, trouble = on_disk.create_private_directories(folder .. "/asked") end
 		local input_path = asks.input_path(folder .. "/asked", ticket)
 		local has_input = false
 		if ok and asks.TAKES_INPUT[action] and fields.thing == nil and fields.new == nil then
@@ -96,14 +97,15 @@ return function(o)
 				local input = o.read_input()
 				if input and input ~= "" then
 					has_input = true
-					ok, trouble = on_disk.replace_file(input_path, input, true)
+					ok, trouble = on_disk.replace_file_without_sync(input_path, input)
 				end
 			end
 		end
 		local carried
-		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes")(c).unix_time, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
-		local socket = require("linux.sockets")(c, memory, log)
-		local await, answer, is_started, left = require("linux.request_socket").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(c).now_unix_seconds, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
+		local socket = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop(c, memory, log)
+		local await, answer, is_started, left = request_socket.create_request_sender(socket), nil, false, STARTS_WITHIN_MS
+		local error_code = nil --: is(error_code, Optional(request_socket.RequestErrorCode))
 		local function quoted(text)
 			--: is(text, String)
 			--: returns(String)
@@ -112,11 +114,11 @@ return function(o)
 		-- The result that the app left before it ended (pdog.startup.action_results).
 		local function left_result()
 			--: returns(Optional(String))
-			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+			for _, one in ipairs({ folder, unpack(place.list_other_existing_paths()) }) do
 				local path = asks.result_path(one .. "/asked", ticket)
 				local result = on_disk.read_file(path)
 				if result then
-					on_disk.remove(path)
+					on_disk.remove_file_or_link(path)
 					return result
 				end
 			end
@@ -133,8 +135,7 @@ return function(o)
 		end
 		local turn = 0
 		while ok and carried do
-			local runs = false
-			for _, instance in ipairs(earlier_name.instances(known_as)) do runs = runs or require("linux.notify_running_instance")(c, memory, instance) end
+			local runs = require("linux.notify_running_instance").notify_running_instance(c, memory, "pdog " .. known_as)
 			if not runs and not is_started then
 				is_started = true
 				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/pdog"), state and quoted("state=" .. known_as) or "")) ~= 0 then
@@ -145,14 +146,14 @@ return function(o)
 			-- One that runs listens already, unless it is ending: then it has taken nothing, and the next one is to.
 			local within = runs and not is_started and math.min(left, ENDS_WITHIN_MS) or left
 			repeat
-				answer, trouble = await(socket_at(turn), ticket, 0)
+				answer, trouble, error_code = await(socket_at(turn), ticket, 0)
 				turn = turn + 1
 				local is_waiting = not answer and on_disk.find_file_type(carried) ~= nil
 				if is_waiting then
-					socket.wait(AGAIN_MS)
+					socket.wait_for_events(AGAIN_MS)
 					left, within = left - AGAIN_MS, within - AGAIN_MS
 				end
-			until not is_waiting or trouble ~= "nobody is there" or within <= 0
+			until not is_waiting or error_code ~= "nobody_listens" or within <= 0
 			if not answer and not on_disk.find_file_type(carried) then answer, trouble = result_of_taken(), "the app ended first" end
 			if answer or not on_disk.find_file_type(carried) or left <= 0 then break end
 		end
@@ -160,8 +161,8 @@ return function(o)
 		local status = said and tonumber(said)
 		if not status or not text then
 			-- If nobody took it, the next start isn't to do what this one gave up on.
-			if carried then on_disk.remove(carried) end
-			if has_input then on_disk.remove(input_path) end
+			if carried then on_disk.remove_file_or_link(carried) end
+			if has_input then on_disk.remove_file_or_link(input_path) end
 			log("No answer: " .. tostring(trouble or "malformed reply"))
 			return o.exit(asks.EXIT.unreachable)
 		end

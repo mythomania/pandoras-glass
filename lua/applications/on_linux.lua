@@ -1,7 +1,7 @@
 -- The desktop's menu on Linux, with what it takes to start one of its programs: where the .desktop files are (XDG Base Directory Specification), PATH, and the environment.
 --
 --   on_linux(options) -> an application.Applications. options:
---     spawn: linux.detached_process's start. This file is the only one that gets it, and it only ever runs what a .desktop file of the menu's folders names, or systemd-run with that.
+--     spawn: linux.detached_process's StartDetachedProcess. This file is the only one that gets it, and it only ever runs what a .desktop file of the menu's folders names, or systemd-run with that.
 --     getenv, kind(path), read_file(path): of this computer. folder_at(path) -> a Folder. tools
 --   A program gets the environment that this one was started with, as from a desktop's menu, but not the right to come to the front that was meant for this one.
 --   Where the user's systemd can be reached, that starts it, as a service of its own, app-pdog-NAME-N.service in app.slice, as KDE does it (systemd.io/DESKTOP_ENVIRONMENTS): it's
@@ -13,6 +13,7 @@ local folders = require("folders.folder")
 local results = require("results")
 
 --: Options = { event_loop = results.EventLoop, spawn = apart.StartDetachedProcess, getenv = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), get_folder = Function({ String }, { folders.Folder }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

@@ -19,6 +19,8 @@ local M = {}
 --: local Json = json.Json
 
 M.OWN = "application/x-pdog-things"
+-- Offered beside OWN: a folder that was dragged out of the path at a window's name. What takes it doesn't move it by itself.
+M.DRAGGED_OUT_OF_FOLDER_PATH = "application/x-pdog-dragged-out-of-folder-path"
 
 -- For programs that accept a picture but not a file, such as text editors that support pictures.
 local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", avif = "image/avif", bmp = "image/bmp", svg = "image/svg+xml" }
@@ -54,15 +56,15 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	end
 	local own = json.serialize_surrogateescape({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
 	local first = all[1]
-	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
+	local picture, picture_path = first and #all == 1 and PICTURES[texts.lowercase_ascii(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
 	local types = { M.OWN } --: is(types, List(String))
 	if #addresses > 0 or #loose > 0 then types = { M.OWN, "text/uri-list", "x-special/gnome-copied-files" } end
 	if picture and picture_path then types[#types + 1] = picture end
 	local text = #paths > 0 and selections.create_text_source(table.concat(paths, "\n")) or nil
-	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
-	local keeps, plain = { M.OWN }, text and text.types[1] --: is(keeps, List(String))
+	for _, mime in ipairs(text and text.media_types or {}) do types[#types + 1] = mime end
+	local keeps, plain = { M.OWN }, text and text.media_types[1] --: is(keeps, List(String))
 	if plain then keeps[#keeps + 1] = plain end
-	return { allows_move = verb == "carry" and #addresses > 0, types = types, types_to_store = keeps, provide_data = function(mime, give)
+	return { allows_move = verb == "carry" and #addresses > 0, media_types = types, media_types_to_store = keeps, provide_data = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then as_files(function(files) give(files and table.concat(files, "\r\n") .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then as_files(function(files) give(files and (verb == "take" and "cut" or "copy") .. "\n" .. table.concat(files, "\n")) end)
@@ -77,7 +79,7 @@ function M.instead(offered, given, address)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
 	--: returns(selections.DataSource)
-	return { types = { M.OWN, "text/uri-list", given.type }, types_to_store = { M.OWN, given.type }, provide_data = function(mime, give)
+	return { media_types = { M.OWN, "text/uri-list", given.type }, media_types_to_store = { M.OWN, given.type }, provide_data = function(mime, give)
 		if mime == M.OWN then return offered.provide_data(mime, give) end
 		given.write(function(content)
 			if not content or mime == given.type then return give(content) end

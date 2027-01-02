@@ -27,8 +27,9 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
---: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
+--: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.ChangeLog }
 --: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.HostedSite), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 -- An error: they can't be used.
 local function read_settings(own)
@@ -105,7 +106,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Sharing)
-	local noted, settings, handing, problem = changes.new(), read_settings(declared_settings.NONE.sharing), nil, nil
+	local noted, settings, handing, problem = changes.create_change_log(), read_settings(declared_settings.NONE.sharing), nil, nil
 	--: is(handing, Optional(servers.HostedSite)); is(problem, Optional(String))
 	-- Those that are there stay connected when it's turned off and on, or changed.
 	local known = {} --: is(known, List(devices.Device))
@@ -194,16 +195,16 @@ function M.new(o)
 		return {}
 	end)
 	return { changes = noted, stop = stop, settings = function()
-		noted:read("sharing")
+		noted:record_read("sharing")
 		return settings
 	end, handing = function()
-		noted:read("sharing")
+		noted:record_read("sharing")
 		return handing
 	end, problem = function()
-		noted:read("sharing")
+		noted:record_read("sharing")
 		return problem
 	end, is_preparing = function()
-		noted:read("sharing")
+		noted:record_read("sharing")
 		return is_preparing
 	end, change = function(f) return o.settings.change({ f(o.settings.now().sharing) }) or problem end, bases = bases }
 end

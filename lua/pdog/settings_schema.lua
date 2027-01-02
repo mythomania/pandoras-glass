@@ -111,7 +111,15 @@ local function read_list_filters(at, kind)
 		local ids = {} --: is(ids, List(String))
 		for i, one in ipairs(group.choices) do ids[i] = one.id end
 		local chosen = list(choice(ids), nil, group.discriminator ~= "text" and 1 or nil) --: is(chosen, declared.ValueType(List(String)))
-		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.discriminator == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
+		local description = group.label .. (group.discriminator == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items."
+		local default = kind.default_filter and kind.default_filter[group.id]
+		local setting_of_group = optional(at, "filter_" .. group.id, chosen, description, default and { unset = default } or nil)
+		if default and setting_of_group.value == nil then
+			local default_ids = {} --: is(default_ids, List(String))
+			for id in default:gmatch("%S+") do default_ids[#default_ids + 1] = id end
+			setting_of_group.value = default_ids
+		end
+		out[group.id] = setting_of_group
 	end
 	return out
 end
@@ -174,6 +182,7 @@ function TypingHelp.read(at)
 		problem_markers = setting(at, "problem_markers", SWITCH, true, "Mark errors in the text."),
 		completion_suggestions = setting(at, "completion_suggestions", SWITCH, true, "Show suggestions while typing."),
 		hover_explanations = setting(at, "hover_explanations", SWITCH, true, "Show documentation on hover."),
+		replace_text_while_typing = setting(at, "replace_text_while_typing", SWITCH, true, "Replace text while typing, such as :smile: with the emoji."),
 	}, TypingHelp)
 end
 
@@ -265,7 +274,7 @@ end
 local MODES = "fit: scaled to fit inside the window. cover: scaled to fill the window, edges cropped. stretch: stretched to the window. center: original size. tile: repeated. mirrored_tile: repeated, every second copy mirrored. "
 	.. "nine_patch: corners keep their size, the rest is stretched. tiled_nine_patch: corners keep their size, the rest is repeated."
 local EDGES = "Nine-patch edge widths, in pixels of the image: top, right, bottom, left. Default: the marks of a .9.png file, otherwise a third of the shorter side."
-local MODE, FOUR_EDGES = choice(filling.MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.ValueType(List(Number)))
+local MODE, FOUR_EDGES = choice(filling.FIT_MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.ValueType(List(Number)))
 
 local Picture = {}
 Picture.__index = Picture
@@ -656,6 +665,21 @@ function Desktop.read(at)
 	}, Desktop)
 end
 
+local Notifications = {}
+Notifications.__index = Notifications
+function Notifications.read(at)
+	--: is(at, At)
+	--: returns(Notifications)
+	return setmetatable({
+		show_from_other_programs = setting(at, "show_from_other_programs", SWITCH, false, "Show the notifications of other programs, instead of the program that the desktop has for it."),
+		phone_server = setting(at, "phone_server", TEXT, "", "URL of an ntfy server that passes notifications on to the phone. Whoever runs it can read them."),
+		phone_topic = setting(at, "phone_topic", TEXT, "", "The topic that the ntfy app on the phone is subscribed to. Without access control on the server, whoever knows its name can read it."),
+		phone_access_token_file = setting(at, "phone_access_token_file", TEXT, "", "Path of a file with the access token of the topic, if it needs one. Passwords are never kept here."),
+		phone_sources = setting(at, "phone_sources", list(choice({ "questions", "other_programs" })), {}, "Which notifications go to the phone, too. questions: what a program asks through this app. other_programs: those that show_from_other_programs is about."),
+		show_from_phone = setting(at, "show_from_phone", SWITCH, false, "Show here, too, what others send to the topic of the phone."),
+	}, Notifications)
+end
+
 local NOTATIONS, SHOWN = {}, {} --: is(NOTATIONS, List(String)); is(SHOWN, List(String))
 for i, one in ipairs(notations.all_notations) do NOTATIONS[i], SHOWN[i] = one.id, one.id .. ": " .. one.label end
 
@@ -693,6 +717,7 @@ function Settings.read(at)
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
+		notifications = Notifications.read(section(at, "notifications", "Where notifications are shown.")),
 		tabs = Tabs.read(section(at, "tabs", "Tabs: several files and folders in one window.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys. A command can have arguments: \"set_property name=rating value=5\"."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),

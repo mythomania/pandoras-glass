@@ -11,7 +11,7 @@ local steam_store = require("services.steam_store")
 local stores = require("app_stores.store")
 local xml = require("net.xml")
 
---: Options = { tools = results.EventLoop, connection = services.Connection, read_html = Function({ String }, { xml.Element }), language = String, country = String, store_address = String }
+--: Options = { tools = results.EventLoop, connection = services.Connection, read_html = Function({ String }, { xml.XmlElement }), language = String, country = String, store_address = String }
 
 -- Steam uses hundredths for all currencies, even those without a smaller unit.
 local function price_of(currency, now, usual)
@@ -41,7 +41,7 @@ return function(options)
 						local tags, released = {}, data.release_date
 						--: is(tags, List(String))
 						for _, genre in ipairs(data.genres or {}) do tags[#tags + 1] = genre.description end
-						told_more(results.success(stores.details(html.text(options.read_html(data.about_the_game or data.short_description or "")), tags, released and released.date or "")))
+						told_more(results.success(stores.details(html.get_visible_text(options.read_html(data.about_the_game or data.short_description or "")), tags, released and released.date or "")))
 					end)
 				end }
 			end

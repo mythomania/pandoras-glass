@@ -14,13 +14,13 @@ local SHARE, LEAST_PIXELS = 1 / 4, 2 ^ 24
 
 return function(sys, settings, log)
 	--: is(sys, abilities.Computer); is(settings, settings_of.Settings); is(log, Function({ String }, {}))
-	--: returns(converting.ManyConverting)
+	--: returns(converting.BatchConverter)
 	local start, room_for_work = sys.start_image_converter, sys.get_available_capacity
 	local function quality() return settings.now().edited_jpeg_quality.value end
-	return converting.new({ part_files = sys.files, random_text = sys.random_bytes, log_converting = log, new_converter = function()
-		if start then return apart.start(function() return start(quality()) end) end
-		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_to_convert = function(from, told) return sys.open_image_source(from, told, nil) end, image_writing = sys.image_encoder, new_jpeg_quality = quality }), nil
-	end, converting_room = function()
+	return converting.create_batch_converter({ file_system = sys.files, random_bytes = sys.random_bytes, log = log, create_converter = function()
+		if start then return apart.create_conversion_client(function() return start(quality()) end) end
+		return converting_here.create_in_process_converter({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_image = function(from, told) return sys.open_image_source(from, told, nil) end, image_encoder = sys.image_encoder, get_new_jpeg_quality = quality }), nil
+	end, get_capacity = function()
 		local room = room_for_work and room_for_work()
 		if not start or not room then return 1, LEAST_PIXELS end
 		local bytes = (room.free_memory_bytes or 0) * SHARE

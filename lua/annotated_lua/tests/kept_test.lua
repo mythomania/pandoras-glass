@@ -73,6 +73,8 @@ local function new_store(entries, pause, is_lost)
 		end
 		return HEX:format(outside.sha256(table.concat(parts)):byte(1, 32))
 	end
+	function store.entry_key(name, ...) return store.key("entry", name, ...) end
+	function store.beside(key, ...) return store.key("beside", key, ...) end
 	function store.encode(list)
 		local parts = {}
 		for index = 1, #list do
@@ -116,8 +118,13 @@ local function new_store(entries, pause, is_lost)
 		end
 		return entries[key]
 	end
-	function store.has(key)
-		return find(key) ~= nil
+	function store.has(...)
+		for _, key in ipairs({ ... }) do
+			if find(key) == nil then
+				return false
+			end
+		end
+		return true
 	end
 	function store.get(key)
 		local found = find(key)
@@ -132,7 +139,7 @@ local function new_store(entries, pause, is_lost)
 end
 
 -- The checker as this file reads it, with modules of its own: check.lua is a program that no file can require, and has
--- to find the same modules as what is looked at here. tests/mistakes_test.lua plants a mistake in what is read.
+-- to find the same modules as what is looked at here.
 local load_inside
 do
 	local loaded, globals = {}, outside.globals()
@@ -204,8 +211,8 @@ local function check_tree(tree, how)
 		end
 		given.arguments = arguments
 		function given.read(path)
-			-- All functions without declared types are errors here, so what is kept of them shows in what is printed.
-			return tree[path] or path == "data/conventions/undeclared_functions.txt" and "" or error("cannot read " .. path, 0)
+			-- All functions without declared types , all undeclared interfaces and all loaded implementations are errors here, so what is kept of them shows in what is printed.
+			return tree[path] or path:find("^data/conventions/") and "" or error("cannot read " .. path, 0)
 		end
 		function given.clock()
 			return 0
@@ -243,9 +250,9 @@ local function check_tree(tree, how)
 				finished = finished + 1
 			end
 			-- checker.lua: what is read of a file while only kept results are looked for is there when it is asked again.
-			local get, key_of, required, gets = store.get, store.key, {}, {}
-			function store.key(kind, ...)
-				local key = key_of(kind, ...)
+			local get, key_of, required, gets = store.get, store.entry_key, {}, {}
+			function store.entry_key(name, kind, ...)
+				local key = key_of(name, kind, ...)
 				required[key] = kind == "requires" or nil
 				return key
 			end
@@ -476,14 +483,28 @@ local function fail(label, text)
 	end
 end
 
+-- A repository that a step failed on: the whole tree before the step, and the files that the step changed or removed.
+local function print_repository_before_and_after_step(tree_before, tree_after)
+	for path, source in in_order(tree_before) do outside.print("=== " .. path .. "\n" .. source) end
+	outside.print("==== the step that failed")
+	for path, source in in_order(tree_after) do
+		if tree_before[path] ~= source then outside.print("=== " .. path .. "\n" .. source) end
+	end
+	for path in in_order(tree_before) do
+		if not tree_after[path] then outside.print("=== " .. path .. " gone") end
+	end
+end
+local has_printed_repository = false
+
 -- A series of steps on one repository: each lane has a cache of its own, and what the tree was when it last used it.
 local function new_series(name, random)
 	local lanes = {}
 	for _, lane in ipairs(LANES) do
 		lanes[lane] = { entries = {}, tree = {}, had_errors = {} }
 	end
+	local previous_tree = {}
 	-- tree: after the step. walked?: the files that `kept` walks, if the step says so
-	return function(label, tree, walked)
+	local function check_step(label, tree, walked)
 		steps = steps + 1
 		label = name .. " " .. steps .. ": " .. label
 		local alone = check_tree(tree, {})
@@ -558,6 +579,18 @@ local function new_series(name, random)
 			end
 			state.tree, state.had_errors = tree, with_errors
 		end
+	end
+	return function(label, tree, walked)
+		local failures_before = failures
+		-- Also prints the repository if check.lua or this test raises an error.
+		local ran, problem = pcall(check_step, label, tree, walked)
+		if not has_printed_repository and (not ran or failures > failures_before) then
+			has_printed_repository = true
+			outside.print(("seed %s: the repository at step %s"):format(outside.arguments[1] or "1", label))
+			print_repository_before_and_after_step(previous_tree, tree)
+		end
+		if not ran then error(problem, 0) end
+		previous_tree = tree
 	end
 end
 

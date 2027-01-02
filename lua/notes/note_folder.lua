@@ -17,6 +17,7 @@ local M = {}
 
 --: local Running = results.Operation
 --: Options = { tools = results.EventLoop, now_unix_seconds = Function({}, { Number }), folder = folders.Folder, is_note = Function({ String }, { Boolean }), is_hidden = Function({ String }, { Boolean }), trash = Optional(String), files_in = String }
+--: is_data_type(Options)
 
 -- folder: nil for the outermost
 --: Followed = { folder = Optional(folders.Subfolder), running = Running }

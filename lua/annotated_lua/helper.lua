@@ -1,4 +1,4 @@
--- The checker as a Helper of lua/writing/language_assistant.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
+-- The checker as a LanguageAssistant of lua/writing/language_assistant.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
 -- texts that are open. What it says of a text is what a new check of the same texts says.
 --
 -- helper(outside, { tools, read, list }) -> helper, texts. outside: of starting.lua. tools: { now_ms, schedule } of lua/results.lua. read, list: as in texts.lua
@@ -385,7 +385,7 @@ return function(outside, options)
 
 	-- What is told ------------------------------------------------------------------------------------------------------
 	local function place_of(path, from, to)
-		return { name = path, from_byte = from - 1, to_byte = to }
+		return { relative_path = path, start_byte = from - 1, end_byte = to }
 	end
 	-- As the places of a problem are bytes, those behind the end of a text are at its end.
 	local function told_problem(path, one)
@@ -395,7 +395,7 @@ return function(outside, options)
 			message[#message + 1] = one.text
 		end
 		local function add(place, words)
-			related[#related + 1] = { related_place = place_of(place.file or path, place.from, math.max(place.to, place.from - 1)), how_related = words or "here" }
+			related[#related + 1] = { related_location = place_of(place.file or path, place.from, math.max(place.to, place.from - 1)), relation_description = words or "here" }
 		end
 		for _, place in ipairs(one.places or {}) do
 			add(place, place.text)
@@ -407,15 +407,15 @@ return function(outside, options)
 			message[#message + 1] = "help: " .. one.help
 		end
 		local from = math.min(one.from, #text + 1)
-		return { from_byte = from - 1, to_byte = math.max(from - 1, math.min(one.to, #text)), diagnostic_severity = "mistake", message = table.concat(message, "\n"),
-			related_places = #related > 0 and related or nil, list_fixes = function(told)
+		return { start_byte = from - 1, end_byte = math.max(from - 1, math.min(one.to, #text)), diagnostic_severity = "mistake", message = table.concat(message, "\n"),
+			related_locations = #related > 0 and related or nil, list_fixes = function(told)
 				local fixes = {}
 				if one.fix then
 					local changes = {}
 					for index, edit in ipairs(one.fix.edits) do
-						changes[index] = { name = path, from_byte = edit.from_byte, to_byte = edit.to_byte, text = edit.replacement }
+						changes[index] = { relative_path = path, start_byte = edit.from_byte, end_byte = edit.to_byte, new_text = edit.replacement }
 					end
-					fixes[1] = { title = one.fix.title, changes = changes }
+					fixes[1] = { title = one.fix.title, file_edits = changes }
 				end
 				return results.deliver_later(tools, told, results.success(fixes))
 			end }
@@ -637,14 +637,14 @@ return function(outside, options)
 		local found = by_state[path] and by_state[path].state == state and fields_to(path, by_state[path].list, name, targets) or nil
 		if not found then
 			local _, facts, at, check = check_file(USES, path, nil, function(at)
-				found = at and fields_to(path, cache.get(cache.key("uses", at)), name, targets)
+				found = at and fields_to(path, cache.get(cache.beside(at, "uses")), name, targets)
 				return not found
 			end)
 			if not found and facts then
 				local whole = new_naming(path, facts.chunk, (texts.find_names(path, facts.chunk)), { facts = facts, file_of = check.file_of, parts_of = parts_of, library = library })
 				local list = list_fields(path, whole)
 				if at then
-					cache.put(cache.key("uses", at), list)
+					cache.put(cache.beside(at, "uses"), list)
 				else
 					by_state[path] = { state = state, list = list }
 				end
@@ -653,10 +653,10 @@ return function(outside, options)
 		end
 		local seen = {}
 		for _, one in ipairs(places) do
-			seen[one.name .. " " .. one.from_byte] = true
+			seen[one.relative_path .. " " .. one.start_byte] = true
 		end
 		for _, one in ipairs(found or {}) do
-			if not seen[path .. " " .. one.from_byte] then
+			if not seen[path .. " " .. one.start_byte] then
 				places[#places + 1] = one
 			end
 		end
@@ -721,10 +721,10 @@ return function(outside, options)
 			end
 		end
 		table.sort(places, function(a, b)
-			if a.name ~= b.name then
-				return a.name < b.name
+			if a.relative_path ~= b.relative_path then
+				return a.relative_path < b.relative_path
 			end
-			return a.from_byte < b.from_byte
+			return a.start_byte < b.start_byte
 		end)
 		return results.success(places)
 	end
@@ -764,7 +764,7 @@ return function(outside, options)
 			texts.open(path, new)
 			return later(told, results.success(open_text(path, new)))
 		end
-		own = { name = path, content = content, list_problems = function(told)
+		own = { relative_path = path, content = content, list_problems = function(told)
 			return ask(path == current and ASKED or PROBLEMS, told, function()
 				local text, hash = read(path)
 				local list = look(path == current and ASKED or PROBLEMS, path, text, hash, false)
@@ -774,12 +774,12 @@ return function(outside, options)
 				end
 				return results.success(all)
 			end)
-		end, change = change, edit = function(edits, told)
+		end, replace_content = change, apply_text_edits = function(edits, told)
 			local changes = {}
 			for index, one in ipairs(edits) do
-				changes[index] = { name = path, from_byte = one.from_byte, to_byte = one.to_byte, text = one.text }
+				changes[index] = { relative_path = path, start_byte = one.start_byte, end_byte = one.end_byte, new_text = one.new_text }
 			end
-			local new, why = helpers.apply(content, path, changes)
+			local new, why = helpers.apply_file_edits(content, path, changes)
 			if not new then
 				return later(told, results.failed(why))
 			end
@@ -794,7 +794,7 @@ return function(outside, options)
 			return ask(ASKED, told, function()
 				return find_definitions(path, at_byte)
 			end)
-		end, find_uses = function(at_byte, told)
+		end, find_references = function(at_byte, told)
 			return ask(USES, told, function()
 				return find_uses(path, at_byte)
 			end)
@@ -810,14 +810,14 @@ return function(outside, options)
 	return { open = function(new, told)
 		if is_closed then
 			return later(told, results.failed("it's closed"))
-		elseif not new.name:find("%.lua$") then
-			return later(told, results.failed(new.name .. " isn't a Lua file"))
-		elseif opened[new.name] then
-			return later(told, results.failed(new.name .. " is open already"))
+		elseif not new.relative_path:find("%.lua$") then
+			return later(told, results.failed(new.relative_path .. " isn't a Lua file"))
+		elseif opened[new.relative_path] then
+			return later(told, results.failed(new.relative_path .. " is open already"))
 		end
-		texts.open(new.name, new.content)
-		current = new.name
-		return later(told, results.success(open_text(new.name, new.content)))
+		texts.open(new.relative_path, new.content)
+		current = new.relative_path
+		return later(told, results.success(open_text(new.relative_path, new.content)))
 	end, close = function(told)
 		is_closed = true
 		for path in pairs(opened) do

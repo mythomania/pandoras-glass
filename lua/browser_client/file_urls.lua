@@ -35,7 +35,7 @@ local MEDIA_TYPES = { mov = "video/quicktime", m4a = "audio/mp4", mp4 = "video/m
 function M.media_type(name)
 	--: is(name, String)
 	--: returns(Optional(String))
-	return MEDIA_TYPES[texts.fold(name:match("%.([^.]*)$") or "")]
+	return MEDIA_TYPES[texts.lowercase_ascii(name:match("%.([^.]*)$") or "")]
 end
 
 function M.address(browser, part, kind)

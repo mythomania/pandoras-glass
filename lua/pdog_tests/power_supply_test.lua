@@ -16,7 +16,6 @@ function M.a_laptop_that_is_made_up()
 	}
 	local changed
 	local supply = kernel_supply.supply(world.tools, function(told) return results.deliver_later(world.tools, told, results.success(supplies)) end, function(f) changed = f return function() changed = nil end end)
-	supply = require("power.power_supply_observer").PowerSupply(supply, world.watcher)
 	local state = world.value(supply.find_state)
 	eq(state.is_plugged_in, false)
 	eq(#state.batteries, 1)

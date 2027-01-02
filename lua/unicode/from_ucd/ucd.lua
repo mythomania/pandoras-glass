@@ -1,75 +1,84 @@
--- Reads the files of the Unicode Character Database, for the tools here that make Lua data from it.
+-- Reads files of the Unicode Character Database, for the scripts that generate Lua data from them.
 --
---   dofile(root .. "lua/unicode/from_ucd/ucd.lua")(folder) -> ucd. folder: files of one version, from https://www.unicode.org/Public/<version>/ucd/, all in it
---     itself; what is in extracted/ there may also be in such a folder here
---   ucd.version(name) -> the version that the first line of the file says, or "unknown". name: without .txt, as in all of these
---   ucd.rows(name) -> an iterator over the lines with data: the fields of each, without the spaces around them and the comment
---   ucd.ranges(name, property) -> a list of { first, last, value }, in the order of the file. property?: only the lines "range; property; value" of this one.
---     Their value is true if the property is one that code points just have
---   ucd.values(name, default, property) -> the value of each code point, from 0: of ranges, else what the file says of those that are missing, else default
+--   local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(folder)
 --
---   ucd.list(items, per_line, indentation) -> numbers or texts as the lines of a Lua table
-local LAST = 0x10FFFF
+-- folder: Contains the files of one version from https://www.unicode.org/Public/<version>/ucd/, without their subfolders. Only the files
+-- from extracted/ can also be in a subfolder with this name.
+--
+-- The functions take file names without ".txt".
+local MAX_CODE_POINT = 0x10FFFF
 
 return function(folder)
 	local ucd = {}
 
-	local function lines(name)
-		local file = io.open(folder .. "/" .. name .. ".txt", "rb") or assert(io.open(folder .. "/extracted/" .. name .. ".txt", "rb"))
+	local function read_lines(file_name)
+		local file = io.open(folder .. "/" .. file_name .. ".txt", "rb") or assert(io.open(folder .. "/extracted/" .. file_name .. ".txt", "rb"))
 		return file:lines()
 	end
 
-	local function fields_of(text)
+	local function split_fields(text)
 		local fields = {}
 		for field in (text .. ";"):gmatch("%s*([^;]-)%s*;") do fields[#fields + 1] = field end
 		return fields
 	end
 
-	local function range_of(fields, property)
-		local first, last = (fields[1] or ""):match("^(%x+)%.*(%x*)$")
-		if not first or property and fields[2] ~= property then return nil end
-		return { first = tonumber(first, 16), last = tonumber(last ~= "" and last or first, 16), value = fields[property and 3 or 2] or true }
+	local function range_from_fields(fields, property)
+		local first_digits, last_digits = (fields[1] or ""):match("^(%x+)%.*(%x*)$")
+		if not first_digits or property and fields[2] ~= property then return nil end
+		return {
+			first_code_point = tonumber(first_digits, 16), last_code_point = tonumber(last_digits ~= "" and last_digits or first_digits, 16),
+			value = fields[property and 3 or 2] or true,
+		}
 	end
 
-	function ucd.version(name) return lines(name)():match("%-(%d+%.%d+%.%d+)%.txt") or "unknown" end
+	-- Returns the Unicode version in the first line of a file, or "unknown".
+	function ucd.read_version(file_name) return read_lines(file_name)():match("%-(%d+%.%d+%.%d+)%.txt") or "unknown" end
 
-	function ucd.rows(name)
-		local next_line = lines(name)
+	-- Returns an iterator over the lines with data. It returns the list of fields, without the spaces around them and without comments.
+	function ucd.iterate_rows(file_name)
+		local next_line = read_lines(file_name)
 		return function()
 			for line in next_line do
 				local text = line:match("^[^#]*")
-				if text:find("%S") then return fields_of(text) end
+				if text:find("%S") then return split_fields(text) end
 			end
 		end
 	end
 
-	function ucd.ranges(name, property)
+	-- Returns a list of { first_code_point, last_code_point, value }, in the order of the file.
+	-- property: Only read lines of the form "range; property; value". The value is true for binary properties. If nil, the lines have the
+	-- form "range; value".
+	function ucd.read_ranges(file_name, property)
 		local ranges = {}
-		for fields in ucd.rows(name) do ranges[#ranges + 1] = range_of(fields, property) end
+		for fields in ucd.iterate_rows(file_name) do ranges[#ranges + 1] = range_from_fields(fields, property) end
 		return ranges
 	end
 
-	function ucd.values(name, default, property)
+	-- Returns the value of each code point by its number. Code points that the file doesn't list have the value of its "@missing" lines, or
+	-- else
+	-- default_value. property: As in read_ranges.
+	function ucd.read_values(file_name, default_value, property)
 		local values = {}
-		for cp = 0, LAST do values[cp] = default end
-		local function set(range)
-			for cp = range.first, range.last do values[cp] = range.value end
+		for code_point = 0, MAX_CODE_POINT do values[code_point] = default_value end
+		local function set_range(range)
+			for code_point = range.first_code_point, range.last_code_point do values[code_point] = range.value end
 		end
-		for line in lines(name) do
-			local missing = line:match("^#%s*@missing:%s*([^#]*)")
-			local range = missing and range_of(fields_of(missing), property)
-			if range then set(range) end
+		for line in read_lines(file_name) do
+			local missing_text = line:match("^#%s*@missing:%s*([^#]*)")
+			local range = missing_text and range_from_fields(split_fields(missing_text), property)
+			if range then set_range(range) end
 		end
-		for _, range in ipairs(ucd.ranges(name, property)) do set(range) end
+		for _, range in ipairs(ucd.read_ranges(file_name, property)) do set_range(range) end
 		return values
 	end
 
-	function ucd.list(items, per_line, indentation)
-		local out = {}
-		for i = 1, #items, per_line do
-			out[#out + 1] = indentation .. table.concat(items, ", ", i, math.min(i + per_line - 1, #items)) .. ","
+	-- Returns the items as lines of a Lua table.
+	function ucd.format_items(items, items_per_line, indentation)
+		local lines = {}
+		for index = 1, #items, items_per_line do
+			lines[#lines + 1] = indentation .. table.concat(items, ", ", index, math.min(index + items_per_line - 1, #items)) .. ","
 		end
-		return table.concat(out, "\n")
+		return table.concat(lines, "\n")
 	end
 
 	return ucd

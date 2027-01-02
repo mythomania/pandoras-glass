@@ -1,9 +1,9 @@
--- Compares what draw.list draws (lua/pdog_tests/looks/cases.lua) with what Chromium, with and without a GPU (which it computes itself), and Firefox do.
+-- Compares what draw.display_list draws (lua/pdog_tests/looks/cases.lua) with what Chromium, with and without a GPU (which it computes itself), and Firefox do.
 -- One that is no further from the nearest browser than those are from each other is as good as another browser would be.
 local support = ...
 local bit = require("bit")
-local display = require("draw.list")
-local on_processor = require("draw.cpu_painter")
+local display = require("draw.display_list")
+local cpu_painter = require("draw.cpu_painter")
 local raster = require("draw.raster")
 local layout = require("text.layout")
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
@@ -15,13 +15,13 @@ local M = {}
 
 -- get: straight 0xAARRGGBB
 local function picture(w, h, get)
-	local p = { px = support.memory.UInt32s(w * h), w = w, h = h, get = get }
+	local p = { pixels = support.memory.UInt32s(w * h), width = w, height = h, get = get }
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
 			local c = get(x, y)
 			local a = rshift(c, 24)
 			local function k(shift) return lshift(math.floor(band(rshift(c, shift), 255) * a / 255 + 0.5), shift) end
-			p.px:set(y * w + x, bor(lshift(a, 24), k(16), k(8), k(0)))
+			p.pixels:set(y * w + x, bor(lshift(a, 24), k(16), k(8), k(0)))
 		end
 	end
 	return p
@@ -53,7 +53,7 @@ local function differ(a, b, i, scale)
 	local cx, cy = ((i - 1) % ACROSS) * CELL * scale, math.floor((i - 1) / ACROSS) * CELL * scale
 	for y = cy, cy + CELL * scale - 1 do
 		for x = cx, cx + CELL * scale - 1 do
-			local p, q, d = a.px:get(y * a.stride + x), b.px:get(y * b.stride + x), 0
+			local p, q, d = a.pixels:get(y * a.stride + x), b.pixels:get(y * b.stride + x), 0
 			for s = 0, 16, 8 do d = math.max(d, math.abs(band(rshift(p, s), 255) - band(rshift(q, s), 255))) end
 			most = math.max(most, d)
 			if d > 1 then more = more + 1 end
@@ -70,8 +70,8 @@ local function bmp(p)
 		return table.concat(out)
 	end
 	local rows = {}
-	for y = p.h - 1, 0, -1 do for x = 0, p.w - 1 do rows[#rows + 1] = le(p.get(x, y) % 2 ^ 32, 4) end end
-	local head = le(108, 4) .. le(p.w, 4) .. le(p.h, 4) .. le(1, 2) .. le(32, 2) .. le(3, 4) .. le(#rows * 4, 4) .. le(0, 16)
+	for y = p.height - 1, 0, -1 do for x = 0, p.width - 1 do rows[#rows + 1] = le(p.get(x, y) % 2 ^ 32, 4) end end
+	local head = le(108, 4) .. le(p.width, 4) .. le(p.height, 4) .. le(1, 2) .. le(32, 2) .. le(3, 4) .. le(#rows * 4, 4) .. le(0, 16)
 		.. le(0xff0000, 4) .. le(0xff00, 4) .. le(0xff, 4) .. le(0xff000000, 4) .. "BGRs" .. le(0, 48)
 	return "BM" .. le(14 + #head + #rows * 4, 4) .. le(0, 4) .. le(14 + #head, 4) .. head .. table.concat(rows)
 end
@@ -79,8 +79,8 @@ end
 local function compare(scale)
 	local chromium, firefox = support.program("CHROMIUM", "chromium"), support.program("FIREFOX", "firefox")
 	local pictures, fonts = all_pictures(), support.fonts()
-	local font = assert(fonts.face(support.BUNDLED))
-	local cases = support.load("looks/cases.lua")(pictures, function(text, size) return layout.new(text, { fonts = fonts.list({ font }), size = size }) end)
+	local font = assert(fonts.load_face(support.BUNDLED))
+	local cases = support.load("looks/cases.lua")(pictures, function(text, size) return layout.create_layout(text, { fonts = fonts.create_font_list({ font }), size = size }) end)
 	local w, h = CELL * ACROSS, CELL * math.ceil(#cases / ACROSS)
 	local directory = support.directory()
 	directory.write("font.ttf", support.read(support.BUNDLED))
@@ -96,23 +96,23 @@ local function compare(scale)
 	for name, zoom in pairs({ index = 1, zoomed = scale }) do directory.write(name .. ".html", (table.concat(out):gsub("body{", "body{zoom:" .. zoom .. ";"))) end
 
 	local shots, names = {}, { "ours", "chromium", "chromium with a GPU", "firefox" }
-	local s = raster.new(support.memory, w * scale, h * scale)
-	local on = on_processor(s)
+	local s = raster.create_surface(support.memory, w * scale, h * scale)
+	local on = cpu_painter.get_surface_painter(s)
 	on:fill(0, 0, w * scale, h * scale, 0xffffffff)
 	for i, c in ipairs(cases) do
 		local l = display.new()
 		c.draw(l)
 		local x, y = ((i - 1) % ACROSS) * CELL, math.floor((i - 1) / ACROSS) * CELL
 		on:clip(x * scale, y * scale, (x + CELL) * scale, (y + CELL) * scale)
-		l:draw(on, x, y, scale, support.glyphs())
+		l:draw_with_painter(on, x, y, scale, support.glyphs())
 	end
 	shots[1] = s
 	local function shot(i, ...)
 		local ok, said = support.run(100, "env", "HOME=" .. directory.path, "XDG_RUNTIME_DIR=" .. directory.path, ...)
 		assert(ok, said)
 		local image = assert(support.png.decode(directory.read(i .. ".png")))
-		assert(image.w == w * scale and image.h == h * scale, ("%s: the picture is %d by %d"):format(names[i], image.w, image.h))
-		shots[i] = { px = image.px, stride = image.w }
+		assert(image.width == w * scale and image.height == h * scale, ("%s: the picture is %d by %d"):format(names[i], image.width, image.height))
+		shots[i] = { pixels = image.pixels, stride = image.width }
 	end
 	local function in_chromium(i, ...)
 		local words = { "--headless", "--hide-scrollbars", "--force-color-profile=srgb", "--force-device-scale-factor=" .. scale, "--allow-file-access-from-files",

@@ -11,6 +11,7 @@ local own_settings = require("pdog.settings")
 
 --: Models = { opening = Optional(openings.Opening), files = Optional(model_files_of.ModelFiles), way = Optional(way.Viewer), limits = Function({}, { declared_settings.ModelLimits }) }
 --: Options = { sys = abilities.Computer, look = looks.Looks, settings = own_settings.Settings, path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
@@ -26,7 +27,7 @@ return function(o)
 	local model_opening = model_card and model_files and openings({ memory = sys.memory, schedule = sys.schedule,
 		picture = function(from, done)
 			local side = limits().max_texture_size_pixels.value
-			sys.read_image({ path = from.path, bytes = from.bytes, enlarged = nil }, { fit = { width = side, height = side } }, function(image) done(image, image and image.width, image and image.height) end)
+			sys.read_image({ path = from.path, bytes = from.bytes, vector_image_scale = nil }, { max_output_size = { width = side, height = side } }, function(image) done(image, image and image.full_width, image and image.full_height) end)
 		end,
 		drawer = require("model_3d.card_drawer")({ memory = sys.memory, card = model_card, schedule = sys.schedule, now_ms = sys.now_ms,
 			most_bytes = function() return limits().max_geometry_mebibytes.value * 2 ^ 20 end, longest_ms = function() return limits().max_draw_seconds_per_frame.value * 1000 end,

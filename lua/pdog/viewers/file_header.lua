@@ -13,25 +13,35 @@ local file_at = require("pdog.resource_file")
 local files = require("files.file")
 local json = require("web.json")
 local entries = require("image.metadata.entries")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 
 --: local Shown = entries.JsonDocumentView
---: Reading = {
---:   is_named = Function({ String }, { Boolean }),
---:   matches = Function({ String }, { Boolean }),
---:   show = Function({ files.File, Optional(String), results.ResultCallback(Optional(Shown)) }, { results.Operation }),
---:   icon = Optional(Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation })),
---: }
+local Reading = {} --: is_interface(Reading)
+function Reading.is_named(file_name)
+	--: is(file_name, String)
+	--: returns(Boolean)
+end
+function Reading.matches(file_beginning)
+	--: is(file_beginning, String)
+	--: returns(Boolean)
+end
+function Reading.show(shown_file, file_name, on_metadata_read)
+	--: is(shown_file, files.File); is(file_name, Optional(String)); is(on_metadata_read, results.ResultCallback(Optional(Shown)))
+	--: returns(results.Operation)
+end
+Reading.icon = {} --: is_interface_field(Reading.icon, Optional(Function({ files.File, results.ResultCallback(Optional(String)) }, { results.Operation })))
+
 --: Options = {
 --:   id = String,
 --:   data = way.Viewer,
 --:   reading = Reading,
 --:   also_fits = Optional(Function({ String, String }, { Boolean })),
---:   picture_of = Optional(Function({ String, Number, Function({ Optional(raster.Image) }, {}) }, {})),
+--:   picture_of = Optional(Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {})),
 --: }
+--: is_data_type(Options)
 --: Ways = { shown = way.Viewer, asked = way.Viewer }
 
 return function(o)

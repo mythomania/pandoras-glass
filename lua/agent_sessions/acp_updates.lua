@@ -14,7 +14,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local rpc_talking = require("persistent_processes.json_rpc_client")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -22,6 +22,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: local KeptMessage = kept_programs.KeptMessage
 --: UpdateUses = { drop_updates = Function({ List(Number), Optional(String) }, {}), may_lose_update = Function({ Number, Number }, {}), is_said_now = Function({}, { Boolean }) }
+--: is_data_type(UpdateUses)
 --: AcpUpdates = { hear_update = Function({ Fields, KeptMessage }, { Boolean }), person_says = Function({ String, KeptMessage }, { sessions.Entry }), finish_writing = Function({}, {}), finish_tools = Function({ sessions.How }, {}), tool_so_far = Function({ Fields }, { Fields }), was_refused = Function({ String }, {}), hear_mode = Function({ Fields, KeptMessage }, {}) }
 -- A text or thought that isn't whole yet. is_all_text: then one message can say the same
 -- joined_count: how many of the texts are in such a message already. chunk_numbers, is_all_text: of the ones after them
@@ -29,7 +30,7 @@ local M = {}
 -- tool_numbers: of the messages about it that one could say, after the first, which stays where it is among the others.
 --: ToolSoFar = { tool_fields = Fields, tool_entry_id = known_ones.Id, tool_numbers = List(Number), tool_how = sessions.How }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 -- So many pieces of a text are kept one by one, as each takes much more room than what it says.
 local MOST_CHUNKS = 200

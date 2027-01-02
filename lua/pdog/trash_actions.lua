@@ -1,4 +1,4 @@
--- The trash as a place of the program: what is done with the items in it and with all of it. What lists it is files.trashed, and what shows it pdog.viewers.trash.
+-- The trash as a place of the program: what is done with the items in it and with all of it. What lists it is files.trash_rows, and what shows it pdog.viewers.trash.
 --
 --   trash_place.new(options) -> TrashPlace. options:
 --     trash: files.trash' Trash. reach. kind(path): "dir", "file" for everything else that is there, or nil. make_folders(path): makes the folder and those above it that aren't there; nil, or why not
@@ -29,6 +29,7 @@ M.PLACE, M.TITLE = "trash", "Trash"
 --:   show_message = Function({ String }, {}),
 --:   on_action_finished = doing.Done,
 --: }
+--: is_data_type(From)
 --: extends(From, deleting.From)
 --: Options = {
 --:   trash = trashes.Trash,
@@ -42,6 +43,7 @@ M.PLACE, M.TITLE = "trash", "Trash"
 --:   remove = Function({ List(Thing), doing.Done }, {}),
 --:   delete = Function({ List(deleting.Item), deleting.From, Optional(deleting.As) }, {}),
 --: }
+--: is_data_type(Options)
 --: TrashPlace = {
 --:   at = String,
 --:   is_in = Function({ Thing }, { Boolean }),
@@ -67,13 +69,13 @@ function M.new(o)
 	local function is_item(path)
 		--: is(path, Optional(String))
 		--: returns(Boolean)
-		return path ~= nil and trash.noted ~= nil and trash.is_in_trash(path) and path:match("/files/[^/]+$") ~= nil
+		return path ~= nil and trash.find_trash_info ~= nil and trash.is_in_trash(path) and path:match("/files/[^/]+$") ~= nil
 	end
 
 	local function put_back(things, from)
 		--: is(things, List(Thing)); is(from, From)
 		--: returns()
-		local noted_of = trash.noted
+		local noted_of = trash.find_trash_info
 		local places, taken = {}, {} --: is(places, List({ thing = Thing, folder = String, name = String })); is(taken, List(String))
 		for i, one in ipairs(things) do
 			local path = disk.path_from_address(one.address)
@@ -125,7 +127,7 @@ function M.new(o)
 		local path = disk.path_from_address(one.address)
 		return path ~= nil and trash.is_in_trash(path)
 	end, holds = function(one) return is_item(disk.path_from_address(one.address)) end, put_back = put_back, empty = function(from)
-		local list = trash.list
+		local list = trash.list_trash_items
 		if not list then return from.show_message("Can't empty the trash here.") end
 		list(function(all)
 			local items = {} --: is(items, List(deleting.Item))

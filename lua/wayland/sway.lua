@@ -1,486 +1,580 @@
--- Reads and sets the positions of the program's windows in sway, over its IPC socket (sway-ipc(7)), because Wayland doesn't provide them.
+-- Reads and sets the positions of the program's windows in sway over its IPC socket (sway-ipc(7)), because Wayland can't do that. This only
+-- requests the tree, which contains the outputs, workspaces and windows of all programs, and only sends commands for the windows of this
+-- program.
 --
---   sway.new({ ask, pid, log }) -> placing.Desktop. ask(type, text, told): sends a message of that type to $SWAYSOCK. told(answer) is called once, with nil if there was none. pid: of this program
---
--- It only requests the tree, which has the outputs, workspaces and windows of all programs, and only sends commands for this program's windows.
---
--- Its set_hidden moves the program's windows into sway's scratchpad and back. While they're there, look() tells them as they were, so their place is the one they come back to.
--- A floating window comes back as it was. A tiled one comes back to its workspace beside the container it stood beside, with its share of a horizontal or vertical split; a
--- container that held nothing but this program's windows is gone meanwhile and is made again with its layout. Windows that the person put into the scratchpad themselves stay there.
+-- To hide the program's windows, this moves them into sway's scratchpad. Until they are shown again, read_state returns their state from
+-- before. A floating window is restored as it was. A tiled window is restored to its workspace beside the container that it was beside,
+-- with its share of a horizontal or vertical split. A container that only held windows of this program is gone by then, so it's created
+-- again with its layout. Windows that the user has put into the scratchpad stay there.
+local display_lists = require("draw.display_list")
 local json = require("web.json")
-local placed = require("window.saved_position")
-local placing = require("wayland.window_positions")
+local saved_positions = require("window.saved_position")
 local values = require("web.json_validation")
+local window_positions = require("wayland.window_positions")
 
 local M = {}
 
+--: local DesktopState = window_positions.DesktopState
+--: local DesktopWindowState = window_positions.DesktopWindowState
 --: local Json = json.Json
---: local Screen = placed.MonitorGeometry
---: local Shown = placing.Shown
---: local Seen = placing.Seen
+--: local LogicalRect = display_lists.LogicalRect
+-- Receives a message type, a payload, and a callback that is called once, with nil if there was no answer.
 --: SwayRequestFunction = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
---: Options = { ask = SwayRequestFunction, pid = Number, log = Function({ String }, {}) }
--- How a tiled container stands in its parent. outer: with sway's border, which is what sway's commands size and move. before, after: the ids of the containers beside it; nil: none.
--- layout: its parent's (sway-ipc(7)).
---: Above = {
---:   id = String,
---:   outer = placed.WindowBox,
---:   before = Optional(String),
---:   after = Optional(String),
---:   layout = String,
+-- process_id: This program's.
+--: SwayOptions = { send_request = SwayRequestFunction, process_id = Number, log = Function({ String }, {}) }
+--: is_data_type(SwayOptions)
+-- The position of a container in its parent.
+-- outer_rect: With sway's border, as sway's commands use it.
+-- previous_id, next_id: The containers beside it. nil if it's floating.
+-- parent_layout: As in sway-ipc(7), or "" if it's floating.
+--: ContainerPosition = {
+--:   outer_rect = LogicalRect, previous_id = Optional(String), next_id = Optional(String), parent_layout = String,
 --: }
--- How a window stands in the tree: as Above; a floating one has no neighbors and the layout "". up: the containers it's in below its workspace, the nearest first.
--- was_kept: it was shown from the scratchpad, and stays one of the scratchpad's windows.
---: Beside = {
---:   outer = placed.WindowBox,
---:   before = Optional(String),
---:   after = Optional(String),
---:   layout = String,
---:   up = List(Above),
---:   was_kept = Boolean,
+--: TiledContainer = {
+--:   id = String, outer_rect = LogicalRect, previous_id = Optional(String), next_id = Optional(String), parent_layout = String,
 --: }
--- A window that set_hidden moved into the scratchpad, as it was.
---: Away = {
---:   shown = Shown,
---:   beside = Beside,
+--: extends(TiledContainer, ContainerPosition)
+-- ancestors: The containers that the window is in, without the workspace, from the inside out.
+-- is_from_scratchpad: Whether it's shown from the scratchpad, which it still belongs to.
+--: SwayWindowPosition = {
+--:   outer_rect = LogicalRect, previous_id = Optional(String), next_id = Optional(String), parent_layout = String,
+--:   ancestors = List(TiledContainer), is_from_scratchpad = Boolean,
 --: }
--- by: the windows by id, without those in the scratchpad. there: the ids of all containers outside the scratchpad. recent: the ids of the windows, the one used last first.
---: Layout = {
---:   by = Map(String, Beside),
---:   there = Set(String),
---:   recent = List(String),
+--: extends(SwayWindowPosition, ContainerPosition)
+-- The state of a window before it was hidden.
+--: HiddenSwayWindow = { window = DesktopWindowState, position_in_tree = SwayWindowPosition }
+-- position_by_window_id, container_ids: Without what is in the scratchpad.
+-- recent_window_ids: The one that was used last is first.
+--: SwayTreeLayout = {
+--:   position_by_window_id = Map(String, SwayWindowPosition), container_ids = Set(String), recent_window_ids = List(String),
 --: }
 
-local RUN, TREE = 0, 4
+local RUN_COMMAND, GET_TREE = 0, 4
 -- The workspace of windows in the scratchpad (sway/tree/root.c).
-local SCRATCH = "__i3_scratch"
--- Stands on a container for the length of one message: "move container to mark" is sway's only command that puts a container beside another.
-local MARK = "pdog_back"
--- The commands that put a container into a new one of that layout.
-local SPLITS = { splith = "splith", splitv = "splitv", tabbed = "splith, layout tabbed", stacked = "splith, layout stacking" } --: is(SPLITS, Map(String, String))
+local SCRATCHPAD_WORKSPACE = "__i3_scratch"
+-- This is only set within a message. "move container to mark" is sway's only command that puts a container beside another.
+local TARGET_MARK = "pdog_back"
+-- The commands that put a container into a new one with this layout.
+local SPLIT_COMMANDS = { splith = "splith", splitv = "splitv", tabbed = "splith, layout tabbed", stacked = "splith, layout stacking" }
+--: is(SPLIT_COMMANDS, Map(String, String))
 
-local function id_of(value)
-	--: is(value, Optional(Json))
+local function parse_id(node)
+	--: is(node, Optional(Json))
 	--: returns(String)
-	return ("%d"):format(values.expect_number(values.expect_fields(value).id))
+	return ("%d"):format(values.expect_number(values.expect_fields(node).id))
 end
 
-local function box_of(value)
+local function parse_rect(value)
 	--: is(value, Optional(Json))
-	--: returns(placed.WindowBox)
-	local f = values.expect_fields(value)
-	return { x = values.expect_number(f.x), y = values.expect_number(f.y), w = values.expect_number(f.width), h = values.expect_number(f.height) }
+	--: returns(LogicalRect)
+	local fields = values.expect_fields(value)
+	return { x = values.expect_number(fields.x), y = values.expect_number(fields.y), width = values.expect_number(fields.width),
+		height = values.expect_number(fields.height) }
 end
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(placing.Desktop)
-	local complained = {} --: is(complained, Set(String))
-	local function complain(what)
-		--: is(what, String)
+-- Returns the name in quotes, or nil if it can't be written in a command.
+local function quote_name(name)
+	--: is(name, Optional(String))
+	--: returns(Optional(String))
+	return name and not name:find('["\\%c]') and '"' .. name .. '"' or nil
+end
+
+-- Returns "" if all commands of a message succeeded, or else the first error message. Raises an error if the answer is invalid.
+local function find_command_error(answer)
+	--: is(answer, Json)
+	--: returns(String)
+	for _, command_result in ipairs(values.expect_items(answer)) do
+		local fields = values.expect_fields(command_result)
+		if fields.success ~= true then return tostring(fields.error or "it failed") end
+	end
+	return ""
+end
+
+-- Parses the parts of the tree that DesktopState doesn't contain, and that are needed to hide windows and to restore them.
+local function parse_tree_layout(tree)
+	--: is(tree, Json)
+	--: returns(SwayTreeLayout)
+	local layout = { position_by_window_id = {}, container_ids = {}, recent_window_ids = {} } --: is(layout, SwayTreeLayout)
+	-- ancestors: The containers that the children of the node are in, from the inside out.
+	local function add_children(node, is_outside_scratchpad, ancestors)
+		--: is(node, Json); is(is_outside_scratchpad, Boolean); is(ancestors, List(TiledContainer))
 		--: returns()
-		if complained[what] then return end
-		complained[what] = true
-		o.log("sway: " .. what)
+		local node_fields = values.expect_fields(node)
+		local tiled_children = values.expect_items(node_fields.nodes)
+		if is_outside_scratchpad then layout.container_ids[parse_id(node)] = true end
+		local child_by_id, ancestors_by_child_id = {}, {}
+		--: is(child_by_id, Map(String, Json)); is(ancestors_by_child_id, Map(String, List(TiledContainer)))
+		for i, child in ipairs(tiled_children) do
+			local id, child_fields = parse_id(child), values.expect_fields(child)
+			local previous, next_child = tiled_children[i - 1], tiled_children[i + 1]
+			-- "resize set" includes the title bar of a tiled container, but `rect` doesn't.
+			local outer_rect, title_bar = parse_rect(child_fields.rect), parse_rect(child_fields.deco_rect)
+			outer_rect.height = outer_rect.height + title_bar.height
+			local container = { id = id, outer_rect = outer_rect, previous_id = previous and parse_id(previous) or nil,
+				next_id = next_child and parse_id(next_child) or nil, parent_layout = values.expect_text(node_fields.layout) }
+			--: is(container, TiledContainer)
+			child_by_id[id] = child
+			if type(child_fields.pid) == "number" then
+				if is_outside_scratchpad then
+					layout.position_by_window_id[id] = { outer_rect = outer_rect, previous_id = container.previous_id, next_id = container.next_id,
+						parent_layout = container.parent_layout, ancestors = ancestors, is_from_scratchpad = false }
+				end
+			elseif child_fields.type == "con" then
+				local child_ancestors = { container } --: is(child_ancestors, List(TiledContainer))
+				for _, ancestor in ipairs(ancestors) do child_ancestors[#child_ancestors + 1] = ancestor end
+				ancestors_by_child_id[id] = child_ancestors
+			end
+		end
+		for _, child in ipairs(values.expect_items(node_fields.floating_nodes)) do
+			local id, child_fields = parse_id(child), values.expect_fields(child)
+			child_by_id[id] = child
+			if is_outside_scratchpad and type(child_fields.pid) == "number" then
+				local scratchpad_state = child_fields.scratchpad_state
+				layout.position_by_window_id[id] = { outer_rect = parse_rect(child_fields.rect), previous_id = nil, next_id = nil, parent_layout = "",
+					ancestors = {}, is_from_scratchpad = type(scratchpad_state) == "string" and scratchpad_state ~= "none" }
+			end
+		end
+		-- `focus` contains the ids of the children. The one that was used last is first.
+		for _, focused_id in ipairs(values.expect_items(node_fields.focus)) do
+			local id = ("%d"):format(values.expect_number(focused_id))
+			local child = child_by_id[id]
+			if child then
+				local child_fields = values.expect_fields(child)
+				if type(child_fields.pid) == "number" then layout.recent_window_ids[#layout.recent_window_ids + 1] = id end
+				add_children(child, is_outside_scratchpad and child_fields.name ~= SCRATCHPAD_WORKSPACE, ancestors_by_child_id[id] or {})
+			end
+		end
+	end
+	add_children(tree, true, {})
+	return layout
+end
+
+function M.create_desktop_adapter(options)
+	--: is(options, SwayOptions)
+	--: returns(window_positions.DesktopAdapter)
+	local logged_messages = {} --: is(logged_messages, Set(String))
+	local function log_once(message)
+		--: is(message, String)
+		--: returns()
+		if logged_messages[message] then return end
+		logged_messages[message] = true
+		options.log("sway: " .. message)
 	end
 
-	local function read(kind, text, told)
-		--: is(kind, Number); is(text, String); is(told, Function({ Optional(Json) }, {}))
+	-- callback receives nil if there is no valid answer.
+	local function send_request(message_type, payload, callback)
+		--: is(message_type, Number); is(payload, String); is(callback, Function({ Optional(Json) }, {}))
 		--: returns()
-		o.ask(kind, text, function(answer)
+		options.send_request(message_type, payload, function(answer)
 			--: is(answer, Optional(String))
-			told(answer and json.is_utf8(answer) and json.parse(answer) or nil)
+			callback(answer and json.is_utf8(answer) and json.parse(answer) or nil)
 		end)
 	end
 
-	-- From the last look. focus: the id of the focused container. in_use: its workspace. shown: the visible workspace of each output.
-	local focus, in_use, shown = nil, nil, {} --: is(focus, Optional(Number)); is(in_use, Optional(String)); is(shown, Map(String, String))
-	-- The windows that set_hidden moved into the scratchpad, in the order in which they come back: tiled ones as the tree has them, then floating ones from back to front.
-	-- last: the id of the one used last.
-	local away, last = nil, nil --: is(away, Optional(List(Away))); is(last, Optional(String))
+	-- These are from the last tree.
+	local focused_container_id, focused_workspace, visible_workspace_by_screen = nil, nil, {}
+	--: is(focused_container_id, Optional(Number)); is(focused_workspace, Optional(String))
+	--: is(visible_workspace_by_screen, Map(String, String))
+	-- The windows that are hidden now, in the order in which they are restored: tiled ones in the order of the tree, then floating ones from
+	-- back to front. nil: They aren't hidden.
+	local hidden_windows, last_used_window_id = nil, nil
+	--: is(hidden_windows, Optional(List(HiddenSwayWindow))); is(last_used_window_id, Optional(String))
 
-	-- Adds each window of a node and its descendants, from back to front; fullscreen ones go to `full` instead. output: nil: it's in the scratchpad
-	local function gather(value, output, workspace, into, full)
-		--: is(value, Json); is(output, Optional(String)); is(workspace, String); is(into, List(Shown)); is(full, List(Shown))
+	-- Adds the windows of a node and its descendants from back to front, and fullscreen ones to fullscreen_windows.
+	-- screen_name: nil: The node is in the scratchpad.
+	local function add_windows(node, screen_name, workspace, windows, fullscreen_windows)
+		--: is(node, Json); is(screen_name, Optional(String)); is(workspace, String); is(windows, List(DesktopWindowState))
+		--: is(fullscreen_windows, List(DesktopWindowState))
 		--: returns()
-		local f = values.expect_fields(value)
-		if f.focused == true then focus, in_use = values.expect_number(f.id), workspace end
-		local kind = values.expect_text(f.type)
+		local fields = values.expect_fields(node)
+		if fields.focused == true then focused_container_id, focused_workspace = values.expect_number(fields.id), workspace end
+		local node_type = values.expect_text(fields.type)
 		-- Only views have a pid.
-		if type(f.pid) == "number" and (kind == "con" or kind == "floating_con") then
-			-- Its rect includes the border.
-			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
-			local new = { id = ("%d"):format(values.expect_number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
-				x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
-			local to = is_full and full or into
-			to[#to + 1] = new
+		if type(fields.pid) == "number" and (node_type == "con" or node_type == "floating_con") then
+			-- `rect` includes the border, and `window_rect` is relative to it.
+			local outer_rect, inner_rect, is_fullscreen, tag = parse_rect(fields.rect), parse_rect(fields.window_rect), fields.fullscreen_mode ~= 0,
+				fields.tag
+			local window = { id = ("%d"):format(values.expect_number(fields.id)), title = type(fields.name) == "string" and fields.name or "",
+				tag = type(tag) == "string" and tag or nil, is_own = fields.pid == options.process_id, is_visible = fields.visible == true,
+				x = outer_rect.x + inner_rect.x, y = outer_rect.y + inner_rect.y, width = inner_rect.width, height = inner_rect.height,
+				screen_name = screen_name, workspace = workspace, is_floating = node_type == "floating_con", is_sticky = fields.sticky == true,
+				is_maximized_or_fullscreen = is_fullscreen }
+			--: is(window, DesktopWindowState)
+			local destination = is_fullscreen and fullscreen_windows or windows
+			destination[#destination + 1] = window
 		end
-		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.expect_items(below)) do gather(one, output, workspace, into, full) end end
+		for _, children in ipairs({ fields.nodes, fields.floating_nodes }) do
+			for _, child in ipairs(values.expect_items(children)) do add_windows(child, screen_name, workspace, windows, fullscreen_windows) end
+		end
 	end
 
-	local function seen_in(tree)
+	local function parse_desktop_state(tree)
 		--: is(tree, Json)
-		--: returns(Seen)
-		focus, in_use, shown = nil, nil, {}
-		local on = {} --: is(on, Map(String, String))
+		--: returns(DesktopState)
+		focused_container_id, focused_workspace, visible_workspace_by_screen = nil, nil, {}
+		local screen_name_by_workspace = {} --: is(screen_name_by_workspace, Map(String, String))
 		-- The scratchpad counts as visible, because the user has put the window there deliberately and knows where it is.
-		local now = { screens = {}, on = nil, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
-		for _, each in ipairs(values.expect_items(values.expect_fields(tree).nodes)) do
-			local f = values.expect_fields(each)
-			local name, box, current = values.expect_text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
+		local state = { screens = {}, screen_name_by_workspace = nil, visible_workspaces = { [SCRATCHPAD_WORKSPACE] = true }, windows = {} }
+		--: is(state, DesktopState)
+		for _, output in ipairs(values.expect_items(values.expect_fields(tree).nodes)) do
+			local fields = values.expect_fields(output)
+			local name, rect = values.expect_text(fields.name), parse_rect(fields.rect)
+			local visible_workspace = type(fields.current_workspace) == "string" and fields.current_workspace or ""
 			-- "__i3" contains the scratchpad and isn't a screen.
-			local is_screen, work, was = f.active == true, box, in_use
-			for _, one in ipairs(values.expect_items(f.nodes)) do
-				local inside, full = values.expect_fields(one), {} --: is(full, List(Shown))
-				local workspace = values.expect_text(inside.name)
+			local is_screen, work_area, previous_focused_workspace = fields.active == true, rect, focused_workspace
+			for _, workspace_node in ipairs(values.expect_items(fields.nodes)) do
+				local workspace_fields, fullscreen_windows = values.expect_fields(workspace_node), {}
+				--: is(fullscreen_windows, List(DesktopWindowState))
+				local workspace = values.expect_text(workspace_fields.name)
 				if is_screen then
-					on[workspace] = name
-					if workspace == current then now.visible[workspace], shown[name], work = true, workspace, box_of(inside.rect) end
+					screen_name_by_workspace[workspace] = name
+					if workspace == visible_workspace then
+						state.visible_workspaces[workspace], visible_workspace_by_screen[name] = true, workspace
+						work_area = parse_rect(workspace_fields.rect)
+					end
 				end
-				gather(one, is_screen and name or nil, workspace, now.windows, full)
-				for _, own in ipairs(full) do now.windows[#now.windows + 1] = own end
+				add_windows(workspace_node, is_screen and name or nil, workspace, state.windows, fullscreen_windows)
+				for _, window in ipairs(fullscreen_windows) do state.windows[#state.windows + 1] = window end
 			end
 			if is_screen then
-				local about = values.expect_text(f.make) .. " " .. values.expect_text(f.model) .. " " .. values.expect_text(f.serial)
-				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work_area = work, is_active = in_use ~= was }
+				local monitor_description = values.expect_text(fields.make) .. " " .. values.expect_text(fields.model) .. " "
+					.. values.expect_text(fields.serial)
+				state.screens[#state.screens + 1] = { name = name,
+					monitor_description = monitor_description:find("^Unknown") and "" or monitor_description, x = rect.x, y = rect.y, width = rect.width,
+					height = rect.height, work_area = work_area, is_active = focused_workspace ~= previous_focused_workspace }
 			end
 		end
-		now.on = on
-		-- Put away by set_hidden: its place is the one it comes back to.
-		for _, kept in ipairs(away or {}) do
-			local was = kept.shown
-			for i, one in ipairs(now.windows) do
-				if one.id == was.id and one.workspace == SCRATCH then
-					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, w = was.w, h = was.h, at = was.at, workspace = was.workspace, floats = was.floats,
-						is_sticky = was.is_sticky, is_full = was.is_full }
+		state.screen_name_by_workspace = screen_name_by_workspace
+		-- Hidden windows have the position that they return to.
+		for _, hidden_window in ipairs(hidden_windows or {}) do
+			local old = hidden_window.window
+			for i, window in ipairs(state.windows) do
+				if window.id == old.id and window.workspace == SCRATCHPAD_WORKSPACE then
+					state.windows[i] = { id = old.id, title = window.title, tag = window.tag, is_own = true, is_visible = false, x = old.x, y = old.y,
+						width = old.width, height = old.height, screen_name = old.screen_name, workspace = old.workspace, is_floating = old.is_floating,
+						is_sticky = old.is_sticky, is_maximized_or_fullscreen = old.is_maximized_or_fullscreen }
 				end
 			end
 		end
-		return now
+		return state
 	end
 
-	local function look(told)
-		--: is(told, Function({ Optional(Seen) }, {}))
+	local function read_state(callback)
+		--: is(callback, Function({ Optional(DesktopState) }, {}))
 		--: returns()
-		read(TREE, "", function(tree)
+		send_request(GET_TREE, "", function(tree)
 			--: is(tree, Optional(Json))
-			local worked, seen = pcall(function() return tree ~= nil and seen_in(tree) or nil end)
-			seen = worked and seen or nil
-			if not seen then complain("its windows can't be read") end
-			told(seen)
+			local is_valid, state = pcall(function() return tree ~= nil and parse_desktop_state(tree) or nil end)
+			state = is_valid and state or nil
+			if not state then log_once("its windows can't be read") end
+			callback(state)
 		end)
 	end
 
-	local function put(own, to, done)
-		--: is(own, Shown); is(to, placing.To); is(done, Function({}, {}))
+	local function change_window(window, change, on_done)
+		--: is(window, DesktopWindowState); is(change, window_positions.WindowChange); is(on_done, Function({}, {}))
 		--: returns()
-		-- after: commands that don't apply to this window.
-		local own_words, after, workspace, box, screen = {}, {}, to.workspace, to.box, to.on --: is(own_words, List(String)); is(after, List(String))
-		local function add(text)
-			--: is(text, String)
+		-- following_commands: Those that aren't for this window.
+		local window_commands, following_commands, workspace, box, screen = {}, {}, change.workspace, change.box, change.screen
+		--: is(window_commands, List(String)); is(following_commands, List(String))
+		local function add(command)
+			--: is(command, String)
 			--: returns()
-			own_words[#own_words + 1] = text
+			window_commands[#window_commands + 1] = command
 		end
-		if to.floats ~= nil and to.floats ~= own.floats then add("floating " .. (to.floats and "enable" or "disable")) end
-		-- Before the workspace, because moving a floating window also moves it to the workspace that is visible at the new position.
-		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.w, box.h, box.x, box.y)) end
-		if workspace == SCRATCH then add("move scratchpad")
-		elseif workspace and not workspace:find('["\\%c]') then
-			add('move --no-auto-back-and-forth container to workspace "' .. workspace .. '"')
-			-- Only this window is on a new workspace, which sway created on the output in use. Moving it to another output makes it visible and focuses it, so that is reverted afterwards.
-			if to.is_new and screen and not screen.is_active then
+		if change.is_floating ~= nil and change.is_floating ~= window.is_floating then
+			add("floating " .. (change.is_floating and "enable" or "disable"))
+		end
+		-- This comes before the workspace, because moving a floating window also moves it to the workspace that is visible at the new position.
+		if box then
+			add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.width, box.height, box.x, box.y))
+		end
+		local quoted_workspace = quote_name(workspace)
+		if workspace == SCRATCHPAD_WORKSPACE then
+			add("move scratchpad")
+		elseif quoted_workspace then
+			add("move --no-auto-back-and-forth container to workspace " .. quoted_workspace)
+			-- sway has created the new workspace on the focused output, and only this window is on it. Moving the workspace to another output makes
+			-- it visible and focuses it, so this is reverted afterwards.
+			if change.is_new_workspace and screen and not screen.is_active then
 				add('move workspace to output "' .. screen.name .. '"')
 				-- sway deletes an empty workspace once it isn't visible. This command creates it again on the focused output, which is the same one.
-				for _, name in ipairs({ shown[screen.name] or false, in_use or false }) do
-					if name and not name:find('["\\%c]') then after[#after + 1] = 'workspace --no-auto-back-and-forth "' .. name .. '"' end
+				for _, name in ipairs({ visible_workspace_by_screen[screen.name] or false, focused_workspace or false }) do
+					local quoted_name = name and quote_name(name)
+					if quoted_name then following_commands[#following_commands + 1] = "workspace --no-auto-back-and-forth " .. quoted_name end
 				end
-				local focused = focus and ("%d"):format(focus) or own.id
-				if focused ~= own.id then after[#after + 1] = "[con_id=" .. focused .. "] focus" end
+				local focused_id = focused_container_id and ("%d"):format(focused_container_id) or window.id
+				if focused_id ~= window.id then following_commands[#following_commands + 1] = "[con_id=" .. focused_id .. "] focus" end
 			end
 		end
-		if to.is_sticky and not own.is_sticky then add("sticky enable") end
-		if #own_words == 0 then return done() end
-		read(RUN, "[con_id=" .. own.id .. "] " .. table.concat(own_words, ", ") .. (#after > 0 and "; " .. table.concat(after, "; ") or ""), function(answers)
-			--: is(answers, Optional(Json))
-			if answers == nil then
-				complain("a window can't be moved: no answer")
-				return done()
+		if change.is_sticky and not window.is_sticky then add("sticky enable") end
+		if #window_commands == 0 then return on_done() end
+		local message = "[con_id=" .. window.id .. "] " .. table.concat(window_commands, ", ")
+			.. (#following_commands > 0 and "; " .. table.concat(following_commands, "; ") or "")
+		send_request(RUN_COMMAND, message, function(answer)
+			--: is(answer, Optional(Json))
+			if answer == nil then
+				log_once("a window can't be moved: no answer")
+				return on_done()
 			end
-			local worked, why = pcall(function()
-				for _, one in ipairs(values.expect_items(answers)) do
-					local f = values.expect_fields(one)
-					if f.success ~= true then return tostring(f.error or "it failed") end
-				end
-				return ""
-			end)
-			if not worked then why = "no answer" end
-			if why ~= "" then complain("a window can't be moved: " .. why) end
-			done()
+			local is_valid, error_message = pcall(function() return find_command_error(answer) end)
+			if not is_valid then error_message = "no answer" end
+			if error_message ~= "" then log_once("a window can't be moved: " .. error_message) end
+			on_done()
 		end)
 	end
 
-	-- What the tree says beyond seen_in, for putting windows away and back.
-	local function layout_in(tree)
-		--: is(tree, Json)
-		--: returns(Layout)
-		local out = { by = {}, there = {}, recent = {} } --: is(out, Layout)
-		-- up: the containers that what is below `value` is in, the nearest first.
-		local function note(value, is_kept, up)
-			--: is(value, Json); is(is_kept, Boolean); is(up, List(Above))
-			--: returns()
-			local f = values.expect_fields(value)
-			local tiled = values.expect_items(f.nodes)
-			if is_kept then out.there[id_of(value)] = true end
-			local below, ups = {}, {} --: is(below, Map(String, Json)); is(ups, Map(String, List(Above)))
-			for i, one in ipairs(tiled) do
-				local id, about = id_of(one), values.expect_fields(one)
-				local before, after = tiled[i - 1], tiled[i + 1]
-				-- "resize set" counts the title bar of a tiled container, and `rect` is without it.
-				local outer, title = box_of(about.rect), box_of(about.deco_rect)
-				outer.h = outer.h + title.h
-				local own = { id = id, outer = outer, before = before and id_of(before) or nil, after = after and id_of(after) or nil, layout = values.expect_text(f.layout) } --: is(own, Above)
-				below[id] = one
-				if type(about.pid) == "number" then
-					if is_kept then out.by[id] = { outer = own.outer, before = own.before, after = own.after, layout = own.layout, up = up, was_kept = false } end
-				elseif about.type == "con" then
-					local around = { own } --: is(around, List(Above))
-					for _, each in ipairs(up) do around[#around + 1] = each end
-					ups[id] = around
-				end
-			end
-			for _, one in ipairs(values.expect_items(f.floating_nodes)) do
-				local id, about = id_of(one), values.expect_fields(one)
-				below[id] = one
-				if is_kept and type(about.pid) == "number" then
-					out.by[id] = { outer = box_of(about.rect), before = nil, after = nil, layout = "", up = {}, was_kept = type(about.scratchpad_state) == "string" and about.scratchpad_state ~= "none" }
-				end
-			end
-			-- `focus` has the ids of what is below, the one used last first.
-			for _, used in ipairs(values.expect_items(f.focus)) do
-				local id = ("%d"):format(values.expect_number(used))
-				local one = below[id]
-				if one then
-					local about = values.expect_fields(one)
-					if type(about.pid) == "number" then out.recent[#out.recent + 1] = id end
-					note(one, is_kept and about.name ~= SCRATCH, ups[id] or {})
-				end
-			end
-		end
-		note(tree, true, {})
-		return out
-	end
-
-	-- A name as a command takes it; nil: it can't be written in one.
-	local function quoted(name)
-		--: is(name, Optional(String))
-		--: returns(Optional(String))
-		return name and not name:find('["\\%c]') and '"' .. name .. '"' or nil
-	end
-
-	-- Adds the commands after which each output shows the workspace that it showed at the last look, and the same output is in use. A window that leaves for the scratchpad, comes
-	-- out of it onto another workspace or goes fullscreen takes its output to another workspace; in the same message, nothing of that is seen. sway drops an empty workspace that
-	-- isn't shown, and "workspace" makes it anew on the output in use.
-	local function show_as_before(words, seen)
-		--: is(words, List(String)); is(seen, Seen)
+	-- Adds the commands that make each output show the workspace that it showed in the last tree, and focus the same output. An output
+	-- switches to another workspace when a window is moved into the scratchpad, is moved from there to another workspace, or becomes
+	-- fullscreen. If these commands are in the same message, the user doesn't see that. sway deletes an empty workspace that isn't visible,
+	-- and "workspace" creates it again on the focused output.
+	local function add_commands_to_restore_workspaces(commands, state)
+		--: is(commands, List(String)); is(state, DesktopState)
 		--: returns()
-		local active = nil --: is(active, Optional(String))
-		for _, s in ipairs(seen.screens) do
-			local output, before = quoted(s.name), quoted(shown[s.name])
-			if output and before then words[#words + 1] = "focus output " .. output .. "; workspace --no-auto-back-and-forth " .. before end
-			if s.is_active then active = quoted(s.name) end
+		local active_output = nil --: is(active_output, Optional(String))
+		for _, screen in ipairs(state.screens) do
+			local output, workspace = quote_name(screen.name), quote_name(visible_workspace_by_screen[screen.name])
+			if output and workspace then
+				commands[#commands + 1] = "focus output " .. output .. "; workspace --no-auto-back-and-forth " .. workspace
+			end
+			if screen.is_active then active_output = quote_name(screen.name) end
 		end
-		if active then words[#words + 1] = "focus output " .. active end
+		if active_output then commands[#commands + 1] = "focus output " .. active_output end
 	end
 
-	-- The commands that bring `list` back, for a tree as `seen` and `layout` have it.
-	local function back(list, seen, layout)
-		--: is(list, List(Away)); is(seen, Seen); is(layout, Layout)
+	-- state, layout: From the same tree.
+	local function create_restore_message(windows_to_restore, state, layout)
+		--: is(windows_to_restore, List(HiddenSwayWindow)); is(state, DesktopState); is(layout, SwayTreeLayout)
 		--: returns(String)
-		local words, sizes, is_made, is_back = {}, {}, {}, {} --: is(words, List(String)); is(sizes, List(String)); is(is_made, Set(String)); is(is_back, Set(String))
-		-- The containers that are gone and made again, or have their size again.
-		local is_again, is_sized = {}, {} --: is(is_again, Set(String)); is(is_sized, Set(String))
-		local function is_there(id)
+		local commands, resize_commands, created_workspaces, restored_window_ids = {}, {}, {}, {}
+		--: is(commands, List(String)); is(resize_commands, List(String)); is(created_workspaces, Set(String))
+		--: is(restored_window_ids, Set(String))
+		-- These are former containers that don't exist any more.
+		local recreated_container_ids, resized_container_ids = {}, {}
+		--: is(recreated_container_ids, Set(String)); is(resized_container_ids, Set(String))
+		local function exists(id)
 			--: is(id, Optional(String))
 			--: returns(Boolean)
-			return id ~= nil and (is_back[id] or layout.there[id]) == true
+			return id ~= nil and (restored_window_ids[id] or layout.container_ids[id]) == true
 		end
-		-- A container goes into the marked one if that holds others, and behind it if it's a window; swapping the two puts it in front.
-		local function beside_of(own, id, is_before)
-			--: is(own, String); is(id, String); is(is_before, Boolean)
+		-- sway moves a container into the marked one if that has children, and after it if that is a window. Swapping the two puts it before.
+		local function add_move_beside(window_criterion, target_id, is_before)
+			--: is(window_criterion, String); is(target_id, String); is(is_before, Boolean)
 			--: returns()
-			words[#words + 1] = ("[con_id=%s] mark --add %s; %smove container to mark %s%s; [con_id=%s] unmark %s"):format(id, MARK, own, MARK, is_before and ", swap container with con_id " .. id or "", id, MARK)
+			commands[#commands + 1] = ("[con_id=%s] mark --add %s; %smove container to mark %s%s; [con_id=%s] unmark %s"):format(target_id,
+				TARGET_MARK, window_criterion, TARGET_MARK, is_before and ", swap container with con_id " .. target_id or "", target_id, TARGET_MARK)
 		end
-		local function size(own, layout_of, box)
-			--: is(own, String); is(layout_of, String); is(box, placed.WindowBox)
+		local function add_resize(window_criterion, parent_layout, outer_rect)
+			--: is(window_criterion, String); is(parent_layout, String); is(outer_rect, LogicalRect)
 			--: returns()
-			if layout_of == "splith" then sizes[#sizes + 1] = ("%sresize set width %d px"):format(own, box.w) elseif layout_of == "splitv" then sizes[#sizes + 1] = ("%sresize set height %d px"):format(own, box.h) end
-		end
-		local active = nil --: is(active, Optional(String))
-		for _, s in ipairs(seen.screens) do if s.is_active then active = s.name end end
-		local on = seen.on or {}
-		for _, one in ipairs(list) do
-			local was, beside = one.shown, one.beside
-			local outer = beside.outer
-			local own = "[con_id=" .. was.id .. "] "
-			local workspace, screen = was.workspace, was.at
-			-- "current": a workspace whose name can't be written in a command.
-			local to = "move --no-auto-back-and-forth container to workspace " .. (quoted(workspace) or "current")
-			local each = { to } --: is(each, List(String))
-			local output = quoted(screen)
-			-- sway dropped the workspace when it was empty and not shown, and makes it anew on the output in use.
-			if workspace and screen and output and quoted(workspace) and not on[workspace] and not is_made[workspace] and screen ~= active then
-				is_made[workspace] = true
-				for _, s in ipairs(seen.screens) do if s.name == screen then each[#each + 1] = "move workspace to output " .. output end end
+			if parent_layout == "splith" then
+				resize_commands[#resize_commands + 1] = ("%sresize set width %d px"):format(window_criterion, outer_rect.width)
+			elseif parent_layout == "splitv" then
+				resize_commands[#resize_commands + 1] = ("%sresize set height %d px"):format(window_criterion, outer_rect.height)
 			end
-			if not was.floats then
-				each[#each + 1] = "floating disable"
-				words[#words + 1] = own .. table.concat(each, ", ")
-				local before, next_one, parent = beside.before, beside.after, beside.up[1]
-				if before and is_there(before) then
-					local split = parent and SPLITS[beside.layout]
-					-- The container of the two is gone, as nothing was left in it: the one that is back gets a new one.
-					if parent and split and is_back[before] and not layout.there[parent.id] and not is_again[parent.id] then
-						is_again[parent.id] = true
-						words[#words + 1] = "[con_id=" .. before .. "] " .. split
+		end
+		local active_screen_name = nil --: is(active_screen_name, Optional(String))
+		for _, screen in ipairs(state.screens) do
+			if screen.is_active then active_screen_name = screen.name end
+		end
+		local screen_name_by_workspace = state.screen_name_by_workspace or {}
+		for _, hidden_window in ipairs(windows_to_restore) do
+			local window, position_in_tree = hidden_window.window, hidden_window.position_in_tree
+			local outer_rect, ancestors = position_in_tree.outer_rect, position_in_tree.ancestors
+			local window_criterion = "[con_id=" .. window.id .. "] "
+			local workspace, screen_name = window.workspace, window.screen_name
+			-- If the name of the workspace can't be written in a command, the window comes back on the current one.
+			local move_to_workspace = "move --no-auto-back-and-forth container to workspace " .. (quote_name(workspace) or "current")
+			local window_commands = { move_to_workspace } --: is(window_commands, List(String))
+			local output = quote_name(screen_name)
+			-- sway has deleted the workspace if it was empty and not visible. It creates it again on the focused output.
+			if workspace and screen_name and output and quote_name(workspace) and not screen_name_by_workspace[workspace]
+				and not created_workspaces[workspace] and screen_name ~= active_screen_name then
+				created_workspaces[workspace] = true
+				for _, screen in ipairs(state.screens) do
+					if screen.name == screen_name then window_commands[#window_commands + 1] = "move workspace to output " .. output end
+				end
+			end
+			if not window.is_floating then
+				window_commands[#window_commands + 1] = "floating disable"
+				commands[#commands + 1] = window_criterion .. table.concat(window_commands, ", ")
+				local previous_id, next_id, parent = position_in_tree.previous_id, position_in_tree.next_id, ancestors[1]
+				if previous_id and exists(previous_id) then
+					local split_command = parent and SPLIT_COMMANDS[position_in_tree.parent_layout]
+					-- If the container of both windows is gone, the one that is already restored gets a new container.
+					if parent and split_command and restored_window_ids[previous_id] and not layout.container_ids[parent.id]
+						and not recreated_container_ids[parent.id] then
+						recreated_container_ids[parent.id] = true
+						commands[#commands + 1] = "[con_id=" .. previous_id .. "] " .. split_command
 					end
-					beside_of(own, before, false)
-				elseif next_one and is_there(next_one) then beside_of(own, next_one, true) else
-					-- Nothing it stood beside is there: into the nearest container that still is, or beside what the nearest one that is gone stood beside.
-					for _, above in ipairs(beside.up) do
-						local around_before, around_after = above.before, above.after
-						if layout.there[above.id] then
-							beside_of(own, above.id, false)
+					add_move_beside(window_criterion, previous_id, false)
+				elseif next_id and exists(next_id) then
+					add_move_beside(window_criterion, next_id, true)
+				else
+					-- Both neighbors are gone. The window goes into the innermost container that still exists, or beside a neighbor of a container that
+					-- is gone.
+					for _, ancestor in ipairs(ancestors) do
+						local ancestor_previous_id, ancestor_next_id = ancestor.previous_id, ancestor.next_id
+						if layout.container_ids[ancestor.id] then
+							add_move_beside(window_criterion, ancestor.id, false)
 							break
-						elseif around_before and is_there(around_before) then
-							beside_of(own, around_before, false)
+						elseif ancestor_previous_id and exists(ancestor_previous_id) then
+							add_move_beside(window_criterion, ancestor_previous_id, false)
 							break
-						elseif around_after and is_there(around_after) then
-							beside_of(own, around_after, true)
+						elseif ancestor_next_id and exists(ancestor_next_id) then
+							add_move_beside(window_criterion, ancestor_next_id, true)
 							break
 						end
 					end
 				end
-				-- The share of the split it stood in, for each container that is made again and for itself. In a tabbed or stacked container the same command would resize that container.
-				for _, above in ipairs(beside.up) do
-					if not layout.there[above.id] and not is_sized[above.id] then
-						is_sized[above.id] = true
-						size(own, above.layout, above.outer)
+				-- Restore the share of the split for the window and for each container that is created again. In a tabbed or stacked container, the
+				-- same command would resize that container.
+				for _, ancestor in ipairs(ancestors) do
+					if not layout.container_ids[ancestor.id] and not resized_container_ids[ancestor.id] then
+						resized_container_ids[ancestor.id] = true
+						add_resize(window_criterion, ancestor.parent_layout, ancestor.outer_rect)
 					end
 				end
-				if not was.is_full then size(own, beside.layout, outer) end
+				if not window.is_maximized_or_fullscreen then add_resize(window_criterion, position_in_tree.parent_layout, outer_rect) end
 			else
-				-- Only tiling a window takes it out of the scratchpad, where a "scratchpad show" of the person would hide it again.
-				if not beside.was_kept then each[#each + 1] = "floating disable, floating enable" end
-				-- Moving it also moves it to the workspace that is shown at the new position, so the workspace is said again.
-				if not was.is_full then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.w, outer.h, outer.x, outer.y, to) end
-				if was.is_sticky then each[#each + 1] = "sticky enable" end
-				words[#words + 1] = own .. table.concat(each, ", ")
+				-- Only tiling a window removes it from the scratchpad. Otherwise, the user's next "scratchpad show" would hide it again.
+				if not position_in_tree.is_from_scratchpad then window_commands[#window_commands + 1] = "floating disable, floating enable" end
+				-- Moving the window also moves it to the workspace that is visible at the new position, so this moves it to its workspace again.
+				if not window.is_maximized_or_fullscreen then
+					window_commands[#window_commands + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(
+						outer_rect.width, outer_rect.height, outer_rect.x, outer_rect.y, move_to_workspace)
+				end
+				if window.is_sticky then window_commands[#window_commands + 1] = "sticky enable" end
+				commands[#commands + 1] = window_criterion .. table.concat(window_commands, ", ")
 			end
-			if was.is_full then words[#words + 1] = own .. "fullscreen enable" end
-			is_back[was.id] = true
+			if window.is_maximized_or_fullscreen then commands[#commands + 1] = window_criterion .. "fullscreen enable" end
+			restored_window_ids[window.id] = true
 		end
-		for _, one in ipairs(sizes) do words[#words + 1] = one end
-		show_as_before(words, seen)
-		-- The one that was used last has the keyboard again, unless sway would switch workspaces for that; else the window that had it.
-		local used, is_focused = last, false
-		for _, one in ipairs(list) do
-			local workspace = one.shown.workspace
-			if one.shown.id == used and workspace and seen.visible[workspace] then
-				words[#words + 1] = "[con_id=" .. one.shown.id .. "] focus"
-				is_focused = true
+		for _, command in ipairs(resize_commands) do commands[#commands + 1] = command end
+		add_commands_to_restore_workspaces(commands, state)
+		-- Focus the window that was used last, unless sway would switch workspaces for that. Otherwise, keep the focus where it was.
+		local has_focused = false
+		for _, hidden_window in ipairs(windows_to_restore) do
+			local workspace = hidden_window.window.workspace
+			if hidden_window.window.id == last_used_window_id and workspace and state.visible_workspaces[workspace] then
+				commands[#commands + 1] = "[con_id=" .. hidden_window.window.id .. "] focus"
+				has_focused = true
 			end
 		end
-		local had = focus and ("%d"):format(focus)
-		if not is_focused and had and layout.by[had] then words[#words + 1] = "[con_id=" .. had .. "] focus" end
-		return table.concat(words, "; ")
+		local focused_id = focused_container_id and ("%d"):format(focused_container_id)
+		if not has_focused and focused_id and layout.position_by_window_id[focused_id] then
+			commands[#commands + 1] = "[con_id=" .. focused_id .. "] focus"
+		end
+		return table.concat(commands, "; ")
 	end
 
-	-- failed(answers) -> why a command of the message failed; nil: none did.
-	local function failed(answers)
-		--: is(answers, Optional(Json))
+	-- Returns the error message of the first command of a message that failed, or nil if all succeeded.
+	local function get_error_message(answer)
+		--: is(answer, Optional(Json))
 		--: returns(Optional(String))
-		if answers == nil then return "no answer" end
-		local worked, why = pcall(function()
-			for _, one in ipairs(values.expect_items(answers)) do
-				local f = values.expect_fields(one)
-				if f.success ~= true then return tostring(f.error or "it failed") end
-			end
-			return ""
-		end)
-		why = worked and why or "unreadable answer"
-		return why ~= "" and why or nil
+		if answer == nil then return "no answer" end
+		local is_valid, error_message = pcall(function() return find_command_error(answer) end)
+		error_message = is_valid and error_message or "unreadable answer"
+		return error_message ~= "" and error_message or nil
 	end
 
-	local function set_hidden(so, done)
-		--: is(so, Boolean); is(done, Function({ Boolean }, {}))
+	local function restore_windows(windows_to_restore, state, layout, callback)
+		--: is(windows_to_restore, List(HiddenSwayWindow)); is(state, DesktopState); is(layout, SwayTreeLayout)
+		--: is(callback, Function({ Boolean }, {}))
 		--: returns()
-		local kept = away
-		if so == (kept ~= nil) then return done(true) end
-		read(TREE, "", function(tree)
+		-- Leave out the windows that were closed meanwhile, or that the user has taken out of the scratchpad.
+		local remaining_windows = {} --: is(remaining_windows, List(HiddenSwayWindow))
+		for _, hidden_window in ipairs(windows_to_restore) do
+			for _, window in ipairs(state.windows) do
+				if window.id == hidden_window.window.id and not layout.position_by_window_id[window.id] then
+					remaining_windows[#remaining_windows + 1] = hidden_window
+				end
+			end
+		end
+		if #remaining_windows == 0 then
+			hidden_windows = nil
+			return callback(true)
+		end
+		send_request(RUN_COMMAND, create_restore_message(remaining_windows, state, layout), function(answer)
+			--: is(answer, Optional(Json))
+			if answer == nil then return callback(false) end
+			-- The windows are visible again even if a later command failed, such as one for the size.
+			local error_message = get_error_message(answer)
+			if error_message then log_once("a window didn't come back as it was: " .. error_message) end
+			hidden_windows = nil
+			callback(true)
+		end)
+	end
+
+	local function hide_windows(state, layout, callback)
+		--: is(state, DesktopState); is(layout, SwayTreeLayout); is(callback, Function({ Boolean }, {}))
+		--: returns()
+		local windows_to_hide, floating_windows, commands = {}, {}, {}
+		--: is(windows_to_hide, List(HiddenSwayWindow)); is(floating_windows, List(HiddenSwayWindow)); is(commands, List(String))
+		for _, window in ipairs(state.windows) do
+			local position_in_tree = window.is_own and layout.position_by_window_id[window.id] or nil
+			if position_in_tree then
+				local destination = window.is_floating and floating_windows or windows_to_hide
+				destination[#destination + 1] = { window = window, position_in_tree = position_in_tree }
+				commands[#commands + 1] = "[con_id=" .. window.id .. "] move scratchpad"
+			end
+		end
+		for _, floating_window in ipairs(floating_windows) do windows_to_hide[#windows_to_hide + 1] = floating_window end
+		if #windows_to_hide == 0 then
+			hidden_windows, last_used_window_id = windows_to_hide, nil
+			return callback(true)
+		end
+		local most_recent_id = nil --: is(most_recent_id, Optional(String))
+		for _, id in ipairs(layout.recent_window_ids) do
+			for _, hidden_window in ipairs(windows_to_hide) do
+				if not most_recent_id and hidden_window.window.id == id then most_recent_id = id end
+			end
+		end
+		add_commands_to_restore_workspaces(commands, state)
+		send_request(RUN_COMMAND, table.concat(commands, "; "), function(answer)
+			--: is(answer, Optional(Json))
+			local error_message = get_error_message(answer)
+			if error_message then log_once("windows can't be hidden: " .. error_message) end
+			-- If only some of them were hidden, those have to be restored later, too.
+			if answer ~= nil then hidden_windows, last_used_window_id = windows_to_hide, most_recent_id end
+			callback(error_message == nil)
+		end)
+	end
+
+	local function set_windows_hidden(is_hidden, callback)
+		--: is(is_hidden, Boolean); is(callback, Function({ Boolean }, {}))
+		--: returns()
+		local windows_to_restore = hidden_windows
+		if is_hidden == (windows_to_restore ~= nil) then return callback(true) end
+		send_request(GET_TREE, "", function(tree)
 			--: is(tree, Optional(Json))
 			if tree == nil then
-				complain("its windows can't be read")
-				return done(false)
+				log_once("its windows can't be read")
+				return callback(false)
 			end
-			local is_seen, seen = pcall(function() return seen_in(tree) end)
-			local is_laid_out, layout = pcall(function() return layout_in(tree) end)
-			if not is_seen or not is_laid_out then
-				complain("its windows can't be read")
-				return done(false)
+			local is_state_valid, state = pcall(function() return parse_desktop_state(tree) end)
+			local is_layout_valid, layout = pcall(function() return parse_tree_layout(tree) end)
+			if not is_state_valid or not is_layout_valid then
+				log_once("its windows can't be read")
+				return callback(false)
 			end
-			if kept then
-				-- Without those that were closed meanwhile, or that the person took out of the scratchpad.
-				local list = {} --: is(list, List(Away))
-				for _, one in ipairs(kept) do
-					for _, now in ipairs(seen.windows) do if now.id == one.shown.id and not layout.by[now.id] then list[#list + 1] = one end end
-				end
-				if #list == 0 then
-					away = nil
-					return done(true)
-				end
-				return read(RUN, back(list, seen, layout), function(answers)
-					--: is(answers, Optional(Json))
-					if answers == nil then return done(false) end
-					-- A window is back also when a later command about its size or its neighbor failed.
-					local why = failed(answers)
-					if why then complain("a window didn't come back as it was: " .. why) end
-					away = nil
-					done(true)
-				end)
+			if windows_to_restore then
+				restore_windows(windows_to_restore, state, layout, callback)
+			else
+				hide_windows(state, layout, callback)
 			end
-			local tiled, floating, words = {}, {}, {} --: is(tiled, List(Away)); is(floating, List(Away)); is(words, List(String))
-			for _, one in ipairs(seen.windows) do
-				local beside = one.is_own and layout.by[one.id] or nil
-				if beside then
-					local to = one.floats and floating or tiled
-					to[#to + 1] = { shown = one, beside = beside }
-					words[#words + 1] = "[con_id=" .. one.id .. "] move scratchpad"
-				end
-			end
-			for _, one in ipairs(floating) do tiled[#tiled + 1] = one end
-			local used = nil --: is(used, Optional(String))
-			for _, id in ipairs(layout.recent) do
-				for _, one in ipairs(tiled) do if not used and one.shown.id == id then used = id end end
-			end
-			if #tiled == 0 then
-				away, last = tiled, nil
-				return done(true)
-			end
-			show_as_before(words, seen)
-			read(RUN, table.concat(words, "; "), function(answers)
-				--: is(answers, Optional(Json))
-				local why = failed(answers)
-				if why then complain("windows can't be hidden: " .. why) end
-				-- Also when only some of them went: those are to come back.
-				if answers ~= nil then away, last = tiled, used end
-				done(why == nil)
-			end)
 		end)
 	end
 
-	return { name = "sway", keeps_press = true, popups_above = true, popups_over_windows = true, set_hidden = set_hidden, look = look, put = put, focus = function(id)
-		read(RUN, "[con_id=" .. id .. "] focus", function() end)
-	end }
+	local function focus_window(window_id)
+		--: is(window_id, String)
+		--: returns()
+		send_request(RUN_COMMAND, "[con_id=" .. window_id .. "] focus", function() end)
+	end
+
+	return { name = "sway", has_press_relative_pointer_positions = true, has_popups_above_pinned_windows = true,
+		has_popups_above_all_windows = true, set_windows_hidden = set_windows_hidden, read_state = read_state, change_window = change_window,
+		focus_window = focus_window }
 end
 
 return M

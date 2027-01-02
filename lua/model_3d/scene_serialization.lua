@@ -31,9 +31,37 @@ local M = {}
 local huge = math.huge
 local MOST_WHOLE = 2 ^ 53
 
---: Putting = { put_number = Function({ Number }, {}), put_text = Function({ String }, {}), put_bytes = Function({ String }, {}) }
---: Taking = { take_number = Function({}, { Number }), take_text = Function({ Number }, { String }), take_bytes = Function({ Number }, { String }),
---:     count_left = Function({}, { Number }), pause = Function({}, {}) }
+local Putting = {} --: is_interface(Putting)
+function Putting.put_number(number_to_put)
+	--: is(number_to_put, Number)
+	--: returns()
+end
+function Putting.put_text(text_to_put)
+	--: is(text_to_put, String)
+	--: returns()
+end
+function Putting.put_bytes(byte_string_to_put)
+	--: is(byte_string_to_put, String)
+	--: returns()
+end
+local Taking = {} --: is_interface(Taking)
+function Taking.take_number()
+	--: returns(Number)
+end
+function Taking.take_text(text_byte_count)
+	--: is(text_byte_count, Number)
+	--: returns(String)
+end
+function Taking.take_bytes(byte_count)
+	--: is(byte_count, Number)
+	--: returns(String)
+end
+function Taking.count_left()
+	--: returns(Number)
+end
+function Taking.pause()
+	--: returns()
+end
 
 local KINDS = { "int8", "uint8", "int16", "uint16", "uint32", "float32" }
 local MODES = { "points", "lines", "line_loop", "line_strip", "triangles", "triangle_strip", "triangle_fan" }
@@ -635,5 +663,7 @@ function M.read(from, most_made)
 	--: is(scene, scenes.Scene)
 	return scene
 end
+
+M.Putting, M.Taking = Putting, Taking
 
 return M

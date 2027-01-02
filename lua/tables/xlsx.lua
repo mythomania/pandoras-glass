@@ -20,8 +20,9 @@ local zips = require("files.formats.zip")
 local M = {}
 
 --: local Value = tables.Value
---: local Element = tags.Element
+--: local Element = tags.SourceElement
 --: Options = { dependencies = zips.ZipFormatDependencies, get_current_file = Function({ results.ResultCallback(files.File) }, { results.Operation }), has_names = Optional(Boolean) }
+--: is_data_type(Options)
 -- number: which of the workbook's sheets it is, also counting those that have no rows
 --: Sheet = { name = String, path = String, is_hidden = Boolean, number = Number }
 -- code: how its number is written. seen: what of that is the same for all its values
@@ -30,7 +31,7 @@ local M = {}
 --: Shared = { list = List(String), is_over = Boolean, trouble = Optional(results.ErrorResult), ensure = walked.Ensure }
 -- looks: by the number that a cell has. starts_1904: which day is 0. parts: the text of those that were read whole, and "main": the path of the workbook
 -- styles: the path of the part with the looks. new_looks: those that are to be added there, by the number of their format
---: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.Archive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
+--: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.ZipArchive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
 -- Where a cell is in a text, from its first byte to its last. shared: the text that isn't known yet.
 --: Cell = { column = Number, from = Number, to = Number, look = Number, value = Value, is_shared = Boolean, shared = Optional(Number) }
 -- A row in a text: from: its tag, inner: behind that, to: its last byte. is_single: it has no end tag
@@ -77,19 +78,19 @@ end
 local function top_of(text)
 	--: is(text, String)
 	--: returns(Optional(Element))
-	local tree = tags.read(text, false, false)
-	return tree and tags.children(tree, nil)[1]
+	local tree = tags.parse(text, "XML")
+	return tree and tags.list_child_elements(tree, nil)[1]
 end
 -- 22.9.2.19: signs that XML can't have are written as "_x000D_".
 local function plain(text)
 	--: is(text, String)
 	--: returns(String)
-	text = tags.decode_entities(text, false)
+	text = tags.decode_character_references(text, false)
 	if not text:find("_x", 1, true) then return text end
 	return (text:gsub("_x(%x%x%x%x)_", function(code)
 		local number = tonumber(code, 16) or 0
 		if number >= 0xD800 and number <= 0xDFFF then return nil end
-		return tags.decode_entities("&#x" .. code .. ";", false)
+		return tags.decode_character_references("&#x" .. code .. ";", false)
 	end))
 end
 -- The letters of a text with several looks, without how it's spoken.
@@ -112,7 +113,7 @@ local function simple(text)
 	--: is(text, String)
 	--: returns(String)
 	if text:find("<!", 1, true) then
-		text = text:gsub("<!%-%-.-%-%->", ""):gsub("<!%[CDATA%[(.-)%]%]>", function(inner) return type(inner) == "string" and tags.escaped(inner) or nil end)
+		text = text:gsub("<!%-%-.-%-%->", ""):gsub("<!%[CDATA%[(.-)%]%]>", function(inner) return type(inner) == "string" and tags.escape_text(inner) or nil end)
 	end
 	if text:find("<%w+:") then text = text:gsub("<%w+:", "<"):gsub("</%w+:", "</") end
 	return text
@@ -249,11 +250,11 @@ local function color_of(element, themes)
 	--: is(element, Optional(Element)); is(themes, Map(Number, Number))
 	--: returns(Optional(Number))
 	if not element then return nil end
-	local rgb, theme, index = tags.attribute(element, "rgb"), tonumber(tags.attribute(element, "theme") or ""), tonumber(tags.attribute(element, "indexed") or "")
+	local rgb, theme, index = tags.find_attribute_by_local_name(element, "rgb"), tonumber(tags.find_attribute_by_local_name(element, "theme") or ""), tonumber(tags.find_attribute_by_local_name(element, "indexed") or "")
 	local color = rgb and tonumber(rgb:sub(-6), 16) or theme and themes[theme] or index and tonumber(INDEXED:sub(index * 7 + 1, index * 7 + 6), 16) or nil
 	if not color then return nil end
 	-- 18.8.19: how much of the way to white or black, by the lightness of HSL. Going there in RGB is the same for the hue, and for the lightness.
-	local tint = tonumber(tags.attribute(element, "tint") or "") or 0
+	local tint = tonumber(tags.find_attribute_by_local_name(element, "tint") or "") or 0
 	local out = 0xff
 	for shift = 16, 0, -8 do
 		local one = math.floor(color / 2 ^ shift) % 256
@@ -266,9 +267,9 @@ end
 local function is_on(element, name)
 	--: is(element, Element); is(name, String)
 	--: returns(Boolean)
-	local own = tags.child(element, name)
+	local own = tags.find_child_element(element, name)
 	if not own then return false end
-	local value = tags.attribute(own, "val")
+	local value = tags.find_attribute_by_local_name(own, "val")
 	return value ~= "0" and value ~= "false"
 end
 
@@ -277,34 +278,34 @@ local function read_looks(book, styles, theme)
 	--: returns()
 	local themes, codes = {}, {}
 	--: is(themes, Map(Number, Number)); is(codes, Map(String, String))
-	local parts = theme and tags.child(theme, "themeElements")
-	local scheme = parts and tags.child(parts, "clrScheme")
-	for i, one in ipairs(scheme and tags.children(scheme, nil) or {}) do
-		local own = tags.children(one, nil)[1]
-		local color = own and tonumber(tags.attribute(own, "lastClr") or tags.attribute(own, "val") or "", 16)
+	local parts = theme and tags.find_child_element(theme, "themeElements")
+	local scheme = parts and tags.find_child_element(parts, "clrScheme")
+	for i, one in ipairs(scheme and tags.list_child_elements(scheme, nil) or {}) do
+		local own = tags.list_child_elements(one, nil)[1]
+		local color = own and tonumber(tags.find_attribute_by_local_name(own, "lastClr") or tags.find_attribute_by_local_name(own, "val") or "", 16)
 		-- The file has dark before light, but they are counted the other way round.
 		if color then themes[i <= 4 and (i % 2 == 1 and i or i - 2) or i - 1] = color end
 	end
 	local function all(name, each)
 		--: is(name, String); is(each, String)
 		--: returns(List(Element))
-		local list = tags.child(styles, name)
-		return list and tags.children(list, each) or {}
+		local list = tags.find_child_element(styles, name)
+		return list and tags.list_child_elements(list, each) or {}
 	end
-	for _, one in ipairs(all("numFmts", "numFmt")) do codes[tags.attribute(one, "numFmtId") or ""] = tags.attribute(one, "formatCode") end
+	for _, one in ipairs(all("numFmts", "numFmt")) do codes[tags.find_attribute_by_local_name(one, "numFmtId") or ""] = tags.find_attribute_by_local_name(one, "formatCode") end
 	local fonts, fills = all("fonts", "font"), all("fills", "fill")
 	for i, one in ipairs(all("cellXfs", "xf")) do
-		local id = tags.attribute(one, "numFmtId") or "0"
+		local id = tags.find_attribute_by_local_name(one, "numFmtId") or "0"
 		local code = codes[id] or number_format.code(tonumber(id) or 0)
 		if code and code:lower() == "general" then code = nil end
-		local font, fill = fonts[(tonumber(tags.attribute(one, "fontId") or "") or 0) + 1], fills[(tonumber(tags.attribute(one, "fillId") or "") or 0) + 1]
-		local pattern, alignment = fill and tags.child(fill, "patternFill"), tags.child(one, "alignment")
-		local kind = pattern and tags.attribute(pattern, "patternType")
-		local own_fill = pattern and kind and kind ~= "none" and kind ~= "gray125" and color_of(tags.child(pattern, "fgColor"), themes) or nil
-		local ink = font and color_of(tags.child(font, "color"), themes) or nil
+		local font, fill = fonts[(tonumber(tags.find_attribute_by_local_name(one, "fontId") or "") or 0) + 1], fills[(tonumber(tags.find_attribute_by_local_name(one, "fillId") or "") or 0) + 1]
+		local pattern, alignment = fill and tags.find_child_element(fill, "patternFill"), tags.find_child_element(one, "alignment")
+		local kind = pattern and tags.find_attribute_by_local_name(pattern, "patternType")
+		local own_fill = pattern and kind and kind ~= "none" and kind ~= "gray125" and color_of(tags.find_child_element(pattern, "fgColor"), themes) or nil
+		local ink = font and color_of(tags.find_child_element(font, "color"), themes) or nil
 		-- Black is what nobody has chosen, and has to be seen on a dark ground, too.
 		if ink == 0xff000000 and not own_fill then ink = nil end
-		local align, upright, wraps = alignment and tags.attribute(alignment, "horizontal"), alignment and tags.attribute(alignment, "vertical"), alignment and tags.attribute(alignment, "wrapText")
+		local align, upright, wraps = alignment and tags.find_attribute_by_local_name(alignment, "horizontal"), alignment and tags.find_attribute_by_local_name(alignment, "vertical"), alignment and tags.find_attribute_by_local_name(alignment, "wrapText")
 		local seen = { text = nil, fill = own_fill, ink = ink, is_bold = font and is_on(font, "b") or nil, is_slanted = font and is_on(font, "i") or nil, align = align == "left" and "start" or (align == "center" or align == "centerContinuous") and "middle" or align == "right" and "end" or nil, upright = upright == "top" and "top" or (upright == "center" or upright == "justify" or upright == "distributed") and "middle" or nil, is_wrapped = (wraps == "1" or wraps == "true") or nil }
 		--: is(seen, tables.CellStyle)
 		if not own_fill and not ink and not seen.is_bold and not seen.is_slanted and not seen.align and not seen.upright and not seen.is_wrapped then seen = PLAIN end
@@ -325,7 +326,7 @@ local function share(tools, file)
 			own.is_over = true
 			return next_()
 		end
-		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
+		file.read_part({ from_byte = at, byte_count = PIECE }, function(part)
 			if part.discriminator ~= "done" then
 				own.trouble, own.is_over = part, true
 				return next_()
@@ -377,7 +378,7 @@ local function open(options, steps, fail, next_)
 	steps.set_current_operation(options.get_current_file(function(found)
 		if found.discriminator ~= "done" then return fail(found) end
 		local file = found.value
-		steps.set_current_operation(archives.open_file(options.dependencies, file, function(opened)
+		steps.set_current_operation(archives.open_zip_file(options.dependencies, file, function(opened)
 			if opened.discriminator ~= "done" then return fail(opened) end
 			local archive = opened.value
 			local parts = {}
@@ -385,7 +386,7 @@ local function open(options, steps, fail, next_)
 			local function read(path, go_on)
 				--: is(path, String); is(go_on, Function({ Optional(Element) }, {}))
 				--: returns()
-				if not archive.files[path] then return go_on(nil) end
+				if not archive.file_by_path[path] then return go_on(nil) end
 				steps.set_current_operation(archive.read(path, function(text)
 					if text.discriminator ~= "done" then return fail(text) end
 					parts[path] = text.value
@@ -395,33 +396,33 @@ local function open(options, steps, fail, next_)
 			read("_rels/.rels", function(links)
 				local main = nil
 				--: is(main, Optional(String))
-				for _, one in ipairs(links and tags.children(links, nil) or {}) do if (tags.attribute(one, "Type") or ""):find("/officeDocument$") then main = path_from("", tags.attribute(one, "Target") or "") end end
+				for _, one in ipairs(links and tags.list_child_elements(links, nil) or {}) do if (tags.find_attribute_by_local_name(one, "Type") or ""):find("/officeDocument$") then main = path_from("", tags.find_attribute_by_local_name(one, "Target") or "") end end
 				local path = main
 				if not path then return fail(results.failed("it isn't an Excel workbook")) end
 				local folder = path:match("^(.*/)") or ""
 				read(folder .. "_rels/" .. (path:match("[^/]*$") or "") .. ".rels", function(own_links)
 					local targets, styles, strings, theme = {}, "", "", ""
 					--: is(targets, Map(String, String))
-					for _, one in ipairs(own_links and tags.children(own_links, nil) or {}) do
-						local target, kind = path_from(folder, tags.attribute(one, "Target") or ""), tags.attribute(one, "Type") or ""
-						targets[tags.attribute(one, "Id") or ""] = target
+					for _, one in ipairs(own_links and tags.list_child_elements(own_links, nil) or {}) do
+						local target, kind = path_from(folder, tags.find_attribute_by_local_name(one, "Target") or ""), tags.find_attribute_by_local_name(one, "Type") or ""
+						targets[tags.find_attribute_by_local_name(one, "Id") or ""] = target
 						if kind:find("/styles$") then styles = target elseif kind:find("/sharedStrings$") then strings = target elseif kind:find("/theme$") then theme = target end
 					end
 					read(path, function(workbook)
-						local sheets = workbook and tags.child(workbook, "sheets")
+						local sheets = workbook and tags.find_child_element(workbook, "sheets")
 						if not workbook or not sheets then return fail(results.failed("it isn't an Excel workbook")) end
 						parts.main = path
-						local about, views = tags.child(workbook, "workbookPr"), tags.child(workbook, "bookViews")
-						local since, view = about and tags.attribute(about, "date1904"), views and tags.child(views, "workbookView")
-						local active = tonumber(view and tags.attribute(view, "activeTab") or "") or 0
-						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.dependencies, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
+						local about, views = tags.find_child_element(workbook, "workbookPr"), tags.find_child_element(workbook, "bookViews")
+						local since, view = about and tags.find_attribute_by_local_name(about, "date1904"), views and tags.find_child_element(views, "workbookView")
+						local active = tonumber(view and tags.find_attribute_by_local_name(view, "activeTab") or "") or 0
+						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.dependencies, archive.file_by_path[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
 						--: is(book, Book)
-						for i, one in ipairs(tags.children(sheets, "sheet")) do
-							local target, state = targets[tags.attribute(one, "id") or ""], tags.attribute(one, "state")
+						for i, one in ipairs(tags.list_child_elements(sheets, "sheet")) do
+							local target, state = targets[tags.find_attribute_by_local_name(one, "id") or ""], tags.find_attribute_by_local_name(one, "state")
 							-- One with only a chart has no rows.
 							if target and not target:find("chartsheets/", 1, true) then
-								local name = tags.attribute(one, "name") or ""
-								book.sheets[#book.sheets + 1] = { name = name, path = target, is_hidden = state == "hidden" or state == "veryHidden", number = tonumber(tags.attribute(one, "sheetId") or "") or i }
+								local name = tags.find_attribute_by_local_name(one, "name") or ""
+								book.sheets[#book.sheets + 1] = { name = name, path = target, is_hidden = state == "hidden" or state == "veryHidden", number = tonumber(tags.find_attribute_by_local_name(one, "sheetId") or "") or i }
 								if i == active + 1 then book.at_first = name end
 							end
 						end
@@ -450,13 +451,13 @@ local function hold(tools, file)
 	local ensure = walked.reader(tools, function(next_)
 		local own = held
 		if not own then return end
-		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
+		file.read_part({ from_byte = at, byte_count = PIECE }, function(part)
 			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
 			end
 			at = at + #part.value
-			local problem, is_last = files.problem_of_size(at), #part.value < PIECE
+			local problem, is_last = files.find_size_error(at), #part.value < PIECE
 			if problem then
 				own.trouble = results.failed(problem)
 				return next_()
@@ -681,13 +682,13 @@ local function cell_written(book, column, number, look, value)
 	--: is(book, Book); is(column, Number); is(number, Number); is(look, String); is(value, Value)
 	--: returns(Optional(String), Optional(String))
 	local start = '<c r="' .. tables.letters(column) .. number .. '"' .. (look ~= "" and ' s="' .. look .. '"' or "")
-	if type(value) == "string" then return start .. ' t="inlineStr"><is><t xml:space="preserve">' .. tags.escaped((value:gsub("_(x%x%x%x%x_)", "_x005F_%1"):gsub("[%z\1-\8\11-\31]", function(sign) return ("_x%04X_"):format(sign:byte() or 0) end))) .. "</t></is></c>", nil
+	if type(value) == "string" then return start .. ' t="inlineStr"><is><t xml:space="preserve">' .. tags.escape_text((value:gsub("_(x%x%x%x%x_)", "_x005F_%1"):gsub("[%z\1-\8\11-\31]", function(sign) return ("_x%04X_"):format(sign:byte() or 0) end))) .. "</t></is></c>", nil
 	elseif type(value) == "number" then return start .. "><v>" .. ("%.17g"):format(value) .. "</v></c>", nil
 	elseif type(value) == "boolean" then return start .. ' t="b"><v>' .. (value and 1 or 0) .. "</v></c>", nil
 	elseif value.discriminator == "nothing" then return start .. "/>", nil
 	elseif value.discriminator == "formula" then
 		if value.source == "shared formula" then return nil, "this cell shares another cell's formula" end
-		return start .. "><f>" .. tags.escaped(value.source) .. "</f></c>", nil
+		return start .. "><f>" .. tags.escape_text(value.source) .. "</f></c>", nil
 	elseif value.discriminator == "moment" then
 		local serial = serial_of(value.text, book.starts_1904)
 		if not serial then return nil, "Excel can't store this date" end
@@ -750,7 +751,7 @@ local function add_looks(book, texts, steps, fail, next_)
 		local own, linked = book.parts[links] or "", 0
 		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
 		texts[links], linked = own:gsub("</([%w_]*:?)Relationships>", '<%1Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></%1Relationships>', 1)
-		if linked == 0 or book.archive.files[path] then return fail(results.failed("this file has no date format: the date would show as a number")) end
+		if linked == 0 or book.archive.file_by_path[path] then return fail(results.failed("this file has no date format: the date would show as a number")) end
 		texts[path] = styles_with(book)
 		next_()
 	end))
@@ -772,7 +773,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		texts[path] = text
 		-- The order in which Excel calculated: a cell in it without a formula is an error to it.
 		local chain = (path:match("^(.*/)") or "") .. "calcChain.xml"
-		if not next(gone) or not book.archive.files[chain] then return next_() end
+		if not next(gone) or not book.archive.file_by_path[chain] then return next_() end
 		steps.set_current_operation(book.archive.read(chain, function(read)
 			if read.discriminator ~= "done" then return fail(read) end
 			local sheet = nil
@@ -1041,7 +1042,7 @@ function M.tables(options)
 		tools.schedule(function()
 			book_of(steps, told, function(book)
 				local sheet = sheet_of(book, name)
-				local file = sheet and book.archive.files[sheet.path]
+				local file = sheet and book.archive.file_by_path[sheet.path]
 				if not sheet or not file then return told(results.failed("there is no table " .. name)) end
 				local held = hold(tools, file)
 				steps.set_current_operation(read_between(tools, book, held, 1, GUESSED_BY, function(rows)

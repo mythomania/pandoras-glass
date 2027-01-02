@@ -44,11 +44,47 @@ local M = {}
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext }, {}) }
 -- show: the clipboard history, without a window to paste into.
---: Switch = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}), days = Function({}, { Optional(Number) }) }
---: Others = { is_on = Function({}, { Boolean }), uses_x11 = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
+local Switch = {} --: is_interface(Switch)
+function Switch.is_on()
+	--: returns(Boolean)
+end
+function Switch.set(is_clipboard_history_on)
+	--: is(is_clipboard_history_on, Boolean)
+	--: returns()
+end
+function Switch.days()
+	--: returns(Optional(Number))
+end
+local Others = {} --: is_interface(Others)
+function Others.is_on()
+	--: returns(Boolean)
+end
+function Others.uses_x11()
+	--: returns(Boolean)
+end
+function Others.needs_x11()
+	--: returns(Boolean)
+end
+function Others.set(is_remembering_other_programs)
+	--: is(is_remembering_other_programs, Boolean)
+	--: returns()
+end
+function Others.name_of(application_id)
+	--: is(application_id, String)
+	--: returns(String)
+end
+function Others.leaves_out(application_id)
+	--: is(application_id, String)
+	--: returns(Boolean)
+end
+function Others.leave_out(application_id, is_application_excluded)
+	--: is(application_id, String); is(is_application_excluded, Boolean)
+	--: returns()
+end
 --: Options = { history = histories.History, reach = reaching.ResourceClient, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.SearchableList }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.StorageProperties }),
 --:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.ItemThumbnail) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Copies = { known = Function({ List(thing.Resource) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.DataSource }), tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.DataSource }, { selections.DataSource }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Resource) }, { Optional(selections.DataSource) }), actions_of = Function({ List(thing.Resource), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
@@ -128,11 +164,11 @@ function M.new(o)
 		for _, one in ipairs(copy.formats) do if one.media_type ~= formats.TEXT then types[#types + 1] = one.media_type end end
 		if own_cells and not by_type["text/html"] then types[#types + 1] = "text/html" end
 		local as_texts = text and selections.create_text_source(text) or nil
-		for _, one in ipairs(as_texts and as_texts.types or {}) do types[#types + 1] = one end
+		for _, one in ipairs(as_texts and as_texts.media_types or {}) do types[#types + 1] = one end
 		local keeps = {} --: is(keeps, List(String))
 		for i, one in ipairs(copy.formats) do keeps[i] = one.media_type end
 		if text and not as_text then keeps[#keeps + 1] = formats.TEXT end
-		return { types = types, types_to_store = keeps, provide_data = function(type_, give)
+		return { media_types = types, media_types_to_store = keeps, provide_data = function(type_, give)
 			local format = by_type[type_]
 			if format then return give(all_of(format)) end
 			if type_ == "text/html" and own_cells then
@@ -197,8 +233,8 @@ function M.new(o)
 	end
 	local function item(key, label, words, run)
 		--: is(key, String); is(label, String); is(words, String); is(run, Function({}, {}))
-		--: returns(palettes.Item)
-		return { key = "do " .. key, is_last = true, label = label, search_terms = words, secondary_text = "", hint = nil, get_thumbnail = nil, run = run }
+		--: returns(palettes.PaletteItem)
+		return { key = "do " .. key, is_last = true, label = label, search_terms = words, secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = run }
 	end
 	-- The last copy that was chosen from the list. It keeps where it came from.
 	local picked = nil --: is(picked, Optional({ copy = Copy, offered = selections.DataSource }))
@@ -230,8 +266,8 @@ function M.new(o)
 	-- For the programs of these copies.
 	local function about_programs(found, words)
 		--: is(found, List(Copy)); is(words, String)
-		--: returns(List(palettes.Item))
-		local out, seen, others = {}, {}, o.others --: is(out, List(palettes.Item)); is(seen, Set(String))
+		--: returns(List(palettes.PaletteItem))
+		local out, seen, others = {}, {}, o.others --: is(out, List(palettes.PaletteItem)); is(seen, Set(String))
 		if not others then return out end
 		for i, one in ipairs(found) do
 			local id = one.program
@@ -271,8 +307,8 @@ function M.new(o)
 			.. "\nTo turn it off: “Turn off clipboard history”."
 	end
 	local function commands()
-		--: returns(List(palettes.Item))
-		local out = {} --: is(out, List(palettes.Item))
+		--: returns(List(palettes.PaletteItem))
+		local out = {} --: is(out, List(palettes.PaletteItem))
 		local function pause(seconds)
 			--: is(seconds, Optional(Number))
 			--: returns(Function({}, {}))
@@ -320,7 +356,7 @@ function M.new(o)
 			history.find_copies("", function(every)
 			for _, one in ipairs(about_programs(every, words)) do all[#all + 1] = one end
 			history.find_copies(words, function(found)
-				local out = {} --: is(out, List(palettes.Item))
+				local out = {} --: is(out, List(palettes.PaletteItem))
 				-- What is on the shelf comes first.
 				local ordered = {} --: is(ordered, List(Copy))
 				for _, one in ipairs(found) do if one.is_on_shelf then ordered[#ordered + 1] = one end end
@@ -332,13 +368,13 @@ function M.new(o)
 						local _, addresses = handed.read(all_of(first) or "")
 						if #addresses == 1 then at = addresses[1] or at end
 					end
-					out[#out + 1] = { key = one.id, label = one.title, secondary_text = (one.is_on_shelf and "On the shelf · " or "") .. o.time_text(one.copied_at_unix_seconds) .. source_of(one), hint = nil,
+					out[#out + 1] = { key = one.id, label = one.title, secondary_text = (one.is_on_shelf and "On the shelf · " or "") .. o.time_text(one.copied_at_unix_seconds) .. source_of(one), shortcut_text = nil,
 						get_thumbnail = function() return o.small(at) end, run = function()
 							local now, offered = finder, offered_of(one)
 							picked = { copy = one, offered = offered }
 							if now then now.copy(offered) end
 							-- Where text can be typed, it's pasted right away. Everywhere else the user decides where it goes.
-							if not inside or not inside.input:paste(selections.create_local_offer(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
+							if not inside or not inside.input:paste_data_offer(selections.create_local_offer(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
 						end }
 				end
 				for _, one in ipairs(all) do
@@ -359,7 +395,7 @@ function M.new(o)
 		--: returns()
 		local last = o.now_ms() + PATIENCE_MS
 		local function look()
-			if inside.ui.hub.active or o.now_ms() > last then return go_on() end
+			if inside.ui.tree_state.is_window_active or o.now_ms() > last then return go_on() end
 			o.wake(look, o.now_ms() + 10)
 		end
 		look()
@@ -368,31 +404,31 @@ function M.new(o)
 	local function paste_as(inside)
 		--: is(inside, ui_windows.WindowContext)
 		--: returns()
-		local first = inside.win:get_data_offer("clipboard")
+		local first = inside.window:get_data_offer("clipboard")
 		if not first then return o.say("The clipboard is empty") end
-		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.Item))
-		for type_ in pairs(first.types) do types[#types + 1] = type_ end
+		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.PaletteItem))
+		for type_ in pairs(first.media_types) do types[#types + 1] = type_ end
 		table.sort(types)
 		for _, type_ in ipairs(formats.select_media_types_to_read(types)) do
 			local label = formats.label(type_)
 			if not label or labels[label] then continue end
 			labels[label] = true
-			items[#items + 1] = { key = type_, label = label, search_terms = type_, secondary_text = "", hint = nil, get_thumbnail = nil, run = function()
+			items[#items + 1] = { key = type_, label = label, search_terms = type_, secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function()
 				when_focused(inside, function()
-					local given = inside.win:get_data_offer("clipboard")
+					local given = inside.window:get_data_offer("clipboard")
 					if not given then return end
 					local only = {} --: is(only, Map(String, Boolean))
-					if formats.is_text(type_) then for one in pairs(given.types) do if formats.is_text(one) then only[one] = true end end else only[type_] = true end
+					if formats.is_text(type_) then for one in pairs(given.media_types) do if formats.is_text(one) then only[one] = true end end else only[type_] = true end
 					-- A field takes only text, and the markup is text as well.
-					local as_text = type_ == "text/html" and { types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, accept_type = given.accept_type, finish_reading = given.finish_reading } or nil --: is(as_text, Optional(selections.DataOffer))
-					local own = { types = only, read = given.read, accept_type = given.accept_type, finish_reading = given.finish_reading } --: is(own, selections.DataOffer)
-					if not inside.paste(own) and not (as_text and inside.paste(as_text)) then o.say("Can't paste here as " .. label:lower()) end
+					local as_text = type_ == "text/html" and { media_types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, set_accepted_type = given.set_accepted_type, finish_reading = given.finish_reading } or nil --: is(as_text, Optional(selections.DataOffer))
+					local own = { media_types = only, read = given.read, set_accepted_type = given.set_accepted_type, finish_reading = given.finish_reading } --: is(own, selections.DataOffer)
+					if not inside.paste_data_offer(own) and not (as_text and inside.paste_data_offer(as_text)) then o.say("Can't paste here as " .. label:lower()) end
 				end)
 			end }
 		end
 		if #items == 0 then return o.say("Nothing on the clipboard can be pasted here") end
 		o.open_list({ title = "Paste as", help = "Format", nothing = function(words) return "No format with “" .. words .. "”" end, ask = function(words, add)
-			local out = {} --: is(out, List(palettes.Item))
+			local out = {} --: is(out, List(palettes.PaletteItem))
 			for _, one in ipairs(items) do if (one.label .. " " .. (one.search_terms or "")):lower():find(words:lower(), 1, true) then out[#out + 1] = one end end
 			add(out)
 			return nil
@@ -409,7 +445,7 @@ function M.new(o)
 		local path = o.front()
 		local place = path and o.place_of(path) or nil
 		local given = selections.create_local_offer(offered, later)
-		history.record_copy({ types = offered.types, types_to_store = offered.types_to_store, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
+		history.record_copy({ types = offered.media_types, types_to_store = offered.media_types_to_store, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
 		return is_watching and system_clipboard.with_marker_type(offered, o.mark) or offered
@@ -425,10 +461,10 @@ function M.new(o)
 				return
 			end
 			if given then
-				if given.types[o.mark] then return end
+				if given.media_types[o.mark] then return end
 				first_copy, was_put_back = nil, false
 				local types = {} --: is(types, List(String))
-				for type_ in pairs(given.types) do types[#types + 1] = type_ end
+				for type_ in pairs(given.media_types) do types[#types + 1] = type_ end
 				table.sort(types)
 				local function heard(program, is_guess)
 					--: is(program, Optional(String)); is(is_guess, Boolean)

@@ -1,301 +1,325 @@
--- XML and HTML as a tree in which each part knows where it is in the source, so that it can be changed there. lua/net/xml.lua is for what is only read.
+-- Parses XML and HTML into a tree in which each node knows where it is in the source, so that the source can be changed there. For XML that
+-- is only read, lua/net/xml.lua is enough.
 --
---   tags.read(text, is_html, is_xhtml) -> the outermost Element, whose name is "", or nil and why not. HTML is read as people write it: ends can be missing, and nothing is an error. It isn't what
---     the HTML standard makes of broken pages, such as what is in a table but in no cell. is_xhtml: "<p/>" has nothing in it, as in ebooks
---   tags.decoded(text, from, to, is_html, emit): a stretch of the source as what it says: emit(what it says, from, to, is_exact), piece by piece
---   tags.plain(text, element, is_html) -> all text in it
---   tags.attribute(element, name) -> its value, or nil
---   tags.child(element, name) -> the first Element in it with this name, or nil. tags.children(element, name): all; name: nil for any
---   tags.escaped(text) -> as it's written in a text or an attribute of both
---   tags.said(text, is_html) -> what a piece of the source without any tags says
---   Element: name: without a prefix, and small in HTML. prefix: such as "w". from, to: all of it, with its tags; the first byte is 0. inner_from, inner_to: without. If something has
---     no end of its own, its end is where it's clear that it's over. is_single: written as one tag
+-- HTML is read leniently: end tags can be missing, and invalid markup is no error. Only elements that are nested more than 200 deep are
+-- refused. The result can differ from what the HTML standard prescribes for invalid pages, such as for content that is in a table but not
+-- in a cell.
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Text = { discriminator = "text", start_byte = Number, end_byte = Number }
---: Element = { discriminator = "element", name = String, prefix = String, attributes = Map(String, String), nodes = List(Node), start_byte = Number, inner_from = Number, inner_to = Number, end_byte = Number, is_single = Boolean }
---: Node = OneOf(Text, Element)
+--: SourceText = { discriminator = "text", start_byte = Number, end_byte = Number }
+-- name: Without its prefix, and in lower case for HTML.
+-- start_byte, end_byte: The whole element with its tags, from 0. If an element has no end tag, it ends where the next markup implies it.
+-- inner_start_byte, inner_end_byte: Its content, without the tags.
+-- is_single_tag: Written as one tag, without content.
+--: SourceElement = { discriminator = "element", name = String, prefix = String, attributes = Map(String, String), child_nodes = List(SourceNode), start_byte = Number, inner_start_byte = Number, inner_end_byte = Number, end_byte = Number, is_single_tag = Boolean }
+--: SourceNode = OneOf(SourceText, SourceElement)
 
-local DEEPEST = 200
-local function set(text)
-	--: is(text, String)
+local MAX_DEPTH = 200
+local function set_from_words(words)
+	--: is(words, String)
 	--: returns(Set(String))
-	local all = {}
-	--: is(all, Set(String))
-	for one in text:gmatch("%S+") do all[one] = true end
-	return all
+	local word_set = {}
+	--: is(word_set, Set(String))
+	for word in words:gmatch("%S+") do word_set[word] = true end
+	return word_set
 end
 -- The HTML standard, 13.1.2: elements without content, and those whose content isn't HTML.
-local VOID = set("area base br col embed hr img input link meta source track wbr param")
-local RAW = set("script style textarea title xmp iframe noembed noframes")
+local VOID_ELEMENTS = set_from_words("area base br col embed hr img input link meta source track wbr param")
+local RAW_TEXT_ELEMENTS = set_from_words("script style textarea title xmp iframe noembed noframes")
 -- 13.1.2.4: what ends a paragraph that has no end of its own.
-local ENDS_P = set("address article aside blockquote details dialog div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre search section table ul")
+local PARAGRAPH_ENDING_ELEMENTS = set_from_words("address article aside blockquote details dialog div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre search section table ul")
 -- What the beginning of one ends of those that are open, up to the one in the second place.
-local ENDS = { li = { set("li p"), set("ul ol menu") }, dt = { set("dt dd p"), set("dl") }, dd = { set("dt dd p"), set("dl") }, tr = { set("tr td th p caption colgroup"), set("table thead tbody tfoot") }, td = { set("td th p"), set("tr table") },
-	th = { set("td th p"), set("tr table") }, tbody = { set("thead tbody tfoot tr td th p caption colgroup"), set("table") }, tfoot = { set("thead tbody tfoot tr td th p"), set("table") }, thead = { set("caption colgroup p"), set("table") },
-	option = { set("option"), set("select") } }
---: is(ENDS, Map(String, List(Set(String))))
+local IMPLIED_END_TAGS = { li = { set_from_words("li p"), set_from_words("ul ol menu") }, dt = { set_from_words("dt dd p"), set_from_words("dl") }, dd = { set_from_words("dt dd p"), set_from_words("dl") }, tr = { set_from_words("tr td th p caption colgroup"), set_from_words("table thead tbody tfoot") }, td = { set_from_words("td th p"), set_from_words("tr table") },
+	th = { set_from_words("td th p"), set_from_words("tr table") }, tbody = { set_from_words("thead tbody tfoot tr td th p caption colgroup"), set_from_words("table") }, tfoot = { set_from_words("thead tbody tfoot tr td th p"), set_from_words("table") }, thead = { set_from_words("caption colgroup p"), set_from_words("table") },
+	option = { set_from_words("option"), set_from_words("select") } }
+--: is(IMPLIED_END_TAGS, Map(String, List(Set(String))))
 
-local NAMED = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'" }
---: is(NAMED, Map(String, String))
+local CHARACTER_BY_ENTITY_NAME = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'" }
+--: is(CHARACTER_BY_ENTITY_NAME, Map(String, String))
 do
-	local at = 160
+	local code_point = 160
 	for name in ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest " ..
 		"Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig " ..
 		"agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"):gmatch("%S+") do
-		NAMED[name] = utf8.char(at)
-		at = at + 1
+		CHARACTER_BY_ENTITY_NAME[name] = utf8.encode_code_point(code_point)
+		code_point = code_point + 1
 	end
-	for name, code in ("OElig 338 oelig 339 Scaron 352 scaron 353 Yuml 376 fnof 402 circ 710 tilde 732 Alpha 913 Beta 914 Gamma 915 Delta 916 Epsilon 917 Zeta 918 Eta 919 Theta 920 Iota 921 Kappa 922 Lambda 923 Mu 924 Nu 925 Xi 926 Omicron 927 Pi 928 " ..
+	for name, decimal_code_point in ("OElig 338 oelig 339 Scaron 352 scaron 353 Yuml 376 fnof 402 circ 710 tilde 732 Alpha 913 Beta 914 Gamma 915 Delta 916 Epsilon 917 Zeta 918 Eta 919 Theta 920 Iota 921 Kappa 922 Lambda 923 Mu 924 Nu 925 Xi 926 Omicron 927 Pi 928 " ..
 		"Rho 929 Sigma 931 Tau 932 Upsilon 933 Phi 934 Chi 935 Psi 936 Omega 937 alpha 945 beta 946 gamma 947 delta 948 epsilon 949 zeta 950 eta 951 theta 952 iota 953 kappa 954 lambda 955 mu 956 nu 957 xi 958 omicron 959 pi 960 rho 961 " ..
 		"sigmaf 962 sigma 963 tau 964 upsilon 965 phi 966 chi 967 psi 968 omega 969 ensp 8194 emsp 8195 thinsp 8201 zwnj 8204 zwj 8205 lrm 8206 rlm 8207 ndash 8211 mdash 8212 lsquo 8216 rsquo 8217 sbquo 8218 ldquo 8220 rdquo 8221 bdquo 8222 " ..
 		"dagger 8224 Dagger 8225 bull 8226 hellip 8230 permil 8240 prime 8242 Prime 8243 lsaquo 8249 rsaquo 8250 oline 8254 euro 8364 trade 8482 larr 8592 uarr 8593 rarr 8594 darr 8595 harr 8596 lArr 8656 rArr 8658 hArr 8660 forall 8704 part 8706 " ..
 		"exist 8707 empty 8709 nabla 8711 isin 8712 notin 8713 ni 8715 prod 8719 sum 8721 minus 8722 lowast 8727 radic 8730 prop 8733 infin 8734 ang 8736 and 8743 or 8744 cap 8745 cup 8746 int 8747 there4 8756 sim 8764 cong 8773 asymp 8776 ne 8800 " ..
-		"equiv 8801 le 8804 ge 8805 sub 8834 sup 8835 nsub 8836 sube 8838 supe 8839 oplus 8853 otimes 8855 perp 8869 sdot 8901 loz 9674 spades 9824 clubs 9827 hearts 9829 diams 9830"):gmatch("(%a+%d*) (%d+)") do NAMED[name] = utf8.char(tonumber(code) or 0) end
+		"equiv 8801 le 8804 ge 8805 sub 8834 sup 8835 nsub 8836 sube 8838 supe 8839 oplus 8853 otimes 8855 perp 8869 sdot 8901 loz 9674 spades 9824 clubs 9827 hearts 9829 diams 9830"):gmatch("(%a+%d*) (%d+)") do CHARACTER_BY_ENTITY_NAME[name] = utf8.encode_code_point(tonumber(decimal_code_point) or 0) end
 end
 
--- What "&...;" at a place stands for, and where it ends; nil if it stands for itself.
-function M.entity(text, at, is_html)
-	--: is(text, String); is(at, Number); is(is_html, Boolean)
+-- Returns the text for the character reference at a position, and the position after it. Returns nil and the same position if there is
+-- none, because then "&" stands for itself.
+function M.decode_character_reference(text, position, is_html)
+	--: is(text, String); is(position, Number); is(is_html, Boolean)
 	--: returns(Optional(String), Number)
-	local name, after = text:match("^&(#?%w+);()", at)
-	if not name or not after then return nil, at end
-	local known = NAMED[name]
-	if known and (is_html or #known == 1) then return known, after end
-	local code = name:match("^#(%d+)$")
-	local hex = name:match("^#[xX](%x+)$")
-	local number = code and #code < 8 and tonumber(code) or hex and #hex < 7 and tonumber(hex, 16) or nil
-	if not number then return nil, at end
-	if number == 0 or number > 0x10FFFF or number >= 0xD800 and number <= 0xDFFF then return "\239\191\189", after end
-	return utf8.char(number), after
+	local name, end_position = text:match("^&(#?%w+);()", position)
+	if not name or not end_position then return nil, position end
+	local named_character = CHARACTER_BY_ENTITY_NAME[name]
+	if named_character and (is_html or #named_character == 1) then return named_character, end_position end
+	local decimal_digits = name:match("^#(%d+)$")
+	local hexadecimal_digits = name:match("^#[xX](%x+)$")
+	local code_point = decimal_digits and #decimal_digits < 8 and tonumber(decimal_digits) or hexadecimal_digits and #hexadecimal_digits < 7 and tonumber(hexadecimal_digits, 16) or nil
+	if not code_point then return nil, position end
+	if code_point == 0 or code_point > 0x10FFFF or code_point >= 0xD800 and code_point <= 0xDFFF then return "\239\191\189", end_position end
+	return utf8.encode_code_point(code_point), end_position
 end
 
-function M.decoded(text, from, to, is_html, emit)
-	--: is(text, String); is(from, Number); is(to, Number); is(is_html, Boolean); is(emit, Function({ String, Number, Number, Boolean }, {}))
+-- Decodes a part of the source that has no tags. Calls emit_segment(text, start_byte, end_byte, is_exact) for each segment. is_exact: The
+-- text has the same bytes as the source.
+function M.decode_text_segments(text, start_byte, end_byte, is_html, emit_segment)
+	--: is(text, String); is(start_byte, Number); is(end_byte, Number); is(is_html, Boolean); is(emit_segment, Function({ String, Number, Number, Boolean }, {}))
 	--: returns()
-	local at, plain = from, from
-	while at < to do
-		local found = text:find("&", at + 1, true)
-		if not found or found > to then break end
-		local said, after = M.entity(text, found, is_html)
-		if said then
-			if found - 1 > plain then emit(text:sub(plain + 1, found - 1), plain, found - 1, true) end
-			emit(said, found - 1, after - 1, false)
-			at, plain = after - 1, after - 1
-		else at = found end
+	local searched_byte, unwritten_byte = start_byte, start_byte
+	while searched_byte < end_byte do
+		local reference_position = text:find("&", searched_byte + 1, true)
+		if not reference_position or reference_position > end_byte then break end
+		local decoded_character, end_position = M.decode_character_reference(text, reference_position, is_html)
+		if decoded_character then
+			if reference_position - 1 > unwritten_byte then emit_segment(text:sub(unwritten_byte + 1, reference_position - 1), unwritten_byte, reference_position - 1, true) end
+			emit_segment(decoded_character, reference_position - 1, end_position - 1, false)
+			searched_byte, unwritten_byte = end_position - 1, end_position - 1
+		else searched_byte = reference_position end
 	end
-	if to > plain then emit(text:sub(plain + 1, to), plain, to, true) end
+	if end_byte > unwritten_byte then emit_segment(text:sub(unwritten_byte + 1, end_byte), unwritten_byte, end_byte, true) end
 end
 
-local function said(text, is_html)
+local function decode_character_references(text, is_html)
 	--: is(text, String); is(is_html, Boolean)
 	--: returns(String)
 	if not text:find("&", 1, true) then return text end
-	local parts = {}
-	--: is(parts, List(String))
-	M.decoded(text, 0, #text, is_html, function(one) parts[#parts + 1] = one end)
-	return table.concat(parts)
+	local segments = {}
+	--: is(segments, List(String))
+	M.decode_text_segments(text, 0, #text, is_html, function(segment) segments[#segments + 1] = segment end)
+	return table.concat(segments)
 end
 
 -- The name, the attributes and where it goes on, of a tag that begins at `at` (counted from 1).
-local function tag(text, at, is_html)
-	--: is(text, String); is(at, Number); is(is_html, Boolean)
-	local name, after = text:match("^<([%a_:][^%s/>]*)()", at)
-	if not name or not after then return nil end
-	local attributes = {}
-	--: is(attributes, Map(String, String))
+-- value_start_byte, value_end_byte: Where the source has the value of the attribute `located_name`, without its quotation marks. nil if the tag doesn't have it.
+local function parse_start_tag(text, position, is_html, located_name)
+	--: is(text, String); is(position, Number); is(is_html, Boolean); is(located_name, Optional(String))
+	local name, next_position = text:match("^<([%a_:][^%s/>]*)()", position)
+	if not name or not next_position then return nil end
+	local attributes, value_start_byte, value_end_byte = {}, nil, nil
+	--: is(attributes, Map(String, String)); is(value_start_byte, Optional(Number)); is(value_end_byte, Optional(Number))
 	while true do
-		after = text:match("^[%s/]*()", after) or after
-		if text:sub(after, after) == ">" then break end
-		local key, stop = text:match("^([^%s=/>]+)%s*()", after)
-		if not key or not stop then return nil end
-		if is_html then key = key:lower() end
-		local value = ""
-		if text:sub(stop, stop) == "=" then
-			local quote, begins = text:match("^=%s*([\"'])()", stop)
-			if quote and begins then
-				local ends = text:find(quote, begins, true)
-				if not ends then return nil end
-				value, stop = text:sub(begins, ends - 1), ends + 1
+		next_position = text:match("^[%s/]*()", next_position) or next_position
+		if text:sub(next_position, next_position) == ">" then break end
+		local attribute_name, value_end_position = text:match("^([^%s=/>]+)%s*()", next_position)
+		if not attribute_name or not value_end_position then return nil end
+		if is_html then attribute_name = attribute_name:lower() end
+		local value, value_position = "", value_end_position
+		if text:sub(value_end_position, value_end_position) == "=" then
+			local quote, value_start_position = text:match("^=%s*([\"'])()", value_end_position)
+			if quote and value_start_position then
+				local closing_quote_position = text:find(quote, value_start_position, true)
+				if not closing_quote_position then return nil end
+				value, value_position, value_end_position = text:sub(value_start_position, closing_quote_position - 1), value_start_position, closing_quote_position + 1
 			else
-				local bare, ends = text:match("^=%s*([^%s>]*)()", stop)
-				value, stop = bare or "", ends or stop + 1
+				local unquoted_value, bare_end_position = text:match("^=%s*([^%s>]*)()", value_end_position)
+				value, value_end_position = unquoted_value or "", bare_end_position or value_end_position + 1
+				value_position = value_end_position - #value
 			end
 		end
-		if attributes[key] == nil then attributes[key] = said(value, is_html) end
-		after = stop
+		if attributes[attribute_name] == nil then
+			attributes[attribute_name] = decode_character_references(value, is_html)
+			if attribute_name == located_name then value_start_byte, value_end_byte = value_position - 1, value_position - 1 + #value end
+		end
+		next_position = value_end_position
 	end
-	return { name = name, attributes = attributes, after = after + 1, is_single = text:sub(after - 1, after - 1) == "/" }
+	return { name = name, attributes = attributes, after = next_position + 1, is_single = text:sub(next_position - 1, next_position - 1) == "/", value_start_byte = value_start_byte, value_end_byte = value_end_byte }
 end
 
-local function new_element(name, prefix, attributes, from, inner_from)
-	--: is(name, String); is(prefix, String); is(attributes, Map(String, String)); is(from, Number); is(inner_from, Number)
-	--: returns(Element)
-	return { discriminator = "element", name = name, prefix = prefix, attributes = attributes, nodes = {}, start_byte = from, inner_from = inner_from, inner_to = inner_from, end_byte = inner_from, is_single = false }
+-- Returns the first byte of an attribute's value in the source and the one after its last, or nil if the element doesn't have the attribute. name: with its prefix, and in lower case for HTML.
+function M.find_attribute_value(text, element, name, is_html)
+	--: is(text, String); is(element, SourceElement); is(name, String); is(is_html, Boolean)
+	--: returns(Number, Number)
+	--: returns(Nil, Nil)
+	local start_tag = parse_start_tag(text, element.start_byte + 1, is_html, name)
+	local start_byte, end_byte = start_tag and start_tag.value_start_byte, start_tag and start_tag.value_end_byte
+	if not start_byte or not end_byte then return nil, nil end
+	return start_byte, end_byte
 end
 
-function M.read(text, is_html, is_xhtml)
-	--: is(text, String); is(is_html, Boolean); is(is_xhtml, Boolean)
-	--: returns(Optional(Element), Optional(String))
-	local top = new_element("", "", {}, 0, 0)
-	top.end_byte, top.inner_to = #text, #text
-	local open = { top }
-	--: is(open, List(Element))
-	local at = 1
-	local function add(node)
-		--: is(node, Node)
+local function create_element(name, prefix, attributes, start_byte, inner_start_byte)
+	--: is(name, String); is(prefix, String); is(attributes, Map(String, String)); is(start_byte, Number); is(inner_start_byte, Number)
+	--: returns(SourceElement)
+	return { discriminator = "element", name = name, prefix = prefix, attributes = attributes, child_nodes = {}, start_byte = start_byte, inner_start_byte = inner_start_byte, inner_end_byte = inner_start_byte, end_byte = inner_start_byte, is_single_tag = false }
+end
+
+-- Returns the root element, whose name is "", or nil and the reason.
+-- markup_language: "XHTML" is read like "HTML", but "<p/>" is an empty element, as in EPUB. In "HTML", it is a start tag.
+function M.parse(text, markup_language)
+	--: is(text, String); is(markup_language, OneOf("XML", "HTML", "XHTML"))
+	--: returns(Optional(SourceElement), Optional(String))
+	local is_html = markup_language ~= "XML"
+	local root = create_element("", "", {}, 0, 0)
+	root.end_byte, root.inner_end_byte = #text, #text
+	local open_elements = { root }
+	--: is(open_elements, List(SourceElement))
+	local search_position = 1
+	local function append_node(node)
+		--: is(node, SourceNode)
 		--: returns()
-		local parent = open[#open] or top
-		parent.nodes[#parent.nodes + 1] = node
+		local parent = open_elements[#open_elements] or root
+		parent.child_nodes[#parent.child_nodes + 1] = node
 	end
-	local function say(from, to)
-		--: is(from, Number); is(to, Number)
+	local function append_text(start_byte, end_byte)
+		--: is(start_byte, Number); is(end_byte, Number)
 		--: returns()
-		if to > from then add({ discriminator = "text", start_byte = from, end_byte = to }) end
+		if end_byte > start_byte then append_node({ discriminator = "text", start_byte = start_byte, end_byte = end_byte }) end
 	end
 	-- Ends all that is open down to this one, whose end tag reaches from `from` to `to`.
-	local function close(depth, from, to)
-		--: is(depth, Number); is(from, Number); is(to, Number)
+	local function close_elements(depth, end_tag_start_byte, end_tag_end_byte)
+		--: is(depth, Number); is(end_tag_start_byte, Number); is(end_tag_end_byte, Number)
 		--: returns()
-		while #open >= depth do
-			local own = table.remove(open)
-			if own then own.inner_to, own.end_byte = from, #open + 1 == depth and to or from end
+		while #open_elements >= depth do
+			local closed_element = table.remove(open_elements)
+			if closed_element then closed_element.inner_end_byte, closed_element.end_byte = end_tag_start_byte, #open_elements + 1 == depth and end_tag_end_byte or end_tag_start_byte end
 		end
 	end
-	local begun = 0
+	local text_start_byte = 0
 	while true do
-		local start = text:find("<", at, true)
-		if not start then break end
-		local follows, stop = text:sub(start + 1, start + 1), nil
-		--: is(stop, Optional(Number))
-		if text:sub(start, start + 3) == "<!--" then
-			local _, ends = text:find("-->", start + 4, true)
-			if not ends and not is_html then return nil, "unclosed comment" end
-			stop = ends or #text
-			say(begun, start - 1)
-		elseif not is_html and text:sub(start, start + 8) == "<![CDATA[" then
+		local tag_position = text:find("<", search_position, true)
+		if not tag_position then break end
+		local next_character, tag_end_byte = text:sub(tag_position + 1, tag_position + 1), nil
+		--: is(tag_end_byte, Optional(Number))
+		if text:sub(tag_position, tag_position + 3) == "<!--" then
+			local _, markup_end_position = text:find("-->", tag_position + 4, true)
+			if not markup_end_position and not is_html then return nil, "unclosed comment" end
+			tag_end_byte = markup_end_position or #text
+			append_text(text_start_byte, tag_position - 1)
+		elseif not is_html and text:sub(tag_position, tag_position + 8) == "<![CDATA[" then
 			return nil, "CDATA sections aren't supported"
-		elseif follows == "!" or follows == "?" then
-			local ends = text:find(">", start, true)
+		elseif next_character == "!" or next_character == "?" then
+			local markup_end_position = text:find(">", tag_position, true)
 			-- Declarations could define names for texts, as lua/net/xml.lua says.
-			if not is_html and text:find("^<!DOCTYPE[^>]*%[", start) then return nil, "a DOCTYPE with an internal subset isn't supported" end
-			stop = ends or #text
-			say(begun, start - 1)
-		elseif follows == "/" then
-			local name, after = text:match("^</([^%s>]+)[^>]*>()", start)
-			if name and after then
+			if not is_html and text:find("^<!DOCTYPE[^>]*%[", tag_position) then return nil, "a DOCTYPE with an internal subset isn't supported" end
+			tag_end_byte = markup_end_position or #text
+			append_text(text_start_byte, tag_position - 1)
+		elseif next_character == "/" then
+			local name, end_position = text:match("^</([^%s>]+)[^>]*>()", tag_position)
+			if name and end_position then
 				if is_html then name = name:lower() end
-				say(begun, start - 1)
-				local own_name, depth = name:match("[^:]*$") or name, nil
+				append_text(text_start_byte, tag_position - 1)
+				local local_name, depth = name:match("[^:]*$") or name, nil
 				--: is(depth, Optional(Number))
-				for i = #open, 2, -1 do
-					local one = open[i]
-					if one and one.name == own_name then depth = i break end
+				for i = #open_elements, 2, -1 do
+					local open_element = open_elements[i]
+					if open_element and open_element.name == local_name then depth = i break end
 					if not is_html then return nil, "unmatched closing tag: " .. name end
 				end
-				if depth then close(depth, start - 1, after - 1) elseif not is_html then return nil, "unmatched closing tag: " .. name end
-				stop = after - 1
+				if depth then close_elements(depth, tag_position - 1, end_position - 1) elseif not is_html then return nil, "unmatched closing tag: " .. name end
+				tag_end_byte = end_position - 1
 			elseif not is_html then return nil, "malformed closing tag" end
 		else
-			local own = tag(text, start, is_html)
-			if own then
-				say(begun, start - 1)
-				local prefix, name = own.name:match("^([^:]*):(.+)$")
-				if is_html then prefix, name = "", own.name:lower() end
-				name = name or own.name
+			local start_tag = parse_start_tag(text, tag_position, is_html)
+			if start_tag then
+				append_text(text_start_byte, tag_position - 1)
+				local prefix, name = start_tag.name:match("^([^:]*):(.+)$")
+				if is_html then prefix, name = "", start_tag.name:lower() end
+				name = name or start_tag.name
 				if is_html then
-					if ENDS_P[name] then
+					if PARAGRAPH_ENDING_ELEMENTS[name] then
 						-- Only one that is right around it, as an inline element in between would be broken.
-						local last = open[#open]
-						if last and last.name == "p" then close(#open, start - 1, start - 1) end
+						local innermost_element = open_elements[#open_elements]
+						if innermost_element and innermost_element.name == "p" then close_elements(#open_elements, tag_position - 1, tag_position - 1) end
 					end
-					local ends = ENDS[name]
-					local which, up_to = ends and ends[1], ends and ends[2]
-					if which and up_to then
+					local implied_end_tags = IMPLIED_END_TAGS[name]
+					local ended_names, boundary_names = implied_end_tags and implied_end_tags[1], implied_end_tags and implied_end_tags[2]
+					if ended_names and boundary_names then
 						local depth = nil
 						--: is(depth, Optional(Number))
-						for i = #open, 2, -1 do
-							local one = open[i]
-							if not one or up_to[one.name] then break end
-							if which[one.name] then depth = i end
+						for i = #open_elements, 2, -1 do
+							local open_element = open_elements[i]
+							if not open_element or boundary_names[open_element.name] then break end
+							if ended_names[open_element.name] then depth = i end
 						end
-						if depth then close(depth, start - 1, start - 1) end
+						if depth then close_elements(depth, tag_position - 1, tag_position - 1) end
 					end
 				end
-				if #open > DEEPEST then return nil, "elements are nested too deep" end
-				local element = new_element(name, prefix or "", own.attributes, start - 1, own.after - 1)
-				add(element)
-				if is_html and VOID[name] or own.is_single and (is_xhtml or not is_html) then element.is_single = true
-				elseif is_html and RAW[name] then
-					local ends = text:find("</" .. name:gsub("%a", function(one) return "[" .. one .. one:upper() .. "]" end), own.after) or #text + 1
-					local after = text:match("^[^>]*>()", ends) or #text + 1
-					if ends - 1 > own.after - 1 then element.nodes[1] = { discriminator = "text", start_byte = own.after - 1, end_byte = ends - 1 } end
-					element.inner_to, element.end_byte = ends - 1, after - 1
-					own.after = after
-				else open[#open + 1] = element end
-				stop = own.after - 1
-			elseif not is_html then return nil, ("there is a tag that isn't one at byte %d"):format(start - 1) end
+				if #open_elements > MAX_DEPTH then return nil, "elements are nested too deep" end
+				local element = create_element(name, prefix or "", start_tag.attributes, tag_position - 1, start_tag.after - 1)
+				append_node(element)
+				if is_html and VOID_ELEMENTS[name] or start_tag.is_single and markup_language ~= "HTML" then element.is_single_tag = true
+				elseif is_html and RAW_TEXT_ELEMENTS[name] then
+					local content_end_position = text:find("</" .. name:gsub("%a", function(letter) return "[" .. letter .. letter:upper() .. "]" end), start_tag.after) or #text + 1
+					local end_tag_end_position = text:match("^[^>]*>()", content_end_position) or #text + 1
+					if content_end_position - 1 > start_tag.after - 1 then element.child_nodes[1] = { discriminator = "text", start_byte = start_tag.after - 1, end_byte = content_end_position - 1 } end
+					element.inner_end_byte, element.end_byte = content_end_position - 1, end_tag_end_position - 1
+					start_tag.after = end_tag_end_position
+				else open_elements[#open_elements + 1] = element end
+				tag_end_byte = start_tag.after - 1
+			elseif not is_html then return nil, ("there is a tag that isn't one at byte %d"):format(tag_position - 1) end
 		end
-		if stop then
-			at, begun = stop + 1, stop
-		else at = start + 1 end
+		if tag_end_byte then
+			search_position, text_start_byte = tag_end_byte + 1, tag_end_byte
+		else search_position = tag_position + 1 end
 	end
-	say(begun, #text)
-	if #open > 1 then
-		if not is_html then return nil, "unclosed element: " .. (open[#open] or top).name end
-		close(2, #text, #text)
+	append_text(text_start_byte, #text)
+	if #open_elements > 1 then
+		if not is_html then return nil, "unclosed element: " .. (open_elements[#open_elements] or root).name end
+		close_elements(2, #text, #text)
 	end
-	return top
+	return root
 end
 
-function M.plain(text, element, is_html)
-	--: is(text, String); is(element, Element); is(is_html, Boolean)
+-- Returns all text in the element, decoded.
+function M.get_text_content(text, element, is_html)
+	--: is(text, String); is(element, SourceElement); is(is_html, Boolean)
 	--: returns(String)
-	local parts = {}
-	--: is(parts, List(String))
-	for _, node in ipairs(element.nodes) do
-		if node.discriminator == "text" then parts[#parts + 1] = said(text:sub(node.start_byte + 1, node.end_byte), is_html) else parts[#parts + 1] = M.plain(text, node, is_html) end
+	local segments = {}
+	--: is(segments, List(String))
+	for _, node in ipairs(element.child_nodes) do
+		if node.discriminator == "text" then segments[#segments + 1] = decode_character_references(text:sub(node.start_byte + 1, node.end_byte), is_html) else segments[#segments + 1] = M.get_text_content(text, node, is_html) end
 	end
-	return table.concat(parts)
+	return table.concat(segments)
 end
 
-function M.children(element, name)
-	--: is(element, Element); is(name, Optional(String))
-	--: returns(List(Element))
-	local found = {}
-	--: is(found, List(Element))
-	for _, node in ipairs(element.nodes) do
+-- Returns the direct children with this name, or all of them if name is nil.
+function M.list_child_elements(element, name)
+	--: is(element, SourceElement); is(name, Optional(String))
+	--: returns(List(SourceElement))
+	local child_elements = {}
+	--: is(child_elements, List(SourceElement))
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "element" then
-			if not name or node.name == name then found[#found + 1] = node end
+			if not name or node.name == name then child_elements[#child_elements + 1] = node end
 		else continue end
 	end
-	return found
+	return child_elements
 end
-function M.child(element, name)
-	--: is(element, Element); is(name, String)
-	--: returns(Optional(Element))
-	return M.children(element, name)[1]
+-- Returns the first direct child with this name, or nil.
+function M.find_child_element(element, name)
+	--: is(element, SourceElement); is(name, String)
+	--: returns(Optional(SourceElement))
+	return M.list_child_elements(element, name)[1]
 end
 
--- By its name without a prefix.
-function M.attribute(element, name)
-	--: is(element, Element); is(name, String)
+-- Returns the value of an attribute, or nil. The name has no prefix, and matches attributes with any prefix.
+function M.find_attribute_by_local_name(element, name)
+	--: is(element, SourceElement); is(name, String)
 	--: returns(Optional(String))
-	local own = element.attributes[name]
-	if own then return own end
-	for key, value in pairs(element.attributes) do if key:match("^[^:]*:(.+)$") == name then return value end end
+	local exact_value = element.attributes[name]
+	if exact_value then return exact_value end
+	for qualified_name, value in pairs(element.attributes) do if qualified_name:match("^[^:]*:(.+)$") == name then return value end end
 	return nil
 end
 
 local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quot;" }
 --: is(ESCAPES, Map(String, String))
-function M.escaped(text)
+-- Escapes a text for use between tags or in an attribute with double quotation marks.
+function M.escape_text(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub('[<>&"]', ESCAPES))
 end
-M.decode_entities = said
+M.decode_character_references = decode_character_references
 
 return M

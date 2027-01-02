@@ -1,98 +1,95 @@
--- Spelling, by Hunspell.
---
---   hunspell.helper({ tools, program, place, dictionary, words }) -> a helper.Helper. place: where it runs; it needs nothing there
---     dictionary: the files of the language, as a place without ".aff" and ".dic". words: more that are right, for this Helper alone
---
--- It knows words, and nothing else: no grammar, and in a program's text most is wrong. What the fixes of a word are is found with the word itself.
-local commands = require("commands.process_runner")
-local helpers = require("writing.language_assistant")
-local made = require("commands.made.hunspell")
-local places = require("commands.path_capabilities")
+-- Finds spelling errors with Hunspell. It checks each word by itself, so it isn't suitable for source code.
+local process_runner = require("commands.process_runner")
+local language_assistants = require("writing.language_assistant")
+local hunspell_commands = require("commands.made.hunspell")
+local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.command_queue")
+local command_queue = require("repositories.command_queue")
 
 local M = {}
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, dictionary = places.PathCapability, words = List(String) }
+-- working_directory: Hunspell doesn't read anything there. dictionary_path_without_extension: The path of the ".aff" and ".dic" files.
+-- additional_words: Words that are also correct.
+--: SpellCheckerOptions = { event_loop = results.EventLoop, program = process_runner.Program, working_directory = path_capabilities.PathCapability, dictionary_path_without_extension = path_capabilities.PathCapability, additional_words = List(String) }
 
-local hunspell = made.itself
+local hunspell = hunspell_commands.itself
 
-function M.helper(options)
-	--: is(options, Options)
-	--: returns(helpers.LanguageAssistant)
-	local tools = options.tools
-	local runner = running.new({ event_loop = tools, program = options.program, working_directory = options.place, environment = {}, is_busy_message = function() return false end })
-	local known = {}
-	--: is(known, Set(String))
-	for _, word in ipairs(options.words) do known[word] = true end
+function M.create_assistant(options)
+	--: is(options, SpellCheckerOptions)
+	--: returns(language_assistants.LanguageAssistant)
+	local event_loop = options.event_loop
+	local queue = command_queue.new({ event_loop = event_loop, program = options.program, working_directory = options.working_directory, environment = {}, is_busy_message = function() return false end })
+	local accepted_words = {}
+	--: is(accepted_words, Set(String))
+	for _, word in ipairs(options.additional_words) do accepted_words[word] = true end
 	local open_text = nil
-	--: is(open_text, Optional(Function({ helpers.NewText }, { helpers.OpenText })))
-	open_text = function(new)
-		--: is(new, helpers.NewText)
-		--: returns(helpers.OpenText)
-		local is_old = false
-		local function list_problems(told)
-			--: is(told, results.ResultCallback(List(helpers.Problem)))
+	--: is(open_text, Optional(Function({ language_assistants.TextToOpen }, { language_assistants.OpenText })))
+	open_text = function(text_to_open)
+		--: is(text_to_open, language_assistants.TextToOpen)
+		--: returns(language_assistants.OpenText)
+		local is_outdated = false
+		local function list_problems(callback)
+			--: is(callback, results.ResultCallback(List(language_assistants.TextProblem)))
 			--: returns(results.Operation)
-			if is_old then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
-			return running.queued(runner, function(steps, done)
-				--: is(steps, results.OperationSequence); is(done, results.ResultCallback(List(helpers.Problem)))
-				local starts, lines, at = {}, {}, 1
-				--: is(starts, List(Number)); is(lines, List(String))
+			if is_outdated then return results.deliver_later(event_loop, callback, results.failed("this text was changed or closed since")) end
+			return command_queue.queued(queue, function(operations, finish)
+				--: is(operations, results.OperationSequence); is(finish, results.ResultCallback(List(language_assistants.TextProblem)))
+				local line_starts, input_lines, position = {}, {}, 1
+				--: is(line_starts, List(Number)); is(input_lines, List(String))
 				while true do
-					local ends = new.content:find("\n", at, true) or #new.content + 1
-					starts[#starts + 1] = at - 1
-					-- "^": what follows is a text, whatever it begins with.
-					lines[#lines + 1] = "^" .. new.content:sub(at, ends - 1):gsub("[%z\r]", " ")
-					if ends > #new.content then break end
-					at = ends + 1
+					local line_end = text_to_open.content:find("\n", position, true) or #text_to_open.content + 1
+					line_starts[#line_starts + 1] = position - 1
+					-- In Hunspell's pipe mode, "^" makes the rest of the line text, even if it starts with a command character.
+					input_lines[#input_lines + 1] = "^" .. text_to_open.content:sub(position, line_end - 1):gsub("[%z\r]", " ")
+					if line_end > #text_to_open.content then break end
+					position = line_end + 1
 				end
-				local call = hunspell.call({ hunspell.a(), hunspell.i("utf-8"), hunspell.raw("-d"), hunspell.path(options.dictionary) })
-				running.ask(runner, steps, call, { has_side_effects = false, input = table.concat(lines, "\n") .. "\n", environment = { "LC_ALL=C.UTF-8" } }, done, function(output)
-					local all, line_number = {}, 1
-					--: is(all, List(helpers.Problem))
-					local rest = output:match("^@[^\n]*\n(.*)$")
-					if not rest then return done(results.failed("this isn't what Hunspell writes")) end
-					for line in rest:gmatch("([^\n]*)\n") do
+				local command = hunspell.call({ hunspell.a(), hunspell.i("utf-8"), hunspell.raw("-d"), hunspell.path(options.dictionary_path_without_extension) })
+				command_queue.ask(queue, operations, command, { has_side_effects = false, input = table.concat(input_lines, "\n") .. "\n", environment = { "LC_ALL=C.UTF-8" } }, finish, function(output)
+					local problems, line_number = {}, 1
+					--: is(problems, List(language_assistants.TextProblem))
+					local result_lines = output:match("^@[^\n]*\n(.*)$")
+					if not result_lines then return finish(results.failed("this isn't what Hunspell writes")) end
+					for line in result_lines:gmatch("([^\n]*)\n") do
 						if line == "" then line_number = line_number + 1
 						else
-							-- Where it is it counts in bytes, with the "^".
-							local word, where, suggested = line:match("^& (%S+) %d+ (%d+): (.*)$")
-							if not word then word, where = line:match("^# (%S+) (%d+)$") end
-							if word and where and not known[word] then
-								local from_byte = (starts[line_number] or 0) + (tonumber(where) or 1) - 1
+							-- The offset is in bytes and includes the "^".
+							local word, character_position, suggestions = line:match("^& (%S+) %d+ (%d+): (.*)$")
+							if not word then word, character_position = line:match("^# (%S+) (%d+)$") end
+							if word and character_position and not accepted_words[word] then
+								local from_byte = (line_starts[line_number] or 0) + (tonumber(character_position) or 1) - 1
 								local to_byte = from_byte + #word
 								local fixes = {}
-								--: is(fixes, List(helpers.Fix))
-								for one in (suggested or ""):gmatch("[^,]+") do
-									local text = one:match("^%s*(.-)$") or ""
-									fixes[#fixes + 1] = { title = text, changes = { { name = new.name, from_byte = from_byte, to_byte = to_byte, text = text } } }
+								--: is(fixes, List(language_assistants.ProblemFix))
+								for suggestion in (suggestions or ""):gmatch("[^,]+") do
+									local new_text = suggestion:match("^%s*(.-)$") or ""
+									fixes[#fixes + 1] = { title = new_text, file_edits = { { relative_path = text_to_open.relative_path, start_byte = from_byte, end_byte = to_byte, new_text = new_text } } }
 								end
-								all[#all + 1] = { from_byte = from_byte, to_byte = to_byte, diagnostic_severity = "mistake", message = word .. " isn't in the dictionary", list_fixes = function(heard) return results.deliver_later(tools, heard, results.success(fixes)) end }
+								problems[#problems + 1] = { start_byte = from_byte, end_byte = to_byte, diagnostic_severity = "mistake", message = word .. " isn't in the dictionary", list_fixes = function(fixes_callback) return results.deliver_later(event_loop, fixes_callback, results.success(fixes)) end }
 							end
 						end
 					end
-					done(results.success(all))
+					finish(results.success(problems))
 				end)
-			end, told)
+			end, callback)
 		end
-		return { name = new.name, content = new.content, list_problems = list_problems, change = function(content, told)
-			local again = open_text
-			if is_old or not again then return results.deliver_later(tools, told, results.failed("this text was changed or closed since")) end
-			is_old = true
-			return results.deliver_later(tools, told, results.success(again({ name = new.name, content = content })))
-		end, close = function(told)
-			is_old = true
-			return results.deliver_later(tools, told, results.success_without_value)
-		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
+		return { relative_path = text_to_open.relative_path, content = text_to_open.content, list_problems = list_problems, replace_content = function(content, callback)
+			local open_again = open_text
+			if is_outdated or not open_again then return results.deliver_later(event_loop, callback, results.failed("this text was changed or closed since")) end
+			is_outdated = true
+			return results.deliver_later(event_loop, callback, results.success(open_again({ relative_path = text_to_open.relative_path, content = content })))
+		end, close = function(callback)
+			is_outdated = true
+			return results.deliver_later(event_loop, callback, results.success_without_value)
+		end, apply_text_edits = nil, complete = nil, find_definitions = nil, find_references = nil, explain = nil, rename = nil }
 	end
-	return { open = function(new, told)
-		local go = open_text
-		if not go then return results.deliver_later(tools, told, results.failed("it's closed")) end
-		return results.deliver_later(tools, told, results.success(go(new)))
-	end, close = function(told)
+	return { open = function(text_to_open, callback)
+		local open_new_text = open_text
+		if not open_new_text then return results.deliver_later(event_loop, callback, results.failed("it's closed")) end
+		return results.deliver_later(event_loop, callback, results.success(open_new_text(text_to_open)))
+	end, close = function(callback)
 		open_text = nil
-		return results.deliver_later(tools, told, results.success_without_value)
+		return results.deliver_later(event_loop, callback, results.success_without_value)
 	end }
 end
 

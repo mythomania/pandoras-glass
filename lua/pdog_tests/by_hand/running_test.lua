@@ -5,8 +5,9 @@ local support = ...
 local IMPLS, CHECKS = {}, require("pdog_tests.running_checks")
 
 local function processes(world)
-	return require("processes.processes")({ event_loop = world.tools, machine = require("linux.proc_and_sys")({ c = support.libc, memory = support.memory, facts = support.read(support.root .. "/data/kernel/facts.tsv") }),
-		read_file = function(path) return (support.files.read_file(path)) end, watch = require("linux.watcher")({ c = support.libc, memory = support.memory, socket = world.sockets }).process,
+	local kernel_info = require("linux.proc_and_sys").create_kernel_info({ c = support.libc, memory = support.memory, documentation_facts = support.read(support.root .. "/data/kernel/facts.tsv") })
+	return require("processes.processes")({ event_loop = world.tools, machine = { processes = kernel_info.list_process_ids, process = kernel_info.read_process },
+		read_file = function(path) return (support.files.read_file(path)) end, watch = require("linux.watcher").create_watcher({ c = support.libc, memory = support.memory, socket_event_loop = world.sockets }).watch_process,
 		signal = require("processes.signals")(support.libc), ancestor_pid = support.libc.getpid() })
 end
 local function named(name)
@@ -34,10 +35,4 @@ function IMPLS.processes_that_ignore_it(world)
 	world.run(function() return own.said():find("ready") end)
 	return own
 end
-function IMPLS.processes_watched(world)
-	local own = busy(world, "")
-	own.programs = require("processes.running_program_observer").RunningPrograms(own.programs, world.watcher)
-	return own
-end
-
 return neighbors.each(support, IMPLS, CHECKS)

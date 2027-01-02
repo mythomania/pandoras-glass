@@ -22,6 +22,7 @@ local pieces = require("text.piece_tree")
 --: local New = language.New
 --: local Part = edits.TextReplacement
 --: Options = { has_lines = Boolean, is_loose = Boolean, pause = Optional(Function({}, {})) }
+--: is_data_type(Options)
 --: Span = { from = Number, to = Number }
 -- Those of one list or record that go, by key, and between which places they are.
 --: Group = { now = Inside, gone = Set(String), from = Number, to = Number }
@@ -54,7 +55,7 @@ local AT_ONCE = 16384
 local function reader(content)
 	--: is(content, Pieces)
 	--: returns(Reader)
-	return { content = content, length = pieces.length(content), lo = 0, text = pieces.get_text_range(content, 0, AT_ONCE) }
+	return { content = content, length = content.byte_count, lo = 0, text = pieces.get_text_range(content, 0, AT_ONCE) }
 end
 local function load(r, p)
 	--: is(r, Reader); is(p, Number)
@@ -457,7 +458,7 @@ return function(o)
 		--: returns(Pieces)
 		for i = #made, 1, -1 do
 			local one = made[i]
-			if one then content = pieces.replaced(content, lo + one.pos, lo + one.pos + #one.removed, one.inserted) end
+			if one then content = pieces.replace_text_range(content, lo + one.pos, lo + one.pos + #one.removed, one.inserted) end
 		end
 		return content
 	end
@@ -550,7 +551,7 @@ return function(o)
 				local was = (off ~= 0 or one.value_to <= from or by == 0 and one.value_from >= to) and a.item(a.item_at(one.value_from - off)) or nil
 				if was and was.node_type == one.node_type and was.value_from == one.value_from - off and was.value_to == one.value_to - off then
 					-- What isn't closed can miss something behind its last byte.
-					take(was.value_from + 1, was.value_to == pieces.length(before.doc.content) and math.huge or was.value_to, off)
+					take(was.value_from + 1, was.value_to == before.doc.content.byte_count and math.huge or was.value_to, off)
 				
 				elseif not look(r, one.value_from, one.value_to, one.key, o, known, out) then return nil end
 			end

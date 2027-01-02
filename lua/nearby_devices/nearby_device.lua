@@ -15,12 +15,68 @@ local results = require("results")
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: Paired = { discriminator = "paired" }
---: Compare = { discriminator = "compare", code = String, go_on = Function({ Boolean, results.ResultCallback(Pairing) }, { Running }) }
---: TypeThere = { discriminator = "type there", code = String, go_on = Function({ results.ResultCallback(Pairing) }, { Running }) }
---: TypeHere = { discriminator = "type here", go_on = Function({ String, results.ResultCallback(Pairing) }, { Running }) }
+local Compare = {} --: is_interface(Compare)
+Compare.discriminator = {} --: is_interface_field(Compare.discriminator, "compare")
+Compare.code = {} --: is_interface_field(Compare.code, String)
+function Compare.go_on(do_pairing_codes_match, on_compare_go_on_result)
+	--: is(do_pairing_codes_match, Boolean)
+	--: is(on_compare_go_on_result, results.ResultCallback(Pairing))
+	--: returns(Running)
+end
+local TypeThere = {} --: is_interface(TypeThere)
+TypeThere.discriminator = {} --: is_interface_field(TypeThere.discriminator, "type there")
+TypeThere.code = {} --: is_interface_field(TypeThere.code, String)
+function TypeThere.go_on(on_type_there_go_on_result)
+	--: is(on_type_there_go_on_result, results.ResultCallback(Pairing))
+	--: returns(Running)
+end
+local TypeHere = {} --: is_interface(TypeHere)
+TypeHere.discriminator = {} --: is_interface_field(TypeHere.discriminator, "type here")
+function TypeHere.go_on(typed_pairing_code, on_type_here_go_on_result)
+	--: is(typed_pairing_code, String)
+	--: is(on_type_here_go_on_result, results.ResultCallback(Pairing))
+	--: returns(Running)
+end
 --: Pairing = OneOf(Paired, Compare, TypeThere, TypeHere)
---: NearbyDevice = { name = String, what = Optional(String), belongs_here = Boolean, is_connected = Boolean, charge = Optional(Number), pair = Optional(Function({ results.ResultCallback(Pairing) }, { Running })), connect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), disconnect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: Radio = { find_whether_on = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }
---: NearbyDevices = { list = results.ReadOnly(Function({ results.ResultCallback(List(NearbyDevice)) }, { Running })), look_around = Function({ results.EventListener(NearbyDevice) }, { Running }), radio = Optional(Radio) }
+local NearbyDevice = {} --: is_interface(NearbyDevice)
+NearbyDevice.name = {} --: is_interface_field(NearbyDevice.name, String)
+NearbyDevice.what = {} --: is_interface_field(NearbyDevice.what, Optional(String))
+NearbyDevice.belongs_here = {} --: is_interface_field(NearbyDevice.belongs_here, Boolean)
+NearbyDevice.is_connected = {} --: is_interface_field(NearbyDevice.is_connected, Boolean)
+NearbyDevice.charge = {} --: is_interface_field(NearbyDevice.charge, Optional(Number))
+NearbyDevice.pair = {} --: is_interface_field(NearbyDevice.pair, Optional(Function({ results.ResultCallback(Pairing) }, { Running })))
+NearbyDevice.connect = {} --: is_interface_field(NearbyDevice.connect, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+NearbyDevice.disconnect = {} --: is_interface_field(NearbyDevice.disconnect, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+NearbyDevice.forget = {} --: is_interface_field(NearbyDevice.forget, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local Radio = {} --: is_interface(Radio)
+function Radio.find_whether_on(on_radio_find_whether_on_result)
+	--: is(on_radio_find_whether_on_result, results.ResultCallback(Boolean))
+	--: returns(Running)
+end
+function Radio.change(should_radio_be_on, on_radio_change_result)
+	--: is(should_radio_be_on, Boolean)
+	--: is(on_radio_change_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local NearbyDevices = {} --: is_interface(NearbyDevices)
+function NearbyDevices.list(on_nearby_devices_list_result)
+	--: is(on_nearby_devices_list_result, results.ResultCallback(List(NearbyDevice)))
+	--: returns(Running)
+end
+function NearbyDevices.look_around(nearby_devices_look_around_event_listener)
+	--: is(nearby_devices_look_around_event_listener, results.EventListener(NearbyDevice))
+	--: returns(Running)
+end
+NearbyDevices.radio = {} --: is_interface_field(NearbyDevices.radio, Optional(Radio))
 
-return {}
+local nearby_device_interface_function_effects = {
+	[NearbyDevice.connect] = { is_safe_to_repeat = true },
+	[NearbyDevice.disconnect] = { is_safe_to_repeat = true },
+	[NearbyDevice.forget] = { is_safe_to_repeat = true },
+	[Radio.find_whether_on] = { changes_nothing_observable = true },
+	[Radio.change] = { is_safe_to_repeat = true },
+	[NearbyDevices.list] = { changes_nothing_observable = true },
+}
+--: is(nearby_device_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Compare = Compare, TypeThere = TypeThere, TypeHere = TypeHere, NearbyDevice = NearbyDevice, Radio = Radio, NearbyDevices = NearbyDevices, nearby_device_interface_function_effects = nearby_device_interface_function_effects }

@@ -9,7 +9,7 @@
 -- A part of a table is found by its key, so any place in it is as near as the first one. For a condition, or an order other than that of the keys, the keys of all rows that are meant are asked for once, and kept as long as the Table is.
 -- Each column can hold any kind of value here, whatever type it was given, and what a column with a type makes of a value counts: "1" becomes 1 in a column of whole numbers. A change fails then.
 -- What a view shows can be read, but not changed. Of large bytes only the size is read.
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local property = require("search.property")
 local results = require("results")
 local tables = require("tables.table")
@@ -19,8 +19,19 @@ local M = {}
 
 --: local Value = tables.Value
 --: LaneName = OneOf("quick", "long", "change")
---: Answer = { next = Function({}, { Optional(List(Value)) }) }
---: DatabaseClient = { ask = Function({ LaneName, List(String), results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ List(Answer) }, {}) }, {}) }
+local Answer = {} --: is_interface(Answer)
+function Answer.next()
+	--: returns(Optional(List(Value)))
+end
+local DatabaseClient = {} --: is_interface(DatabaseClient)
+function DatabaseClient.ask(lane_name, sql_statements, operation_sequence, on_statement_error, on_statements_answered)
+	--: is(lane_name, LaneName)
+	--: is(sql_statements, List(String))
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(on_statement_error, Function({ results.ErrorResult }, {}))
+	--: is(on_statements_answered, Function({ List(Answer) }, {}))
+	--: returns()
+end
 --: Lane = { waiting = List(Function({}, {})), is_running = Boolean }
 --: Options = { event_loop = results.EventLoop, database_client = DatabaseClient }
 -- What is known of a table. has_number: whether SQLite counts its rows, and the key is that number. keys: the columns that say which row it is: a hidden one for most. A view has none, and is_view is also so of the rare table whose rows nothing tells apart: they are counted, and can't be changed. can_change: not what is calculated. are_texts: whether the type of the column makes texts of numbers (sqlite.org/datatype3.html, 3.1)
@@ -161,7 +172,7 @@ local function condition_of(shape, ids, one)
 				may = "(typeof(" .. x .. ") IN ('integer','real')" .. (one.min_number and " AND " .. x .. ">=" .. literal(one.min_number) or "") .. (one.max_number and " AND " .. x .. "<=" .. literal(one.max_number) or "") .. ")"
 				must = may
 			elseif one.discriminator == "text has" or one.discriminator == "text is" then
-				local wanted, is_part = fold(one.text), one.discriminator == "text has"
+				local wanted, is_part = search_folding.fold_for_search(one.text), one.discriminator == "text has"
 				local as = literal(wanted)
 				local function fits(text)
 					--: is(text, String)
@@ -723,5 +734,7 @@ function M.tables(options)
 		return steps.operation
 	end }
 end
+
+M.Answer, M.DatabaseClient = Answer, DatabaseClient
 
 return M

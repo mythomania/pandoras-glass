@@ -11,6 +11,7 @@ local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 
 --: Options = { document = way.Viewer, view_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 local CARD = { id = "character_card", value = "card", label = "character card" } --: is(CARD, also.Kind)
 

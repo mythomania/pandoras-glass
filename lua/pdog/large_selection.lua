@@ -21,6 +21,7 @@ local M = {}
 -- The last ones offered on the clipboard and by dragging. id: a type of their own among the offered ones
 --: Last = { id = String, list = List(Thing), verb = String }
 --: Tools = { now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Tools)
 
 -- Files without an ending count as a kind by their name; there can be very many of them.
 local KINDS = 100
@@ -118,14 +119,14 @@ function M.offer(list, verb, tools, needs_versions, offer)
 		local one = { address = many.at(i), versioned_address = seen, type_name = "", name = many.name(i), value = {}, can = {} } --: is(one, Thing)
 		return one
 	end
-	local own = base.types[1]
+	local own = base.media_types[1]
 	local types, place = {}, verb == "carry" and "drag" or "clipboard" --: is(types, List(String))
-	for i, one in ipairs(base.types) do types[i] = one end
+	for i, one in ipairs(base.media_types) do types[i] = one end
 	offers = offers + 1
 	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.now_unix_seconds() * 1000, offers)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
-	return { allows_move = base.allows_move, types = types, types_to_store = base.types_to_store, provide_data = function(mime, give)
+	return { allows_move = base.allows_move, media_types = types, media_types_to_store = base.media_types_to_store, provide_data = function(mime, give)
 		if mime ~= own and not needs_versions then
 			local now = plain
 			if not now then

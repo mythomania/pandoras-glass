@@ -20,10 +20,49 @@ local M = {}
 
 --: local Running = results.Operation
 --: Grade = OneOf("forgotten", "hard", "good", "easy")
---: NewText = { question = List(documents.Block), answer = List(documents.Block) }
---: Card = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ Card }, { Boolean }), grade = results.Idempotent(Function({ Grade, results.ResultCallback(Card) }, { Running })), change = Optional(results.Idempotent(Function({ NewText, results.ResultCallback(Card) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running })))), read_note = Optional(results.ReadOnly(Function({ results.ResultCallback(notebooks.Page) }, { Running }))) }
---: NewCard = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property) }
---: Deck = { name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Card)) }, { Running })), list_due = results.ReadOnly(Function({ results.ResultCallback(List(Card)) }, { Running })), add_flashcard = Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })) }
+--: NewText = { question = List(documents.DocumentBlock), answer = List(documents.DocumentBlock) }
+local Card = {} --: is_interface(Card)
+Card.question = {} --: is_interface_field(Card.question, List(documents.DocumentBlock))
+Card.answer = {} --: is_interface_field(Card.answer, List(documents.DocumentBlock))
+Card.properties = {} --: is_interface_field(Card.properties, List(property.Property))
+Card.comes_back_at_unix_seconds = {} --: is_interface_field(Card.comes_back_at_unix_seconds, Optional(Number))
+Card.is_due = {} --: is_interface_field(Card.is_due, Boolean)
+function Card.is_same_as(other_flashcard)
+	--: is(other_flashcard, Card)
+	--: returns(Boolean)
+end
+function Card.grade(review_grade, on_card_grade_result)
+	--: is(review_grade, Grade)
+	--: is(on_card_grade_result, results.ResultCallback(Card))
+	--: returns(Running)
+end
+Card.change = {} --: is_interface_field(Card.change, Optional(Function({ NewText, results.ResultCallback(Card) }, { Running })))
+Card.remove = {} --: is_interface_field(Card.remove, Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })))
+Card.read_note = {} --: is_interface_field(Card.read_note, Optional(Function({ results.ResultCallback(notebooks.Page) }, { Running })))
+--: NewCard = { question = List(documents.DocumentBlock), answer = List(documents.DocumentBlock), properties = List(property.Property) }
+local Deck = {} --: is_interface(Deck)
+Deck.name = {} --: is_interface_field(Deck.name, String)
+function Deck.find_items(search_conditions, on_deck_find_items_result)
+	--: is(search_conditions, List(property.Condition))
+	--: is(on_deck_find_items_result, results.ResultCallback(results.ListPage(Card)))
+	--: returns(Running)
+end
+function Deck.list_due(on_deck_list_due_result)
+	--: is(on_deck_list_due_result, results.ResultCallback(List(Card)))
+	--: returns(Running)
+end
+Deck.add_flashcard = {} --: is_interface_field(Deck.add_flashcard, Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })))
 --: extends(Deck, finding.SearchableSource(Card))
+
+M.Card, M.Deck = Card, Deck
+M.deck_interface_function_effects = {
+	[Card.grade] = { is_safe_to_repeat = true },
+	[Card.change] = { is_safe_to_repeat = true },
+	[Card.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Card.read_note] = { changes_nothing_observable = true },
+	[Deck.find_items] = { changes_nothing_observable = true },
+	[Deck.list_due] = { changes_nothing_observable = true },
+}
+--: is(M.deck_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

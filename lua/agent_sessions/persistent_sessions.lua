@@ -18,7 +18,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -32,6 +32,7 @@ local M = {}
 --: AgentBasics = { runs_among = kept_programs.KeptPrograms, works_in = String, random_bytes = Function({ Number }, { String }), program_environment = List(String), its_saved_sessions = Optional(sessions.SavedSessions) }
 -- goes_on_with: the session that a new program begins with. before_it: its entries, which only who starts it has at hand
 --: BeginsFrom = { goes_on_with = Optional(FromBefore), before_it = Optional(ListEntries) }
+--: is_data_type(BeginsFrom)
 -- "lost": its program can go on, but this client has to hear it anew.
 --: HowItIs = OneOf("runs", "ended", "lost")
 --: RunningSession = { started_session = Started, how_is_it = Function({}, { HowItIs }), its_program = KeptProgram }
@@ -43,7 +44,7 @@ local M = {}
 --: FromBefore = { began_with_session = String, last_entry_id = String, taken_before = Optional(sessions.Usage) }
 
 local STARTING_MS, ENDING_MS = 60000, 5000
-local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
+local fields_of, text_of, number_of = schema.fields_from_json, schema.text_from_json, schema.number_from_json
 
 function M.end_program(program, told)
 	--: is(program, KeptProgram); is(told, results.ResultCallback(results.NoValue))

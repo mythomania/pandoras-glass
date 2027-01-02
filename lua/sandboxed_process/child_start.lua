@@ -23,7 +23,7 @@ local is_loaded, system = pcall(open, { root = root, libraries = { select(9 + #r
 -- incomplete".
 local error_message
 if not is_loaded then error_message, system = tostring(system):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
-if jit.os == "Linux" then require("linux.started_process").set_name(system.c, require("pdog.startup.process_names").name(module_name)) end
+if jit.os == "Linux" then require("linux.process_startup").set_process_name(system.c, require("pdog.startup.process_names").name(module_name)) end
 -- Compiled code needs executable memory, which the sandbox doesn't allow. Until this point, compiling saves most of the start time, because
 -- every byte of a library is checked.
 local can_compile = compiles_flag == "1" and jit.os ~= "Windows"
@@ -44,7 +44,10 @@ if jit.os == "Windows" then
 		end }
 	end
 	platform = require("windows.sandboxed_process_child")(system, files)
-else platform = require("linux.sandboxed_process_child")(system, tonumber(parent_process_id), limits, readable_paths) end
+else
+	local socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop(system.c, system.memory, function() end)
+	platform = require("linux.sandboxed_process_child").create_child_platform(system, tonumber(parent_process_id), limits, readable_paths, socket_event_loop)
+end
 if platform then
 	local child = require("sandboxed_process.child")
 	child.run(platform, create_prepare_function(child.create_module_platform(platform, system.libraries)))

@@ -1,83 +1,93 @@
--- The colors of code in formatted texts: pdog.highlighted_code with ui.page and ui.window_renderer, and a colorer that answers when it's told to.
+-- Tests pdog.highlighted_code with ui.page and ui.window_renderer. The highlighter answers when the test tells it to.
+local formatted_text_nodes = require("pdog.startup.formatted_text_nodes")
+local formatted_text_views = require("pdog.startup.formatted_text_views")
 local highlighted_code = require("pdog.highlighted_code")
-local keeping = require("ui.persistent_state")
-local looks = require("ui.style_sheets")
-local pages = require("ui.page")
-local persons = require("ui.user_preferences")
-local shown = require("ui.window_renderer")
-local trials = require("ui.test_window")
+local html_pages = require("ui.page")
+local persistent_state = require("ui.persistent_state")
+local style_sheet_css = require("ui.style_sheet_css")
+local style_sheets = require("ui.style_sheets")
+local test_windows = require("ui.test_window")
+local user_preferences = require("ui.user_preferences")
+local window_renderer = require("ui.window_renderer")
 local support = ...
 local eq = support.eq
 
 local T = {}
 
-local TEXT = "local a = 1"
-local function page_of(language, rule)
-	return { title = "Code", style_sheet = looks.sheet({ page = { fill = looks.color("paper", 0xffffffff), color = looks.color("ink", 0xff20242b) }, syntax_keyword = rule }), top = {},
-		main = { discriminator = "formatted_text", key = "text", content_blocks = { { discriminator = "code", language = language, text = TEXT, marks = {} } } } }
+local CODE_TEXT = "local a = 1"
+local function create_page_with_code(language, keyword_rule)
+	return { title = "Code", style_sheet = style_sheets.create_style_sheet({ page = { background_color = style_sheets.create_color("paper", 0xffffffff), text_color = style_sheets.create_color("ink", 0xff20242b) }, syntax_keyword = keyword_rule }), header_elements = {},
+		main_element = { discriminator = "formatted_text", key = "text", content_blocks = { { discriminator = "code", language = language, text = CODE_TEXT, marks = {} } } } }
+end
+local RED_KEYWORD_RULE = { text_color = style_sheets.create_color("red", 0xffff0000) }
+
+-- Returns the highlighted code, the requests that the highlighter got, and a function that runs what is scheduled.
+local function create_highlighted_code_with_manual_highlighter()
+	local scheduled_callbacks, highlighter_requests = {}, {}
+	local event_loop = { now_ms = function() return 0 end, schedule = function(callback) scheduled_callbacks[#scheduled_callbacks + 1] = callback end }
+	local code = highlighted_code.create_highlighted_code({ read = function(text_analysis_request, on_result)
+		highlighter_requests[#highlighter_requests + 1] = { text_analysis_request = text_analysis_request, on_result = on_result }
+		return { cancel = function() end }
+	end }, event_loop)
+	local function run_scheduled_callbacks() while scheduled_callbacks[1] do table.remove(scheduled_callbacks, 1)() end end
+	return code, highlighter_requests, run_scheduled_callbacks
+end
+local KEYWORD_RESULT = { discriminator = "done", value = { names = { "keyword.function", "variable" }, token_ranges = { 0, 5, 1, 6, 7, 2 } } }
+
+local function create_html(code, language)
+	local outcome = {}
+	code.create_html_with_highlighting(function()
+		return html_pages.create_html(create_page_with_code(language), { language = "en", is_right_to_left = false, max_table_rows = 1, style_sheet_urls = {}, create_formatted_text_nodes = formatted_text_nodes.create_formatted_text_converter(code.get_arrived_highlighted_ranges) })
+	end, function(html, code_blocks_without_highlighting) outcome.html, outcome.code_blocks_without_highlighting = html, code_blocks_without_highlighting end)
+	return outcome
 end
 
-local function colorer()
-	local due, asked = {}, {}
-	local loop = { now_ms = function() return 0 end, schedule = function(f) due[#due + 1] = f end }
-	local code = highlighted_code.new({ read = function(what, told) asked[#asked + 1] = { what = what, told = told } return { cancel = function() end } end }, loop)
-	local function run() while due[1] do table.remove(due, 1)() end end
-	return code, asked, run
-end
-local KEYWORD = { discriminator = "done", value = { names = { "keyword.function", "variable" }, token_ranges = { 0, 5, 1, 6, 7, 2 } } }
-
-local function write(code, language)
-	local got = {}
-	code.write_colored(function() return pages.html(page_of(language), { language = "en", rows = 1, styles = {}, get_code_ranges = code.get_ranges }) end, function(html, failures) got.html, got.failures = html, failures end)
-	return got
+function T.an_html_file_waits_for_the_highlighting()
+	local code, highlighter_requests, run_scheduled_callbacks = create_highlighted_code_with_manual_highlighter()
+	local outcome = create_html(code, "lua")
+	run_scheduled_callbacks()
+	eq(outcome.html, nil) eq(#highlighter_requests, 1) eq(highlighter_requests[1].text_analysis_request.language, "lua")
+	highlighter_requests[1].on_result({ discriminator = "not now", error_message = "", retry_after_ms = 5 }) run_scheduled_callbacks()
+	eq(outcome.html, nil) eq(#highlighter_requests, 2)
+	highlighter_requests[2].on_result(KEYWORD_RESULT) run_scheduled_callbacks()
+	eq(outcome.html:match("<pre>.*</pre>"), '<pre><code class="language-lua"><span data-syntax="syntax_keyword">local</span> a = 1</code></pre>')
+	eq(#outcome.code_blocks_without_highlighting, 0)
 end
 
-function T.a_static_page_waits_for_its_colors()
-	local code, asked, run = colorer()
-	local got = write(code, "lua")
-	run()
-	eq(got.html, nil) eq(#asked, 1) eq(asked[1].what.language, "lua")
-	asked[1].told({ discriminator = "not now", error_message = "", retry_after_ms = 5 }) run()
-	eq(got.html, nil) eq(#asked, 2)
-	asked[2].told(KEYWORD) run()
-	eq(got.html:match("<pre>.*</pre>"), '<pre><code class="language-lua"><span data-syntax="syntax_keyword">local</span> a = 1</code></pre>')
-	eq(#got.failures, 0)
+function T.code_that_cannot_be_highlighted_is_plain_and_reported()
+	local code, highlighter_requests, run_scheduled_callbacks = create_highlighted_code_with_manual_highlighter()
+	local outcome = create_html(code, "unknown")
+	run_scheduled_callbacks() highlighter_requests[1].on_result({ discriminator = "failed", error_message = "Why" }) run_scheduled_callbacks()
+	eq(outcome.html:match("<pre>.*</pre>"), '<pre><code class="language-unknown">local a = 1</code></pre>')
+	eq(outcome.code_blocks_without_highlighting[1].missing_highlighting_reason, "Why")
+	outcome = create_html(code, nil)
+	run_scheduled_callbacks()
+	eq(outcome.html:match("<pre>.*</pre>"), "<pre><code>local a = 1</code></pre>") eq(#outcome.code_blocks_without_highlighting, 0) eq(#highlighter_requests, 1)
 end
 
-function T.code_that_cannot_be_colored_is_plain_and_named()
-	local code, asked, run = colorer()
-	local got = write(code, "unknown")
-	run() asked[1].told({ discriminator = "failed", error_message = "Why" }) run()
-	eq(got.html:match("<pre>.*</pre>"), '<pre><code class="language-unknown">local a = 1</code></pre>')
-	eq(got.failures[1].uncolored_reason, "Why")
-	got = write(code, nil)
-	run()
-	eq(got.html:match("<pre>.*</pre>"), "<pre><code>local a = 1</code></pre>") eq(#got.failures, 0) eq(#asked, 1)
-end
-
-function T.a_window_gets_them_later()
-	local all, kept = support.fonts("C"), keeping.new(nil)
-	local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
-	local code, asked, run = colorer()
-	local page = page_of("lua", { color = looks.color("red", 0xffff0000) })
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 300, h = 100, clock = { now = 0 },
-		root = shown.new({ person = person, ui_state = kept, page = function() return page end, get_code_ranges = code.get_ranges }) })
-	local function reds()
-		local surface, count = trial.surface, 0
-		for i = 0, surface.stride * surface.h - 1 do
-			local p = surface.px:get(i)
-			if math.floor(p / 65536) % 256 > 200 and math.floor(p / 256) % 256 < 60 and p % 256 < 60 then count = count + 1 end
+function T.a_window_shows_the_highlighting_when_it_arrives()
+	local fonts, ui_state = support.fonts("C"), persistent_state.new(nil)
+	local preferences = user_preferences.new(fonts.create_font_list({ assert(fonts.load_face(support.BUNDLED)) }), 1, false)
+	local code, highlighter_requests, run_scheduled_callbacks = create_highlighted_code_with_manual_highlighter()
+	local page = create_page_with_code("lua", RED_KEYWORD_RULE)
+	local test_window = test_windows.new({ user_preferences = preferences, glyphs = support.glyphs(), memory = support.memory, ui_state = ui_state, width = 300, height = 100, clock = { now_ms = 0 },
+		create_root_element = window_renderer.new({ user_preferences = preferences, ui_state = ui_state, get_page = function() return page end, create_formatted_text_view = formatted_text_views.create_formatted_text_view_constructor(code.get_arrived_highlighted_ranges) }) })
+	local function count_red_pixels()
+		local surface, count = test_window.surface, 0
+		for i = 0, surface.stride * surface.height - 1 do
+			local pixel = surface.pixels:get(i)
+			if math.floor(pixel / 65536) % 256 > 200 and math.floor(pixel / 256) % 256 < 60 and pixel % 256 < 60 then count = count + 1 end
 		end
 		return count
 	end
-	trial:settle() eq(reds(), 0)
-	run() asked[1].told(KEYWORD) trial:settle()
-	assert(reds() > 20, "the keyword isn't red")
+	test_window:process_pending_changes() eq(count_red_pixels(), 0)
+	run_scheduled_callbacks() highlighter_requests[1].on_result(KEYWORD_RESULT) test_window:process_pending_changes()
+	assert(count_red_pixels() > 20, "the keyword isn't red")
 end
 
-function T.a_rule_for_code_has_only_a_color()
-	assert(not pcall(pages.css, page_of("lua", { weight = 700 })))
-	assert(pcall(pages.css, page_of("lua", { color = looks.color("red", 0xffff0000) })))
+function T.a_rule_for_highlighted_code_can_only_set_a_color()
+	assert(not pcall(style_sheet_css.create_css, create_page_with_code("lua", { font_weight = 700 })))
+	assert(pcall(style_sheet_css.create_css, create_page_with_code("lua", RED_KEYWORD_RULE)))
 end
 
 return T

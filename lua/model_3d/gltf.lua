@@ -40,7 +40,13 @@ local M = {}
 local byte, floor = string.byte, math.floor
 
 --: local Json = json.Json
---: Source = { size = Number, read = Function({ Number, Number }, { Optional(String) }) }
+local Source = {} --: is_interface(Source)
+Source.size = {} --: is_interface_field(Source.size, Number)
+function Source.read(first_byte_offset, byte_count)
+	--: is(first_byte_offset, Number)
+	--: is(byte_count, Number)
+	--: returns(Optional(String))
+end
 --: Range = { at = Number, size = Number }
 --: Container = { text = String, bin = Optional(Range) }
 --: BufferView = { buffer = Number, at = Number, size = Number, stride = Optional(Number) }
@@ -1282,5 +1288,7 @@ function M.make_source(bytes)
 		end,
 	}
 end
+
+M.Source = Source
 
 return M

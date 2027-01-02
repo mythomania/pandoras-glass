@@ -20,7 +20,7 @@ local function world(all)
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
-		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
+		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.byte_count))) return RUNNING end, replace = function(content, told)
 			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.success(file(path))) end
 			return RUNNING
 		end }
@@ -52,7 +52,7 @@ end
 
 local function found(own, path, wanted, changed)
 	local out, skipped = {}, nil
-	local one = matching.new({ text = wanted.text or "sun", is_case = false, is_word = false, is_pattern = wanted.is_pattern or false })
+	local one = matching.create_matcher({ text = wanted.text or "sun", is_case_sensitive = false, is_whole_word = false, is_regular_expression = wanted.is_pattern or false })
 	file_search.new({ tools = own.tools, folder = own.folder, most_bytes = 6000000 })(path, { matching = one, include = wanted.include or "", exclude = wanted.exclude or "", has_hidden = wanted.has_hidden or false, has_ignored = wanted.has_ignored or false }, changed or {}, function(all)
 		for _, each in ipairs(all) do out[#out + 1] = each.name .. " " .. #each.matches end
 	end, function(now_skipped) skipped = now_skipped end)
@@ -94,15 +94,15 @@ function T.open_and_closed_texts()
 	local written = writtens.new({ journal = journal, saved = nil, now_unix_seconds = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
 	local open = {}
 	local texts = texts_at.new({ folder = own.folder, windows = function() return open end, written = written, at_of = function(path) return path end, now_ms = now })
-	local field = fields.new({ text = "one", multiline = true, now_ms = now }, nil)
-	open["/b"] = { field = function() return field end, is_unsaved = function() return field:text() ~= "one" end, save = function() own.all["/b"] = field:text() end }
+	local field = fields.new({ text = "one", is_multiline = true, now_ms = now }, nil)
+	open["/b"] = { field = function() return field end, is_unsaved = function() return field:get_text() ~= "one" end, save = function() own.all["/b"] = field:get_text() end }
 	local set = { title = "", texts = { { address = "/a", content = "one\ntwo\n" }, { address = "/b", content = "one" } }, entries = { part(1, 4, 7, "2"), part(2, 0, 3, "1") } }
 	local back, why
 	local function told(...) back, why = ... end
 	texts.apply(set, { true, true }, told)
-	eq(why, nil) eq(field:text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
+	eq(why, nil) eq(field:get_text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
-	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
+	back(told) eq(why, nil) eq(field:get_text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
 	open["/b"] = nil
 	back(told) eq(why, nil) eq(pieces.get_text(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.

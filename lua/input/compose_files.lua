@@ -1,108 +1,101 @@
--- The person's Compose table, from the files libxkbcommon finds:
--- $XCOMPOSEFILE, $XDG_CONFIG_HOME/XCompose (or ~/.config/XCompose),
--- ~/.XCompose, then the locale's file from the X locale directory's
--- compose.dir after locale.alias. libxkbcommon's X locale directory is
--- $XLOCALEDIR or one fixed at build time; here, without $XLOCALEDIR, it is
--- the first of each $XDG_DATA_DIRS entry's X11/locale (the default
--- /usr/local/share and /usr/share), /usr/share/X11/locale and
--- /usr/local/share/X11/locale that has a compose.dir. Without one, a copy
--- of libX11's X locale data takes its place, with the same name resolution;
--- %L and %S in a user file's includes name whichever is in use.
+-- Finds the user's Compose file in the same places as libxkbcommon: $XCOMPOSEFILE, $XDG_CONFIG_HOME/XCompose (or ~/.config/XCompose),
+-- ~/.XCompose, and then the file of the locale, which compose.dir in the X locale folder names.
 --
---   compose_files(opts) -> { load() -> input.compose table, or nil and why }
---     opts:
---       getenv(name), read_file(path) -> text or nil
---       locale: a POSIX locale name
---       decompress(data, max_size) -> text, or nil (gzip)
---       copy: the directory of the copy (made by lua/input/from_libx11.lua):
---         compose.dir.gz, locale.alias.gz, each distinct Compose file once as
---         <n>.gz, and index ("<dir> <n>" lines)
+-- libxkbcommon's X locale folder is $XLOCALEDIR, or one that was set when it was built. Without $XLOCALEDIR, this module takes the first of
+-- these folders that contains a compose.dir: X11/locale in each folder of $XDG_DATA_DIRS, /usr/share/X11/locale and
+-- /usr/local/share/X11/locale. If there is none, it takes the bundled locale data of libX11, which lua/input/from_libx11.lua makes.
 local compose = require("input.compose")
 
--- The largest file that libX11 ships has less than 1 MB.
+-- In bytes. The largest file of libX11 has less than 1 MB.
 local MAX_FILE_SIZE = 2 ^ 24
 
---: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String, Number }, { Optional(String) }), copy = String }
+-- locale_name: A POSIX locale name.
+-- decompress(data, max_byte_count): Decompresses gzip, or returns nil.
+-- bundled_locale_folder: Made by lua/input/from_libx11.lua.
+--: ComposeFileOptions = {
+--:   get_environment_variable = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }),
+--:   locale_name = String, decompress = Function({ String, Number }, { Optional(String) }), bundled_locale_folder = String,
+--: }
+--: is_data_type(ComposeFileOptions)
 
-return function(opts)
-	--: is(opts, Options)
-	local read_file = opts.read_file
+local M = {}
 
-	local function getenv(name)
-		local v = opts.getenv(name)
-		return v ~= "" and v or nil
+-- Returns nil and an error message if there is no Compose file for the locale, or if the first one found is invalid.
+function M.load_compose_table(options)
+	--: is(options, ComposeFileOptions)
+	--: returns(Optional(compose.ComposeTable), Optional(String))
+	local read_file = options.read_file
+
+	local function get_nonempty_environment_variable(name)
+		local variable_value = options.get_environment_variable(name)
+		return variable_value ~= "" and variable_value or nil
 	end
 
-	local function directory_source(dir)
-		--: is(dir, String)
-		--: returns(compose.Source)
-		return { root = dir, read = function(name) return (read_file(dir .. "/" .. name)) end }
+	local function create_locale_data_source(folder)
+		--: is(folder, String)
+		--: returns(compose.LocaleDataSource)
+		return { locale_folder = folder, read_locale_file = function(name) return (read_file(folder .. "/" .. name)) end }
 	end
 
-	-- The system's X locale directory, or nil.
-	local function system_directory()
-		local dir = getenv("XLOCALEDIR")
-		if dir then return dir end
-		local candidates = {}
-		for d in (getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"):gmatch("[^:]+") do
-			candidates[#candidates + 1] = d .. "/X11/locale"
+	local function find_system_locale_folder()
+		local folder = get_nonempty_environment_variable("XLOCALEDIR")
+		if folder then return folder end
+		local candidate_folders = {}
+		for data_folder in (get_nonempty_environment_variable("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"):gmatch("[^:]+") do
+			candidate_folders[#candidate_folders + 1] = data_folder .. "/X11/locale"
 		end
-		candidates[#candidates + 1] = "/usr/share/X11/locale"
-		candidates[#candidates + 1] = "/usr/local/share/X11/locale"
-		for _, d in ipairs(candidates) do
-			if read_file(d .. "/compose.dir") then return d end
+		candidate_folders[#candidate_folders + 1] = "/usr/share/X11/locale"
+		candidate_folders[#candidate_folders + 1] = "/usr/local/share/X11/locale"
+		for _, candidate_folder in ipairs(candidate_folders) do
+			if read_file(candidate_folder .. "/compose.dir") then return candidate_folder end
 		end
 		return nil
 	end
 
-	local function copy_source()
-		--: returns(compose.Source)
-		local index = {}
-		for dir, n in (read_file(opts.copy .. "/index") or ""):gmatch("(%S+) (%d+)") do index[dir] = n end
+	local function create_bundled_locale_data_source()
+		--: returns(compose.LocaleDataSource)
+		local file_names_by_locale_folder = {}
+		for locale_folder_name, file_number in (read_file(options.bundled_locale_folder .. "/index") or ""):gmatch("(%S+) (%d+)") do file_names_by_locale_folder[locale_folder_name] = file_number end
 		return {
-			root = opts.copy,
-			read = function(name)
-				local dir = name:match("^([^/]+)/Compose$")
-				local file = name
-				if dir then file = index[dir] end
-				local data = file and read_file(opts.copy .. "/" .. file .. ".gz")
-				return data and (opts.decompress(data, MAX_FILE_SIZE))
+			locale_folder = options.bundled_locale_folder,
+			read_locale_file = function(name)
+				local locale_folder_name = name:match("^([^/]+)/Compose$")
+				local file_name = name
+				if locale_folder_name then file_name = file_names_by_locale_folder[locale_folder_name] end
+				local compressed_data = file_name and read_file(options.bundled_locale_folder .. "/" .. file_name .. ".gz")
+				return compressed_data and (options.decompress(compressed_data, MAX_FILE_SIZE))
 			end,
 		}
 	end
 
-	local M = {}
-
-	function M.load()
-		local dir = system_directory()
-		local source = dir and directory_source(dir) or copy_source()
-		-- Through the source for a path under its root.
-		local function read(file)
-			--: is(file, String)
-			local prefix = source.root .. "/"
-			if file:sub(1, #prefix) == prefix then return source.read(file:sub(#prefix + 1)) end
-			return (read_file(file))
-		end
-		local home, config = getenv("HOME"), getenv("XDG_CONFIG_HOME")
-		local files = {}
-		files[#files + 1] = getenv("XCOMPOSEFILE")
-		if config and config:sub(1, 1) == "/" then
-			files[#files + 1] = config .. "/XCompose"
-		elseif home then
-			files[#files + 1] = home .. "/.config/XCompose"
-		end
-		if home then files[#files + 1] = home .. "/.XCompose" end
-		files[#files + 1] = compose.locale_file(source, opts.locale)
-		for _, file in ipairs(files) do
-			local text = read(file)
-			if text then
-				local t, err = compose.parse(text, { locale = opts.locale, source = source, home = home, read = read })
-				if err then return nil, file .. ": " .. err end
-				return t
-			end
-		end
-		return nil, "no Compose file for locale " .. opts.locale
+	local system_folder = find_system_locale_folder()
+	local locale_data = system_folder and create_locale_data_source(system_folder) or create_bundled_locale_data_source()
+	-- The bundled files are compressed, and have other names than their paths say.
+	local function read_compose_file(path)
+		--: is(path, String)
+		local prefix = locale_data.locale_folder .. "/"
+		if path:sub(1, #prefix) == prefix then return locale_data.read_locale_file(path:sub(#prefix + 1)) end
+		return (read_file(path))
 	end
-
-	return M
+	local home_folder, configuration_folder = get_nonempty_environment_variable("HOME"), get_nonempty_environment_variable("XDG_CONFIG_HOME")
+	local candidate_paths = {}
+	candidate_paths[#candidate_paths + 1] = get_nonempty_environment_variable("XCOMPOSEFILE")
+	if configuration_folder and configuration_folder:sub(1, 1) == "/" then
+		candidate_paths[#candidate_paths + 1] = configuration_folder .. "/XCompose"
+	elseif home_folder then
+		candidate_paths[#candidate_paths + 1] = home_folder .. "/.config/XCompose"
+	end
+	if home_folder then candidate_paths[#candidate_paths + 1] = home_folder .. "/.XCompose" end
+	candidate_paths[#candidate_paths + 1] = compose.find_locale_compose_file(locale_data, options.locale_name)
+	for _, path in ipairs(candidate_paths) do
+		local file_text = read_compose_file(path)
+		if file_text then
+			local compose_table, error_message = compose.parse_compose_file(file_text, { locale_name = options.locale_name, locale_data = locale_data, home_folder = home_folder, read_file = read_compose_file })
+			if error_message then return nil, path .. ": " .. error_message end
+			return compose_table
+		end
+	end
+	return nil, "no Compose file for locale " .. options.locale_name
 end
+
+return M

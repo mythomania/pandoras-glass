@@ -201,7 +201,7 @@ local function start(given, folder, output)
 		--: is(document, vscodes.TextDocument)
 		--: returns(Boolean)
 		-- With "/", so that a folder whose name only begins the same isn't taken for it.
-		return document.languageId == "lua" and document.uri.scheme == "file" and texts.starts(document.uri.toString(), folder.toString() .. "/")
+		return document.languageId == "lua" and document.uri.scheme == "file" and texts.starts_with(document.uri.toString(), folder.toString() .. "/")
 	end
 	local function open(document)
 		--: is(document, vscodes.TextDocument)

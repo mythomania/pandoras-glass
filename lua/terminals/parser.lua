@@ -16,6 +16,7 @@ local byte, find, sub = string.byte, string.find, string.sub
 
 --: Is = OneOf("device", "system", "program", "nothing")
 --: Heard = { text = Function({ String, Number, Number }, {}), control = Function({ Number }, {}), escape = Function({ String }, {}), sequence = Function({ String, String }, {}), string = Function({ Is, String }, {}) }
+--: is_data_type(Heard)
 
 -- A picture comes in parts of 4096 bytes in Kitty's protocol, but whoever sends all at once is understood by others, too. The others are for a
 -- copied text.

@@ -1,0 +1,40 @@
+# The types with functions, objects of which were created in another file than the one that declares them, when the convention "a type with functions is declared as an interface or as data" of lua/pdog/conventions.lua began. Only remove from this list: declare an interface as code, or add is_data_type (docs/types.md, "Interfaces").
+lua/audio_io/sound_output.lua: Playback SoundOutput
+lua/commands/process_runner.lua: RunningProcess Program ProgramOpener
+lua/data/declared.lua: ValueType More
+lua/dbus/polled_connection.lua: PolledConnection
+lua/draw/display_list.lua: RecordableTextLayout
+lua/draw/paint.lua: PaintRows
+lua/draw/painter.lua: Painter
+lua/files/file_system.lua: OpenFile
+lua/icalendar_vcard/card.lua: ToFind
+lua/image/background_pixels.lua: BackgroundImageSource
+lua/image/large_image.lua: CancelableRequest ImageSource
+lua/image/tiled_image.lua: TileSource TiledImageViewOptions
+lua/linux/gpu_process.lua: CommandWriter
+lua/linux/socket_event_loop.lua: Socket
+lua/net/http.lua: ContentDecoder
+lua/net/streams.lua: Stream
+lua/pdog/listing_source.lua: Options
+lua/pdog/viewers/font.lua: FontPreview
+lua/pdog/viewers/pdf.lua: Shown
+lua/resource_annotations/mark.lua: Mark Shelf Kind
+lua/results.lua: ListPage ContentWriter EventListener
+lua/search/index_source.lua: IndexSource ListSourceOptions
+lua/search/indexed_source.lua: IndexedSourceOptions
+lua/search/searchable.lua: SearchableSource
+lua/terminals/starting.lua: TerminalProcess
+lua/text/editor.lua: ProblemProvider DisplayedText
+lua/text/font_file.lua: FontFile
+lua/text/font_names.lua: NamedFace
+lua/text/fonts.lua: SystemFace
+lua/text/layout.lua: LayoutFonts
+lua/ui/elements.lua: LayoutChild
+lua/ui/window_renderer.lua: LargeImage DocumentView
+lua/wayland/frame_renderer.lua: FrameRenderer
+lua/web/codec.lua: JsonCodec
+lua/web/event_stream.lua: ConnectionListener
+lua/web/server.lua: Connection Listener
+lua/window/popup.lua: Popup
+lua/window/window.lua: Window
+lua/x11/clipboard.lua: Stream

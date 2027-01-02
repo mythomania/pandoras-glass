@@ -27,8 +27,45 @@ local results = require("results")
 --: Piece = { file = files.File, is_indices = Boolean, start_byte = Number }
 --: ToTexture = { file = files.File, image = Number, size = Number }
 -- A device that may only read can do all of this.
---: ModelViews = { limits = results.ReadOnly(Function({ results.ResultCallback(Limits) }, { Running })), render_thumbnail = results.ImmutableResult(Function({ ToPreview, results.ResultCallback(results.Content(String)) }, { Running })),
---:     describe = results.ImmutableResult(Function({ files.File, results.ResultCallback(Described) }, { Running })), geometry = results.ImmutableResult(Function({ Piece, results.ResultCallback(results.Content(String)) }, { Running })),
---:     small_textures = results.ImmutableResult(Function({ files.File, results.ResultCallback(results.Content(String)) }, { Running })), texture = results.ImmutableResult(Function({ ToTexture, results.ResultCallback(results.Content(String)) }, { Running })) }
+local ModelViews = {} --: is_interface(ModelViews)
+function ModelViews.limits(on_model_views_limits_result)
+	--: is(on_model_views_limits_result, results.ResultCallback(Limits))
+	--: returns(Running)
+end
+function ModelViews.render_thumbnail(model_thumbnail_request, on_model_views_render_thumbnail_result)
+	--: is(model_thumbnail_request, ToPreview)
+	--: is(on_model_views_render_thumbnail_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+function ModelViews.describe(model_file, on_model_views_describe_result)
+	--: is(model_file, files.File)
+	--: is(on_model_views_describe_result, results.ResultCallback(Described))
+	--: returns(Running)
+end
+function ModelViews.geometry(model_geometry_piece, on_model_views_geometry_result)
+	--: is(model_geometry_piece, Piece)
+	--: is(on_model_views_geometry_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+function ModelViews.small_textures(model_file, on_model_views_small_textures_result)
+	--: is(model_file, files.File)
+	--: is(on_model_views_small_textures_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+function ModelViews.texture(model_texture_request, on_model_views_texture_result)
+	--: is(model_texture_request, ToTexture)
+	--: is(on_model_views_texture_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
 
-return { SMALL = 64, PIECE = 4 * 1024 * 1024 }
+local model_views_interface_function_effects = {
+	[ModelViews.limits] = { changes_nothing_observable = true },
+	[ModelViews.render_thumbnail] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ModelViews.describe] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ModelViews.geometry] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ModelViews.small_textures] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ModelViews.texture] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(model_views_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { SMALL = 64, PIECE = 4 * 1024 * 1024, ModelViews = ModelViews, model_views_interface_function_effects = model_views_interface_function_effects }

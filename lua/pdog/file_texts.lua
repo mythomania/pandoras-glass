@@ -23,8 +23,18 @@ local written = require("pdog.edited_texts")
 local M = {}
 
 --: local Json = json.Json
---: Open = { field = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}) }
+local Open = {} --: is_interface(Open)
+function Open.field()
+	--: returns(Optional(fields.Field))
+end
+function Open.is_unsaved()
+	--: returns(Boolean)
+end
+function Open.save()
+	--: returns()
+end
 --: Options = { folder = Function({ String }, { folders.Folder }), windows = Function({}, { Map(String, Open) }), written = written.Written_, at_of = Function({ String }, { String }), now_ms = Function({}, { Number }) }
+--: is_data_type(Options)
 -- Gives how to take it back, or why it couldn't be done.
 --: Told = Function({ Optional(Back), Optional(String) }, {})
 --: Back = Function({ Told }, {})
@@ -87,7 +97,7 @@ function M.new(o)
 		for path, one in pairs(open) do
 			if not is_below(path, folder) or not one.is_unsaved() then continue end
 			local field = one.field()
-			if field then out[path] = field:text() else others[path] = true end
+			if field then out[path] = field:get_text() else others[path] = true end
 		end
 		for _, path in ipairs(o.written.unsaved()) do
 			if open[path] or not is_below(path, folder) then continue end
@@ -169,7 +179,7 @@ function M.new(o)
 		--: is(one, One)
 		--: returns()
 		local field = one.field
-		if field then return field:touched() end
+		if field then return field:record_change() end
 		local saved = one.on:create_saved_state()
 		if not saved then return end
 		o.written.adopt(one.path, "text", { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack })
@@ -181,7 +191,7 @@ function M.new(o)
 	end
 
 	local function step(paths, texts, go, told)
-		--: is(paths, Map(Number, String)); is(texts, List(edits.Text)); is(go, edit_set.Step); is(told, Told)
+		--: is(paths, Map(Number, String)); is(texts, List(edits.Text)); is(go, edit_set.UndoFunction); is(told, Told)
 		--: returns()
 		local all = {} --: is(all, List(String))
 		for _, path in pairs(paths) do all[#all + 1] = path end

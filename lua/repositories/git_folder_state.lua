@@ -23,11 +23,13 @@ local states = require("repositories.folder_state")
 --:   read_capabilities = List(places.PathCapability),
 --:   environment = List(String),
 --: }
+--: is_data_type(GitRunConfiguration)
 --: Options = {
---:   files = on_disk.Files,
+--:   files = on_disk.FileSystem,
 --:   start = Function({}, { Optional(GitRunConfiguration) }),
 --:   max_seconds = Number,
 --: }
+--: is_data_type(Options)
 -- root: the outermost folder of the working tree. own: git's folder for this working tree, which has HEAD. common: the one that all working trees of the repository share.
 --: Found = { root = String, own = String, common = String }
 
@@ -48,7 +50,7 @@ end
 
 -- The repository that a folder is in, from the nearest folder at or above it that has something called ".git"; nil: none.
 local function find(files, folder)
-	--: is(files, on_disk.Files); is(folder, String)
+	--: is(files, on_disk.FileSystem); is(folder, String)
 	--: returns(Optional(Found))
 	local at = folder --: is(at, String)
 	while true do

@@ -150,7 +150,7 @@ end
 
 local function made_up_disk(there)
 	return { find_file_type = function(path) return there[path] and "file" or nil end, is_link = function() return false end, read_file = function(path) return there[path] end,
-		replace_file = function(path, bytes) there[path] = bytes return true end, remove = function(path) there[path] = nil return true end }
+		replace_file = function(path, bytes) there[path] = bytes return true end, remove_file_or_link = function(path) there[path] = nil return true end }
 end
 local function entry(there, folder)
 	return own_entries.new(made_up_disk(there), "/apps", "pdog", "T", folder .. "/run", folder .. "/icon")

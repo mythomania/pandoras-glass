@@ -2,12 +2,12 @@
 --
 -- check(conventions, declared, read) -> errors, lists
 --   convention = { id, each, refuse, instead?, except? }
---     each: what it is about: a key of `declared`. "type" and "member" are held to by check_names.lua, "function" by check.lua
+--     each: what it is about: a key of `declared`. "type" and "member" are held to by check_names.lua, "function", "undeclared_interface" and "loaded_implementation" by check.lua
 --     refuse(one) -> whether it refuses this declaration (declared.lua says what is known of it); or another declaration, which is the other place of the mistake
 --     instead: what to write, in words. Without it, the declaration has the whole message
 --     except: the file with the declarations that it lets pass although it refuses them. One that it wouldn't refuse is an error there, so that list only gets shorter
---       unless somebody adds to it. A line is `file: name name` for types and functions, and `file Type: name name` for members; "#" begins a comment. In a name, %20 is the byte 0x20
---   declared: { [each] = declaration[] }: of declared.lua, or of undeclared_functions.lua. Conventions about anything else are left out. read(path) -> the text of a file
+--       unless somebody adds to it. A line is `file: name name`, and `file Type: name name` for members; "#" begins a comment. In a name, %20 is the byte 0x20
+--   declared: { [each] = declaration[] }: of declared.lua, or of checker.lua's convention_declarations(). Conventions about anything else are left out. read(path) -> the text of a file
 --   errors: of the form in source_file.lua. Two declarations that refuse each other are one error
 --   lists: { [except] = the text of that file without what no longer belongs there }
 local M = {}
@@ -83,7 +83,7 @@ function M.check(conventions, declared, read)
 				else
 					local entry = entries[line.place][name]
 					errors[#errors + 1] = { file = path, from = entry.from, to = entry.to, message = "'" .. name .. "' no longer breaks '" .. convention.id .. "' in " .. line.place
-						.. ": remove it from this list (" .. (convention.each == "function" and "check.lua" or "check_names.lua") .. " --shorten does)" }
+						.. ": remove it from this list (" .. ((convention.each == "type" or convention.each == "member") and "check_names.lua" or "check.lua") .. " --shorten does)" }
 				end
 			end
 			if line.text or names[1] then kept[#kept + 1] = line.text or line.place .. ": " .. table.concat(names, " ") end

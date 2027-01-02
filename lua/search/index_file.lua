@@ -23,6 +23,7 @@ local M = {}
 --: IndexFileSearch = { find_next_items = Function({ Number, Number }, { List(FoundItem), Boolean }) }
 -- is_read_only: For searching while another process writes. The file has to exist and have the current version.
 --: IndexFileOptions = { library = c_sqlite.Library, path = String, now_ms = Function({}, { Number }), is_read_only = Boolean }
+--: is_data_type(IndexFileOptions)
 
 -- A file with another version is created again, because the content can always be read from the source.
 local VERSION = 2
@@ -82,7 +83,7 @@ local function prefix_upper_bound(prefix)
 end
 
 local function for_each_row(query, values, callback)
-	--: is(query, sqlite_database.Query); is(values, List(sqlite_database.Value)); is(callback, Function({}, {}))
+	--: is(query, sqlite_database.PreparedStatement); is(values, List(sqlite_database.SqliteValue)); is(callback, Function({}, {}))
 	--: returns()
 	query:for_each_row(values, function()
 		callback()
@@ -96,10 +97,10 @@ File.__index = File
 local function get_query(self, name)
 	--: is(self, File)
 	--: is(name, String)
-	--: returns(sqlite_database.Query)
+	--: returns(sqlite_database.PreparedStatement)
 	local cached_query = self.queries_by_name[name]
 	if cached_query then return cached_query end
-	local new_query = self.database:query(SQL[name] or error("no such query: " .. name))
+	local new_query = self.database:prepare(SQL[name] or error("no such query: " .. name))
 	self.queries_by_name[name] = new_query
 	return new_query
 end
@@ -110,30 +111,30 @@ local function get_name_id(self, name, is_new)
 	--: is(name, String); is(is_new, Boolean)
 	--: returns(Optional(Number))
 	local query = get_query(self, "find_name_id")
-	if query:read_first_row({ sqlite_database.bytes(name) }) then return query:number(1) end
+	if query:read_first_row({ sqlite_database.blob_from_bytes(name) }) then return query:get_number(1) end
 	if not is_new then return nil end
 	local insert_query = get_query(self, "insert_name")
-	insert_query:read_first_row({ sqlite_database.bytes(name) })
-	return insert_query:number(1)
+	insert_query:read_first_row({ sqlite_database.blob_from_bytes(name) })
+	return insert_query:get_number(1)
 end
 
 -- Opens the file, and creates it if it doesn't exist. Returns nil and an error message if that fails.
 function M.open(options)
 	--: is(options, IndexFileOptions)
 	--: returns(Optional(File), Optional(String))
-	local open = options.is_read_only and sqlite_database.open_to_read or sqlite_database.open
+	local open = options.is_read_only and sqlite_database.open_database_read_only or sqlite_database.open_database
 	local database, error_message = open(options.library, options.path)
 	if not database then return nil, error_message end
 	local queries_by_name = {}
-	--: is(queries_by_name, Map(String, sqlite_database.Query))
+	--: is(queries_by_name, Map(String, sqlite_database.PreparedStatement))
 	local queries_by_sql = {}
-	--: is(queries_by_sql, Map(String, sqlite_database.Query))
+	--: is(queries_by_sql, Map(String, sqlite_database.PreparedStatement))
 	local opened_file = nil
 	--: is(opened_file, Optional(File))
 	local index = property_index.create_property_index({ query_from_sql = function(sql)
 		local cached_query = queries_by_sql[sql]
 		if cached_query then return cached_query end
-		local new_query = database:query(sql)
+		local new_query = database:prepare(sql)
 		queries_by_sql[sql] = new_query
 		return new_query
 	end, get_name_id = function(name, is_new)
@@ -143,28 +144,28 @@ function M.open(options)
 	local self = setmetatable({ database = database, queries_by_name = queries_by_name, property_index = index }, File)
 	opened_file = self
 	local is_opened, open_error_message = pcall(function()
-		local table_query = database:query("select count(*) from sqlite_master where name = 'about'")
+		local table_query = database:prepare("select count(*) from sqlite_master where name = 'about'")
 		table_query:read_first_row({})
-		local has_tables = table_query:number(1) == 1
+		local has_tables = table_query:get_number(1) == 1
 		if options.is_read_only then
 			if not has_tables or self:read_metadata_value("version") ~= tostring(VERSION) then error("it isn't ready", 0) end
 			return
 		end
 		if has_tables and self:read_metadata_value("version") ~= tostring(VERSION) then
 			-- Dropping the fts5 table also drops the tables that belong to it.
-			local names_query, table_names = database:query("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'postings_%'"), {}
+			local names_query, table_names = database:prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'postings_%'"), {}
 			--: is(table_names, List(String))
-			for_each_row(names_query, {}, function() table_names[#table_names + 1] = names_query:text(1) end)
-			for _, table_name in ipairs(table_names) do database:run('drop table "' .. table_name .. '"') end
-			database:run("vacuum")
+			for_each_row(names_query, {}, function() table_names[#table_names + 1] = names_query:get_text_or_blob(1) end)
+			for _, table_name in ipairs(table_names) do database:execute('drop table "' .. table_name .. '"') end
+			database:execute("vacuum")
 			has_tables = false
 		end
 		if not has_tables then
-			if not database:change(function() if table_query:read_first_row({}) and table_query:number(1) == 0 then database:run(TABLES_SQL .. property_index.TABLES_SQL .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("another process is creating it", 0) end
+			if not database:run_transaction(function() if table_query:read_first_row({}) and table_query:get_number(1) == 0 then database:execute(TABLES_SQL .. property_index.TABLES_SQL .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("another process is creating it", 0) end
 		end
-		database:run(OPENING_SQL)
+		database:execute(OPENING_SQL)
 		-- Waiting for another writer is fine, because this process has nothing else to do.
-		database:wait(2000)
+		database:set_busy_timeout_ms(2000)
 	end)
 	if not is_opened then
 		database:close()
@@ -178,20 +179,20 @@ function File:read_metadata_value(name)
 	--: returns(String)
 	local query = get_query(self, "read_metadata_value")
 	if not query:read_first_row({ name }) then return "" end
-	return query:text(1) or ("%.0f"):format(query:number(1) or 0)
+	return query:get_text_or_blob(1) or ("%.0f"):format(query:get_number(1) or 0)
 end
 
 local function run_transaction(self, apply_changes)
 	--: is(self, File)
 	--: is(apply_changes, Function({}, {}))
 	--: returns()
-	if not self.database:change(apply_changes) then error("another process is writing to it", 0) end
+	if not self.database:run_transaction(apply_changes) then error("another process is writing to it", 0) end
 end
 
 -- Starts recording which items still exist. Returns the token from the last completed pass, and whether there was one.
 function File:begin_pass()
 	--: returns(String, Boolean)
-	get_query(self, "clear_existing_marks"):run({})
+	get_query(self, "clear_existing_marks"):execute({})
 	return self:read_metadata_value("token"), self:read_metadata_value("is whole") ~= ""
 end
 
@@ -201,7 +202,7 @@ function File:read_stamps(keys)
 	--: returns(List(String))
 	local stamps, query = {}, get_query(self, "find_item")
 	--: is(stamps, List(String))
-	for i, key in ipairs(keys) do stamps[i] = query:read_first_row({ sqlite_database.bytes(key) }) and query:text(2) or "" end
+	for i, key in ipairs(keys) do stamps[i] = query:read_first_row({ sqlite_database.blob_from_bytes(key) }) and query:get_text_or_blob(2) or "" end
 	return stamps
 end
 
@@ -214,9 +215,9 @@ function File:read_indexed_items(keys, names)
 	for _, name in ipairs(names) do requested_names[name] = true end
 	for i, key in ipairs(keys) do
 		local indexed_item = { stamp = "", properties = {} } --: is(indexed_item, IndexedItem)
-		if query:read_first_row({ sqlite_database.bytes(key) }) then
-			local item_id = query:number(1) or 0
-			indexed_item.stamp = query:text(2) or ""
+		if query:read_first_row({ sqlite_database.blob_from_bytes(key) }) then
+			local item_id = query:get_number(1) or 0
+			indexed_item.stamp = query:get_text_or_blob(2) or ""
 			indexed_item.properties = self.property_index:read_original_properties(item_id, requested_names)
 		end
 		indexed_items[i] = indexed_item
@@ -231,15 +232,15 @@ function File:put_items(items)
 	run_transaction(self, function()
 		local query = get_query(self, "find_item")
 		for _, item in ipairs(items) do
-			local item_id = query:read_first_row({ sqlite_database.bytes(item.key) }) and query:number(1) or nil
-			if item_id then get_query(self, "update_stamp"):run({ sqlite_database.bytes(item.stamp), item_id })
+			local item_id = query:read_first_row({ sqlite_database.blob_from_bytes(item.key) }) and query:get_number(1) or nil
+			if item_id then get_query(self, "update_stamp"):execute({ sqlite_database.blob_from_bytes(item.stamp), item_id })
 			else
 				local insert_query = get_query(self, "insert_item")
-				insert_query:read_first_row({ sqlite_database.bytes(item.key), sqlite_database.bytes(item.stamp) })
-				item_id = insert_query:number(1)
+				insert_query:read_first_row({ sqlite_database.blob_from_bytes(item.key), sqlite_database.blob_from_bytes(item.stamp) })
+				item_id = insert_query:get_number(1)
 			end
 			local stored_item_id = item_id or 0
-			get_query(self, "mark_as_existing"):run({ stored_item_id })
+			get_query(self, "mark_as_existing"):execute({ stored_item_id })
 			self.property_index:set_properties(stored_item_id, item.properties)
 			self:set_unread_names(stored_item_id, item.unread_text_names)
 		end
@@ -251,15 +252,15 @@ function File:list_unread_name_ids(item_id)
 	--: returns(List(Number))
 	local query, name_ids = get_query(self, "list_unread_name_ids"), {}
 	--: is(name_ids, List(Number))
-	for_each_row(query, { item_id }, function() name_ids[#name_ids + 1] = query:number(1) end)
+	for_each_row(query, { item_id }, function() name_ids[#name_ids + 1] = query:get_number(1) end)
 	return name_ids
 end
 
 function File:set_unread_names(item_id, names)
 	--: is(item_id, Number); is(names, List(String))
 	--: returns()
-	for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do get_query(self, "delete_unread_text"):run({ item_id, name_id }) end
-	for _, name in ipairs(names) do get_query(self, "insert_unread_text"):run({ get_name_id(self, name, true) or 0, item_id }) end
+	for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do get_query(self, "delete_unread_text"):execute({ item_id, name_id }) end
+	for _, name in ipairs(names) do get_query(self, "insert_unread_text"):execute({ get_name_id(self, name, true) or 0, item_id }) end
 end
 
 function File:mark_as_existing(keys)
@@ -267,8 +268,8 @@ function File:mark_as_existing(keys)
 	--: returns()
 	local query, mark_query = get_query(self, "find_item"), get_query(self, "mark_as_existing")
 	for _, key in ipairs(keys) do
-		local item_id = query:read_first_row({ sqlite_database.bytes(key) }) and query:number(1)
-		if item_id then mark_query:run({ item_id }) end
+		local item_id = query:read_first_row({ sqlite_database.blob_from_bytes(key) }) and query:get_number(1)
+		if item_id then mark_query:execute({ item_id }) end
 	end
 end
 
@@ -280,9 +281,9 @@ function File:for_each_batch_with_prefix(prefix, callback)
 	while true do
 		local item_ids = {}
 		--: is(item_ids, List(Number))
-		for_each_row(query, { sqlite_database.bytes(prefix), sqlite_database.bytes(prefix_upper_bound(prefix)), sqlite_database.bytes(last_key) }, function()
-			item_ids[#item_ids + 1] = query:number(1)
-			last_key = query:text(2) or last_key
+		for_each_row(query, { sqlite_database.blob_from_bytes(prefix), sqlite_database.blob_from_bytes(prefix_upper_bound(prefix)), sqlite_database.blob_from_bytes(last_key) }, function()
+			item_ids[#item_ids + 1] = query:get_number(1)
+			last_key = query:get_text_or_blob(2) or last_key
 		end)
 		if #item_ids == 0 then return end
 		callback(item_ids)
@@ -293,7 +294,7 @@ function File:mark_prefixes_as_existing(prefixes)
 	--: is(prefixes, List(String))
 	--: returns()
 	local query = get_query(self, "mark_as_existing")
-	for _, prefix in ipairs(prefixes) do self:for_each_batch_with_prefix(prefix, function(item_ids) for _, item_id in ipairs(item_ids) do query:run({ item_id }) end end) end
+	for _, prefix in ipairs(prefixes) do self:for_each_batch_with_prefix(prefix, function(item_ids) for _, item_id in ipairs(item_ids) do query:execute({ item_id }) end end) end
 end
 
 local function remove_item_ids(self, item_ids)
@@ -304,7 +305,7 @@ local function remove_item_ids(self, item_ids)
 		for _, item_id in ipairs(item_ids) do
 			self.property_index:set_properties(item_id, nil)
 			self:set_unread_names(item_id, {})
-			get_query(self, "delete_item"):run({ item_id })
+			get_query(self, "delete_item"):execute({ item_id })
 		end
 	end)
 end
@@ -316,7 +317,7 @@ function File:remove_items(keys, includes_descendants)
 	local item_ids, query = {}, get_query(self, "find_item")
 	--: is(item_ids, List(Number))
 	for _, key in ipairs(keys) do
-		if query:read_first_row({ sqlite_database.bytes(key) }) then item_ids[#item_ids + 1] = query:number(1) end
+		if query:read_first_row({ sqlite_database.blob_from_bytes(key) }) then item_ids[#item_ids + 1] = query:get_number(1) end
 		if includes_descendants then self:for_each_batch_with_prefix(key .. "/", function(descendant_ids) remove_item_ids(self, descendant_ids) end) end
 	end
 	if #item_ids > 0 then remove_item_ids(self, item_ids) end
@@ -332,18 +333,18 @@ function File:end_pass(token, is_complete, started_unix_seconds)
 		while true do
 			local item_ids = {}
 			--: is(item_ids, List(Number))
-			for_each_row(query, { last_item_id }, function() item_ids[#item_ids + 1] = query:number(1) end)
+			for_each_row(query, { last_item_id }, function() item_ids[#item_ids + 1] = query:get_number(1) end)
 			if #item_ids == 0 then break end
 			last_item_id = item_ids[#item_ids] or last_item_id
 			remove_item_ids(self, item_ids)
 		end
 	end
 	run_transaction(self, function()
-		get_query(self, "write_metadata_value"):run({ "token", sqlite_database.bytes(token) })
-		get_query(self, "write_metadata_value"):run({ "is whole", sqlite_database.bytes("yes") })
-		get_query(self, "write_metadata_value"):run({ "looked at", sqlite_database.bytes(("%.0f"):format(started_unix_seconds)) })
+		get_query(self, "write_metadata_value"):execute({ "token", sqlite_database.blob_from_bytes(token) })
+		get_query(self, "write_metadata_value"):execute({ "is whole", sqlite_database.blob_from_bytes("yes") })
+		get_query(self, "write_metadata_value"):execute({ "looked at", sqlite_database.blob_from_bytes(("%.0f"):format(started_unix_seconds)) })
 	end)
-	get_query(self, "clear_existing_marks"):run({})
+	get_query(self, "clear_existing_marks"):execute({})
 end
 
 -- Returns the counts for each property name that has unread or failed texts.
@@ -351,7 +352,7 @@ function File:count_unread_texts()
 	--: returns(List(UnreadTextCount))
 	local unread_text_counts, query = {}, get_query(self, "count_unread_texts")
 	--: is(unread_text_counts, List(UnreadTextCount))
-	for_each_row(query, {}, function() unread_text_counts[#unread_text_counts + 1] = { name = query:text(1) or "", unread_count = query:number(2) or 0, failed_count = query:number(3) or 0 } end)
+	for_each_row(query, {}, function() unread_text_counts[#unread_text_counts + 1] = { name = query:get_text_or_blob(1) or "", unread_count = query:get_number(2) or 0, failed_count = query:get_number(3) or 0 } end)
 	return unread_text_counts
 end
 
@@ -361,7 +362,7 @@ function File:list_unread_keys(max_count)
 	--: returns(List(String))
 	local keys, query = {}, get_query(self, "list_unread_keys")
 	--: is(keys, List(String))
-	for_each_row(query, { max_count }, function() keys[#keys + 1] = query:text(1) end)
+	for_each_row(query, { max_count }, function() keys[#keys + 1] = query:get_text_or_blob(1) end)
 	return keys
 end
 
@@ -369,16 +370,16 @@ function File:mark_texts_as_failed(key)
 	--: is(key, String)
 	--: returns()
 	local query = get_query(self, "find_item")
-	local item_id = query:read_first_row({ sqlite_database.bytes(key) }) and query:number(1)
+	local item_id = query:read_first_row({ sqlite_database.blob_from_bytes(key) }) and query:get_number(1)
 	if not item_id then return end
-	run_transaction(self, function() for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do get_query(self, "mark_text_as_failed"):run({ item_id, name_id }) end end)
+	run_transaction(self, function() for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do get_query(self, "mark_text_as_failed"):execute({ item_id, name_id }) end end)
 end
 
 function File:list_name_ids()
 	--: returns(List(Number))
 	local name_ids, query = {}, get_query(self, "list_name_ids")
 	--: is(name_ids, List(Number))
-	for_each_row(query, {}, function() name_ids[#name_ids + 1] = query:number(1) end)
+	for_each_row(query, {}, function() name_ids[#name_ids + 1] = query:get_number(1) end)
 	return name_ids
 end
 
@@ -393,7 +394,7 @@ function File:count_items(names)
 		local name_id = get_name_id(self, name, false)
 		counts[i] = name_id and self.property_index:count_true_values(name_id) or 0
 	end
-	return query:number(1) or 0, counts
+	return query:get_number(1) or 0, counts
 end
 
 local function create_unread_text(self, name_id)
@@ -402,7 +403,7 @@ local function create_unread_text(self, name_id)
 	--: returns(property.UnreadText)
 	local query = get_query(self, "read_name")
 	query:read_first_row({ name_id })
-	return { name = query:text(1) or "", read = function() error("nothing is read here", 0) end }
+	return { name = query:get_text_or_blob(1) or "", read = function() error("nothing is read here", 0) end }
 end
 
 -- key_prefix: Only finds items whose keys start with this. Conditions that depend on unread texts don't match.
@@ -415,12 +416,12 @@ function File:search(conditions, key_prefix)
 		scope = { scope_cursor = { read_next_candidates = function()
 			local item_ids = {}
 			--: is(item_ids, List(Number))
-			for_each_row(query, { sqlite_database.bytes(key_prefix), sqlite_database.bytes(prefix_upper_bound(key_prefix)), sqlite_database.bytes(last_key) }, function()
-				item_ids[#item_ids + 1] = query:number(1)
-				last_key = query:text(2) or last_key
+			for_each_row(query, { sqlite_database.blob_from_bytes(key_prefix), sqlite_database.blob_from_bytes(prefix_upper_bound(key_prefix)), sqlite_database.blob_from_bytes(last_key) }, function()
+				item_ids[#item_ids + 1] = query:get_number(1)
+				last_key = query:get_text_or_blob(2) or last_key
 			end)
 			return item_ids, #item_ids == 0, false
-		end }, contains_item = function(item_id) return key_query:read_first_row({ item_id, sqlite_database.bytes(key_prefix), sqlite_database.bytes(prefix_upper_bound(key_prefix)) }) end }
+		end }, contains_item = function(item_id) return key_query:read_first_row({ item_id, sqlite_database.blob_from_bytes(key_prefix), sqlite_database.blob_from_bytes(prefix_upper_bound(key_prefix)) }) end }
 	end
 	local item_search, item_query = self.property_index:search(conditions, function(item_id)
 		--: is(item_id, Number)
@@ -433,7 +434,7 @@ function File:search(conditions, key_prefix)
 		local item_ids, is_end = item_search.find_next_item_ids(max_count, max_ms)
 		local found_items = {}
 		--: is(found_items, List(FoundItem))
-		for _, item_id in ipairs(item_ids) do if item_query:read_first_row({ item_id }) then found_items[#found_items + 1] = { key = item_query:text(1) or "", stamp = item_query:text(2) or "" } end end
+		for _, item_id in ipairs(item_ids) do if item_query:read_first_row({ item_id }) then found_items[#found_items + 1] = { key = item_query:get_text_or_blob(1) or "", stamp = item_query:get_text_or_blob(2) or "" } end end
 		return found_items, is_end
 	end }
 end

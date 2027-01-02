@@ -10,6 +10,22 @@ local results = require("results")
 --: local Running = results.Operation
 --: TextAnalysisRequest = { language = String, host_language = Optional(String), text = results.Content(String) }
 --: Colors = { names = List(String), token_ranges = List(Number) }
---: TextColors = { read = results.ReadOnly(Function({ TextAnalysisRequest, results.ResultCallback(Colors) }, { Running })), outline = results.ReadOnly(Function({ TextAnalysisRequest, results.ResultCallback(Colors) }, { Running })) }
+local TextColors = {} --: is_interface(TextColors)
+function TextColors.read(text_analysis_request, on_text_colors_read_result)
+	--: is(text_analysis_request, TextAnalysisRequest)
+	--: is(on_text_colors_read_result, results.ResultCallback(Colors))
+	--: returns(Running)
+end
+function TextColors.outline(text_analysis_request, on_text_colors_outline_result)
+	--: is(text_analysis_request, TextAnalysisRequest)
+	--: is(on_text_colors_outline_result, results.ResultCallback(Colors))
+	--: returns(Running)
+end
 
-return {}
+local text_colors_interface_function_effects = {
+	[TextColors.read] = { changes_nothing_observable = true },
+	[TextColors.outline] = { changes_nothing_observable = true },
+}
+--: is(text_colors_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { TextColors = TextColors, text_colors_interface_function_effects = text_colors_interface_function_effects }

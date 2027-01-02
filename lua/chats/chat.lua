@@ -34,10 +34,36 @@ local M = {}
 
 --: local Running = results.Operation
 --: Quoted = { sender_name = Optional(String), text = Optional(results.Content(String)) }
---: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })) }
+local SentFile = {} --: is_interface(SentFile)
+SentFile.name = {} --: is_interface_field(SentFile.name, String)
+SentFile.content_type = {} --: is_interface_field(SentFile.content_type, String)
+SentFile.size_bytes = {} --: is_interface_field(SentFile.size_bytes, Optional(Number))
+function SentFile.read(on_sent_file_read_result)
+	--: is(on_sent_file_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
 --: NewFile = { name = String, content_type = String, content = results.Content(String), text = Optional(results.Content(String)) }
---: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running }))) }
---: Message = { key = Optional(results.Key(String)), sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(Message) }, { Running })), edit = Optional(results.Idempotent(Function({ results.Content(String), results.ResultCallback(Message) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running })))), react = Optional(Function({ String, results.ResultCallback(Reaction) }, { Running })) }
+local Reaction = {} --: is_interface(Reaction)
+Reaction.text = {} --: is_interface_field(Reaction.text, String)
+Reaction.by_name = {} --: is_interface_field(Reaction.by_name, String)
+Reaction.is_mine = {} --: is_interface_field(Reaction.is_mine, Boolean)
+Reaction.take_back = {} --: is_interface_field(Reaction.take_back, Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })))
+local Message = {} --: is_interface(Message)
+Message.key = {} --: is_interface_field(Message.key, Optional(results.Key(String)))
+Message.sender_name = {} --: is_interface_field(Message.sender_name, String)
+Message.text = {} --: is_interface_field(Message.text, results.Content(String))
+Message.said_at_unix_seconds = {} --: is_interface_field(Message.said_at_unix_seconds, Number)
+Message.is_mine = {} --: is_interface_field(Message.is_mine, Boolean)
+Message.answers = {} --: is_interface_field(Message.answers, Optional(Quoted))
+Message.file = {} --: is_interface_field(Message.file, Optional(SentFile))
+function Message.is_same_as(other_chat_message)
+	--: is(other_chat_message, Message)
+	--: returns(Boolean)
+end
+Message.reply = {} --: is_interface_field(Message.reply, Optional(Function({ results.Content(String), results.ResultCallback(Message) }, { Running })))
+Message.edit = {} --: is_interface_field(Message.edit, Optional(Function({ results.Content(String), results.ResultCallback(Message) }, { Running })))
+Message.remove = {} --: is_interface_field(Message.remove, Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })))
+Message.react = {} --: is_interface_field(Message.react, Optional(Function({ String, results.ResultCallback(Reaction) }, { Running })))
 --: Said = { discriminator = "said", message = Message }
 --: Edited = { discriminator = "edited", message = Message }
 --: Removed = { discriminator = "removed", message = Message }
@@ -45,7 +71,24 @@ local M = {}
 --: TakenBack = { discriminator = "reaction taken back", message = Message, reaction = Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
---: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.ResultCallback(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.ResultCallback(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.EventListener(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Message)) }, { Running }))) }
+local Chat = {} --: is_interface(Chat)
+Chat.can_have_lines = {} --: is_interface_field(Chat.can_have_lines, Boolean)
+function Chat.send_text(sent_message_text, on_chat_send_text_result)
+	--: is(sent_message_text, results.Content(String))
+	--: is(on_chat_send_text_result, results.ResultCallback(Message))
+	--: returns(Running)
+end
+Chat.send_file = {} --: is_interface_field(Chat.send_file, Optional(Function({ NewFile, results.ResultCallback(Message) }, { Running })))
+function Chat.list_people(on_chat_list_people_result)
+	--: is(on_chat_list_people_result, results.ResultCallback(List(Person)))
+	--: returns(Running)
+end
+function Chat.follow_messages(chat_follow_messages_event_listener)
+	--: is(chat_follow_messages_event_listener, results.EventListener(Happening))
+	--: returns(Running)
+end
+Chat.list_messages = {} --: is_interface_field(Chat.list_messages, Optional(Function({ results.ResultCallback(results.ListPage(Message)) }, { Running })))
+Chat.find_one = {} --: is_interface_field(Chat.find_one, Optional(Function({ results.Key(String), results.ResultCallback(Optional(Message)) }, { Running })))
 
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 
@@ -84,5 +127,18 @@ function M.send_in_several(chat, text, told)
 	send_next()
 	return steps.operation
 end
+
+M.SentFile, M.Reaction, M.Message, M.Chat = SentFile, Reaction, Message, Chat
+M.chat_interface_function_effects = {
+	[SentFile.read] = { changes_nothing_observable = true },
+	[Reaction.take_back] = { is_safe_to_repeat = true },
+	[Message.edit] = { is_safe_to_repeat = true },
+	[Message.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Chat.list_people] = { changes_nothing_observable = true },
+	[Chat.follow_messages] = { changes_nothing_observable = true },
+	[Chat.list_messages] = { changes_nothing_observable = true },
+	[Chat.find_one] = { changes_nothing_observable = true },
+}
+--: is(M.chat_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

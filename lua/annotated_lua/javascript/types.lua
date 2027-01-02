@@ -220,7 +220,8 @@ return function(path, module_name, own)
 			if one.kind == "nil" then
 				is_optional = true
 			elseif one.kind == "prim" then
-				add((one.plain or one.name):lower())
+				-- A member is a symbol in JavaScript (expressions.lua).
+				add(one.name == "InterfaceMember" and "symbol" or (one.plain or one.name):lower())
 			elseif one.kind == "literal" and one.base.name == "Boolean" then
 				add(has.Boolean and "boolean" or tostring(one.value))
 			elseif one.kind == "literal" then

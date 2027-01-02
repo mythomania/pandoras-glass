@@ -1,153 +1,158 @@
--- The current state of a window that can affect its look: pointer position, focus and
--- width. ui.element_tree updates it. Parts that read it are described again when it changes. Get it from
--- ui.persistent_state. It isn't saved for the next start.
---
---   state:hovered(name), state:pressed(name): whether the pointer is over, or pressing, the element with that name or something in it
---   state:active(name) -> whether it has the focus, and whether it got it by Tab; also for the active item of a view
---   state:holds(name): whether it or something in it has the focus
---   state:ask(name): requests the focus for it; state.wanted: the name until it gets the focus. In a guest (ui.elements), "" is the first element in it that can have the focus
---   state:bring_into_view(name, is_start): scrolls what is around that element until it's seen, as little as that takes; is_start: until it begins at the top. state.sought: the name until then
---   state:below(w): whether the page has less width than w logical pixels. That is less than the window has if something is beside it
---   Names are those of ui.element_tree's nodes: the keys from the outermost element on, each with "/" before it.
-local changes = require("object_store.change_tracking")
-local texts = require("unicode.text_operations")
+-- The state of a window that its style can depend on: the pointer, the focus and the width. Elements are identified by their path in
+-- ui.element_tree: the keys from the outermost element on, each after a "/". A part that reads the state is created again when what it read
+-- changes. The state isn't saved.
+local change_tracking = require("object_store.change_tracking")
+local text_operations = require("unicode.text_operations")
 
 local M = {}
 
-local State = {}
-State.__index = State
+local InteractionState = {}
+InteractionState.__index = InteractionState
 
---: Names = Set(String)
+--: PathSet = Set(String)
 
-local function lies_in(name, outer)
-	--: is(name, String)
-	--: is(outer, String)
+local function is_at_or_inside(path, outer_path)
+	--: is(path, String)
+	--: is(outer_path, String)
 	--: returns(Boolean)
-	return name == outer or texts.starts(name, outer .. "/")
+	return path == outer_path or text_operations.starts_with(path, outer_path .. "/")
 end
 
+-- hovered_paths, pressed_paths: include all elements around the one under the pointer. queried_widths: the arguments of is_narrower_than so
+-- far.
+-- requested_focus_path: the element that gets the focus as soon as it exists. In a nested UI (ui.elements' NestedUiContext), "" is its
+-- first focusable element.
+-- requested_visible_path: the element that the next update scrolls into view. must_requested_path_be_at_top: whether it's scrolled to the
+-- top of the views around it, instead of only as far as needed.
+-- changes: records "over ", "down ", "at " and "in " with a path, for the pointer over it, a press, the focus, and the focus within it; "w
+-- " with a width.
 function M.new()
-	local over, down, asked = {}, {}, {}
-	--: is(over, Names)
-	--: is(down, Names)
-	--: is(asked, Set(Number))
-	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, sought = nil, sought_start = false, changes = changes.new() }, State)
+	--: returns(InteractionState)
+	local hovered_paths, pressed_paths, queried_widths = {}, {}, {}
+	--: is(hovered_paths, PathSet)
+	--: is(pressed_paths, PathSet)
+	--: is(queried_widths, Set(Number))
+	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, requested_visible_path = nil, must_requested_path_be_at_top = false, changes = change_tracking.create_change_log() }, InteractionState)
 end
 
--- Requests the focus for an element, which gets it if it exists after the next update.
-function State:ask(name)
-	--: is(name, String)
+-- Requests the focus for the element, which gets it if it exists after the next update.
+function InteractionState:request_focus(path)
+	--: is(path, String)
 	--: returns()
-	self.wanted = name
+	self.requested_focus_path = path
 end
 
-function State:bring_into_view(name, is_start)
-	--: is(name, String); is(is_start, Boolean)
+function InteractionState:request_scroll_into_view(path, must_be_at_top)
+	--: is(path, String); is(must_be_at_top, Boolean)
 	--: returns()
-	self.sought, self.sought_start = name, is_start
+	self.requested_visible_path, self.must_requested_path_be_at_top = path, must_be_at_top
 end
 
-function State:hovered(name)
-	--: is(name, String)
+-- Returns whether the pointer is over the element or something in it.
+function InteractionState:is_hovered(path)
+	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("over " .. name)
-	return self.over[name] == true
+	self.changes:record_read("over " .. path)
+	return self.hovered_paths[path] == true
 end
 
-function State:pressed(name)
-	--: is(name, String)
+-- Returns whether the pointer presses the element or something in it.
+function InteractionState:is_pressed(path)
+	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("down " .. name)
-	return self.down[name] == true
+	self.changes:record_read("down " .. path)
+	return self.pressed_paths[path] == true
 end
 
-function State:active(name)
-	--: is(name, String)
+-- Returns whether the element has the focus, and whether it got the focus by Tab. Also applies to the active item of a view.
+function InteractionState:is_focused(path)
+	--: is(path, String)
 	--: returns(Boolean, Boolean)
-	self.changes:read("at " .. name)
-	local active = self.focused_path == name
-	return active, active and self.by_key
+	self.changes:record_read("at " .. path)
+	local is_focused = self.focused_path == path
+	return is_focused, is_focused and self.is_focused_by_keyboard
 end
 
-function State:has_focus_within(name)
-	--: is(name, String)
+function InteractionState:has_focus_within(path)
+	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("in " .. name)
-	return self.focused_path ~= nil and lies_in(self.focused_path, name)
+	self.changes:record_read("in " .. path)
+	return self.focused_path ~= nil and is_at_or_inside(self.focused_path, path)
 end
 
-function State:below(w)
-	--: is(w, Number)
+-- Returns whether the page is narrower than this width in logical pixels. A page is narrower than its window if something is beside it.
+function InteractionState:is_narrower_than(width)
+	--: is(width, Number)
 	--: returns(Boolean)
-	self.changes:read(("w %d"):format(w))
-	self.asked[w] = true
-	return self.w < w
+	self.changes:record_read(("w %d"):format(width))
+	self.queried_widths[width] = true
+	return self.width < width
 end
 
--- For ui.element_tree ------------------------------------------------------------------------------------
+-- Updates by ui.element_tree -----------------------------------------------------------------------------
 
-local function other(self, word, before, now)
-	--: is(self, State)
-	--: is(word, String)
-	--: is(before, Names)
-	--: is(now, Names)
+local function record_path_set_changes(self, key_prefix, previous_paths, current_paths)
+	--: is(self, InteractionState)
+	--: is(key_prefix, String)
+	--: is(previous_paths, PathSet)
+	--: is(current_paths, PathSet)
 	--: returns()
-	for name in pairs(before) do
-		if not now[name] then self.changes:record_change(word .. name) end
+	for path in pairs(previous_paths) do
+		if not current_paths[path] then self.changes:record_change(key_prefix .. path) end
 	end
-	for name in pairs(now) do
-		if not before[name] then self.changes:record_change(word .. name) end
-	end
-end
-
-function State:point(over, down)
-	--: is(over, Names)
-	--: is(down, Names)
-	--: returns()
-	local was_over, was_down = self.over, self.down
-	self.over, self.down = over, down
-	other(self, "over ", was_over, over)
-	other(self, "down ", was_down, down)
-end
-
--- Notifies the ancestors of a that aren't ancestors of b.
-local function moved(self, a, b)
-	--: is(self, State)
-	--: is(a, Optional(String))
-	--: is(b, Optional(String))
-	--: returns()
-	local outer = a
-	while outer and outer ~= "" and not (b and lies_in(b, outer)) do
-		self.changes:record_change("in " .. outer)
-		outer = outer:match("^(.*)/")
+	for path in pairs(current_paths) do
+		if not previous_paths[path] then self.changes:record_change(key_prefix .. path) end
 	end
 end
 
-function State:go(name, by_key)
-	--: is(name, Optional(String))
-	--: is(by_key, Boolean)
+function InteractionState:set_hovered_and_pressed(hovered_paths, pressed_paths)
+	--: is(hovered_paths, PathSet)
+	--: is(pressed_paths, PathSet)
 	--: returns()
-	local before = self.focused_path
-	if before == name and self.by_key == by_key then return end
-	self.focused_path, self.by_key = name, by_key
-	if before then self.changes:record_change("at " .. before) end
-	if name and name ~= before then self.changes:record_change("at " .. name) end
-	if name ~= before then
-		moved(self, before, name)
-		moved(self, name, before)
+	local previous_hovered_paths, previous_pressed_paths = self.hovered_paths, self.pressed_paths
+	self.hovered_paths, self.pressed_paths = hovered_paths, pressed_paths
+	record_path_set_changes(self, "over ", previous_hovered_paths, hovered_paths)
+	record_path_set_changes(self, "down ", previous_pressed_paths, pressed_paths)
+end
+
+-- Records a change for the ancestors of left_path that aren't ancestors of entered_path.
+local function record_focus_within_changes(self, left_path, entered_path)
+	--: is(self, InteractionState)
+	--: is(left_path, Optional(String))
+	--: is(entered_path, Optional(String))
+	--: returns()
+	local ancestor_path = left_path
+	while ancestor_path and ancestor_path ~= "" and not (entered_path and is_at_or_inside(entered_path, ancestor_path)) do
+		self.changes:record_change("in " .. ancestor_path)
+		ancestor_path = ancestor_path:match("^(.*)/")
 	end
 end
 
-function State:resize(w)
-	--: is(w, Number)
+function InteractionState:set_focused_path(path, is_by_keyboard)
+	--: is(path, Optional(String))
+	--: is(is_by_keyboard, Boolean)
 	--: returns()
-	local before = self.w
-	self.w = w
-	for edge in pairs(self.asked) do
-		if (before < edge) ~= (w < edge) then self.changes:record_change(("w %d"):format(edge)) end
+	local previous_path = self.focused_path
+	if previous_path == path and self.is_focused_by_keyboard == is_by_keyboard then return end
+	self.focused_path, self.is_focused_by_keyboard = path, is_by_keyboard
+	if previous_path then self.changes:record_change("at " .. previous_path) end
+	if path and path ~= previous_path then self.changes:record_change("at " .. path) end
+	if path ~= previous_path then
+		record_focus_within_changes(self, previous_path, path)
+		record_focus_within_changes(self, path, previous_path)
 	end
 end
 
-M.State = State
+function InteractionState:set_width(width)
+	--: is(width, Number)
+	--: returns()
+	local previous_width = self.width
+	self.width = width
+	for queried_width in pairs(self.queried_widths) do
+		if (previous_width < queried_width) ~= (width < queried_width) then self.changes:record_change(("w %d"):format(queried_width)) end
+	end
+end
+
+M.InteractionState = InteractionState
 
 return M

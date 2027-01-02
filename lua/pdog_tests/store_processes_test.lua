@@ -13,9 +13,9 @@ local LUAJIT, RUN = support.root .. "/bin/luajit", support.root .. "/lua/pdog_te
 function T.processes_with_the_same_store_see_what_the_others_did()
 	with_file(function(path, directory)
 		local keeper = open(path)
-		local store = keeper.person
-		local counter, all = store.named("counter"), store.find_objects({})
-		eq(all.count(), 0)
+		local store = keeper.user_store
+		local counter, all = store.get_named_object("counter"), store.find_objects({})
+		eq(all.count_items(), 0)
 		-- Started in the background; each leaves how it ended in a file.
 		assert(support.run(10, "sh", "-c", [[for name in one other; do
 			("$1" "$2" other "$3" $name 300 >"$3/$name.txt" 2>&1; echo $? >"$3/$name.part"; mv "$3/$name.part" "$3/$name.done") >/dev/null 2>&1 &
@@ -40,11 +40,11 @@ function T.processes_with_the_same_store_see_what_the_others_did()
 		end
 		for _, name in ipairs({ "one", "other" }) do eq(directory.read(name .. ".done"), "0\n", directory.read(name .. ".txt")) end
 		finish(keeper)
-		keeper.notice()
-		eq(done, mine) eq(keeper.waiting(), 0)
+		keeper.detect_external_changes()
+		eq(done, mine) eq(keeper.get_pending_change_count(), 0)
 		eq(counter.number("count"), mine + 600) assert(mine > 0 and seen > 0, "never at the same time")
 		-- A list from before they began, and the numbers of their changes.
-		eq(all.count(), 3) eq(store.named("one").text("title"), "one")
+		eq(all.count_items(), 3) eq(store.get_named_object("one").text("title"), "one")
 		eq(#store.log(nil, 1e6), mine + 600)
 		keeper.close()
 	end)

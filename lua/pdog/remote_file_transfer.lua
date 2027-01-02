@@ -15,6 +15,7 @@ local results = require("results")
 local thing = require("pdog.resource")
 
 --: Options = { reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }) }
+--: is_data_type(Options)
 --: Transfer = Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })
 -- A folder and the names from it to what is meant. written: the address of that as people see it, for comparing; nil on the disk.
 --: Side = { open = Function({ results.ResultCallback(folders.Folder) }, { results.Operation }), names = List(String), written = Optional(String) }

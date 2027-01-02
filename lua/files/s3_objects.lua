@@ -1,380 +1,379 @@
--- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3_folder and collections.s3_collection decide which are shown and how they are found.
+-- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json) as Files. folders.s3_folder and collections.s3_collection
+-- decide which ones are shown and how they are found.
 --
---   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: the name of a property with the object's key; nil: there is none
---     file(key, found) -> a File, whose identity is its key
---     write(steps, key, name, content, before, about, make, told), beginning(key, name, before, about, make)(told): at once, and with a Writing. The result is make(found)
---     delete(key, found, told)
---     about_of(properties) -> { key, about }, or nil and why they can't be stored
---   s3_objects.trouble(outcome, or_else): the result of a conditional request that failed. or_else: if the condition wasn't met
---
--- Properties of an object: its tags, "Content-Type", and user metadata with the prefix "x-amz-meta-". The last two can only be set together with the content, so a File can't change them.
--- All are texts, one per name, as in files.text_properties. Tags that have the name of one of these or of key_property are ignored. Replacing the content keeps all properties. Tags can only be
--- written all at once, so if others change one at the same moment, one of the changes is lost.
+-- The properties of an object are its tags, "Content-Type", and user metadata with the prefix "x-amz-meta-". The last two can only be set
+-- together with the content, so a File can't change them. Tags with the name of one of these or of key_property are ignored. Replacing the
+-- content keeps all properties. Tags can only be written all at once, so if others change one at the same moment, one of the changes is
+-- lost.
 local files = require("files.file")
-local named_texts = require("files.text_properties")
-local outcomes = require("services.results_from_responses")
+local text_properties = require("files.text_properties")
+local results_from_responses = require("services.results_from_responses")
 local http = require("net.http")
-local places_of = require("folders.path_locations")
+local path_locations = require("folders.path_locations")
 local property = require("search.property")
 local results = require("results")
 local s3 = require("services.s3")
 local services = require("net.service")
 
---: Options = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, key_property = Optional(String) }
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: local Outcome = services.CallOutcome
--- name: for messages. tag: the ETag
---: S3ObjectSummary = { name = String, size = Number, changed_at_unix_seconds = Optional(Number), tag = String }
+-- key_property: The name of a property that contains the key of the object. nil if there is none.
+--: S3ObjectOptions = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, key_property = Optional(String) }
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
+--: local CallOutcome = services.CallOutcome
+-- name: For error messages.
+--: S3ObjectSummary = { name = String, size = Number, changed_at_unix_seconds = Optional(Number), entity_tag = String }
+-- Shared with a FileEntry, so that it is informed of changes made through its file.
 --: LatestObjectState = { object_summary = S3ObjectSummary }
---: S3ObjectProperties = { tags = List(s3.Tag), metadata = Map(String, String), content_type = Optional(String) }
---: Headers = { tagging = Optional(String), metadata = Optional(Map(String, String)), content_type = Optional(String) }
+--: S3ObjectProperties = { object_tags = List(s3.Tag), metadata = Map(String, String), content_type = Optional(String) }
+--: S3UploadHeaders = { tagging = Optional(String), metadata = Optional(Map(String, String)), content_type = Optional(String) }
 
-local CONTENT_TYPE, METADATA = "Content-Type", "x-amz-meta-"
+local CONTENT_TYPE_NAME, METADATA_PREFIX = "Content-Type", "x-amz-meta-"
 
--- S3 requires at least 5 MB for each part but the last, and allows 10000 parts. The part size grows, so that 440 GB are possible, but stays the same for as long as possible, because some
--- servers require equal parts.
-local PART, SAME = 8 * 2 ^ 20, 1000
+-- S3 requires at least 5 MB for each part except the last, and allows 10000 parts. The parts get larger after every PARTS_PER_SIZE parts,
+-- which allows 440 GB. In between their size stays the same, because some servers require equal parts.
+local MIN_PART_BYTES, PARTS_PER_SIZE = 8 * 2 ^ 20, 1000
 
-local S = {}
+local M = {}
 
-local function there(name)
+local function create_already_exists_error(name)
 	--: is(name, String)
 	--: returns(results.Failed)
 	return results.failed(name .. " already exists")
 end
-S.already_exists_error = there
--- The result of a conditional request that failed. or_else: if the condition wasn't met
-local function trouble(outcome, or_else)
-	--: is(outcome, Outcome)
-	--: is(or_else, results.Failed)
+M.create_already_exists_error = create_already_exists_error
+-- Returns condition_error if the condition of the request wasn't met.
+local function error_result_from_conditional_outcome(outcome, condition_error)
+	--: is(outcome, CallOutcome)
+	--: is(condition_error, results.Failed)
 	--: returns(results.ErrorResult)
-	if outcome.discriminator == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
+	if outcome.discriminator == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return condition_error end
 	if outcome.discriminator == "refused" and outcome.code == "ConditionalRequestConflict" then return { discriminator = "not now", error_message = outcome.error_message, retry_after_ms = nil } end
-	return outcomes.error_result_from_outcome(outcome, true)
+	return results_from_responses.error_result_from_outcome(outcome, true)
 end
 
-S.error_result_from_conditional_outcome = trouble
+M.error_result_from_conditional_outcome = error_result_from_conditional_outcome
 
-local function headers(about)
-	--: is(about, Optional(S3ObjectProperties))
-	--: returns(Headers)
-	if not about then return {} end
+local function create_upload_headers(object_properties)
+	--: is(object_properties, Optional(S3ObjectProperties))
+	--: returns(S3UploadHeaders)
+	if not object_properties then return {} end
 	local tags = {} --: is(tags, List(String))
-	for i, one in ipairs(about.tags) do tags[i] = http.escape(one.Key) .. "=" .. http.escape(one.Value) end
-	return { tagging = #tags > 0 and table.concat(tags, "&") or nil, metadata = next(about.metadata) and about.metadata or nil, content_type = about.content_type }
+	for i, tag in ipairs(object_properties.object_tags) do tags[i] = http.percent_encode(tag.Key) .. "=" .. http.percent_encode(tag.Value) end
+	return { tagging = #tags > 0 and table.concat(tags, "&") or nil, metadata = next(object_properties.metadata) and object_properties.metadata or nil, content_type = object_properties.content_type }
 end
 
-function S.new(options)
-	--: is(options, Options)
-	local tools, connection, bucket, key_property = options.event_loop, options.connection, options.bucket, options.key_property
-	local M, places, waiting = {}, places_of.create_path_locations(), {}
-	--: is(waiting, Map(String, List(Function({}, {}))))
-	M.path_locations = places
+function M.create_s3_objects(options)
+	--: is(options, S3ObjectOptions)
+	local event_loop, connection, bucket, key_property = options.event_loop, options.connection, options.bucket, options.key_property
+	local s3_objects, object_locations, waiting_operations_by_key = {}, path_locations.create_path_locations(), {}
+	--: is(waiting_operations_by_key, Map(String, List(Function({}, {}))))
+	s3_objects.path_locations = object_locations
 
-	local function is_fixed(name)
+	local function is_only_set_with_content(name)
 		--: is(name, String)
 		--: returns(Boolean)
-		return name == key_property or name == CONTENT_TYPE or name:sub(1, #METADATA) == METADATA
+		return name == key_property or name == CONTENT_TYPE_NAME or name:sub(1, #METADATA_PREFIX) == METADATA_PREFIX
 	end
 
-	-- The properties of the object, if it's unchanged.
-	local function look_up(steps, key, found, fail, next_)
-		--: is(steps, results.OperationSequence)
+	-- Calls on_error if the object has changed.
+	local function read_properties_if_unchanged(operation_sequence, key, object_summary, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(key, String)
-		--: is(found, S3ObjectSummary)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ S3ObjectProperties }, {}))
+		--: is(object_summary, S3ObjectSummary)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ S3ObjectProperties }, {}))
 		--: returns()
-		steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
-			local changed = results.failed(found.name .. " has changed since it was loaded")
+		operation_sequence.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head_result, outcome)
+			local changed_error = results.failed(object_summary.name .. " has changed since it was loaded")
 			-- Responses to HEAD have no body, so there is no error code beyond the status.
-			if not head then return fail(outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.error_result_from_outcome(outcome, false)) end
-			if head.ETag ~= found.tag then return fail(changed) end
-			steps.set_current_operation(s3.GetObjectTagging(connection, { Bucket = bucket, Key = key }, function(answer, why)
-				if not answer then return fail(why.discriminator == "refused" and why.code == "NoSuchKey" and changed or outcomes.error_result_from_outcome(why, false)) end
-				next_({ tags = answer.TagSet, metadata = head.Metadata or {}, content_type = head.ContentType })
+			if not head_result then return on_error(outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed_error or results_from_responses.error_result_from_outcome(outcome, false)) end
+			if head_result.ETag ~= object_summary.entity_tag then return on_error(changed_error) end
+			operation_sequence.set_current_operation(s3.GetObjectTagging(connection, { Bucket = bucket, Key = key }, function(response, error_outcome)
+				if not response then return on_error(error_outcome.discriminator == "refused" and error_outcome.code == "NoSuchKey" and changed_error or results_from_responses.error_result_from_outcome(error_outcome, false)) end
+				continuation({ object_tags = response.TagSet, metadata = head_result.Metadata or {}, content_type = head_result.ContentType })
 			end))
 		end))
 	end
 
-	local function properties_of(key, about)
+	local function list_object_properties(key, object_properties)
 		--: is(key, String)
-		--: is(about, S3ObjectProperties)
+		--: is(object_properties, S3ObjectProperties)
 		--: returns(List(property.Property))
 		local properties = {} --: is(properties, List(property.Property))
 		if key_property then properties[1] = { discriminator = "text", name = key_property, text = key } end
-		if about.content_type then properties[#properties + 1] = { discriminator = "text", name = CONTENT_TYPE, text = about.content_type } end
-		for name, text in pairs(about.metadata) do properties[#properties + 1] = { discriminator = "text", name = METADATA .. name, text = text } end
-		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
+		if object_properties.content_type then properties[#properties + 1] = { discriminator = "text", name = CONTENT_TYPE_NAME, text = object_properties.content_type } end
+		for name, text in pairs(object_properties.metadata) do properties[#properties + 1] = { discriminator = "text", name = METADATA_PREFIX .. name, text = text } end
+		for _, tag in ipairs(object_properties.object_tags) do if not is_only_set_with_content(tag.Key) then properties[#properties + 1] = text_properties.property_from_stored_property({ name = tag.Key, text = tag.Value }) end end
 		return properties
 	end
-	local function named(tags)
+	local function stored_properties_from_tags(tags)
 		--: is(tags, List(s3.Tag))
-		--: returns(List(named_texts.NamedText))
-		local all = {} --: is(all, List(named_texts.NamedText))
-		for i, one in ipairs(tags) do all[i] = { name = one.Key, text = one.Value } end
-		return all
+		--: returns(List(text_properties.StoredProperty))
+		local stored_properties = {} --: is(stored_properties, List(text_properties.StoredProperty))
+		for i, tag in ipairs(tags) do stored_properties[i] = { name = tag.Key, text = tag.Value } end
+		return stored_properties
 	end
 
-	function M.about_of(properties)
+	-- Returns the key and the other properties of a new object, or nil and an error message if they can't be stored.
+	function s3_objects.parse_object_properties(properties)
 		--: is(properties, List(property.Property))
-		--: returns(Optional({ key = Optional(String), about = S3ObjectProperties }), Optional(String))
-		local key, seen, about = nil, {}, { tags = {}, metadata = {}, content_type = nil }
-		--: is(key, Optional(String)); is(seen, Set(String)); is(about, S3ObjectProperties)
-		for _, one in ipairs(properties) do
-			local new, why = named_texts.write(one)
-			if not new then return nil, why end
-			local name, text = new.name, new.text
-			if seen[name] then return nil, "files there can only have one property called " .. name end
-			seen[name] = true
+		--: returns(Optional({ key = Optional(String), object_properties = S3ObjectProperties }), Optional(String))
+		local key, is_name_used, object_properties = nil, {}, { object_tags = {}, metadata = {}, content_type = nil }
+		--: is(key, Optional(String)); is(is_name_used, Set(String)); is(object_properties, S3ObjectProperties)
+		for _, listed_property in ipairs(properties) do
+			local stored_property, error_message = text_properties.stored_property_from_property(listed_property)
+			if not stored_property then return nil, error_message end
+			local name, text = stored_property.name, stored_property.text
+			if is_name_used[name] then return nil, "files there can only have one property called " .. name end
+			is_name_used[name] = true
 			if name == key_property then key = text
-			elseif name == CONTENT_TYPE then about.content_type = text
-			elseif name:sub(1, #METADATA) == METADATA then
-				local own = name:sub(#METADATA + 1)
-				if own == "" or own:find("[^a-z0-9._-]") or text:find("[^\32-\126]") then return nil, "this store can't save " .. name .. ": names can only contain a-z, 0-9, \".\", \"_\" and \"-\", and values only ASCII" end
-				about.metadata[own] = text
-			else about.tags[#about.tags + 1] = { Key = name, Value = text } end
+			elseif name == CONTENT_TYPE_NAME then object_properties.content_type = text
+			elseif name:sub(1, #METADATA_PREFIX) == METADATA_PREFIX then
+				local metadata_name = name:sub(#METADATA_PREFIX + 1)
+				if metadata_name == "" or metadata_name:find("[^a-z0-9._-]") or text:find("[^\32-\126]") then return nil, "this store can't save " .. name .. ": names can only contain a-z, 0-9, \".\", \"_\" and \"-\", and values only ASCII" end
+				object_properties.metadata[metadata_name] = text
+			else object_properties.object_tags[#object_properties.object_tags + 1] = { Key = name, Value = text } end
 		end
-		return { key = key, about = about }
+		return { key = key, object_properties = object_properties }
 	end
 
-	local function next_turn(key)
+	local function start_next_operation(key)
 		--: is(key, String)
 		--: returns()
-		local others = waiting[key]
-		local following = others and table.remove(others, 1)
-		if following then following() else waiting[key] = nil end
+		local waiting_operations = waiting_operations_by_key[key]
+		local start_operation = waiting_operations and table.remove(waiting_operations, 1)
+		if start_operation then start_operation() else waiting_operations_by_key[key] = nil end
 	end
 
-	-- Runs one operation at a time per object, because tags are read, changed and written back.
-	local function in_turn(key, start, told)
+	-- Runs one change at a time per object, because tags are read, changed and written back.
+	local function run_in_order(key, start_change, callback)
 		--: is(key, String)
-		--: is(start, Function({ results.OperationSequence, results.ResultCallback(Nothing) }, {}))
-		--: is(told, results.ResultCallback(Nothing))
-		--: returns(Running)
-		local steps = results.create_operation_sequence()
-		local function begin()
-			if steps.is_canceled() then return tools.schedule(function() next_turn(key) told({ discriminator = "stopped" }) end, tools.now_ms()) end
-			start(steps, function(result)
-				next_turn(key)
-				told(result)
+		--: is(start_change, Function({ results.OperationSequence, results.ResultCallback(NoValue) }, {}))
+		--: is(callback, results.ResultCallback(NoValue))
+		--: returns(Operation)
+		local operation_sequence = results.create_operation_sequence()
+		local function start_or_cancel()
+			if operation_sequence.is_canceled() then return event_loop.schedule(function() start_next_operation(key) callback({ discriminator = "stopped" }) end, event_loop.now_ms()) end
+			start_change(operation_sequence, function(result)
+				start_next_operation(key)
+				callback(result)
 			end)
 		end
-		local others = waiting[key]
-		if others then others[#others + 1] = begin else
-			waiting[key] = {}
-			begin()
+		local waiting_operations = waiting_operations_by_key[key]
+		if waiting_operations then waiting_operations[#waiting_operations + 1] = start_or_cancel else
+			waiting_operations_by_key[key] = {}
+			start_or_cancel()
 		end
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	local function put_tags(steps, key, tags, told)
-		--: is(steps, results.OperationSequence)
+	local function write_tags(operation_sequence, key, tags, callback)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(key, String)
 		--: is(tags, List(s3.Tag))
-		--: is(told, results.ResultCallback(Nothing))
+		--: is(callback, results.ResultCallback(NoValue))
 		--: returns()
-		steps.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, outcomes.expect(true, told, function() told(results.success_without_value) end)))
+		operation_sequence.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, results_from_responses.create_response_callback(true, callback, function() callback(results.success_without_value) end)))
 	end
 
-	-- before: the object to replace, or nil if there must be none. about: its new properties, or nil to keep them. make: creates the result.
-	function M.write(steps, key, name, content, before, about, make, told)
-		--: is(steps, results.OperationSequence)
+	-- replaced_object: nil to create an object, which fails if there is one.
+	-- object_properties: nil to keep those of replaced_object.
+	function s3_objects.write(operation_sequence, key, name, content, replaced_object, object_properties, create_result, callback)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(key, String)
 		--: is(name, String)
 		--: is(content, String)
-		--: is(before, Optional(S3ObjectSummary))
-		--: is(about, Optional(S3ObjectProperties))
-		--: is(make, Function({ S3ObjectSummary }, { T }))
-		--: is(told, results.ResultCallback(T))
+		--: is(replaced_object, Optional(S3ObjectSummary))
+		--: is(object_properties, Optional(S3ObjectProperties))
+		--: is(create_result, Function({ S3ObjectSummary }, { T }))
+		--: is(callback, results.ResultCallback(T))
 		--: returns()
-		if before and not about then return look_up(steps, key, before, told, function(now) M.write(steps, key, name, content, before, now, make, told) end) end
-		local known = headers(about)
-		steps.set_current_operation(s3.PutObject(connection, { Bucket = bucket, Key = key, Body = content, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type, IfMatch = before and before.tag, IfNoneMatch = not before and "*" or nil }, function(answer, outcome)
-			if not answer then return told(trouble(outcome, before and results.failed(name .. " has changed since it was loaded") or there(name))) end
-			told(results.success(make({ name = name, size = #content, changed_at_unix_seconds = nil, tag = answer.ETag or "" })))
+		if replaced_object and not object_properties then return read_properties_if_unchanged(operation_sequence, key, replaced_object, callback, function(current_properties) s3_objects.write(operation_sequence, key, name, content, replaced_object, current_properties, create_result, callback) end) end
+		local upload_headers = create_upload_headers(object_properties)
+		operation_sequence.set_current_operation(s3.PutObject(connection, { Bucket = bucket, Key = key, Body = content, Tagging = upload_headers.tagging, Metadata = upload_headers.metadata, ContentType = upload_headers.content_type, IfMatch = replaced_object and replaced_object.entity_tag, IfNoneMatch = not replaced_object and "*" or nil }, function(response, outcome)
+			if not response then return callback(error_result_from_conditional_outcome(outcome, replaced_object and results.failed(name .. " has changed since it was loaded") or create_already_exists_error(name))) end
+			callback(results.success(create_result({ name = name, size = #content, changed_at_unix_seconds = nil, entity_tag = response.ETag or "" })))
 		end))
 	end
 
-	-- before, about, make: as for write
-	function M.beginning(key, name, before, about, make)
+	-- Returns a function that opens a writer. The parameters are the same as for write.
+	function s3_objects.create_writer_opener(key, name, replaced_object, object_properties, create_result)
 		--: is(key, String)
 		--: is(name, String)
-		--: is(before, Optional(S3ObjectSummary))
-		--: is(about, Optional(S3ObjectProperties))
-		--: is(make, Function({ S3ObjectSummary }, { T }))
-		--: returns(Function({ results.ResultCallback(results.ContentWriter(T)) }, { Running }))
-		local or_else = before and results.failed(name .. " has changed since it was loaded") or there(name)
-		return function(told)
-			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
-			--: is(waiting, List(String)); is(parts, List(s3.CompletedPart)); is(upload, Optional(String))
-			-- Sends everything in `waiting` as one part.
-			local function send(steps, fail, next_)
-				--: is(steps, results.OperationSequence)
-				--: is(fail, Function({ results.ErrorResult }, {}))
-				--: is(next_, Function({}, {}))
+		--: is(replaced_object, Optional(S3ObjectSummary))
+		--: is(object_properties, Optional(S3ObjectProperties))
+		--: is(create_result, Function({ S3ObjectSummary }, { T }))
+		--: returns(Function({ results.ResultCallback(results.ContentWriter(T)) }, { Operation }))
+		local condition_error = replaced_object and results.failed(name .. " has changed since it was loaded") or create_already_exists_error(name)
+		return function(callback)
+			local unsent_chunks, unsent_byte_count, total_byte_count, completed_parts, current_upload_id = {}, 0, 0, {}, nil
+			--: is(unsent_chunks, List(String)); is(completed_parts, List(s3.CompletedPart)); is(current_upload_id, Optional(String))
+			-- Sends unsent_chunks as one part. They stay unsent if it fails, so that finish can't skip them.
+			local function send(operation_sequence, on_error, continuation)
+				--: is(operation_sequence, results.OperationSequence)
+				--: is(on_error, Function({ results.ErrorResult }, {}))
+				--: is(continuation, Function({}, {}))
 				--: returns()
-				local own = upload
-				if not own then
-					if before and not about then
-						return look_up(steps, key, before, fail, function(now)
-							about = now
-							send(steps, fail, next_)
+				local upload_id = current_upload_id
+				if not upload_id then
+					if replaced_object and not object_properties then
+						return read_properties_if_unchanged(operation_sequence, key, replaced_object, on_error, function(current_properties)
+							object_properties = current_properties
+							send(operation_sequence, on_error, continuation)
 						end)
 					end
-					local known = headers(about)
-					return steps.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, outcomes.expect(false, fail, function(answer)
-						--: is(answer, s3.CreateMultipartUpload_gives)
-						local id = answer.UploadId
-						if not id then return fail(results.failed("the store doesn't support uploads in parts")) end
-						upload = id
-						send(steps, fail, next_)
+					local upload_headers = create_upload_headers(object_properties)
+					return operation_sequence.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = upload_headers.tagging, Metadata = upload_headers.metadata, ContentType = upload_headers.content_type }, results_from_responses.create_response_callback(false, on_error, function(response)
+						--: is(response, s3.CreateMultipartUpload_result)
+						local new_upload_id = response.UploadId
+						if not new_upload_id then return on_error(results.failed("the store doesn't support uploads in parts")) end
+						current_upload_id = new_upload_id
+						send(operation_sequence, on_error, continuation)
 					end)))
 				end
-				local number = #parts + 1
-				steps.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, outcomes.expect(false, fail, function(answer)
-					--: is(answer, s3.UploadPart_gives)
-					parts[number] = { PartNumber = number, ETag = answer.ETag }
-					waiting, waiting_bytes = {}, 0
-					next_()
+				local part_number = #completed_parts + 1
+				operation_sequence.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = upload_id, PartNumber = part_number, Body = table.concat(unsent_chunks) }, results_from_responses.create_response_callback(false, on_error, function(response)
+					--: is(response, s3.UploadPart_result)
+					completed_parts[part_number] = { PartNumber = part_number, ETag = response.ETag }
+					unsent_chunks, unsent_byte_count = {}, 0
+					continuation()
 				end)))
 			end
-			local writing = { write = function(piece, wrote)
-				waiting[#waiting + 1] = piece
-				waiting_bytes, size = waiting_bytes + #piece, size + #piece
-				if waiting_bytes < PART * (1 + math.floor(#parts / SAME)) then return results.deliver_later(tools, wrote, results.success_without_value) end
-				local steps = results.create_operation_sequence()
-				send(steps, wrote, function() wrote(results.success_without_value) end)
-				return steps.operation
-			end, finish = function(finished)
-				local steps = results.create_operation_sequence()
-				if not upload then
-					M.write(steps, key, name, table.concat(waiting), before, about, make, finished)
-					return steps.operation
+			local content_writer = { write = function(chunk, write_callback)
+				unsent_chunks[#unsent_chunks + 1] = chunk
+				unsent_byte_count, total_byte_count = unsent_byte_count + #chunk, total_byte_count + #chunk
+				if unsent_byte_count < MIN_PART_BYTES * (1 + math.floor(#completed_parts / PARTS_PER_SIZE)) then return results.deliver_later(event_loop, write_callback, results.success_without_value) end
+				local operation_sequence = results.create_operation_sequence()
+				send(operation_sequence, write_callback, function() write_callback(results.success_without_value) end)
+				return operation_sequence.operation
+			end, finish = function(finish_callback)
+				local operation_sequence = results.create_operation_sequence()
+				if not current_upload_id then
+					s3_objects.write(operation_sequence, key, name, table.concat(unsent_chunks), replaced_object, object_properties, create_result, finish_callback)
+					return operation_sequence.operation
 				end
 				local function complete()
-					local own = upload
-					if not own then return end
-					steps.set_current_operation(s3.CompleteMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own, MultipartUpload = { Parts = parts }, IfMatch = before and before.tag, IfNoneMatch = not before and "*" or nil }, function(answer, outcome)
-						if not answer then return finished(trouble(outcome, or_else)) end
-						finished(results.success(make({ name = name, size = size, changed_at_unix_seconds = nil, tag = answer.ETag or "" })))
+					local upload_id = current_upload_id
+					if not upload_id then return end
+					operation_sequence.set_current_operation(s3.CompleteMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = upload_id, MultipartUpload = { Parts = completed_parts }, IfMatch = replaced_object and replaced_object.entity_tag, IfNoneMatch = not replaced_object and "*" or nil }, function(response, outcome)
+						if not response then return finish_callback(error_result_from_conditional_outcome(outcome, condition_error)) end
+						finish_callback(results.success(create_result({ name = name, size = total_byte_count, changed_at_unix_seconds = nil, entity_tag = response.ETag or "" })))
 					end))
 				end
-				if waiting_bytes > 0 then send(steps, finished, complete) else complete() end
-				return steps.operation
-			end, cancel = function(gone)
-				waiting = {}
-				local own = upload
-				if not own then return results.deliver_later(tools, gone, results.success_without_value) end
-				return s3.AbortMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own }, function() gone(results.success_without_value) end)
-			end } --: is(writing, results.ContentWriter(T))
-			local steps = results.create_operation_sequence()
-			-- Checked at once, so that nobody spends hours writing something that will be refused. The decisive check is the server's at the end.
-			steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
-				local tag = answer and answer.ETag
-				if not answer and outcome.discriminator ~= "refused" then return told(outcomes.error_result_from_outcome(outcome, false)) end
-				if before and tag ~= before.tag or not before and answer then return told(or_else) end
-				told(results.success(writing))
+				if unsent_byte_count > 0 then send(operation_sequence, finish_callback, complete) else complete() end
+				return operation_sequence.operation
+			end, cancel = function(cancel_callback)
+				unsent_chunks = {}
+				local upload_id = current_upload_id
+				if not upload_id then return results.deliver_later(event_loop, cancel_callback, results.success_without_value) end
+				return s3.AbortMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = upload_id }, function() cancel_callback(results.success_without_value) end)
+			end } --: is(content_writer, results.ContentWriter(T))
+			local operation_sequence = results.create_operation_sequence()
+			-- Checked at once, so that nobody uploads for hours what will be refused. The server checks it again at the end.
+			operation_sequence.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(response, outcome)
+				local tag = response and response.ETag
+				if not response and outcome.discriminator ~= "refused" then return callback(results_from_responses.error_result_from_outcome(outcome, false)) end
+				if replaced_object and tag ~= replaced_object.entity_tag or not replaced_object and response then return callback(condition_error) end
+				callback(results.success(content_writer))
 			end))
-			return steps.operation
+			return operation_sequence.operation
 		end
 	end
 
-	function M.delete(key, found, told)
+	function s3_objects.delete(key, object_summary, callback)
 		--: is(key, String)
-		--: is(found, S3ObjectSummary)
-		--: is(told, results.ResultCallback(Nothing))
-		--: returns(Running)
-		return s3.DeleteObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag }, function(answer, outcome)
-			if not answer then return told(trouble(outcome, results.failed(found.name .. " has changed since it was loaded"))) end
-			places.record_removal(key)
-			told(results.success_without_value)
+		--: is(object_summary, S3ObjectSummary)
+		--: is(callback, results.ResultCallback(NoValue))
+		--: returns(Operation)
+		return s3.DeleteObject(connection, { Bucket = bucket, Key = key, IfMatch = object_summary.entity_tag }, function(response, outcome)
+			if not response then return callback(error_result_from_conditional_outcome(outcome, results.failed(object_summary.name .. " has changed since it was loaded"))) end
+			object_locations.record_removal(key)
+			callback(results.success_without_value)
 		end)
 	end
 
-	local function changing(key, found, how)
+	local function create_property_change(key, object_summary, change_type)
 		--: is(key, String)
-		--: is(found, S3ObjectSummary)
-		--: is(how, named_texts.How)
-		--: returns(Function({ property.Property, results.ResultCallback(Nothing) }, { Running }))
-		return function(this_property, told)
-			return in_turn(key, function(steps, tell)
-				look_up(steps, key, found, tell, function(about)
-					local is_there = false
-					for _, one in ipairs(properties_of(key, about)) do is_there = is_there or named_texts.is_same(one, this_property) end
-					local is_removing = how == "remove"
-					if is_there ~= is_removing and (is_removing or is_fixed(this_property.name)) then return tell(results.success_without_value) end
-					if is_fixed(this_property.name) then return tell(results.failed(this_property.name .. " can't be changed in this store without uploading the file again")) end
-					local wanted, why = named_texts.change(named(about.tags), how, this_property)
-					if not wanted then return tell(results.failed(why or "")) end
-					if #wanted.put + #wanted.take == 0 then return tell(results.success_without_value) end
-					local taken, tags = {}, {}
-					--: is(taken, Set(String)); is(tags, List(s3.Tag))
-					for _, name in ipairs(wanted.take) do taken[name] = true end
-					for _, one in ipairs(wanted.put) do taken[one.name] = true end
-					for _, one in ipairs(about.tags) do if not taken[one.Key] then tags[#tags + 1] = one end end
-					for _, one in ipairs(wanted.put) do tags[#tags + 1] = { Key = one.name, Value = one.text } end
-					put_tags(steps, key, tags, tell)
+		--: is(object_summary, S3ObjectSummary)
+		--: is(change_type, text_properties.PropertyChangeKind)
+		--: returns(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))
+		return function(this_property, callback)
+			return run_in_order(key, function(operation_sequence, finish_change)
+				read_properties_if_unchanged(operation_sequence, key, object_summary, finish_change, function(object_properties)
+					local has_property = false
+					for _, listed_property in ipairs(list_object_properties(key, object_properties)) do has_property = has_property or text_properties.is_same_property(listed_property, this_property) end
+					local is_removing = change_type == "remove"
+					if has_property ~= is_removing and (is_removing or is_only_set_with_content(this_property.name)) then return finish_change(results.success_without_value) end
+					if is_only_set_with_content(this_property.name) then return finish_change(results.failed(this_property.name .. " can't be changed in this store without uploading the file again")) end
+					local change, error_message = text_properties.plan_property_change(stored_properties_from_tags(object_properties.object_tags), change_type, this_property)
+					if not change then return finish_change(results.failed(error_message or "")) end
+					if #change.properties_to_set + #change.names_to_remove == 0 then return finish_change(results.success_without_value) end
+					local is_replaced, tags = {}, {}
+					--: is(is_replaced, Set(String)); is(tags, List(s3.Tag))
+					for _, name in ipairs(change.names_to_remove) do is_replaced[name] = true end
+					for _, stored_property in ipairs(change.properties_to_set) do is_replaced[stored_property.name] = true end
+					for _, tag in ipairs(object_properties.object_tags) do if not is_replaced[tag.Key] then tags[#tags + 1] = tag end end
+					for _, stored_property in ipairs(change.properties_to_set) do tags[#tags + 1] = { Key = stored_property.name, Value = stored_property.text } end
+					write_tags(operation_sequence, key, tags, finish_change)
 				end)
-			end, told)
+			end, callback)
 		end
 	end
 
-	-- latest: informed of changes to the file, for a FileEntry; or nil
-	function M.file(key, found, latest)
+	-- latest_state: nil if there is no FileEntry.
+	function s3_objects.file(key, object_summary, latest_state)
 		--: is(key, String)
-		--: is(found, S3ObjectSummary)
-		--: is(latest, Optional(LatestObjectState))
+		--: is(object_summary, S3ObjectSummary)
+		--: is(latest_state, Optional(LatestObjectState))
 		--: returns(files.File)
-		local function make(now)
-			--: is(now, S3ObjectSummary)
+		local function create_changed_file(new_summary)
+			--: is(new_summary, S3ObjectSummary)
 			--: returns(files.File)
-			if latest then latest.object_summary = now end
-			return M.file(key, now, latest)
+			if latest_state then latest_state.object_summary = new_summary end
+			return s3_objects.file(key, new_summary, latest_state)
 		end
-		return places.register_file(key, {
-			is_same_as = places_of.never_same, size_bytes = found.size, changed_at_unix_seconds = found.changed_at_unix_seconds, version = found.tag ~= "" and found.tag or nil, data_losses_on_change = {},
-			read = function(told)
-				local problem = files.problem_of_size(found.size)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return s3.GetObject(connection, { Bucket = bucket, Key = key }, outcomes.expect(false, told, function(answer)
-					--: is(answer, s3.GetObject_gives)
-					told(results.success(answer.Body or ""))
+		return object_locations.register_file(key, {
+			is_same_as = path_locations.never_same, size_bytes = object_summary.size, changed_at_unix_seconds = object_summary.changed_at_unix_seconds, version = object_summary.entity_tag ~= "" and object_summary.entity_tag or nil, data_losses_on_change = {},
+			read = function(callback)
+				local size_error = files.find_size_error(object_summary.size)
+				if size_error then return results.deliver_later(event_loop, callback, results.failed(size_error)) end
+				return s3.GetObject(connection, { Bucket = bucket, Key = key }, results_from_responses.create_response_callback(false, callback, function(response)
+					--: is(response, s3.GetObject_result)
+					callback(results.success(response.Body or ""))
 				end))
 			end,
-			read_part = function(range, told)
-				local from = range.from_byte
-				local count = math.min(range.count_bytes, found.size - from)
+			read_part = function(range, callback)
+				local start_offset = range.from_byte
+				local byte_count = math.min(range.byte_count, object_summary.size - start_offset)
 				-- S3 refuses empty ranges.
-				if count <= 0 then return results.deliver_later(tools, told, results.success("")) end
-				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
-					local changed = results.failed(found.name .. " has changed since it was loaded")
-					if not answer then return told(outcome.discriminator == "refused" and trouble(outcome, changed) or outcomes.error_result_from_outcome(outcome, false)) end
-					local content = answer.Body or ""
-					if #content ~= count then return told(changed) end
-					told(results.success(content))
+				if byte_count <= 0 then return results.deliver_later(event_loop, callback, results.success("")) end
+				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = object_summary.entity_tag, Range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, function(response, outcome)
+					local changed_error = results.failed(object_summary.name .. " has changed since it was loaded")
+					if not response then return callback(outcome.discriminator == "refused" and error_result_from_conditional_outcome(outcome, changed_error) or results_from_responses.error_result_from_outcome(outcome, false)) end
+					local content = response.Body or ""
+					if #content ~= byte_count then return callback(changed_error) end
+					callback(results.success(content))
 				end)
 			end,
-			replace_in_pieces = function(_, told) return M.beginning(key, found.name, found, nil, make)(told) end,
-			replace = function(content, told)
-				local steps = results.create_operation_sequence()
-				M.write(steps, key, found.name, content, found, nil, make, told)
-				return steps.operation
+			replace_in_chunks = function(_, callback) return s3_objects.create_writer_opener(key, object_summary.name, object_summary, nil, create_changed_file)(callback) end,
+			replace = function(content, callback)
+				local operation_sequence = results.create_operation_sequence()
+				s3_objects.write(operation_sequence, key, object_summary.name, content, object_summary, nil, create_changed_file, callback)
+				return operation_sequence.operation
 			end,
 			-- Objects have only one key.
-			delete_everywhere = function(told) return M.delete(key, found, told) end,
-			list_properties = function(told)
-				local steps = results.create_operation_sequence()
-				look_up(steps, key, found, told, function(about) told(results.success(properties_of(key, about))) end)
-				return steps.operation
+			delete_everywhere = function(callback) return s3_objects.delete(key, object_summary, callback) end,
+			list_properties = function(callback)
+				local operation_sequence = results.create_operation_sequence()
+				read_properties_if_unchanged(operation_sequence, key, object_summary, callback, function(object_properties) callback(results.success(list_object_properties(key, object_properties))) end)
+				return operation_sequence.operation
 			end,
-			set_property = changing(key, found, "set"), add_another_property = changing(key, found, "add another"),
-			remove_property = changing(key, found, "remove"),
+			set_property = create_property_change(key, object_summary, "set"), add_another_property = create_property_change(key, object_summary, "add another"),
+			remove_property = create_property_change(key, object_summary, "remove"),
 		})
 	end
 
-	return M
+	return s3_objects
 end
 
-return S
+return M

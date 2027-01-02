@@ -6,13 +6,15 @@
 --     getenv(name). exit(status): doesn't return. execute(line) -> the status of a command of the system's shell, 0: it went well. read_file(path) -> the content, or nil and why
 --     read_input(): all of the standard input. write(text), write_error(text): at once, to the standard output and the standard error
 local asks = require("pdog.open_requests")
-local earlier_name = require("files.former_app_name")
 local libc = require("c.libc")
 local files_on_disk
  = require("files.file_system")
+--: local libraries = require("library_process.libraries")
+--: local sqlite = require("tables.sqlite")
+--: local worker_processes = require("worker_process")
 local memories = require("bind.memory")
 
---: extends(files_on_disk.Files, asks.Tools)
+--: extends(files_on_disk.FileSystem, asks.Tools)
 
 --: Few = { c = libc.Library, memory = memories.Memory }
 --: Outside = {
@@ -27,11 +29,13 @@ local memories = require("bind.memory")
 --:   read_input = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --:   write_error = Function({ String }, {}),
+--:   open_worker_context = Optional(Function({ String, String, Function({ libraries.LibraryStarterOptions }, { Function({ String }, { sqlite.DatabaseClient }) }) }, { Optional(worker_processes.WorkerContext) })),
 --: }
+-- open_worker_context(parent_process_id, process_name, create_database_opener): for a module that start.lua started by name as a worker process: its context
+--   (worker_process.lua), or nil if the process that started it has already ended
 -- log(message): to the standard error. source: where this version was copied from (bin/pdog), or where it is: the command that people know, and the one that is updated
 -- state: the folder that `state=` named. web: what `web=` or `change=` named; can_change: with the latter. dropped: what was dropped on another program; is_handed: it came through the input
 -- named: the paths, as they were written. action, arguments: of `do`. is_passed: the program that runs has been given it already, but didn't answer
--- unmoved: what the person has to know of the folders that still have the program's earlier name, a line for each, or nil
 --: Start = {
 --:   log = Function({ String }, {}),
 --:   source = String,
@@ -44,7 +48,6 @@ local memories = require("bind.memory")
 --:   action = Optional(String),
 --:   arguments = String,
 --:   is_passed = Boolean,
---:   unmoved = Optional(String),
 --: }
 
 -- What LuaJIT raises at Ctrl+C ends with this.
@@ -66,10 +69,7 @@ local function passing(outside)
 	local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 	local named, is_path = {}, false
 	-- `do ID [ARGUMENTS]` is an action for the running program, or for this one.
-	-- What bin/pdog adds in front: what the person has to know of the folders with the earlier name (pdog.startup.folder_migration).
-	local words, unmoved = { unpack(outside.arguments) }, (outside.arguments[1] or ""):match("^%-%-unmoved=(.*)$") --: is(words, List(String))
-	if unmoved then table.remove(words, 1) end
-	local action, action_args, arguments = asks.action_in(words)
+	local action, action_args, arguments = asks.action_in(outside.arguments)
 	for _, one in ipairs(arguments) do
 		local where = not is_path and one:match("^state=(.+)$") or nil
 		local shares = not is_path and one:match("^web=(.+)$") or nil
@@ -110,25 +110,24 @@ local function passing(outside)
 	if outside.is_linux and not state and not on_web then
 		local few = outside.few(nil)
 		local files = require("linux.files")(few.c, few.memory)
-		local on_disk, join = files.on_disk(), require("path").join
+		local on_disk, join = files.get_file_system(), require("path").join
 		local state_home, token = outside.getenv("XDG_STATE_HOME") or "", outside.getenv("XDG_ACTIVATION_TOKEN")
 		if state_home == "" then state_home = join(outside.getenv("HOME") or "/", ".local/state") end
 		if token == "" then token = nil end
-		local directory = earlier_name.path_in(on_disk, state_home)
+		local directory = join(state_home, "pdog")
 		local wanted, not_there = asks.files_in(named, on_disk)
 		if (#named == 0 or #wanted > 0) and on_disk.find_file_type(directory) == "dir" then
-			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", now_unix_seconds = require("linux.processes")(few.c).unix_time, random_bytes = files.random })
+			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(few.c).now_unix_seconds, random_bytes = files.random })
 			if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 			if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-			for _, instance in ipairs((is_passed or #wanted == 0 and not token and not dropped) and earlier_name.instances(directory) or {}) do
-				if not require("linux.notify_running_instance")(few.c, few.memory, instance) then continue end
+			if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.notify_running_instance").notify_running_instance(few.c, few.memory, "pdog " .. directory) then
 				for _, one in ipairs(not_there) do log(one) end
 				outside.exit(#not_there == 0 and 0 or 1)
 				return nil
 			end
 		end
 	end
-	local start = { log = log, source = source, state = state, web = on_web, can_change = can_change, dropped = dropped, is_handed = is_handed, named = named, action = action, arguments = action_args, is_passed = is_passed, unmoved = unmoved } --: is(start, Start)
+	local start = { log = log, source = source, state = state, web = on_web, can_change = can_change, dropped = dropped, is_handed = is_handed, named = named, action = action, arguments = action_args, is_passed = is_passed } --: is(start, Start)
 	return start
 end
 

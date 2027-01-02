@@ -5,8 +5,10 @@ local routes = require("annotated_lua.tests.routes")
 
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local lost, refused, failures, by_step = 0, 0, 0, {}
+local shown_program_count = 0
 local function show(title, number, sources, outcome)
-	if outside.arguments[3] == "show" then
+	shown_program_count = shown_program_count + 1
+	if outside.arguments[3] == "show" or shown_program_count <= 5 then
 		outside.print("== " .. title .. " " .. number .. ": " .. (outcome.broken or outcome.crash or outcome.text or ""))
 		for name, source in pairs(sources) do
 			outside.print("-- " .. name .. "\n" .. source)

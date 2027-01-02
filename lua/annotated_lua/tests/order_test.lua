@@ -70,10 +70,17 @@ local function moved(source, random)
 end
 
 local tries, passes, failures = 0, 0, 0
-local function fail(number, why)
+-- program_versions: { title, sources }[], the programs that were compared
+local function fail(number, why, program_versions)
 	failures = failures + 1
 	if failures <= 5 then
 		outside.print("FAIL " .. number .. ": " .. why)
+		for _, version in ipairs(program_versions) do
+			outside.print("== " .. version[1])
+			for _, name in ipairs({ "m1", "m2", "main" }) do
+				if version[2][name] then outside.print("-- " .. name .. "\n" .. version[2][name]) end
+			end
+		end
 	end
 end
 
@@ -102,16 +109,17 @@ for number = seed, seed + count - 1 do
 	tries = tries + 1
 	local before, after = run(sources), run(changed)
 	local problem = after.errors[1] or before.errors[1]
+	local program_versions = { { "before moving", sources }, { "after moving", changed } }
 	if before.broken or after.broken then
-		fail(number, before.broken or after.broken)
+		fail(number, before.broken or after.broken, program_versions)
 	elseif (#before.errors == 0) ~= (#after.errors == 0) and not problem.message:find("as an E%d+, but isn.t declared as one") then
-		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message)
+		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message, program_versions)
 	elseif #before.errors == 0 then
 		passes = passes + 1
 		if before.crash or after.crash then
-			fail(number, before.crash or after.crash)
+			fail(number, before.crash or after.crash, program_versions)
 		elseif tostring(before.failed):gsub(":%d+:", "") ~= tostring(after.failed):gsub(":%d+:", "") then
-			fail(number, "it ends with " .. tostring(before.failed) .. ", and with " .. tostring(after.failed) .. " after moving")
+			fail(number, "it ends with " .. tostring(before.failed) .. ", and with " .. tostring(after.failed) .. " after moving", program_versions)
 		end
 	end
 	::next::

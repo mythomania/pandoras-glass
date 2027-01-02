@@ -13,8 +13,10 @@ local M = {}
 M.text = selections.create_text_source
 
 --: Other = { type = String, bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}) }
+--: is_data_type(Other)
 -- type: of the file. read: the bytes of a file. log: told why something can't be handed out.
 --: File = { type = Optional(String), path = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}), read = Function({ String }, { Optional(String), Optional(String) }), more = List(Other), log = Function({ String }, {}) }
+--: is_data_type(File)
 
 function M.file(o)
 	--: is(o, File)
@@ -53,7 +55,7 @@ function M.file(o)
 	for _, one in ipairs(o.more) do
 		if not by_type[one.type] then by_type[one.type], types[#types + 1] = one.bytes, one.type end
 	end
-	return { types = types, provide_data = function(mime, give)
+	return { media_types = types, provide_data = function(mime, give)
 		if mime == "text/uri-list" then
 			return path(function(one) give(one and percent.file_url_from_path(one) .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then

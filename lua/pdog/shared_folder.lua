@@ -27,6 +27,7 @@ local M = {}
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
 --: Copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
+--: is_data_type(Change)
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.EventLoop, change = Optional(Change) }
 --: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals), path_of = Function({ files.File }, { Optional(String) }) }
 --: Place = { folder = folders.Folder, path = String }
@@ -69,7 +70,7 @@ function M.new(o)
 			told(results.success(file_of(result.value, path)))
 		end
 		local given = { is_same_as = function(other) return file.is_same_as(own_files[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version,
-			is_program = file.is_program, unpacks_before_bytes = file.unpacks_before_bytes, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
+			is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
 		if change and replace then
 			local keep = change.keep
 			given.replace = function(content, told)

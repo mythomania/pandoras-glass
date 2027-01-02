@@ -22,14 +22,14 @@ local SAMPLES = {
 
 function T.the_encoding_is_guessed()
 	for _, one in ipairs(SAMPLES) do
-		local bytes = assert((encodings.encoded(one[2], encodings.new(one[1]))))
-		eq((encodings.decoded(bytes, one[1])), one[2], one[1])
-		eq(encodings.guessed(bytes, nil), one[1], one[2])
+		local bytes = assert((encodings.encode_text(one[2], encodings.create_encoding_info(one[1]))))
+		eq((encodings.decode_reversibly(bytes, one[1])), one[2], one[1])
+		eq(encodings.guess_encoding(bytes, nil), one[1], one[2])
 	end
-	eq(encodings.guessed("start \195\164\195\182 \195\188\nbro\195ken\n"), "utf-8", "UTF-8 with a damaged byte")
+	eq(encodings.guess_encoding("start \195\164\195\182 \195\188\nbro\195ken\n"), "utf-8", "UTF-8 with a damaged byte")
 	-- Nothing but a sign: what Windows uses where the person is.
-	eq(encodings.guessed("a \149 b", "ru_RU.UTF-8"), "windows-1251")
-	eq(encodings.guessed("a \149 b", nil), "windows-1252")
+	eq(encodings.guess_encoding("a \149 b", "ru_RU.UTF-8"), "windows-1251")
+	eq(encodings.guess_encoding("a \149 b", nil), "windows-1252")
 end
 
 -- A generator of its own, so that the same bytes come each time.
@@ -46,10 +46,10 @@ function T.any_bytes_are_the_same_again()
 			local bytes = {}
 			for i = 1, random(0, 60) do bytes[i] = string.char(random(5) == 1 and random(32, 126) or n % 2 == 0 and random(0, 255) or random(0x80, 0xFE)) end
 			bytes = table.concat(bytes)
-			local text, own = encodings.decoded(bytes, one.id)
+			local text, own = encodings.decode_reversibly(bytes, one.id)
 			eq(json.is_utf8(text), true, one.id)
-			eq((encodings.encoded(text, own)), bytes, one.id)
-			local decoder, parts, at = encodings.decoder(one.id), {}, 1
+			eq((encodings.encode_text(text, own)), bytes, one.id)
+			local decoder, parts, at = encodings.create_decoder(one.id), {}, 1
 			while at <= #bytes do
 				local size = random(1, 9)
 				parts[#parts + 1] = decoder.decode_chunk(bytes:sub(at, at + size - 1), at + size > #bytes)
@@ -61,13 +61,13 @@ function T.any_bytes_are_the_same_again()
 end
 
 function T.what_cannot_be_written()
-	local _, own = encodings.decoded("M\252ller", "windows-1252")
-	eq((encodings.encoded("Möller €", own)), "M\246ller \128")
-	local bytes, letter = encodings.encoded("a → b", own)
+	local _, own = encodings.decode_reversibly("M\252ller", "windows-1252")
+	eq((encodings.encode_text("Möller €", own)), "M\246ller \128")
+	local bytes, letter = encodings.encode_text("a → b", own)
 	eq(bytes, nil) eq(letter, "→")
 	-- NEC's own code for a character goes on being used in a text that has it.
-	local text, nec = encodings.decoded("\237\64", "shift_jis")
-	eq(text, "纊") eq((encodings.encoded(text .. text, nec)), "\237\64\237\64") eq((encodings.encoded(text, encodings.new("shift_jis"))), "\250\92")
+	local text, nec = encodings.decode_reversibly("\237\64", "shift_jis")
+	eq(text, "纊") eq((encodings.encode_text(text .. text, nec)), "\237\64\237\64") eq((encodings.encode_text(text, encodings.create_encoding_info("shift_jis"))), "\250\92")
 end
 
 -- However the bytes of a file are cut, it's the same text, and the same bytes again.
@@ -84,7 +84,7 @@ function T.a_file_in_parts()
 		return reader.finish()
 	end
 	local LINES = { "\239\187\191one é 👩\r\ntwo\r\n", "one\r\ntwo\nthree\r\n", "a\r\r\nb\r", "a\195\r\nb", "\n" }
-	for _, one in ipairs(SAMPLES) do LINES[#LINES + 1] = encodings.encoded(one[2] .. "\r\n" .. one[2] .. "\r\n", encodings.new(one[1])) end
+	for _, one in ipairs(SAMPLES) do LINES[#LINES + 1] = encodings.encode_text(one[2] .. "\r\n" .. one[2] .. "\r\n", encodings.create_encoding_info(one[1])) end
 	for i, bytes in ipairs(LINES) do
 		local sample = SAMPLES[i - 5]
 		local id = sample and sample[1] or i == 4 and "utf-8" or nil

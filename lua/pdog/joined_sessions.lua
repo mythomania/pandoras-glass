@@ -1,4 +1,4 @@
--- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.startup.fallback_folder_migration). Only texts and tables: nothing here reads or writes a file.
+-- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.startup.fallback_folder_merge). Only texts and tables: nothing here reads or writes a file.
 --
 --   joined_sessions.led(places) -> led(path): where what had this path is now, or the path itself. places: a list of { moved_from, moved_to }: folders of the program's own that are elsewhere now, and files in them, those first
 --   joined_sessions.kept_at(text, led) -> the table of kept things (pdog.disk_references) with the paths that its records have now. The path before stays in `was`, as others can have written it down
@@ -23,6 +23,7 @@ local M = {}
 --: KeptSession = { open_text = Optional(String), kept_table = Optional(String), text_files = Map(Number, String) }
 --: JoiningTools = { was_changed_there = Function({ Number }, { Boolean }), was_changed_here = Function({ Number }, { Boolean }), make_draft = Function({ String, String }, { Optional(String), Optional(String) }),
 --:     random_hex = Function({ Number }, { String }), text_in = Function({ String }, { Optional(journals.Written) }), session_before = Optional(String), day_now = Number }
+--: is_data_type(JoiningTools)
 --: JoinedSession = { joined_open = String, joined_table = Optional(String), added_files = Map(Number, String), for_person = List(String) }
 
 -- joined: both are in the result. first: that of the folder counts, and the other one's only where it has none. They say how the program was used, and nothing that anybody typed for later.

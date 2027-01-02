@@ -1,271 +1,358 @@
--- Texts with and without structure: reading them, changing them, making new ones.
+-- The parts of a document that is read from a file or written to one: blocks such as paragraphs, lists and tables, whose texts have marks
+-- such as links. Also the interfaces to read, change and write documents, and functions for the texts of any document.
 --
---   Reader: read(original, told): the Document, and what of the original isn't in it. "failed" if it isn't in this format. formats: those it knows
---   Writer: write(new, told): the bytes of a new document. formats: those it can write. Losses: what this format has no place for
---   Document: what was read from `content`. It stays as it is: a change tells another one, and nothing is written anywhere
---     change(changes, told): all of them, in one step, or none. All that isn't changed stays as it is, byte by byte in a file that is text. Its losses are what
---       was lost that nobody asked for, such as the look of a part of a word. nil: it can't be changed in place, only written anew by a Writer
---     suggest(suggestion, told): the same, but as something that somebody can accept or reject. The old text stays, and the
---       new one follows it. nil where the format has none of that
---     read_picture(picture, told): its bytes, if they are in the document
---     leads_to: which links lead to a text in the document, or to something else in it that this is the first text after; nil: the reader can't say
---     find_in_source(passage, told): where it is in `content`, from its first to its last byte. nil if `content` isn't a text
---   A Block is one of these, by `discriminator`:
---     "paragraph", "heading" (level: 1 is the highest; name: what a link inside the document calls it), "code" (language: nil if nobody says so): a text with marks
---     "list": items: each has blocks. is_checked: nil if it has no box to check
---     "quote", "group": blocks. what: of a group, for people, such as "footer". A group "details" is folded until somebody unfolds it, except for a group "summary" that it begins with
---     "table": rows of cells, which have blocks. columns, rows: how many it covers
---     "line": a line across
---     "unknown": something is there that the reader doesn't know. what: for people
---   A Mark is something about the bytes from from_byte (0 is the first) to before to_byte of a text. If they are the same, it's at that place, and nothing of it is in the text:
---     "look": how it looks; "spoken" is what somebody says, with its quotation marks. "link": address, title. "code": of a single word or so
---     "substituted": the text under it stands where the source has a placeholder. written: the placeholder, which is what copying gives
---     "picture": address: how the source calls it; title. The text under it is what is said instead of it
---     "formula": source: how it's written, in this notation. is_alone: on a line of its own
---     "note": blocks. "citation": cited: what is cited, and what is said before and after it
---     "insertion", "deletion": suggested, and neither accepted nor rejected. The text has both. by, at_unix_seconds: nil if nobody says so
---     "comment": text
---     "tag": name, without the sign. The text under it is how it's written. "embedded": address: what is to be seen here comes from somewhere else, such as a part of another
---       text. The text under it is what is said instead of it
---     "unknown": as with blocks
---   A Change is one of these. All of them speak of the document as it is before any of them:
---     "new text": instead of the bytes from from_byte to before to_byte of the block. It gets the look of the first letter that it replaces, or if it replaces none, of the
---       one before it. What marks a place stays, such as a note
---     "marking": the block gets this mark. "unmarking": it's gone, but not the text under it
---     "removal": of a block. "addition": blocks after another one, or at the beginning
---     "acceptance", "rejection": of an insertion or a deletion of that block
---   What is given back has to be of this Document, and not of one before it.
---
--- For any document:
---   document.texts(blocks) -> all blocks with a text, in their order, with those in lists, tables and notes
---   document.plain(blocks) -> the text alone, a line for each
---   document.find(blocks, wanted, ignores_case) -> all Passages with that text. ignores_case: also accents and wide letters, as in unicode/folding.lua
---   document.accepted(block) -> its text as if all that is suggested were accepted
---   document.any_reader(tools, readers) -> a Reader for all that these read: the first that knows a format reads it
--- For impls:
---   document.problem_of_span(block, from_byte, to_byte) -> why that's no part of its text, or nil
---   document.format(formats, name) -> the one with this name, or nil
-local fold = require("unicode.folding")
+-- Byte offsets in a text begin at 0, and end_byte is exclusive.
+local search_folding = require("unicode.search_folding")
 local results = require("results")
 
 local M = {}
 
--- Whoever needs more kinds of blocks or marks makes a OneOf of their own, with theirs beside these: the types that end in "Of" take what is inside of them. B: blocks, K: marks, A: what a link leads to.
---   --: function Chart(A) return { discriminator = "chart", caption = List(ChartedBlock(A)) } end
---   --: function ChartedBlock(A) return OneOf(documents.ParagraphOf(documents.AddressedMark(A)), documents.QuoteOf(ChartedBlock(A)), Chart(A)) end
--- Functions for these kinds take a BuiltInBlock(B, K), so the checker refuses them a kind that they don't know (documents.content_kinds).
--- name: for people and to tell them apart. file_extension: without the dot
---: Format = { name = String, file_extension = String }
---: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
---: Notation = OneOf("TeX", "MathML", "Office")
---: Look = { discriminator = "look", from_byte = Number, to_byte = Number, text_style = LookOf }
---: InlineCode = { discriminator = "code", from_byte = Number, to_byte = Number }
---: function LinkOf(A) return { discriminator = "link", from_byte = Number, to_byte = Number, address = A, title = Optional(results.Content(String)) } end
---: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
---: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_display = Boolean }
---: function NoteOf(B) return { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(B) } end
---: Cited = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }
---: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
---: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
---: Deletion = { discriminator = "deletion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
---: Comment = { discriminator = "comment", from_byte = Number, to_byte = Number, author_name = Optional(results.Content(String)), text = results.Content(String) }
---: Tag = { discriminator = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
---: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
---: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = results.Content(String) }
---: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = results.Content(String) }
---: function BuiltInMark(A, B) return OneOf(Look, InlineCode, LinkOf(A), Picture, Formula, NoteOf(B), Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark) end
---: function ParagraphOf(K) return { discriminator = "paragraph", text = results.Content(String), marks = List(K) } end
---: function HeadingOf(K) return { discriminator = "heading", text = results.Content(String), marks = List(K), level = Number, name = Optional(String) } end
---: function CodeOf(K) return { discriminator = "code", text = results.Content(String), marks = List(K), language = Optional(String) } end
---: function ItemOf(B) return { blocks = List(B), is_checked = Optional(Boolean) } end
---: function ListBlockOf(B) return { discriminator = "list", items = List(ItemOf(B)), is_numbered = Boolean, first_number = Number } end
---: function QuoteOf(B) return { discriminator = "quote", blocks = List(B) } end
---: function GroupOf(B) return { discriminator = "group", group_role = results.Content(String), blocks = List(B) } end
--- align: "left", "center" or "right"; nil: not said.
---: function CellOf(B) return { blocks = List(B), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number } end
---: function TableBlockOf(B) return { discriminator = "table", rows = List(List(CellOf(B))) } end
---: Line = { discriminator = "line" }
---: Unknown = { discriminator = "unknown", description = results.Content(String) }
---: function BuiltInBlock(B, K) return OneOf(ParagraphOf(K), HeadingOf(K), CodeOf(K), ListBlockOf(B), QuoteOf(B), GroupOf(B), TableBlockOf(B), Line, Unknown) end
--- Without any other kinds. A: such as the addresses that documents.resolved_links gives.
---: function AddressedMark(A) return OneOf(Look, InlineCode, LinkOf(A), Picture, Formula, NoteOf(AddressedBlock(A)), Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark) end
---: function AddressedBlock(A) return OneOf(ParagraphOf(AddressedMark(A)), HeadingOf(AddressedMark(A)), CodeOf(AddressedMark(A)), ListBlockOf(AddressedBlock(A)), QuoteOf(AddressedBlock(A)), GroupOf(AddressedBlock(A)), TableBlockOf(AddressedBlock(A)), Line, Unknown) end
--- As a reader gives them, with addresses as the source has them.
---: Mark = AddressedMark(results.Content(String)); Block = AddressedBlock(results.Content(String))
---: Link = LinkOf(results.Content(String)); Note = NoteOf(Block)
---: Paragraph = ParagraphOf(Mark); Heading = HeadingOf(Mark); Code = CodeOf(Mark); TextBlock = OneOf(Paragraph, Heading, Code)
---: Item = ItemOf(Block); ListBlock = ListBlockOf(Block); Quote = QuoteOf(Block); Group = GroupOf(Block); Cell = CellOf(Block); TableBlock = TableBlockOf(Block)
---: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
---: Span = { from_byte = Number, to_byte = Number }
---: extends(Look, Span); extends(InlineCode, Span); extends(LinkOf(A), Span); extends(Picture, Span); extends(Formula, Span); extends(NoteOf(B), Span); extends(Citation, Span); extends(Insertion, Span); extends(Deletion, Span); extends(Comment, Span); extends(Tag, Span); extends(Embedded, Span); extends(Substituted, Span); extends(UnknownMark, Span)
---: Lead = { link = Link, block = TextBlock }
---: NewText = { discriminator = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
---: Marking = { discriminator = "marking", block = TextBlock, mark = Mark }
---: Unmarking = { discriminator = "unmarking", block = TextBlock, mark = Mark }
---: Removal = { discriminator = "removal", block = Block }
---: Addition = { discriminator = "addition", after = Optional(Block), blocks = List(Block) }
---: Acceptance = { discriminator = "acceptance", block = TextBlock, mark = Mark }
---: Rejection = { discriminator = "rejection", block = TextBlock, mark = Mark }
---: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
---: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.ResultCallback(results.Content(String)) }, { results.Operation }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.ResultCallback(Span) }, { results.Operation }))), link_targets = Optional(List(Lead)) }
---: Original = { content = results.Content(String), format = Format }
---: DocumentReader = { formats = List(Format), read = results.ReadOnly(Function({ Original, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })) }
---: New = { format = Format, title = Optional(results.Content(String)), blocks = List(Block) }
---: Writer = { formats = List(Format), write = results.ReadOnly(Function({ New, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
+-- name: Shown to the user, and identifies the format.
+-- file_extension: Without the dot.
+--: DocumentFormat = { name = String, file_extension = String }
+-- "spoken" is direct speech, including its quotation marks.
+--: InlineStyle = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
+--: FormulaNotation = OneOf("TeX", "MathML", "Office")
+-- The types whose names contain "With" have parameters for what they contain: D is the type of a link's destination, B that of the blocks,
+-- and K that of the marks. A library user can add kinds of blocks and marks with a OneOf of their own:
+--   --: function ChartBlock(D) return { discriminator = "chart", caption_blocks = List(BlockOrChart(D)) } end
+--   --: function BlockOrChart(D) return OneOf(documents.ParagraphBlockWithMarks(documents.InlineMarkWithDestination(D)), ChartBlock(D)) end
+-- Functions that only support the kinds below take a BuiltInDocumentBlock or a BuiltInInlineMark, so passing them another kind is a type
+-- error.
+--
+-- A mark describes the bytes from start_byte to end_byte of a block's text. If both are the same, it's at a position between two
+-- characters, and nothing of it is in the text.
+--: MarkedTextRange = { start_byte = Number, end_byte = Number }
+--: StyleMark = { discriminator = "style", start_byte = Number, end_byte = Number, text_style = InlineStyle }
+-- Code within a line of text.
+--: CodeMark = { discriminator = "code", start_byte = Number, end_byte = Number }
+-- destination: The URL or path as in the source.
+--: function LinkMarkWithDestination(D) return { discriminator = "link", start_byte = Number, end_byte = Number, destination = D, title = Optional(results.Content(String)) } end
+-- The text of the mark is the alternative text of the image.
+-- destination: The URL or path as in the source.
+-- html_width, html_height: The size at which the document wants the image to be shown, as in the attributes of HTML: "128" for CSS pixels
+-- or "50%". nil if the document has none.
+--: ImageMark = { discriminator = "image", start_byte = Number, end_byte = Number, destination = results.Content(String), title = Optional(results.Content(String)), html_width = Optional(String), html_height = Optional(String) }
+-- source: The formula in its notation.
+-- is_display: It's on a line of its own.
+--: FormulaMark = { discriminator = "formula", start_byte = Number, end_byte = Number, notation = FormulaNotation, source = results.Content(String), is_display = Boolean }
+--: function FootnoteMarkWithBlocks(B) return { discriminator = "footnote", start_byte = Number, end_byte = Number, blocks = List(B) } end
+-- prefix, suffix: What the citation says before and after the source, such as "see" or "p. 3".
+--: CitedSource = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }
+--: CitationMark = { discriminator = "citation", start_byte = Number, end_byte = Number, cited_sources = List(CitedSource) }
+-- Suggested changes that are neither accepted nor rejected. The text has both the inserted and the deleted part.
+-- author_name, suggested_at_unix_seconds: nil if the document doesn't say.
+--: InsertionMark = { discriminator = "insertion", start_byte = Number, end_byte = Number, author_name = Optional(results.Content(String)), suggested_at_unix_seconds = Optional(Number) }
+--: DeletionMark = { discriminator = "deletion", start_byte = Number, end_byte = Number, author_name = Optional(results.Content(String)), suggested_at_unix_seconds = Optional(Number) }
+--: CommentMark = { discriminator = "comment", start_byte = Number, end_byte = Number, author_name = Optional(results.Content(String)), text = results.Content(String) }
+-- name: Without the character that marks it as a tag. The text of the mark is the tag as written.
+--: TagMark = { discriminator = "tag", start_byte = Number, end_byte = Number, name = results.Content(String) }
+-- Content from another place that is shown here, such as a part of another document. The text of the mark is what is shown if that isn't
+-- possible.
+--: EmbedMark = { discriminator = "embed", start_byte = Number, end_byte = Number, destination = results.Content(String) }
+-- The text of the mark is shown where the source has a placeholder.
+-- placeholder: As in the source. Copying the text copies this.
+--: PlaceholderMark = { discriminator = "placeholder", start_byte = Number, end_byte = Number, placeholder = results.Content(String) }
+-- Something that the reader doesn't support.
+-- description: Shown to the user.
+--: UnknownMark = { discriminator = "unknown", start_byte = Number, end_byte = Number, description = results.Content(String) }
+--: function BuiltInInlineMark(D, B) return OneOf(StyleMark, CodeMark, LinkMarkWithDestination(D), ImageMark, FormulaMark, FootnoteMarkWithBlocks(B), CitationMark, InsertionMark, DeletionMark, CommentMark, TagMark, EmbedMark, PlaceholderMark, UnknownMark) end
+--: extends(StyleMark, MarkedTextRange)
+--: extends(CodeMark, MarkedTextRange)
+--: extends(LinkMarkWithDestination(D), MarkedTextRange)
+--: extends(ImageMark, MarkedTextRange)
+--: extends(FormulaMark, MarkedTextRange)
+--: extends(FootnoteMarkWithBlocks(B), MarkedTextRange)
+--: extends(CitationMark, MarkedTextRange)
+--: extends(InsertionMark, MarkedTextRange)
+--: extends(DeletionMark, MarkedTextRange)
+--: extends(CommentMark, MarkedTextRange)
+--: extends(TagMark, MarkedTextRange)
+--: extends(EmbedMark, MarkedTextRange)
+--: extends(PlaceholderMark, MarkedTextRange)
+--: extends(UnknownMark, MarkedTextRange)
+--: function ParagraphBlockWithMarks(K) return { discriminator = "paragraph", text = results.Content(String), marks = List(K) } end
+-- level: 1 is the highest.
+-- name: What links within the document use as their target.
+--: function HeadingBlockWithMarks(K) return { discriminator = "heading", text = results.Content(String), marks = List(K), level = Number, name = Optional(String) } end
+-- language: nil if the document doesn't say.
+--: function CodeBlockWithMarks(K) return { discriminator = "code", text = results.Content(String), marks = List(K), language = Optional(String) } end
+-- is_checked: nil if the item has no checkbox.
+--: function ListItemWithBlocks(B) return { blocks = List(B), is_checked = Optional(Boolean) } end
+--: function ListBlockWithBlocks(B) return { discriminator = "list", items = List(ListItemWithBlocks(B)), is_ordered = Boolean, first_item_number = Number } end
+--: function QuoteBlockWithBlocks(B) return { discriminator = "quote", blocks = List(B) } end
+-- group_role: Shown to the user, such as "footer". A group "details" is collapsed until the user expands it, except for a group "summary"
+-- at its beginning.
+--: function GroupBlockWithBlocks(B) return { discriminator = "group", group_role = results.Content(String), blocks = List(B) } end
+-- align: "left", "center" or "right", or nil if the document doesn't say.
+--: function DocumentTableCellWithBlocks(B) return { blocks = List(B), is_header = Boolean, align = Optional(String), column_span = Number, row_span = Number } end
+--: function TableBlockWithBlocks(B) return { discriminator = "table", rows = List(List(DocumentTableCellWithBlocks(B))) } end
+--: ThematicBreakBlock = { discriminator = "thematic break" }
+-- Something that the reader doesn't support.
+-- description: Shown to the user.
+--: UnknownBlock = { discriminator = "unknown", description = results.Content(String) }
+--: function BuiltInDocumentBlock(B, K) return OneOf(ParagraphBlockWithMarks(K), HeadingBlockWithMarks(K), CodeBlockWithMarks(K), ListBlockWithBlocks(B), QuoteBlockWithBlocks(B), GroupBlockWithBlocks(B), TableBlockWithBlocks(B), ThematicBreakBlock, UnknownBlock) end
+--: function InlineMarkWithDestination(D) return BuiltInInlineMark(D, DocumentBlockWithDestination(D)) end
+--: function DocumentBlockWithDestination(D) return BuiltInDocumentBlock(DocumentBlockWithDestination(D), InlineMarkWithDestination(D)) end
+-- What readers return and writers take: the destination of a link is as in the source.
+--: InlineMark = InlineMarkWithDestination(results.Content(String))
+--: DocumentBlock = DocumentBlockWithDestination(results.Content(String))
+--: LinkMark = LinkMarkWithDestination(results.Content(String))
+--: FootnoteMark = FootnoteMarkWithBlocks(DocumentBlock)
+--: ParagraphBlock = ParagraphBlockWithMarks(InlineMark)
+--: HeadingBlock = HeadingBlockWithMarks(InlineMark)
+--: CodeBlock = CodeBlockWithMarks(InlineMark)
+--: TextBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock)
+--: ListItem = ListItemWithBlocks(DocumentBlock)
+--: ListBlock = ListBlockWithBlocks(DocumentBlock)
+--: QuoteBlock = QuoteBlockWithBlocks(DocumentBlock)
+--: GroupBlock = GroupBlockWithBlocks(DocumentBlock)
+--: DocumentTableCell = DocumentTableCellWithBlocks(DocumentBlock)
+--: TableBlock = TableBlockWithBlocks(DocumentBlock)
+--: Passage = { block = TextBlock, start_byte = Number, end_byte = Number }
+-- A part of the content of a document.
+--: SourceRange = { start_byte = Number, end_byte = Number }
+-- A link to a place in the same document.
+-- block: The first block with a text at or after this place.
+--: LinkTarget = { link = LinkMark, block = TextBlock }
+-- All changes refer to the document as it is before any of them, and their blocks and marks have to be those of this Document.
+--
+-- replacement_text replaces the bytes from start_byte to end_byte. It gets the style of the first character that it replaces, or of the character
+-- before it if it replaces none. Marks at a position, such as footnotes, are kept.
+--: ReplaceTextChange = { discriminator = "replace text", block = TextBlock, start_byte = Number, end_byte = Number, replacement_text = results.Content(String) }
+--: AddMarkChange = { discriminator = "add mark", block = TextBlock, mark = InlineMark }
+-- Removes the mark, but not its text.
+--: RemoveMarkChange = { discriminator = "remove mark", block = TextBlock, mark = InlineMark }
+--: RemoveBlockChange = { discriminator = "remove block", block = DocumentBlock }
+-- previous_block: The new blocks follow this one. nil inserts them at the beginning.
+--: InsertBlocksChange = { discriminator = "insert blocks", previous_block = Optional(DocumentBlock), blocks = List(DocumentBlock) }
+-- mark: An insertion or a deletion.
+--: AcceptSuggestionChange = { discriminator = "accept suggestion", block = TextBlock, mark = InlineMark }
+--: RejectSuggestionChange = { discriminator = "reject suggestion", block = TextBlock, mark = InlineMark }
+--: DocumentChange = OneOf(ReplaceTextChange, AddMarkChange, RemoveMarkChange, RemoveBlockChange, InsertBlocksChange, AcceptSuggestionChange, RejectSuggestionChange)
+--: SuggestedReplacements = { author_name = String, suggested_at_unix_seconds = Optional(Number), text_replacements = List(ReplaceTextChange) }
+-- A document that was read from `content`. It's immutable: a change creates another Document, and nothing is written to the file.
+--
+-- create_changed_document(changes, callback): Applies all of them or none. Everything else stays as it is, byte for byte if the content is text. The
+-- data losses are those that nobody asked for, such as the style of a part of a word. nil if the document can't be changed in place, only
+-- be written anew by a DocumentWriter.
+-- suggest_changes(suggested_replacements, callback): Adds the replacements as suggestions, which can be accepted or rejected. The old text
+-- stays, and the new text follows it. nil if the format doesn't support suggestions.
+-- read_embedded_image(image, callback): Reads the bytes of an image that is in the document. nil if the reader can't do this.
+-- find_source_range(passage, callback): Finds the passage in `content`. nil if `content` isn't text.
+-- link_targets: nil if the reader can't determine them.
+local Document = {} --: is_interface(Document)
+Document.format = {} --: is_interface_field(Document.format, DocumentFormat)
+Document.content = {} --: is_interface_field(Document.content, results.Content(String))
+Document.title = {} --: is_interface_field(Document.title, Optional(results.Content(String)))
+Document.author_names = {} --: is_interface_field(Document.author_names, List(results.Content(String)))
+Document.blocks = {} --: is_interface_field(Document.blocks, List(DocumentBlock))
+Document.create_changed_document = {} --: is_interface_field(Document.create_changed_document, Optional(Function({ List(DocumentChange), results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })))
+Document.suggest_changes = {} --: is_interface_field(Document.suggest_changes, Optional(Function({ SuggestedReplacements, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })))
+Document.read_embedded_image = {} --: is_interface_field(Document.read_embedded_image, Optional(Function({ ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+Document.find_source_range = {} --: is_interface_field(Document.find_source_range, Optional(Function({ Passage, results.ResultCallback(SourceRange) }, { results.Operation })))
+Document.link_targets = {} --: is_interface_field(Document.link_targets, Optional(List(LinkTarget)))
+--: SerializedDocument = { content = results.Content(String), format = DocumentFormat }
+-- read_document(serialized_document, callback): Reads a document. The data losses are what the Document doesn't have of the original. Fails
+-- if the content doesn't have this format.
+local DocumentReader = {} --: is_interface(DocumentReader)
+DocumentReader.supported_formats = {} --: is_interface_field(DocumentReader.supported_formats, List(DocumentFormat))
+function DocumentReader.read_document(serialized_document, on_document_reader_read_document_result)
+	--: is(serialized_document, SerializedDocument)
+	--: is(on_document_reader_read_document_result, results.ResultCallback(results.WithDataLosses(Document)))
+	--: returns(results.Operation)
+end
+--: NewDocument = { format = DocumentFormat, title = Optional(results.Content(String)), blocks = List(DocumentBlock) }
+-- write_document(new_document, callback): Creates the content of a new file. The data losses are what the format can't express.
+local DocumentWriter = {} --: is_interface(DocumentWriter)
+DocumentWriter.supported_formats = {} --: is_interface_field(DocumentWriter.supported_formats, List(DocumentFormat))
+function DocumentWriter.write_document(new_document, on_document_writer_write_document_result)
+	--: is(new_document, NewDocument)
+	--: is(on_document_writer_write_document_result, results.ResultCallback(results.WithDataLosses(results.Content(String))))
+	--: returns(results.Operation)
+end
 
-function M.text_block(block)
-	--: is(block, Block)
+-- Returns the block if it has a text of its own, otherwise nil.
+function M.text_block_from_block(block)
+	--: is(block, DocumentBlock)
 	--: returns(Optional(TextBlock))
 	if block.discriminator == "paragraph" then return block elseif block.discriminator == "heading" then return block elseif block.discriminator == "code" then return block else return nil end
 end
 
--- The blocks right in it, without those in notes.
-function M.get_child_blocks(block)
-	--: is(block, Block)
-	--: returns(List(Block))
-	local all = {}
-	--: is(all, List(Block))
+-- Returns the blocks directly in a list, table, quote or group. Footnotes aren't included.
+function M.list_child_blocks(block)
+	--: is(block, DocumentBlock)
+	--: returns(List(DocumentBlock))
+	local child_blocks = {}
+	--: is(child_blocks, List(DocumentBlock))
 	if block.discriminator == "quote" then return block.blocks
 	elseif block.discriminator == "group" then return block.blocks
 	elseif block.discriminator == "list" then
-		for _, item in ipairs(block.items) do for _, one in ipairs(item.blocks) do all[#all + 1] = one end end
+		for _, item in ipairs(block.items) do for _, child_block in ipairs(item.blocks) do child_blocks[#child_blocks + 1] = child_block end end
 	elseif block.discriminator == "table" then
-		for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do for _, one in ipairs(cell.blocks) do all[#all + 1] = one end end end
-	else return all end
-	return all
+		for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do for _, child_block in ipairs(cell.blocks) do child_blocks[#child_blocks + 1] = child_block end end end
+	else return child_blocks end
+	return child_blocks
 end
 
-function M.texts(blocks)
-	--: is(blocks, List(Block))
+-- Returns all blocks with a text in document order, including those in lists, tables and footnotes.
+function M.list_text_blocks(blocks)
+	--: is(blocks, List(DocumentBlock))
 	--: returns(List(TextBlock))
-	local all = {}
-	--: is(all, List(TextBlock))
-	local function add(list)
-		--: is(list, List(Block))
+	local text_blocks = {}
+	--: is(text_blocks, List(TextBlock))
+	local function add_text_blocks(child_blocks)
+		--: is(child_blocks, List(DocumentBlock))
 		--: returns()
-		for _, block in ipairs(list) do
-			local own = M.text_block(block)
-			if own then
-				all[#all + 1] = own
-				for _, mark in ipairs(own.marks) do if mark.discriminator == "note" then add(mark.blocks) else continue end end
-			else add(M.get_child_blocks(block)) end
+		for _, block in ipairs(child_blocks) do
+			local text_block = M.text_block_from_block(block)
+			if text_block then
+				text_blocks[#text_blocks + 1] = text_block
+				for _, mark in ipairs(text_block.marks) do if mark.discriminator == "footnote" then add_text_blocks(mark.blocks) else continue end end
+			else add_text_blocks(M.list_child_blocks(block)) end
 		end
 	end
-	add(blocks)
-	return all
+	add_text_blocks(blocks)
+	return text_blocks
 end
 
--- Those in a note; none for all other marks.
-function M.noted(mark)
-	--: is(mark, Mark)
+-- Returns the text blocks of a footnote. For any other mark, returns an empty list.
+function M.list_footnote_text_blocks(mark)
+	--: is(mark, InlineMark)
 	--: returns(List(TextBlock))
-	if mark.discriminator == "note" then return M.texts(mark.blocks) else return {} end
+	if mark.discriminator == "footnote" then return M.list_text_blocks(mark.blocks) else return {} end
 end
 
-function M.plain(blocks)
-	--: is(blocks, List(Block))
+-- Returns the texts without their marks, one text block per line.
+function M.plain_text_from_blocks(blocks)
+	--: is(blocks, List(DocumentBlock))
 	--: returns(String)
 	local lines = {}
 	--: is(lines, List(String))
-	for _, block in ipairs(M.texts(blocks)) do lines[#lines + 1] = block.text end
+	for _, block in ipairs(M.list_text_blocks(blocks)) do lines[#lines + 1] = block.text end
 	return table.concat(lines, "\n")
 end
 
-function M.accepted(block)
+-- Returns the text of the block as if all suggestions in it were accepted.
+function M.get_text_with_suggestions_accepted(block)
 	--: is(block, TextBlock)
 	--: returns(String)
-	local text, gone = block.text, {}
-	--: is(gone, List(Span))
-	for _, mark in ipairs(block.marks) do if mark.discriminator == "deletion" then gone[#gone + 1] = { from_byte = mark.from_byte, to_byte = mark.to_byte } else continue end end
-	table.sort(gone, function(a, b) return a.from_byte > b.from_byte end)
-	for _, one in ipairs(gone) do text = text:sub(1, one.from_byte) .. text:sub(one.to_byte + 1) end
+	local text, deleted_ranges = block.text, {}
+	--: is(deleted_ranges, List(SourceRange))
+	for _, mark in ipairs(block.marks) do if mark.discriminator == "deletion" then deleted_ranges[#deleted_ranges + 1] = { start_byte = mark.start_byte, end_byte = mark.end_byte } else continue end end
+	table.sort(deleted_ranges, function(a, b) return a.start_byte > b.start_byte end)
+	for _, deleted_range in ipairs(deleted_ranges) do text = text:sub(1, deleted_range.start_byte) .. text:sub(deleted_range.end_byte + 1) end
 	return text
 end
 
--- Where each letter begins, and past the last one.
-local function letters(text)
+-- Returns the position of the first byte of each code point, from 1, and the position after the last one.
+local function list_code_point_starts(text)
 	--: is(text, String)
 	--: returns(List(Number))
-	local starts = {}
-	--: is(starts, List(Number))
-	for at in text:gmatch("()[^\128-\191]") do if type(at) == "number" then starts[#starts + 1] = at end end
-	starts[#starts + 1] = #text + 1
-	return starts
+	local start_positions = {}
+	--: is(start_positions, List(Number))
+	for position in text:gmatch("()[^\128-\191]") do if type(position) == "number" then start_positions[#start_positions + 1] = position end end
+	start_positions[#start_positions + 1] = #text + 1
+	return start_positions
 end
 
-function M.find_text(blocks, wanted, ignores_case)
-	--: is(blocks, List(Block)); is(wanted, String); is(ignores_case, Boolean)
+-- Finds all occurrences of a text. An occurrence is always within one block.
+-- ignores_case: Also ignore accents and the width of characters, as in unicode.search_folding.
+function M.list_matching_passages(blocks, searched_text, ignores_case)
+	--: is(blocks, List(DocumentBlock)); is(searched_text, String); is(ignores_case, Boolean)
 	--: returns(List(Passage))
-	local found = {}
-	--: is(found, List(Passage))
-	if ignores_case then wanted = fold(wanted) end
-	if wanted == "" then return found end
-	for _, block in ipairs(M.texts(blocks)) do
+	local passages = {}
+	--: is(passages, List(Passage))
+	if ignores_case then searched_text = search_folding.fold_for_search(searched_text) end
+	if searched_text == "" then return passages end
+	for _, block in ipairs(M.list_text_blocks(blocks)) do
 		local text = block.text
 		if not ignores_case then
-			local from, to = text:find(wanted, 1, true)
-			while from and to do
-				found[#found + 1] = { block = block, from_byte = from - 1, to_byte = to }
-				from, to = text:find(wanted, to + 1, true)
+			local first_position, last_position = text:find(searched_text, 1, true)
+			while first_position and last_position do
+				passages[#passages + 1] = { block = block, start_byte = first_position - 1, end_byte = last_position }
+				first_position, last_position = text:find(searched_text, last_position + 1, true)
 			end
-		elseif fold(text):find(wanted, 1, true) then
-			-- Folding changes lengths, so each letter is folded by itself to know where it came from. One that is folded to nothing belongs to the one before.
-			local starts, folded, from_letter, length = letters(text), {}, {}, 0
-			--: is(folded, List(String)); is(from_letter, Map(Number, Number))
-			for i = 1, #starts - 1 do
-				local one = fold(text:sub(starts[i] or 1, (starts[i + 1] or 1) - 1))
-				folded[i] = one
-				for k = 1, #one do from_letter[length + k] = i end
-				length = length + #one
+		elseif search_folding.fold_for_search(text):find(searched_text, 1, true) then
+			-- Folding changes lengths, so each code point is folded separately to know where it came from. A code point that is folded to
+			-- nothing belongs to the previous one.
+			local start_positions, folded_code_points, code_point_by_folded_position, folded_length = list_code_point_starts(text), {}, {}, 0
+			--: is(folded_code_points, List(String)); is(code_point_by_folded_position, Map(Number, Number))
+			for i = 1, #start_positions - 1 do
+				local folded_code_point = search_folding.fold_for_search(text:sub(start_positions[i] or 1, (start_positions[i + 1] or 1) - 1))
+				folded_code_points[i] = folded_code_point
+				for k = 1, #folded_code_point do code_point_by_folded_position[folded_length + k] = i end
+				folded_length = folded_length + #folded_code_point
 			end
-			local whole = table.concat(folded)
-			local from, to = whole:find(wanted, 1, true)
-			while from and to do
-				local first, last = from_letter[from] or 1, (from_letter[to] or 1) + 1
-				while folded[last] == "" do last = last + 1 end
-				found[#found + 1] = { block = block, from_byte = (starts[first] or 1) - 1, to_byte = (starts[last] or 1) - 1 }
-				from, to = whole:find(wanted, to + 1, true)
+			local folded_text = table.concat(folded_code_points)
+			local first_position, last_position = folded_text:find(searched_text, 1, true)
+			while first_position and last_position do
+				local first_code_point, next_code_point = code_point_by_folded_position[first_position] or 1, (code_point_by_folded_position[last_position] or 1) + 1
+				while folded_code_points[next_code_point] == "" do next_code_point = next_code_point + 1 end
+				passages[#passages + 1] = { block = block, start_byte = (start_positions[first_code_point] or 1) - 1, end_byte = (start_positions[next_code_point] or 1) - 1 }
+				first_position, last_position = folded_text:find(searched_text, last_position + 1, true)
 			end
 		end
 	end
-	return found
+	return passages
 end
 
-function M.problem_of_span(block, from_byte, to_byte)
-	--: is(block, TextBlock); is(from_byte, Number); is(to_byte, Number)
+local TYPE_LABELS = { style = "look", image = "picture", footnote = "note", embed = "embedded", placeholder = "substituted", ["thematic break"] = "line" } --: is(TYPE_LABELS, Map(String, String))
+
+-- Returns what messages call this type of mark or block.
+function M.get_type_label(discriminator)
+	--: is(discriminator, String)
+	--: returns(String)
+	return TYPE_LABELS[discriminator] or discriminator
+end
+
+-- Returns why the range isn't a part of the block's text, or nil if it is.
+function M.find_range_error(block, start_byte, end_byte)
+	--: is(block, TextBlock); is(start_byte, Number); is(end_byte, Number)
 	--: returns(Optional(String))
 	local text = block.text
-	if from_byte < 0 or to_byte < from_byte or to_byte > #text or from_byte % 1 ~= 0 or to_byte % 1 ~= 0 then return ("there is no part of this text from %s to %s"):format(from_byte, to_byte) end
-	for _, at in ipairs({ from_byte, to_byte }) do
-		local first = text:byte(at + 1) or 0
-		if first >= 128 and first < 192 then return ("byte %d is in the middle of a letter"):format(at) end
+	if start_byte < 0 or end_byte < start_byte or end_byte > #text or start_byte % 1 ~= 0 or end_byte % 1 ~= 0 then return ("there is no part of this text from %s to %s"):format(start_byte, end_byte) end
+	for _, byte_offset in ipairs({ start_byte, end_byte }) do
+		local byte = text:byte(byte_offset + 1) or 0
+		if byte >= 128 and byte < 192 then return ("byte %d is in the middle of a letter"):format(byte_offset) end
 	end
 	return nil
 end
 
-function M.any_reader(tools, readers)
-	--: is(tools, results.EventLoop); is(readers, List(DocumentReader))
+-- Creates a reader that supports the formats of all these readers. If several readers support a format, the first one reads it.
+function M.create_combined_reader(event_loop, readers)
+	--: is(event_loop, results.EventLoop); is(readers, List(DocumentReader))
 	--: returns(DocumentReader)
-	local formats, by_name = {}, {}
-	--: is(formats, List(Format)); is(by_name, Map(String, DocumentReader))
+	local formats, reader_by_format_name = {}, {}
+	--: is(formats, List(DocumentFormat)); is(reader_by_format_name, Map(String, DocumentReader))
 	for _, reader in ipairs(readers) do
-		for _, format in ipairs(reader.formats) do
-			if not by_name[format.name] then formats[#formats + 1], by_name[format.name] = format, reader end
+		for _, format in ipairs(reader.supported_formats) do
+			if not reader_by_format_name[format.name] then formats[#formats + 1], reader_by_format_name[format.name] = format, reader end
 		end
 	end
-	return { formats = formats, read = function(original, told)
-		local reader = by_name[original.format.name]
-		if not reader then return results.deliver_later(tools, told, results.failed(original.format.name .. " isn't supported")) end
-		return reader.read(original, told)
+	return { supported_formats = formats, read_document = function(serialized_document, callback)
+		local reader = reader_by_format_name[serialized_document.format.name]
+		if not reader then return results.deliver_later(event_loop, callback, results.failed(serialized_document.format.name .. " isn't supported")) end
+		return reader.read_document(serialized_document, callback)
 	end }
 end
 
-function M.format(formats, name)
-	--: is(formats, List(Format)); is(name, String)
-	--: returns(Optional(Format))
-	for _, one in ipairs(formats) do if one.name == name then return one end end
+function M.find_format_by_name(formats, name)
+	--: is(formats, List(DocumentFormat)); is(name, String)
+	--: returns(Optional(DocumentFormat))
+	for _, format in ipairs(formats) do if format.name == name then return format end end
 	return nil
 end
+
+M.Document, M.DocumentReader, M.DocumentWriter = Document, DocumentReader, DocumentWriter
+M.document_interface_function_effects = {
+	[Document.create_changed_document] = { changes_nothing_observable = true },
+	[Document.suggest_changes] = { changes_nothing_observable = true },
+	[Document.read_embedded_image] = { changes_nothing_observable = true },
+	[Document.find_source_range] = { changes_nothing_observable = true },
+	[DocumentReader.read_document] = { changes_nothing_observable = true },
+	[DocumentWriter.write_document] = { changes_nothing_observable = true },
+}
+--: is(M.document_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

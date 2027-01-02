@@ -16,7 +16,7 @@ return function(programs, sources)
 		if not sum or #sum ~= 64 then fail(opts.known .. " doesn't say which one is needed") end
 
 		local folder = programs.find_environment_variable("XDG_DATA_HOME") or (programs.find_environment_variable("HOME") or fail("there is no HOME")) .. "/.local/share"
-		folder = require("files.former_app_name").path_in(files, folder) .. "/libraries"
+		folder = folder .. "/pdog/libraries"
 
 		local there = folder .. "/" .. sum .. ".so"
 		if files.find_file_type(there) and programs.sha256_hex_from_file(there) == sum then return say("it's there already: " .. there) end
@@ -49,7 +49,7 @@ return function(programs, sources)
 			if built ~= sum then
 				fail("what came out isn't the same as expected, so it isn't used: " .. built .. ", and not " .. sum .. ". Alpine's compiler may have changed.")
 			end
-			assert(files.rename(work .. "/out/" .. opts.file, there))
+			assert(files.rename_and_replace(work .. "/out/" .. opts.file, there))
 		end, folder)
 		say("done: " .. opts.done)
 	end

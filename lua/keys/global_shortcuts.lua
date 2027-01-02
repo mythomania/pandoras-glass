@@ -1,18 +1,24 @@
--- Keys that call something up from anywhere, whichever program has the keyboard.
---
---   Keys: follow(wishes, follower): from started on, it hears of each press; Running.stop gives the keys back. All that a program wants are asked for at once, as some desktops ask the
---     person about them. Interrupted: the desktop refused, or the person did, or something isn't there that is needed for it
---   Wish: name: the same each time, by which the desktop remembers which key the person chose. what: what it does, for people
---     preferred: what it should be, if the person hasn't chosen anything yet and it isn't taken. key: as in the "key" of a window's event (window.window)
---   Heard: "assigned": how the person presses it now, for people; how: nil if there is no key for it. Where nobody says so, it isn't told. "pressed": time as in a window's events, nil if nobody knows
+-- Global shortcuts: keys that work whichever program has the keyboard focus.
 
---: Preferred = { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
---: ShortcutRequest = { name = String, description = String, preferred = Optional(Preferred) }
---: Assigned = { discriminator = "assigned", shortcut_request = ShortcutRequest, trigger_description = Optional(String) }
---: Pressed = { discriminator = "pressed", shortcut_request = ShortcutRequest, time = Optional(Number) }
---: Heard = OneOf(Assigned, Pressed)
+-- key: As in the key press events of window.window.
+--: ShortcutTrigger = { key_name = String, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean, has_super = Boolean }
+-- shortcut_id: Must always be the same for the same shortcut, since the desktop remembers the user's choice by it.
+-- description: What the shortcut does. The desktop can show it to the user.
+-- preferred_trigger: The desktop can ignore it, for example if the user has already chosen another one.
+--: ShortcutRequest = { shortcut_id = String, description = String, preferred_trigger = Optional(ShortcutTrigger) }
+-- trigger_description: The keys that the user has to press, as text to display. nil: The desktop reports none.
+--: ShortcutAssignedEvent = { discriminator = "assigned", shortcut_request = ShortcutRequest, trigger_description = Optional(String) }
+--: ShortcutPressedEvent = { discriminator = "pressed", shortcut_request = ShortcutRequest }
+--: GlobalShortcutEvent = OneOf(ShortcutAssignedEvent, ShortcutPressedEvent)
 local results = require("results")
 
---: Keys = { follow = Function({ List(ShortcutRequest), results.EventListener(Heard) }, { results.Operation }) }
+-- bind_shortcuts: Must be called once with all shortcuts, since some desktops ask the user about them. Interrupted if the desktop or the
+-- user refuses, or if the desktop doesn't support global shortcuts. Canceling the operation releases the shortcuts.
+local GlobalShortcuts = {} --: is_interface(GlobalShortcuts)
+function GlobalShortcuts.bind_shortcuts(shortcut_requests, shortcut_event_listener)
+	--: is(shortcut_requests, List(ShortcutRequest))
+	--: is(shortcut_event_listener, results.EventListener(GlobalShortcutEvent))
+	--: returns(results.Operation)
+end
 
-return {}
+return { GlobalShortcuts = GlobalShortcuts }

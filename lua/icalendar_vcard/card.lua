@@ -20,10 +20,32 @@ local sources = require("search.index_source")
 local M = {}
 
 --: local Running = results.Operation
---: Card = { key = String, text = String, replace = Optional(Function({ String, results.ResultCallback(Card) }, { Running })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
+local Card = {} --: is_interface(Card)
+Card.key = {} --: is_interface_field(Card.key, String)
+Card.text = {} --: is_interface_field(Card.text, String)
+Card.replace = {} --: is_interface_field(Card.replace, Optional(Function({ String, results.ResultCallback(Card) }, { Running })))
+Card.remove = {} --: is_interface_field(Card.remove, Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })))
 --: NewCard = { uid = String, text = String }
 --: Wanted = { component = String, from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: Cards = { list = Function({ Wanted, results.ResultCallback(List(Card)) }, { Running }), find_one = Function({ String, results.ResultCallback(Optional(Card)) }, { Running }), list_changes = Function({ changes.PreviousState, results.ResultCallback(changes.ChangeSet(Card)) }, { Running }), list_parts = Optional(Function({ String, results.ResultCallback(List(Card)) }, { Running })), add_card = Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })), remove_all = Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
+local Cards = {} --: is_interface(Cards)
+function Cards.list(wanted_cards, on_cards_listed)
+	--: is(wanted_cards, Wanted)
+	--: is(on_cards_listed, results.ResultCallback(List(Card)))
+	--: returns(Running)
+end
+function Cards.find_one(card_key, on_card_found)
+	--: is(card_key, String)
+	--: is(on_card_found, results.ResultCallback(Optional(Card)))
+	--: returns(Running)
+end
+function Cards.list_changes(previous_change_state, on_changes_listed)
+	--: is(previous_change_state, changes.PreviousState)
+	--: is(on_changes_listed, results.ResultCallback(changes.ChangeSet(Card)))
+	--: returns(Running)
+end
+Cards.list_parts = {} --: is_interface_field(Cards.list_parts, Optional(Function({ String, results.ResultCallback(List(Card)) }, { Running })))
+Cards.add_card = {} --: is_interface_field(Cards.add_card, Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })))
+Cards.remove_all = {} --: is_interface_field(Cards.remove_all, Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })))
 --: Changed = { discriminator = OneOf("added", "changed", "removed"), card = Card }
 
 --: function ToFind(T) return { event_loop = results.EventLoop, poll_ms = Number, card_store = Cards, item_from_card = Function({ Card }, { Optional(T) }), find_one = Function({ String, results.ResultCallback(Optional(T)) }, { Running }), properties_of = Function({ T }, { List(property.Property) }) } end
@@ -111,5 +133,7 @@ function M.subscribe_by_polling(tools, poll_ms, cards, given)
 		steps.operation.cancel()
 	end }
 end
+
+M.Card, M.Cards = Card, Cards
 
 return M

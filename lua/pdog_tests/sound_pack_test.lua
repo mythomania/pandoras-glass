@@ -13,15 +13,15 @@ local CONFIG = [=[{"config_version":2,"name":"Clicks","author":"Me","definition_
 -- Opens a folder with these files. Returns the view, or nil if it isn't shown as a sound pack, and what happened: played: the number of sounds
 local function open(files, output_error_message)
 	local events = { played = 0 }
-	local output = { problem = output_error_message, keep_ready = function() end, play = function()
+	local output = { error_message = output_error_message, set_kept_ready = function() end, play = function()
 		events.played = events.played + 1
-		return { has_playback_ended = false, stop = function() end }
+		return { has_ended = false, stop = function() end }
 	end }
 	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, subarray = function() end } end
 	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
 		pack_sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
-			callback({ sounds = { { rate = 1000, channels = 1, length = 1, is_measured = true } }, close = function() end, sound = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
+			callback({ sound_tracks = { { samples_per_second = 1000, channels = 1, duration_seconds = 1, is_duration_measured = true } }, close = function() end, read_samples = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
 		end } })
 	local reach = { create_sibling_address = function(_, name) return FOLDER .. "/" .. name end, create_read_result_address = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
 		find_resource = function(address, callback)
@@ -49,14 +49,14 @@ local function page_texts(view)
 		for _, child in ipairs(element.children or {}) do visit(child) end
 	end
 	local page = view.page()
-	for _, element in ipairs(page.top) do visit(element) end
+	for _, element in ipairs(page.header_elements) do visit(element) end
 	return table.concat(texts, "\n"), page
 end
 
 function T.shows_the_pack_and_its_errors()
 	local texts, page = page_texts(open({ ["config.json"] = CONFIG, ["a.wav"] = "sound" }))
 	eq(texts, "Clicks\nBy Me\nMechvibes sound pack, format 2\nPress or click a key to play its sound.\nKeyQQ: unknown key name.\nRandom pitch isn't supported.\nShow files")
-	eq(page.main.marks[1].key, "Escape")
+	eq(page.main_element.marks[1].key, "Escape")
 end
 
 function T.shows_decoding_and_output_errors()
@@ -80,9 +80,9 @@ function T.plays_on_press_and_on_release()
 	view.key_moved(31, true) eq(events.played, 2)
 	local page = view.page()
 	local bounds
-	for _, mark in ipairs(page.main.marks) do if mark.key == "KeyA" then bounds = mark end end
-	page.main.plane.hand.on_pointer_down({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
-	page.main.plane.hand.on_pointer_up() eq(events.played, 4)
+	for _, mark in ipairs(page.main_element.marks) do if mark.key == "KeyA" then bounds = mark end end
+	page.main_element.plane_view.tool.on_pointer_down({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
+	page.main_element.plane_view.tool.on_pointer_up() eq(events.played, 4)
 end
 
 return T

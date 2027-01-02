@@ -4,6 +4,10 @@
 --   Answer: a value worked out from the text. text: the value, as people write it. note: what it's the answer to, or where it's from
 
 --: Answer = { discriminator = "answer", text = String, secondary_text = String }
---: AnswerProvider = { read = Function({ String }, { List(Answer) }) }
+local AnswerProvider = {} --: is_interface(AnswerProvider)
+function AnswerProvider.read(query_text)
+	--: is(query_text, String)
+	--: returns(List(Answer))
+end
 
-return {}
+return { AnswerProvider = AnswerProvider }

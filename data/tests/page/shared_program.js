@@ -2,7 +2,7 @@
 import stand_ins from "./handed.js";
 import { live } from "./live.js";
 import stamp from "./stamp.js";
-import { reader, track_reads } from "./object_store/change_tracking.js";
+import { create_change_reader, track_reads } from "./object_store/change_tracking.js";
 
 const problems = [];
 const line = live({ stamp, say: (problem) => problems.push(problem.discriminator) });
@@ -16,7 +16,7 @@ function show() {
 	});
 	shown.textContent = text;
 }
-const part = reader(() => queueMicrotask(show));
+const part = create_change_reader(() => queueMicrotask(show));
 show();
 Object.assign(globalThis, {
 	problems, songs,

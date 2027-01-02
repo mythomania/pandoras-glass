@@ -20,7 +20,7 @@
 --   First, before any request, there is one answer without an id: { is = "hello" }
 local json = require("web.json")
 local messages = require("object_store.length_prefixed_messages")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -33,7 +33,7 @@ function M.framed(fields, body)
 	--: is(body, String)
 	--: returns(String)
 	-- Names and paths can have any bytes in them.
-	return messages.framed(json.serialize_surrogateescape({ discriminator = "object", fields = fields }) .. "\n" .. body)
+	return messages.encode_message(json.serialize_surrogateescape({ discriminator = "object", fields = fields }) .. "\n" .. body)
 end
 
 -- nil for what isn't one.
@@ -42,7 +42,7 @@ function M.read(message)
 	--: returns(Optional(Fields), String)
 	local stop = message:find("\n", 1, true)
 	if not stop then return nil, "" end
-	return schema.fields((json.parse_surrogateescape(message:sub(1, stop - 1)))), message:sub(stop + 1)
+	return schema.fields_from_json((json.parse_surrogateescape(message:sub(1, stop - 1)))), message:sub(stop + 1)
 end
 
 function M.texts(value)
@@ -50,7 +50,7 @@ function M.texts(value)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.text(one) end
+	for _, one in ipairs(schema.items_from_json(value) or {}) do all[#all + 1] = schema.text_from_json(one) end
 	return all
 end
 

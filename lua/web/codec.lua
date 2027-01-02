@@ -30,6 +30,7 @@ local M = {}
 -- call(argument, result_path, callback): result_path is the path of the result, below which the objects in it get their addresses.
 -- subscribe_to_events(result_path, callback): Only for methods that report events. `call` fails for these.
 --: RemoteMethod = { side_effects = SideEffects, item_method_name = Optional(String), can_destroy_data = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ EncodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
+--: is_data_type(RemoteMethod)
 -- type_name: Such as "folders.folder.Folder".
 -- object_json: The complete object, with its address and the names of its methods.
 --: RegisteredObject = { address = String, type_name = String, object_json = String, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
@@ -47,7 +48,24 @@ local M = {}
 -- create_item_path(path, key, item_number): Returns the path of a list item. Only on the computer. The number is used if key is nil.
 -- send_request: Only in the page.
 -- subscribe_to_events(address, method_name, callback): Only in the page. nil if the page doesn't support subscriptions.
---: Endpoint = { register_object = Function({ String, String, String, Map(String, RemoteMethod) }, { RegisteredObject }), find_object = Function({ String }, { Optional(RegisteredObject) }), create_item_path = Function({ String, Optional(String), Number }, { String }), send_request = Function({ CallRequest, Function({ DecodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })) }
+local Endpoint = {} --: is_interface(Endpoint)
+function Endpoint.register_object(object_path, type_name, fields_json, remote_methods)
+	--: is(object_path, String); is(type_name, String); is(fields_json, String); is(remote_methods, Map(String, RemoteMethod))
+	--: returns(RegisteredObject)
+end
+function Endpoint.find_object(object_address)
+	--: is(object_address, String)
+	--: returns(Optional(RegisteredObject))
+end
+function Endpoint.create_item_path(list_path, item_key, item_number)
+	--: is(list_path, String); is(item_key, Optional(String)); is(item_number, Number)
+	--: returns(String)
+end
+function Endpoint.send_request(call_request, on_response)
+	--: is(call_request, CallRequest); is(on_response, Function({ DecodedResult }, {}))
+	--: returns(results.Operation)
+end
+Endpoint.subscribe_to_events = {} --: is_interface_field(Endpoint.subscribe_to_events, Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })))
 -- write(value, path): Returns the value as JSON. `path` is the path of the value, below which the objects in it get their addresses.
 -- read(json_value): Returns the value. Raises an error for another type, because the JSON is untrusted.
 -- key_from_value(value): Returns the field marked results.Key, or nil if the type has none.
@@ -316,4 +334,5 @@ function M.list_page(item_codec, endpoint)
 	end, key_from_value = no_key, types_hash = item_codec.types_hash }
 end
 
+M.Endpoint = Endpoint
 return M

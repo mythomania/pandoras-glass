@@ -1,58 +1,262 @@
--- Direct, blocking access to all files of the computer, implemented by linux.files and windows.files. Only for modules that are trusted with everything; others get Folders
--- (folders.folder). Functions that can fail return nil, or false, and a reason that includes the path.
+-- Direct, blocking access to all files of the computer. linux.files and windows.files implement it. Only for modules that may access
+-- everything; others get a folders.folder.Folder.
 --
--- Paths have the form of lua/path.lua on every system: names separated by "/", starting with "/". On Windows the first is a drive ("/C:/Users/me"), or "/UNC/server/share".
+-- On every system, paths have the form described in lua/path.lua: names separated by "/", starting with "/". On Windows, the first name is
+-- a drive ("/C:/Users/me"), or the path starts with "/UNC/server/share". A path that contains a zero byte is treated as one that doesn't
+-- exist.
 --
---   File: read(count) -> at most that many bytes, "" at the end. fill(room) -> the number of bytes read, fewer only at the end. bytes(from, count): doesn't move the position
---     seek(offset), size(), close(); write(bytes) writes at the position. sync() waits until the content is on the disk, but not the name: see sync_dir
---   open(path), create(path): a new file that only this user can access; fails if it exists. in_memory(name, bytes): a file without a path
---   read_file(path) -> its bytes. replace_file(path, bytes, may_be_lost): atomic; creates the directory. It waits for the disk (often some ms, sometimes seconds), so the program itself uses files.save_queue
---     instead. may_be_lost: it doesn't wait, but after a power cut, the file may be missing or empty
---   stat(path): follows links. status(path): doesn't. kind(path) -> "dir", "file" for everything else that exists, or nil; follows links. is_link(path)
---   is_free(path): true only if nothing exists there, not if that can't be determined
---   list(path) -> the content of a directory, by name
---   list_sized(path) -> a Sized: the content of a directory with the size of each file, for going through very many: read as it's asked for, in the order that the directory
---     has. nil where the system has nothing faster than list and status. device: of the directory. next() -> name, whether it's a directory, and its size: that of a file,
---     0 for a link and anything else; nil at the end, also if it can't be read further. One that is removed meanwhile is left out. close(): as soon as no more is asked
---   realpath(path), cwd()
---   sync_dir(path): waits until the names in it are on the disk. make_private(path): creates a directory that only this user can access, and its parents, unless it exists
---   rename(from, to): replaces what has the new name. rename_to_free(from, to), add_name(from, to), make_link(leads_to, path), make_dir(path): fail if the name exists. read_link(path)
---   make_unsynced_dir(path), make_unsynced_link(leads_to, path): as make_dir and make_link, but a power cut can undo them until sync_file_system(path), which waits for everything that was written to that file
---     system. nil where the system can't do that. set_changed(path, seconds, ns): the mtime; nil where that isn't supported
---   attributes(path), set_attribute(path, name, text), remove_attribute(path, name): extended attributes, where supported. They follow links
---   hold(path, follows) -> { path, status(), close() }: a handle to exactly this item, or nil and why. held.path refers to it, and held.path .. "/NAME" to its content, even if it's
---     renamed; on Windows, it can't be renamed while it's held. follows: whether to follow a link
---   exchange(one, other): swaps two names atomically; nil and why where that isn't supported
---   can_write(path): whether the file's own permissions allow writing. Replacing a file only requires those of its folder
---   set_rights(path, rights): as in Status. Systems with other permissions use the closest match
---   is_encrypted(path): whether it's encrypted individually, with its own key, regardless of disk encryption. nil: unknown
---   remove(path): a file or a link. remove_dir(path): an empty directory
---   shown(path) -> the path in the notation of this system
---   written(text) -> the path for text in that notation, absolute or relative to the working directory, or nil
---
---   Heard(what, name): an event in a folder watched by linux.watcher or windows.file_watcher. name: in the folder, or "" for the folder itself. what: "gone", or "went" for the folder itself: it
---     no longer exists, and no events follow; "lost": events were dropped, so list it again. Anything else is a change, with system-specific names
+-- A function that fails returns nil and an error message that contains the path.
 local memories = require("bind.memory")
 local path = require("path")
 
+-- The callback of linux.watcher and windows.file_watcher for an event in a watched directory. Takes the event type and the name of the
+-- item, which is "" for the directory itself. Event types:
+-- "gone": The directory doesn't exist any more, and no events follow.
+-- "went": An item was moved out of the directory, or the directory itself was moved, after which no events follow.
+-- "lost": Events were dropped, so the directory has to be listed again.
+-- Every other event type means a change, and its name depends on the system.
 --: FileSystemEventCallback = Function({ String, String }, {})
---: Attribute = { name = String, text = String }
--- rights: 3 octal digits for user, group and others, each a sum of read (4), write (2) and run (1). number: the inode number, unique on a `device`, but reused after deletion.
--- born: distinguishes items that had the same number, such as the creation time; "" if unknown.
--- volume(path): what tells the file system that the item itself is on apart from every other one, also after the computer started anew, which `device` doesn't do on every file
---   system; nil: it can't be looked at. Where there is no such function, nothing better than `device` is known.
--- is_in_memory(path): whether the file system that it's on is only in memory, so that all of it is gone when the computer starts anew. Where there is no such function, none is known to be.
--- is_sticky: a directory in which only the owner of an item can remove or rename it (the sticky bit); nil: not so, or the system has nothing like it.
--- places: the number of hard links. ctime: the time of the last change of content or metadata. Programs can't set it
---: Status = { file_type = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, hard_link_count = Number, size = Number, mtime = Number, mtime_nsec = Number, ctime = Number, ctime_nsec = Number, born = String, is_hidden = Optional(Boolean), is_sticky = Optional(Boolean) }
---: DirectoryIterator = {
---:   device = Number,
---:   next = Function({}, { Optional(String), Boolean, Number }),
---:   close = Function({}, {}),
+-- The attributes that programs have set, without the prefix "user." that they have on Linux (xattr(7)).
+--: ExtendedAttribute = { name = String, text = String }
+-- What status() returns about an item, without following a link.
+-- permission_bits: The lower 9 bits of st_mode (inode(7)). Windows only distinguishes whether a file can be written to and, by its name,
+--   whether it's a program.
+-- inode_number: Unique within a device_id. It's reused after the item was deleted.
+-- birth_time: Distinguishes items that had the same inode number. "" if unknown.
+-- mtime, ctime: In seconds since 1970. ctime is the time of the last change of the content or the metadata, and programs can't set it.
+-- has_sticky_bit: Only the owner of an item in this directory can rename or remove it. nil if that isn't so, or if the system doesn't have
+--   such a bit.
+--: FileStatus = { file_type = OneOf("file", "dir", "link", "other"), permission_bits = Number, inode_number = Number, device_id = Number, hard_link_count = Number, size = Number, mtime = Number, mtime_nsec = Number, ctime = Number, ctime_nsec = Number, birth_time = String, is_hidden = Optional(Boolean), has_sticky_bit = Optional(Boolean) }
+-- The entries of a directory in the order in which the file system has them, read while they are requested.
+-- device_id: Of the directory.
+-- next(): Returns the next name, whether it's a directory, and its size in bytes, which is 0 for anything but a file. Returns nil at the
+--   end, and also if the directory can't be read any further. Skips items that were removed in the meantime.
+-- close(): Has to be called once no more entries are needed.
+local DirectoryIterator = {} --: is_interface(DirectoryIterator)
+DirectoryIterator.device_id = {} --: is_interface_field(DirectoryIterator.device_id, Number)
+function DirectoryIterator.next()
+	--: returns(Optional(String), Boolean, Number)
+end
+function DirectoryIterator.close()
+	--: returns()
+end
+-- Refers to one item, even if it's renamed or another item gets its path. On Windows, it can't be renamed while the handle is open.
+-- path: Leads to this item. path .. "/NAME" leads to an item in it.
+local ItemHandle = {} --: is_interface(ItemHandle)
+ItemHandle.path = {} --: is_interface_field(ItemHandle.path, String)
+function ItemHandle.status()
+	--: returns(Optional(FileStatus), Optional(String))
+end
+function ItemHandle.close()
+	--: returns()
+end
+-- An open file with a position, at which read, read_into and write continue.
+-- read_into(buffer): Returns the number of bytes read, which is less than the size of the buffer only at the end of the file.
+-- read(max_byte_count): Returns "" at the end of the file.
+-- seek(offset): From the start of the file.
+-- size(): In bytes.
+-- read_at(offset, byte_count): Returns fewer bytes only at the end of the file. Neither uses nor changes the position.
+-- sync(): Waits until the disk has the content. The name is stored separately: see FileSystem.sync_directory.
+--: OpenFile = {
+--:   path = String,
+--:   read_into = Method({ memories.Bytes }, { Optional(Number), Optional(String) }),
+--:   read = Method({ Number }, { Optional(String), Optional(String) }),
+--:   seek = Method({ Number }, { Optional(Boolean), Optional(String) }),
+--:   size = Method({}, { Optional(Number), Optional(String) }),
+--:   read_at = Method({ Number, Number }, { Optional(memories.View), Optional(String) }),
+--:   write = Method({ memories.View }, { Optional(Boolean), Optional(String) }),
+--:   sync = Method({}, { Optional(Boolean), Optional(String) }),
+--:   close = Method({}, {}),
 --: }
---: ItemHandle = { path = String, status = Function({}, { Optional(Status), Optional(String) }), close = Function({}, {}) }
---: File = { path = String, fill = Method({ memories.Bytes }, { Optional(Number), Optional(String) }), read = Method({ Number }, { Optional(String), Optional(String) }), seek = Method({ Number }, { Optional(Boolean), Optional(String) }), size = Method({}, { Optional(Number), Optional(String) }), bytes = Method({ Number, Number }, { Optional(memories.View), Optional(String) }), write = Method({ memories.View }, { Optional(Boolean), Optional(String) }), sync = Method({}, { Optional(Boolean), Optional(String) }), close = Method({}, {}) }
---: Files = { is_in_memory = Optional(Function({ String }, { Optional(Boolean) })), volume = Optional(Function({ String }, { Optional(String) })), list_sized = Optional(Function({ String }, { Optional(DirectoryIterator), Optional(String) })), set_changed = Optional(Function({ String, Number, Number }, { Optional(Boolean), Optional(String) })), make_unsynced_dir = Optional(Function({ String }, { Optional(Boolean), Optional(String) })), make_unsynced_link = Optional(Function({ String, String }, { Optional(Boolean), Optional(String) })), sync_file_system = Optional(Function({ String }, { Optional(Boolean), Optional(String) })), open = Function({ String }, { Optional(File), Optional(String) }), create = Function({ String }, { Optional(File), Optional(String) }), in_memory = Function({ String, String }, { Optional(File), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), stat = Function({ String }, { Optional(path.Stat), Optional(String) }), status = Function({ String }, { Optional(Status), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), is_link = Function({ String }, { Boolean }), is_free = Function({ String }, { Boolean }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), cwd = Function({}, { Optional(String), Optional(String) }), sync_dir = Function({ String }, { Optional(Boolean), Optional(String) }), make_private = Function({ String }, { Optional(Boolean), Optional(String) }), rename = Function({ String, String }, { Optional(Boolean), Optional(String) }), rename_to_free = Function({ String, String }, { Optional(Boolean), Optional(String) }), is_encrypted = Function({ String }, { Optional(Boolean) }), exchange = Function({ String, String }, { Optional(Boolean), Optional(String) }), open_item_handle = Function({ String, Boolean }, { Optional(ItemHandle), Optional(String) }), add_name = Function({ String, String }, { Optional(Boolean), Optional(String) }), make_link = Function({ String, String }, { Optional(Boolean), Optional(String) }), read_link = Function({ String }, { Optional(String), Optional(String) }), attributes = Function({ String }, { Optional(List(Attribute)), Optional(String) }), set_attribute = Function({ String, String, String }, { Optional(Boolean), Optional(String) }), remove_attribute = Function({ String, String }, { Optional(Boolean), Optional(String) }), can_write = Function({ String }, { Boolean }), set_rights = Function({ String, Number }, { Optional(Boolean), Optional(String) }), make_dir = Function({ String }, { Optional(Boolean), Optional(String) }), remove_dir = Function({ String }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), native_path_from_path = Function({ String }, { String }), path_from_native_path = Function({ String }, { Optional(String) }) }
+-- Functions that are missing where the system has nothing like them:
+-- is_on_memory_file_system(path): Returns whether the content is lost when the computer restarts. Returns nil if it can't be determined.
+-- find_volume_id(path): Returns an identifier of the file system, or its subvolume, that the item itself is on. In contrast to device_id,
+--   it stays the same after a restart on every file system. Returns nil if it can't be determined.
+-- iterate_directory_with_sizes(path): Faster than list_directory and status for very large directories. Doesn't follow a link.
+-- set_modification_time(path, seconds, nanoseconds): Follows links.
+-- create_directory_without_sync(path), create_link_without_sync(target, path): Like create_directory and create_link, but they can be lost
+--   in a power cut until sync_file_system has been called.
+-- sync_file_system(path): Waits until the disk has everything that was written to the file system of the path.
+--
+-- Reading and writing whole files:
+-- create_private_file(path): Creates a file that only this user can access and opens it for writing. Fails if the path exists.
+-- create_memory_file(name, bytes): Creates a file that has no path. Its position is at its end. The name is only used in error messages.
+-- replace_file(path, bytes): Replaces the file atomically, or creates it and its directories. Waits until the disk has it, which often
+--   takes some ms and sometimes seconds, so the app itself uses files.save_queue.
+-- replace_file_without_sync(path, bytes): The same without waiting. After a power cut, the file can be missing or empty.
+--
+-- Looking at items:
+-- stat(path): Follows links. status(path) doesn't.
+-- find_file_type(path): Returns "dir", or "file" for anything else that exists. Follows links. Returns nil if nothing is there or it can't
+--   be determined.
+-- is_path_free(path): Returns true only if nothing has this path, and false if that can't be determined.
+-- list_directory(path): Returns the entries sorted by name.
+-- is_encrypted_individually(path): Returns whether the file system encrypts this item with a key of its own, regardless of disk encryption.
+--   Returns nil if unknown.
+-- can_write(path): Returns whether the permissions allow writing to the content. Replacing a file only requires permission for its
+--   directory.
+-- list_extended_attributes(path), set_extended_attribute(path, name, text), remove_extended_attribute(path, name): Follow links. Removing
+--   an attribute that doesn't exist succeeds.
+-- open_item_handle(path, follows_link)
+--
+-- Changing names:
+-- sync_directory(path): Waits until the disk has the names in this directory.
+-- create_private_directories(path): Creates the directory, which only this user can access, and its missing parents. Does nothing if it
+--   exists.
+-- rename_and_replace(old_path, new_path): Replaces what has the new name.
+-- rename_without_replacing(old_path, new_path): Fails if the new name exists. Where the file system can't check that in the same step, such
+--   as NFS, it checks before.
+-- exchange_names(path, other_path): Exchanges the names of two items atomically. Fails where the file system can't do that, such as NFS,
+--   and on Windows.
+-- create_hard_link(existing_path, new_path), create_link(target, path), create_directory(path): Fail if the path exists.
+-- set_permissions(path, permission_bits): Follows links.
+--
+-- Paths in the notation of this system:
+-- path_from_native_path(text): Resolves a relative path against the working directory. Returns nil if the text isn't a path.
+local FileSystem = {} --: is_interface(FileSystem)
+FileSystem.is_on_memory_file_system = {} --: is_interface_field(FileSystem.is_on_memory_file_system, Optional(Function({ String }, { Optional(Boolean) })))
+FileSystem.find_volume_id = {} --: is_interface_field(FileSystem.find_volume_id, Optional(Function({ String }, { Optional(String) })))
+FileSystem.iterate_directory_with_sizes = {} --: is_interface_field(FileSystem.iterate_directory_with_sizes, Optional(Function({ String }, { Optional(DirectoryIterator), Optional(String) })))
+FileSystem.set_modification_time = {} --: is_interface_field(FileSystem.set_modification_time, Optional(Function({ String, Number, Number }, { Optional(Boolean), Optional(String) })))
+FileSystem.create_directory_without_sync = {} --: is_interface_field(FileSystem.create_directory_without_sync, Optional(Function({ String }, { Optional(Boolean), Optional(String) })))
+FileSystem.create_link_without_sync = {} --: is_interface_field(FileSystem.create_link_without_sync, Optional(Function({ String, String }, { Optional(Boolean), Optional(String) })))
+FileSystem.sync_file_system = {} --: is_interface_field(FileSystem.sync_file_system, Optional(Function({ String }, { Optional(Boolean), Optional(String) })))
+function FileSystem.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.create_private_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.create_memory_file(file_name, file_content)
+	--: is(file_name, String); is(file_content, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.replace_file(file_path, file_content)
+	--: is(file_path, String); is(file_content, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.replace_file_without_sync(file_path, file_content)
+	--: is(file_path, String); is(file_content, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.stat(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(path.Stat), Optional(String))
+end
+function FileSystem.status(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(FileStatus), Optional(String))
+end
+function FileSystem.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function FileSystem.is_link(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.is_path_free(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(path.DirectoryEntry)), Optional(String))
+end
+function FileSystem.realpath(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.get_working_directory()
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.sync_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_private_directories(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.rename_and_replace(source_path, destination_path)
+	--: is(source_path, String); is(destination_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.rename_without_replacing(source_path, destination_path)
+	--: is(source_path, String); is(destination_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.is_encrypted_individually(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(Boolean))
+end
+function FileSystem.exchange_names(first_path, second_path)
+	--: is(first_path, String); is(second_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.open_item_handle(item_path, is_followed)
+	--: is(item_path, String); is(is_followed, Boolean)
+	--: returns(Optional(ItemHandle), Optional(String))
+end
+function FileSystem.create_hard_link(target_path, link_path)
+	--: is(target_path, String); is(link_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_link(target_path, link_path)
+	--: is(target_path, String); is(link_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.read_link(link_path)
+	--: is(link_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.list_extended_attributes(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(List(ExtendedAttribute)), Optional(String))
+end
+function FileSystem.set_extended_attribute(item_path, attribute_name, attribute_value)
+	--: is(item_path, String); is(attribute_name, String); is(attribute_value, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_extended_attribute(item_path, attribute_name)
+	--: is(item_path, String); is(attribute_name, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.can_write(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.set_permissions(item_path, permission_bits)
+	--: is(item_path, String); is(permission_bits, Number)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_empty_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_file_or_link(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.native_path_from_path(item_path)
+	--: is(item_path, String)
+	--: returns(String)
+end
+function FileSystem.path_from_native_path(native_path_text)
+	--: is(native_path_text, String)
+	--: returns(Optional(String))
+end
 
--- ELSEWHERE: why rename_to_free fails when both names are on different file systems, or different subvolumes of one.
-return { ELSEWHERE = "it's on another file system" }
+-- DIFFERENT_FILE_SYSTEM: The error message of rename_without_replacing on Linux if the two names are on different file systems, or on
+--   different subvolumes of one.
+return { DIFFERENT_FILE_SYSTEM = "it's on another file system", DirectoryIterator = DirectoryIterator, ItemHandle = ItemHandle, FileSystem = FileSystem }

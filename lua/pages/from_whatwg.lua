@@ -1,24 +1,29 @@
--- Writes what lua/pages/html.lua has to know of names and charsets into lua/pages/:
+-- Generates the tables of the HTML and Encoding standards that lua/pages/html.lua and lua/unicode/encodings.lua use:
 --
 --   bin/luajit lua/pages/from_whatwg.lua FOLDER [OUT-FOLDER [ENCODINGS-FILE]]
 --
--- FOLDER holds entities.json from https://html.spec.whatwg.org/ and encodings.json and indexes.json from https://encoding.spec.whatwg.org/.
+-- FOLDER contains entities.json from https://html.spec.whatwg.org/, and encodings.json and indexes.json from
+-- https://encoding.spec.whatwg.org/.
 --
--- entities.lua: what "&name;" stands for, by the name with its ";", and without it where that can be missing.
--- charsets.lua: labels: which charset is meant by a name, both small; bytes: for those with a single byte a letter, what the
--- bytes from 128 to 255 stand for, as UTF-8, with U+FFFD for those that stand for nothing.
+-- entities.lua: The characters of each named character reference. The names include the ";", and names that are valid without it are also
+-- listed without it. charsets.lua:
+--   encoding_names_by_label: The name of the encoding for each label, both in lowercase.
+--   single_byte_characters: For each single-byte encoding, the characters of the bytes 128 to 255 in UTF-8. U+FFFD stands for a byte
+--   without a character.
 --
--- lua/unicode/encodings_data.lua (or ENCODINGS-FILE): the characters of the encodings with two bytes a letter, each by its pointer in the
--- standard, as differences from the one before, so that Git needs 65 KB for all of them instead of 145:
---   A digit is a character from "#" on without the backslash, 0 to 89. "!" and a number: so many pointers without a character. A number alone: the difference d
---   from the last character, as 2d, or as -2d-1 if it's negative. A number n below 30 is one digit; below 930 two, 30 + (n-30)/90 first; else three, 40 + (n-930)/8100 first.
--- gb18030_from, gb18030_to: where the ranges with four bytes begin, as pointers, and as code points.
+-- lua/unicode/encodings_data.lua (or ENCODINGS-FILE): The indexes of the multi-byte encodings. An index is encoded as the differences
+-- between the code points of consecutive pointers, so that Git needs 65 KB for all of them instead of 145:
+--   Digits are the characters from "#" to "~" without the backslash, with the values 0 to 89.
+--   "!" and a number: this many pointers without a character. A number alone: the difference d from the previous code point, as 2d, or as
+--   -2d-1 if it's negative. A number n below 30 has one digit; below 930 two, of which the first is 30 + (n-30)/90; otherwise three, of
+--   which the first is 40 + (n-930)/8100. gb18030_range_pointers, gb18030_range_code_points: The starts of the four-byte ranges of gb18030,
+--   as pointers and as code points.
 local root = arg[0]:match("^(.*)lua/pages/[^/]*$")
 local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local modules = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/")
 local json, utf8 = modules.require("web.json"), modules.require("unicode.utf8")
 local folder = assert(arg[1], "lua/pages/from_whatwg.lua FOLDER [OUT-FOLDER [ENCODINGS-FILE]]")
-local out = arg[2] or root .. "lua/pages"
+local output_folder = arg[2] or root .. "lua/pages"
 local floor = math.floor
 
 local function load_json(name)
@@ -38,51 +43,49 @@ local function quoted(text)
 	return '"' .. text:gsub('[%z\1-\31"\\\127]', function(c) return ("\\%03d"):format(c:byte()) end) .. '"'
 end
 
--- How many code points.
-local function length(text) return select(2, text:gsub("[^\128-\191]", "")) end
+local function count_code_points(text) return select(2, text:gsub("[^\128-\191]", "")) end
 
--- The items with commas, in lines of about 150 characters.
-local WIDTH = 150
-local function lines(items)
-	local all, line, long = {}, {}, 1
+local MAX_LINE_LENGTH = 150
+local function format_list_items(items)
+	local lines, line, line_length = {}, {}, 1
 	for _, item in ipairs(items) do
-		if long + length(item) > WIDTH then
-			all[#all + 1] = "\t" .. table.concat(line, ", ") .. ","
-			line, long = {}, 1
+		if line_length + count_code_points(item) > MAX_LINE_LENGTH then
+			lines[#lines + 1] = "\t" .. table.concat(line, ", ") .. ","
+			line, line_length = {}, 1
 		end
 		line[#line + 1] = item
-		long = long + length(item) + 2
+		line_length = line_length + count_code_points(item) + 2
 	end
-	all[#all + 1] = "\t" .. table.concat(line, ", ") .. ","
-	return table.concat(all, "\n")
+	lines[#lines + 1] = "\t" .. table.concat(line, ", ") .. ","
+	return table.concat(lines, "\n")
 end
 
 local DIGITS = {}
 for code = 35, 126 do
 	if code ~= 92 and #DIGITS < 90 then DIGITS[#DIGITS + 1] = string.char(code) end
 end
-local function digit(n) return DIGITS[n + 1] end
-local function number(n)
-	if n < 30 then return digit(n) end
-	if n < 930 then return digit(30 + floor((n - 30) / 90)) .. digit((n - 30) % 90) end
-	n = n - 930
-	return digit(40 + floor(n / 8100)) .. digit(floor(n / 90) % 90) .. digit(n % 90)
+local function encode_digit(value) return DIGITS[value + 1] end
+local function encode_number(number)
+	if number < 30 then return encode_digit(number) end
+	if number < 930 then return encode_digit(30 + floor((number - 30) / 90)) .. encode_digit((number - 30) % 90) end
+	number = number - 930
+	return encode_digit(40 + floor(number / 8100)) .. encode_digit(floor(number / 90) % 90) .. encode_digit(number % 90)
 end
 
--- index: a list of code points, or null for a pointer without a character
-local function differences(index)
-	local parts, last, gap = {}, 0, 0
-	for _, code in ipairs(index) do
-		if type(code) ~= "number" then
+-- index: The code points by pointer. JSON's null is a pointer without a character.
+local function encode_index(index)
+	local parts, previous_code_point, gap = {}, 0, 0
+	for _, code_point in ipairs(index) do
+		if type(code_point) ~= "number" then
 			gap = gap + 1
 		else
 			if gap > 0 then
-				parts[#parts + 1] = "!" .. number(gap)
+				parts[#parts + 1] = "!" .. encode_number(gap)
 				gap = 0
 			end
-			local difference = code - last
-			last = code
-			parts[#parts + 1] = number(difference >= 0 and 2 * difference or -2 * difference - 1)
+			local difference = code_point - previous_code_point
+			previous_code_point = code_point
+			parts[#parts + 1] = encode_number(difference >= 0 and 2 * difference or -2 * difference - 1)
 		end
 	end
 	return table.concat(parts)
@@ -92,39 +95,39 @@ local entities, names, items = load_json("entities.json").fields, {}, {}
 for name in pairs(entities) do names[#names + 1] = name end
 table.sort(names)
 for i, name in ipairs(names) do items[i] = ('["%s"] = %s'):format(name:sub(2), quoted(entities[name].fields.characters)) end
-write(out .. "/entities.lua", "https://html.spec.whatwg.org/entities.json",
-	"local names = {\n", lines(items), "\n}\n--: is(names, Map(String, String))\nreturn names\n")
+write(output_folder .. "/entities.lua", "https://html.spec.whatwg.org/entities.json",
+	"local characters_by_name = {\n", format_list_items(items), "\n}\n--: is(characters_by_name, Map(String, String))\nreturn characters_by_name\n")
 
 local indexes = load_json("indexes.json").fields
-local labels, bytes = {}, {}
+local label_items, character_lines = {}, {}
 for _, group in ipairs(load_json("encodings.json").items) do
-	for _, one in ipairs(group.fields.encodings.items) do
-		local name = one.fields.name:lower()
-		for _, label in ipairs(one.fields.labels.items) do labels[#labels + 1] = ('["%s"] = "%s"'):format(label, name) end
-		-- ISO-8859-8-I differs only in the order in which letters are written.
+	for _, encoding in ipairs(group.fields.encodings.items) do
+		local name = encoding.fields.name:lower()
+		for _, label in ipairs(encoding.fields.labels.items) do label_items[#label_items + 1] = ('["%s"] = "%s"'):format(label, name) end
+		-- ISO-8859-8-I has the same characters as ISO-8859-8, but in logical order.
 		local index = indexes[name == "iso-8859-8-i" and "iso-8859-8" or name]
 		if group.fields.heading == "Legacy single-byte encodings" and index then
 			assert(#index.items == 128)
 			local characters = {}
-			for i, code in ipairs(index.items) do characters[i] = utf8.char(type(code) == "number" and code or 0xFFFD) end
-			bytes[#bytes + 1] = ('\t["%s"] = %s,'):format(name, quoted(table.concat(characters)))
+			for i, code_point in ipairs(index.items) do characters[i] = utf8.encode_code_point(type(code_point) == "number" and code_point or 0xFFFD) end
+			character_lines[#character_lines + 1] = ('\t["%s"] = %s,'):format(name, quoted(table.concat(characters)))
 		end
 	end
 end
-write(out .. "/charsets.lua", "encodings.json and indexes.json of https://encoding.spec.whatwg.org/",
-	"local M = {}\n\nM.labels = {\n", lines(labels), "\n}\n--: is(M.labels, Map(String, String))\n\nM.bytes = {\n", table.concat(bytes, "\n"),
-	"\n}\n--: is(M.bytes, Map(String, String))\n\nreturn M\n")
+write(output_folder .. "/charsets.lua", "encodings.json and indexes.json of https://encoding.spec.whatwg.org/",
+	"local M = {}\n\nM.encoding_names_by_label = {\n", format_list_items(label_items), "\n}\n--: is(M.encoding_names_by_label, Map(String, String))\n\nM.single_byte_characters = {\n", table.concat(character_lines, "\n"),
+	"\n}\n--: is(M.single_byte_characters, Map(String, String))\n\nreturn M\n")
 
 local parts = {}
 for _, name in ipairs({ "jis0208", "gb18030", "big5", "euc-kr" }) do
-	local text = differences(indexes[name].items)
+	local text = encode_index(indexes[name].items)
 	parts[#parts + 1] = "M." .. name:gsub("-", "_") .. " = table.concat({\n"
 	for i = 1, #text, 150 do parts[#parts + 1] = "\t'" .. text:sub(i, i + 149):gsub("'", "\\'") .. "',\n" end
 	parts[#parts + 1] = "})\n"
 end
-for at, name in ipairs({ "from", "to" }) do
+for column, name in ipairs({ "pointers", "code_points" }) do
 	local numbers = {}
-	for i, range in ipairs(indexes["gb18030-ranges"].items) do numbers[i] = tostring(range.items[at]) end
-	parts[#parts + 1] = ("M.gb18030_%s = {\n%s\n} --: is(M.gb18030_%s, List(Number))\n"):format(name, lines(numbers), name)
+	for i, range in ipairs(indexes["gb18030-ranges"].items) do numbers[i] = tostring(range.items[column]) end
+	parts[#parts + 1] = ("M.gb18030_range_%s = {\n%s\n} --: is(M.gb18030_range_%s, List(Number))\n"):format(name, format_list_items(numbers), name)
 end
 write(arg[3] or root .. "lua/unicode/encodings_data.lua", "indexes.json of https://encoding.spec.whatwg.org/", "local M = {}\n\n", table.concat(parts), "\nreturn M\n")

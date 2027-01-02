@@ -1,143 +1,154 @@
--- What is calculated for each pixel, as a value: it can be saved and changed, and each painter writes it in its own language.
+-- Calculations for each pixel as values, so that they can be saved, and that each renderer can translate them to its own language.
 --
---   Formula: a Value (media.animated_values), or by `discriminator`:
---     "color of": picture: which of the pictures, from 1. channel. From 0 to 1, not multiplied by the opacity, as light or as sRGB: the operation says which
---     "x px", "y px": the middle of the pixel, in px of the picture that is calculated. "seconds": when it is
---     "sum", "product", "least", "greatest": of a list. The sum of nothing is 0, the product of nothing 1; the others need one
---     "difference": a - b. "quotient": a / b, or 0 if b is 0. "power": of a number below 0 it's 0
---     "sine": of radians. "if less": if a < b, then_, and otherwise otherwise
---   Whatever is calculated in between can be any number. Only what comes out is cut off at 0 and 1.
---
---   formulas.at(formula, seconds) -> the same without time
---   formulas.compiled(formula) -> f(x_px, y_px, colors) -> the number. The formula has no time in it. colors: { red, green, blue, opacity } of each picture, one
---     after the other
---   formulas.parts_of(formula) -> the formulas directly in it, in their order
---   formulas.problem_of(formula, pictures) -> why it can't be calculated with so many pictures, or nil
-local values = require("media.animated_values")
+-- Intermediate results can be any number. Only the final result is clamped to 0 to 1.
+local animated_values = require("media.animated_values")
 
 local M = {}
 
---: Channel = OneOf("red", "green", "blue", "opacity")
---: ColorOf = { discriminator = "color of", picture = Number, channel = Channel }
---: Across = { discriminator = "x px" }
---: Down = { discriminator = "y px" }
---: Seconds = { discriminator = "seconds" }
---: Sum = { discriminator = "sum", of = List(Formula) }
---: Product = { discriminator = "product", of = List(Formula) }
---: Least = { discriminator = "least", of = List(Formula) }
---: Greatest = { discriminator = "greatest", of = List(Formula) }
---: Difference = { discriminator = "difference", a = Formula, b = Formula }
---: Quotient = { discriminator = "quotient", a = Formula, b = Formula }
+--: ColorChannel = OneOf("red", "green", "blue", "opacity")
+-- input_number: which of the input images, from 1. The value is from 0 to 1, not premultiplied. Whether it is linear or encoded as sRGB
+-- depends on the operation that uses the formula.
+--: ChannelValue = { discriminator = "channel", input_number = Number, channel = ColorChannel }
+-- The center of the pixel, in pixels of the calculated image.
+--: PixelX = { discriminator = "x px" }
+--: PixelY = { discriminator = "y px" }
+-- The time in the image, in seconds.
+--: CurrentTime = { discriminator = "seconds" }
+-- operands: with none, the result is 0.
+--: Sum = { discriminator = "sum", operands = List(Formula) }
+-- operands: with none, the result is 1.
+--: Product = { discriminator = "product", operands = List(Formula) }
+-- operands: at least one, also in Maximum.
+--: Minimum = { discriminator = "minimum", operands = List(Formula) }
+--: Maximum = { discriminator = "maximum", operands = List(Formula) }
+--: Subtraction = { discriminator = "difference", minuend = Formula, subtrahend = Formula }
+-- 0 if the divisor is 0.
+--: Quotient = { discriminator = "quotient", dividend = Formula, divisor = Formula }
+-- 0 if the base is negative.
 --: Power = { discriminator = "power", base = Formula, exponent = Formula }
---: Sine = { discriminator = "sine", of_radians = Formula }
---: IfLess = { discriminator = "if less", a = Formula, b = Formula, then_ = Formula, otherwise = Formula }
---: Formula = OneOf(Number, values.Moving, ColorOf, Across, Down, Seconds, Sum, Product, Least, Greatest, Difference, Quotient, Power, Sine, IfLess)
---: local Colors = List(Number)
+--: Sine = { discriminator = "sine", angle_radians = Formula }
+-- value_if_less if left < right, otherwise value_otherwise.
+--: IfLess = { discriminator = "if less", left = Formula, right = Formula, value_if_less = Formula, value_otherwise = Formula }
+--: Formula = OneOf(Number, animated_values.KeyframeAnimation, ChannelValue, PixelX, PixelY, CurrentTime, Sum, Product, Minimum, Maximum, Subtraction, Quotient, Power, Sine, IfLess)
+--: local ChannelValues = List(Number)
 
 local CHANNELS = { red = 1, green = 2, blue = 3, opacity = 4 } --: is(CHANNELS, Map(String, Number))
--- Deeper ones would be refused by some program.
-local DEEPEST = 100
+-- FFmpeg's parser refuses more than 100 nested parentheses.
+local MAX_DEPTH = 100
 
-function M.substitute_time(formula, seconds)
+-- Returns the formula without anything that depends on time: with the values that it has at this time.
+function M.substitute_time(formula, at_seconds)
 	--: is(formula, Formula)
-	--: is(seconds, Number)
+	--: is(at_seconds, Number)
 	--: returns(Formula)
 	if type(formula) == "number" then return formula end
-	local function all(list)
+	local function substitute_all(list)
 		--: is(list, List(Formula))
 		--: returns(List(Formula))
-		local out = {} --: is(out, List(Formula))
-		for i, one in ipairs(list) do out[i] = M.substitute_time(one, seconds) end
-		return out
+		local substituted = {} --: is(substituted, List(Formula))
+		for i, operand in ipairs(list) do substituted[i] = M.substitute_time(operand, at_seconds) end
+		return substituted
 	end
-	if formula.discriminator == "moving" then return values.evaluate_at(formula, seconds)
-	elseif formula.discriminator == "seconds" then return seconds
-	elseif formula.discriminator == "color of" or formula.discriminator == "x px" or formula.discriminator == "y px" then return formula
-	elseif formula.discriminator == "sum" then return { discriminator = "sum", of = all(formula.of) }
-	elseif formula.discriminator == "product" then return { discriminator = "product", of = all(formula.of) }
-	elseif formula.discriminator == "least" then return { discriminator = "least", of = all(formula.of) }
-	elseif formula.discriminator == "greatest" then return { discriminator = "greatest", of = all(formula.of) }
-	elseif formula.discriminator == "difference" then return { discriminator = "difference", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds) }
-	elseif formula.discriminator == "quotient" then return { discriminator = "quotient", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds) }
-	elseif formula.discriminator == "power" then return { discriminator = "power", base = M.substitute_time(formula.base, seconds), exponent = M.substitute_time(formula.exponent, seconds) }
-	elseif formula.discriminator == "sine" then return { discriminator = "sine", of_radians = M.substitute_time(formula.of_radians, seconds) }
-	else return { discriminator = "if less", a = M.substitute_time(formula.a, seconds), b = M.substitute_time(formula.b, seconds), then_ = M.substitute_time(formula.then_, seconds), otherwise = M.substitute_time(formula.otherwise, seconds) } end
+	if formula.discriminator == "keyframes" then return animated_values.evaluate_at(formula, at_seconds)
+	elseif formula.discriminator == "seconds" then return at_seconds
+	elseif formula.discriminator == "channel" or formula.discriminator == "x px" or formula.discriminator == "y px" then return formula
+	elseif formula.discriminator == "sum" then return { discriminator = "sum", operands = substitute_all(formula.operands) }
+	elseif formula.discriminator == "product" then return { discriminator = "product", operands = substitute_all(formula.operands) }
+	elseif formula.discriminator == "minimum" then return { discriminator = "minimum", operands = substitute_all(formula.operands) }
+	elseif formula.discriminator == "maximum" then return { discriminator = "maximum", operands = substitute_all(formula.operands) }
+	elseif formula.discriminator == "difference" then return { discriminator = "difference", minuend = M.substitute_time(formula.minuend, at_seconds), subtrahend = M.substitute_time(formula.subtrahend, at_seconds) }
+	elseif formula.discriminator == "quotient" then return { discriminator = "quotient", dividend = M.substitute_time(formula.dividend, at_seconds), divisor = M.substitute_time(formula.divisor, at_seconds) }
+	elseif formula.discriminator == "power" then return { discriminator = "power", base = M.substitute_time(formula.base, at_seconds), exponent = M.substitute_time(formula.exponent, at_seconds) }
+	elseif formula.discriminator == "sine" then return { discriminator = "sine", angle_radians = M.substitute_time(formula.angle_radians, at_seconds) }
+	else return { discriminator = "if less", left = M.substitute_time(formula.left, at_seconds), right = M.substitute_time(formula.right, at_seconds), value_if_less = M.substitute_time(formula.value_if_less, at_seconds), value_otherwise = M.substitute_time(formula.value_otherwise, at_seconds) } end
 end
 
--- The formulas directly in one.
-function M.parts_of(formula)
+-- Returns the formulas that are directly in this one.
+function M.list_operands(formula)
 	--: is(formula, Formula)
 	--: returns(List(Formula))
 	local none = {} --: is(none, List(Formula))
 	if type(formula) == "number" then return none end
-	if formula.discriminator == "sum" or formula.discriminator == "product" or formula.discriminator == "least" or formula.discriminator == "greatest" then return formula.of
-	elseif formula.discriminator == "difference" or formula.discriminator == "quotient" then return { formula.a, formula.b }
+	if formula.discriminator == "sum" or formula.discriminator == "product" or formula.discriminator == "minimum" or formula.discriminator == "maximum" then return formula.operands
+	elseif formula.discriminator == "difference" then return { formula.minuend, formula.subtrahend }
+	elseif formula.discriminator == "quotient" then return { formula.dividend, formula.divisor }
 	elseif formula.discriminator == "power" then return { formula.base, formula.exponent }
-	elseif formula.discriminator == "sine" then return { formula.of_radians }
-	elseif formula.discriminator == "if less" then return { formula.a, formula.b, formula.then_, formula.otherwise }
+	elseif formula.discriminator == "sine" then return { formula.angle_radians }
+	elseif formula.discriminator == "if less" then return { formula.left, formula.right, formula.value_if_less, formula.value_otherwise }
 	else return none end
 end
 
-function M.problem_of(formula, pictures, depth)
+-- parent_depth: how many operations contain this formula.
+local function find_nested_formula_error(formula, input_count, parent_depth)
 	--: is(formula, Formula)
-	--: is(pictures, Number)
-	--: is(depth, Optional(Number))
+	--: is(input_count, Number)
+	--: is(parent_depth, Number)
 	--: returns(Optional(String))
-	local deep = (depth or 0) + 1
-	if deep > DEEPEST then return "the formula is too deep" end
-	if type(formula) == "number" then return values.problem_of(formula) end
-	if formula.discriminator == "moving" then return values.problem_of(formula) end
-	if formula.discriminator == "color of" and (formula.picture < 1 or formula.picture > pictures or formula.picture % 1 ~= 0) then return ("the formula wants picture %s of %d"):format(formula.picture, pictures) end
-	if (formula.discriminator == "least" or formula.discriminator == "greatest") and #formula.of == 0 then return "nothing is the " .. formula.discriminator .. " of nothing" end
-	for _, one in ipairs(M.parts_of(formula)) do
-		local problem = M.problem_of(one, pictures, deep)
-		if problem then return problem end
+	local own_depth = parent_depth + 1
+	if own_depth > MAX_DEPTH then return "the formula is too deep" end
+	if type(formula) == "number" then return animated_values.find_animation_error(formula) end
+	if formula.discriminator == "keyframes" then return animated_values.find_animation_error(formula) end
+	if formula.discriminator == "channel" and (formula.input_number < 1 or formula.input_number > input_count or formula.input_number % 1 ~= 0) then return ("the formula wants picture %s of %d"):format(formula.input_number, input_count) end
+	if (formula.discriminator == "minimum" or formula.discriminator == "maximum") and #formula.operands == 0 then return "nothing is the " .. formula.discriminator .. " of nothing" end
+	for _, operand in ipairs(M.list_operands(formula)) do
+		local error_message = find_nested_formula_error(operand, input_count, own_depth)
+		if error_message then return error_message end
 	end
 	return nil
 end
 
-function M.compiled(formula)
+-- Returns the error message if the formula can't be calculated with this number of input images, otherwise nil.
+function M.find_formula_error(formula, input_count)
 	--: is(formula, Formula)
-	--: returns(Function({ Number, Number, Colors }, { Number }))
+	--: is(input_count, Number)
+	--: returns(Optional(String))
+	return find_nested_formula_error(formula, input_count, 0)
+end
+
+-- Returns a function (x_px, y_px, channel_values) that calculates the formula, which can't depend on time: see substitute_time().
+-- channel_values: red, green, blue and opacity of the first input image, then those of the second, and so on.
+function M.compile(formula)
+	--: is(formula, Formula)
+	--: returns(Function({ Number, Number, ChannelValues }, { Number }))
 	if type(formula) == "number" then
-		local number = formula
-		return function() return number end
+		local constant = formula
+		return function() return constant end
 	end
-	local parts = {} --: is(parts, List(Function({ Number, Number, Colors }, { Number })))
-	for i, one in ipairs(M.parts_of(formula)) do parts[i] = M.compiled(one) end
-	local function zero() return 0 end
-	local a, b, c, d = parts[1] or zero, parts[2] or zero, parts[3] or zero, parts[4] or zero
-	if formula.discriminator == "moving" or formula.discriminator == "seconds" then return zero
-	elseif formula.discriminator == "color of" then
-		local place = (formula.picture - 1) * 4 + (CHANNELS[formula.channel] or 1)
-		return function(_, _, colors) return colors[place] or 0 end
+	local operand_functions = {} --: is(operand_functions, List(Function({ Number, Number, ChannelValues }, { Number })))
+	for i, operand in ipairs(M.list_operands(formula)) do operand_functions[i] = M.compile(operand) end
+	local function return_zero() return 0 end
+	local first, second, third, fourth = operand_functions[1] or return_zero, operand_functions[2] or return_zero, operand_functions[3] or return_zero, operand_functions[4] or return_zero
+	if formula.discriminator == "keyframes" or formula.discriminator == "seconds" then return return_zero
+	elseif formula.discriminator == "channel" then
+		local offset = (formula.input_number - 1) * 4 + (CHANNELS[formula.channel] or 1)
+		return function(_, _, channel_values) return channel_values[offset] or 0 end
 	elseif formula.discriminator == "x px" then return function(x) return x end
 	elseif formula.discriminator == "y px" then return function(_, y) return y end
-	elseif formula.discriminator == "sum" then return function(x, y, colors)
+	elseif formula.discriminator == "sum" then return function(x, y, channel_values)
 		local sum = 0
-		for _, part in ipairs(parts) do sum = sum + part(x, y, colors) end
+		for _, calculate_operand in ipairs(operand_functions) do sum = sum + calculate_operand(x, y, channel_values) end
 		return sum
-	end elseif formula.discriminator == "product" then return function(x, y, colors)
+	end elseif formula.discriminator == "product" then return function(x, y, channel_values)
 		local product = 1
-		for _, part in ipairs(parts) do product = product * part(x, y, colors) end
+		for _, calculate_operand in ipairs(operand_functions) do product = product * calculate_operand(x, y, channel_values) end
 		return product
-	end elseif formula.discriminator == "least" then return function(x, y, colors)
-		local least = math.huge
-		for _, part in ipairs(parts) do least = math.min(least, part(x, y, colors)) end
-		return least
-	end elseif formula.discriminator == "greatest" then return function(x, y, colors)
-		local greatest = -math.huge
-		for _, part in ipairs(parts) do greatest = math.max(greatest, part(x, y, colors)) end
-		return greatest
-	end elseif formula.discriminator == "difference" then return function(x, y, colors) return a(x, y, colors) - b(x, y, colors) end
-	elseif formula.discriminator == "quotient" then return function(x, y, colors)
-		local below = b(x, y, colors)
-		return below == 0 and 0 or a(x, y, colors) / below
-	end elseif formula.discriminator == "power" then return function(x, y, colors)
-		local base = a(x, y, colors)
-		return base < 0 and 0 or base ^ b(x, y, colors)
-	end elseif formula.discriminator == "sine" then return function(x, y, colors) return math.sin(a(x, y, colors)) end
-	else return function(x, y, colors) return a(x, y, colors) < b(x, y, colors) and c(x, y, colors) or d(x, y, colors) end end
+	end elseif formula.discriminator == "minimum" then return function(x, y, channel_values)
+		local minimum = math.huge
+		for _, calculate_operand in ipairs(operand_functions) do minimum = math.min(minimum, calculate_operand(x, y, channel_values)) end
+		return minimum
+	end elseif formula.discriminator == "maximum" then return function(x, y, channel_values)
+		local maximum = -math.huge
+		for _, calculate_operand in ipairs(operand_functions) do maximum = math.max(maximum, calculate_operand(x, y, channel_values)) end
+		return maximum
+	end elseif formula.discriminator == "difference" then return function(x, y, channel_values) return first(x, y, channel_values) - second(x, y, channel_values) end
+	elseif formula.discriminator == "quotient" then return function(x, y, channel_values)
+		local divisor = second(x, y, channel_values)
+		return divisor == 0 and 0 or first(x, y, channel_values) / divisor
+	end elseif formula.discriminator == "power" then return function(x, y, channel_values)
+		local base = first(x, y, channel_values)
+		return base < 0 and 0 or base ^ second(x, y, channel_values)
+	end elseif formula.discriminator == "sine" then return function(x, y, channel_values) return math.sin(first(x, y, channel_values)) end
+	else return function(x, y, channel_values) return first(x, y, channel_values) < second(x, y, channel_values) and third(x, y, channel_values) or fourth(x, y, channel_values) end end
 end
 
 

@@ -7,12 +7,14 @@
 --     hear_trouble(why): something couldn't be shown, answered or followed. It goes on with the rest
 --   Closing a notification answers nothing: the session goes on waiting.
 local notifiers = require("notifications.notifier")
+local coroutine_tasks = require("coroutine_tasks")
 local results = require("results")
 local sessions = require("agent_sessions.session")
 
 local M = {}
 
 --: Options = { tools = results.EventLoop, session = sessions.Session, notifier = notifiers.Notifier, permissions = Optional(sessions.Permissions), also_when_done = Boolean, hear_trouble = Function({ String }, {}) }
+--: extends(Options, notifiers.NotifierDependency)
 --: Shown = { take_away = Function({}, {}) }
 
 -- What a phone shows of a notification without opening it, about.
@@ -49,29 +51,35 @@ function M.notify(options)
 		--: is(answers, List(String))
 		--: is(choose, Function({ Number }, {}))
 		--: returns(Shown)
-		local is_gone, steps, take_back = false, results.create_operation_sequence(), nil
-		--: is(take_back, Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
-		steps.set_current_operation(notifier.find_abilities(function(found)
+		local is_gone, shown_notification = false, nil --: is(shown_notification, Optional(notifiers.ShownNotification))
+		coroutine_tasks.start_task(function()
+			local capabilities = notifier.find_notifier_capabilities()
 			if is_gone then return end
-			local can_answer = found.discriminator == "done" and found.value.has_answers
-			local none = {} --: is(none, List(String))
-			local notification = { title = title, text = text, urgency = "normal", answers = can_answer and answers or none } --: is(notification, notifiers.Notification)
-			steps.set_current_operation(notifier.show_notification(notification, function(result)
-				if result.discriminator == "stopped" then return end
-				if result.discriminator ~= "done" then return options.hear_trouble("nobody was told: " .. results.error_message_from_result(result)) end
-				local reaction = result.value
-				local handed_on, chosen = reaction.discriminator == "handed on" and reaction, reaction.discriminator == "chosen" and reaction
-				if handed_on and is_gone then handed_on.withdraw_notification(function() end) end
-				if handed_on then take_back = handed_on.withdraw_notification end
-				if chosen and not is_gone then choose(chosen.answer_index) end
-			end))
-		end))
+			local action_labels = {} --: is(action_labels, List(String))
+			if capabilities and capabilities.shows_notification_actions then action_labels = answers end
+			local shown_now = notifier.show_notification({ notification_sender_name = session.about.program_name, notification_title = title, notification_body = text, notification_urgency = "normal",
+				notification_action_labels = action_labels, notification_display_duration = "decided by notifier" })
+			if not shown_now then
+				if not is_gone then options.hear_trouble("the notification couldn't be shown") end
+				return
+			end
+			if is_gone then
+				shown_now.withdraw_notification()
+				return
+			end
+			shown_notification = shown_now
+			local await_response = shown_now.await_notification_response
+			if not await_response then return end
+			local response = await_response()
+			if is_gone or not response then return end
+			local chosen_action_index = response.discriminator == "action chosen" and response.chosen_action_index
+			if chosen_action_index then choose(chosen_action_index) end
+		end)
 		return { take_away = function()
 			if is_gone then return end
 			is_gone = true
-			steps.operation.cancel()
-			local back = take_back
-			if back then back(function() end) end
+			local unneeded_notification = shown_notification
+			if unneeded_notification then coroutine_tasks.start_task(function() unneeded_notification.withdraw_notification() end) end
 		end }
 	end
 

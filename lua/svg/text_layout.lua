@@ -1,359 +1,364 @@
--- Where the letters of an SVG text are (SVG 2, 11), as outlines. The letters themselves come from outside: the process that reads the file has no fonts.
---
---   texts.key(families, weight, is_italic, language, text), texts.unkey(key) -> the same five: a text that is shaped in one go
---   texts.placed(element, style, place) -> List(Piece): a <text>, one Piece for all that looks the same. text-anchor, x, y, dx, dy, rotate, textLength and <textPath> count, but no vertical writing
---   texts.boxed(element, style, x, y, w, h, place) -> List(Piece): the words of the HTML in a <foreignObject>, wrapped, each paragraph in one look
+-- Lays out the texts of an SVG file (SVG 2, 11) and returns them as outlines. The shaped texts come from outside, because the process that
+-- renders the file has no fonts. Vertical writing isn't supported.
 local affine = require("draw.affine")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
-local style = require("svg.css_cascade")
+local css_cascade = require("svg.css_cascade")
 local tree = require("pages.dom_tree")
 
 local M = {}
 
 --: local Element = tree.Element
---: local Path = paths.Path
---: local Style = style.Style
--- For letters that are 1 high, with y downwards from the baseline. at: the first byte of what the glyph is for. advance: how far it moves what comes next, from left to right
---: Glyph = { at = Number, advance = Number, x = Number, y = Number, path = Path }
---: Shaped = { glyphs = List(Glyph), ascent = Number, descent = Number, x_height = Number }
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
---: Piece = { path = Path, style = Style, box = Box }
--- find: nil if the text isn't shaped yet. path: of an element that <textPath> names. font_px: the size of the letters
---: Size = { w = Number, h = Number }
---: Place = { view = Size, language = String, font_px = Function({ Style }, { Number }), style = Function({ Element, Optional(Style) }, { Style }), find = Function({ String }, { Optional(Shaped) }), path = Function({ Optional(String) }, { Optional(Path) }) }
+--: local Path = paths.SvgPath
+--: local Style = css_cascade.SvgStyle
+-- At font size 1, relative to the baseline, with y pointing down. text_position: The first byte of its characters in the text, from 1.
+--: SvgGlyph = { text_position = Number, advance = Number, x_offset = Number, y_offset = Number, outline = Path }
+--: ShapedSvgText = { glyphs = List(SvgGlyph), ascent = Number, descent = Number, x_height = Number }
+--: local BoundingBox = bounding_box_indexes.BoundingBox
+--: StyledOutline = { path = Path, style = Style, bounding_box = BoundingBox }
+--: UserSpaceSize = { width = Number, height = Number }
+-- viewport_size: What percentages refer to. find_shaped_text(shaping_request): Returns nil if the text hasn't been shaped yet.
+-- find_text_path(href): Returns the path of the element that a <textPath> refers to.
+--: TextLayoutContext = { viewport_size = UserSpaceSize, default_language = String, get_font_size_px = Function({ Style }, { Number }), compute_child_style = Function({ Element, Optional(Style) }, { Style }), find_shaped_text = Function({ String }, { Optional(ShapedSvgText) }), find_text_path = Function({ Optional(String) }, { Optional(Path) }) }
+--: is_data_type(TextLayoutContext)
 
 local cos, max, min, sin, sqrt = math.cos, math.max, math.min, math.sin, math.sqrt
-local BETWEEN = "\31"
+local FIELD_SEPARATOR = "\31"
 
-function M.key(families, weight, is_italic, language, text)
+-- Encodes a text that is shaped as a whole. The parameters must not contain "\31", except for the text.
+local function encode_shaping_request(families, weight, is_italic, language, text)
 	--: is(families, String); is(weight, Number); is(is_italic, Boolean); is(language, String); is(text, String)
 	--: returns(String)
-	return table.concat({ families, ("%d"):format(weight), is_italic and "1" or "0", language, text }, BETWEEN)
+	return table.concat({ families, ("%d"):format(weight), is_italic and "1" or "0", language, text }, FIELD_SEPARATOR)
 end
 
-function M.unkey(key)
-	--: is(key, String)
+function M.decode_shaping_request(shaping_request)
+	--: is(shaping_request, String)
 	--: returns(String, Number, Boolean, String, String)
-	local families, weight, italic, language, text = key:match("^([^\31]*)\31(%d+)\31([01])\31([^\31]*)\31(.*)$")
-	return families or "", tonumber(weight) or 400, italic == "1", language or "", text or ""
+	local families, weight, italic_flag, language, text = shaping_request:match("^([^\31]*)\31(%d+)\31([01])\31([^\31]*)\31(.*)$")
+	return families or "", tonumber(weight) or 400, italic_flag == "1", language or "", text or ""
 end
 
-local function key_of(own, language, text)
-	--: is(own, Style); is(language, String); is(text, String)
+local function create_shaping_request(style, language, text)
+	--: is(style, Style); is(language, String); is(text, String)
 	--: returns(String)
-	local weight, slant = own["font-weight"] or "400", own["font-style"] or "normal"
-	local heavy = weight == "bold" and 700 or weight == "bolder" and 700 or weight == "lighter" and 300 or tonumber(weight) or 400
-	return M.key(((own["font-family"] or "sans-serif"):gsub("%c", " ")), max(1, min(1000, heavy)), slant:find("^italic") ~= nil or slant:find("^oblique") ~= nil, (language:gsub("%c", "")), (text:gsub("%c", " ")))
+	local font_weight, font_style = style["font-weight"] or "400", style["font-style"] or "normal"
+	local numeric_weight = font_weight == "bold" and 700 or font_weight == "bolder" and 700 or font_weight == "lighter" and 300 or tonumber(font_weight) or 400
+	return encode_shaping_request(((style["font-family"] or "sans-serif"):gsub("%c", " ")), max(1, min(1000, numeric_weight)), font_style:find("^italic") ~= nil or font_style:find("^oblique") ~= nil, (language:gsub("%c", "")), (text:gsub("%c", " ")))
 end
 
-local function box_of(path)
+local function get_bounding_box(path)
 	--: is(path, Path)
-	--: returns(Box)
-	local x0, y0, x1, y1 = paths.box(path)
+	--: returns(BoundingBox)
+	local x0, y0, x1, y1 = paths.calculate_bounding_box(path)
 	return { x0 = x0 or 0, y0 = y0 or 0, x1 = x1 or 0, y1 = y1 or 0 }
 end
 
-local function append(to, path)
-	--: is(to, Path); is(path, Path)
+local function append_path(destination, path)
+	--: is(destination, Path); is(path, Path)
 	--: returns()
-	local count = #to
-	for i = 1, #path do to[count + i] = path[i] or 0 end
+	local length = #destination
+	for i = 1, #path do destination[length + i] = path[i] or 0 end
 end
 
--- Which part of a text of one look each run is. x, y, dx, dy, rotate: those of its characters that have some, by their number in the run.
---: Run = { text = String, style = Style, x = Map(Number, Number), y = Map(Number, Number), dx = Map(Number, Number), dy = Map(Number, Number), rotate = Map(Number, Number), along = Optional(Path), from = Optional(Number), length = Optional(Number), is_stretched = Boolean }
+-- The startOffset of a <textPath>: offset_length + path_fraction * length of the path. Both can be negative.
+--: TextPathOffset = { offset_length = Number, path_fraction = Number }
+-- x, y, dx, dy, rotate: By the number of the character in the run, for those that have a value.
+--: StyledTextRun = { text = String, style = Style, x = Map(Number, Number), y = Map(Number, Number), dx = Map(Number, Number), dy = Map(Number, Number), rotate = Map(Number, Number), text_path = Optional(Path), start_offset = Optional(TextPathOffset), requested_length = Optional(Number), should_stretch_glyphs = Boolean }
 
-function M.layout_text(element, own, place)
-	--: is(element, Element); is(own, Style); is(place, Place)
-	--: returns(List(Piece))
-	local runs, count = {}, 0 --: is(runs, List(Run))
-	-- What an element says for its characters: lists from its first one on.
-	--: Lists = { first = Number, x = List(Number), y = List(Number), dx = List(Number), dy = List(Number), rotate = List(Number) }
-	local open, ends_in_space = {}, true --: is(open, List(Lists))
-	local function lengths(text, base, px)
-		--: is(text, Optional(String)); is(base, Number); is(px, Number)
+-- Lays out a <text> element. Returns an outline for each run with the same style.
+function M.layout_text(element, text_style, context)
+	--: is(element, Element); is(text_style, Style); is(context, TextLayoutContext)
+	--: returns(List(StyledOutline))
+	local runs, character_count = {}, 0 --: is(runs, List(StyledTextRun))
+	-- The positioning attributes of an element, for its characters from first_character on.
+	--: CharacterPositions = { first_character = Number, x = List(Number), y = List(Number), dx = List(Number), dy = List(Number), rotate = List(Number) }
+	local open_position_lists, ends_with_space = {}, true --: is(open_position_lists, List(CharacterPositions))
+	local function parse_lengths(text, percentage_base, font_size_px)
+		--: is(text, Optional(String)); is(percentage_base, Number); is(font_size_px, Number)
 		--: returns(List(Number))
-		local all = {} --: is(all, List(Number))
-		for one in (text or ""):gmatch("[^%s,]+") do all[#all + 1] = style.length(one, base, px) or 0 end
-		return all
+		local lengths = {} --: is(lengths, List(Number))
+		for length_text in (text or ""):gmatch("[^%s,]+") do lengths[#lengths + 1] = css_cascade.parse_length(length_text, percentage_base, font_size_px) or 0 end
+		return lengths
 	end
-	local go
+	local add_text_runs
 	local depth = 0
-	function go(at, its, along, from)
-		--: is(at, Element); is(its, Style); is(along, Optional(Path)); is(from, Optional(Number))
+	function add_text_runs(current_element, style, text_path, start_offset)
+		--: is(current_element, Element); is(style, Style); is(text_path, Optional(Path)); is(start_offset, Optional(TextPathOffset))
 		--: returns()
-		if its.display == "none" then return end
+		if style.display == "none" then return end
 		depth = depth + 1
 		if depth > 60 then error("its elements are too deep in one another", 0) end
-		local px, said = place.font_px(its), at.attributes
-		local lists = { first = count + 1, x = lengths(said.x, place.view.w, px), y = lengths(said.y, place.view.h, px), dx = lengths(said.dx, place.view.w, px), dy = lengths(said.dy, place.view.h, px), rotate = {} } --: is(lists, Lists)
-		for _, one in ipairs(paths.numbers(said.rotate or "")) do lists.rotate[#lists.rotate + 1] = one end
-		-- What a whole line is moved by.
-		local shift = its["baseline-shift"]
-		if at ~= element and shift and shift ~= "baseline" then
-			local by = shift == "super" and px / 3 or shift == "sub" and -px / 5 or style.length(shift, px, px) or 0
-			lists.dy[1] = (lists.dy[1] or 0) - by
+		local font_size_px, attributes = context.get_font_size_px(style), current_element.attributes
+		local position_lists = { first_character = character_count + 1, x = parse_lengths(attributes.x, context.viewport_size.width, font_size_px), y = parse_lengths(attributes.y, context.viewport_size.height, font_size_px), dx = parse_lengths(attributes.dx, context.viewport_size.width, font_size_px), dy = parse_lengths(attributes.dy, context.viewport_size.height, font_size_px), rotate = {} } --: is(position_lists, CharacterPositions)
+		for _, degrees in ipairs(paths.parse_numbers(attributes.rotate or "")) do position_lists.rotate[#position_lists.rotate + 1] = degrees end
+		local baseline_shift = style["baseline-shift"]
+		if current_element ~= element and baseline_shift and baseline_shift ~= "baseline" then
+			local shift_distance = baseline_shift == "super" and font_size_px / 3 or baseline_shift == "sub" and -font_size_px / 5 or css_cascade.parse_length(baseline_shift, font_size_px, font_size_px) or 0
+			position_lists.dy[1] = (position_lists.dy[1] or 0) - shift_distance
 		end
-		open[#open + 1] = lists
-		local is_kept = said["xml:space"] == "preserve" or (its["white-space"] or ""):find("^pre") ~= nil or (its["white-space"] == nil and element.attributes["xml:space"] == "preserve")
-		for _, node in ipairs(at.nodes) do
+		open_position_lists[#open_position_lists + 1] = position_lists
+		local preserves_spaces = attributes["xml:space"] == "preserve" or (style["white-space"] or ""):find("^pre") ~= nil or (style["white-space"] == nil and element.attributes["xml:space"] == "preserve")
+		for _, node in ipairs(current_element.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("[\t\r\n]", " ")
-				if not is_kept then
+				if not preserves_spaces then
 					text = text:gsub(" +", " ")
-					if ends_in_space then text = text:gsub("^ ", "") end
+					if ends_with_space then text = text:gsub("^ ", "") end
 				end
 				if text ~= "" then
-					ends_in_space = text:sub(-1) == " "
-					local run = { text = text, style = its, x = {}, y = {}, dx = {}, dy = {}, rotate = {}, along = along, from = from, length = nil, is_stretched = said.lengthAdjust == "spacingAndGlyphs" } --: is(run, Run)
-					if said.textLength then run.length = style.length(said.textLength, place.view.w, px) end
-					from = nil
-					local own_count = 0
+					ends_with_space = text:sub(-1) == " "
+					local run = { text = text, style = style, x = {}, y = {}, dx = {}, dy = {}, rotate = {}, text_path = text_path, start_offset = start_offset, requested_length = nil, should_stretch_glyphs = attributes.lengthAdjust == "spacingAndGlyphs" } --: is(run, StyledTextRun)
+					if attributes.textLength then run.requested_length = css_cascade.parse_length(attributes.textLength, context.viewport_size.width, font_size_px) end
+					start_offset = nil
+					local run_character_count = 0
 					for _ in text:gmatch("[^\128-\191]") do
-						own_count, count = own_count + 1, count + 1
-						-- The innermost element that says something counts.
-						for i = #open, 1, -1 do
-							local one = open[i]
-							if one then
-								local k = count - one.first + 1
-								run.x[own_count], run.y[own_count] = run.x[own_count] or one.x[k], run.y[own_count] or one.y[k]
-								run.dx[own_count], run.dy[own_count] = run.dx[own_count] or one.dx[k], run.dy[own_count] or one.dy[k]
-								run.rotate[own_count] = run.rotate[own_count] or one.rotate[min(k, #one.rotate)]
+						run_character_count, character_count = run_character_count + 1, character_count + 1
+						-- The value of the innermost element applies.
+						for i = #open_position_lists, 1, -1 do
+							local ancestor_positions = open_position_lists[i]
+							if ancestor_positions then
+								local list_index = character_count - ancestor_positions.first_character + 1
+								run.x[run_character_count], run.y[run_character_count] = run.x[run_character_count] or ancestor_positions.x[list_index], run.y[run_character_count] or ancestor_positions.y[list_index]
+								run.dx[run_character_count], run.dy[run_character_count] = run.dx[run_character_count] or ancestor_positions.dx[list_index], run.dy[run_character_count] or ancestor_positions.dy[list_index]
+								run.rotate[run_character_count] = run.rotate[run_character_count] or ancestor_positions.rotate[min(list_index, #ancestor_positions.rotate)]
 							end
 						end
 					end
 					runs[#runs + 1] = run
 				end
-			elseif node.name == "tspan" or node.name == "a" then go(node, place.style(node, its), along, from)
+			elseif node.name == "tspan" or node.name == "a" then add_text_runs(node, context.compute_child_style(node, style), text_path, start_offset)
 			elseif node.name == "textPath" then
-				local path = place.path(node.attributes.href)
-				if path then
-					local start = node.attributes.startOffset
-					-- A share of a path that isn't measured yet is one below 0.
-					local offset = start and start:find("%%") and -1 - style.number(start, 0) or style.length(start, 0, px) or 0
-					go(node, place.style(node, its), path, offset)
+				local referenced_path = context.find_text_path(node.attributes.href)
+				if referenced_path then
+					local offset_text = node.attributes.startOffset
+					local text_path_offset = { offset_length = css_cascade.parse_length(offset_text, 0, font_size_px) or 0, path_fraction = 0 } --: is(text_path_offset, TextPathOffset)
+					if offset_text and offset_text:find("%", 1, true) then text_path_offset.path_fraction = css_cascade.parse_number_or_percentage(offset_text, 0) end
+					add_text_runs(node, context.compute_child_style(node, style), referenced_path, text_path_offset)
 				end
 			end
 		end
-		open[#open] = nil
+		open_position_lists[#open_position_lists] = nil
 		depth = depth - 1
 	end
-	go(element, own, nil, nil)
-	local last = runs[#runs]
-	if last and element.attributes["xml:space"] ~= "preserve" and not (last.style["white-space"] or ""):find("^pre") then last.text = last.text:gsub(" $", "") end
+	add_text_runs(element, text_style, nil, nil)
+	local last_run = runs[#runs]
+	if last_run and element.attributes["xml:space"] ~= "preserve" and not (last_run.style["white-space"] or ""):find("^pre") then last_run.text = last_run.text:gsub(" $", "") end
 
-	local pieces, x, y = {}, 0, 0 --: is(pieces, List(Piece))
-	-- What is moved together by text-anchor: from one place that is said to the next.
-	--: Placed = { path = Path, piece = Piece, x = Number, y = Number, turn = Number, advance = Number, size = Number }
-	local chunk, chunk_x, anchor, along, along_from, wide, stretched = {}, 0, "start", nil, 0, nil, false --: is(chunk, List(Placed)); is(along, Optional(Path)); is(wide, Optional(Number))
-	local function finish()
-		local count_of, own_width = #chunk, x - chunk_x
-		if count_of == 0 then return end
-		local scale, between = 1, 0
-		if wide and own_width > 0 then
-			if stretched then scale = wide / own_width elseif count_of > 1 then between = (wide - own_width) / (count_of - 1) end
-			own_width = wide
-			x = chunk_x + wide
+	local styled_outlines, x, y = {}, 0, 0 --: is(styled_outlines, List(StyledOutline))
+	-- text-anchor applies to a chunk: the glyphs from one absolute position to the next.
+	--: PlacedSvgGlyph = { glyph_path = Path, styled_outline = StyledOutline, x = Number, y = Number, rotation_degrees = Number, advance = Number, glyph_font_size = Number }
+	local anchored_chunk, chunk_x, anchor, text_path, path_start_offset, requested_length, should_stretch_glyphs = {}, 0, "start", nil, nil, nil, false --: is(anchored_chunk, List(PlacedSvgGlyph)); is(text_path, Optional(Path)); is(path_start_offset, Optional(TextPathOffset)); is(requested_length, Optional(Number))
+	local function finish_anchored_chunk()
+		local glyph_count, chunk_length = #anchored_chunk, x - chunk_x
+		if glyph_count == 0 then return end
+		local scale, extra_spacing = 1, 0
+		if requested_length and chunk_length > 0 then
+			if should_stretch_glyphs then scale = requested_length / chunk_length elseif glyph_count > 1 then extra_spacing = (requested_length - chunk_length) / (glyph_count - 1) end
+			chunk_length = requested_length
+			x = chunk_x + requested_length
 		end
-		local shift = anchor == "middle" and -own_width / 2 or anchor == "end" and -own_width or 0
-		local lines = along and paths.flattened(along, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, 0.05)
-		local total = 0
-		if lines then
-			for _, line in ipairs(lines) do for i = 3, #line.points - 1, 2 do total = total + sqrt(((line.points[i] or 0) - (line.points[i - 2] or 0)) ^ 2 + ((line.points[i + 1] or 0) - (line.points[i - 1] or 0)) ^ 2) end end
-			if along_from < 0 then along_from = (-1 - along_from) * total end
+		local anchor_shift = anchor == "middle" and -chunk_length / 2 or anchor == "end" and -chunk_length or 0
+		local subpaths = text_path and paths.flatten_path(text_path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, 0.05)
+		local path_length, path_start_distance = 0, 0
+		if subpaths then
+			for _, subpath in ipairs(subpaths) do for i = 3, #subpath.points - 1, 2 do path_length = path_length + sqrt(((subpath.points[i] or 0) - (subpath.points[i - 2] or 0)) ^ 2 + ((subpath.points[i + 1] or 0) - (subpath.points[i - 1] or 0)) ^ 2) end end
+			if path_start_offset then path_start_distance = path_start_offset.offset_length + path_start_offset.path_fraction * path_length end
 		end
-		for i, one in ipairs(chunk) do
-			local left = chunk_x + (one.x - chunk_x) * scale + (i - 1) * between + shift
-			local turn, by = math.rad(one.turn), nil --: is(by, Optional(harfbuzz.Affine))
-			if lines then
-				-- The middle of a letter is on the path, and those that find no room aren't shown.
-				local far = left + along_from + one.advance * scale / 2
-				if far >= 0 and far <= total then
-					local gone = 0
-					for _, line in ipairs(lines) do
-						local points = line.points
-						for k = 3, #points - 1, 2 do
-							local ax, ay, bx, by_ = points[k - 2] or 0, points[k - 1] or 0, points[k] or 0, points[k + 1] or 0
-							local size = sqrt((bx - ax) ^ 2 + (by_ - ay) ^ 2)
-							if not by and size > 0 and far <= gone + size + 1e-9 then
-								local t, dx, dy = (far - gone) / size, (bx - ax) / size, (by_ - ay) / size
-								local base = { a = dx, b = dy, c = -dy, d = dx, e = ax + (bx - ax) * t, f = ay + (by_ - ay) * t } --: is(base, harfbuzz.Affine)
-								by = affine.multiply(base, { a = one.size * scale, b = 0, c = 0, d = one.size, e = -one.advance * scale / 2, f = one.y })
+		for i, glyph in ipairs(anchored_chunk) do
+			local glyph_x = chunk_x + (glyph.x - chunk_x) * scale + (i - 1) * extra_spacing + anchor_shift
+			local rotation_radians, transform = math.rad(glyph.rotation_degrees), nil --: is(transform, Optional(harfbuzz.AffineTransform))
+			if subpaths then
+				-- The middle of a glyph is on the path. Glyphs beyond its ends aren't rendered.
+				local path_distance = glyph_x + path_start_distance + glyph.advance * scale / 2
+				if path_distance >= 0 and path_distance <= path_length then
+					local previous_length = 0
+					for _, subpath in ipairs(subpaths) do
+						local points = subpath.points
+						for point_index = 3, #points - 1, 2 do
+							local ax, ay, bx, by = points[point_index - 2] or 0, points[point_index - 1] or 0, points[point_index] or 0, points[point_index + 1] or 0
+							local segment_length = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+							if not transform and segment_length > 0 and path_distance <= previous_length + segment_length + 1e-9 then
+								local fraction, direction_x, direction_y = (path_distance - previous_length) / segment_length, (bx - ax) / segment_length, (by - ay) / segment_length
+								local path_transform = { a = direction_x, b = direction_y, c = -direction_y, d = direction_x, e = ax + (bx - ax) * fraction, f = ay + (by - ay) * fraction } --: is(path_transform, harfbuzz.AffineTransform)
+								transform = affine.multiply(path_transform, { a = glyph.glyph_font_size * scale, b = 0, c = 0, d = glyph.glyph_font_size, e = -glyph.advance * scale / 2, f = glyph.y })
 							end
-							gone = gone + size
+							previous_length = previous_length + segment_length
 						end
 					end
 				end
 			else
-				local co, si = cos(turn) * one.size, sin(turn) * one.size
-				by = { a = co * scale, b = si * scale, c = -si, d = co, e = left, f = one.y }
+				local cosine, sine = cos(rotation_radians) * glyph.glyph_font_size, sin(rotation_radians) * glyph.glyph_font_size
+				transform = { a = cosine * scale, b = sine * scale, c = -sine, d = cosine, e = glyph_x, f = glyph.y }
 			end
-			if by then append(one.piece.path, paths.transform_path(one.path, by)) end
+			if transform then append_path(glyph.styled_outline.path, paths.transform_path(glyph.glyph_path, transform)) end
 		end
-		chunk = {}
+		anchored_chunk = {}
 	end
 
 	for _, run in ipairs(runs) do
-		local its, px = run.style, place.font_px(run.style)
-		local shaped = place.find(key_of(its, place.language, run.text))
-		if run.along ~= along or run.from then
-			finish()
-			along = run.along
-			if run.from then x, y, along_from = 0, 0, run.from end
+		local style, font_size_px = run.style, context.get_font_size_px(run.style)
+		local shaped_text = context.find_shaped_text(create_shaping_request(style, context.default_language, run.text))
+		if run.text_path ~= text_path or run.start_offset then
+			finish_anchored_chunk()
+			text_path = run.text_path
+			if run.start_offset then x, y, path_start_offset = 0, 0, run.start_offset end
 			chunk_x = x
 		end
-		if #chunk == 0 then anchor, chunk_x, wide, stretched = its["text-anchor"] or "start", x, nil, false end
-		if run.length then wide, stretched = run.length, run.is_stretched end
-		if shaped then
-			local piece = { path = {}, style = its, box = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 } } --: is(piece, Piece)
-			local spacing, words = style.length(its["letter-spacing"], 0, px) or 0, style.length(its["word-spacing"], 0, px) or 0
-			local base, down = its["dominant-baseline"] or its["alignment-baseline"] or "auto", 0
-			if base == "middle" then down = shaped.x_height / 2 elseif base == "central" then down = (shaped.ascent - shaped.descent) / 2
-			elseif base == "hanging" then down = shaped.ascent * 0.8 elseif base == "text-before-edge" or base == "text-top" or base == "before-edge" then down = shaped.ascent
-			elseif base == "text-after-edge" or base == "text-bottom" or base == "after-edge" or base == "ideographic" then down = -shaped.descent end
-			-- Which character begins at which byte.
-			local number_at, n = {}, 0 --: is(number_at, Map(Number, Number))
-			for at in run.text:gmatch("()[^\128-\191]") do
-				n = n + 1
-				number_at[tonumber(at) or 0] = n
+		if #anchored_chunk == 0 then anchor, chunk_x, requested_length, should_stretch_glyphs = style["text-anchor"] or "start", x, nil, false end
+		if run.requested_length then requested_length, should_stretch_glyphs = run.requested_length, run.should_stretch_glyphs end
+		if shaped_text then
+			local styled_outline = { path = {}, style = style, bounding_box = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 } } --: is(styled_outline, StyledOutline)
+			local letter_spacing, word_spacing = css_cascade.parse_length(style["letter-spacing"], 0, font_size_px) or 0, css_cascade.parse_length(style["word-spacing"], 0, font_size_px) or 0
+			local dominant_baseline, baseline_offset = style["dominant-baseline"] or style["alignment-baseline"] or "auto", 0
+			if dominant_baseline == "middle" then baseline_offset = shaped_text.x_height / 2 elseif dominant_baseline == "central" then baseline_offset = (shaped_text.ascent - shaped_text.descent) / 2
+			elseif dominant_baseline == "hanging" then baseline_offset = shaped_text.ascent * 0.8 elseif dominant_baseline == "text-before-edge" or dominant_baseline == "text-top" or dominant_baseline == "before-edge" then baseline_offset = shaped_text.ascent
+			elseif dominant_baseline == "text-after-edge" or dominant_baseline == "text-bottom" or dominant_baseline == "after-edge" or dominant_baseline == "ideographic" then baseline_offset = -shaped_text.descent end
+			local character_numbers_by_position, last_character_number = {}, 0 --: is(character_numbers_by_position, Map(Number, Number))
+			for position in run.text:gmatch("()[^\128-\191]") do
+				last_character_number = last_character_number + 1
+				character_numbers_by_position[tonumber(position) or 0] = last_character_number
 			end
-			local line_x, line_y, was = x, y, 0
-			local function underline()
-				local decoration = (its["text-decoration"] or "") .. " " .. (its["text-decoration-line"] or "")
-				if x <= line_x or along then return end
-				for name, at in pairs({ underline = 0.12, ["line-through"] = -shaped.x_height * 0.55, overline = -shaped.ascent * 0.9 }) do
+			local decoration_x, decoration_y, previous_character_number = x, y, 0
+			local function add_text_decorations()
+				local decoration = (style["text-decoration"] or "") .. " " .. (style["text-decoration-line"] or "")
+				if x <= decoration_x or text_path then return end
+				local offsets = { underline = 0.12, overline = -shaped_text.ascent * 0.9, ["line-through"] = -shaped_text.x_height * 0.55 } --: is(offsets, Map(String, Number))
+				-- In a fixed order, so that a file always yields the same scene.
+				for _, name in ipairs({ "underline", "overline", "line-through" }) do
 					if decoration:find(name, 1, true) then
-						-- It's a letter without an advance, so that text-anchor moves it, too.
-						local bar = paths.rectangle(0, at + down, (x - line_x) / px, 0.06, 0, 0)
-						local drawn = { path = bar, piece = piece, x = line_x, y = line_y, turn = 0, advance = 0, size = px } --: is(drawn, Placed)
-						chunk[#chunk + 1] = drawn
+						-- Added like a glyph without an advance, so that text-anchor moves it as well.
+						local bar = paths.create_rectangle_path(0, (offsets[name] or 0) + baseline_offset, (x - decoration_x) / font_size_px, 0.06, 0, 0)
+						local decoration_glyph = { glyph_path = bar, styled_outline = styled_outline, x = decoration_x, y = decoration_y, rotation_degrees = 0, advance = 0, glyph_font_size = font_size_px } --: is(decoration_glyph, PlacedSvgGlyph)
+						anchored_chunk[#anchored_chunk + 1] = decoration_glyph
 					end
 				end
 			end
-			for _, glyph in ipairs(shaped.glyphs) do
-				local number = number_at[glyph.at] or 0
-				if number ~= was then
-					local to_x, to_y = run.x[number], run.y[number]
-					if to_x or to_y then
-						underline()
-						finish()
-						x, y = to_x or x, to_y or y
-						chunk_x, anchor, line_x, line_y = x, its["text-anchor"] or "start", x, y
+			for _, glyph in ipairs(shaped_text.glyphs) do
+				local character_number = character_numbers_by_position[glyph.text_position] or 0
+				if character_number ~= previous_character_number then
+					local absolute_x, absolute_y = run.x[character_number], run.y[character_number]
+					if absolute_x or absolute_y then
+						add_text_decorations()
+						finish_anchored_chunk()
+						x, y = absolute_x or x, absolute_y or y
+						chunk_x, anchor, decoration_x, decoration_y = x, style["text-anchor"] or "start", x, y
 					end
-					x, y = x + (run.dx[number] or 0), y + (run.dy[number] or 0)
-					if x ~= line_x and line_x == chunk_x and #chunk == 0 then line_x = x end
-					line_y = y
-					was = number
+					x, y = x + (run.dx[character_number] or 0), y + (run.dy[character_number] or 0)
+					if x ~= decoration_x and decoration_x == chunk_x and #anchored_chunk == 0 then decoration_x = x end
+					decoration_y = y
+					previous_character_number = character_number
 				end
-				local advance = glyph.advance * px
-				local path = glyph.path
-				if down ~= 0 or glyph.x ~= 0 or glyph.y ~= 0 then path = paths.transform_path(path, { a = 1, b = 0, c = 0, d = 1, e = glyph.x, f = glyph.y + down }) end
-				chunk[#chunk + 1] = { path = path, piece = piece, x = x, y = y, turn = run.rotate[number] or 0, advance = advance, size = px }
-				x = x + advance + spacing
-				if words ~= 0 and run.text:sub(glyph.at, glyph.at) == " " then x = x + words end
+				local advance = glyph.advance * font_size_px
+				local path = glyph.outline
+				if baseline_offset ~= 0 or glyph.x_offset ~= 0 or glyph.y_offset ~= 0 then path = paths.transform_path(path, { a = 1, b = 0, c = 0, d = 1, e = glyph.x_offset, f = glyph.y_offset + baseline_offset }) end
+				anchored_chunk[#anchored_chunk + 1] = { glyph_path = path, styled_outline = styled_outline, x = x, y = y, rotation_degrees = run.rotate[character_number] or 0, advance = advance, glyph_font_size = font_size_px }
+				x = x + advance + letter_spacing
+				if word_spacing ~= 0 and run.text:sub(glyph.text_position, glyph.text_position) == " " then x = x + word_spacing end
 			end
-			underline()
-			pieces[#pieces + 1] = piece
+			add_text_decorations()
+			styled_outlines[#styled_outlines + 1] = styled_outline
 		end
 	end
-	finish()
-	local out = {} --: is(out, List(Piece))
-	for _, piece in ipairs(pieces) do
-		if #piece.path > 0 then
-			piece.box = box_of(piece.path)
-			out[#out + 1] = piece
+	finish_anchored_chunk()
+	local visible_outlines = {} --: is(visible_outlines, List(StyledOutline))
+	for _, styled_outline in ipairs(styled_outlines) do
+		if #styled_outline.path > 0 then
+			styled_outline.bounding_box = get_bounding_box(styled_outline.path)
+			visible_outlines[#visible_outlines + 1] = styled_outline
 		end
 	end
-	return out
+	return visible_outlines
 end
 
-local BLOCKS = { div = true, p = true, li = true, ul = true, ol = true, table = true, tr = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, body = true, section = true, pre = true, blockquote = true } --: is(BLOCKS, Set(String))
-local BOLD = { b = true, strong = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, th = true } --: is(BOLD, Set(String))
+local BLOCK_ELEMENTS = { div = true, p = true, li = true, ul = true, ol = true, table = true, tr = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, body = true, section = true, pre = true, blockquote = true } --: is(BLOCK_ELEMENTS, Set(String))
+local BOLD_ELEMENTS = { b = true, strong = true, h1 = true, h2 = true, h3 = true, h4 = true, h5 = true, h6 = true, th = true } --: is(BOLD_ELEMENTS, Set(String))
 
-function M.boxed(element, own, left, top, w, h, place)
-	--: is(element, Element); is(own, Style); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(place, Place)
-	--: Paragraph = { text = String, style = Style }
-	--: returns(List(Piece))
-	local paragraphs, current, is_middle, is_centered = {}, nil, false, false --: is(paragraphs, List(Paragraph)); is(current, Optional(Paragraph))
-	local go
-	function go(at, its, depth)
-		--: is(at, Element); is(its, Style); is(depth, Number)
+-- Lays out the text of the HTML in a <foreignObject>, with wrapped lines. Each paragraph has a single style.
+function M.layout_html_text(element, element_style, left, top, width, height, context)
+	--: is(element, Element); is(element_style, Style); is(left, Number); is(top, Number); is(width, Number); is(height, Number); is(context, TextLayoutContext)
+	--: HtmlParagraph = { text = String, style = Style }
+	--: returns(List(StyledOutline))
+	local paragraphs, current_paragraph, is_vertically_centered, is_centered = {}, nil, false, false --: is(paragraphs, List(HtmlParagraph)); is(current_paragraph, Optional(HtmlParagraph))
+	local collect_paragraphs
+	function collect_paragraphs(current_element, style, depth)
+		--: is(current_element, Element); is(style, Style); is(depth, Number)
 		--: returns()
-		if depth > 60 or its.display == "none" then return end
-		local written = at.attributes.style or ""
-		if written:find("align%-items:[^;]*center") or written:find("vertical%-align:%s*middle") then is_middle = true end
-		if written:find("justify%-content:[^;]*center") then is_centered = true end
-		if BLOCKS[at.name] or at.name == "br" then current = nil end
-		for _, node in ipairs(at.nodes) do
+		if depth > 60 or style.display == "none" then return end
+		local style_attribute = current_element.attributes.style or ""
+		if style_attribute:find("align%-items:[^;]*center") or style_attribute:find("vertical%-align:%s*middle") then is_vertically_centered = true end
+		if style_attribute:find("justify%-content:[^;]*center") then is_centered = true end
+		if BLOCK_ELEMENTS[current_element.name] or current_element.name == "br" then current_paragraph = nil end
+		for _, node in ipairs(current_element.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("%s+", " ")
-				local one = current
-				if one then one.text = one.text .. text
+				local paragraph = current_paragraph
+				if paragraph then paragraph.text = paragraph.text .. text
 				elseif text ~= "" and text ~= " " then
-					local new = { text = text, style = its } --: is(new, Paragraph)
-					current, paragraphs[#paragraphs + 1] = new, new
+					local new_paragraph = { text = text, style = style } --: is(new_paragraph, HtmlParagraph)
+					current_paragraph, paragraphs[#paragraphs + 1] = new_paragraph, new_paragraph
 				end
 			elseif node.name ~= "style" and node.name ~= "script" then
-				local inner = place.style(node, its)
-				if BOLD[node.name] and not inner["font-weight"] then inner["font-weight"] = "700" end
-				if (node.name == "i" or node.name == "em") and not inner["font-style"] then inner["font-style"] = "italic" end
-				go(node, inner, depth + 1)
+				local child_style = context.compute_child_style(node, style)
+				if BOLD_ELEMENTS[node.name] and not child_style["font-weight"] then child_style["font-weight"] = "700" end
+				if (node.name == "i" or node.name == "em") and not child_style["font-style"] then child_style["font-style"] = "italic" end
+				collect_paragraphs(node, child_style, depth + 1)
 			end
 		end
-		if BLOCKS[at.name] then current = nil end
+		if BLOCK_ELEMENTS[current_element.name] then current_paragraph = nil end
 	end
-	go(element, own, 0)
-	local pieces, y = {}, 0 --: is(pieces, List(Piece))
-	for _, one in ipairs(paragraphs) do
-		-- HTML has its color where SVG has a fill.
-		local its = {} --: is(its, Style)
-		for name, value in pairs(one.style) do its[name] = value end
-		its.fill, its.stroke = its.color or "black", "none"
-		local text, px = one.text:match("^%s*(.-)%s*$") or "", place.font_px(its)
-		local shaped = place.find(key_of(its, place.language, text))
-		if shaped then
-			local spoken = its["line-height"]
-			local factor = tonumber(spoken)
-			local high = factor and factor * px or style.length(spoken, px, px) or 1.2 * px
-			local wraps = not (its["white-space"] or ""):find("nowrap", 1, true) and its["white-space"] ~= "pre"
-			local align = its["text-align"] or is_centered and "center" or "start"
+	collect_paragraphs(element, element_style, 0)
+	local styled_outlines, y = {}, 0 --: is(styled_outlines, List(StyledOutline))
+	for _, paragraph in ipairs(paragraphs) do
+		-- HTML text has its color in `color` instead of `fill`.
+		local style = {} --: is(style, Style)
+		for name, value in pairs(paragraph.style) do style[name] = value end
+		style.fill, style.stroke = style.color or "black", "none"
+		local text, font_size_px = paragraph.text:match("^%s*(.-)%s*$") or "", context.get_font_size_px(style)
+		local shaped_text = context.find_shaped_text(create_shaping_request(style, context.default_language, text))
+		if shaped_text then
+			local line_height_text = style["line-height"]
+			local line_height_factor = tonumber(line_height_text)
+			local line_height = line_height_factor and line_height_factor * font_size_px or css_cascade.parse_length(line_height_text, font_size_px, font_size_px) or 1.2 * font_size_px
+			local can_wrap = not (style["white-space"] or ""):find("nowrap", 1, true) and style["white-space"] ~= "pre"
+			local text_align = style["text-align"] or is_centered and "center" or "start"
 			local path = {} --: is(path, Path)
-			local glyphs, first = shaped.glyphs, 1
-			while first <= #glyphs do
-				local stop, wide, space, wide_at_space = #glyphs, 0, 0, 0
-				for i = first, #glyphs do
+			local glyphs, first_glyph = shaped_text.glyphs, 1
+			while first_glyph <= #glyphs do
+				local last_glyph, line_width, last_space, width_before_space = #glyphs, 0, 0, 0
+				for i = first_glyph, #glyphs do
 					local glyph = glyphs[i]
 					if glyph then
-						if text:sub(glyph.at, glyph.at) == " " and i > first then space, wide_at_space = i, wide end
-						wide = wide + glyph.advance * px
-						-- A box that was measured with another font is a little too small for this one.
-						if wraps and wide > w * 1.02 + 0.5 and space > 0 then
-							stop, wide = space, wide_at_space
+						if text:sub(glyph.text_position, glyph.text_position) == " " and i > first_glyph then last_space, width_before_space = i, line_width end
+						line_width = line_width + glyph.advance * font_size_px
+						-- Some tolerance, because the box was often measured with another font.
+						if can_wrap and line_width > width * 1.02 + 0.5 and last_space > 0 then
+							last_glyph, line_width = last_space, width_before_space
 							break
 						end
 					end
 				end
-				local x = left + (align == "center" and (w - wide) / 2 or (align == "right" or align == "end") and w - wide or 0)
-				local base = y + (high - (shaped.ascent + shaped.descent) * px) / 2 + shaped.ascent * px
-				for i = first, stop do
+				local x = left + (text_align == "center" and (width - line_width) / 2 or (text_align == "right" or text_align == "end") and width - line_width or 0)
+				local baseline_y = y + (line_height - (shaped_text.ascent + shaped_text.descent) * font_size_px) / 2 + shaped_text.ascent * font_size_px
+				for i = first_glyph, last_glyph do
 					local glyph = glyphs[i]
 					if glyph then
-						append(path, paths.transform_path(glyph.path, { a = px, b = 0, c = 0, d = px, e = x + glyph.x * px, f = base + glyph.y * px }))
-						x = x + glyph.advance * px
+						append_path(path, paths.transform_path(glyph.outline, { a = font_size_px, b = 0, c = 0, d = font_size_px, e = x + glyph.x_offset * font_size_px, f = baseline_y + glyph.y_offset * font_size_px }))
+						x = x + glyph.advance * font_size_px
 					end
 				end
-				y, first = y + high, stop + 1
+				y, first_glyph = y + line_height, last_glyph + 1
 			end
-			if #path > 0 then pieces[#pieces + 1] = { path = path, style = its, box = box_of(path) } end
+			if #path > 0 then styled_outlines[#styled_outlines + 1] = { path = path, style = style, bounding_box = get_bounding_box(path) } end
 		end
 	end
-	local down = top + (is_middle and (h - y) / 2 or 0)
-	for _, piece in ipairs(pieces) do
-		piece.path = paths.transform_path(piece.path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = down })
-		piece.box = box_of(piece.path)
+	local vertical_offset = top + (is_vertically_centered and (height - y) / 2 or 0)
+	for _, styled_outline in ipairs(styled_outlines) do
+		styled_outline.path = paths.transform_path(styled_outline.path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = vertical_offset })
+		styled_outline.bounding_box = get_bounding_box(styled_outline.path)
 	end
-	return pieces
+	return styled_outlines
 end
 
 return M

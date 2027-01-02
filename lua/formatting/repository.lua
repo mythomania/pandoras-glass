@@ -1,4 +1,4 @@
--- How this repository is written. A style is a value: to change it, change a line here. formatting.style_components has the parts, and formatting.style says what they are made of.
+-- The style of this repository. formatting.style_components has its parts, and formatting.style describes what they are made of.
 local pieces = require("formatting.style_components")
 local s = require("formatting.style")
 
@@ -11,7 +11,7 @@ return s.first_match({
 	s.when(s.all_of({ s.last_is("CallStatement"), s.next_is("CallStatement"), s.next_fits(WIDTH) }), gap(at("Annotation", "statements ;", "statements ;"), "space")),
 	gap(at("Annotation", "statements ;", "statements ;"), "line"), s.spelling("annotation semicolons", "on one line"),
 	-- A block goes on its own lines when it holds more than one statement or another block, or doesn't fit.
-	pieces.blocks(s.all_of({ s.no(s.more_than(1, pieces.BLOCKS)), s.no(s.has_block()), s.fits(WIDTH) })),
+	pieces.blocks(s.all_of({ s.not_(s.more_than(1, pieces.BLOCKS)), s.not_(s.has_block()), s.fits(WIDTH) })),
 	-- Empty lines between statements: those of the author. By a rule instead: pieces.blanks_around_long(WIDTH)
 	pieces.author_blanks,
 	-- The fields of a declared type that doesn't fit have a line each. All other tables have as many items on a line as fit.

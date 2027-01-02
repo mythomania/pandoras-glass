@@ -8,7 +8,6 @@
 --     directory(): a new one: support.directory's
 --     finally(f): what close() calls, too, the last one first
 --     folder(path) -> a folder.Folder
---     watcher: for a wrapper (lua/call_observer.lua), whose entries are the list `log`. texts_in_log()
 --     format(name) -> such as "ZIP"
 --     library_opener(path, play_film) -> the media.library_opener whose copies are in this folder
 --     need(name, variable): where a program is: what the variable of the environment says, or in PATH
@@ -19,7 +18,7 @@
 --     value(start) -> its value, or an error with what else it was
 --     also_close(close): called by close, the last first
 --     close()
---   neighbors.each(support, impls, checks) -> the tests: each check with each impl. neighbors.watched(impls, wrap): the same impls, each wrapped with the world's watcher
+--   neighbors.each(support, impls, checks) -> the tests: each check with each impl
 local M = {}
 
 function M.new(support)
@@ -27,37 +26,16 @@ function M.new(support)
 	local c, memory = support.libc, support.memory
 	local problems, closing, count = {}, {}, 0
 	local sockets = support.connections(function(text) problems[#problems + 1] = text end)
-	local processes = require("linux.processes")(c)
+	local processes = require("linux.processes").create_process_functions(c)
 	local function random(size)
-		local file = assert(support.files.open("/dev/urandom"))
+		local file = assert(support.files.open_file_for_reading("/dev/urandom"))
 		local bytes = assert(file:read(size))
 		file:close()
 		return bytes
 	end
-	local tools = { now_ms = processes.now_ms, now_unix_seconds = processes.unix_time, schedule = sockets.schedule, decoder = support.zlib.create_decoder, random_bytes = random }
-	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random_bytes = random })
-	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
-
-	-- What a log has of all that is wrapped with this watcher: call_observer.CallLogEntry, but no content.
-	world.log = {}
-	local function note(entry) world.log[#world.log + 1] = entry end
-	world.watcher = { began = require("call_observer").create_call_log_callback(tools, note) }
-	-- All texts in these entries, however deep, for what must not be there.
-	function world.texts_in_log()
-		local found, seen = {}, {}
-		local function look(value)
-			if type(value) == "string" then found[#found + 1] = value
-			elseif type(value) == "table" and not seen[value] then
-				seen[value] = true
-				for key, one in pairs(value) do
-					look(key)
-					look(one)
-				end
-			end
-		end
-		look(world.log)
-		return table.concat(found, "\n")
-	end
+	local tools = { now_ms = processes.now_ms, now_unix_seconds = processes.now_unix_seconds, schedule = sockets.schedule, decoder = support.zlib.create_decoder, random_bytes = random }
+	local dial = require("linux.tcp_client").create_tcp_client({ c = c, memory = memory, socket_event_loop = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random_bytes = random })
+	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream").create_program_connector_factory({ c = c, memory = memory, socket_event_loop = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	function world.to(port) return dial("127.0.0.1", port) end
 	-- The same way as a Reach, a function that ends all that go it and lets nobody through, and one that lets them again.
@@ -99,10 +77,10 @@ function M.new(support)
 	end
 	local home = world.directory()
 	world.home = home.path
-	local function commands(wall) return require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, shut_in = wall }) end
+	local function commands(wall) return require("linux.commands").create_command_runner({ c = c, memory = memory, socket_event_loop = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, sandbox = wall }) end
 	world.commands = commands(nil)
-	local watching = require("linux.watcher")({ c = c, memory = memory, socket = sockets })
-	local disk = require("folders.disk_folder")({ start_worker_process = support.companions(sockets), schedule = sockets.schedule, now_ms = processes.now_ms, watch_folder = watching.file })
+	local watching = require("linux.watcher").create_watcher({ c = c, memory = memory, socket_event_loop = sockets })
+	local disk = require("folders.disk_folder")({ start_worker_process = support.companions(sockets), schedule = sockets.schedule, now_ms = processes.now_ms, watch_folder = watching.watch_file })
 	world.folder = disk.get_folder
 	closing[#closing + 1] = function()
 		disk.close()
@@ -114,14 +92,16 @@ function M.new(support)
 	end
 	local shut_in = nil
 	function world.shut_in_commands()
-		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
+		shut_in = shut_in or commands({ bubblewrap_path = world.need("bwrap", "BWRAP"), always_readable_paths = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
 		return shut_in
 	end
-	-- media.library_opener, whose copies are in the folder `path`: FFmpeg, as the library, in locked processes. play_film: video.player's, or nil
+	-- media.library_opener, whose copies are in the folder `path`: FFmpeg, as the library, in locked processes. play_film: video.video_player's, or nil
 	function world.library_opener(path, play_film)
-		local options = { files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = support.locked(sockets, function(why) error(why, 0) end) }
-		return require("media.library_opener")({ tools = tools, memory = memory, copies = require("media.temporary_copies").new({ tools = tools, place = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
-			open_picture = require("image.image")(options).open, open_film = require("video.video")(options), play_film = play_film })
+		local start = support.locked(sockets, function(why) error(why, 0) end)
+		local image_reader = require("image.image_reader").create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
+		local open_film = require("video.video_reader")({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
+		return require("media.library_opener")({ event_loop = tools, memory = memory, temporary_copies = require("media.temporary_copies").create_temporary_copies({ event_loop = tools, path_capability = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
+			open_image = image_reader.open_image, open_video = open_film, create_player = play_film })
 	end
 	-- A Format of lua/files/formats by its name
 	function world.format(name)
@@ -135,7 +115,7 @@ function M.new(support)
 		local last = processes.now_ms() + PATIENCE_MS
 		while not is_done() do
 			if processes.now_ms() > last then error("it doesn't end" .. (what and ": " .. what() or ""), 2) end
-			sockets.wait(50)
+			sockets.wait_for_events(50)
 			assert(#problems == 0, problems[1])
 		end
 	end
@@ -219,30 +199,6 @@ function M.new(support)
 		closing = {}
 	end
 	return world
-end
-
--- One more of `impls`, as "name_watched": the same, but own[field] is wrapped with wrap(thing, watcher) (lua/call_observer.lua). So a wrapper is seen to be what
--- it wraps.
-function M.add_watched(impls, name, wrap, field)
-	local make = impls[name]
-	impls[name .. "_watched"] = function(world)
-		local own = make(world)
-		own[field] = wrap(own[field], world.watcher)
-		return own
-	end
-end
-
--- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.
--- wrap(impl, watcher): such as folder_observer.Folder. So the checks of an impl are those of its wrapper, too.
-function M.watched(impls, wrap)
-	local all = {}
-	for of, make in pairs(impls) do
-		all[of] = function(world)
-			local made = { make(world) }
-			return wrap(made[1], world.watcher), unpack(made, 2)
-		end
-	end
-	return all
 end
 
 function M.each(support, impls, checks)

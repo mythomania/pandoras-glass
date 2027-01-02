@@ -1,191 +1,209 @@
 // Decodes and encodes texts in other encodings than UTF-8. In a page, this replaces lua/unicode/encodings.lua, which describes how invalid
 // bytes are represented. The tables are made with the browser's TextDecoder. Bytes are Uint8Arrays here.
-import { guesser } from "./encoding_guess.js";
+import { create_encoding_guesser } from "./encoding_detection.js";
 import * as lists from "./encoding_lists.js";
 
 /**
- * codes: For characters that have several codes, the one that this text uses. broken: The number of invalid bytes, or code units in UTF-16.
- * @typedef {{ id: string, codes: Map<string, number>, broken: number }} EncodingInfo
+ * code_by_character: For characters that have several codes, the one that this text uses. invalid_code_unit_count: The number of invalid
+ * bytes, or code units in UTF-16.
+ * @typedef {{ encoding_id: string, code_by_character: Map<string, number>, invalid_code_unit_count: number }} EncodingInfo
  */
 /**
- * The characters of an encoding. A code is a number: one byte, or the first byte * 256 + the second. of: Characters by code. back: The code
- * to write for each character. several: Characters that have more than one code, or one that is only read.
- * @typedef {{ of: Map<number, string>, back: Map<string, number>, several: Set<string> }} Pairs
+ * The characters of an encoding. A code is a number: one byte, or the first byte * 256 + the second. written_code_by_character: The code
+ * that is written if the text doesn't use another one. characters_with_other_codes: Characters that have more than one code, or one that is
+ * only read.
+ * @typedef {{ character_by_code: Map<number, string>, written_code_by_character: Map<string, number>, characters_with_other_codes: Set<string> }} CharacterCodes
  */
 
 export const encoding_list = lists.encoding_list;
-/** @param {string} id */
-export const label = (id) => encoding_list.find((one) => one.id === id)?.label ?? id;
-/** @param {string} id @returns {EncodingInfo} */
-const new_own = (id) => ({ id, codes: new Map(), broken: 0 });
-export { new_own as new };
+/** @param {string} encoding_id */
+export const get_encoding_label = (encoding_id) => encoding_list.find((encoding) => encoding.id === encoding_id)?.label ?? encoding_id;
+/** @param {string} encoding_id @returns {EncodingInfo} */
+export const create_encoding_info = (encoding_id) => ({ encoding_id, code_by_character: new Map(), invalid_code_unit_count: 0 });
 
-const RAW_AT = 0xf700, HALF = 0x100000, ODD = 0x10e000, UNKNOWN = "\ufffd";
+const INVALID_BYTE_BASE = 0xf700, LONE_SURROGATE_BASE = 0x100000, SINGLE_BYTE_BASE = 0x10e000, REPLACEMENT_CHARACTER = "\ufffd";
 /** @param {number} byte */
-const raw = (byte) => String.fromCharCode(RAW_AT + byte);
-/** @param {string} letter */
-const is_raw = (letter) => letter >= "\uf780" && letter <= "\uf7ff" && letter.length === 1;
+const character_from_invalid_byte = (byte) => String.fromCharCode(INVALID_BYTE_BASE + byte);
+/** @param {string} character */
+const represents_invalid_byte = (character) => character >= "\uf780" && character <= "\uf7ff" && character.length === 1;
 
-/** @param {string} id */
-const is_wide = (id) => id === "utf-16le" || id === "utf-16be";
-const DOUBLES = new Set(["shift_jis", "euc-jp", "gb18030", "big5", "euc-kr"]);
+/** @param {string} encoding_id */
+const is_utf16 = (encoding_id) => encoding_id === "utf-16le" || encoding_id === "utf-16be";
+const MULTIBYTE_ENCODING_IDS = new Set(["shift_jis", "euc-jp", "gb18030", "big5", "euc-kr"]);
 
-/** @type {Map<string, Pairs>} */
-const tables = new Map();
-/** @param {string} id */
-function table(id) {
-	const known = tables.get(id);
-	if (known) return known;
-	/** @type {Pairs} */
-	const made = { of: new Map(), back: new Map(), several: new Set() }, { of, back, several } = made;
-	tables.set(id, made);
-	const decoder = new TextDecoder(id);
-	/** @param {number} code @param {string} letter */
-	const add = (code, letter, is_only_read = false, is_last = false) => {
-		if (letter === UNKNOWN || is_raw(letter) || [...letter].length !== 1) return;
-		of.set(code, letter);
-		if (is_only_read || back.has(letter)) several.add(letter);
-		if (!is_only_read && (!back.has(letter) || is_last)) back.set(letter, code);
+/** @type {Map<string, CharacterCodes>} */
+const codes_by_encoding_id = new Map();
+/** @param {string} encoding_id */
+function get_character_codes(encoding_id) {
+	const loaded_codes = codes_by_encoding_id.get(encoding_id);
+	if (loaded_codes) return loaded_codes;
+	/** @type {CharacterCodes} */
+	const codes = { character_by_code: new Map(), written_code_by_character: new Map(), characters_with_other_codes: new Set() };
+	const { character_by_code, written_code_by_character, characters_with_other_codes } = codes;
+	codes_by_encoding_id.set(encoding_id, codes);
+	const decoder = new TextDecoder(encoding_id);
+	/** @param {number} code @param {string} character @param {{ is_only_read: boolean, replaces_written_code: boolean }} options */
+	const add = (code, character, { is_only_read, replaces_written_code }) => {
+		if (character === REPLACEMENT_CHARACTER || represents_invalid_byte(character) || [...character].length !== 1) return;
+		character_by_code.set(code, character);
+		if (is_only_read || written_code_by_character.has(character)) characters_with_other_codes.add(character);
+		if (!is_only_read && (!written_code_by_character.has(character) || replaces_written_code)) written_code_by_character.set(character, code);
 	};
-	if (!DOUBLES.has(id)) {
-		for (let b = 128; b < 256; b++) add(b, decoder.decode(Uint8Array.of(b)));
-		return made;
+	/** @param {number} byte */
+	const add_byte = (byte) => add(byte, decoder.decode(Uint8Array.of(byte)), { is_only_read: false, replaces_written_code: false });
+	if (!MULTIBYTE_ENCODING_IDS.has(encoding_id)) {
+		for (let byte = 128; byte < 256; byte++) add_byte(byte);
+		return codes;
 	}
-	if (id === "shift_jis") for (let b = 0xa1; b <= 0xdf; b++) add(b, decoder.decode(Uint8Array.of(b)));
-	const codes = [], bytes = [];
+	if (encoding_id === "shift_jis") for (let byte = 0xa1; byte <= 0xdf; byte++) add_byte(byte);
+	const two_byte_codes = [], bytes = [];
 	for (let lead = 0x81; lead <= 0xfe; lead++) for (let trail = 0x40; trail <= 0xfe; trail++) {
-		codes.push(lead * 256 + trail);
+		two_byte_codes.push(lead * 256 + trail);
 		// A line feed is never the second byte of a code, so each result is on its own line.
 		bytes.push(lead, trail, 10);
 	}
-	decoder.decode(Uint8Array.from(bytes)).split("\n").forEach((letter, i) => {
-		const code = codes[i], lead = (code ?? 0) >> 8;
-		if (code === undefined || id === "shift_jis" && lead >= 0xa1 && lead <= 0xdf) return;
+	decoder.decode(Uint8Array.from(bytes)).split("\n").forEach((character, index) => {
+		const code = two_byte_codes[index], lead = (code ?? 0) >> 8;
+		if (code === undefined || encoding_id === "shift_jis" && lead >= 0xa1 && lead <= 0xdf) return;
 		// The standard specifies which of several codes is written: https://encoding.spec.whatwg.org/#index-big5-pointer and
 		// #index-shift_jis-pointer
-		add(code, letter, id === "big5" && lead < 0xa1 || id === "shift_jis" && (lead === 0xed || lead === 0xee), id === "big5" && "═╞╡╪十卅".includes(letter));
+		add(code, character, {
+			is_only_read: encoding_id === "big5" && lead < 0xa1 || encoding_id === "shift_jis" && (lead === 0xed || lead === 0xee),
+			replaces_written_code: encoding_id === "big5" && "═╞╡╪十卅".includes(character),
+		});
 	});
-	return made;
+	return codes;
 }
 
 /**
- * Pointers of the four-byte codes of GB 18030 (https://encoding.spec.whatwg.org/#gb18030-index). Those below FOURS are looked up in a
- * table. PLANES is the pointer of U+10000, from which on pointers and code points are consecutive.
+ * Pointers of the four-byte codes of GB 18030 (https://encoding.spec.whatwg.org/#gb18030-index). Those below GB18030_BMP_POINTER_COUNT are
+ * looked up in a table. GB18030_SUPPLEMENTARY_POINTER is the pointer of U+10000. From there on, pointers and code points are consecutive.
  */
-const FOURS = 39420, PLANES = 189000;
-/** @param {number} at */
-const four_of = (at) => [0x81 + Math.floor(at / 12600), 0x30 + Math.floor(at / 1260) % 10, 0x81 + Math.floor(at / 10) % 126, 0x30 + at % 10];
-/** @type {{ of: string[], back: Map<string, number> } | undefined} */
-let fours;
-function four_table() {
-	if (fours) return fours;
-	const bytes = new Uint8Array(FOURS * 5).fill(10), back = new Map();
-	for (let at = 0; at < FOURS; at++) bytes.set(four_of(at), at * 5);
-	const of = new TextDecoder("gb18030").decode(bytes).split("\n"), two = table("gb18030").back;
-	of.forEach((letter, at) => {
-		if (letter === UNKNOWN || is_raw(letter) || two.has(letter) || [...letter].length !== 1) of[at] = "";
-		else if (!back.has(letter)) back.set(letter, at);
+const GB18030_BMP_POINTER_COUNT = 39420, GB18030_SUPPLEMENTARY_POINTER = 189000;
+/** @param {number} pointer */
+const four_byte_code_from_pointer = (pointer) => [0x81 + Math.floor(pointer / 12600), 0x30 + Math.floor(pointer / 1260) % 10, 0x81 + Math.floor(pointer / 10) % 126, 0x30 + pointer % 10];
+/** @type {{ character_by_pointer: string[], pointer_by_character: Map<string, number> } | undefined} */
+let loaded_four_byte_codes;
+function get_four_byte_codes() {
+	if (loaded_four_byte_codes) return loaded_four_byte_codes;
+	const bytes = new Uint8Array(GB18030_BMP_POINTER_COUNT * 5).fill(10), pointer_by_character = new Map();
+	for (let pointer = 0; pointer < GB18030_BMP_POINTER_COUNT; pointer++) bytes.set(four_byte_code_from_pointer(pointer), pointer * 5);
+	const character_by_pointer = new TextDecoder("gb18030").decode(bytes).split("\n"), two_byte_codes = get_character_codes("gb18030").written_code_by_character;
+	character_by_pointer.forEach((character, pointer) => {
+		if (character === REPLACEMENT_CHARACTER || represents_invalid_byte(character) || two_byte_codes.has(character) || [...character].length !== 1) character_by_pointer[pointer] = "";
+		else if (!pointer_by_character.has(character)) pointer_by_character.set(character, pointer);
 	});
-	return fours = { of, back };
+	return loaded_four_byte_codes = { character_by_pointer, pointer_by_character };
 }
 
-/** @param {Uint8Array} bytes @param {EncodingInfo} own */
-function decoded_codes(bytes, own) {
-	const { id, codes } = own, { of, several } = table(id), is_double = DOUBLES.has(id), ascii = new TextDecoder();
+/** @param {Uint8Array} bytes @param {EncodingInfo} encoding_info */
+function decode_character_codes(bytes, encoding_info) {
+	const { encoding_id, code_by_character } = encoding_info, { character_by_code, characters_with_other_codes } = get_character_codes(encoding_id);
+	const is_multibyte = MULTIBYTE_ENCODING_IDS.has(encoding_id), ascii_decoder = new TextDecoder();
 	/** @type {string[]} */
-	const out = [];
-	let at = 0;
-	while (at < bytes.length) {
-		const b = bytes[at] ?? 0;
-		if (b < 128) {
-			let to = at + 1;
-			while (to < bytes.length && (bytes[to] ?? 0) < 128) to++;
-			out.push(ascii.decode(bytes.subarray(at, to)));
-			at = to;
+	const parts = [];
+	let index = 0;
+	while (index < bytes.length) {
+		const first_byte = bytes[index] ?? 0;
+		if (first_byte < 128) {
+			let end_index = index + 1;
+			while (end_index < bytes.length && (bytes[end_index] ?? 0) < 128) end_index++;
+			parts.push(ascii_decoder.decode(bytes.subarray(index, end_index)));
+			index = end_index;
 			continue;
 		}
-		const [, c = 0, d = 0, e = 0] = bytes.subarray(at, at + 4), is_digit = (/** @type {number} */ x) => x >= 0x30 && x <= 0x39;
+		const [, second_byte = 0, third_byte = 0, fourth_byte = 0] = bytes.subarray(index, index + 4);
+		const is_digit = (/** @type {number} */ byte) => byte >= 0x30 && byte <= 0x39;
 		/** @type {string | undefined} */
-		let letter, size = 2;
-		if (!is_double || id === "shift_jis" && b >= 0xa1 && b <= 0xdf) [size, letter] = [1, of.get(b)];
-		else if (id === "gb18030" && is_digit(c) && d >= 0x81 && d <= 0xfe && is_digit(e)) {
-			size = 4;
-			const pointer = (((b - 0x81) * 10 + c - 0x30) * 126 + d - 0x81) * 10 + e - 0x30, point = 0x10000 + pointer - PLANES;
-			letter = pointer < PLANES ? four_table().of[pointer] : point <= 0x10ffff ? String.fromCodePoint(point) : undefined;
+		let character, code_length = 2;
+		if (!is_multibyte || encoding_id === "shift_jis" && first_byte >= 0xa1 && first_byte <= 0xdf) [code_length, character] = [1, character_by_code.get(first_byte)];
+		else if (encoding_id === "gb18030" && is_digit(second_byte) && third_byte >= 0x81 && third_byte <= 0xfe && is_digit(fourth_byte)) {
+			code_length = 4;
+			const pointer = (((first_byte - 0x81) * 10 + second_byte - 0x30) * 126 + third_byte - 0x81) * 10 + fourth_byte - 0x30;
+			const code_point = 0x10000 + pointer - GB18030_SUPPLEMENTARY_POINTER;
+			character = pointer < GB18030_SUPPLEMENTARY_POINTER ? get_four_byte_codes().character_by_pointer[pointer] : code_point <= 0x10ffff ? String.fromCodePoint(code_point) : undefined;
 		} else {
-			const code = b * 256 + c;
-			letter = of.get(code);
-			if (letter && several.has(letter)) {
-				const used = codes.get(letter);
-				if (used === undefined) codes.set(letter, code);
+			const code = first_byte * 256 + second_byte;
+			character = character_by_code.get(code);
+			if (character && characters_with_other_codes.has(character)) {
+				const used_code = code_by_character.get(character);
+				if (used_code === undefined) code_by_character.set(character, code);
 				// The text has already used another code for this character, and only one can be written. Treat it as invalid.
-				else if (used !== code) letter = undefined;
+				else if (used_code !== code) character = undefined;
 			}
 		}
-		if (!letter) {
-			own.broken++;
-			[size, letter] = [1, raw(b)];
+		if (!character) {
+			encoding_info.invalid_code_unit_count++;
+			[code_length, character] = [1, character_from_invalid_byte(first_byte)];
 		}
-		out.push(letter);
-		at += size;
+		parts.push(character);
+		index += code_length;
 	}
-	return out.join("");
+	return parts.join("");
 }
 
-/** @param {Uint8Array} bytes @param {EncodingInfo} own */
-function decoded_wide(bytes, own) {
-	const count = bytes.length >> 1, view = new DataView(bytes.buffer, bytes.byteOffset), parts = [];
-	for (let at = 0; at < count; at += 8192) parts.push(String.fromCharCode(...Array.from({ length: Math.min(8192, count - at) }, (_, i) => view.getUint16(2 * (at + i), own.id === "utf-16le"))));
-	const text = parts.join("").replace(/[\ud800-\udfff]|[\u{10d800}-\u{10e0ff}]/gu, (one) => {
-		own.broken += one.length;
-		return one.split("").map((half) => String.fromCodePoint(HALF + half.charCodeAt(0))).join("");
+/** @param {Uint8Array} bytes @param {EncodingInfo} encoding_info */
+function decode_utf16(bytes, encoding_info) {
+	const code_unit_count = bytes.length >> 1, view = new DataView(bytes.buffer, bytes.byteOffset), is_little_endian = encoding_info.encoding_id === "utf-16le", parts = [];
+	for (let start_index = 0; start_index < code_unit_count; start_index += 8192) {
+		const code_units = Array.from({ length: Math.min(8192, code_unit_count - start_index) }, (_, index) => view.getUint16(2 * (start_index + index), is_little_endian));
+		parts.push(String.fromCharCode(...code_units));
+	}
+	const text = parts.join("").replace(/[\ud800-\udfff]|[\u{10d800}-\u{10e0ff}]/gu, (invalid_text) => {
+		encoding_info.invalid_code_unit_count += invalid_text.length;
+		return invalid_text.split("").map((surrogate) => String.fromCodePoint(LONE_SURROGATE_BASE + surrogate.charCodeAt(0))).join("");
 	});
 	if (bytes.length % 2 === 0) return text;
-	own.broken++;
-	return text + String.fromCodePoint(ODD + (bytes.at(-1) ?? 0));
+	encoding_info.invalid_code_unit_count++;
+	return text + String.fromCodePoint(SINGLE_BYTE_BASE + (bytes.at(-1) ?? 0));
 }
 
 /**
- * Decodes bytes in any encoding except UTF-8. Returns the text, and what `encoded` needs to restore the same bytes.
+ * Decodes bytes in any encoding except UTF-8, see decode_utf8_reversibly. Returns the text, and what encode_text needs to restore the same
+ * bytes.
  * @param {Uint8Array} bytes
- * @param {string} id
+ * @param {string} encoding_id
  * @returns {[string, EncodingInfo]}
  */
-export function decoded(bytes, id) {
-	const own = new_own(id);
-	return [is_wide(id) ? decoded_wide(bytes, own) : decoded_codes(bytes, own), own];
+export function decode_reversibly(bytes, encoding_id) {
+	const encoding_info = create_encoding_info(encoding_id);
+	return [is_utf16(encoding_id) ? decode_utf16(bytes, encoding_info) : decode_character_codes(bytes, encoding_info), encoding_info];
 }
 
 /**
- * Encodes a text in any encoding except UTF-8. Returns the bytes, or undefined and the character that can't be encoded.
+ * Encodes a text in any encoding except UTF-8, see encode_utf8. Returns the bytes, or undefined and the first character that the encoding
+ * doesn't have.
  * @param {string} text
- * @param {EncodingInfo} own
+ * @param {EncodingInfo} encoding_info
  * @returns {[Uint8Array | undefined, string | undefined]}
  */
-export function encoded(text, own) {
-	const { id, codes } = own;
-	/** @type {number[]} */
-	const out = [];
-	if (is_wide(id)) {
-		const last = /[\u{10e000}-\u{10e0ff}]$/u.exec(text)?.[0], whole = last ? text.slice(0, -2) : text, wrong = /[\u{10e000}-\u{10e0ff}]/u.exec(whole)?.[0];
-		if (wrong) return [undefined, wrong];
-		const units = whole.replace(/[\u{10d800}-\u{10dfff}]/gu, (one) => String.fromCharCode((one.codePointAt(0) ?? 0) - HALF));
-		const bytes = new Uint8Array(2 * units.length + (last ? 1 : 0)), view = new DataView(bytes.buffer);
-		for (let i = 0; i < units.length; i++) view.setUint16(2 * i, units.charCodeAt(i), id === "utf-16le");
-		if (last) bytes[bytes.length - 1] = (last.codePointAt(0) ?? 0) - ODD;
+export function encode_text(text, encoding_info) {
+	const { encoding_id, code_by_character } = encoding_info;
+	if (is_utf16(encoding_id)) {
+		// The character for a single byte can only be encoded at the end.
+		const single_byte_character = /[\u{10e000}-\u{10e0ff}]$/u.exec(text)?.[0], text_before = single_byte_character ? text.slice(0, -2) : text;
+		const unencodable_character = /[\u{10e000}-\u{10e0ff}]/u.exec(text_before)?.[0];
+		if (unencodable_character) return [undefined, unencodable_character];
+		const code_units = text_before.replace(/[\u{10d800}-\u{10dfff}]/gu, (character) => String.fromCharCode((character.codePointAt(0) ?? 0) - LONE_SURROGATE_BASE));
+		const bytes = new Uint8Array(2 * code_units.length + (single_byte_character ? 1 : 0)), view = new DataView(bytes.buffer);
+		for (let index = 0; index < code_units.length; index++) view.setUint16(2 * index, code_units.charCodeAt(index), encoding_id === "utf-16le");
+		if (single_byte_character) bytes[bytes.length - 1] = (single_byte_character.codePointAt(0) ?? 0) - SINGLE_BYTE_BASE;
 		return [bytes, undefined];
 	}
-	const { back } = table(id);
-	for (const letter of text) {
-		const point = letter.codePointAt(0) ?? 0, code = point < 128 ? point : codes.get(letter) ?? back.get(letter) ?? (is_raw(letter) ? point - RAW_AT : undefined);
+	/** @type {number[]} */
+	const bytes = [];
+	const { written_code_by_character } = get_character_codes(encoding_id);
+	for (const character of text) {
+		const code_point = character.codePointAt(0) ?? 0;
+		const code = code_point < 128 ? code_point : code_by_character.get(character) ?? written_code_by_character.get(character) ?? (represents_invalid_byte(character) ? code_point - INVALID_BYTE_BASE : undefined);
 		if (code === undefined) {
-			const pointer = id !== "gb18030" ? undefined : point >= 0x10000 ? PLANES + point - 0x10000 : four_table().back.get(letter);
-			if (pointer === undefined) return [undefined, letter];
-			out.push(...four_of(pointer));
-		} else if (code > 255) out.push(code >> 8, code & 255);
-		else out.push(code);
+			const pointer = encoding_id !== "gb18030" ? undefined : code_point >= 0x10000 ? GB18030_SUPPLEMENTARY_POINTER + code_point - 0x10000 : get_four_byte_codes().pointer_by_character.get(character);
+			if (pointer === undefined) return [undefined, character];
+			bytes.push(...four_byte_code_from_pointer(pointer));
+		} else if (code > 255) bytes.push(code >> 8, code & 255);
+		else bytes.push(code);
 	}
-	return [Uint8Array.from(out), undefined];
+	return [Uint8Array.from(bytes), undefined];
 }
 
 /**
@@ -193,16 +211,16 @@ export function encoded(text, own) {
  * @param {string} bytes
  * @returns {[string, EncodingInfo]}
  */
-export function decoded_utf8(bytes) {
-	const own = new_own("utf-8"), encoder = new TextEncoder();
-	const text = bytes.replace(/[\udc80-\udcff]|[\uf780-\uf7ff]/gu, (one) => {
-		const code = one.charCodeAt(0), some = code < 0xe000 ? [code - 0xdc00] : [...encoder.encode(one)];
-		own.broken += some.length;
-		return some.map(raw).join("");
+export function decode_utf8_reversibly(bytes) {
+	const encoding_info = create_encoding_info("utf-8"), encoder = new TextEncoder();
+	const text = bytes.replace(/[\udc80-\udcff]|[\uf780-\uf7ff]/gu, (character) => {
+		const code_unit = character.charCodeAt(0), invalid_bytes = code_unit < 0xe000 ? [code_unit - 0xdc00] : [...encoder.encode(character)];
+		encoding_info.invalid_code_unit_count += invalid_bytes.length;
+		return invalid_bytes.map(character_from_invalid_byte).join("");
 	});
-	return [text, own];
+	return [text, encoding_info];
 }
-/** Inverse of decoded_utf8. @param {string} text */
-export const encoded_utf8 = (text) => text.replace(/[\uf780-\uf7ff]/g, (one) => String.fromCharCode(one.charCodeAt(0) - RAW_AT + 0xdc00));
+/** Inverse of decode_utf8_reversibly. @param {string} text */
+export const encode_utf8 = (text) => text.replace(/[\uf780-\uf7ff]/g, (character) => String.fromCharCode(character.charCodeAt(0) - INVALID_BYTE_BASE + 0xdc00));
 
-export const guessed = guesser((bytes, id) => decoded(bytes, id)[0], (id, code) => table(id).of.has(code));
+export const guess_encoding = create_encoding_guesser((bytes, encoding_id) => decode_reversibly(bytes, encoding_id)[0], (encoding_id, code) => get_character_codes(encoding_id).character_by_code.has(code));

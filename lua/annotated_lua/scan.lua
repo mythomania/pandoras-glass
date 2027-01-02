@@ -1,6 +1,6 @@
 -- What the walk has to know of a local before it gets there: whether it is assigned later, and in which loops.
 --
--- scan(chunk, declarations) -> { locals, assigned, handed, made, declared_types, later, annotations, functions }
+-- scan(chunk, declarations) -> { locals, assigned, handed, made, declared_types, interfaces, later, annotations, functions }
 --   declarations: those of lua/annotated_lua/names.lua
 --   locals: { [declaration] = { is_ref, is_late, count, value } }
 --     value: the expression that it's declared with, or nil
@@ -14,9 +14,11 @@
 --     statement begins; in the order of the source
 --   made: the declarations of locals that get a value that is or may be a table written there, once for each time
 --   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it, and
---     the FunctionDecl of `function Signal(T) return ... end`
+--     the FunctionDecl of `function Signal(T) return ... end`; and the type of each interface, by the Id of its local
+--   interfaces: of declared_interfaces.lua
 --   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
 local children = require("annotated_lua.syntax").children
+local read_interfaces = require("annotated_lua.declared_interfaces")
 local deep = require("annotated_lua.deep")
 
 local LOOPS = { While = true, Repeat = true, NumericFor = true, GenericFor = true }
@@ -201,11 +203,13 @@ return function(chunk, declarations)
 		end
 	end)
 	walk(chunk)
+	local interfaces = read_interfaces(chunk, declarations)
+	for interface_local, type_node in pairs(interfaces.tables) do declared_types[interface_local] = type_node end
 
 	for _, info in pairs(locals) do
 		info.is_late = info.is_late and info.count == 1
 		info.is_ref = info.captured and info.count > 0 and not info.is_late
 	end
-	return { locals = locals, assigned = assigned, handed = handed, made = made, declared_types = declared_types, later = later,
+	return { locals = locals, assigned = assigned, handed = handed, made = made, declared_types = declared_types, interfaces = interfaces, later = later,
 		annotations = annotations, functions = functions }
 end

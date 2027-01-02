@@ -1,23 +1,20 @@
--- Asks GNOME Shell for what only an extension of it can do. Ours is data/gnome; without it, windows are opened where GNOME wants them.
---
---   gnome_desktop({ bus }) -> ask, for wayland.desktop_script_positions. bus: dbus.service's Bus of the session
-local scripted = require("wayland.desktop_script_positions")
+-- Sends requests to our GNOME Shell extension (data/gnome), which positions windows. Without the extension, each request fails.
+local desktop_script_positions = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
---: Options = { bus = services.Bus }
+local M = {}
 
-local function gnome_desktop(o)
-	--: is(o, Options)
-	--: returns(scripted.DesktopScriptRequestFunction)
-	-- The extension's name on the bus.
-	local object = o.bus.service("pdog.Pinning").object("/pdog/Placing")
-	return function(request, told)
-		--: is(request, String); is(told, Function({ Optional(String), Optional(String) }, {}))
-		object.call({ interface = "pdog.Placing", member = "Ask", signature = "s", write = function(to) to:s(request) end }, function(got, problem)
-			if got then return told(got.body:s(), nil) end
-			told(nil, problem and problem.text)
+function M.create_gnome_script_request_function(session_bus)
+	--: is(session_bus, services.Bus)
+	--: returns(desktop_script_positions.DesktopScriptRequestFunction)
+	local extension_object = session_bus.service("pdog.Pinning").object("/pdog/Placing")
+	return function(request, callback)
+		--: is(request, String); is(callback, Function({ Optional(String), Optional(String) }, {}))
+		extension_object.call({ interface = "pdog.Placing", member = "Ask", signature = "s", write = function(writer) writer:s(request) end }, function(reply, error_result)
+			if reply then return callback(reply.body:s(), nil) end
+			callback(nil, error_result and error_result.text)
 		end)
 	end
 end
 
-return gnome_desktop
+return M

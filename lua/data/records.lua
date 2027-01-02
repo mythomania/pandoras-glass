@@ -22,8 +22,20 @@ local M = {}
 --: local Inside = language.ContainerContent
 --: local Edit = language.Edit
 --: local Part = edits.TextReplacement
---: Structure = { doc = Function({}, { Doc }), entry_of = Function({ String }, { Optional(Entry) }), apply_edit_parts = Function({ List(Part), Number, String }, {}) }
+local Structure = {} --: is_interface(Structure)
+function Structure.doc()
+	--: returns(Doc)
+end
+function Structure.entry_of(entry_key)
+	--: is(entry_key, String)
+	--: returns(Optional(Entry))
+end
+function Structure.apply_edit_parts(edit_parts, preceding_entry_count, entry_key)
+	--: is(edit_parts, List(Part)); is(preceding_entry_count, Number); is(entry_key, String)
+	--: returns()
+end
 --: Options = { event_loop = results.EventLoop, list = String, language = language.Language, structure = Structure, on_table_changed = Function({ OneOf("table", "cells") }, {}), show_message = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Records = { is_record_list = Function({}, { Boolean }), table = Function({}, { tables.Table }), table_editor = tables.TableEditor, entry = Function({ String, Number }, { Optional(Entry) }), read_again = Function({}, {}) }
 -- One of several edits after each other: it's asked for the text that those before it have made.
 --: Step = Function({ Doc }, { Optional(Edit), Optional(String) })
@@ -69,7 +81,7 @@ local function in_one(spoken, doc, steps)
 		for k = #edit.parts, 1, -1 do
 			local one = edit.parts[k]
 			if not one then break end
-			local length, from, to = pieces.length(content), one.pos, one.pos + #one.removed
+			local length, from, to = content.byte_count, one.pos, one.pos + #one.removed
 			local by = #one.inserted - #one.removed
 			-- `done` has the last place first.
 			local after, before, first, last, off = {}, {}, nil, nil, 0
@@ -92,15 +104,15 @@ local function in_one(spoken, doc, steps)
 			end
 			done[#done + 1] = new
 			for _, each in ipairs(before) do done[#done + 1] = each end
-			content = pieces.replaced(content, from, to, one.inserted)
+			content = pieces.replace_text_range(content, from, to, one.inserted)
 		end
 		local a, b = edit.parts[1], edit.parts[#edit.parts]
 		if a and b then
-			local by = pieces.length(content) - pieces.length(now.content)
+			local by = content.byte_count - now.content.byte_count
 			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by }, nil)
 		end
 	end
-	local out, length = {}, pieces.length(now.content) --: is(out, List(Part))
+	local out, length = {}, now.content.byte_count --: is(out, List(Part))
 	for i = #done, 1, -1 do
 		local one = done[i]
 		if one then out[#out + 1] = { pos = one.old_from, removed = doc.get_text_range(one.old_from, one.old_to), inserted = now.get_text_range(length - one.from, length - one.to) } end
@@ -539,4 +551,5 @@ function M.new(o)
 	end }
 end
 
+M.Structure = Structure
 return M

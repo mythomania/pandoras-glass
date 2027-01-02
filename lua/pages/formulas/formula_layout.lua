@@ -1,133 +1,136 @@
--- A formula laid out: where each letter and line of a MathML tree goes, by MathML Core (https://w3c.github.io/mathml-core/) and, where that leaves something open or browsers do otherwise, as
--- Chromium's third_party/blink/renderer/core/layout/mathml does it.
---
---   laid.laid(element, options) -> Laid. element: a <math> of pages.dom_tree. What of it isn't known is laid out as <mrow> is, and formulas.outside names it
-local display = require("draw.list")
-local font = require("pages.formulas.font")
+-- Lays out and draws a MathML element by MathML Core (https://w3c.github.io/mathml-core/). Where that leaves something open or browsers
+-- differ from it, this does what Chromium does (third_party/blink/renderer/core/layout/mathml).
+local display_lists = require("draw.display_list")
+local math_fonts = require("pages.formulas.font")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
-local layouts = require("text.layout")
-local letters = require("pages.formulas.mathematical_alphanumerics")
+local text_layout = require("text.layout")
+local mathematical_alphanumerics = require("pages.formulas.mathematical_alphanumerics")
 local mathml = require("pages.formulas.mathml")
 local operators = require("pages.formulas.operators")
 local shapes = require("draw.shape")
-local trees = require("pages.dom_tree")
+local dom_tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
---: local DisplayList = display.DisplayList
---: local Element = trees.Element
+--: local DisplayList = display_lists.DisplayList
+--: local Element = dom_tree.Element
 --: local Face = fonts.Face
---: local Fonts = layouts.Fonts
---: local Metrics = font.Metrics
---: local Contour = harfbuzz.Contour
---: extends(layouts.Layout, display.Layout)
+--: local LayoutFonts = text_layout.LayoutFonts
+--: local MathFont = math_fonts.MathFont
+--: local Contour = harfbuzz.GlyphContour
+--: extends(text_layout.TextLayout, display_lists.RecordableTextLayout)
 
 local M = {}
 
 local max, min, huge = math.max, math.min, math.huge
 
--- fonts: those for a weight (400: regular), upright or italic. Formulas are laid out by the first of the regular ones. size: of the text around it. is_display: whether it stands alone; nil: as <math display> says.
---: Options = { fonts = Function({ Number, Boolean }, { Fonts }), size = Number, is_display = Optional(Boolean) }
--- Where the box of an element is from the beginning of the formula's baseline, y to the baseline of the box.
---: Placed = { element = Element, x = Number, y = Number, w = Number, ascent = Number, descent = Number }
--- draw: x, y: of the beginning of its baseline. text: what a screen reader says. places: of every element that is laid out, outer ones first.
---: Laid = { w = Number, ascent = Number, descent = Number, draw = Function({ DisplayList, Number, Number, Number }, {}), text = String, places = List(Placed) }
+-- get_fonts: gets a font weight and whether the fonts have to be italic. The primary font for 400 and false provides the metrics for
+-- formulas.
+-- font_size_px: that of the text around the formula. is_display: whether the formula has a line of its own. Without it, <math display> says
+-- so.
+--: Options = { get_fonts = Function({ Number, Boolean }, { LayoutFonts }), font_size_px = Number, is_display = Optional(Boolean) }
+--: is_data_type(Options)
+-- x, y: the start of the box's baseline, relative to the start of the formula's baseline.
+--: ElementBox = { element = Element, x = Number, y = Number, width = Number, ascent = Number, descent = Number }
+-- In logical pixels. draw: gets the x and y of the start of the baseline, and the color.
+-- text: for screen readers. element_boxes: of all elements laid out, parents before their children.
+--: FormulaLayout = { width = Number, ascent = Number, descent = Number, draw = Function({ DisplayList, Number, Number, Number }, {}), text = String, element_boxes = List(ElementBox) }
 
--- What is drawn, from the beginning of a baseline, y down. color: nil: that of the formula.
---: Word = { discriminator = "word", layout = layouts.Layout, x = Number, y = Number, color = Optional(Number) }
---: Bar = { discriminator = "bar", x = Number, y = Number, w = Number, h = Number, color = Optional(Number) }
--- A glyph: across, down: pixels per font unit.
---: Glyph = { gid = Number, x = Number, y = Number, across = Number, down = Number }
---: Glyphs = { discriminator = "glyphs", face = Face, list = List(Glyph), x = Number, y = Number, color = Optional(Number) }
---: Lines = { discriminator = "lines", points = List(Number), t = Number, color = Optional(Number) }
---: Piece = OneOf(Word, Bar, Glyphs, Lines)
--- italics: how far its top leans out to the right.
---: Box = { w = Number, ascent = Number, descent = Number, italics = Number, pieces = List(Piece), inner = List(Inner), element = Optional(Element), color = Optional(Number) }
---: Inner = { box = Box, x = Number, y = Number }
+-- Positions are relative to the start of the box's baseline. Items without a color have that of the formula.
+--: DrawnText = { discriminator = "text", layout = text_layout.TextLayout, x = Number, y = Number, color = Optional(Number) }
+--: DrawnRectangle = { discriminator = "rectangle", x = Number, y = Number, width = Number, height = Number, color = Optional(Number) }
+-- scale_x, scale_y: pixels per font unit.
+--: PlacedGlyph = { glyph_id = Number, x = Number, y = Number, scale_x = Number, scale_y = Number }
+--: DrawnGlyphs = { discriminator = "glyphs", face = Face, glyphs = List(PlacedGlyph), x = Number, y = Number, color = Optional(Number) }
+--: DrawnLines = { discriminator = "lines", points = List(Number), thickness = Number, color = Optional(Number) }
+--: DrawnItem = OneOf(DrawnText, DrawnRectangle, DrawnGlyphs, DrawnLines)
+-- x, y: the start of the child's baseline.
+--: Box = { width = Number, ascent = Number, descent = Number, italic_correction = Number, drawn_items = List(DrawnItem), children = List(ChildBox), element = Optional(Element), background_color = Optional(Number) }
+--: ChildBox = { box = Box, x = Number, y = Number }
 
--- What elements inherit. depth: how deep in scripts; is_cramped: superscripts are raised less.
---: Style = { size = Number, depth = Number, is_display = Boolean, is_cramped = Boolean, is_hidden = Boolean, color = Optional(Number) }
+-- Inherited properties. math_depth and is_cramped: as in CSS math-depth and math-shift: compact, which raises superscripts less.
+--: Style = { font_size = Number, math_depth = Number, is_display = Boolean, is_cramped = Boolean, is_hidden = Boolean, color = Optional(Number) }
 
--- What an operator is to be as large as: up and down from the baseline, or from left to right.
---: Upright = { discriminator = "upright", ascent = Number, descent = Number }
---: Across = { discriminator = "across", w = Number }
---: Target = OneOf(Upright, Across)
+-- The size to which an operator stretches, in the block or the inline direction.
+--: BlockStretchTarget = { discriminator = "block", ascent = Number, descent = Number }
+--: InlineStretchTarget = { discriminator = "inline", width = Number }
+--: StretchTarget = OneOf(BlockStretchTarget, InlineStretchTarget)
 
---: Operator = { element = Element, text = String, cp = Optional(Number), is_stretchy = Boolean, is_symmetric = Boolean, is_large = Boolean, has_movable_limits = Boolean, is_across = Boolean, left = Number, right = Number }
--- What a glyph or several are as large as. advance: how wide they are; list: from their left and baseline.
---: Stretched = { list = List(Glyph), advance = Number, ascent = Number, descent = Number, italics = Number }
+--: EmbellishedOperator = { element = Element, text = String, code_point = Optional(Number), is_stretchy = Boolean, is_symmetric = Boolean, is_large = Boolean, has_movable_limits = Boolean, is_horizontal = Boolean, left_space = Number, right_space = Number }
+-- One glyph or an assembly of several.
+--: GlyphShape = { glyphs = List(PlacedGlyph), advance = Number, ascent = Number, descent = Number, italic_correction = Number }
 
---: Work = { options = Options, face = Face, metrics = Metrics, units = Number, by_face = Map(String, Fonts), cores = Map(Element, OneOf(Operator, Boolean)), sizes = Map(Element, Number), deep = Number }
+-- core_operators: false for elements without a core operator.
+--: LayoutContext = { options = Options, face = Face, math_font = MathFont, units_per_em = Number, fonts_by_style = Map(String, LayoutFonts), core_operators = Map(Element, OneOf(EmbellishedOperator, Boolean)), operator_font_sizes = Map(Element, Number), nesting_depth = Number }
 
 -- MathML Core, 3.2.4 and 3.3.
-local GROUPS = { mrow = true, mstyle = true, mphantom = true, merror = true, maction = true, semantics = true, none = true, mprescripts = true, mpadded = true }
---: is(GROUPS, Set(String))
-local SCRIPTED = { msub = true, msup = true, msubsup = true, mmultiscripts = true, munder = true, mover = true, munderover = true }
---: is(SCRIPTED, Set(String))
+local IS_GROUPING_ELEMENT = { mrow = true, mstyle = true, mphantom = true, merror = true, maction = true, semantics = true, none = true, mprescripts = true, mpadded = true }
+--: is(IS_GROUPING_ELEMENT, Set(String))
+local HAS_SCRIPTS = { msub = true, msup = true, msubsup = true, mmultiscripts = true, munder = true, mover = true, munderover = true }
+--: is(HAS_SCRIPTS, Set(String))
 
--- The elements in one that are laid out.
-local function shown(element)
+local function list_rendered_children(element)
 	--: is(element, Element)
 	--: returns(List(Element))
-	local out, index = {}, 0
-	--: is(out, List(Element))
-	for _, node in ipairs(element.nodes) do
+	local children, index = {}, 0
+	--: is(children, List(Element))
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "element" then
 			index = index + 1
-			if mathml.is_child_rendered(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then out[#out + 1] = node end
+			if mathml.is_child_rendered(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then children[#children + 1] = node end
 		else continue end
 	end
-	return out
+	return children
 end
 
--- The text of a token. White space at its ends is none, and any other is one space; a no-break space is a letter.
-local function text_of(element)
+-- Removes white space at the ends and collapses it elsewhere. No-break spaces aren't white space here.
+local function get_token_text(element)
 	--: is(element, Element)
 	--: returns(String)
-	local text = trees.get_text_content(element):gsub("[ \t\r\n\f]+", " ")
+	local text = dom_tree.get_text_content(element):gsub("[ \t\r\n\f]+", " ")
 	return text:match("^ ?(.-) ?$") or ""
 end
 
 -- Operators ------------------------------------------------------------------------------
 
-local function spacing(work, element, name, eighteenths)
-	--: is(work, Work); is(element, Element); is(name, String); is(eighteenths, Number)
+local function get_operator_space(context, element, attribute_name, default_space)
+	--: is(context, LayoutContext); is(element, Element); is(attribute_name, String); is(default_space, Number)
 	--: returns(Number)
-	local size = work.sizes[element] or work.options.size
-	local said, whole = mathml.value(element, name), eighteenths / 18 * size
-	local length = said and mathml.length(said)
-	return max(0, length and mathml.pixels(length, size, work.metrics.x_height * size / work.units, whole) or whole)
+	local font_size = context.operator_font_sizes[element] or context.options.font_size_px
+	local attribute_value, default_width = mathml.get_attribute_value(element, attribute_name), default_space / 18 * font_size
+	local length = attribute_value and mathml.parse_length(attribute_value)
+	return max(0, length and mathml.length_to_pixels(length, font_size, context.math_font.x_height * font_size / context.units_per_em, default_width) or default_width)
 end
 
-local function operator_of(element)
+local function get_operator(element)
 	--: is(element, Element)
-	--: returns(Operator)
-	local text, form, is_said = text_of(element), "infix", false
-	local said = mathml.value(element, "form")
-	if said then form, is_said = said, true
+	--: returns(EmbellishedOperator)
+	local text, form, is_form_explicit = get_token_text(element), "infix", false
+	local form_attribute = mathml.get_attribute_value(element, "form")
+	if form_attribute then form, is_form_explicit = form_attribute, true
 	else
-		local before, after = false, false
+		local has_preceding_sibling, has_following_sibling = false, false
 		local parent = element.parent
-		for i, node in ipairs(parent and parent.nodes or {}) do
+		for i, node in ipairs(parent and parent.child_nodes or {}) do
 			if node.discriminator == "element" and node ~= element then
-				if i < element.index then before = true else after = true end
+				if i < element.child_index then has_preceding_sibling = true else has_following_sibling = true end
 			else continue end
 		end
-		if after and not before then form = "prefix" elseif before and not after then form = "postfix" end
+		if has_following_sibling and not has_preceding_sibling then form = "prefix" elseif has_preceding_sibling and not has_following_sibling then form = "postfix" end
 	end
-	local own = operators.properties(text, form, is_said)
-	local cps = utf8.decode(text)
-	local cp = #cps == 1 and cps[1] or nil
-	local function is(name, usual)
-		--: is(name, String); is(usual, Boolean)
+	local dictionary_properties = operators.get_properties(text, form, is_form_explicit)
+	local code_points = utf8.decode_lossy(text)
+	local code_point = #code_points == 1 and code_points[1] or nil
+	local function get_boolean_attribute(name, default_value)
+		--: is(name, String); is(default_value, Boolean)
 		--: returns(Boolean)
-		local value = mathml.is_true(element, name)
-		if value == nil then return usual end
+		local value = mathml.get_boolean_attribute(element, name)
+		if value == nil then return default_value end
 		return value
 	end
-	local operator = { element = element, text = text, cp = cp, is_stretchy = is("stretchy", own.is_stretchy), is_symmetric = is("symmetric", own.is_symmetric), is_large = is("largeop", own.is_large),
-		has_movable_limits = is("movablelimits", own.has_movable_limits), is_across = cp ~= nil and operators.is_horizontally_stretchy(cp), left = own.left, right = own.right }
-	--: is(operator, Operator)
+	local operator = { element = element, text = text, code_point = code_point, is_stretchy = get_boolean_attribute("stretchy", dictionary_properties.is_stretchy), is_symmetric = get_boolean_attribute("symmetric", dictionary_properties.is_symmetric), is_large = get_boolean_attribute("largeop", dictionary_properties.is_large),
+		has_movable_limits = get_boolean_attribute("movablelimits", dictionary_properties.has_movable_limits), is_horizontal = code_point ~= nil and operators.is_horizontally_stretchy(code_point), left_space = dictionary_properties.left_space, right_space = dictionary_properties.right_space }
+	--: is(operator, EmbellishedOperator)
 	return operator
 end
 
@@ -135,971 +138,972 @@ local function is_space_like(element)
 	--: is(element, Element)
 	--: returns(Boolean)
 	if element.name == "mtext" or element.name == "mspace" then return true end
-	if not GROUPS[element.name] then return false end
-	for _, one in ipairs(shown(element)) do
-		if not is_space_like(one) then return false end
+	if not IS_GROUPING_ELEMENT[element.name] then return false end
+	for _, child in ipairs(list_rendered_children(element)) do
+		if not is_space_like(child) then return false end
 	end
 	return true
 end
 
-local core_of
+local find_core_operator
 
--- The operator that elements in a row are, if it is all that is in it but for space.
-local function core_among(work, elements)
-	--: is(work, Work); is(elements, List(Element))
-	--: returns(Optional(Operator))
+-- Returns the core operator of the only element that isn't space-like.
+local function find_core_operator_in_row(context, elements)
+	--: is(context, LayoutContext); is(elements, List(Element))
+	--: returns(Optional(EmbellishedOperator))
 	local core = nil
-	--: is(core, Optional(Operator))
-	for _, one in ipairs(elements) do
-		if not is_space_like(one) then
+	--: is(core, Optional(EmbellishedOperator))
+	for _, element in ipairs(elements) do
+		if not is_space_like(element) then
 			if core then return nil end
-			core = core_of(work, one)
+			core = find_core_operator(context, element)
 			if not core then return nil end
 		end
 	end
 	return core
 end
 
--- MathML Core, 3.2.4.2: the operator that an element is, with scripts or in groups; nil if it isn't one.
-function core_of(work, element)
-	--: is(work, Work); is(element, Element)
-	--: returns(Optional(Operator))
-	local before = work.cores[element]
-	if before ~= nil then
-		if type(before) == "boolean" then return nil end
-		return before
+-- Returns the core operator of an embellished operator (MathML Core, 3.2.4.2), or nil if the element isn't one.
+function find_core_operator(context, element)
+	--: is(context, LayoutContext); is(element, Element)
+	--: returns(Optional(EmbellishedOperator))
+	local known_operator = context.core_operators[element]
+	if known_operator ~= nil then
+		if type(known_operator) == "boolean" then return nil end
+		return known_operator
 	end
 	local core = nil
-	--: is(core, Optional(Operator))
-	if element.name == "mo" then core = operator_of(element)
-	elseif SCRIPTED[element.name] or element.name == "mfrac" then
-		local first = shown(element)[1]
-		if first then core = core_of(work, first) end
-	elseif GROUPS[element.name] then core = core_among(work, shown(element)) end
-	work.cores[element] = core or false
+	--: is(core, Optional(EmbellishedOperator))
+	if element.name == "mo" then core = get_operator(element)
+	elseif HAS_SCRIPTS[element.name] or element.name == "mfrac" then
+		local first_child = list_rendered_children(element)[1]
+		if first_child then core = find_core_operator(context, first_child) end
+	elseif IS_GROUPING_ELEMENT[element.name] then core = find_core_operator_in_row(context, list_rendered_children(element)) end
+	context.core_operators[element] = core or false
 	return core
 end
 
-local function stretches(work, element, is_across)
-	--: is(work, Work); is(element, Element); is(is_across, Boolean)
+local function is_stretchy_along(context, element, is_horizontal)
+	--: is(context, LayoutContext); is(element, Element); is(is_horizontal, Boolean)
 	--: returns(Boolean)
-	local core = core_of(work, element)
-	return core ~= nil and core.is_stretchy and core.is_across == is_across
+	local core = find_core_operator(context, element)
+	return core ~= nil and core.is_stretchy and core.is_horizontal == is_horizontal
 end
 
 -- Glyphs ------------------------------------------------------------------------------
 
--- A constant of the font in pixels, or what is usual without one.
-local function constant(work, style, name, usual)
-	--: is(work, Work); is(style, Style); is(name, String); is(usual, Number)
+-- Returns a constant of the font in pixels, or fallback if the font doesn't have it.
+local function get_math_constant(context, style, name, fallback)
+	--: is(context, LayoutContext); is(style, Style); is(name, String); is(fallback, Number)
 	--: returns(Number)
-	local value = work.metrics.constants[name]
-	return value and value * style.size / work.units or usual
+	local value = context.math_font.constants[name]
+	return value and value * style.font_size / context.units_per_em or fallback
 end
 
-local function x_height(work, style)
-	--: is(work, Work); is(style, Style)
+local function get_x_height(context, style)
+	--: is(context, LayoutContext); is(style, Style)
 	--: returns(Number)
-	return work.metrics.x_height * style.size / work.units
+	return context.math_font.x_height * style.font_size / context.units_per_em
 end
 
-local function axis(work, style)
-	--: is(work, Work); is(style, Style)
+local function get_axis_height(context, style)
+	--: is(context, LayoutContext); is(style, Style)
 	--: returns(Number)
-	return constant(work, style, "axis_height", x_height(work, style) / 2)
+	return get_math_constant(context, style, "axis_height", get_x_height(context, style) / 2)
 end
 
--- What lines are as thick as without a font that says so.
-local function thickness(style)
+-- For fonts that don't say.
+local function get_default_rule_thickness(style)
 	--: is(style, Style)
 	--: returns(Number)
-	return 0.05 * style.size
+	return 0.05 * style.font_size
 end
 
--- MathML Core, 5.3: a glyph put together from parts, at least as large as target if it can be.
-local function assembled(work, gid, unit, target, is_across)
-	--: is(work, Work); is(gid, Number); is(unit, Number); is(target, Number); is(is_across, Boolean)
-	--: returns(Optional(Stretched))
-	local parts = work.metrics:parts(gid, is_across)
-	if not parts then return nil end
-	local list, count = parts.list, #parts.list
-	local least, most = parts.overlap, huge
-	local fixed, repeated, fixed_count, repeated_count = 0, 0, 0, 0
-	for i, part in ipairs(list) do
-		if part.is_extender then repeated, repeated_count = repeated + part.advance, repeated_count + 1 else fixed, fixed_count = fixed + part.advance, fixed_count + 1 end
-		if part.is_extender or i > 1 then most = min(most, part.from) end
-		if part.is_extender or i < count then most = min(most, part.to) end
+-- Assembles a glyph of at least target_size from parts, if possible (MathML Core, 5.3).
+local function assemble_glyph(context, glyph_id, px_per_unit, target_size, is_horizontal)
+	--: is(context, LayoutContext); is(glyph_id, Number); is(px_per_unit, Number); is(target_size, Number); is(is_horizontal, Boolean)
+	--: returns(Optional(GlyphShape))
+	local assembly = context.math_font:get_glyph_assembly(glyph_id, is_horizontal)
+	if not assembly then return nil end
+	local glyph_parts, count = assembly.parts, #assembly.parts
+	local min_overlap, max_overlap = assembly.min_connector_overlap, huge
+	local non_extender_advance, extender_advance, non_extender_count, extender_count = 0, 0, 0, 0
+	for i, part in ipairs(glyph_parts) do
+		if part.is_extender then extender_advance, extender_count = extender_advance + part.full_advance, extender_count + 1 else non_extender_advance, non_extender_count = non_extender_advance + part.full_advance, non_extender_count + 1 end
+		if part.is_extender or i > 1 then max_overlap = min(max_overlap, part.start_connector_length) end
+		if part.is_extender or i < count then max_overlap = min(max_overlap, part.end_connector_length) end
 	end
-	local gained = repeated - least * repeated_count
-	if repeated_count == 0 or most < least or gained <= 0 then return nil end
-	local wanted = target / unit
-	-- No more than 1000 parts, however large.
-	local times = min(max(0, math.ceil((wanted - fixed + least * (fixed_count - 1)) / gained)), math.floor(1000 / repeated_count))
-	local all = fixed_count + times * repeated_count
-	local overlap = most
-	if all > 1 then overlap = max(least, min(most, (fixed + times * repeated - wanted) / (all - 1))) end
-	local out, at = {}, 0
-	--: is(out, List(Glyph))
-	local low, high = huge, -huge
-	for _, part in ipairs(list) do
-		local box = layouts.glyph_ink(work.face, part.gid)
-		if is_across then low, high = min(low, box.y0), max(high, box.y1) else low, high = min(low, box.x0), max(high, box.x1) end
-		for _ = 1, part.is_extender and times or 1 do
-			if is_across then out[#out + 1] = { gid = part.gid, x = (at - box.x0) * unit, y = 0, across = unit, down = unit }
-			else out[#out + 1] = { gid = part.gid, x = 0, y = -(at - box.y0) * unit, across = unit, down = unit } end
-			at = at + part.advance - overlap
+	local advance_per_repetition = extender_advance - min_overlap * extender_count
+	if extender_count == 0 or max_overlap < min_overlap or advance_per_repetition <= 0 then return nil end
+	local target_units = target_size / px_per_unit
+	-- Limits the number of parts to about 1000.
+	local repetition_count = min(max(0, math.ceil((target_units - non_extender_advance + min_overlap * (non_extender_count - 1)) / advance_per_repetition)), math.floor(1000 / extender_count))
+	local part_count = non_extender_count + repetition_count * extender_count
+	local overlap = max_overlap
+	if part_count > 1 then overlap = max(min_overlap, min(max_overlap, (non_extender_advance + repetition_count * extender_advance - target_units) / (part_count - 1))) end
+	local glyphs, position = {}, 0
+	--: is(glyphs, List(PlacedGlyph))
+	local min_ink, max_ink = huge, -huge
+	for _, part in ipairs(glyph_parts) do
+		local ink_box = text_layout.get_glyph_ink_box(context.face, part.glyph_id)
+		if is_horizontal then min_ink, max_ink = min(min_ink, ink_box.y0), max(max_ink, ink_box.y1) else min_ink, max_ink = min(min_ink, ink_box.x0), max(max_ink, ink_box.x1) end
+		for _ = 1, part.is_extender and repetition_count or 1 do
+			if is_horizontal then glyphs[#glyphs + 1] = { glyph_id = part.glyph_id, x = (position - ink_box.x0) * px_per_unit, y = 0, scale_x = px_per_unit, scale_y = px_per_unit }
+			else glyphs[#glyphs + 1] = { glyph_id = part.glyph_id, x = 0, y = -(position - ink_box.y0) * px_per_unit, scale_x = px_per_unit, scale_y = px_per_unit } end
+			position = position + part.full_advance - overlap
 		end
 	end
-	if #out == 0 or low > high then return nil end
-	local length = (at + overlap) * unit
-	local stretched = { list = out, advance = length, ascent = high * unit, descent = -low * unit, italics = parts.italics * unit }
-	--: is(stretched, Stretched)
-	if not is_across then
-		for _, one in ipairs(out) do one.x = -low * unit end
-		stretched.advance, stretched.ascent, stretched.descent = (high - low) * unit, length, 0
+	if #glyphs == 0 or min_ink > max_ink then return nil end
+	local size = (position + overlap) * px_per_unit
+	local shape = { glyphs = glyphs, advance = size, ascent = max_ink * px_per_unit, descent = -min_ink * px_per_unit, italic_correction = assembly.italic_correction * px_per_unit }
+	--: is(shape, GlyphShape)
+	if not is_horizontal then
+		for _, glyph in ipairs(glyphs) do glyph.x = -min_ink * px_per_unit end
+		shape.advance, shape.ascent, shape.descent = (max_ink - min_ink) * px_per_unit, size, 0
 	end
-	return stretched
+	return shape
 end
 
--- A glyph as large as target, or the largest that there is. A 64th of a pixel is no difference, as in browsers.
-local function stretched(work, gid, size, target, is_across)
-	--: is(work, Work); is(gid, Number); is(size, Number); is(target, Number); is(is_across, Boolean)
-	--: returns(Stretched)
-	local unit, metrics, last = size / work.units, work.metrics, nil
-	--: is(last, Optional(Stretched))
-	for _, one in ipairs(metrics:variants(gid, is_across)) do
-		local box = layouts.glyph_ink(work.face, one)
-		if box.x0 <= box.x1 then
-			last = { list = { { gid = one, x = 0, y = 0, across = unit, down = unit } }, advance = metrics:advance(one) * unit, ascent = box.y1 * unit, descent = -box.y0 * unit, italics = metrics:italics(one) * unit }
-			if (is_across and box.x1 - box.x0 or box.y1 - box.y0) * unit >= target - 1 / 64 then return last end
+-- Returns a glyph of at least target_size, or the largest available one. Like browsers, this ignores differences up to 1/64 pixel.
+local function stretch_glyph(context, glyph_id, font_size, target_size, is_horizontal)
+	--: is(context, LayoutContext); is(glyph_id, Number); is(font_size, Number); is(target_size, Number); is(is_horizontal, Boolean)
+	--: returns(GlyphShape)
+	local px_per_unit, math_font, largest_variant = font_size / context.units_per_em, context.math_font, nil
+	--: is(largest_variant, Optional(GlyphShape))
+	for _, variant_glyph_id in ipairs(math_font:list_glyph_variants(glyph_id, is_horizontal)) do
+		local ink_box = text_layout.get_glyph_ink_box(context.face, variant_glyph_id)
+		if ink_box.x0 <= ink_box.x1 then
+			largest_variant = { glyphs = { { glyph_id = variant_glyph_id, x = 0, y = 0, scale_x = px_per_unit, scale_y = px_per_unit } }, advance = math_font:get_advance(variant_glyph_id) * px_per_unit, ascent = ink_box.y1 * px_per_unit, descent = -ink_box.y0 * px_per_unit, italic_correction = math_font:get_italic_correction(variant_glyph_id) * px_per_unit }
+			if (is_horizontal and ink_box.x1 - ink_box.x0 or ink_box.y1 - ink_box.y0) * px_per_unit >= target_size - 1 / 64 then return largest_variant end
 		end
 	end
-	local whole = assembled(work, gid, unit, target, is_across)
-	if whole then return whole end
-	local only = last and last.list[1]
-	if not last or not only then return { list = {}, advance = 0, ascent = 0, descent = 0, italics = 0 } end
-	if not metrics.has_table then
-		-- Drawn larger in this direction, as nothing else can be.
-		if is_across then
-			local box = layouts.glyph_ink(work.face, gid)
-			local by = target / ((box.x1 - box.x0) * unit)
-			only.across, only.x = unit * by, -box.x0 * unit * by
-			last.advance = target
+	local assembled_shape = assemble_glyph(context, glyph_id, px_per_unit, target_size, is_horizontal)
+	if assembled_shape then return assembled_shape end
+	local only_glyph = largest_variant and largest_variant.glyphs[1]
+	if not largest_variant or not only_glyph then return { glyphs = {}, advance = 0, ascent = 0, descent = 0, italic_correction = 0 } end
+	if not math_font.has_math_table then
+		-- The font has no larger glyphs, so this scales the glyph in one direction.
+		if is_horizontal then
+			local ink_box = text_layout.get_glyph_ink_box(context.face, glyph_id)
+			local scale = target_size / ((ink_box.x1 - ink_box.x0) * px_per_unit)
+			only_glyph.scale_x, only_glyph.x = px_per_unit * scale, -ink_box.x0 * px_per_unit * scale
+			largest_variant.advance = target_size
 		else
-			local by = target / (last.ascent + last.descent)
-			only.down, last.ascent, last.descent = unit * by, last.ascent * by, last.descent * by
+			local scale = target_size / (largest_variant.ascent + largest_variant.descent)
+			only_glyph.scale_y, largest_variant.ascent, largest_variant.descent = px_per_unit * scale, largest_variant.ascent * scale, largest_variant.descent * scale
 		end
 	end
-	return last
+	return largest_variant
 end
 
--- MathML Core, 5.3: how wide an operator is that stretches up and down: as its widest size, however large it is.
-local function widest(work, gid, size)
-	--: is(work, Work); is(gid, Number); is(size, Number)
+-- The width of an operator that stretches vertically is that of its widest variant or part, whatever its size (MathML Core, 5.3).
+local function measure_stretchy_width(context, glyph_id, font_size)
+	--: is(context, LayoutContext); is(glyph_id, Number); is(font_size, Number)
 	--: returns(Number)
-	local metrics = work.metrics
-	local w, parts = 0, metrics:parts(gid, false)
-	for _, one in ipairs(metrics:variants(gid, false)) do w = max(w, metrics:advance(one)) end
-	if parts then
-		for _, part in ipairs(parts.list) do w = max(w, metrics:advance(part.gid)) end
+	local math_font = context.math_font
+	local width, assembly = 0, math_font:get_glyph_assembly(glyph_id, false)
+	for _, variant_glyph_id in ipairs(math_font:list_glyph_variants(glyph_id, false)) do width = max(width, math_font:get_advance(variant_glyph_id)) end
+	if assembly then
+		for _, part in ipairs(assembly.parts) do width = max(width, math_font:get_advance(part.glyph_id)) end
 	end
-	return w * size / work.units
+	return width * font_size / context.units_per_em
 end
 
 -- Boxes ------------------------------------------------------------------------------
 
-local function new_box(w, ascent, descent)
-	--: is(w, Number); is(ascent, Number); is(descent, Number)
+local function create_box(width, ascent, descent)
+	--: is(width, Number); is(ascent, Number); is(descent, Number)
 	--: returns(Box)
-	return { w = w, ascent = ascent, descent = descent, italics = 0, pieces = {}, inner = {}, element = nil, color = nil }
+	return { width = width, ascent = ascent, descent = descent, italic_correction = 0, drawn_items = {}, children = {}, element = nil, background_color = nil }
 end
 
-local function put(box, inner, x, y)
-	--: is(box, Box); is(inner, Box); is(x, Number); is(y, Number)
+local function add_child(box, child, x, y)
+	--: is(box, Box); is(child, Box); is(x, Number); is(y, Number)
 	--: returns()
-	box.inner[#box.inner + 1] = { box = inner, x = x, y = y }
+	box.children[#box.children + 1] = { box = child, x = x, y = y }
 end
-local function piece(box, style, one)
-	--: is(box, Box); is(style, Style); is(one, Piece)
+local function add_drawn_item(box, style, drawn_item)
+	--: is(box, Box); is(style, Style); is(drawn_item, DrawnItem)
 	--: returns()
 	if style.is_hidden then return end
-	one.color = one.color or style.color
-	box.pieces[#box.pieces + 1] = one
+	drawn_item.color = drawn_item.color or style.color
+	box.drawn_items[#box.drawn_items + 1] = drawn_item
 end
 
 -- Styles ------------------------------------------------------------------------------
 
--- CSS Fonts 4, "math-depth": how large text at a depth is to that at 0.
-local function scale(work, depth)
-	--: is(work, Work); is(depth, Number)
+-- Returns the font size at a math-depth relative to that at 0 (CSS Fonts 4, "math-depth").
+local function get_math_depth_scale(context, math_depth)
+	--: is(context, LayoutContext); is(math_depth, Number)
 	--: returns(Number)
-	local constants = work.metrics.constants
-	local first, second = constants.script_percent or 0, constants.script_script_percent or 0
-	if depth <= 0 then return 0.71 ^ depth end
-	if depth == 1 then return first > 0 and first / 100 or 0.71 end
-	return (second > 0 and second / 100 or 0.5041) * 0.71 ^ (depth - 2)
+	local constants = context.math_font.constants
+	local script_percent, script_script_percent = constants.script_percent or 0, constants.script_script_percent or 0
+	if math_depth <= 0 then return 0.71 ^ math_depth end
+	if math_depth == 1 then return script_percent > 0 and script_percent / 100 or 0.71 end
+	return (script_script_percent > 0 and script_script_percent / 100 or 0.5041) * 0.71 ^ (math_depth - 2)
 end
 
-local function deeper(work, style, by, keeps_size)
-	--: is(work, Work); is(style, Style); is(by, Number); is(keeps_size, Boolean)
+local function derive_script_style(context, style, depth_increase, keeps_font_size)
+	--: is(context, LayoutContext); is(style, Style); is(depth_increase, Number); is(keeps_font_size, Boolean)
 	--: returns(Style)
-	local size = keeps_size and style.size or style.size * scale(work, style.depth + by) / scale(work, style.depth)
-	local out = { size = size, depth = style.depth + by, is_display = false, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
-	--: is(out, Style)
-	return out
+	local font_size = keeps_font_size and style.font_size or style.font_size * get_math_depth_scale(context, style.math_depth + depth_increase) / get_math_depth_scale(context, style.math_depth)
+	local script_style = { font_size = font_size, math_depth = style.math_depth + depth_increase, is_display = false, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
+	--: is(script_style, Style)
+	return script_style
 end
 
-local function copied(style)
+local function copy_style(style)
 	--: is(style, Style)
 	--: returns(Style)
-	return { size = style.size, depth = style.depth, is_display = style.is_display, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
+	return { font_size = style.font_size, math_depth = style.math_depth, is_display = style.is_display, is_cramped = style.is_cramped, is_hidden = style.is_hidden, color = style.color }
 end
 
--- MathML Core, appendix A, the style sheet of browsers: the style of a child before its own attributes.
-local function style_in(work, parent, style, index)
-	--: is(work, Work); is(parent, Element); is(style, Style); is(index, Number)
+-- Returns the style of a child without its own attributes, by the user agent style sheet (MathML Core, appendix A).
+local function get_child_style(context, parent, style, child_index)
+	--: is(context, LayoutContext); is(parent, Element); is(style, Style); is(child_index, Number)
 	--: returns(Style)
 	local name = parent.name
 	if name == "mfrac" then
-		local out = deeper(work, style, style.is_display and 0 or 1, false)
-		if index == 2 then out.is_cramped = true end
-		return out
-	elseif name == "mroot" then return index > 1 and deeper(work, style, 2, false) or style
-	elseif not SCRIPTED[name] then return style end
-	local accent, under = false, false
-	if name == "mover" or name == "munderover" then accent = mathml.is_true(parent, "accent") or false end
-	if name == "munder" or name == "munderover" then under = mathml.is_true(parent, "accentunder") or false end
-	if index == 1 then
-		if not accent then return style end
-		local out = copied(style)
-		out.is_cramped = true
-		return out
+		local child_style = derive_script_style(context, style, style.is_display and 0 or 1, false)
+		if child_index == 2 then child_style.is_cramped = true end
+		return child_style
+	elseif name == "mroot" then return child_index > 1 and derive_script_style(context, style, 2, false) or style
+	elseif not HAS_SCRIPTS[name] then return style end
+	local has_accent, has_accent_under = false, false
+	if name == "mover" or name == "munderover" then has_accent = mathml.get_boolean_attribute(parent, "accent") or false end
+	if name == "munder" or name == "munderover" then has_accent_under = mathml.get_boolean_attribute(parent, "accentunder") or false end
+	if child_index == 1 then
+		if not has_accent then return style end
+		local child_style = copy_style(style)
+		child_style.is_cramped = true
+		return child_style
 	end
-	local out = deeper(work, style, 1, accent and (name == "mover" or index == 3) or under and index == 2)
-	if (name == "msub" or name == "msubsup") and index == 2 then out.is_cramped = true
+	local child_style = derive_script_style(context, style, 1, has_accent and (name == "mover" or child_index == 3) or has_accent_under and child_index == 2)
+	if (name == "msub" or name == "msubsup") and child_index == 2 then child_style.is_cramped = true
 	elseif name == "mmultiscripts" then
-		local place = 0
-		for _, one in ipairs(shown(parent)) do
-			place = place + 1
-			if place >= index or one.name == "mprescripts" then break end
+		local prescripts_index = 0
+		for _, child in ipairs(list_rendered_children(parent)) do
+			prescripts_index = prescripts_index + 1
+			if prescripts_index >= child_index or child.name == "mprescripts" then break end
 		end
-		if index % 2 == (place < index and 1 or 0) then out.is_cramped = true end
+		if child_index % 2 == (prescripts_index < child_index and 1 or 0) then child_style.is_cramped = true end
 	end
-	return out
+	return child_style
 end
 
--- The style of an element whose attributes and kind count, too.
-local function style_of(work, element, inherited)
-	--: is(work, Work); is(element, Element); is(inherited, Style)
+-- Applies the element's name and attributes to the style that it inherits.
+local function get_element_style(context, element, inherited_style)
+	--: is(context, LayoutContext); is(element, Element); is(inherited_style, Style)
 	--: returns(Style)
-	local style, name = inherited, element.name
-	local display, level, size, color = mathml.is_true(element, "displaystyle"), mathml.value(element, "scriptlevel"), mathml.value(element, "mathsize"), mathml.value(element, "mathcolor")
-	if display == nil and not level and not size and not color and name ~= "mtable" and name ~= "mphantom" and name ~= "msqrt" and name ~= "mroot" then return style end
-	style = copied(style)
+	local style, name = inherited_style, element.name
+	local display_style, script_level, math_size, math_color = mathml.get_boolean_attribute(element, "displaystyle"), mathml.get_attribute_value(element, "scriptlevel"), mathml.get_attribute_value(element, "mathsize"), mathml.get_attribute_value(element, "mathcolor")
+	if display_style == nil and not script_level and not math_size and not math_color and name ~= "mtable" and name ~= "mphantom" and name ~= "msqrt" and name ~= "mroot" then return style end
+	style = copy_style(style)
 	if name == "mtable" then style.is_display = false end
 	if name == "mphantom" then style.is_hidden = true end
 	if name == "msqrt" or name == "mroot" then style.is_cramped = true end
-	if display ~= nil then style.is_display = display end
-	local number = level and tonumber(level)
-	if level and number then
-		local depth = level:find("^[+-]") and style.depth + number or number
-		style.size, style.depth = style.size * scale(work, depth) / scale(work, style.depth), depth
+	if display_style ~= nil then style.is_display = display_style end
+	local script_level_number = script_level and tonumber(script_level)
+	if script_level and script_level_number then
+		local math_depth = script_level:find("^[+-]") and style.math_depth + script_level_number or script_level_number
+		style.font_size, style.math_depth = style.font_size * get_math_depth_scale(context, math_depth) / get_math_depth_scale(context, style.math_depth), math_depth
 	end
-	local length = size and mathml.length(size)
-	if length then style.size = max(0, mathml.pixels(length, inherited.size, x_height(work, inherited), inherited.size)) end
-	if color == "transparent" then style.is_hidden = true elseif color then style.color = mathml.color(color) end
+	local length = math_size and mathml.parse_length(math_size)
+	if length then style.font_size = max(0, mathml.length_to_pixels(length, inherited_style.font_size, get_x_height(context, inherited_style), inherited_style.font_size)) end
+	if math_color == "transparent" then style.is_hidden = true elseif math_color then style.color = mathml.parse_color(math_color) end
 	return style
 end
 
 -- Layout ------------------------------------------------------------------------------
 
-local lay
+local layout_element
 
-local function length_of(work, style, element, name, whole)
-	--: is(work, Work); is(style, Style); is(element, Element); is(name, String); is(whole, Number)
+local function get_length_attribute(context, style, element, attribute_name, percentage_basis)
+	--: is(context, LayoutContext); is(style, Style); is(element, Element); is(attribute_name, String); is(percentage_basis, Number)
 	--: returns(Optional(Number))
-	local said = mathml.value(element, name)
-	local length = said and mathml.length(said)
-	return length and mathml.pixels(length, style.size, x_height(work, style), whole)
+	local attribute_value = mathml.get_attribute_value(element, attribute_name)
+	local length = attribute_value and mathml.parse_length(attribute_value)
+	return length and mathml.length_to_pixels(length, style.font_size, get_x_height(context, style), percentage_basis)
 end
 
--- MathML Core, 3.3.1.2: elements beside each other. is_root: they are all of the formula.
-local function lay_row(work, elements, styles, target, is_root)
-	--: is(work, Work); is(elements, List(Element)); is(styles, Function({ Number }, { Style })); is(target, Optional(Target)); is(is_root, Boolean)
+-- MathML Core, 3.3.1.2. stretch_target: for the operators in the row. Without it, they stretch to the height of the other elements.
+local function layout_row(context, elements, get_style, stretch_target, is_math_element)
+	--: is(context, LayoutContext); is(elements, List(Element)); is(get_style, Function({ Number }, { Style })); is(stretch_target, Optional(StretchTarget)); is(is_math_element, Boolean)
 	--: returns(Box)
-	local has_space = is_root or not core_among(work, elements)
-	local boxes = {}
-	--: is(boxes, Map(Number, Box))
-	local wanted = target
-	--: is(wanted, Optional(Target))
-	if not target then
-		local ascent, descent, is_any = 0, 0, false
-		for i, one in ipairs(elements) do
-			if not stretches(work, one, false) then
-				local box = lay(work, one, styles(i), nil)
-				boxes[i] = box
-				ascent, descent, is_any = max(ascent, box.ascent), max(descent, box.descent), true
+	local has_operator_spacing = is_math_element or not find_core_operator_in_row(context, elements)
+	local boxes_by_index = {}
+	--: is(boxes_by_index, Map(Number, Box))
+	local used_target = stretch_target
+	--: is(used_target, Optional(StretchTarget))
+	if not stretch_target then
+		local ascent, descent, has_unstretched = 0, 0, false
+		for i, element in ipairs(elements) do
+			if not is_stretchy_along(context, element, false) then
+				local box = layout_element(context, element, get_style(i), nil)
+				boxes_by_index[i] = box
+				ascent, descent, has_unstretched = max(ascent, box.ascent), max(descent, box.descent), true
 			end
 		end
-		if not is_any then
-			for i, one in ipairs(elements) do
-				local box = lay(work, one, styles(i), { discriminator = "upright", ascent = 0, descent = 0 })
+		if not has_unstretched then
+			for i, element in ipairs(elements) do
+				local box = layout_element(context, element, get_style(i), { discriminator = "block", ascent = 0, descent = 0 })
 				ascent, descent = max(ascent, box.ascent), max(descent, box.descent)
 			end
 		end
-		wanted = { discriminator = "upright", ascent = ascent, descent = descent }
+		used_target = { discriminator = "block", ascent = ascent, descent = descent }
 	end
-	local row, x = new_box(0, 0, 0), 0
-	for i, one in ipairs(elements) do
-		local box = boxes[i]
+	local row, x = create_box(0, 0, 0), 0
+	for i, element in ipairs(elements) do
+		local box = boxes_by_index[i]
 		if not box then
-			local fits = wanted and stretches(work, one, wanted.discriminator == "across")
-			box = lay(work, one, styles(i), fits and wanted or nil)
+			local is_stretched = used_target and is_stretchy_along(context, element, used_target.discriminator == "inline")
+			box = layout_element(context, element, get_style(i), is_stretched and used_target or nil)
 		end
-		local core = has_space and core_of(work, one)
-		if core then x = x + spacing(work, core.element, "lspace", core.left) end
-		put(row, box, x, 0)
-		x = x + box.w
-		if core then x = x + spacing(work, core.element, "rspace", core.right) end
+		local core_operator = has_operator_spacing and find_core_operator(context, element)
+		if core_operator then x = x + get_operator_space(context, core_operator.element, "lspace", core_operator.left_space) end
+		add_child(row, box, x, 0)
+		x = x + box.width
+		if core_operator then x = x + get_operator_space(context, core_operator.element, "rspace", core_operator.right_space) end
 		row.ascent, row.descent = max(row.ascent, box.ascent), max(row.descent, box.descent)
 	end
-	row.w = max(0, x)
+	row.width = max(0, x)
 	return row
 end
 
--- What is in an element as if it were in an <mrow> of its own.
-local function lay_content(work, element, style, target)
-	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+-- Lays out the children of an element like those of an <mrow>.
+local function layout_children(context, element, style, stretch_target)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style); is(stretch_target, Optional(StretchTarget))
 	--: returns(Box)
-	return lay_row(work, shown(element), function(index) return style_in(work, element, style, index) end, target, element.name == "math")
+	return layout_row(context, list_rendered_children(element), function(index) return get_child_style(context, element, style, index) end, stretch_target, element.name == "math")
 end
 
 local WEIGHTS = { bold = 700, normal = 400 }
 --: is(WEIGHTS, Map(String, Number))
 
-local function fonts_for(work, weight, is_italic)
-	--: is(work, Work); is(weight, Number); is(is_italic, Boolean)
-	--: returns(Fonts)
+local function get_fonts(context, weight, is_italic)
+	--: is(context, LayoutContext); is(weight, Number); is(is_italic, Boolean)
+	--: returns(LayoutFonts)
 	local key = weight .. (is_italic and "i" or "")
-	local list = work.by_face[key]
-	if not list then
-		list = work.options.fonts(weight, is_italic)
-		work.by_face[key] = list
+	local known_fonts = context.fonts_by_style[key]
+	if not known_fonts then
+		known_fonts = context.options.get_fonts(weight, is_italic)
+		context.fonts_by_style[key] = known_fonts
 	end
-	return list
+	return known_fonts
 end
 
--- Whether no font has one of its letters.
-local function lacks(layout)
-	--: is(layout, layouts.Layout)
+-- Returns whether none of the fonts has some character.
+local function has_missing_glyph(text_run)
+	--: is(text_run, text_layout.TextLayout)
 	--: returns(Boolean)
-	for _, line in ipairs(layout.lines) do
+	for _, line in ipairs(text_run.lines) do
 		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
-				if glyph.gid == 0 then return true end
+				if glyph.glyph_id == 0 then return true end
 			end
 		end
 	end
 	return false
 end
 
--- MathML Core, 3.2.1.1: text of a token.
-local function lay_text(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+-- MathML Core, 3.2.1.1.
+local function layout_token(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Box)
-	local text, box = text_of(element), new_box(0, 0, 0)
+	local text, box = get_token_text(element), create_box(0, 0, 0)
 	if text == "" then return box end
-	local said = mathml.style(element)
-	local weight, is_italic = said["font-weight"] and (WEIGHTS[said["font-weight"]] or tonumber(said["font-weight"])) or 400, said["font-style"] == "italic"
-	local variant, cps = mathml.value(element, "mathvariant"), utf8.decode(text)
-	if not variant and element.name == "mi" and #cps == 1 then variant = "italic" end
-	local out, is_missing, kind = {}, false, variant
-	--: is(out, List(String))
-	for i, cp in ipairs(cps) do
-		local to = variant and letters.styled(cp, variant) or cp
-		local _, is_letter = letters.plain(to)
-		if is_letter and not work.face.font:glyph(to) then is_missing, kind = true, is_letter end
-		out[i] = utf8.char(to)
+	local css_declarations = mathml.get_css_declarations(element)
+	local weight, is_italic = css_declarations["font-weight"] and (WEIGHTS[css_declarations["font-weight"]] or tonumber(css_declarations["font-weight"])) or 400, css_declarations["font-style"] == "italic"
+	local variant, code_points = mathml.get_attribute_value(element, "mathvariant"), utf8.decode_lossy(text)
+	if not variant and element.name == "mi" and #code_points == 1 then variant = "italic" end
+	local characters, is_glyph_missing, character_style = {}, false, variant
+	--: is(characters, List(String))
+	for i, code_point in ipairs(code_points) do
+		local styled_code_point = variant and mathematical_alphanumerics.get_styled_code_point(code_point, variant) or code_point
+		local _, detected_style = mathematical_alphanumerics.get_plain_letter(styled_code_point)
+		if detected_style and not context.face.harfbuzz_font:find_glyph(styled_code_point) then is_glyph_missing, character_style = true, detected_style end
+		characters[i] = utf8.encode_code_point(styled_code_point)
 	end
-	local function without_style()
+	local function remove_mathematical_style()
 		--: returns()
-		for i, cp in ipairs(cps) do
-			local plain = letters.plain(cp)
-			out[i] = utf8.char(plain)
+		for i, code_point in ipairs(code_points) do
+			local plain_code_point = mathematical_alphanumerics.get_plain_letter(code_point)
+			characters[i] = utf8.encode_code_point(plain_code_point)
 		end
 	end
-	-- Bold and italic letters are in fonts of their own, if this one doesn't have them.
-	local is_face = kind == "bold" or kind == "italic" or kind == "bold-italic"
-	if is_missing and is_face then
-		without_style()
-		if kind ~= "italic" then weight = max(weight, 700) end
-		if kind ~= "bold" then is_italic = true end
+	-- If the font doesn't have the mathematical alphanumeric symbols, use bold and italic fonts.
+	local is_font_style = character_style == "bold" or character_style == "italic" or character_style == "bold-italic"
+	if is_glyph_missing and is_font_style then
+		remove_mathematical_style()
+		if character_style ~= "italic" then weight = max(weight, 700) end
+		if character_style ~= "bold" then is_italic = true end
 	end
-	local layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
-	-- All others may be in any font; if they are in none, how they are written is lost.
-	if is_missing and not is_face and lacks(layout) then
-		without_style()
-		layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
+	local text_run = text_layout.create_layout(table.concat(characters), { fonts = get_fonts(context, weight, is_italic), size = style.font_size, direction = nil, language = nil })
+	-- For other styles, another font may have the symbols. If none has them, show plain letters.
+	if is_glyph_missing and not is_font_style and has_missing_glyph(text_run) then
+		remove_mathematical_style()
+		text_run = text_layout.create_layout(table.concat(characters), { fonts = get_fonts(context, weight, is_italic), size = style.font_size, direction = nil, language = nil })
 	end
-	local line = layout.lines[1]
-	if not line then return box end
+	local line_box = text_run.lines[1]
+	if not line_box then return box end
 	local ascent, descent = -huge, -huge
-	for _, run in ipairs(line.glyph_runs) do
-		local unit = style.size / run.face.units
+	for _, run in ipairs(line_box.glyph_runs) do
+		local px_per_unit = style.font_size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
-			local ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
-			if ink.x0 <= ink.x1 then
-				local down = shift and shift.y or 0
-				ascent, descent = max(ascent, ink.y1 * unit - down), max(descent, -ink.y0 * unit + down)
+			local ink_box, drawing_offset = text_layout.get_glyph_ink_box(run.face, glyph.glyph_id), glyph.drawing_offset
+			if ink_box.x0 <= ink_box.x1 then
+				local offset_y = drawing_offset and drawing_offset.y or 0
+				ascent, descent = max(ascent, ink_box.y1 * px_per_unit - offset_y), max(descent, -ink_box.y0 * px_per_unit + offset_y)
 			end
 		end
 	end
-	box.w = layout:intrinsic_width()
+	box.width = text_run:get_max_content_width()
 	if ascent > -huge then box.ascent, box.descent = ascent, descent end
-	piece(box, style, { discriminator = "word", layout = layout, x = 0, y = -line.baseline })
+	add_drawn_item(box, style, { discriminator = "text", layout = text_run, x = 0, y = -line_box.baseline })
 	return box
 end
 
 -- MathML Core, 3.2.4.3.
-local function lay_operator(work, element, style, target)
-	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+local function layout_operator(context, element, style, stretch_target)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style); is(stretch_target, Optional(StretchTarget))
 	--: returns(Box)
-	work.sizes[element] = style.size
-	local core = core_of(work, element)
-	local gid = core and core.cp and work.face.font:glyph(core.cp)
-	if not core or not gid or not (core.is_stretchy or core.is_large and style.is_display) then return lay_text(work, element, style) end
-	local middle = axis(work, style)
-	local wanted, up, down, across, upright = 0, 0, 0, 0, nil
-	--: is(upright, Optional(Upright))
-	if target then
-		if target.discriminator == "across" then across = target.w else upright = target end
+	context.operator_font_sizes[element] = style.font_size
+	local core_operator = find_core_operator(context, element)
+	local glyph_id = core_operator and core_operator.code_point and context.face.harfbuzz_font:find_glyph(core_operator.code_point)
+	if not core_operator or not glyph_id or not (core_operator.is_stretchy or core_operator.is_large and style.is_display) then return layout_token(context, element, style) end
+	local axis_height = get_axis_height(context, style)
+	local target_size, target_ascent, target_descent, target_width, block_target = 0, 0, 0, 0, nil
+	--: is(block_target, Optional(BlockStretchTarget))
+	if stretch_target then
+		if stretch_target.discriminator == "inline" then target_width = stretch_target.width else block_target = stretch_target end
 	end
-	if not core.is_stretchy then wanted = constant(work, style, "display_operator_min_height", 1.4 * style.size)
-	elseif core.is_across then
-		wanted = across
-	elseif upright then
-		up, down = upright.ascent, upright.descent
-		if core.is_symmetric then
-			local half = max(up - middle, down + middle)
-			up, down = half + middle, half - middle
+	if not core_operator.is_stretchy then target_size = get_math_constant(context, style, "display_operator_min_height", 1.4 * style.font_size)
+	elseif core_operator.is_horizontal then
+		target_size = target_width
+	elseif block_target then
+		target_ascent, target_descent = block_target.ascent, block_target.descent
+		if core_operator.is_symmetric then
+			local half_size = max(target_ascent - axis_height, target_descent + axis_height)
+			target_ascent, target_descent = half_size + axis_height, half_size - axis_height
 		end
-		local ink = layouts.glyph_ink(work.face, gid)
-		local own = ink.x0 <= ink.x1 and (ink.y1 - ink.y0) * style.size / work.units or 0
-		local least = max(0, length_of(work, style, element, "minsize", own) or own)
-		local most = max(least, length_of(work, style, element, "maxsize", own) or huge)
-		wanted = up + down
-		local fits = wanted
-		if wanted <= 0 then
-			up, fits = least / 2 + middle, least
-		elseif wanted < least or wanted > most then
-			fits = wanted < least and least or most
-			up = max(0, up - middle) * fits / wanted + middle
+		local ink_box = text_layout.get_glyph_ink_box(context.face, glyph_id)
+		local unstretched_size = ink_box.x0 <= ink_box.x1 and (ink_box.y1 - ink_box.y0) * style.font_size / context.units_per_em or 0
+		local min_size = max(0, get_length_attribute(context, style, element, "minsize", unstretched_size) or unstretched_size)
+		local max_size = max(min_size, get_length_attribute(context, style, element, "maxsize", unstretched_size) or huge)
+		target_size = target_ascent + target_descent
+		local clamped_size = target_size
+		if target_size <= 0 then
+			target_ascent, clamped_size = min_size / 2 + axis_height, min_size
+		elseif target_size < min_size or target_size > max_size then
+			clamped_size = target_size < min_size and min_size or max_size
+			target_ascent = max(0, target_ascent - axis_height) * clamped_size / target_size + axis_height
 		end
-		if fits ~= wanted then down = fits - up end
-		wanted = fits
+		if clamped_size ~= target_size then target_descent = clamped_size - target_ascent end
+		target_size = clamped_size
 	end
-	local glyphs = stretched(work, gid, style.size, wanted, core.is_across)
-	local only = glyphs.list[1]
-	if only and not work.metrics.has_table and not core.is_stretchy then
-		-- Larger as a whole, not only higher.
-		local by = only.down / only.across
-		only.across, glyphs.advance = only.down, glyphs.advance * by
+	local shape = stretch_glyph(context, glyph_id, style.font_size, target_size, core_operator.is_horizontal)
+	local first_glyph = shape.glyphs[1]
+	if first_glyph and not context.math_font.has_math_table and not core_operator.is_stretchy then
+		-- Scales the glyph in both directions.
+		local horizontal_scale = first_glyph.scale_y / first_glyph.scale_x
+		first_glyph.scale_x, shape.advance = first_glyph.scale_y, shape.advance * horizontal_scale
 	end
-	local lower = 0
-	if core.is_stretchy and not core.is_across then lower = (glyphs.ascent - glyphs.descent - (up - down)) / 2
-	elseif core.is_large and core.is_symmetric then lower = (glyphs.ascent - glyphs.descent) / 2 - middle end
-	local w = glyphs.advance
-	if core.is_stretchy then w = core.is_across and work.metrics:advance(gid) * style.size / work.units or widest(work, gid, style.size) end
-	local box = new_box(w, glyphs.ascent - lower, glyphs.descent + lower)
-	box.italics = glyphs.italics
-	piece(box, style, { discriminator = "glyphs", face = work.face, list = glyphs.list, x = (w - glyphs.advance) / 2, y = lower })
+	local shift_down = 0
+	if core_operator.is_stretchy and not core_operator.is_horizontal then shift_down = (shape.ascent - shape.descent - (target_ascent - target_descent)) / 2
+	elseif core_operator.is_large and core_operator.is_symmetric then shift_down = (shape.ascent - shape.descent) / 2 - axis_height end
+	local width = shape.advance
+	if core_operator.is_stretchy then width = core_operator.is_horizontal and context.math_font:get_advance(glyph_id) * style.font_size / context.units_per_em or measure_stretchy_width(context, glyph_id, style.font_size) end
+	local box = create_box(width, shape.ascent - shift_down, shape.descent + shift_down)
+	box.italic_correction = shape.italic_correction
+	add_drawn_item(box, style, { discriminator = "glyphs", face = context.face, glyphs = shape.glyphs, x = (width - shape.advance) / 2, y = shift_down })
 	return box
 end
 
 -- MathML Core, 3.3.2.
-local function lay_fraction(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+local function layout_fraction(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Optional(Box))
-	local kids = shown(element)
-	local above, below = kids[1], kids[2]
-	if not above or not below or #kids > 2 then return nil end
-	local top, bottom = lay(work, above, style_in(work, element, style, 1), nil), lay(work, below, style_in(work, element, style, 2), nil)
-	local usual = constant(work, style, "fraction_rule_thickness", thickness(style))
-	local line, middle, is_display = max(0, length_of(work, style, element, "linethickness", usual) or usual), axis(work, style), style.is_display
-	local up, down
-	if line > 0 then
-		local over = constant(work, style, is_display and "fraction_numerator_display_gap_min" or "fraction_numerator_gap_min", (is_display and 3 or 1) * thickness(style))
-		local under = constant(work, style, is_display and "fraction_denominator_display_gap_min" or "fraction_denominator_gap_min", over)
-		up = max(constant(work, style, is_display and "fraction_numerator_display_shift_up" or "fraction_numerator_shift_up", 0), middle + line / 2 + over + top.descent)
-		down = max(constant(work, style, is_display and "fraction_denominator_display_shift_down" or "fraction_denominator_shift_down", 0), line / 2 + under + bottom.ascent - middle)
+	local children = list_rendered_children(element)
+	local numerator, denominator = children[1], children[2]
+	if not numerator or not denominator or #children > 2 then return nil end
+	local numerator_box, denominator_box = layout_element(context, numerator, get_child_style(context, element, style, 1), nil), layout_element(context, denominator, get_child_style(context, element, style, 2), nil)
+	local default_thickness = get_math_constant(context, style, "fraction_rule_thickness", get_default_rule_thickness(style))
+	local rule_thickness, axis_height, is_display = max(0, get_length_attribute(context, style, element, "linethickness", default_thickness) or default_thickness), get_axis_height(context, style), style.is_display
+	local numerator_shift, denominator_shift
+	if rule_thickness > 0 then
+		local numerator_gap_min = get_math_constant(context, style, is_display and "fraction_numerator_display_gap_min" or "fraction_numerator_gap_min", (is_display and 3 or 1) * get_default_rule_thickness(style))
+		local denominator_gap_min = get_math_constant(context, style, is_display and "fraction_denominator_display_gap_min" or "fraction_denominator_gap_min", numerator_gap_min)
+		numerator_shift = max(get_math_constant(context, style, is_display and "fraction_numerator_display_shift_up" or "fraction_numerator_shift_up", 0), axis_height + rule_thickness / 2 + numerator_gap_min + numerator_box.descent)
+		denominator_shift = max(get_math_constant(context, style, is_display and "fraction_denominator_display_shift_down" or "fraction_denominator_shift_down", 0), rule_thickness / 2 + denominator_gap_min + denominator_box.ascent - axis_height)
 	else
-		up, down = constant(work, style, is_display and "stack_top_display_shift_up" or "stack_top_shift_up", 0), constant(work, style, is_display and "stack_bottom_display_shift_down" or "stack_bottom_shift_down", 0)
-		local lacks = constant(work, style, is_display and "stack_display_gap_min" or "stack_gap_min", (is_display and 7 or 3) * thickness(style)) - (down - bottom.ascent + up - top.descent)
-		if lacks > 0 then up, down = up + lacks / 2, down + lacks / 2 end
+		numerator_shift, denominator_shift = get_math_constant(context, style, is_display and "stack_top_display_shift_up" or "stack_top_shift_up", 0), get_math_constant(context, style, is_display and "stack_bottom_display_shift_down" or "stack_bottom_shift_down", 0)
+		local missing_gap = get_math_constant(context, style, is_display and "stack_display_gap_min" or "stack_gap_min", (is_display and 7 or 3) * get_default_rule_thickness(style)) - (denominator_shift - denominator_box.ascent + numerator_shift - numerator_box.descent)
+		if missing_gap > 0 then numerator_shift, denominator_shift = numerator_shift + missing_gap / 2, denominator_shift + missing_gap / 2 end
 	end
-	-- Browsers keep a pixel at each side, so that two fractions beside each other don't have one line.
-	local w = max(top.w, bottom.w)
-	local box = new_box(w + 2, max(0, up + top.ascent, bottom.ascent - down), max(0, top.descent - up, down + bottom.descent))
-	put(box, top, 1 + (w - top.w) / 2, -up)
-	put(box, bottom, 1 + (w - bottom.w) / 2, down)
-	if line > 0 then piece(box, style, { discriminator = "bar", x = 1, y = -middle - line / 2, w = w, h = line }) end
+	-- Like browsers, this adds a pixel at each side, so that the bars of adjacent fractions don't touch.
+	local content_width = max(numerator_box.width, denominator_box.width)
+	local box = create_box(content_width + 2, max(0, numerator_shift + numerator_box.ascent, denominator_box.ascent - denominator_shift), max(0, numerator_box.descent - numerator_shift, denominator_shift + denominator_box.descent))
+	add_child(box, numerator_box, 1 + (content_width - numerator_box.width) / 2, -numerator_shift)
+	add_child(box, denominator_box, 1 + (content_width - denominator_box.width) / 2, denominator_shift)
+	if rule_thickness > 0 then add_drawn_item(box, style, { discriminator = "rectangle", x = 1, y = -axis_height - rule_thickness / 2, width = content_width, height = rule_thickness }) end
 	return box
 end
 
 -- MathML Core, 3.3.3.
-local function lay_radical(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+local function layout_radical(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Optional(Box))
-	local base, index = nil, nil
-	--: is(base, Optional(Box)); is(index, Optional(Box))
-	if element.name == "msqrt" then base = lay_content(work, element, style, nil)
+	local base, degree = nil, nil
+	--: is(base, Optional(Box)); is(degree, Optional(Box))
+	if element.name == "msqrt" then base = layout_children(context, element, style, nil)
 	else
-		local kids = shown(element)
-		local first, second = kids[1], kids[2]
-		if not first or not second or #kids > 2 then return nil end
-		base, index = lay(work, first, style_in(work, element, style, 1), nil), lay(work, second, style_in(work, element, style, 2), nil)
+		local children = list_rendered_children(element)
+		local base_element, degree_element = children[1], children[2]
+		if not base_element or not degree_element or #children > 2 then return nil end
+		base, degree = layout_element(context, base_element, get_child_style(context, element, style, 1), nil), layout_element(context, degree_element, get_child_style(context, element, style, 2), nil)
 	end
-	local usual = thickness(style)
-	local line = constant(work, style, "radical_rule_thickness", usual)
-	local gap = constant(work, style, style.is_display and "radical_display_vertical_gap" or "radical_vertical_gap", style.is_display and usual + x_height(work, style) / 4 or 5 * usual / 4)
-	local above = constant(work, style, "radical_extra_ascender", line)
-	local before, after = 0, 0
-	if index then
-		before = max(0, constant(work, style, "radical_kern_before_degree", 5 / 18 * style.size))
-		after = max(-index.w, constant(work, style, "radical_kern_after_degree", -10 / 18 * style.size))
+	local default_thickness = get_default_rule_thickness(style)
+	local rule_thickness = get_math_constant(context, style, "radical_rule_thickness", default_thickness)
+	local vertical_gap = get_math_constant(context, style, style.is_display and "radical_display_vertical_gap" or "radical_vertical_gap", style.is_display and default_thickness + get_x_height(context, style) / 4 or 5 * default_thickness / 4)
+	local extra_ascender = get_math_constant(context, style, "radical_extra_ascender", rule_thickness)
+	local kern_before_degree, kern_after_degree = 0, 0
+	if degree then
+		kern_before_degree = max(0, get_math_constant(context, style, "radical_kern_before_degree", 5 / 18 * style.font_size))
+		kern_after_degree = max(-degree.width, get_math_constant(context, style, "radical_kern_after_degree", -10 / 18 * style.font_size))
 	end
-	local target = base.ascent + base.descent + gap + line
-	local gid = work.metrics.has_table and work.face.font:glyph(0x221A)
-	-- Without a font for it, it is drawn as lines.
-	local sign = gid and stretched(work, gid, style.size, target, false) or { list = {}, advance = 0.6 * style.size, ascent = target, descent = 0, italics = 0 }
-	--: is(sign, Stretched)
-	local high = sign.ascent + sign.descent
-	local ascent = base.ascent + gap + line + above
-	local descent = max(base.descent, high + above - ascent)
-	local raised = (work.metrics.constants.radical_degree_bottom_raise_percent or 60) / 100 * high
-	if index then
-		ascent = max(ascent, -descent + raised + index.descent + index.ascent)
-		descent = max(descent, descent - raised + index.descent + index.ascent)
+	local target_size = base.ascent + base.descent + vertical_gap + rule_thickness
+	local glyph_id = context.math_font.has_math_table and context.face.harfbuzz_font:find_glyph(0x221A)
+	-- Without a font for formulas, the sign consists of lines.
+	local radical_sign = glyph_id and stretch_glyph(context, glyph_id, style.font_size, target_size, false) or { glyphs = {}, advance = 0.6 * style.font_size, ascent = target_size, descent = 0, italic_correction = 0 }
+	--: is(radical_sign, GlyphShape)
+	local sign_height = radical_sign.ascent + radical_sign.descent
+	local ascent = base.ascent + vertical_gap + rule_thickness + extra_ascender
+	local descent = max(base.descent, sign_height + extra_ascender - ascent)
+	local degree_raise = (context.math_font.constants.radical_degree_bottom_raise_percent or 60) / 100 * sign_height
+	if degree then
+		ascent = max(ascent, -descent + degree_raise + degree.descent + degree.ascent)
+		descent = max(descent, descent - degree_raise + degree.descent + degree.ascent)
 	end
-	local left = (index and index.w or 0) + before + after
-	local box = new_box(left + (gid and widest(work, gid, style.size) or sign.advance) + base.w, ascent, descent)
-	put(box, base, left + sign.advance, 0)
-	if index then put(box, index, before, descent - raised - index.descent) end
-	local top = -(base.ascent + gap + line)
-	if gid then piece(box, style, { discriminator = "glyphs", face = work.face, list = sign.list, x = left, y = top + sign.ascent })
+	local sign_x = (degree and degree.width or 0) + kern_before_degree + kern_after_degree
+	local box = create_box(sign_x + (glyph_id and measure_stretchy_width(context, glyph_id, style.font_size) or radical_sign.advance) + base.width, ascent, descent)
+	add_child(box, base, sign_x + radical_sign.advance, 0)
+	if degree then add_child(box, degree, kern_before_degree, descent - degree_raise - degree.descent) end
+	local rule_y = -(base.ascent + vertical_gap + rule_thickness)
+	if glyph_id then add_drawn_item(box, style, { discriminator = "glyphs", face = context.face, glyphs = radical_sign.glyphs, x = sign_x, y = rule_y + radical_sign.ascent })
 	else
-		local em, foot = style.size, top + high
-		local half = line / 2
-		piece(box, style, { discriminator = "lines", points = { left + 0.05 * em, foot - 0.32 * em, left + 0.17 * em, foot - 0.4 * em, left + 0.32 * em, foot - half, left + 0.6 * em, top + half }, t = line })
+		local font_size, sign_bottom = style.font_size, rule_y + sign_height
+		local half_thickness = rule_thickness / 2
+		add_drawn_item(box, style, { discriminator = "lines", points = { sign_x + 0.05 * font_size, sign_bottom - 0.32 * font_size, sign_x + 0.17 * font_size, sign_bottom - 0.4 * font_size, sign_x + 0.32 * font_size, sign_bottom - half_thickness, sign_x + 0.6 * font_size, rule_y + half_thickness }, thickness = rule_thickness })
 	end
-	piece(box, style, { discriminator = "bar", x = left + sign.advance, y = top, w = base.w, h = line })
+	add_drawn_item(box, style, { discriminator = "rectangle", x = sign_x + radical_sign.advance, y = rule_y, width = base.width, height = rule_thickness })
 	return box
 end
 
---: Pair = { sub = Optional(Box), sup = Optional(Box) }
+--: ScriptPair = { subscript = Optional(Box), superscript = Optional(Box) }
 
--- MathML Core, 3.4.1. pairs: after the base; before: those before it.
-local function lay_scripts(work, style, base, pairs_after, pairs_before)
-	--: is(work, Work); is(style, Style); is(base, Box); is(pairs_after, List(Pair)); is(pairs_before, List(Pair))
+-- MathML Core, 3.4.1.
+local function layout_scripts(context, style, base, postscripts, prescripts)
+	--: is(context, LayoutContext); is(style, Style); is(base, Box); is(postscripts, List(ScriptPair)); is(prescripts, List(ScriptPair))
 	--: returns(Box)
-	local ex, size = x_height(work, style), style.size
-	local top_max, bottom_min, gap_min = constant(work, style, "subscript_top_max", 4 * ex / 5), constant(work, style, "superscript_bottom_min", ex / 4), constant(work, style, "sub_superscript_gap_min", size / 5)
-	local bottom_max = constant(work, style, "superscript_bottom_max_with_subscript", 4 * ex / 5)
-	local least_down = max(constant(work, style, "subscript_shift_down", ex / 3), base.descent + constant(work, style, "subscript_baseline_drop_min", ex / 2))
-	local least_up = max(constant(work, style, style.is_cramped and "superscript_shift_up_cramped" or "superscript_shift_up", ex), base.ascent - constant(work, style, "superscript_baseline_drop_max", ex / 2))
-	local down, up = 0, 0
-	-- One that stands alone may be wholly above the baseline of its own, as a minus is.
-	local only = pairs_after[1]
-	local least = only and not (only.sub and only.sup) and -huge or 0
-	local ascent, descent, after = least, least, constant(work, style, "space_after_script", size / 5)
-	for _, list in ipairs({ pairs_after, pairs_before }) do
-		for _, pair in ipairs(list) do
-			local sub, sup, lower, higher = pair.sub, pair.sup, 0, 0
-			if sub then lower, descent = max(least_down, sub.ascent - top_max), max(descent, sub.descent) end
-			if sup then higher, ascent = max(least_up, bottom_min + sup.descent), max(ascent, sup.ascent) end
-			if sub and sup then
-				local gap = lower - sub.ascent + higher - sup.descent
-				if gap < gap_min then
-					local more = min(bottom_max - (higher - sup.descent), gap_min - gap)
-					if more > 0 then higher, gap = higher + more, gap + more end
-					if gap < gap_min then lower = lower + gap_min - gap end
+	local x_height_px, font_size = get_x_height(context, style), style.font_size
+	local subscript_top_max, superscript_bottom_min, script_gap_min = get_math_constant(context, style, "subscript_top_max", 4 * x_height_px / 5), get_math_constant(context, style, "superscript_bottom_min", x_height_px / 4), get_math_constant(context, style, "sub_superscript_gap_min", font_size / 5)
+	local superscript_bottom_max = get_math_constant(context, style, "superscript_bottom_max_with_subscript", 4 * x_height_px / 5)
+	local min_shift_down = max(get_math_constant(context, style, "subscript_shift_down", x_height_px / 3), base.descent + get_math_constant(context, style, "subscript_baseline_drop_min", x_height_px / 2))
+	local min_shift_up = max(get_math_constant(context, style, style.is_cramped and "superscript_shift_up_cramped" or "superscript_shift_up", x_height_px), base.ascent - get_math_constant(context, style, "superscript_baseline_drop_max", x_height_px / 2))
+	local subscript_shift, superscript_shift = 0, 0
+	-- A single script can be entirely above its own baseline, such as a minus sign, so its descent can be negative.
+	local first_pair = postscripts[1]
+	local initial_extent = first_pair and not (first_pair.subscript and first_pair.superscript) and -huge or 0
+	local ascent, descent, space_after_script = initial_extent, initial_extent, get_math_constant(context, style, "space_after_script", font_size / 5)
+	for _, script_pairs in ipairs({ postscripts, prescripts }) do
+		for _, pair in ipairs(script_pairs) do
+			local subscript, superscript, shift_down, shift_up = pair.subscript, pair.superscript, 0, 0
+			if subscript then shift_down, descent = max(min_shift_down, subscript.ascent - subscript_top_max), max(descent, subscript.descent) end
+			if superscript then shift_up, ascent = max(min_shift_up, superscript_bottom_min + superscript.descent), max(ascent, superscript.ascent) end
+			if subscript and superscript then
+				local gap = shift_down - subscript.ascent + shift_up - superscript.descent
+				if gap < script_gap_min then
+					local extra_shift = min(superscript_bottom_max - (shift_up - superscript.descent), script_gap_min - gap)
+					if extra_shift > 0 then shift_up, gap = shift_up + extra_shift, gap + extra_shift end
+					if gap < script_gap_min then shift_down = shift_down + script_gap_min - gap end
 				end
 			end
-			down, up = max(down, lower), max(up, higher)
+			subscript_shift, superscript_shift = max(subscript_shift, shift_down), max(superscript_shift, shift_up)
 		end
 	end
-	local box, x = new_box(0, max(0, base.ascent, ascent + up), max(0, base.descent, descent + down)), 0
-	for _, pair in ipairs(pairs_before) do
-		local sub, sup = pair.sub, pair.sup
-		x = x + after + max(sub and sub.w or 0, sup and sup.w or 0)
-		if sub then put(box, sub, x - sub.w, down) end
-		if sup then put(box, sup, x - sup.w, -up) end
+	local box, x = create_box(0, max(0, base.ascent, ascent + superscript_shift), max(0, base.descent, descent + subscript_shift)), 0
+	for _, pair in ipairs(prescripts) do
+		local subscript, superscript = pair.subscript, pair.superscript
+		x = x + space_after_script + max(subscript and subscript.width or 0, superscript and superscript.width or 0)
+		if subscript then add_child(box, subscript, x - subscript.width, subscript_shift) end
+		if superscript then add_child(box, superscript, x - superscript.width, -superscript_shift) end
 	end
-	put(box, base, x, 0)
-	x = x + base.w
-	local leans = min(base.w, base.italics)
-	for _, pair in ipairs(pairs_after) do
-		local sub, sup = pair.sub, pair.sup
-		if sub then put(box, sub, max(0, x - leans), down) end
-		if sup then put(box, sup, x, -up) end
-		x = x + after + max(sub and sub.w or 0, sup and sup.w or 0)
+	add_child(box, base, x, 0)
+	x = x + base.width
+	local italic_correction = min(base.width, base.italic_correction)
+	for _, pair in ipairs(postscripts) do
+		local subscript, superscript = pair.subscript, pair.superscript
+		if subscript then add_child(box, subscript, max(0, x - italic_correction), subscript_shift) end
+		if superscript then add_child(box, superscript, x, -superscript_shift) end
+		x = x + space_after_script + max(subscript and subscript.width or 0, superscript and superscript.width or 0)
 	end
-	box.w = x
+	box.width = x
 	return box
 end
 
 -- MathML Core, 3.4.2.
-local function lay_limits(work, element, style, target)
-	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+local function layout_under_over(context, element, style, stretch_target)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style); is(stretch_target, Optional(StretchTarget))
 	--: returns(Optional(Box))
-	local kids, name = shown(element), element.name
-	local first = kids[1]
-	if not first or #kids ~= (name == "munderover" and 3 or 2) then return nil end
-	local core = core_of(work, first)
-	-- What is above or below may stretch as wide as the others, and so may the base.
-	local wide, is_any, boxes = 0, false, {}
-	--: is(boxes, Map(Number, Box))
-	for i, one in ipairs(kids) do
-		if not stretches(work, one, true) then
-			-- One that is to be as high as what is beside the formula, is laid out by that alone.
-			local box = lay(work, one, style_in(work, element, style, i), i == 1 and target and target.discriminator == "upright" and stretches(work, one, false) and target or nil)
-			boxes[i] = box
-			wide, is_any = max(wide, box.w), true
+	local children, name = list_rendered_children(element), element.name
+	local base_element = children[1]
+	if not base_element or #children ~= (name == "munderover" and 3 or 2) then return nil end
+	local core_operator = find_core_operator(context, base_element)
+	-- The base, the underscript and the overscript stretch to the width of the widest one.
+	local max_width, has_unstretched, boxes_by_index = 0, false, {}
+	--: is(boxes_by_index, Map(Number, Box))
+	for i, child in ipairs(children) do
+		if not is_stretchy_along(context, child, true) then
+			-- The base stretches vertically only if stretch_target says so.
+			local box = layout_element(context, child, get_child_style(context, element, style, i), i == 1 and stretch_target and stretch_target.discriminator == "block" and is_stretchy_along(context, child, false) and stretch_target or nil)
+			boxes_by_index[i] = box
+			max_width, has_unstretched = max(max_width, box.width), true
 		end
 	end
-	if not is_any then
-		for i, one in ipairs(kids) do
-			if i > 1 or not target then wide = max(wide, lay(work, one, style_in(work, element, style, i), { discriminator = "across", w = 0 }).w) end
+	if not has_unstretched then
+		for i, child in ipairs(children) do
+			if i > 1 or not stretch_target then max_width = max(max_width, layout_element(context, child, get_child_style(context, element, style, i), { discriminator = "inline", width = 0 }).width) end
 		end
 	end
-	for i, one in ipairs(kids) do
-		if not boxes[i] then
-			local w = i == 1 and target and target.discriminator == "across" and target.w or wide
-			boxes[i] = lay(work, one, style_in(work, element, style, i), { discriminator = "across", w = w })
+	for i, child in ipairs(children) do
+		if not boxes_by_index[i] then
+			local target_width = i == 1 and stretch_target and stretch_target.discriminator == "inline" and stretch_target.width or max_width
+			boxes_by_index[i] = layout_element(context, child, get_child_style(context, element, style, i), { discriminator = "inline", width = target_width })
 		end
 	end
-	local base, under, over = boxes[1], name ~= "mover" and boxes[2] or nil, name == "mover" and boxes[2] or name == "munderover" and boxes[3] or nil
+	local base, under, over = boxes_by_index[1], name ~= "mover" and boxes_by_index[2] or nil, name == "mover" and boxes_by_index[2] or name == "munderover" and boxes_by_index[3] or nil
 	if not base then return nil end
-	local usual, is_large, is_wide = thickness(style), core ~= nil and core.is_large, core ~= nil and core.is_stretchy and core.is_across
-	local box, w = new_box(0, base.ascent, base.descent), max(base.w, under and under.w or 0, over and over.w or 0)
+	local default_thickness, is_large, is_horizontally_stretchy = get_default_rule_thickness(style), core_operator ~= nil and core_operator.is_large, core_operator ~= nil and core_operator.is_stretchy and core_operator.is_horizontal
+	local box, width = create_box(0, base.ascent, base.descent), max(base.width, under and under.width or 0, over and over.width or 0)
 	if over then
-		local bottom, extra = 0, 0
-		if is_large or is_wide then
-			bottom = max(over.descent + constant(work, style, is_large and "upper_limit_gap_min" or "stretch_stack_gap_above_min", 0), constant(work, style, is_large and "upper_limit_baseline_rise_min" or "stretch_stack_top_shift_up", 0))
+		local gap, extra_ascender = 0, 0
+		if is_large or is_horizontally_stretchy then
+			gap = max(over.descent + get_math_constant(context, style, is_large and "upper_limit_gap_min" or "stretch_stack_gap_above_min", 0), get_math_constant(context, style, is_large and "upper_limit_baseline_rise_min" or "stretch_stack_top_shift_up", 0))
 		else
-			extra = constant(work, style, "overbar_extra_ascender", usual)
-			if mathml.is_true(element, "accent") then bottom = over.descent + max(0, constant(work, style, "accent_base_height", x_height(work, style) / 2) - base.ascent)
-			else bottom = over.descent + constant(work, style, "overbar_vertical_gap", 3 * usual) end
+			extra_ascender = get_math_constant(context, style, "overbar_extra_ascender", default_thickness)
+			if mathml.get_boolean_attribute(element, "accent") then gap = over.descent + max(0, get_math_constant(context, style, "accent_base_height", get_x_height(context, style) / 2) - base.ascent)
+			else gap = over.descent + get_math_constant(context, style, "overbar_vertical_gap", 3 * default_thickness) end
 		end
-		put(box, over, (w - over.w) / 2, -(base.ascent + bottom))
-		box.ascent = base.ascent + bottom + over.ascent + extra
+		add_child(box, over, (width - over.width) / 2, -(base.ascent + gap))
+		box.ascent = base.ascent + gap + over.ascent + extra_ascender
 	end
-	put(box, base, (w - base.w) / 2, 0)
+	add_child(box, base, (width - base.width) / 2, 0)
 	if under then
-		local gap, extra = 0, 0
-		if is_large or is_wide then
-			gap = max(constant(work, style, is_large and "lower_limit_gap_min" or "stretch_stack_gap_below_min", 0), constant(work, style, is_large and "lower_limit_baseline_drop_min" or "stretch_stack_bottom_shift_down", 0) - under.ascent)
+		local gap, extra_descender = 0, 0
+		if is_large or is_horizontally_stretchy then
+			gap = max(get_math_constant(context, style, is_large and "lower_limit_gap_min" or "stretch_stack_gap_below_min", 0), get_math_constant(context, style, is_large and "lower_limit_baseline_drop_min" or "stretch_stack_bottom_shift_down", 0) - under.ascent)
 		else
-			extra = constant(work, style, "underbar_extra_descender", usual)
-			if not mathml.is_true(element, "accentunder") then gap = constant(work, style, "underbar_vertical_gap", 3 * usual) end
+			extra_descender = get_math_constant(context, style, "underbar_extra_descender", default_thickness)
+			if not mathml.get_boolean_attribute(element, "accentunder") then gap = get_math_constant(context, style, "underbar_vertical_gap", 3 * default_thickness) end
 		end
-		put(box, under, (w - under.w) / 2, base.descent + gap + under.ascent)
-		box.descent = base.descent + gap + under.ascent + under.descent + extra
+		add_child(box, under, (width - under.width) / 2, base.descent + gap + under.ascent)
+		box.descent = base.descent + gap + under.ascent + under.descent + extra_descender
 	end
-	box.w, box.ascent, box.descent = w, max(0, box.ascent), max(0, box.descent)
+	box.width, box.ascent, box.descent = width, max(0, box.ascent), max(0, box.descent)
 	return box
 end
 
-local function lay_scripted(work, element, style, target)
-	--: is(work, Work); is(element, Element); is(style, Style); is(target, Optional(Target))
+local function layout_scripted_element(context, element, style, stretch_target)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style); is(stretch_target, Optional(StretchTarget))
 	--: returns(Optional(Box))
-	local kids, name = shown(element), element.name
-	local first = kids[1]
-	if not first or first.name == "mprescripts" then return nil end
+	local children, name = list_rendered_children(element), element.name
+	local base_element = children[1]
+	if not base_element or base_element.name == "mprescripts" then return nil end
 	if name == "munder" or name == "mover" or name == "munderover" then
-		local core = core_of(work, first)
-		if style.is_display or not core or not core.has_movable_limits then return lay_limits(work, element, style, target) end
+		local core_operator = find_core_operator(context, base_element)
+		if style.is_display or not core_operator or not core_operator.has_movable_limits then return layout_under_over(context, element, style, stretch_target) end
 	end
-	if name ~= "mmultiscripts" and #kids ~= ((name == "msubsup" or name == "munderover") and 3 or 2) then return nil end
-	local after, before = {}, {}
-	--: is(after, List(Pair)); is(before, List(Pair))
-	local function at(index)
+	if name ~= "mmultiscripts" and #children ~= ((name == "msubsup" or name == "munderover") and 3 or 2) then return nil end
+	local postscripts, prescripts = {}, {}
+	--: is(postscripts, List(ScriptPair)); is(prescripts, List(ScriptPair))
+	local function layout_script(index)
 		--: is(index, Number)
 		--: returns(Optional(Box))
-		local one = kids[index]
-		return one and lay(work, one, style_in(work, element, style, index), nil)
+		local child = children[index]
+		return child and layout_element(context, child, get_child_style(context, element, style, index), nil)
 	end
-	if name == "msub" or name == "munder" then after[1] = { sub = at(2) }
-	elseif name == "msup" or name == "mover" then after[1] = { sup = at(2) }
-	elseif name ~= "mmultiscripts" then after[1] = { sub = at(2), sup = at(3) }
+	if name == "msub" or name == "munder" then postscripts[1] = { subscript = layout_script(2) }
+	elseif name == "msup" or name == "mover" then postscripts[1] = { superscript = layout_script(2) }
+	elseif name ~= "mmultiscripts" then postscripts[1] = { subscript = layout_script(2), superscript = layout_script(3) }
 	else
-		local list, i = after, 2
-		while i <= #kids do
-			local one = kids[i]
-			if one and one.name == "mprescripts" then
-				if list == before then return nil end
-				list, i = before, i + 1
+		local script_pairs, i = postscripts, 2
+		while i <= #children do
+			local child = children[i]
+			if child and child.name == "mprescripts" then
+				if script_pairs == prescripts then return nil end
+				script_pairs, i = prescripts, i + 1
 			else
-				local next_one = kids[i + 1]
-				if not next_one or next_one.name == "mprescripts" then return nil end
-				list[#list + 1] = { sub = at(i), sup = at(i + 1) }
+				local next_child = children[i + 1]
+				if not next_child or next_child.name == "mprescripts" then return nil end
+				script_pairs[#script_pairs + 1] = { subscript = layout_script(i), superscript = layout_script(i + 1) }
 				i = i + 2
 			end
 		end
 	end
-	return lay_scripts(work, style, lay(work, first, style_in(work, element, style, 1), nil), after, before)
+	return layout_scripts(context, style, layout_element(context, base_element, get_child_style(context, element, style, 1), nil), postscripts, prescripts)
 end
 
---: Cell = { box = Box, side = String, top = Number, right = Number, bottom = Number, left = Number, lines = Map(String, Number), colors = Map(String, Number) }
+--: FormulaTableCell = { box = Box, horizontal_alignment = String, padding_top = Number, padding_right = Number, padding_bottom = Number, padding_left = Number, border_widths = Map(String, Number), border_colors = Map(String, Number) }
 
--- The nth of a list of words, or the last.
-local function nth(text, index)
+-- Returns the word at the index, or the last word if there are fewer.
+local function get_word_or_last(text, index)
 	--: is(text, Optional(String)); is(index, Number)
 	--: returns(Optional(String))
-	local last, count = nil, 0
-	--: is(last, Optional(String))
-	for one in (text or ""):gmatch("%S+") do
+	local word, count = nil, 0
+	--: is(word, Optional(String))
+	for next_word in (text or ""):gmatch("%S+") do
 		count = count + 1
-		if count <= index then last = one end
+		if count <= index then word = next_word end
 	end
-	return last
+	return word
 end
 
-local function lay_cell(work, element, style, side)
-	--: is(work, Work); is(element, Element); is(style, Style); is(side, Optional(String))
-	--: returns(Cell)
-	local own, said = style_of(work, element, style), element.name == "mtd" and mathml.style(element) or {}
-	--: is(said, Map(String, String))
-	local em, ex = own.size, x_height(work, own)
-	local function padding(name, usual)
-		--: is(name, String); is(usual, Number)
+local function layout_cell(context, element, style, inherited_alignment)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style); is(inherited_alignment, Optional(String))
+	--: returns(FormulaTableCell)
+	local cell_style, css_declarations = get_element_style(context, element, style), element.name == "mtd" and mathml.get_css_declarations(element) or {}
+	--: is(css_declarations, Map(String, String))
+	local font_size, x_height_px = cell_style.font_size, get_x_height(context, cell_style)
+	local function get_padding(padding_side, default_padding)
+		--: is(padding_side, String); is(default_padding, Number)
 		--: returns(Number)
-		local length = mathml.length(said["padding-" .. name] or "")
-		return length and mathml.pixels(length, em, ex, 0) or usual
+		local length = mathml.parse_length(css_declarations["padding-" .. padding_side] or "")
+		return length and mathml.length_to_pixels(length, font_size, x_height_px, 0) or default_padding
 	end
-	local box = element.name == "mtd" and lay_content(work, element, own, nil) or lay(work, element, style, nil)
-	local cell = { box = box, side = said["text-align"] or side or "center", top = padding("top", ex / 2), right = padding("right", 0.4 * em), bottom = padding("bottom", ex / 2), left = padding("left", 0.4 * em),
-		lines = {}, colors = {} }
-	--: is(cell, Cell)
-	for _, name in ipairs({ "top", "right", "bottom", "left" }) do
-		local width, color = (said["border-" .. name] or ""):match("^(%S+)%s+solid%s*(.*)$")
-		local length = width and mathml.length(width)
+	local box = element.name == "mtd" and layout_children(context, element, cell_style, nil) or layout_element(context, element, style, nil)
+	local cell = { box = box, horizontal_alignment = css_declarations["text-align"] or inherited_alignment or "center", padding_top = get_padding("top", x_height_px / 2), padding_right = get_padding("right", 0.4 * font_size), padding_bottom = get_padding("bottom", x_height_px / 2), padding_left = get_padding("left", 0.4 * font_size),
+		border_widths = {}, border_colors = {} }
+	--: is(cell, FormulaTableCell)
+	for _, border_side in ipairs({ "top", "right", "bottom", "left" }) do
+		local width, color = (css_declarations["border-" .. border_side] or ""):match("^(%S+)%s+solid%s*(.*)$")
+		local length = width and mathml.parse_length(width)
 		if length then
-			-- CSS: a border has whole pixels, and one at least.
-			local pixels = mathml.pixels(length, em, ex, 0)
-			cell.lines[name] = pixels > 0 and max(1, math.floor(pixels)) or 0
-			cell.colors[name] = mathml.color(color or "")
+			-- CSS rounds border widths down to whole pixels, but to at least one.
+			local border_width = mathml.length_to_pixels(length, font_size, x_height_px, 0)
+			cell.border_widths[border_side] = border_width > 0 and max(1, math.floor(border_width)) or 0
+			cell.border_colors[border_side] = mathml.parse_color(color or "")
 		end
 	end
 	return cell
 end
 
--- MathML Core, 3.5: a table as CSS lays them out, its middle on the axis.
-local function lay_table(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+-- Lays out a table like CSS, and centers it on the math axis (MathML Core, 3.5).
+local function layout_table(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Box)
-	local rows, widths = {}, {}
-	--: is(rows, List(List(Cell))); is(widths, List(Number))
-	for r, one in ipairs(shown(element)) do
+	local rows, column_widths = {}, {}
+	--: is(rows, List(List(FormulaTableCell))); is(column_widths, List(Number))
+	for r, row_element in ipairs(list_rendered_children(element)) do
 		local cells = {}
-		--: is(cells, List(Cell))
-		local is_row = one.name == "mtr"
-		local own, sides = style_of(work, one, style), is_row and mathml.value(one, "columnalign") or mathml.value(element, "columnalign")
-		local kids = is_row and shown(one) or { one }
-		for c, kid in ipairs(kids) do
-			local cell = lay_cell(work, kid, own, kid.name == "mtd" and mathml.value(kid, "columnalign") or nth(sides, c))
+		--: is(cells, List(FormulaTableCell))
+		local is_row = row_element.name == "mtr"
+		local row_style, column_alignments = get_element_style(context, row_element, style), is_row and mathml.get_attribute_value(row_element, "columnalign") or mathml.get_attribute_value(element, "columnalign")
+		local cell_elements = is_row and list_rendered_children(row_element) or { row_element }
+		for c, cell_element in ipairs(cell_elements) do
+			local cell = layout_cell(context, cell_element, row_style, cell_element.name == "mtd" and mathml.get_attribute_value(cell_element, "columnalign") or get_word_or_last(column_alignments, c))
 			cells[c] = cell
-			widths[c] = max(widths[c] or 0, cell.box.w + cell.left + cell.right + (cell.lines.left or 0) + (cell.lines.right or 0))
+			column_widths[c] = max(column_widths[c] or 0, cell.box.width + cell.padding_left + cell.padding_right + (cell.border_widths.left or 0) + (cell.border_widths.right or 0))
 		end
 		rows[r] = cells
 	end
-	local box, y = new_box(0, 0, 0), 0
-	for _, w in ipairs(widths) do box.w = box.w + w end
+	local box, y = create_box(0, 0, 0), 0
+	for _, column_width in ipairs(column_widths) do box.width = box.width + column_width end
 	for r, cells in ipairs(rows) do
 		local ascent, descent = 0, 0
 		for _, cell in ipairs(cells) do
-			ascent, descent = max(ascent, cell.box.ascent + cell.top + (cell.lines.top or 0)), max(descent, cell.box.descent + cell.bottom + (cell.lines.bottom or 0))
+			ascent, descent = max(ascent, cell.box.ascent + cell.padding_top + (cell.border_widths.top or 0)), max(descent, cell.box.descent + cell.padding_bottom + (cell.border_widths.bottom or 0))
 		end
 		local x = 0
 		for c, cell in ipairs(cells) do
-			local w, lines = widths[c] or 0, cell.lines
-			local left, right = lines.left or 0, lines.right or 0
-			local room = w - cell.box.w - cell.left - cell.right - left - right
-			put(box, cell.box, x + left + cell.left + (cell.side == "left" and 0 or cell.side == "right" and room or room / 2), y + ascent)
-			local high = ascent + descent
-			if left > 0 then piece(box, style, { discriminator = "bar", x = x, y = y, w = left, h = high, color = cell.colors.left }) end
-			if right > 0 then piece(box, style, { discriminator = "bar", x = x + w - right, y = y, w = right, h = high, color = cell.colors.right }) end
-			if (lines.top or 0) > 0 then piece(box, style, { discriminator = "bar", x = x, y = y, w = w, h = lines.top or 0, color = cell.colors.top }) end
-			if (lines.bottom or 0) > 0 then piece(box, style, { discriminator = "bar", x = x, y = y + high - (lines.bottom or 0), w = w, h = lines.bottom or 0, color = cell.colors.bottom }) end
-			x = x + w
+			local width, border_widths = column_widths[c] or 0, cell.border_widths
+			local border_left, border_right = border_widths.left or 0, border_widths.right or 0
+			local free_width = width - cell.box.width - cell.padding_left - cell.padding_right - border_left - border_right
+			add_child(box, cell.box, x + border_left + cell.padding_left + (cell.horizontal_alignment == "left" and 0 or cell.horizontal_alignment == "right" and free_width or free_width / 2), y + ascent)
+			local height = ascent + descent
+			if border_left > 0 then add_drawn_item(box, style, { discriminator = "rectangle", x = x, y = y, width = border_left, height = height, color = cell.border_colors.left }) end
+			if border_right > 0 then add_drawn_item(box, style, { discriminator = "rectangle", x = x + width - border_right, y = y, width = border_right, height = height, color = cell.border_colors.right }) end
+			if (border_widths.top or 0) > 0 then add_drawn_item(box, style, { discriminator = "rectangle", x = x, y = y, width = width, height = border_widths.top or 0, color = cell.border_colors.top }) end
+			if (border_widths.bottom or 0) > 0 then add_drawn_item(box, style, { discriminator = "rectangle", x = x, y = y + height - (border_widths.bottom or 0), width = width, height = border_widths.bottom or 0, color = cell.border_colors.bottom }) end
+			x = x + width
 		end
 		y = y + ascent + descent
 	end
-	-- From its top to its baseline.
-	local up = y / 2 + axis(work, style)
-	box.ascent, box.descent = up, y - up
-	for _, one in ipairs(box.inner) do one.y = one.y - up end
-	for _, one in ipairs(box.pieces) do
-		if one.discriminator == "bar" then one.y = one.y - up else continue end
+	-- So far, y was relative to the top of the table.
+	local table_ascent = y / 2 + get_axis_height(context, style)
+	box.ascent, box.descent = table_ascent, y - table_ascent
+	for _, child in ipairs(box.children) do child.y = child.y - table_ascent end
+	for _, drawn_item in ipairs(box.drawn_items) do
+		if drawn_item.discriminator == "rectangle" then drawn_item.y = drawn_item.y - table_ascent else continue end
 	end
 	return box
 end
 
-local function lay_space(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+local function layout_space(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Box)
-	local up = max(0, length_of(work, style, element, "height", 0) or 0)
-	local margin = mathml.length(mathml.style(element)["margin-left"] or "")
-	return new_box(max(0, length_of(work, style, element, "width", 0) or 0) + (margin and mathml.pixels(margin, style.size, x_height(work, style), 0) or 0), up, max(0, length_of(work, style, element, "depth", 0) or 0))
+	local ascent = max(0, get_length_attribute(context, style, element, "height", 0) or 0)
+	local margin_left = mathml.parse_length(mathml.get_css_declarations(element)["margin-left"] or "")
+	return create_box(max(0, get_length_attribute(context, style, element, "width", 0) or 0) + (margin_left and mathml.length_to_pixels(margin_left, style.font_size, get_x_height(context, style), 0) or 0), ascent, max(0, get_length_attribute(context, style, element, "depth", 0) or 0))
 end
 
 -- MathML Core, 3.3.6.
-local function lay_padded(work, element, style)
-	--: is(work, Work); is(element, Element); is(style, Style)
+local function layout_padded(context, element, style)
+	--: is(context, LayoutContext); is(element, Element); is(style, Style)
 	--: returns(Box)
-	local content = lay_content(work, element, style, nil)
-	local function said(name)
+	local content = layout_children(context, element, style, nil)
+	local function get_non_negative_length(name)
 		--: is(name, String)
 		--: returns(Optional(Number))
-		local length = length_of(work, style, element, name, 0)
+		local length = get_length_attribute(context, style, element, name, 0)
 		return length and length >= 0 and length or nil
 	end
-	local box = new_box(said("width") or content.w, said("height") or content.ascent, said("depth") or content.descent)
-	put(box, content, said("lspace") or 0, -(length_of(work, style, element, "voffset", 0) or 0))
+	local box = create_box(get_non_negative_length("width") or content.width, get_non_negative_length("height") or content.ascent, get_non_negative_length("depth") or content.descent)
+	add_child(box, content, get_non_negative_length("lspace") or 0, -(get_length_attribute(context, style, element, "voffset", 0) or 0))
 	return box
 end
 
--- target: only for what stretches in that direction.
-function lay(work, element, inherited, target)
-	--: is(work, Work); is(element, Element); is(inherited, Style); is(target, Optional(Target))
+-- stretch_target: pass it only if the element stretches in that direction.
+function layout_element(context, element, inherited_style, stretch_target)
+	--: is(context, LayoutContext); is(element, Element); is(inherited_style, Style); is(stretch_target, Optional(StretchTarget))
 	--: returns(Box)
-	local style, name = style_of(work, element, inherited), element.name
-	if work.deep >= mathml.DEEPEST then return new_box(0, 0, 0) end
-	work.deep = work.deep + 1
+	local style, name = get_element_style(context, element, inherited_style), element.name
+	if context.nesting_depth >= mathml.MAX_NESTING_DEPTH then return create_box(0, 0, 0) end
+	context.nesting_depth = context.nesting_depth + 1
 	local box = nil
 	--: is(box, Optional(Box))
-	if name == "mo" then box = lay_operator(work, element, style, target)
-	elseif mathml.is_token(name) or not mathml.is_known(name) and #shown(element) == 0 then box = lay_text(work, element, style)
-	elseif name == "mspace" then box = lay_space(work, element, style)
-	elseif name == "mpadded" then box = lay_padded(work, element, style)
-	elseif name == "mfrac" then box = lay_fraction(work, element, style)
-	elseif name == "msqrt" or name == "mroot" then box = lay_radical(work, element, style)
-	elseif name == "mtable" then box = lay_table(work, element, style)
-	elseif SCRIPTED[name] then box = lay_scripted(work, element, style, target) end
-	-- Core: an element with too many or too few in it is laid out as <mrow> is.
-	box = box or lay_content(work, element, style, target)
-	work.deep = work.deep - 1
-	local behind = mathml.value(element, "mathbackground")
+	if name == "mo" then box = layout_operator(context, element, style, stretch_target)
+	elseif mathml.is_token_element(name) or not mathml.is_known_element(name) and #list_rendered_children(element) == 0 then box = layout_token(context, element, style)
+	elseif name == "mspace" then box = layout_space(context, element, style)
+	elseif name == "mpadded" then box = layout_padded(context, element, style)
+	elseif name == "mfrac" then box = layout_fraction(context, element, style)
+	elseif name == "msqrt" or name == "mroot" then box = layout_radical(context, element, style)
+	elseif name == "mtable" then box = layout_table(context, element, style)
+	elseif HAS_SCRIPTS[name] then box = layout_scripted_element(context, element, style, stretch_target) end
+	-- Elements with a wrong number of children are laid out like <mrow>, as MathML Core says. So are unknown elements with children.
+	box = box or layout_children(context, element, style, stretch_target)
+	context.nesting_depth = context.nesting_depth - 1
+	local background_color = mathml.get_attribute_value(element, "mathbackground")
 	if name == "merror" then
-		-- The style sheet of browsers: border: 1px solid red; background-color: lightYellow.
-		local around = new_box(box.w + 2, box.ascent + 1, box.descent + 1)
-		put(around, box, 1, 0)
-		around.color = 0xFFFFFFE0
-		local red, high = 0xFFFF0000, box.ascent + box.descent
-		piece(around, style, { discriminator = "bar", x = 0, y = -around.ascent, w = around.w, h = 1, color = red })
-		piece(around, style, { discriminator = "bar", x = 0, y = box.descent, w = around.w, h = 1, color = red })
-		piece(around, style, { discriminator = "bar", x = 0, y = -box.ascent, w = 1, h = high, color = red })
-		piece(around, style, { discriminator = "bar", x = around.w - 1, y = -box.ascent, w = 1, h = high, color = red })
-		box = around
+		-- The user agent style sheet: border: 1px solid red; background-color: lightYellow.
+		local error_box = create_box(box.width + 2, box.ascent + 1, box.descent + 1)
+		add_child(error_box, box, 1, 0)
+		error_box.background_color = 0xFFFFFFE0
+		local red, height = 0xFFFF0000, box.ascent + box.descent
+		add_drawn_item(error_box, style, { discriminator = "rectangle", x = 0, y = -error_box.ascent, width = error_box.width, height = 1, color = red })
+		add_drawn_item(error_box, style, { discriminator = "rectangle", x = 0, y = box.descent, width = error_box.width, height = 1, color = red })
+		add_drawn_item(error_box, style, { discriminator = "rectangle", x = 0, y = -box.ascent, width = 1, height = height, color = red })
+		add_drawn_item(error_box, style, { discriminator = "rectangle", x = error_box.width - 1, y = -box.ascent, width = 1, height = height, color = red })
+		box = error_box
 	end
-	if behind and behind ~= "transparent" and not style.is_hidden then box.color = mathml.color(behind) end
+	if background_color and background_color ~= "transparent" and not style.is_hidden then box.background_color = mathml.parse_color(background_color) end
 	box.element = element
 	return box
 end
 
--- What is seen ------------------------------------------------------------------------------
+-- Drawing ------------------------------------------------------------------------------
 
--- Adds a glyph's outline to a path. across, down: pixels per font unit; x, y: of its origin.
-local function add_glyph(path, face, gid, x, y, across, down)
-	--: is(path, List(Contour)); is(face, Face); is(gid, Number); is(x, Number); is(y, Number); is(across, Number); is(down, Number)
+-- Adds the outline of a glyph to a path. x, y: of the glyph's origin.
+local function add_glyph(path, face, glyph_id, x, y, scale_x, scale_y)
+	--: is(path, List(Contour)); is(face, Face); is(glyph_id, Number); is(x, Number); is(y, Number); is(scale_x, Number); is(scale_y, Number)
 	--: returns()
-	for _, contour in ipairs(face.font:outline(gid) or {}) do
-		local out = {}
-		--: is(out, Contour)
-		for i, p in ipairs(contour) do out[i] = { x + p[1] * across, y - p[2] * down, p[3] } end
-		path[#path + 1] = out
+	for _, contour in ipairs(face.harfbuzz_font:get_outline(glyph_id) or {}) do
+		local scaled_contour = {}
+		--: is(scaled_contour, Contour)
+		for i, point in ipairs(contour) do scaled_contour[i] = { x + point[1] * scale_x, y - point[2] * scale_y, point[3] } end
+		path[#path + 1] = scaled_contour
 	end
 end
 
---: Drawn = { piece = Piece, x = Number, y = Number }
+--: PositionedItem = { drawn_item = DrawnItem, x = Number, y = Number }
 
--- What a screen reader can say of a formula that nobody wrote a text for: its tokens, one after the other.
-local function plain(element)
+-- For screen readers, if the formula has no text alternative.
+local function get_token_texts(element)
 	--: is(element, Element)
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	local function look(one)
-		--: is(one, Element)
+	local token_texts = {}
+	--: is(token_texts, List(String))
+	local function collect_token_texts(descendant)
+		--: is(descendant, Element)
 		--: returns()
-		if mathml.is_token(one.name) then
-			local text = text_of(one)
-			-- Invisible operators, 0x2061 to 0x2064.
-			if text ~= "" and not text:find("^\226\129[\161-\164]$") then out[#out + 1] = text end
+		if mathml.is_token_element(descendant.name) then
+			local text = get_token_text(descendant)
+			-- Ignore the invisible operators U+2061 to U+2064.
+			if text ~= "" and not text:find("^\226\129[\161-\164]$") then token_texts[#token_texts + 1] = text end
 			return
 		end
-		for _, kid in ipairs(shown(one)) do look(kid) end
+		for _, child in ipairs(list_rendered_children(descendant)) do collect_token_texts(child) end
 	end
-	look(element)
-	return table.concat(out, " ")
+	collect_token_texts(element)
+	return table.concat(token_texts, " ")
 end
 
-local function text_for(element)
+local function get_accessible_text(element)
 	--: is(element, Element)
 	--: returns(String)
-	local said = element.attributes.alttext
-	if said and said:find("%S") then return said end
-	for _, one in ipairs(trees.list_elements_by_name(element, "annotation")) do
-		local encoding = one.attributes.encoding or ""
-		if encoding:lower():find("tex", 1, true) then return trees.get_text_content(one):match("^%s*(.-)%s*$") or "" end
+	local alternative_text = element.attributes.alttext
+	if alternative_text and alternative_text:find("%S") then return alternative_text end
+	for _, annotation in ipairs(dom_tree.list_descendant_elements_by_name(element, "annotation")) do
+		local encoding = annotation.attributes.encoding or ""
+		if encoding:lower():find("tex", 1, true) then return dom_tree.get_text_content(annotation):match("^%s*(.-)%s*$") or "" end
 	end
-	return plain(element)
+	return get_token_texts(element)
 end
 
-function M.laid(element, options)
+-- element: a <math> element. Lays out unknown elements like <mrow>. mathml.find_unsupported_features reports them.
+function M.layout_formula(element, options)
 	--: is(element, Element); is(options, Options)
-	--: returns(Laid)
-	local regular = options.fonts(400, false)
-	local face = regular.primary
-	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
-	--: is(work, Work)
+	--: returns(FormulaLayout)
+	local regular_fonts = options.get_fonts(400, false)
+	local face = regular_fonts.primary
+	local context = { options = options, face = face, math_font = math_fonts.get_math_font(face), units_per_em = face.units_per_em, fonts_by_style = { ["400"] = regular_fonts }, core_operators = {}, operator_font_sizes = {}, nesting_depth = 0 }
+	--: is(context, LayoutContext)
 	local is_display = options.is_display
-	if is_display == nil then is_display = mathml.value(element, "display") == "block" end
-	local box = lay(work, element, { size = options.size, depth = 0, is_display = is_display, is_cramped = false, is_hidden = false, color = nil }, nil)
-	local places, all = {}, {}
-	--: is(places, List(Placed)); is(all, List(Drawn))
-	local function look(one, x, y)
-		--: is(one, Box); is(x, Number); is(y, Number)
+	if is_display == nil then is_display = mathml.get_attribute_value(element, "display") == "block" end
+	local box = layout_element(context, element, { font_size = options.font_size_px, math_depth = 0, is_display = is_display, is_cramped = false, is_hidden = false, color = nil }, nil)
+	local element_boxes, positioned_items = {}, {}
+	--: is(element_boxes, List(ElementBox)); is(positioned_items, List(PositionedItem))
+	local function collect_box(child_box, x, y)
+		--: is(child_box, Box); is(x, Number); is(y, Number)
 		--: returns()
-		local own = one.element
-		if own then places[#places + 1] = { element = own, x = x, y = y, w = one.w, ascent = one.ascent, descent = one.descent } end
-		if one.color then all[#all + 1] = { piece = { discriminator = "bar", x = 0, y = -one.ascent, w = one.w, h = one.ascent + one.descent, color = one.color }, x = x, y = y } end
-		for _, seen in ipairs(one.pieces) do all[#all + 1] = { piece = seen, x = x, y = y } end
-		for _, inner in ipairs(one.inner) do look(inner.box, x + inner.x, y + inner.y) end
+		local box_element = child_box.element
+		if box_element then element_boxes[#element_boxes + 1] = { element = box_element, x = x, y = y, width = child_box.width, ascent = child_box.ascent, descent = child_box.descent } end
+		if child_box.background_color then positioned_items[#positioned_items + 1] = { drawn_item = { discriminator = "rectangle", x = 0, y = -child_box.ascent, width = child_box.width, height = child_box.ascent + child_box.descent, color = child_box.background_color }, x = x, y = y } end
+		for _, drawn_item in ipairs(child_box.drawn_items) do positioned_items[#positioned_items + 1] = { drawn_item = drawn_item, x = x, y = y } end
+		for _, child in ipairs(child_box.children) do collect_box(child.box, x + child.x, y + child.y) end
 	end
-	look(box, 0, 0)
-	local function draw(list, x, y, color)
-		--: is(list, DisplayList); is(x, Number); is(y, Number); is(color, Number)
+	collect_box(box, 0, 0)
+	local function draw(display_list, x, y, color)
+		--: is(display_list, DisplayList); is(x, Number); is(y, Number); is(color, Number)
 		--: returns()
-		for _, one in ipairs(all) do
-			local seen, left, base = one.piece, x + one.x, y + one.y
-			local own = seen.color or color
-			if seen.discriminator == "word" then list:text(seen.layout, left + seen.x, base + seen.y, own)
-			elseif seen.discriminator == "bar" then list:fill(left + seen.x, base + seen.y, seen.w, seen.h, own)
-			elseif seen.discriminator == "glyphs" then
+		for _, positioned_item in ipairs(positioned_items) do
+			local drawn_item, left, baseline = positioned_item.drawn_item, x + positioned_item.x, y + positioned_item.y
+			local item_color = drawn_item.color or color
+			if drawn_item.discriminator == "text" then display_list:text(drawn_item.layout, left + drawn_item.x, baseline + drawn_item.y, item_color)
+			elseif drawn_item.discriminator == "rectangle" then display_list:fill(left + drawn_item.x, baseline + drawn_item.y, drawn_item.width, drawn_item.height, item_color)
+			elseif drawn_item.discriminator == "glyphs" then
 				local path = {}
 				--: is(path, List(Contour))
-				for _, glyph in ipairs(seen.list) do add_glyph(path, seen.face, glyph.gid, left + seen.x + glyph.x, base + seen.y + glyph.y, glyph.across, glyph.down) end
-				if #path > 0 then list:shape({ path = path }, own) end
+				for _, glyph in ipairs(drawn_item.glyphs) do add_glyph(path, drawn_item.face, glyph.glyph_id, left + drawn_item.x + glyph.x, baseline + drawn_item.y + glyph.y, glyph.scale_x, glyph.scale_y) end
+				if #path > 0 then display_list:shape({ path = path }, item_color) end
 			else
 				local points = {}
 				--: is(points, List(Number))
-				for i, v in ipairs(seen.points) do points[i] = v + (i % 2 == 1 and left or base) end
-				list:stroke(points, seen.t, own)
+				for i, coordinate in ipairs(drawn_item.points) do points[i] = coordinate + (i % 2 == 1 and left or baseline) end
+				display_list:stroke(points, drawn_item.thickness, item_color)
 			end
 		end
 	end
-	return { w = box.w, ascent = box.ascent, descent = box.descent, draw = draw, text = text_for(element), places = places }
+	return { width = box.width, ascent = box.ascent, descent = box.descent, draw = draw, text = get_accessible_text(element), element_boxes = element_boxes }
 end
 
 return M

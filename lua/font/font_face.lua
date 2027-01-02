@@ -1,18 +1,22 @@
--- What a font says of itself, as font.sandboxed_font_reader writes it. It's checked here, as a broken file may have taken that over; on the computer and in a page, which gets the same text.
---
---   face.read(text) -> a Face; an error if it can't be right. face.finite(value, most) -> value; an error if it's farther from 0 than that, or no number
---   Face: in the font's own words; "" where it says nothing. ranges: its code points, as text.harfbuzz' unicodes has them. characters: how many. sample: a text for it. letters: one or two characters
+-- The description of a font face that font.sandboxed_font_reader writes as JSON. It's validated here, because a malicious font file may
+-- have taken over the process that writes it. Pages get the same text and use this file, too.
 local contents = require("web.json")
 local values = require("web.json_validation")
 
 local M = {}
 
---: Axis = { tag = String, name = String, min = Number, default = Number, max = Number, is_hidden = Boolean }
---: Style = { name = String, axes = Map(String, Number) }
---: Feature = { tag = String, name = String }
---: Face = {
---:   family = String,
---:   style = String,
+-- An axis of a variable font. axis_name: "" if the font has no name for it.
+--: VariationAxis = { axis_tag = String, axis_name = String, min_axis_value = Number, default_axis_value = Number, max_axis_value = Number, is_hidden = Boolean }
+-- A named instance of a variable font, which font menus show as a style.
+--: NamedInstance = { instance_name = String, value_by_axis_tag = Map(String, Number) }
+--: FontFeature = { feature_tag = String, feature_name = String }
+-- Texts are those of the font's name table, or "" if it has none.
+-- code_point_ranges: The first and last code point of each range, in ascending order.
+-- sample_text, sample_letters: See font.samples.
+-- is_incomplete: Whether the file ends before the end of a table.
+--: FaceDescription = {
+--:   family_name = String,
+--:   style_name = String,
 --:   version = String,
 --:   manufacturer = String,
 --:   designer = String,
@@ -20,80 +24,81 @@ local M = {}
 --:   license = String,
 --:   license_url = String,
 --:   copyright = String,
---:   glyphs = Number,
---:   characters = Number,
---:   units = Number,
+--:   glyph_count = Number,
+--:   character_count = Number,
+--:   units_per_em = Number,
 --:   ascender = Number,
 --:   descender = Number,
---:   ranges = List(Number),
---:   axes = List(Axis),
---:   styles = List(Style),
---:   features = List(Feature),
---:   sample = String,
---:   letters = String,
+--:   code_point_ranges = List(Number),
+--:   variation_axes = List(VariationAxis),
+--:   named_instances = List(NamedInstance),
+--:   font_features = List(FontFeature),
+--:   sample_text = String,
+--:   sample_letters = String,
 --:   is_incomplete = Boolean,
 --: }
 
--- No position in a font is farther out, in its units.
-local FARTHEST = 1e7
-local WRONG = "its reader answered wrongly"
+-- The largest coordinate that is accepted, in font units.
+local MAX_COORDINATE = 1e7
+local INVALID_DESCRIPTION = "its reader answered wrongly"
 
-function M.finite(value, most)
-	--: is(value, Number); is(most, Number)
+-- Returns the value. Raises an error if its absolute value is greater than `most`, or if it's NaN.
+function M.expect_finite(value, max_absolute_value)
+	--: is(value, Number); is(max_absolute_value, Number)
 	--: returns(Number)
-	-- NaN isn't as large as itself.
-	if value ~= value or value > most or value < -most then error(WRONG, 0) end
+	-- NaN isn't equal to itself.
+	if value ~= value or value > max_absolute_value or value < -max_absolute_value then error(INVALID_DESCRIPTION, 0) end
 	return value
 end
 
--- What a face says of itself, from the JSON object that font.sandboxed_font_reader has written.
-function M.read(text)
+-- Raises an error if the text can't be a valid description.
+function M.parse_face_description(text)
 	--: is(text, String)
-	--: returns(Face)
-	local f = values.expect_fields((contents.parse(text)))
-	local function word(value)
+	--: returns(FaceDescription)
+	local face_fields = values.expect_fields((contents.parse(text)))
+	local function optional_text(value)
 		--: is(value, Optional(contents.Json))
 		--: returns(String)
 		return value ~= nil and values.expect_text(value) or ""
 	end
-	local function map(value)
+	local function number_by_key(value)
 		--: is(value, Optional(contents.Json))
 		--: returns(Map(String, Number))
-		local out = {} --: is(out, Map(String, Number))
-		for key, one in pairs(values.expect_fields(value)) do out[key] = values.expect_number(one) end
-		return out
+		local numbers = {} --: is(numbers, Map(String, Number))
+		for key, one in pairs(values.expect_fields(value)) do numbers[key] = values.expect_number(one) end
+		return numbers
 	end
-	local ranges, axes, styles, features = {}, {}, {}, {} --: is(ranges, List(Number)); is(axes, List(Axis)); is(styles, List(Style)); is(features, List(Feature))
-	local last = -1
-	for i, one in ipairs(values.expect_items(f.ranges)) do
-		local code = values.expect_number(one)
+	local ranges, axes, styles, features = {}, {}, {}, {} --: is(ranges, List(Number)); is(axes, List(VariationAxis)); is(styles, List(NamedInstance)); is(features, List(FontFeature))
+	local previous_code_point = -1
+	for i, one in ipairs(values.expect_items(face_fields.ranges)) do
+		local code_point = values.expect_number(one)
 		-- Ascending, and only characters.
-		if code % 1 ~= 0 or code < last or code > 0x10FFFF then error(WRONG, 0) end
-		ranges[i], last = code, code
+		if code_point % 1 ~= 0 or code_point < previous_code_point or code_point > 0x10FFFF then error(INVALID_DESCRIPTION, 0) end
+		ranges[i], previous_code_point = code_point, code_point
 	end
-	if #ranges % 2 ~= 0 then error(WRONG, 0) end
-	for i, one in ipairs(values.expect_items(f.axes)) do
+	if #ranges % 2 ~= 0 then error(INVALID_DESCRIPTION, 0) end
+	for i, one in ipairs(values.expect_items(face_fields.axes)) do
 		local axis = values.expect_fields(one)
-		local least, usual, most = values.expect_number(axis.min), values.expect_number(axis.default), values.expect_number(axis.max)
-		if not (least <= usual and usual <= most) then error(WRONG, 0) end
-		axes[i] = { tag = values.expect_text(axis.tag), name = values.expect_text(axis.name), min = M.finite(least, 32768), default = usual, max = M.finite(most, 32768), is_hidden = values.expect_boolean(axis.is_hidden) }
+		local min_value, default_value, max_value = values.expect_number(axis.min), values.expect_number(axis.default), values.expect_number(axis.max)
+		if not (min_value <= default_value and default_value <= max_value) then error(INVALID_DESCRIPTION, 0) end
+		axes[i] = { axis_tag = values.expect_text(axis.tag), axis_name = values.expect_text(axis.name), min_axis_value = M.expect_finite(min_value, 32768), default_axis_value = default_value, max_axis_value = M.expect_finite(max_value, 32768), is_hidden = values.expect_boolean(axis.is_hidden) }
 	end
-	for i, one in ipairs(values.expect_items(f.styles)) do
+	for i, one in ipairs(values.expect_items(face_fields.styles)) do
 		local style = values.expect_fields(one)
-		styles[i] = { name = values.expect_text(style.name), axes = map(style.axes) }
+		styles[i] = { instance_name = values.expect_text(style.name), value_by_axis_tag = number_by_key(style.axes) }
 	end
-	for i, one in ipairs(values.expect_items(f.features)) do
+	for i, one in ipairs(values.expect_items(face_fields.features)) do
 		local feature = values.expect_fields(one)
-		features[i] = { tag = values.expect_text(feature.tag), name = values.expect_text(feature.name) }
+		features[i] = { feature_tag = values.expect_text(feature.tag), feature_name = values.expect_text(feature.name) }
 	end
-	local units, count = values.expect_number(f.units), 0
-	if not (units > 0 and units <= 65536) then error(WRONG, 0) end
-	for i = 1, #ranges, 2 do count = count + (ranges[i + 1] or 0) - (ranges[i] or 0) + 1 end
-	local out = { family = word(f.family), style = word(f.style), version = word(f.version), manufacturer = word(f.manufacturer), designer = word(f.designer), description = word(f.description), license = word(f.license),
-		license_url = word(f.license_url), copyright = word(f.copyright), glyphs = values.expect_number(f.glyphs), characters = count, units = units, ascender = M.finite(values.expect_number(f.ascender), FARTHEST),
-		descender = M.finite(values.expect_number(f.descender), FARTHEST), ranges = ranges, axes = axes, styles = styles, features = features, sample = word(f.sample), letters = word(f.letters), is_incomplete = values.expect_boolean(f.is_incomplete) }
-	--: is(out, Face)
-	return out
+	local units_per_em, character_count = values.expect_number(face_fields.units), 0
+	if not (units_per_em > 0 and units_per_em <= 65536) then error(INVALID_DESCRIPTION, 0) end
+	for i = 1, #ranges, 2 do character_count = character_count + (ranges[i + 1] or 0) - (ranges[i] or 0) + 1 end
+	local description = { family_name = optional_text(face_fields.family), style_name = optional_text(face_fields.style), version = optional_text(face_fields.version), manufacturer = optional_text(face_fields.manufacturer), designer = optional_text(face_fields.designer), description = optional_text(face_fields.description), license = optional_text(face_fields.license),
+		license_url = optional_text(face_fields.license_url), copyright = optional_text(face_fields.copyright), glyph_count = values.expect_number(face_fields.glyphs), character_count = character_count, units_per_em = units_per_em, ascender = M.expect_finite(values.expect_number(face_fields.ascender), MAX_COORDINATE),
+		descender = M.expect_finite(values.expect_number(face_fields.descender), MAX_COORDINATE), code_point_ranges = ranges, variation_axes = axes, named_instances = styles, font_features = features, sample_text = optional_text(face_fields.sample), sample_letters = optional_text(face_fields.letters), is_incomplete = values.expect_boolean(face_fields.is_incomplete) }
+	--: is(description, FaceDescription)
+	return description
 end
 
 return M

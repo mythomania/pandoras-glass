@@ -16,7 +16,7 @@ local kind = { id = "gravity", label = "Black hole", keywords = "gravitational l
 	return x * by, y * by
 end, draw = function(on, x, y, r, amount)
 	local dark = amount * r * DARK
-	on:shape({ x = x - dark, y = y - dark, w = 2 * dark, h = 2 * dark, corner_radius = dark }, 0xff000000)
+	on:shape({ x = x - dark, y = y - dark, width = 2 * dark, height = 2 * dark, corner_radius = dark }, 0xff000000)
 end }
 --: is(kind, lenses.LensType)
 

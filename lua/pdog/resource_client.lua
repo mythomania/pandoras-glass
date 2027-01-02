@@ -22,7 +22,28 @@ local M = {}
 --: local Json = json.Json
 --: Found = { address = String, type_name = String, value = Json, sensitivity = carried.Sensitivity }
 --: Got = { value = Json, sensitivity = carried.Sensitivity }
---: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_read_result_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.TypeDescriptions }
+local ResourceClient = {} --: is_interface(ResourceClient)
+function ResourceClient.find_resource(resource_address, on_resource_found)
+	--: is(resource_address, String); is(on_resource_found, results.ResultCallback(Found))
+	--: returns(results.Operation)
+end
+function ResourceClient.call(resource_address, function_name, function_argument, on_call_result)
+	--: is(resource_address, String); is(function_name, String); is(function_argument, Optional(Json)); is(on_call_result, results.ResultCallback(Got))
+	--: returns(results.Operation)
+end
+function ResourceClient.follow(resource_address, event_name, on_subscription_event)
+	--: is(resource_address, String); is(event_name, String); is(on_subscription_event, Function({ carried.EncodedSubscriptionEvent }, {}))
+	--: returns(results.Operation)
+end
+function ResourceClient.create_read_result_address(resource_address, function_name, function_argument)
+	--: is(resource_address, String); is(function_name, String); is(function_argument, Optional(Json))
+	--: returns(String)
+end
+function ResourceClient.create_sibling_address(resource_address, sibling_key)
+	--: is(resource_address, String); is(sibling_key, String)
+	--: returns(String)
+end
+ResourceClient.types = {} --: is_interface_field(ResourceClient.types, described.TypeDescriptions)
 
 local WRONG = "Invalid response."
 
@@ -58,4 +79,5 @@ function M.create_local_client(reached, types)
 		follow = function(at, name, hear) return reached:subscribe_to_events(at, name, hear) end }
 end
 
+M.ResourceClient = ResourceClient
 return M

@@ -8,8 +8,8 @@
 --       look: browser_client.browser_appearance's. show: opens a palette. seen, blank, now_ms, wake, log: as elsewhere in the page
 local finders = require("pdog.command_palette")
 local look_here = require("browser_client.browser_appearance")
-local paints = require("draw.gradients_and_images")
 local palettes = require("ui.palette")
+local pixel_images = require("draw.pixel_image")
 local presentations = require("pdog.presentation")
 local recently_closed = require("pdog.recently_closed")
 local results = require("results")
@@ -23,7 +23,8 @@ local M = {}
 
 --: local Own = thing_windows.ResourceWindow
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.SearchableList), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)
@@ -92,7 +93,7 @@ function M.new(o)
 		if finder then finder.close() end
 		local function item_of(one, is_first)
 			--: is(one, Found); is(is_first, Boolean)
-			--: returns(palettes.Item)
+			--: returns(palettes.PaletteItem)
 			return { is_first = is_first, key = one.at, label = one.name, secondary_text = one.note, get_thumbnail = function() return o.small_of(one.at) end, run = function()
 				if got then got(one.at) else go(one.at) end
 			end }
@@ -109,7 +110,7 @@ function M.new(o)
 			add_source("actions", true, function() return function(typed, add, ended)
 				local out = {} --: is(out, List(sources.Entry))
 				local function offer(one)
-					--: is(one, palettes.Item)
+					--: is(one, palettes.PaletteItem)
 					--: returns()
 					if not finders.matches_word_prefixes(one.label .. " " .. (one.search_terms or ""), typed) then return end
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
@@ -183,7 +184,7 @@ function M.new(o)
 				add(out)
 			end, function(is_left_out)
 				if is_left_out and not got then
-					add({ { item = { is_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", secondary_text = "", run = function()
+					add({ { item = { is_creation_offer = true, should_keep_palette_open = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", secondary_text = "", run = function()
 						reads_all = true
 						again()
 					end } } })

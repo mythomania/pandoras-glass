@@ -1,449 +1,451 @@
--- The filters of SVG (Filter Effects Module Level 1) on a svg.pixel_layers' Layer.
---
---   filters.apply(layers, given, steps, o) -> a new Layer as large as `given`, which stays the caller's
---     o: sx, sy: pixels per unit of the numbers in the steps, across and down; base_x, base_y, base_w, base_h: what `x` and `width` of a step count from, in pixels, with is_box; region: that of the filter
---   filters.reach(steps, sx, sy) -> how far away a pixel can be that changes another one, in pixels
--- Steps that aren't in scene.FILTERS leave everything as it is.
+-- Applies SVG filters (Filter Effects Module Level 1) and blend modes to pixel layers.
 local blending = require("draw.blend")
 local layering = require("svg.pixel_layers")
 local memories = require("bind.memory")
 local paths = require("svg.paths")
-local scenes = require("svg.scene")
-local style = require("svg.css_cascade")
+local svg_scene = require("svg.scene")
+local css_cascade = require("svg.css_cascade")
 
 local M = {}
 
---: local Layer = layering.Layer
---: local Layers = layering.Layers
---: local Primitive = scenes.Primitive
---: Options = { sx = Number, sy = Number, is_box = Boolean, base_x = Number, base_y = Number, base_w = Number, base_h = Number }
--- is_linear: its colors are in linearRGB. region: where it can be anything but transparent, in pixels of the layer
---: Result = { layer = Layer, is_linear = Boolean, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+--: local Layer = layering.PixelLayer
+--: local Layers = layering.PixelLayerPool
+--: local Primitive = svg_scene.FilterPrimitive
+-- pixels_per_unit_x, pixels_per_unit_y: The scale of the numbers in the primitives, such as stdDeviation and dx.
+-- reference_x, reference_y: The origin of the primitives' x and y, in pixels of the layer. reference_width, reference_height: The size of
+-- the bounding box in pixels, by which lengths are multiplied if uses_bounding_box_units is true.
+--: FilterCoordinates = { pixels_per_unit_x = Number, pixels_per_unit_y = Number, uses_bounding_box_units = Boolean, reference_x = Number, reference_y = Number, reference_width = Number, reference_height = Number }
+-- is_linear: Whether the colors are in linearRGB instead of sRGB. x0 to y1: The primitive subregion, in pixels of the layer.
+--: FilterResult = { layer = Layer, is_linear = Boolean, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
 local abs, exp, floor, max, min, pi, sqrt = math.abs, math.exp, math.floor, math.max, math.min, math.pi, math.sqrt
 
 
-local function pair(text, usual)
-	--: is(text, Optional(String)); is(usual, Number)
+local function parse_number_pair(text, default_value)
+	--: is(text, Optional(String)); is(default_value, Number)
 	--: returns(Number, Number)
-	local n = paths.numbers(text or "")
-	local a = n[1] or usual
-	return a, n[2] or a
+	local numbers = paths.parse_numbers(text or "")
+	local first_number = numbers[1] or default_value
+	return first_number, numbers[2] or first_number
 end
 
-function M.calculate_influence_radius_px(steps, sx, sy)
-	--: is(steps, List(Primitive)); is(sx, Number); is(sy, Number)
+-- Returns how far apart two pixels can be if one of them still influences the other, or math.huge if the distance is unlimited.
+function M.calculate_influence_radius_px(primitives, pixels_per_unit_x, pixels_per_unit_y)
+	--: is(primitives, List(Primitive)); is(pixels_per_unit_x, Number); is(pixels_per_unit_y, Number)
 	--: returns(Number)
-	local far, by = 0, max(sx, sy)
-	for _, step in ipairs(steps) do
-		local at = step.attributes
-		if step.name == "feGaussianBlur" or step.name == "feDropShadow" then
-			local a, b = pair(at.stdDeviation, step.name == "feDropShadow" and 2 or 0)
-			far = far + 3 * max(0, a, b) * by + 2
+	local radius_px, pixels_per_unit = 0, max(pixels_per_unit_x, pixels_per_unit_y)
+	for _, primitive in ipairs(primitives) do
+		local attributes = primitive.attributes
+		if primitive.element_name == "feGaussianBlur" or primitive.element_name == "feDropShadow" then
+			local deviation_x, deviation_y = parse_number_pair(attributes.stdDeviation, primitive.element_name == "feDropShadow" and 2 or 0)
+			radius_px = radius_px + 3 * max(0, deviation_x, deviation_y) * pixels_per_unit + 2
 		end
-		if step.name == "feOffset" or step.name == "feDropShadow" then
-			local usual = step.name == "feDropShadow" and 2 or 0
-			far = far + max(abs(style.number(at.dx, usual)), abs(style.number(at.dy, usual))) * by + 1
-		elseif step.name == "feMorphology" then
-			local a, b = pair(at.radius, 0)
-			far = far + max(0, a, b) * by + 1
-		elseif step.name == "feTile" then return math.huge end
+		if primitive.element_name == "feOffset" or primitive.element_name == "feDropShadow" then
+			local default_offset = primitive.element_name == "feDropShadow" and 2 or 0
+			radius_px = radius_px + max(abs(css_cascade.parse_number_or_percentage(attributes.dx, default_offset)), abs(css_cascade.parse_number_or_percentage(attributes.dy, default_offset))) * pixels_per_unit + 1
+		elseif primitive.element_name == "feMorphology" then
+			local radius_x, radius_y = parse_number_pair(attributes.radius, 0)
+			radius_px = radius_px + max(0, radius_x, radius_y) * pixels_per_unit + 1
+		elseif primitive.element_name == "feTile" then return math.huge end
 	end
-	return far
+	return radius_px
 end
 
-local function to_linear(v)
-	--: is(v, Number)
+local function linear_from_srgb(component)
+	--: is(component, Number)
 	--: returns(Number)
-	return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+	return component <= 0.04045 and component / 12.92 or ((component + 0.055) / 1.055) ^ 2.4
 end
-local function to_srgb(v)
-	--: is(v, Number)
+local function srgb_from_linear(component)
+	--: is(component, Number)
 	--: returns(Number)
-	return v <= 0.0031308 and v * 12.92 or 1.055 * v ^ (1 / 2.4) - 0.055
+	return component <= 0.0031308 and component * 12.92 or 1.055 * component ^ (1 / 2.4) - 0.055
 end
-local STEPS = 4096
-local LINEAR, SRGB = {}, {} --: is(LINEAR, List(Number)); is(SRGB, List(Number))
-for i = 0, STEPS do LINEAR[i + 1], SRGB[i + 1] = to_linear(i / STEPS), to_srgb((i / STEPS) ^ 2) end
+local CONVERSION_TABLE_SIZE = 4096
+local LINEAR_BY_SRGB, SRGB_BY_LINEAR_ROOT = {}, {} --: is(LINEAR_BY_SRGB, List(Number)); is(SRGB_BY_LINEAR_ROOT, List(Number))
+for i = 0, CONVERSION_TABLE_SIZE do LINEAR_BY_SRGB[i + 1], SRGB_BY_LINEAR_ROOT[i + 1] = linear_from_srgb(i / CONVERSION_TABLE_SIZE), srgb_from_linear((i / CONVERSION_TABLE_SIZE) ^ 2) end
 
-local function convert(px, count, is_linear)
-	--: is(px, memories.Floats); is(count, Number); is(is_linear, Boolean)
+local function convert_color_space(values, pixel_count, to_linear)
+	--: is(values, memories.Floats); is(pixel_count, Number); is(to_linear, Boolean)
 	--: returns()
-	for i = 0, 4 * (count - 1), 4 do
-		local a = px:get(i + 3)
-		if a > 0 then
-			for k = i, i + 2 do
-				local v = min(1, px:get(k) / a)
-				if v > 0 then
-					-- Dark colors of linearRGB are far apart in sRGB, so this one is by the root.
-					if is_linear then v = LINEAR[floor(v * STEPS + 0.5) + 1] or v else v = SRGB[floor(sqrt(v) * STEPS + 0.5) + 1] or v end
-					px:set(k, v * a)
+	for i = 0, 4 * (pixel_count - 1), 4 do
+		local alpha = values:get(i + 3)
+		if alpha > 0 then
+			for index = i, i + 2 do
+				local component = min(1, values:get(index) / alpha)
+				if component > 0 then
+					-- Indexed by the square root, because small differences between dark linearRGB colors are large in sRGB.
+					if to_linear then component = LINEAR_BY_SRGB[floor(component * CONVERSION_TABLE_SIZE + 0.5) + 1] or component else component = SRGB_BY_LINEAR_ROOT[floor(sqrt(component) * CONVERSION_TABLE_SIZE + 0.5) + 1] or component end
+					values:set(index, component * alpha)
 				end
 			end
 		end
 	end
 end
 
--- One row or column after the other, each number's neighbors summed up. along: from one pixel to the next, in numbers; across: from one line to the next.
-local function box_blur(from, to, lines, length, along, across, before, size)
-	--: is(from, memories.Floats); is(to, memories.Floats); is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(before, Number); is(size, Number)
+-- Averages box_size pixels, starting preceding_count pixels before each one, along rows or columns ("lines").
+-- pixel_stride, line_stride: The distance between adjacent pixels of a line, and between adjacent lines, in values.
+local function box_blur(source, destination, line_count, line_length, pixel_stride, line_stride, preceding_count, box_size)
+	--: is(source, memories.Floats); is(destination, memories.Floats); is(line_count, Number); is(line_length, Number); is(pixel_stride, Number); is(line_stride, Number); is(preceding_count, Number); is(box_size, Number)
 	--: returns()
-	local after = size - 1 - before
-	for line = 0, lines - 1 do
-		for k = 0, 3 do
-			local base, sum = line * across + k, 0
-			for i = 0, min(length, after) - 1 do sum = sum + from:get(base + i * along) end
-			for i = 0, length - 1 do
-				if i + after < length then sum = sum + from:get(base + (i + after) * along) end
-				if i - before - 1 >= 0 then sum = sum - from:get(base + (i - before - 1) * along) end
-				to:set(base + i * along, max(0, sum / size))
+	local following_count = box_size - 1 - preceding_count
+	for line = 0, line_count - 1 do
+		for channel = 0, 3 do
+			local line_offset, sum = line * line_stride + channel, 0
+			for i = 0, min(line_length, following_count) - 1 do sum = sum + source:get(line_offset + i * pixel_stride) end
+			for i = 0, line_length - 1 do
+				if i + following_count < line_length then sum = sum + source:get(line_offset + (i + following_count) * pixel_stride) end
+				if i - preceding_count - 1 >= 0 then sum = sum - source:get(line_offset + (i - preceding_count - 1) * pixel_stride) end
+				destination:set(line_offset + i * pixel_stride, max(0, sum / box_size))
 			end
 		end
 	end
 end
 
-local function kernel_blur(from, to, lines, length, along, across, deviation)
-	--: is(from, memories.Floats); is(to, memories.Floats); is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(deviation, Number)
+local function kernel_blur(source, destination, line_count, line_length, pixel_stride, line_stride, standard_deviation)
+	--: is(source, memories.Floats); is(destination, memories.Floats); is(line_count, Number); is(line_length, Number); is(pixel_stride, Number); is(line_stride, Number); is(standard_deviation, Number)
 	--: returns()
-	local far, parts, sum = math.ceil(3 * deviation), {}, 0 --: is(parts, List(Number))
-	for i = -far, far do
-		local part = exp(-i * i / (2 * deviation * deviation))
-		parts[i + far + 1], sum = part, sum + part
+	local radius, weights, sum = math.ceil(3 * standard_deviation), {}, 0 --: is(weights, List(Number))
+	for i = -radius, radius do
+		local weight = exp(-i * i / (2 * standard_deviation * standard_deviation))
+		weights[i + radius + 1], sum = weight, sum + weight
 	end
-	for i = 1, #parts do parts[i] = (parts[i] or 0) / sum end
-	for line = 0, lines - 1 do
-		for i = 0, length - 1 do
+	for i = 1, #weights do weights[i] = (weights[i] or 0) / sum end
+	for line = 0, line_count - 1 do
+		for i = 0, line_length - 1 do
 			local r, g, b, a = 0, 0, 0, 0
-			for j = max(-far, -i), min(far, length - 1 - i) do
-				local at, part = line * across + (i + j) * along, parts[j + far + 1] or 0
-				r, g, b, a = r + from:get(at) * part, g + from:get(at + 1) * part, b + from:get(at + 2) * part, a + from:get(at + 3) * part
+			for j = max(-radius, -i), min(radius, line_length - 1 - i) do
+				local source_offset, weight = line * line_stride + (i + j) * pixel_stride, weights[j + radius + 1] or 0
+				r, g, b, a = r + source:get(source_offset) * weight, g + source:get(source_offset + 1) * weight, b + source:get(source_offset + 2) * weight, a + source:get(source_offset + 3) * weight
 			end
-			local at = line * across + i * along
-			to:set(at, r) to:set(at + 1, g) to:set(at + 2, b) to:set(at + 3, a)
+			local offset = line * line_stride + i * pixel_stride
+			destination:set(offset, r) destination:set(offset + 1, g) destination:set(offset + 2, b) destination:set(offset + 3, a)
 		end
 	end
 end
 
-function M.apply(layers, given, steps, o)
-	--: is(layers, Layers); is(given, Layer); is(steps, List(Primitive)); is(o, Options)
+-- Returns a new layer of the same size as input_layer, which isn't changed. The caller releases both. Primitives that aren't supported
+-- return their input.
+function M.apply_filter(layer_pool, input_layer, primitives, coordinates)
+	--: is(layer_pool, Layers); is(input_layer, Layer); is(primitives, List(Primitive)); is(coordinates, FilterCoordinates)
 	--: returns(Layer)
-	local w, h = given.w, given.h
-	local count = w * h
-	local size = count * 4
-	local all = {} --: is(all, List(Layer))
-	local function new()
+	local width, height = input_layer.width, input_layer.height
+	local pixel_count = width * height
+	local value_count = pixel_count * 4
+	local allocated_layers = {} --: is(allocated_layers, List(Layer))
+	local function allocate_layer()
 		--: returns(Layer)
-		local layer = layers:layer(given.x0, given.y0, given.x1, given.y1)
-		all[#all + 1] = layer
+		local layer = layer_pool:allocate_rgba_layer(input_layer.x0, input_layer.y0, input_layer.x1, input_layer.y1)
+		allocated_layers[#allocated_layers + 1] = layer
 		return layer
 	end
-	local function copy_of(layer)
+	local function copy_layer(layer)
 		--: is(layer, Layer)
 		--: returns(Layer)
-		local out = new()
-		out.px:copy(0, layer.px, 0, size)
-		return out
+		local copy = allocate_layer()
+		copy.values:copy(0, layer.values, 0, value_count)
+		return copy
 	end
-	local function result(layer, is_linear)
+	local function create_result(layer, is_linear)
 		--: is(layer, Layer); is(is_linear, Boolean)
-		--: returns(Result)
-		return { layer = layer, is_linear = is_linear, x0 = 0, y0 = 0, x1 = w, y1 = h }
+		--: returns(FilterResult)
+		return { layer = layer, is_linear = is_linear, x0 = 0, y0 = 0, x1 = width, y1 = height }
 	end
-	local source = result(given, false)
-	local named, last = {}, source --: is(named, Map(String, Result))
+	local source_graphic = create_result(input_layer, false)
+	local results_by_name, last_result = {}, source_graphic --: is(results_by_name, Map(String, FilterResult))
 
-	-- In the space of colors of the step; what comes out isn't changed by anybody.
-	local function input(name, is_linear)
+	-- Returns the input in the requested color space. The layer can be shared, so it must not be modified.
+	local function get_input(name, is_linear)
 		--: is(name, Optional(String)); is(is_linear, Boolean)
-		--: returns(Result)
-		local one = last
-		if name == "SourceGraphic" then one = source
+		--: returns(FilterResult)
+		local input_result = last_result
+		if name == "SourceGraphic" then input_result = source_graphic
 		elseif name == "SourceAlpha" then
-			local known = named[" alpha"]
-			if not known then
-				local layer = copy_of(given)
-				for i = 0, size - 1, 4 do
-					layer.px:set(i, 0) layer.px:set(i + 1, 0) layer.px:set(i + 2, 0)
+			local source_alpha = results_by_name[" alpha"]
+			if not source_alpha then
+				local layer = copy_layer(input_layer)
+				for i = 0, value_count - 1, 4 do
+					layer.values:set(i, 0) layer.values:set(i + 1, 0) layer.values:set(i + 2, 0)
 				end
-				known = result(layer, is_linear)
-				named[" alpha"] = known
+				source_alpha = create_result(layer, is_linear)
+				results_by_name[" alpha"] = source_alpha
 			end
-			known.is_linear = is_linear
-			return known
-		elseif name == "BackgroundImage" or name == "BackgroundAlpha" then return result(new(), is_linear)
-		elseif name and name ~= "" then one = named[name] or last end
-		if one.is_linear == is_linear then return one end
-		local layer = copy_of(one.layer)
-		convert(layer.px, count, is_linear)
-		return { layer = layer, is_linear = is_linear, x0 = one.x0, y0 = one.y0, x1 = one.x1, y1 = one.y1 }
+			source_alpha.is_linear = is_linear
+			return source_alpha
+		elseif name == "BackgroundImage" or name == "BackgroundAlpha" then return create_result(allocate_layer(), is_linear)
+		elseif name and name ~= "" then input_result = results_by_name[name] or last_result end
+		if input_result.is_linear == is_linear then return input_result end
+		local layer = copy_layer(input_result.layer)
+		convert_color_space(layer.values, pixel_count, is_linear)
+		return { layer = layer, is_linear = is_linear, x0 = input_result.x0, y0 = input_result.y0, x1 = input_result.x1, y1 = input_result.y1 }
 	end
 
-	local function flood(layer, own, is_linear)
-		--: is(layer, Layer); is(own, style.Style); is(is_linear, Boolean)
+	local function fill_with_flood_color(layer, style, is_linear)
+		--: is(layer, Layer); is(style, css_cascade.SvgStyle); is(is_linear, Boolean)
 		--: returns()
-		local r, g, b, a = style.color(own["flood-color"] or "black", own)
-		local red, green, blue, alpha = r or 0, g or 0, b or 0, (a or 1) * max(0, min(1, style.number(own["flood-opacity"], 1)))
-		if is_linear then red, green, blue = to_linear(red), to_linear(green), to_linear(blue) end
-		for i = 0, size - 1, 4 do
-			layer.px:set(i, red * alpha) layer.px:set(i + 1, green * alpha) layer.px:set(i + 2, blue * alpha) layer.px:set(i + 3, alpha)
+		local r, g, b, a = css_cascade.parse_color(style["flood-color"] or "black", style)
+		local red, green, blue, alpha = r or 0, g or 0, b or 0, (a or 1) * max(0, min(1, css_cascade.parse_number_or_percentage(style["flood-opacity"], 1)))
+		if is_linear then red, green, blue = linear_from_srgb(red), linear_from_srgb(green), linear_from_srgb(blue) end
+		for i = 0, value_count - 1, 4 do
+			layer.values:set(i, red * alpha) layer.values:set(i + 1, green * alpha) layer.values:set(i + 2, blue * alpha) layer.values:set(i + 3, alpha)
 		end
 	end
-	local function blur(from, x, y)
-		--: is(from, Layer); is(x, Number); is(y, Number)
+	local function blur_layer(source, deviation_x, deviation_y)
+		--: is(source, Layer); is(deviation_x, Number); is(deviation_y, Number)
 		--: returns(Layer)
-		local current = from
-		local function one(deviation, lines, length, along, across)
-			--: is(deviation, Number); is(lines, Number); is(length, Number); is(along, Number); is(across, Number)
+		local blurred_layer = source
+		local function blur_direction(standard_deviation, line_count, line_length, pixel_stride, line_stride)
+			--: is(standard_deviation, Number); is(line_count, Number); is(line_length, Number); is(pixel_stride, Number); is(line_stride, Number)
 			--: returns()
-			if deviation < 0.1 then return end
-			if deviation < 2 then
-				local out = new()
-				kernel_blur(current.px, out.px, lines, length, along, across, deviation)
-				current = out
+			if standard_deviation < 0.1 then return end
+			if standard_deviation < 2 then
+				local output = allocate_layer()
+				kernel_blur(blurred_layer.values, output.values, line_count, line_length, pixel_stride, line_stride, standard_deviation)
+				blurred_layer = output
 				return
 			end
-			local d = floor(deviation * 3 * sqrt(2 * pi) / 4 + 0.5)
-			-- Longer than everything there is can't change more.
-			d = min(d, 2 * length + 1)
-			local a, b = new(), new()
-			local half = floor(d / 2)
-			if d % 2 == 1 then
-				box_blur(current.px, a.px, lines, length, along, across, half, d)
-				box_blur(a.px, b.px, lines, length, along, across, half, d)
-				box_blur(b.px, a.px, lines, length, along, across, half, d)
+			local box_size = floor(standard_deviation * 3 * sqrt(2 * pi) / 4 + 0.5)
+			-- A larger box has the same effect.
+			box_size = min(box_size, 2 * line_length + 1)
+			local first_buffer, second_buffer = allocate_layer(), allocate_layer()
+			local half_box_size = floor(box_size / 2)
+			if box_size % 2 == 1 then
+				box_blur(blurred_layer.values, first_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size, box_size)
+				box_blur(first_buffer.values, second_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size, box_size)
+				box_blur(second_buffer.values, first_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size, box_size)
 			else
-				box_blur(current.px, a.px, lines, length, along, across, half, d)
-				box_blur(a.px, b.px, lines, length, along, across, half - 1, d)
-				box_blur(b.px, a.px, lines, length, along, across, half, d + 1)
+				box_blur(blurred_layer.values, first_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size, box_size)
+				box_blur(first_buffer.values, second_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size - 1, box_size)
+				box_blur(second_buffer.values, first_buffer.values, line_count, line_length, pixel_stride, line_stride, half_box_size, box_size + 1)
 			end
-			current = a
+			blurred_layer = first_buffer
 		end
-		one(x, h, w, 4, 4 * w)
-		one(y, w, h, 4 * w, 4)
-		return current
+		blur_direction(deviation_x, height, width, 4, 4 * width)
+		blur_direction(deviation_y, width, height, 4 * width, 4)
+		return blurred_layer
 	end
-	local function shifted(from, x, y)
-		--: is(from, Layer); is(x, Number); is(y, Number)
+	local function offset_layer(source, offset_x, offset_y)
+		--: is(source, Layer); is(offset_x, Number); is(offset_y, Number)
 		--: returns(Layer)
-		local out = new()
-		local dx, dy = floor(x + 0.5), floor(y + 0.5)
-		if abs(dx) >= w or abs(dy) >= h then return out end
-		for row = max(0, dy), min(h, h + dy) - 1 do out.px:copy((row * w + max(0, dx)) * 4, from.px, ((row - dy) * w + max(0, -dx)) * 4, (w - abs(dx)) * 4) end
-		return out
+		local output = allocate_layer()
+		local dx, dy = floor(offset_x + 0.5), floor(offset_y + 0.5)
+		if abs(dx) >= width or abs(dy) >= height then return output end
+		for row = max(0, dy), min(height, height + dy) - 1 do output.values:copy((row * width + max(0, dx)) * 4, source.values, ((row - dy) * width + max(0, -dx)) * 4, (width - abs(dx)) * 4) end
+		return output
 	end
-	local function over(top, below)
-		--: is(top, memories.Floats); is(below, memories.Floats)
+	local function composite_over(source, backdrop)
+		--: is(source, memories.Floats); is(backdrop, memories.Floats)
 		--: returns()
-		for i = 0, size - 1, 4 do
-			local rest = 1 - top:get(i + 3)
-			for k = i, i + 3 do below:set(k, top:get(k) + below:get(k) * rest) end
+		for i = 0, value_count - 1, 4 do
+			local remaining_backdrop = 1 - source:get(i + 3)
+			for index = i, i + 3 do backdrop:set(index, source:get(index) + backdrop:get(index) * remaining_backdrop) end
 		end
 	end
 
-	for _, step in ipairs(steps) do
-		local name, at, own = step.name, step.attributes, step.style
-		local is_linear = (own["color-interpolation-filters"] or "linearRGB"):lower() ~= "srgb"
-		local made = nil --: is(made, Optional(Layer))
-		if name == "feGaussianBlur" then
-			local x, y = pair(at.stdDeviation, 0)
-			made = blur(input(at["in"], is_linear).layer, max(0, x) * o.sx, max(0, y) * o.sy)
-		elseif name == "feOffset" then made = shifted(input(at["in"], is_linear).layer, style.number(at.dx, 0) * o.sx, style.number(at.dy, 0) * o.sy)
-		elseif name == "feFlood" then
-			made = new()
-			flood(made, own, is_linear)
-		elseif name == "feDropShadow" then
-			local from = input(at["in"], is_linear).layer
-			local x, y = pair(at.stdDeviation, 2)
-			local shade = blur(shifted(from, style.number(at.dx, 2) * o.sx, style.number(at.dy, 2) * o.sy), max(0, x) * o.sx, max(0, y) * o.sy)
-			local out = new()
-			flood(out, own, is_linear)
-			for i = 0, size - 1, 4 do
-				local a = shade.px:get(i + 3)
-				for k = i, i + 3 do out.px:set(k, out.px:get(k) * a) end
+	for _, primitive in ipairs(primitives) do
+		local primitive_name, attributes, style = primitive.element_name, primitive.attributes, primitive.primitive_style
+		local is_linear = (style["color-interpolation-filters"] or "linearRGB"):lower() ~= "srgb"
+		local output = nil --: is(output, Optional(Layer))
+		if primitive_name == "feGaussianBlur" then
+			local deviation_x, deviation_y = parse_number_pair(attributes.stdDeviation, 0)
+			output = blur_layer(get_input(attributes["in"], is_linear).layer, max(0, deviation_x) * coordinates.pixels_per_unit_x, max(0, deviation_y) * coordinates.pixels_per_unit_y)
+		elseif primitive_name == "feOffset" then output = offset_layer(get_input(attributes["in"], is_linear).layer, css_cascade.parse_number_or_percentage(attributes.dx, 0) * coordinates.pixels_per_unit_x, css_cascade.parse_number_or_percentage(attributes.dy, 0) * coordinates.pixels_per_unit_y)
+		elseif primitive_name == "feFlood" then
+			output = allocate_layer()
+			fill_with_flood_color(output, style, is_linear)
+		elseif primitive_name == "feDropShadow" then
+			local source = get_input(attributes["in"], is_linear).layer
+			local deviation_x, deviation_y = parse_number_pair(attributes.stdDeviation, 2)
+			local shadow = blur_layer(offset_layer(source, css_cascade.parse_number_or_percentage(attributes.dx, 2) * coordinates.pixels_per_unit_x, css_cascade.parse_number_or_percentage(attributes.dy, 2) * coordinates.pixels_per_unit_y), max(0, deviation_x) * coordinates.pixels_per_unit_x, max(0, deviation_y) * coordinates.pixels_per_unit_y)
+			local shadowed = allocate_layer()
+			fill_with_flood_color(shadowed, style, is_linear)
+			for i = 0, value_count - 1, 4 do
+				local shadow_alpha = shadow.values:get(i + 3)
+				for index = i, i + 3 do shadowed.values:set(index, shadowed.values:get(index) * shadow_alpha) end
 			end
-			over(from.px, out.px)
-			made = out
-		elseif name == "feMerge" then
-			local out = new()
-			for _, part in ipairs(step.parts) do if part.name == "feMergeNode" then over(input(part.attributes["in"], is_linear).layer.px, out.px) end end
-			made = out
-		elseif name == "feColorMatrix" then
-			local from, out, n = input(at["in"], is_linear).layer, new(), paths.numbers(at.values or "")
-			local kind = at.type or "matrix"
-			if kind == "luminanceToAlpha" then n = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0 }
-			elseif kind == "saturate" then
-				local s = n[1] or 1
-				n = { 0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0, 0, 0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0, 0, 0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0, 0, 0, 0, 0, 1, 0 }
-			elseif kind == "hueRotate" then
-				local c, s = math.cos(math.rad(n[1] or 0)), math.sin(math.rad(n[1] or 0))
-				n = { 0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0, 0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0,
-					0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0, 0, 0, 0, 1, 0 }
+			composite_over(source.values, shadowed.values)
+			output = shadowed
+		elseif primitive_name == "feMerge" then
+			local merged = allocate_layer()
+			for _, child in ipairs(primitive.child_elements) do if child.child_element_name == "feMergeNode" then composite_over(get_input(child.attributes["in"], is_linear).layer.values, merged.values) end end
+			output = merged
+		elseif primitive_name == "feColorMatrix" then
+			local source, transformed, matrix = get_input(attributes["in"], is_linear).layer, allocate_layer(), paths.parse_numbers(attributes.values or "")
+			local matrix_type = attributes.type or "matrix"
+			if matrix_type == "luminanceToAlpha" then matrix = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0 }
+			elseif matrix_type == "saturate" then
+				local saturation = matrix[1] or 1
+				matrix = { 0.213 + 0.787 * saturation, 0.715 - 0.715 * saturation, 0.072 - 0.072 * saturation, 0, 0, 0.213 - 0.213 * saturation, 0.715 + 0.285 * saturation, 0.072 - 0.072 * saturation, 0, 0, 0.213 - 0.213 * saturation, 0.715 - 0.715 * saturation, 0.072 + 0.928 * saturation, 0, 0, 0, 0, 0, 1, 0 }
+			elseif matrix_type == "hueRotate" then
+				local cosine, sine = math.cos(math.rad(matrix[1] or 0)), math.sin(math.rad(matrix[1] or 0))
+				matrix = { 0.213 + cosine * 0.787 - sine * 0.213, 0.715 - cosine * 0.715 - sine * 0.715, 0.072 - cosine * 0.072 + sine * 0.928, 0, 0, 0.213 - cosine * 0.213 + sine * 0.143, 0.715 + cosine * 0.285 + sine * 0.140, 0.072 - cosine * 0.072 - sine * 0.283, 0, 0,
+					0.213 - cosine * 0.213 - sine * 0.787, 0.715 - cosine * 0.715 + sine * 0.715, 0.072 + cosine * 0.928 + sine * 0.072, 0, 0, 0, 0, 0, 1, 0 }
 			end
-			if #n ~= 20 then n = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 } end
-			for i = 0, size - 1, 4 do
-				local a = from.px:get(i + 3)
-				local r, g, b = 0, 0, 0
-				if a > 0 then r, g, b = from.px:get(i) / a, from.px:get(i + 1) / a, from.px:get(i + 2) / a end
-				local function line(k)
-					--: is(k, Number)
+			if #matrix ~= 20 then matrix = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 } end
+			for i = 0, value_count - 1, 4 do
+				local source_alpha = source.values:get(i + 3)
+				local red, green, blue = 0, 0, 0
+				if source_alpha > 0 then red, green, blue = source.values:get(i) / source_alpha, source.values:get(i + 1) / source_alpha, source.values:get(i + 2) / source_alpha end
+				local function calculate_component(row_start)
+					--: is(row_start, Number)
 					--: returns(Number)
-					return max(0, min(1, (n[k] or 0) * r + (n[k + 1] or 0) * g + (n[k + 2] or 0) * b + (n[k + 3] or 0) * a + (n[k + 4] or 0)))
+					return max(0, min(1, (matrix[row_start] or 0) * red + (matrix[row_start + 1] or 0) * green + (matrix[row_start + 2] or 0) * blue + (matrix[row_start + 3] or 0) * source_alpha + (matrix[row_start + 4] or 0)))
 				end
-				local alpha = line(16)
-				out.px:set(i, line(1) * alpha) out.px:set(i + 1, line(6) * alpha) out.px:set(i + 2, line(11) * alpha) out.px:set(i + 3, alpha)
+				local alpha = calculate_component(16)
+				transformed.values:set(i, calculate_component(1) * alpha) transformed.values:set(i + 1, calculate_component(6) * alpha) transformed.values:set(i + 2, calculate_component(11) * alpha) transformed.values:set(i + 3, alpha)
 			end
-			made = out
-		elseif name == "feComponentTransfer" then
-			local from, out, tables = input(at["in"], is_linear).layer, new(), {} --: is(tables, List(List(Number)))
-			for channel, its in ipairs({ "feFuncR", "feFuncG", "feFuncB", "feFuncA" }) do
+			output = transformed
+		elseif primitive_name == "feComponentTransfer" then
+			local source, transferred, transfer_tables = get_input(attributes["in"], is_linear).layer, allocate_layer(), {} --: is(transfer_tables, List(List(Number)))
+			for channel, function_name in ipairs({ "feFuncR", "feFuncG", "feFuncB", "feFuncA" }) do
 				local values = {} --: is(values, List(Number))
 				for i = 0, 1024 do values[i + 1] = i / 1024 end
-				for _, part in ipairs(step.parts) do
-					if part.name == its then
-						local said, listed = part.attributes, paths.numbers(part.attributes.tableValues or "")
-						local count_of = #listed
+				for _, child in ipairs(primitive.child_elements) do
+					if child.child_element_name == function_name then
+						local function_attributes, table_values = child.attributes, paths.parse_numbers(child.attributes.tableValues or "")
+						local table_size = #table_values
 						for i = 0, 1024 do
-							local c = i / 1024
-							local v = c
-							if said.type == "linear" then v = style.number(said.slope, 1) * c + style.number(said.intercept, 0)
-							elseif said.type == "gamma" then v = style.number(said.amplitude, 1) * c ^ style.number(said.exponent, 1) + style.number(said.offset, 0)
-							elseif said.type == "discrete" and count_of > 0 then v = listed[min(count_of, floor(c * count_of) + 1)] or c
-							elseif said.type == "table" and count_of > 0 then
-								local k = min(max(0, count_of - 2), floor(c * (count_of - 1)))
-								local a, b = listed[k + 1] or 0, listed[k + 2] or listed[k + 1] or 0
-								v = a + (c * (count_of - 1) - k) * (b - a)
+							local component = i / 1024
+							local result = component
+							if function_attributes.type == "linear" then result = css_cascade.parse_number_or_percentage(function_attributes.slope, 1) * component + css_cascade.parse_number_or_percentage(function_attributes.intercept, 0)
+							elseif function_attributes.type == "gamma" then result = css_cascade.parse_number_or_percentage(function_attributes.amplitude, 1) * component ^ css_cascade.parse_number_or_percentage(function_attributes.exponent, 1) + css_cascade.parse_number_or_percentage(function_attributes.offset, 0)
+							elseif function_attributes.type == "discrete" and table_size > 0 then result = table_values[min(table_size, floor(component * table_size) + 1)] or component
+							elseif function_attributes.type == "table" and table_size > 0 then
+								local interval = min(max(0, table_size - 2), floor(component * (table_size - 1)))
+								local interval_start, interval_end = table_values[interval + 1] or 0, table_values[interval + 2] or table_values[interval + 1] or 0
+								result = interval_start + (component * (table_size - 1) - interval) * (interval_end - interval_start)
 							end
-							values[i + 1] = max(0, min(1, v))
+							values[i + 1] = max(0, min(1, result))
 						end
 					end
 				end
-				tables[channel] = values
+				transfer_tables[channel] = values
 			end
-			local red, green, blue, alphas = tables[1] or {}, tables[2] or {}, tables[3] or {}, tables[4] or {}
-			for i = 0, size - 1, 4 do
-				local a = from.px:get(i + 3)
-				local r, g, b = 0, 0, 0
-				if a > 0 then r, g, b = from.px:get(i) / a, from.px:get(i + 1) / a, from.px:get(i + 2) / a end
-				local alpha = alphas[floor(min(1, a) * 1024 + 0.5) + 1] or a
-				out.px:set(i, (red[floor(min(1, r) * 1024 + 0.5) + 1] or r) * alpha) out.px:set(i + 1, (green[floor(min(1, g) * 1024 + 0.5) + 1] or g) * alpha)
-				out.px:set(i + 2, (blue[floor(min(1, b) * 1024 + 0.5) + 1] or b) * alpha) out.px:set(i + 3, alpha)
+			local red_table, green_table, blue_table, alpha_table = transfer_tables[1] or {}, transfer_tables[2] or {}, transfer_tables[3] or {}, transfer_tables[4] or {}
+			for i = 0, value_count - 1, 4 do
+				local source_alpha = source.values:get(i + 3)
+				local red, green, blue = 0, 0, 0
+				if source_alpha > 0 then red, green, blue = source.values:get(i) / source_alpha, source.values:get(i + 1) / source_alpha, source.values:get(i + 2) / source_alpha end
+				local alpha = alpha_table[floor(min(1, source_alpha) * 1024 + 0.5) + 1] or source_alpha
+				transferred.values:set(i, (red_table[floor(min(1, red) * 1024 + 0.5) + 1] or red) * alpha) transferred.values:set(i + 1, (green_table[floor(min(1, green) * 1024 + 0.5) + 1] or green) * alpha)
+				transferred.values:set(i + 2, (blue_table[floor(min(1, blue) * 1024 + 0.5) + 1] or blue) * alpha) transferred.values:set(i + 3, alpha)
 			end
-			made = out
-		elseif name == "feComposite" then
-			local a, b, out = input(at["in"], is_linear).layer.px, input(at.in2, is_linear).layer.px, new()
-			local kind = at.operator or "over"
-			local k1, k2, k3, k4 = style.number(at.k1, 0), style.number(at.k2, 0), style.number(at.k3, 0), style.number(at.k4, 0)
-			for i = 0, size - 1, 4 do
-				local aa, ba = a:get(i + 3), b:get(i + 3)
-				local by_a, by_b = 1, 1 - aa
-				if kind == "in" then by_a, by_b = ba, 0 elseif kind == "out" then by_a, by_b = 1 - ba, 0 elseif kind == "atop" then by_a, by_b = ba, 1 - aa elseif kind == "xor" then by_a, by_b = 1 - ba, 1 - aa elseif kind == "lighter" then by_b = 1 end
-				if kind == "arithmetic" then
-					local alpha = max(0, min(1, k1 * aa * ba + k2 * aa + k3 * ba + k4))
-					for k = i, i + 2 do out.px:set(k, max(0, min(alpha, k1 * a:get(k) * b:get(k) + k2 * a:get(k) + k3 * b:get(k) + k4))) end
-					out.px:set(i + 3, alpha)
-				else for k = i, i + 3 do out.px:set(k, min(1, a:get(k) * by_a + b:get(k) * by_b)) end end
+			output = transferred
+		elseif primitive_name == "feComposite" then
+			local source, backdrop, composite = get_input(attributes["in"], is_linear).layer.values, get_input(attributes.in2, is_linear).layer.values, allocate_layer()
+			local operator = attributes.operator or "over"
+			local k1, k2, k3, k4 = css_cascade.parse_number_or_percentage(attributes.k1, 0), css_cascade.parse_number_or_percentage(attributes.k2, 0), css_cascade.parse_number_or_percentage(attributes.k3, 0), css_cascade.parse_number_or_percentage(attributes.k4, 0)
+			for i = 0, value_count - 1, 4 do
+				local source_alpha, backdrop_alpha = source:get(i + 3), backdrop:get(i + 3)
+				local source_factor, backdrop_factor = 1, 1 - source_alpha
+				if operator == "in" then source_factor, backdrop_factor = backdrop_alpha, 0 elseif operator == "out" then source_factor, backdrop_factor = 1 - backdrop_alpha, 0 elseif operator == "atop" then source_factor, backdrop_factor = backdrop_alpha, 1 - source_alpha elseif operator == "xor" then source_factor, backdrop_factor = 1 - backdrop_alpha, 1 - source_alpha elseif operator == "lighter" then backdrop_factor = 1 end
+				if operator == "arithmetic" then
+					local alpha = max(0, min(1, k1 * source_alpha * backdrop_alpha + k2 * source_alpha + k3 * backdrop_alpha + k4))
+					for index = i, i + 2 do composite.values:set(index, max(0, min(alpha, k1 * source:get(index) * backdrop:get(index) + k2 * source:get(index) + k3 * backdrop:get(index) + k4))) end
+					composite.values:set(i + 3, alpha)
+				else for index = i, i + 3 do composite.values:set(index, min(1, source:get(index) * source_factor + backdrop:get(index) * backdrop_factor)) end end
 			end
-			made = out
-		elseif name == "feBlend" then
-			made = copy_of(input(at.in2, is_linear).layer)
-			M.blend(input(at["in"], is_linear).layer.px, made.px, 0, count, at.mode or own.mode or "normal")
-		elseif name == "feMorphology" then
-			local from, x, y = input(at["in"], is_linear).layer, pair(at.radius, 0)
-			local is_dilated = at.operator == "dilate"
-			local function one(lines, length, along, across, radius)
-				--: is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(radius, Number)
+			output = composite
+		elseif primitive_name == "feBlend" then
+			output = copy_layer(get_input(attributes.in2, is_linear).layer)
+			M.blend_pixels(get_input(attributes["in"], is_linear).layer.values, output.values, 0, pixel_count, attributes.mode or "normal")
+		elseif primitive_name == "feMorphology" then
+			local current_layer, radius_x, radius_y = get_input(attributes["in"], is_linear).layer, parse_number_pair(attributes.radius, 0)
+			local is_dilated = attributes.operator == "dilate"
+			local function apply_direction(line_count, line_length, pixel_stride, line_stride, unrounded_radius)
+				--: is(line_count, Number); is(line_length, Number); is(pixel_stride, Number); is(line_stride, Number); is(unrounded_radius, Number)
 				--: returns()
-				-- Further than this, all is the same, or nobody waits for it.
-				local far, out = min(floor(radius + 0.5), length, 256), new()
-				for line = 0, lines - 1 do
-					for i = 0, length - 1 do
-						for k = 0, 3 do
-							local best = is_dilated and 0 or 1
-							if not is_dilated and (i - far < 0 or i + far >= length) then best = 0 end
-							for j = max(0, i - far), min(length - 1, i + far) do
-								local v = from.px:get(line * across + j * along + k)
-								if is_dilated then best = max(best, v) else best = min(best, v) end
+				-- 256 limits the time that this takes.
+				local radius, direction_output = min(floor(unrounded_radius + 0.5), line_length, 256), allocate_layer()
+				for line = 0, line_count - 1 do
+					for i = 0, line_length - 1 do
+						for channel = 0, 3 do
+							local extreme = is_dilated and 0 or 1
+							if not is_dilated and (i - radius < 0 or i + radius >= line_length) then extreme = 0 end
+							for j = max(0, i - radius), min(line_length - 1, i + radius) do
+								local value = current_layer.values:get(line * line_stride + j * pixel_stride + channel)
+								if is_dilated then extreme = max(extreme, value) else extreme = min(extreme, value) end
 							end
-							out.px:set(line * across + i * along + k, best)
+							direction_output.values:set(line * line_stride + i * pixel_stride + channel, extreme)
 						end
 					end
 				end
-				from = out
+				current_layer = direction_output
 			end
-			if x > 0 or y > 0 then
-				one(h, w, 4, 4 * w, x * o.sx)
-				one(w, h, 4 * w, 4, y * o.sy)
+			if radius_x > 0 or radius_y > 0 then
+				apply_direction(height, width, 4, 4 * width, radius_x * coordinates.pixels_per_unit_x)
+				apply_direction(width, height, 4 * width, 4, radius_y * coordinates.pixels_per_unit_y)
 			end
-			made = from
-		elseif name == "feTile" then
-			local from, out = input(at["in"], is_linear), new()
-			local x0, y0, tile_w, tile_h = floor(from.x0 + 0.5), floor(from.y0 + 0.5), floor(from.x1 - from.x0 + 0.5), floor(from.y1 - from.y0 + 0.5)
+			output = current_layer
+		elseif primitive_name == "feTile" then
+			local tile_input, tiled = get_input(attributes["in"], is_linear), allocate_layer()
+			local x0, y0, tile_w, tile_h = floor(tile_input.x0 + 0.5), floor(tile_input.y0 + 0.5), floor(tile_input.x1 - tile_input.x0 + 0.5), floor(tile_input.y1 - tile_input.y0 + 0.5)
 			if tile_w > 0 and tile_h > 0 then
-				for y = 0, h - 1 do
-					local its_y = y0 + (y - y0) % tile_h
-					if its_y >= 0 and its_y < h then
-						for x = 0, w - 1 do
-							local its_x = x0 + (x - x0) % tile_w
-							if its_x >= 0 and its_x < w then for k = 0, 3 do out.px:set((y * w + x) * 4 + k, from.layer.px:get((its_y * w + its_x) * 4 + k)) end end
+				for y = 0, height - 1 do
+					local source_y = y0 + (y - y0) % tile_h
+					if source_y >= 0 and source_y < height then
+						for x = 0, width - 1 do
+							local source_x = x0 + (x - x0) % tile_w
+							if source_x >= 0 and source_x < width then for channel = 0, 3 do tiled.values:set((y * width + x) * 4 + channel, tile_input.layer.values:get((source_y * width + source_x) * 4 + channel)) end end
 						end
 					end
 				end
 			end
-			made = out
-		else made = input(at["in"], is_linear).layer end
-		local done = result(made, is_linear)
-		if at.x or at.y or at.width or at.height then
-			local function place(text, base, whole, by, usual)
-				--: is(text, Optional(String)); is(base, Number); is(whole, Number); is(by, Number); is(usual, Number)
+			output = tiled
+		else output = get_input(attributes["in"], is_linear).layer end
+		local primitive_result = create_result(output, is_linear)
+		if attributes.x or attributes.y or attributes.width or attributes.height then
+			local function resolve_length(text, origin, reference_length, pixels_per_unit, default_value)
+				--: is(text, Optional(String)); is(origin, Number); is(reference_length, Number); is(pixels_per_unit, Number); is(default_value, Number)
 				--: returns(Number)
-				local length = style.length(text, 1, 16)
-				if not length then return usual end
-				return base + (o.is_box and length * whole or length * by)
+				local length = css_cascade.parse_length(text, 1, 16)
+				if not length then return default_value end
+				return origin + (coordinates.uses_bounding_box_units and length * reference_length or length * pixels_per_unit)
 			end
-			local x0, y0 = place(at.x, o.base_x, o.base_w, o.sx, 0), place(at.y, o.base_y, o.base_h, o.sy, 0)
-			local x1, y1 = at.width and x0 + place(at.width, 0, o.base_w, o.sx, 0) or w, at.height and y0 + place(at.height, 0, o.base_h, o.sy, 0) or h
-			done.x0, done.y0, done.x1, done.y1 = x0, y0, x1, y1
+			local x0, y0 = resolve_length(attributes.x, coordinates.reference_x, coordinates.reference_width, coordinates.pixels_per_unit_x, 0), resolve_length(attributes.y, coordinates.reference_y, coordinates.reference_height, coordinates.pixels_per_unit_y, 0)
+			local x1, y1 = attributes.width and x0 + resolve_length(attributes.width, 0, coordinates.reference_width, coordinates.pixels_per_unit_x, 0) or width, attributes.height and y0 + resolve_length(attributes.height, 0, coordinates.reference_height, coordinates.pixels_per_unit_y, 0) or height
+			primitive_result.x0, primitive_result.y0, primitive_result.x1, primitive_result.y1 = x0, y0, x1, y1
 			local left, top, right, bottom = floor(x0 + 0.5), floor(y0 + 0.5), floor(x1 + 0.5), floor(y1 + 0.5)
-			if left > 0 or top > 0 or right < w or bottom < h then
-				local cut = new()
-				local from, to = max(0, left), min(w, right)
-				if to > from then for y = max(0, top), min(h, bottom) - 1 do cut.px:copy((y * w + from) * 4, made.px, (y * w + from) * 4, (to - from) * 4) end end
-				done.layer = cut
+			if left > 0 or top > 0 or right < width or bottom < height then
+				local clipped_layer = allocate_layer()
+				local start_x, end_x = max(0, left), min(width, right)
+				if end_x > start_x then for y = max(0, top), min(height, bottom) - 1 do clipped_layer.values:copy((y * width + start_x) * 4, output.values, (y * width + start_x) * 4, (end_x - start_x) * 4) end end
+				primitive_result.layer = clipped_layer
 			end
 		end
-		last = done
-		if at.result then named[at.result] = done end
+		last_result = primitive_result
+		if attributes.result then results_by_name[attributes.result] = primitive_result end
 	end
-	local out = last.layer
-	-- What it was made of stays as it is.
-	if out == given or last.is_linear then
-		out = copy_of(out)
-		if last.is_linear then convert(out.px, count, false) end
+	local final_layer = last_result.layer
+	if final_layer == input_layer or last_result.is_linear then
+		final_layer = copy_layer(final_layer)
+		if last_result.is_linear then convert_color_space(final_layer.values, pixel_count, false) end
 	end
-	for _, one in ipairs(all) do if one ~= out then layers:free(one) end end
-	return out
+	for _, layer in ipairs(allocated_layers) do if layer ~= final_layer then layer_pool:release_layer(layer) end end
+	return final_layer
 end
 
--- Puts `top` over `below`, both multiplied by their alpha, from pixel `from` on. mode: as in mix-blend-mode.
-function M.blend(top, below, from, count, mode)
-	--: is(top, memories.Floats); is(below, memories.Floats); is(from, Number); is(count, Number); is(mode, String)
+-- Blends source over backdrop and writes the result to backdrop. Both have premultiplied RGBA values. css_blend_mode: A value of
+-- mix-blend-mode. Unknown modes have the effect of "normal".
+function M.blend_pixels(source, backdrop, start_pixel, pixel_count, css_blend_mode)
+	--: is(source, memories.Floats); is(backdrop, memories.Floats); is(start_pixel, Number); is(pixel_count, Number); is(css_blend_mode, String)
 	--: returns()
-	local name = mode:gsub("-", "_")
-	local separable, whole = blending.separable[name], blending.non_separable[name]
-	for i = 4 * from, 4 * (from + count) - 4, 4 do
-		local as = top:get(i + 3)
-		if as > 0 then
-			local ab = below:get(i + 3)
-			if ab > 0 and (separable or whole) then
-				local rs, gs, bs, rb, gb, bb = min(1, top:get(i) / as), min(1, top:get(i + 1) / as), min(1, top:get(i + 2) / as), min(1, below:get(i) / ab), min(1, below:get(i + 1) / ab), min(1, below:get(i + 2) / ab)
-				local r, g, b = 0, 0, 0
-				if separable then r, g, b = separable(rb, rs), separable(gb, gs), separable(bb, bs)
-				elseif whole then r, g, b = whole(rb, gb, bb, rs, gs, bs) end
-				below:set(i, top:get(i) * (1 - ab) + below:get(i) * (1 - as) + as * ab * r)
-				below:set(i + 1, top:get(i + 1) * (1 - ab) + below:get(i + 1) * (1 - as) + as * ab * g)
-				below:set(i + 2, top:get(i + 2) * (1 - ab) + below:get(i + 2) * (1 - as) + as * ab * b)
-			else for k = i, i + 2 do below:set(k, top:get(k) + below:get(k) * (1 - as)) end end
-			below:set(i + 3, as + ab * (1 - as))
+	local blend_mode = css_blend_mode:gsub("-", "_")
+	local blend_component, blend_color = blending.separable_functions_by_mode[blend_mode], blending.non_separable_functions_by_mode[blend_mode]
+	for i = 4 * start_pixel, 4 * (start_pixel + pixel_count) - 4, 4 do
+		local source_alpha = source:get(i + 3)
+		if source_alpha > 0 then
+			local backdrop_alpha = backdrop:get(i + 3)
+			if backdrop_alpha > 0 and (blend_component or blend_color) then
+				local source_red, source_green, source_blue, backdrop_red, backdrop_green, backdrop_blue = min(1, source:get(i) / source_alpha), min(1, source:get(i + 1) / source_alpha), min(1, source:get(i + 2) / source_alpha), min(1, backdrop:get(i) / backdrop_alpha), min(1, backdrop:get(i + 1) / backdrop_alpha), min(1, backdrop:get(i + 2) / backdrop_alpha)
+				local red, green, blue = 0, 0, 0
+				if blend_component then red, green, blue = blend_component(backdrop_red, source_red), blend_component(backdrop_green, source_green), blend_component(backdrop_blue, source_blue)
+				elseif blend_color then red, green, blue = blend_color(backdrop_red, backdrop_green, backdrop_blue, source_red, source_green, source_blue) end
+				backdrop:set(i, source:get(i) * (1 - backdrop_alpha) + backdrop:get(i) * (1 - source_alpha) + source_alpha * backdrop_alpha * red)
+				backdrop:set(i + 1, source:get(i + 1) * (1 - backdrop_alpha) + backdrop:get(i + 1) * (1 - source_alpha) + source_alpha * backdrop_alpha * green)
+				backdrop:set(i + 2, source:get(i + 2) * (1 - backdrop_alpha) + backdrop:get(i + 2) * (1 - source_alpha) + source_alpha * backdrop_alpha * blue)
+			else for index = i, i + 2 do backdrop:set(index, source:get(index) + backdrop:get(index) * (1 - source_alpha)) end end
+			backdrop:set(i + 3, source_alpha + backdrop_alpha * (1 - source_alpha))
 		end
 	end
 end

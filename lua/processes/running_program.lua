@@ -21,8 +21,55 @@ local results = require("results")
 --: local Nothing = results.NoValue
 --: State = OneOf("running", "paused", "ended")
 --: Use = { processor_seconds = Optional(Number), memory_bytes = Number, read_bytes = Optional(Number), written_bytes = Optional(Number) }
---: Pausing = { pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), measure = results.ReadOnly(Function({ results.ResultCallback(Use) }, { Running })), pausing = Optional(Pausing), ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), end_now = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), is_same_as = Function({ RunningProgram }, { Boolean }) }
---: RunningPrograms = { list = results.ReadOnly(Function({ results.ResultCallback(List(RunningProgram)) }, { Running })) }
+local Pausing = {} --: is_interface(Pausing)
+function Pausing.pause(on_pausing_pause_result)
+	--: is(on_pausing_pause_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Pausing.go_on(on_pausing_go_on_result)
+	--: is(on_pausing_go_on_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local RunningProgram = {} --: is_interface(RunningProgram)
+RunningProgram.name = {} --: is_interface_field(RunningProgram.name, String)
+RunningProgram.command = {} --: is_interface_field(RunningProgram.command, Optional(String))
+RunningProgram.started_at_unix_seconds = {} --: is_interface_field(RunningProgram.started_at_unix_seconds, Optional(Number))
+function RunningProgram.find_state(on_running_program_find_state_result)
+	--: is(on_running_program_find_state_result, results.ResultCallback(State))
+	--: returns(Running)
+end
+function RunningProgram.measure(on_running_program_measure_result)
+	--: is(on_running_program_measure_result, results.ResultCallback(Use))
+	--: returns(Running)
+end
+RunningProgram.pausing = {} --: is_interface_field(RunningProgram.pausing, Optional(Pausing))
+function RunningProgram.ask_to_end(on_running_program_ask_to_end_result)
+	--: is(on_running_program_ask_to_end_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function RunningProgram.end_now(on_running_program_end_now_result)
+	--: is(on_running_program_end_now_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function RunningProgram.is_same_as(other_running_program)
+	--: is(other_running_program, RunningProgram)
+	--: returns(Boolean)
+end
+local RunningPrograms = {} --: is_interface(RunningPrograms)
+function RunningPrograms.list(on_running_programs_list_result)
+	--: is(on_running_programs_list_result, results.ResultCallback(List(RunningProgram)))
+	--: returns(Running)
+end
 
-return {}
+local running_program_interface_function_effects = {
+	[Pausing.pause] = { is_safe_to_repeat = true },
+	[Pausing.go_on] = { is_safe_to_repeat = true },
+	[RunningProgram.find_state] = { changes_nothing_observable = true },
+	[RunningProgram.measure] = { changes_nothing_observable = true },
+	[RunningProgram.ask_to_end] = { is_safe_to_repeat = true },
+	[RunningProgram.end_now] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[RunningPrograms.list] = { changes_nothing_observable = true },
+}
+--: is(running_program_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Pausing = Pausing, RunningProgram = RunningProgram, RunningPrograms = RunningPrograms, running_program_interface_function_effects = running_program_interface_function_effects }

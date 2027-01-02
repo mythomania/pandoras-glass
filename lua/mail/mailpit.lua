@@ -12,7 +12,7 @@ local message = require("mail.message")
 local outcomes = require("services.results_from_responses")
 local results = require("results")
 local services = require("net.service")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -82,14 +82,14 @@ function M.mailbox(options)
 		end
 		local steps = results.create_operation_sequence()
 		if_there(id, steps, told, function()
-			steps.set_current_operation(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.expect(true, told, function()
+			steps.set_current_operation(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.create_response_callback(true, told, function()
 				local function unclear(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
 					told({ discriminator = "unclear", error_message = "the labels were set, but can't be read back: " .. results.error_message_from_result(trouble) })
 				end
 				-- One that it knew before stays in the case that it had.
-				steps.set_current_operation(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
+				steps.set_current_operation(mailpit.GetAllTags(connection, {}, outcomes.create_response_callback(false, unclear, function(known)
 					--: is(known, List(String))
 					local wanted, now = {}, {}
 					--: is(wanted, Set(String)); is(now, List(String))
@@ -127,11 +127,11 @@ function M.mailbox(options)
 		--: returns(Mail)
 		local message_id = about.MessageID or ""
 		local made = { key = id, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
-			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
+			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
 				-- Its other ways to read one mark it as read.
-				return mailpit.DownloadRawParams(connection, { ID = id }, outcomes.expect(false, told, function(bytes)
+				return mailpit.DownloadRawParams(connection, { ID = id }, outcomes.create_response_callback(false, told, function(bytes)
 					--: is(bytes, String)
 					told(results.success(message.read(tools, bytes)))
 				end))
@@ -153,7 +153,7 @@ function M.mailbox(options)
 	local function came_at(about)
 		--: is(about, mailpit.MessageSummary)
 		--: returns(Number)
-		return times.seconds(about.Created or "") or 0
+		return rfc3339.unix_seconds_from_timestamp(about.Created or "") or 0
 	end
 
 	-- `count` mails from the newest on, but for the first `from`.
@@ -165,7 +165,7 @@ function M.mailbox(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Summaries }, {}))
 		--: returns()
-		local hear = outcomes.expect(false, fail, function(answer)
+		local hear = outcomes.create_response_callback(false, fail, function(answer)
 			--: is(answer, mailpit.MessagesSummary)
 			next_(answer.messages or {})
 		end)
@@ -346,7 +346,7 @@ function M.sender(options)
 		local answered = mail.replies_to
 		if answered then headers["In-Reply-To"], headers.References = answered.message_id, table.concat(message.reference(mail, "").earlier_message_ids, " ") end
 		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,
-			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
+			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.create_response_callback(true, told, function()
 			-- It takes all or none, and doesn't tell which Message-ID it has given the mail.
 			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.now_unix_seconds() } --: is(sent, mails.SentMail)
 			told(results.success(sent))

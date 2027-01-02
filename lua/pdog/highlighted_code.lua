@@ -1,119 +1,134 @@
--- What stands where in the code of formatted texts (ui.page_description), for ui.markup and ui.window_renderer. Both ask for it while they work and don't wait, but reading a language takes a moment.
---
---   highlighted_code.new(text_colors, event_loop) -> HighlightedCode. text_colors: pdog.text_colors, such as pdog.coloring_texts with the colorer of this computer
---   get_ranges(code): the option get_code_ranges of both. nil: there is nothing to color, or not yet; then it's read, one after the other. A window or a live page is described again once it's there
---   write_colored(create, on_written): for who writes a page to a file, which has to have all colors from the start. on_written(what create returned, failures) runs once nothing that create asked for is missing anymore,
---     never within write_colored. failures: the code that stays plain, and why, such as "No syntax highlighting for this language."
-local changes = require("object_store.change_tracking")
-local colorers = require("writing.syntax_highlighter")
+-- Highlights the code blocks of formatted texts (ui.page_description.FormattedTextElement), for ui.markup and ui.formatted_text_view.
+-- These ask for the ranges while they create a page and can't wait, but the highlighter answers later.
+local change_tracking = require("object_store.change_tracking")
 local documents = require("documents.document")
 local results = require("results")
+local syntax_highlighter = require("writing.syntax_highlighter")
 local text_colors = require("pdog.text_colors")
 
 local M = {}
 
---: UncoloredCode = { uncolored_code = documents.Code, uncolored_reason = String }
---: CodeRequest = { requested_code = documents.Code, code_language = String, arrived_ranges = Optional(List(colorers.HighlightedRange)), uncolored = Optional(UncoloredCode), is_answered = Boolean }
---: HighlightedCode = { get_ranges = Function({ documents.Code }, { Optional(List(colorers.HighlightedRange)) }), write_colored = Function({ Function({}, { String }), Function({ String, List(UncoloredCode) }, {}) }, {}) }
+--: CodeBlockWithoutHighlighting = { unhighlighted_code_block = documents.CodeBlock, missing_highlighting_reason = String }
+--: HighlightingRequest = {
+--:   requested_code_block = documents.CodeBlock, requested_language_name = String, arrived_highlighted_ranges = Optional(List(syntax_highlighter.HighlightedRange)),
+--:   code_block_without_highlighting = Optional(CodeBlockWithoutHighlighting), is_request_answered = Boolean,
+--: }
+-- get_arrived_highlighted_ranges: returns nil if the code can't be highlighted or isn't highlighted yet. Code that reads the result while changes are
+-- tracked (object_store.change_tracking) is notified when the ranges arrive.
+-- create_html_with_highlighting(create_html, on_html_created): for HTML files, which need the highlighting from the start. Calls create_html
+-- again until every code block that it asks for has an answer. Never calls back before it returns.
+--: HighlightedCode = {
+--:   get_arrived_highlighted_ranges = Function({ documents.CodeBlock }, { Optional(List(syntax_highlighter.HighlightedRange)) }),
+--:   create_html_with_highlighting = Function({ Function({}, { String }), Function({ String, List(CodeBlockWithoutHighlighting) }, {}) }, {}),
+--: }
 
-function M.new(colors, event_loop)
-	--: is(colors, text_colors.TextColors); is(event_loop, results.EventLoop)
+local DEFAULT_RETRY_DELAY_MS = 1000
+
+local function create_request_key(language_name, text)
+	--: is(language_name, String); is(text, String)
+	--: returns(String)
+	return language_name .. "\n" .. text
+end
+
+local function create_highlighted_ranges(colors)
+	--: is(colors, text_colors.Colors)
+	--: returns(List(syntax_highlighter.HighlightedRange))
+	local highlighted_ranges, token_ranges = {}, colors.token_ranges
+	--: is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
+	for i = 1, #token_ranges - 2, 3 do
+		highlighted_ranges[#highlighted_ranges + 1] = { start_byte = token_ranges[i] or 0, end_byte = token_ranges[i + 1] or 0, highlight_name = colors.names[token_ranges[i + 2] or 0] or "" }
+	end
+	return highlighted_ranges
+end
+
+function M.create_highlighted_code(text_color_reader, event_loop)
+	--: is(text_color_reader, text_colors.TextColors); is(event_loop, results.EventLoop)
 	--: returns(HighlightedCode)
-	local known, waiting, listeners, told, is_reading = {}, {}, {}, changes.new(), false
-	--: is(known, Map(String, CodeRequest)); is(waiting, List(CodeRequest)); is(listeners, List(Function({}, {})))
-	local read_next = function() end
-	--: is(read_next, Function({}, {}))
+	local requests_by_key, waiting_requests, callbacks_when_idle, highlighting_change_log, is_reading = {}, {}, {}, change_tracking.create_change_log(), false
+	--: is(requests_by_key, Map(String, HighlightingRequest)); is(waiting_requests, List(HighlightingRequest)); is(callbacks_when_idle, List(Function({}, {})))
+	local read_next_code_block = function() end
+	--: is(read_next_code_block, Function({}, {}))
 
-	local function finish(one, key)
-		--: is(one, CodeRequest); is(key, String)
+	local function finish_request(request)
+		--: is(request, HighlightingRequest)
 		--: returns()
-		one.is_answered, is_reading = true, false
-		if one.arrived_ranges then told:record_change(key) end
-		read_next()
+		request.is_request_answered, is_reading = true, false
+		if request.arrived_highlighted_ranges then highlighting_change_log:record_change(create_request_key(request.requested_language_name, request.requested_code_block.text)) end
+		read_next_code_block()
 	end
 
-	local function key_of(language, text)
-		--: is(language, String); is(text, String)
-		--: returns(String)
-		return language .. "\n" .. text
-	end
-
-	read_next = function()
+	read_next_code_block = function()
 		if is_reading then return end
-		local one = waiting[1]
-		if not one then
-			local all = listeners
-			listeners = {}
-			for _, listener in ipairs(all) do listener() end
+		local request = waiting_requests[1]
+		if not request then
+			local callbacks = callbacks_when_idle
+			callbacks_when_idle = {}
+			for _, callback in ipairs(callbacks) do callback() end
 			return
 		end
-		table.remove(waiting, 1)
+		table.remove(waiting_requests, 1)
 		is_reading = true
-		colors.read({ language = one.code_language, text = one.requested_code.text }, function(result)
-			if result.discriminator == "not now" then
-				-- Others read, too.
-				waiting[#waiting + 1], is_reading = one, false
-				event_loop.schedule(read_next, event_loop.now_ms() + (result.retry_after_ms or 1000))
+		text_color_reader.read({ language = request.requested_language_name, text = request.requested_code_block.text }, function(read_result)
+			if read_result.discriminator == "not now" then
+				-- The highlighter is also used by others.
+				waiting_requests[#waiting_requests + 1], is_reading = request, false
+				event_loop.schedule(read_next_code_block, event_loop.now_ms() + (read_result.retry_after_ms or DEFAULT_RETRY_DELAY_MS))
 				return
-			elseif result.discriminator == "done" then
-				local ranges, names, places = {}, result.value.names, result.value.token_ranges
-				--: is(ranges, List(colorers.HighlightedRange))
-				for i = 1, #places - 2, 3 do
-					ranges[#ranges + 1] = { from_byte = places[i] or 0, to_byte = places[i + 1] or 0, name = names[places[i + 2] or 0] or "" }
-				end
-				one.arrived_ranges = ranges
+			elseif read_result.discriminator == "done" then
+				request.arrived_highlighted_ranges = create_highlighted_ranges(read_result.value)
 			else
-				local uncolored = { uncolored_code = one.requested_code, uncolored_reason = results.error_message_from_result(result) }
-				--: is(uncolored, UncoloredCode)
-				one.uncolored = uncolored
+				local code_block_without_highlighting = { unhighlighted_code_block = request.requested_code_block, missing_highlighting_reason = results.error_message_from_result(read_result) }
+				--: is(code_block_without_highlighting, CodeBlockWithoutHighlighting)
+				request.code_block_without_highlighting = code_block_without_highlighting
 			end
-			finish(one, key_of(one.code_language, one.requested_code.text))
+			finish_request(request)
 		end)
 	end
 
-	local asked = nil
-	--: is(asked, Optional(List(CodeRequest)))
+	-- While create_html_with_highlighting calls create_html: the requests for the code blocks in this HTML.
+	local requests_for_html = nil
+	--: is(requests_for_html, Optional(List(HighlightingRequest)))
 
-	local function get_ranges(code)
-		--: is(code, documents.Code)
-		--: returns(Optional(List(colorers.HighlightedRange)))
-		local language = code.language and code.language:match("^[^%s,{]+")
-		if not language then return nil end
-		local key = key_of(language, code.text)
-		local one = known[key]
-		if not one then
-			local new = { requested_code = code, code_language = language, is_answered = false }
-			--: is(new, CodeRequest)
-			known[key], one = new, new
-			waiting[#waiting + 1] = new
-			event_loop.schedule(read_next, event_loop.now_ms())
+	local function get_arrived_highlighted_ranges(code_block)
+		--: is(code_block, documents.CodeBlock)
+		--: returns(Optional(List(syntax_highlighter.HighlightedRange)))
+		local language_name = code_block.language and code_block.language:match("^[^%s,{]+")
+		if not language_name then return nil end
+		local request_key = create_request_key(language_name, code_block.text)
+		local request = requests_by_key[request_key]
+		if not request then
+			local new_request = { requested_code_block = code_block, requested_language_name = language_name, is_request_answered = false }
+			--: is(new_request, HighlightingRequest)
+			requests_by_key[request_key], request = new_request, new_request
+			waiting_requests[#waiting_requests + 1] = new_request
+			event_loop.schedule(read_next_code_block, event_loop.now_ms())
 		end
-		if not one.is_answered then told:read(key) end
-		if asked then asked[#asked + 1] = one end
-		return one.arrived_ranges
+		if not request.is_request_answered then highlighting_change_log:record_read(request_key) end
+		if requests_for_html then requests_for_html[#requests_for_html + 1] = request end
+		return request.arrived_highlighted_ranges
 	end
 
-	local function write_colored(create, on_written)
-		--: is(create, Function({}, { String })); is(on_written, Function({ String, List(UncoloredCode) }, {}))
+	local function create_html_with_highlighting(create_html, on_html_created)
+		--: is(create_html, Function({}, { String })); is(on_html_created, Function({ String, List(CodeBlockWithoutHighlighting) }, {}))
 		--: returns()
-		local function try()
+		local function try_to_create_html()
 			--: returns()
-			local all = {}
-			--: is(all, List(CodeRequest))
-			asked = all
-			local created = create()
-			asked = nil
-			local failures, is_missing = {}, false
-			--: is(failures, List(UncoloredCode))
-			for _, one in ipairs(all) do
-				is_missing = is_missing or not one.is_answered
-				failures[#failures + 1] = one.uncolored
+			local requests = {}
+			--: is(requests, List(HighlightingRequest))
+			requests_for_html = requests
+			local html = create_html()
+			requests_for_html = nil
+			local code_blocks_without_highlighting, has_unanswered_request = {}, false
+			--: is(code_blocks_without_highlighting, List(CodeBlockWithoutHighlighting))
+			for _, request in ipairs(requests) do
+				has_unanswered_request = has_unanswered_request or not request.is_request_answered
+				code_blocks_without_highlighting[#code_blocks_without_highlighting + 1] = request.code_block_without_highlighting
 			end
-			if is_missing then listeners[#listeners + 1] = try else on_written(created, failures) end
+			if has_unanswered_request then callbacks_when_idle[#callbacks_when_idle + 1] = try_to_create_html else on_html_created(html, code_blocks_without_highlighting) end
 		end
-		event_loop.schedule(try, event_loop.now_ms())
+		event_loop.schedule(try_to_create_html, event_loop.now_ms())
 	end
-	return { get_ranges = get_ranges, write_colored = write_colored }
+	return { get_arrived_highlighted_ranges = get_arrived_highlighted_ranges, create_html_with_highlighting = create_html_with_highlighting }
 end
 
 return M

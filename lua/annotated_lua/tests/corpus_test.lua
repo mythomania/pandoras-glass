@@ -151,7 +151,7 @@ for index = 1, mutants / 10 do
 			compare.code("annotation in " .. file.name .. " at " .. from, changed, with, source)
 			local old, new = count_types(chunk), count_types(with)
 			if new.Annotation ~= 2 or new.Function ~= old.Function or new.Local ~= (old.Local or 0) + 3 then
-				compare.report(file.name, "annotation at " .. from .. " is not in the tree")
+				compare.report(file.name, "annotation at " .. from .. " is not in the tree", changed, source)
 			end
 		end
 	end

@@ -1,10 +1,4 @@
 -- Random access to compressed content that can only be read sequentially.
---
---   Stream: read(told): the next part, of any size; "" only at the end. One call at a time. close(): stops reading
---   unpacked.reader(tools, start, size, name) -> read_part of a File. start() -> a new Stream from the beginning. size: the expected size, or nil if unknown.
---     Reading or skipping forward continues the same Stream. Going back starts a new one. Calls of read_part run one at a time
---   unpacked.inflating(tools, file, from_byte, count_bytes, head, tail) -> a Stream: inflates this range of the file, with `head` before and `tail` behind it
---   unpacked.slowly(tools, steps, text, take, next_): take(slice) for each slice, letting other tasks run in between; take returns an error or nil. Then next_(that)
 local files = require("files.file")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
@@ -12,165 +6,183 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Operation
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
---: extends(Tools, results.EventLoop)
---: Stream = { read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
-
--- How many bytes are packed or unpacked before other tasks run. Packed bytes can expand a thousandfold.
-M.IN_A_ROW, M.PACKED_IN_A_ROW = 131072, 16384
-local PIECE = 2 ^ 20
-
-function M.slowly(tools, steps, text, take, next_)
-	--: is(tools, results.EventLoop)
-	--: is(steps, results.OperationSequence)
-	--: is(text, String)
-	--: is(take, Function({ String }, { Optional(String) }))
-	--: is(next_, Function({ Optional(String) }, {}))
+--: local Operation = results.Operation
+--: InflateDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: is_data_type(InflateDependencies)
+--: extends(InflateDependencies, results.EventLoop)
+-- read_next_chunk(callback): Returns a chunk of any size, and "" only at the end. Must not be called again before it has called back.
+-- close_chunk_stream(): Stops reading.
+local ChunkStream = {} --: is_interface(ChunkStream)
+function ChunkStream.read_next_chunk(on_chunk_read)
+	--: is(on_chunk_read, results.ResultCallback(String))
+	--: returns(Operation)
+end
+function ChunkStream.close_chunk_stream()
 	--: returns()
-	local at = 0
-	local function go_on()
-		--: returns()
-		if at >= #text then return next_(nil) end
-		local why = take(text:sub(at + 1, at + M.IN_A_ROW))
-		at = at + M.IN_A_ROW
-		if why or at >= #text then return next_(why) end
-		if steps.is_canceled() then return next_("it was stopped") end
-		tools.schedule(go_on, tools.now_ms())
-	end
-	go_on()
 end
 
-function M.inflating(tools, file, from_byte, count_bytes, head, tail)
-	--: is(tools, Tools)
+-- How many bytes are processed before other tasks run. Compressed data can expand to a thousand times its size.
+M.BYTES_PER_STEP, M.COMPRESSED_BYTES_PER_STEP = 131072, 16384
+local READ_CHUNK_BYTES = 2 ^ 20
+
+-- Calls process_slice(slice) for each slice of the bytes, and lets other tasks run in between. process_slice returns an error message or
+-- nil. Then calls continuation with the first error message, or nil.
+function M.process_in_steps(event_loop, operation_sequence, bytes, process_slice, continuation)
+	--: is(event_loop, results.EventLoop)
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(bytes, String)
+	--: is(process_slice, Function({ String }, { Optional(String) }))
+	--: is(continuation, Function({ Optional(String) }, {}))
+	--: returns()
+	local position = 0
+	local function process_next_slice()
+		--: returns()
+		if position >= #bytes then return continuation(nil) end
+		local error_message = process_slice(bytes:sub(position + 1, position + M.BYTES_PER_STEP))
+		position = position + M.BYTES_PER_STEP
+		if error_message or position >= #bytes then return continuation(error_message) end
+		if operation_sequence.is_canceled() then return continuation("it was stopped") end
+		event_loop.schedule(process_next_slice, event_loop.now_ms())
+	end
+	process_next_slice()
+end
+
+-- Decompresses a range of the file, as if the prefix came before and the suffix after it. byte_count: nil for everything up to the end of
+-- the file.
+function M.create_inflate_stream(dependencies, file, from_byte, byte_count, prefix, suffix)
+	--: is(dependencies, InflateDependencies)
 	--: is(file, files.File)
 	--: is(from_byte, Number)
-	--: is(count_bytes, Optional(Number))
-	--: is(head, String); is(tail, String)
-	--: returns(Stream)
-	local decoder, packed, packed_at, read, is_all, is_over = create_inflate(tools.memory).create_decoder(), head, 0, 0, false, false
-	return { close = function() is_over = true end, read = function(told)
-		local steps, parts = results.create_operation_sequence(), {}
+	--: is(byte_count, Optional(Number))
+	--: is(prefix, String); is(suffix, String)
+	--: returns(ChunkStream)
+	local decoder, compressed_bytes, processed_byte_count, read_byte_count, is_last_chunk, is_closed = create_inflate(dependencies.memory).create_decoder(), prefix, 0, 0, false, false
+	return { close_chunk_stream = function() is_closed = true end, read_next_chunk = function(callback)
+		local operation_sequence, parts = results.create_operation_sequence(), {}
 		--: is(parts, List(String))
 		local function emit(chunk)
 			--: is(chunk, String)
 			--: returns()
 			parts[#parts + 1] = chunk
 		end
-		local function go_on()
+		local function continue_reading()
 			--: returns()
-			if is_over then return told(results.success("")) end
-			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
-			if packed_at < #packed then
-				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
-				packed_at = packed_at + #some
-				local ok, why = decoder:push(some, emit)
-				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				if #parts > 0 then return told(results.success(table.concat(parts))) end
-				return tools.schedule(go_on, tools.now_ms())
+			if is_closed then return callback(results.success("")) end
+			if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+			if processed_byte_count < #compressed_bytes then
+				local slice = compressed_bytes:sub(processed_byte_count + 1, processed_byte_count + M.COMPRESSED_BYTES_PER_STEP)
+				processed_byte_count = processed_byte_count + #slice
+				local is_valid, error_message = decoder:push(slice, emit)
+				if not is_valid then return callback(results.failed("it's damaged: " .. (error_message or "unknown error"))) end
+				if #parts > 0 then return callback(results.success(table.concat(parts))) end
+				return dependencies.schedule(continue_reading, dependencies.now_ms())
 			end
-			if is_all then
-				is_over = true
-				local ok, why = decoder:finish()
-				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
-				return told(results.success(""))
+			if is_last_chunk then
+				is_closed = true
+				local is_complete, error_message = decoder:finish()
+				if not is_complete then return callback(results.failed("it's damaged: " .. (error_message or "unknown error"))) end
+				return callback(results.success(""))
 			end
-			local count = math.min(PIECE, count_bytes and count_bytes - read or PIECE)
-			local function got(part)
-				--: is(part, results.Result(String))
-				if part.discriminator ~= "done" then return told(part) end
-				packed, packed_at, read = part.value, 0, read + #part.value
-				is_all = #part.value < count or read == count_bytes
-				if is_all then packed = packed .. tail end
-				tools.schedule(go_on, tools.now_ms())
+			local requested_byte_count = math.min(READ_CHUNK_BYTES, byte_count and byte_count - read_byte_count or READ_CHUNK_BYTES)
+			local function on_part_read(part_result)
+				--: is(part_result, results.Result(String))
+				if part_result.discriminator ~= "done" then return callback(part_result) end
+				compressed_bytes, processed_byte_count, read_byte_count = part_result.value, 0, read_byte_count + #part_result.value
+				is_last_chunk = #part_result.value < requested_byte_count or read_byte_count == byte_count
+				if is_last_chunk then compressed_bytes = compressed_bytes .. suffix end
+				dependencies.schedule(continue_reading, dependencies.now_ms())
 			end
-			--: is(got, results.ResultCallback(String))
-			steps.set_current_operation(file.read_part({ from_byte = from_byte + read, count_bytes = count }, got))
+			--: is(on_part_read, results.ResultCallback(String))
+			operation_sequence.set_current_operation(file.read_part({ from_byte = from_byte + read_byte_count, byte_count = requested_byte_count }, on_part_read))
 		end
-		tools.schedule(go_on, tools.now_ms())
-		return steps.operation
+		dependencies.schedule(continue_reading, dependencies.now_ms())
+		return operation_sequence.operation
 	end }
 end
 
-function M.reader(tools, start, size)
-	--: is(tools, results.EventLoop)
-	--: is(start, Function({}, { Stream }))
-	--: is(size, Optional(Number))
-	--: returns(Function({ files.Range, results.ResultCallback(String) }, { Running }))
-	-- rest: received but not yet read; it begins at `at`. came: the total number of bytes received
-	local stream, rest, at, came, is_all = nil, "", 0, 0, false
-	--: is(stream, Optional(Stream))
-	local queue, is_busy = {}, false
-	--: is(queue, List(Function({}, {})))
-	local function begin()
-		local old = stream
-		if old then old.close() end
-		stream, rest, at, came, is_all = nil, "", 0, 0, false
+-- Implements File.read_part. open_stream(): Returns a new stream from the beginning. expected_size_bytes: nil if unknown. If more or fewer
+-- bytes come, reading fails.
+--
+-- Reading on, or further ahead, continues the same stream. Going back opens a new one. The calls are carried out one at a time.
+function M.create_range_reader(event_loop, open_stream, expected_size_bytes)
+	--: is(event_loop, results.EventLoop)
+	--: is(open_stream, Function({}, { ChunkStream }))
+	--: is(expected_size_bytes, Optional(Number))
+	--: returns(Function({ files.Range, results.ResultCallback(String) }, { Operation }))
+	-- buffered_bytes: Received, but not returned yet. They begin at buffer_start.
+	local stream, buffered_bytes, buffer_start, received_byte_count, is_at_end = nil, "", 0, 0, false
+	--: is(stream, Optional(ChunkStream))
+	local waiting_reads, is_busy = {}, false
+	--: is(waiting_reads, List(Function({}, {})))
+	local function restart()
+		local previous_stream = stream
+		if previous_stream then previous_stream.close_chunk_stream() end
+		stream, buffered_bytes, buffer_start, received_byte_count, is_at_end = nil, "", 0, 0, false
 	end
-	local function next_one()
+	local function start_next_read()
 		is_busy = false
-		local first = table.remove(queue, 1)
-		if first then
+		local next_read = table.remove(waiting_reads, 1)
+		if next_read then
 			is_busy = true
-			tools.schedule(first, tools.now_ms())
+			event_loop.schedule(next_read, event_loop.now_ms())
 		end
 	end
-	return function(range, told)
-		local steps, parts, left, from = results.create_operation_sequence(), {}, range.count_bytes, range.from_byte
+	return function(range, callback)
+		local operation_sequence, parts, remaining_byte_count, next_byte = results.create_operation_sequence(), {}, range.byte_count, range.from_byte
 		--: is(parts, List(String))
 		local function finish(result)
 			--: is(result, results.Result(String))
-			next_one()
-			told(result)
+			start_next_read()
+			callback(result)
 		end
 		--: is(finish, results.ResultCallback(String))
-		local function fail(trouble)
-			--: is(trouble, results.ErrorResult)
+		local function finish_with_error(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			begin()
-			finish(trouble)
+			restart()
+			finish(error_result)
 		end
-		local function go_on()
+		local function continue_reading()
 			--: returns()
-			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
-			-- Skips what precedes the range.
-			if at < from then
-				local skipped = math.min(from - at, #rest)
-				rest, at = rest:sub(skipped + 1), at + skipped
+			if operation_sequence.is_canceled() then return finish_with_error({ discriminator = "stopped" }) end
+			if buffer_start < next_byte then
+				local skipped_byte_count = math.min(next_byte - buffer_start, #buffered_bytes)
+				buffered_bytes, buffer_start = buffered_bytes:sub(skipped_byte_count + 1), buffer_start + skipped_byte_count
 			end
-			if at == from and #rest > 0 then
-				local some = left < #rest and rest:sub(1, left) or rest
-				parts[#parts + 1], rest = some, rest:sub(#some + 1)
-				at, from, left = at + #some, from + #some, left - #some
+			if buffer_start == next_byte and #buffered_bytes > 0 then
+				local available_bytes = remaining_byte_count < #buffered_bytes and buffered_bytes:sub(1, remaining_byte_count) or buffered_bytes
+				parts[#parts + 1], buffered_bytes = available_bytes, buffered_bytes:sub(#available_bytes + 1)
+				buffer_start, next_byte, remaining_byte_count = buffer_start + #available_bytes, next_byte + #available_bytes, remaining_byte_count - #available_bytes
 			end
-			-- If the range ends at the end of the content, the stream is read to its end, because checksums are only checked there.
-			if is_all or left <= 0 and came ~= size then return finish(results.success(table.concat(parts))) end
-			local own = stream or start()
-			stream = own
-			steps.set_current_operation(own.read(function(result)
-				if result.discriminator ~= "done" then return fail(result) end
-				came = came + #result.value
-				if size and came > size then return fail(results.failed(("it's damaged: it unpacks to more than the expected %.0f bytes"):format(size))) end
+			-- If the range ends where the content ends, read the stream to its end, because its checksum is only checked there.
+			if is_at_end or remaining_byte_count <= 0 and received_byte_count ~= expected_size_bytes then return finish(results.success(table.concat(parts))) end
+			local current_stream = stream or open_stream()
+			stream = current_stream
+			operation_sequence.set_current_operation(current_stream.read_next_chunk(function(result)
+				if result.discriminator ~= "done" then return finish_with_error(result) end
+				received_byte_count = received_byte_count + #result.value
+				if expected_size_bytes and received_byte_count > expected_size_bytes then return finish_with_error(results.failed(("it's damaged: it unpacks to more than the expected %.0f bytes"):format(expected_size_bytes))) end
 				if result.value == "" then
-					is_all = true
-					if size and came < size then return fail(results.failed(("it's damaged: it unpacks to only %.0f of %.0f bytes"):format(came, size))) end
-				else rest = rest .. result.value end
-				go_on()
+					is_at_end = true
+					if expected_size_bytes and received_byte_count < expected_size_bytes then return finish_with_error(results.failed(("it's damaged: it unpacks to only %.0f of %.0f bytes"):format(received_byte_count, expected_size_bytes))) end
+				else buffered_bytes = buffered_bytes .. result.value end
+				continue_reading()
 			end))
 		end
-		local function first()
-			if from < at then begin() end
-			go_on()
+		local function start_read()
+			if next_byte < buffer_start then restart() end
+			continue_reading()
 		end
-		local problem = files.problem_of_size(range.count_bytes)
-		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-		if is_busy then queue[#queue + 1] = first
+		local size_error = files.find_size_error(range.byte_count)
+		if size_error then return results.deliver_later(event_loop, callback, results.failed(size_error)) end
+		if is_busy then waiting_reads[#waiting_reads + 1] = start_read
 		else
 			is_busy = true
-			tools.schedule(first, tools.now_ms())
+			event_loop.schedule(start_read, event_loop.now_ms())
 		end
-		return steps.operation
+		return operation_sequence.operation
 	end
 end
 
+M.ChunkStream = ChunkStream
 return M

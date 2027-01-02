@@ -18,7 +18,7 @@ local avatars = require("model_3d.vrm")
 local M = {}
 
 --: Parts = {
---:   pictures = file_finding.ReadProperties,
+--:   pictures = file_finding.PropertyReader,
 --:   executables = programs.ExecutableMetadataReader,
 --:   memory = memories.Memory,
 --: }
@@ -31,26 +31,26 @@ local function number_of(all, name)
 end
 
 local function with_megapixels(others)
-	--: is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
+	--: is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
 	local function read(file, name, told)
-		return others.read(file, name, function(got)
+		return others.read_properties(file, name, function(got)
 			local all = got.discriminator == "done" and got.value or nil
 			local width, height = all and number_of(all, "width_px"), all and number_of(all, "height_px")
 			if all and width and height then all[#all + 1] = { discriminator = "number", name = "megapixels", number = width * height / 1e6 } end
 			told(got)
 		end)
 	end
-	--: is(read, file_finding.ReadPropertiesOf)
+	--: is(read, file_finding.ReadPropertiesFunction)
 	-- Has to change when `read` returns something else for the same file.
-	local own = { version = others.version .. ", megapixels 1", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { reader_version = others.reader_version .. ", megapixels 1", read_properties = read } --: is(own, file_finding.PropertyReader)
 	return own
 end
 
 function M.chain(o)
 	--: is(o, Parts)
-	--: returns(file_finding.ReadProperties)
-	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.find_by({ memory = o.memory }, film_facts.found_by(o.pictures)))))))
+	--: returns(file_finding.PropertyReader)
+	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.create_property_reader({ memory = o.memory }, film_facts.create_property_reader(o.pictures)))))))
 end
 
 return M

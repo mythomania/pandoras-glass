@@ -5,7 +5,7 @@ local json = require("web.json")
 local json_validation = require("web.json_validation")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "0b31af78"
+local TYPES_HASH = "357b1fce"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 

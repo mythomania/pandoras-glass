@@ -1,562 +1,562 @@
--- The documents of LibreOffice and others (OpenDocument 1.3, part 3), which are only read. libreoffice.lua and pandoc.lua write them.
+-- Reads OpenDocument texts (version 1.3, part 3), such as those of LibreOffice.
 --
---   odt.reader(tools) -> a Reader. tools: those of files.formats.zip. odt.FORMAT
---
--- What a program calculates, such as a table of contents or a page number, is in the text. A text in a frame comes after the paragraph that has the frame. Headers, footers, drawings and charts aren't told, but the
--- picture of a chart that is in the file is.
-local archives = require("documents.archive")
-local dates = require("documents.timestamps")
+-- Generated content, such as a table of contents or a page number, is in the text. The blocks of a text frame follow the paragraph that
+-- contains the frame. Headers, footers, drawings and charts are left out, except for the replacement image of a chart.
+local zip_archive = require("documents.archive")
+local timestamps = require("documents.timestamps")
 local documents = require("documents.document")
-local percent = require("web.percent_encoding")
+local percent_encoding = require("web.percent_encoding")
 local results = require("results")
-local source = require("documents.source_mapped_document")
-local tags = require("documents.source_mapped_xml")
-local zips = require("files.formats.zip")
+local source_mapped_document = require("documents.source_mapped_document")
+local source_mapped_xml = require("documents.source_mapped_xml")
+local zip_format = require("files.formats.zip")
 
 local M = {}
 
---: local Block = documents.Block
---: local Element = tags.Element
---: local Reading = source.ParsedDocument
--- Of a style: what it says itself. looks: true or false for each look that it says something of; is_named: a person can choose it, instead of being made by a program for how one text looks.
---: Style = { name = String, above = Optional(String), is_named = Boolean, looks = Map(String, Boolean), list = Optional(String), level = Optional(Number) }
---: Level = { is_numbered = Boolean, first = Number }
---: Changed = { is_deletion = Boolean, by = Optional(String), at_unix_seconds = Optional(Number), element = Element }
--- What is read: content.xml, styles.xml and meta.xml; objects: content.xml of each object in it, by its folder
---: Parts = { content = String, styles = Optional(String), about = Optional(String), objects = Map(String, String) }
+--: local Block = documents.DocumentBlock
+--: local Element = source_mapped_xml.SourceElement
+--: local ParsedDocument = source_mapped_document.ParsedDocument
+-- What a style sets itself.
+-- is_named: The user can choose the style. Otherwise, a program created it for the formatting of one text.
+-- inline_styles: false means that the style turns this off.
+--: Style = { name = String, parent_style_key = Optional(String), is_named = Boolean, inline_styles = Map(String, Boolean), list_style_name = Optional(String), heading_level = Optional(Number) }
+--: ListLevel = { is_ordered = Boolean, first_item_number = Number }
+--: TrackedChange = { is_deletion = Boolean, author_name = Optional(String), changed_at_unix_seconds = Optional(Number), element = Element }
+-- object_xml_by_folder: The content.xml of each embedded object.
+--: OdtParts = { content_xml = String, styles_xml = Optional(String), metadata_xml = Optional(String), object_xml_by_folder = Map(String, String) }
 
-M.FORMAT = { name = "OpenDocument text (odt)", file_extension = "odt" } --: is(M.FORMAT, documents.Format)
+M.FORMAT = { name = "OpenDocument text (odt)", file_extension = "odt" } --: is(M.FORMAT, documents.DocumentFormat)
 
--- What a cell or a row can be repeated: spreadsheets fill the rest of a sheet with it.
-local MOST_REPEATED = 200
-local MOST_ABOVE = 20
-local QUOTES = { quotations = true, quote = true, ["block text"] = true, ["block quotation"] = true } --: is(QUOTES, Set(String))
-local CODES = { ["preformatted text"] = true, ["source code"] = true, ["html preformatted"] = true } --: is(CODES, Set(String))
--- Their looks come with what they are.
-local PLAIN = { ["internet link"] = true, ["visited internet link"] = true, ["footnote symbol"] = true, ["footnote anchor"] = true, ["endnote symbol"] = true, ["endnote anchor"] = true, ["index link"] = true } --: is(PLAIN, Set(String))
--- Elements that aren't a part of the text where they are.
-local APART = { ["tracked-changes"] = true, ["sequence-decls"] = true, ["variable-decls"] = true, ["user-field-decls"] = true, forms = true, number = true, ["annotation-end"] = true, ["ruby-text"] = true, title = true, desc = true,
-	["soft-page-break"] = true, ["event-listeners"] = true, ["bookmark-end"] = true, ["reference-mark-end"] = true, ["dde-connection-decls"] = true, ["alphabetical-index-auto-mark-file"] = true } --: is(APART, Set(String))
+-- Limits repeated cells and rows, with which spreadsheets fill the rest of a sheet.
+local MAX_REPEAT_COUNT = 200
+local MAX_STYLE_DEPTH = 20
+local QUOTE_STYLE_NAMES = { quotations = true, quote = true, ["block text"] = true, ["block quotation"] = true } --: is(QUOTE_STYLE_NAMES, Set(String))
+local CODE_STYLE_NAMES = { ["preformatted text"] = true, ["source code"] = true, ["html preformatted"] = true } --: is(CODE_STYLE_NAMES, Set(String))
+-- Links and footnotes have marks of their own, so the formatting of these styles isn't read.
+local IGNORED_TEXT_STYLE_NAMES = { ["internet link"] = true, ["visited internet link"] = true, ["footnote symbol"] = true, ["footnote anchor"] = true, ["endnote symbol"] = true, ["endnote anchor"] = true, ["index link"] = true } --: is(IGNORED_TEXT_STYLE_NAMES, Set(String))
+-- Elements whose content isn't part of the text around them.
+local SKIPPED_ELEMENT_NAMES = { ["tracked-changes"] = true, ["sequence-decls"] = true, ["variable-decls"] = true, ["user-field-decls"] = true, forms = true, number = true, ["annotation-end"] = true, ["ruby-text"] = true, title = true, desc = true,
+	["soft-page-break"] = true, ["event-listeners"] = true, ["bookmark-end"] = true, ["reference-mark-end"] = true, ["dde-connection-decls"] = true, ["alphabetical-index-auto-mark-file"] = true } --: is(SKIPPED_ELEMENT_NAMES, Set(String))
 
-local child, children, attribute = tags.child, tags.children, tags.attribute
+local find_child_element, list_child_elements, find_attribute = source_mapped_xml.find_child_element, source_mapped_xml.list_child_elements, source_mapped_xml.find_attribute_by_local_name
 
--- 19.498: names can have other letters than XML allows, as "_20_" for a space.
-local function shown_name(name)
+-- Section 19.498: characters that aren't allowed in XML names are written as "_20_".
+local function decode_style_name(name)
 	--: is(name, String)
 	--: returns(String)
-	return name:gsub("_(%x%x?)_", function(code) return string.char(tonumber(code, 16) or 32) end):lower()
+	return name:gsub("_(%x%x?)_", function(hexadecimal_code) return string.char(tonumber(hexadecimal_code, 16) or 32) end):lower()
 end
 
-local function number_of(element, name)
+local function parse_number_attribute(element, name)
 	--: is(element, Element); is(name, String)
 	--: returns(Optional(Number))
-	local text = attribute(element, name)
+	local text = find_attribute(element, name)
 	return text and tonumber(text:match("^%d+$") or "") or nil
 end
 
-local function root_of(text, name)
+local function parse_root_element(text, name)
 	--: is(text, String); is(name, String)
 	--: returns(Optional(Element), Optional(String))
-	local tree, why = tags.read(text, false, false)
-	local root = tree and child(tree, name)
-	return root, why or not root and "there is no " .. name .. " in it" or nil
+	local document_node, error_message = source_mapped_xml.parse(text, "XML")
+	local root_element = document_node and find_child_element(document_node, name)
+	return root_element, error_message or not root_element and "there is no " .. name .. " in it" or nil
 end
 
-local function looks_of(properties, fixed)
-	--: is(properties, Optional(Element)); is(fixed, Set(String))
+local function parse_inline_styles(properties, fixed_width_font_names)
+	--: is(properties, Optional(Element)); is(fixed_width_font_names, Set(String))
 	--: returns(Map(String, Boolean))
-	local looks = {} --: is(looks, Map(String, Boolean))
-	if not properties then return looks end
-	local function say(look, name, is_on)
-		--: is(look, String); is(name, String); is(is_on, Function({ String }, { Boolean }))
+	local inline_styles = {} --: is(inline_styles, Map(String, Boolean))
+	if not properties then return inline_styles end
+	local function set_style(inline_style, name, is_value_on)
+		--: is(inline_style, String); is(name, String); is(is_value_on, Function({ String }, { Boolean }))
 		--: returns()
-		local value = attribute(properties, name)
-		if value then looks[look] = is_on(value) end
+		local value = find_attribute(properties, name)
+		if value then inline_styles[inline_style] = is_value_on(value) end
 	end
-	local function is_some(value)
+	local function is_visible(value)
 		--: is(value, String)
 		--: returns(Boolean)
 		return value ~= "none" and value ~= "transparent"
 	end
-	say("emphasized", "font-style", function(value) return value ~= "normal" end)
-	say("strong", "font-weight", function(value) return value == "bold" or (tonumber(value) or 0) >= 600 end)
-	say("underlined", "text-underline-style", is_some)
-	say("struck", "text-line-through-style", is_some)
-	say("struck", "text-line-through-type", is_some)
-	say("highlighted", "background-color", is_some)
-	say("raised", "text-position", function(value) return value:find("^super") ~= nil or (tonumber(value:match("^(-?[%d.]+)%%") or "") or 0) > 0 end)
-	say("lowered", "text-position", function(value) return value:find("^sub") ~= nil or (tonumber(value:match("^(-?[%d.]+)%%") or "") or 0) < 0 end)
-	say("code", "font-name", function(value) return fixed[value] == true end)
-	return looks
+	set_style("emphasized", "font-style", function(value) return value ~= "normal" end)
+	set_style("strong", "font-weight", function(value) return value == "bold" or (tonumber(value) or 0) >= 600 end)
+	set_style("underlined", "text-underline-style", is_visible)
+	set_style("struck", "text-line-through-style", is_visible)
+	set_style("struck", "text-line-through-type", is_visible)
+	set_style("highlighted", "background-color", is_visible)
+	set_style("raised", "text-position", function(value) return value:find("^super") ~= nil or (tonumber(value:match("^(-?[%d.]+)%%") or "") or 0) > 0 end)
+	set_style("lowered", "text-position", function(value) return value:find("^sub") ~= nil or (tonumber(value:match("^(-?[%d.]+)%%") or "") or 0) < 0 end)
+	set_style("code", "font-name", function(value) return fixed_width_font_names[value] == true end)
+	return inline_styles
 end
 
-local function read(parts)
-	--: is(parts, Parts)
-	--: returns(Optional(Reading), Optional(String))
-	local text, reading, content, trouble = parts.content, source.create_parsed_document(), root_of(parts.content, "document-content")
-	if not content then return nil, trouble end
-	local styles, lists, fixed = {}, {}, {} --: is(styles, Map(String, Style)); is(lists, Map(String, Map(Number, Level))); is(fixed, Set(String))
-	local changed = {} --: is(changed, Map(String, Changed))
+local function parse_document(odt_parts)
+	--: is(odt_parts, OdtParts)
+	--: returns(Optional(ParsedDocument), Optional(String))
+	local content_xml, parsed_document, content_element, error_message = odt_parts.content_xml, source_mapped_document.create_parsed_document(), parse_root_element(odt_parts.content_xml, "document-content")
+	if not content_element then return nil, error_message end
+	local style_by_key, list_levels_by_style, fixed_width_font_names = {}, {}, {} --: is(style_by_key, Map(String, Style)); is(list_levels_by_style, Map(String, Map(Number, ListLevel))); is(fixed_width_font_names, Set(String))
+	local change_by_id = {} --: is(change_by_id, Map(String, TrackedChange))
 
-	local function add_styles(root)
-		--: is(root, Element)
+	local function add_styles(root_element)
+		--: is(root_element, Element)
 		--: returns()
-		for _, one in ipairs(children(child(root, "font-face-decls") or root, "font-face")) do
-			if attribute(one, "font-pitch") == "fixed" or (attribute(one, "font-family-generic") or "") == "modern" then fixed[attribute(one, "name") or ""] = true end
+		for _, font_face in ipairs(list_child_elements(find_child_element(root_element, "font-face-decls") or root_element, "font-face")) do
+			if find_attribute(font_face, "font-pitch") == "fixed" or (find_attribute(font_face, "font-family-generic") or "") == "modern" then fixed_width_font_names[find_attribute(font_face, "name") or ""] = true end
 		end
-		for _, group in ipairs(children(root, nil)) do
-			-- The automatic ones of styles.xml are for headers and footers, and can have the same names as those of the content.
-			local is_named = group.name == "styles"
-			if not is_named and not (group.name == "automatic-styles" and root == content) then continue end
-			for _, one in ipairs(children(group, nil)) do
-				local name = attribute(one, "name") or ""
-				if one.name == "style" then
-					local family = attribute(one, "family") or ""
-					local above = attribute(one, "parent-style-name")
-					local style = { name = shown_name(name), above = above and family .. ":" .. above, is_named = is_named, looks = looks_of(child(one, "text-properties"), fixed), list = attribute(one, "list-style-name"),
-						level = number_of(one, "default-outline-level") } --: is(style, Style)
-					styles[family .. ":" .. name] = style
-				elseif one.name == "list-style" then
-					local levels = {} --: is(levels, Map(Number, Level))
-					for _, level in ipairs(children(one, nil)) do
-						levels[number_of(level, "level") or 1] = { is_numbered = level.name == "list-level-style-number" and (attribute(level, "num-format") or "") ~= "", first = number_of(level, "start-value") or 1 }
+		for _, style_group in ipairs(list_child_elements(root_element, nil)) do
+			-- The automatic styles in styles.xml are for headers and footers, and can have the same names as those in content.xml.
+			local is_named = style_group.name == "styles"
+			if not is_named and not (style_group.name == "automatic-styles" and root_element == content_element) then continue end
+			for _, style_element in ipairs(list_child_elements(style_group, nil)) do
+				local name = find_attribute(style_element, "name") or ""
+				if style_element.name == "style" then
+					local family = find_attribute(style_element, "family") or ""
+					local parent_style_name = find_attribute(style_element, "parent-style-name")
+					local style = { name = decode_style_name(name), parent_style_key = parent_style_name and family .. ":" .. parent_style_name, is_named = is_named, inline_styles = parse_inline_styles(find_child_element(style_element, "text-properties"), fixed_width_font_names), list_style_name = find_attribute(style_element, "list-style-name"),
+						heading_level = parse_number_attribute(style_element, "default-outline-level") } --: is(style, Style)
+					style_by_key[family .. ":" .. name] = style
+				elseif style_element.name == "list-style" then
+					local list_levels = {} --: is(list_levels, Map(Number, ListLevel))
+					for _, level_element in ipairs(list_child_elements(style_element, nil)) do
+						list_levels[parse_number_attribute(level_element, "level") or 1] = { is_ordered = level_element.name == "list-level-style-number" and (find_attribute(level_element, "num-format") or "") ~= "", first_item_number = parse_number_attribute(level_element, "start-value") or 1 }
 					end
-					lists[name] = levels
+					list_levels_by_style[name] = list_levels
 				end
 			end
 		end
 	end
-	local others = parts.styles and root_of(parts.styles, "document-styles")
-	if others then add_styles(others) end
-	add_styles(content)
+	local styles_element = odt_parts.styles_xml and parse_root_element(odt_parts.styles_xml, "document-styles")
+	if styles_element then add_styles(styles_element) end
+	add_styles(content_element)
 
-	-- A style and those that it's based on, from the nearest.
-	local function each_style(family, name, use)
-		--: is(family, String); is(name, Optional(String)); is(use, Function({ Style }, { Boolean }))
+	-- Visits a style and its ancestors, the nearest first, until `visit` returns false.
+	local function visit_styles(family, name, visit)
+		--: is(family, String); is(name, Optional(String)); is(visit, Function({ Style }, { Boolean }))
 		--: returns()
-		local style, count = name and styles[family .. ":" .. name], 0
-		while style and count < MOST_ABOVE and use(style) do style, count = style.above and styles[style.above] or nil, count + 1 end
+		local style, depth = name and style_by_key[family .. ":" .. name], 0
+		while style and depth < MAX_STYLE_DEPTH and visit(style) do style, depth = style.parent_style_key and style_by_key[style.parent_style_key] or nil, depth + 1 end
 	end
 
-	local about = parts.about and root_of(parts.about, "document-meta")
-	local author, first_author = nil, nil --: is(author, Optional(String)); is(first_author, Optional(String))
-	for _, one in ipairs(about and children(child(about, "meta") or about, nil) or {}) do
-		local said = tags.plain(parts.about or "", one, false):match("^%s*(.-)%s*$") or ""
-		if said ~= "" then
-			if one.name == "title" then reading.title = said elseif one.name == "creator" then author = said elseif one.name == "initial-creator" then first_author = said end
+	local metadata_element = odt_parts.metadata_xml and parse_root_element(odt_parts.metadata_xml, "document-meta")
+	local last_author, first_author = nil, nil --: is(last_author, Optional(String)); is(first_author, Optional(String))
+	for _, metadata_item in ipairs(metadata_element and list_child_elements(find_child_element(metadata_element, "meta") or metadata_element, nil) or {}) do
+		local item_text = source_mapped_xml.get_text_content(odt_parts.metadata_xml or "", metadata_item, false):match("^%s*(.-)%s*$") or ""
+		if item_text ~= "" then
+			if metadata_item.name == "title" then parsed_document.title = item_text elseif metadata_item.name == "creator" then last_author = item_text elseif metadata_item.name == "initial-creator" then first_author = item_text end
 		end
 	end
-	reading.author_names[1] = first_author or author
+	parsed_document.author_names[1] = first_author or last_author
 
-	local body = child(child(content, "body") or content, "text")
-	if not body then return nil, "it has no text content" end
-	local ids = {} --: is(ids, Map(String, Number))
-	reading.ids[1] = ids
+	local text_element = find_child_element(find_child_element(content_element, "body") or content_element, "text")
+	if not text_element then return nil, "it has no text content" end
+	local position_by_id = {} --: is(position_by_id, Map(String, Number))
+	parsed_document.id_positions[1] = position_by_id
 
-	-- Several paragraphs as one text, as for a comment or what was deleted.
-	local function plain_of(element)
+	local function get_paragraphs_text(element)
 		--: is(element, Element)
 		--: returns(String)
-		local lines = {} --: is(lines, List(String))
-		for _, one in ipairs(children(element, nil)) do
-			if one.name == "p" or one.name == "h" then lines[#lines + 1] = tags.plain(text, one, false) elseif one.name == "list" or one.name == "list-item" then lines[#lines + 1] = plain_of(one) end
+		local paragraph_texts = {} --: is(paragraph_texts, List(String))
+		for _, child_element in ipairs(list_child_elements(element, nil)) do
+			if child_element.name == "p" or child_element.name == "h" then paragraph_texts[#paragraph_texts + 1] = source_mapped_xml.get_text_content(content_xml, child_element, false) elseif child_element.name == "list" or child_element.name == "list-item" then paragraph_texts[#paragraph_texts + 1] = get_paragraphs_text(child_element) end
 		end
-		return table.concat(lines, "\n")
+		return table.concat(paragraph_texts, "\n")
 	end
-	local function said_in(element, name)
+	local function get_child_text(element, name)
 		--: is(element, Element); is(name, String)
 		--: returns(Optional(String))
-		local one = child(element, name)
-		return one and tags.plain(text, one, false) or nil
+		local child_element = find_child_element(element, name)
+		return child_element and source_mapped_xml.get_text_content(content_xml, child_element, false) or nil
 	end
-	for _, region in ipairs(children(child(body, "tracked-changes") or body, "changed-region")) do
-		local what = children(region, nil)[1]
-		local info = what and child(what, "change-info")
-		if what and (what.name == "insertion" or what.name == "deletion") then
-			changed[attribute(region, "id") or ""] = { is_deletion = what.name == "deletion", by = info and said_in(info, "creator"), at_unix_seconds = info and dates.read(said_in(info, "date") or "") or nil, element = what }
+	for _, changed_region in ipairs(list_child_elements(find_child_element(text_element, "tracked-changes") or text_element, "changed-region")) do
+		local change_element = list_child_elements(changed_region, nil)[1]
+		local change_info = change_element and find_child_element(change_element, "change-info")
+		if change_element and (change_element.name == "insertion" or change_element.name == "deletion") then
+			change_by_id[find_attribute(changed_region, "id") or ""] = { is_deletion = change_element.name == "deletion", author_name = change_info and get_child_text(change_info, "creator"), changed_at_unix_seconds = change_info and timestamps.parse(get_child_text(change_info, "date") or "") or nil, element = change_element }
 		end
 	end
-	-- What was inserted and goes on in the next paragraph, and where in this one it began.
-	local inserted = {} --: is(inserted, Map(String, Number))
-	local blocks_in = nil --: is(blocks_in, Optional(Function({ Element, List(Block), Optional(String), Number }, {})))
-	-- How many items there were in lists of a style, for one that goes on.
-	local counted = {} --: is(counted, Map(String, Number))
+	-- Insertions that aren't closed yet, with the byte where they begin in the current paragraph. They can extend over several paragraphs.
+	local insertion_start_by_id = {} --: is(insertion_start_by_id, Map(String, Number))
+	local add_blocks = nil --: is(add_blocks, Optional(Function({ Element, List(Block), Optional(String), Number }, {})))
+	-- For lists that continue the numbering of an earlier one with the same style and depth.
+	local item_count_by_list = {} --: is(item_count_by_list, Map(String, Number))
 
-	-- Adds what a paragraph says. after: gets the blocks that are in a frame. Gives the first bookmark in it.
-	local function say(own, element, usual, after)
-		--: is(own, source.Builder); is(element, Element); is(usual, Set(String)); is(after, List(Block))
+	-- Returns the name of the first bookmark in the paragraph.
+	-- following_blocks: The blocks in frames are added to this list.
+	local function add_inline_text(text_builder, element, inherited_styles, following_blocks)
+		--: is(text_builder, source_mapped_document.TextBuilder); is(element, Element); is(inherited_styles, Set(String)); is(following_blocks, List(Block))
 		--: returns(Optional(String))
-		local looks_now, is_after_space, name = source.create_style_tracker(own), true, nil --: is(is_after_space, Boolean); is(name, Optional(String))
-		local commented = {} --: is(commented, Map(String, { from_byte = Number, element = Element }))
-		for id in pairs(inserted) do inserted[id] = own.length() end
-		local function end_insertion(id, at)
-			--: is(id, String); is(at, Element)
+		local set_active_styles, is_after_space, first_bookmark_name = source_mapped_document.create_style_tracker(text_builder), true, nil --: is(is_after_space, Boolean); is(first_bookmark_name, Optional(String))
+		local open_comment_by_id = {} --: is(open_comment_by_id, Map(String, { start_byte = Number, element = Element }))
+		for id in pairs(insertion_start_by_id) do insertion_start_by_id[id] = text_builder.get_byte_length() end
+		local function end_insertion(id, end_element)
+			--: is(id, String); is(end_element, Element)
 			--: returns()
-			local from_byte, change = inserted[id], changed[id]
-			if from_byte and change and own.length() > from_byte then
-				own.mark({ discriminator = "insertion", from_byte = from_byte, to_byte = own.length(), by = change.by, at_unix_seconds = change.at_unix_seconds }, at.start_byte, at.start_byte, at.end_byte, at.end_byte)
+			local start_byte, tracked_change = insertion_start_by_id[id], change_by_id[id]
+			if start_byte and tracked_change and text_builder.get_byte_length() > start_byte then
+				text_builder.add_mark({ discriminator = "insertion", start_byte = start_byte, end_byte = text_builder.get_byte_length(), author_name = tracked_change.author_name, suggested_at_unix_seconds = tracked_change.changed_at_unix_seconds }, end_element.start_byte, end_element.start_byte, end_element.end_byte, end_element.end_byte)
 			end
 		end
-		local function picture_of(frame, looks)
-			--: is(frame, Element); is(looks, Set(String))
+		local function add_frame_content(frame, active_styles)
+			--: is(frame, Element); is(active_styles, Set(String))
 			--: returns(Boolean)
-			local object, picture = child(frame, "object"), child(frame, "image")
-			local from_byte = own.length()
-			local folder = object and (attribute(object, "href") or ""):gsub("^%./", "") or ""
-			local formula = object and (parts.objects[folder] or child(object, "math") and text) or nil
-			local top = formula and (formula == text and object and child(object, "math") or root_of(formula, "math")) or nil
-			looks_now(looks)
-			if top and formula then
-				local semantics = child(top, "semantics")
-				local shown = semantics and children(semantics, nil)[1] or top
-				own.add(tags.plain(formula, shown, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
-				own.mark({ discriminator = "formula", from_byte = from_byte, to_byte = own.length(), notation = "MathML", source = formula:sub(top.start_byte + 1, top.end_byte), is_display = false }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
-			elseif picture then
-				own.add(said_in(frame, "desc") or said_in(frame, "title") or "", frame.start_byte, frame.end_byte, false, "picture")
-				own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = (attribute(picture, "href") or ""):gsub("^%./", ""), title = nil }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
+			local object_element, image_element = find_child_element(frame, "object"), find_child_element(frame, "image")
+			local start_byte = text_builder.get_byte_length()
+			local object_folder = object_element and (find_attribute(object_element, "href") or ""):gsub("^%./", "") or ""
+			local formula_xml = object_element and (odt_parts.object_xml_by_folder[object_folder] or find_child_element(object_element, "math") and content_xml) or nil
+			local math_element = formula_xml and (formula_xml == content_xml and object_element and find_child_element(object_element, "math") or parse_root_element(formula_xml, "math")) or nil
+			set_active_styles(active_styles)
+			if math_element and formula_xml then
+				local semantics = find_child_element(math_element, "semantics")
+				local presentation_element = semantics and list_child_elements(semantics, nil)[1] or math_element
+				text_builder.add_text(source_mapped_xml.get_text_content(formula_xml, presentation_element, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
+				text_builder.add_mark({ discriminator = "formula", start_byte = start_byte, end_byte = text_builder.get_byte_length(), notation = "MathML", source = formula_xml:sub(math_element.start_byte + 1, math_element.end_byte), is_display = false }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
+			elseif image_element then
+				text_builder.add_text(get_child_text(frame, "desc") or get_child_text(frame, "title") or "", frame.start_byte, frame.end_byte, false, "picture")
+				text_builder.add_mark({ discriminator = "image", start_byte = start_byte, end_byte = text_builder.get_byte_length(), destination = (find_attribute(image_element, "href") or ""):gsub("^%./", ""), title = nil }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
 			else return false end
 			is_after_space = false
 			return true
 		end
-		local function inside(within, looks)
-			--: is(within, Element); is(looks, Set(String))
+		local function add_inline_nodes(parent_element, active_styles)
+			--: is(parent_element, Element); is(active_styles, Set(String))
 			--: returns()
-			for _, node in ipairs(within.nodes) do
+			for _, node in ipairs(parent_element.child_nodes) do
 				if node.discriminator == "text" then
-					tags.decoded(text, node.start_byte, node.end_byte, false, function(said, from, to)
-						-- 6.1.2
-						local collapsed = said:gsub("[ \t\r\n]+", " ")
+					source_mapped_xml.decode_text_segments(content_xml, node.start_byte, node.end_byte, false, function(decoded_text, segment_start_byte, segment_end_byte)
+						-- Section 6.1.2: whitespace is collapsed.
+						local collapsed = decoded_text:gsub("[ \t\r\n]+", " ")
 						if is_after_space then collapsed = collapsed:gsub("^ ", "") end
 						if collapsed == "" then return end
 						is_after_space = collapsed:sub(-1) == " "
-						looks_now(looks)
-						own.add(collapsed, from, to, false, "")
+						set_active_styles(active_styles)
+						text_builder.add_text(collapsed, segment_start_byte, segment_end_byte, false, "")
 					end)
 					continue
 				end
-				local one, from_byte = node, own.length() --: is(one, Element)
-				local kind = one.name
-				local function put(said)
-					--: is(said, String)
+				local element_node, start_byte = node, text_builder.get_byte_length() --: is(element_node, Element)
+				local element_name = element_node.name
+				local function add_generated_text(generated_text)
+					--: is(generated_text, String)
 					--: returns()
-					looks_now(looks)
-					own.add(said, one.start_byte, one.end_byte, false, "")
-					is_after_space = said == "\n"
+					set_active_styles(active_styles)
+					text_builder.add_text(generated_text, element_node.start_byte, element_node.end_byte, false, "")
+					is_after_space = generated_text == "\n"
 				end
-				local function mark(what)
-					--: is(what, documents.Mark)
+				local function add_element_mark(inline_mark)
+					--: is(inline_mark, documents.InlineMark)
 					--: returns()
-					own.mark(what, one.start_byte, one.inner_from, one.inner_to, one.end_byte)
+					text_builder.add_mark(inline_mark, element_node.start_byte, element_node.inner_start_byte, element_node.inner_end_byte, element_node.end_byte)
 				end
-				if kind == "s" then put((" "):rep(math.min(number_of(one, "c") or 1, 1000)))
-				elseif kind == "tab" then put("\t")
-				elseif kind == "line-break" then put("\n")
-				elseif kind == "span" then
-					local own_looks, known = {}, {} --: is(own_looks, Set(String)); is(known, Set(String))
-					for look in pairs(looks) do own_looks[look] = true end
-					each_style("text", attribute(one, "style-name"), function(style)
-						if PLAIN[style.name] then return true end
-						for look, is_on in pairs(style.looks) do
-							if not known[look] then
-								known[look] = true
-								if is_on then own_looks[look] = true else own_looks[look] = nil end
+				if element_name == "s" then add_generated_text((" "):rep(math.min(parse_number_attribute(element_node, "c") or 1, 1000)))
+				elseif element_name == "tab" then add_generated_text("\t")
+				elseif element_name == "line-break" then add_generated_text("\n")
+				elseif element_name == "span" then
+					local span_styles, decided_styles = {}, {} --: is(span_styles, Set(String)); is(decided_styles, Set(String))
+					for inline_style in pairs(active_styles) do span_styles[inline_style] = true end
+					visit_styles("text", find_attribute(element_node, "style-name"), function(style)
+						if IGNORED_TEXT_STYLE_NAMES[style.name] then return true end
+						for inline_style, is_on in pairs(style.inline_styles) do
+							if not decided_styles[inline_style] then
+								decided_styles[inline_style] = true
+								if is_on then span_styles[inline_style] = true else span_styles[inline_style] = nil end
 							end
 						end
-						if style.name == "source text" then known.code, own_looks.code = true, true end
+						if style.name == "source text" then decided_styles.code, span_styles.code = true, true end
 						return true
 					end)
-					inside(one, own_looks)
-				elseif kind == "a" then
-					inside(one, looks)
-					mark({ discriminator = "link", from_byte = from_byte, to_byte = own.length(), address = attribute(one, "href") or "", title = attribute(one, "title") })
-				elseif kind == "bookmark" or kind == "bookmark-start" or kind == "reference-mark" or kind == "reference-mark-start" then
-					local own_name = attribute(one, "name")
-					name = name or own_name
-					if own_name then ids[own_name] = one.start_byte end
-				elseif kind == "note" then
-					local noted, go, note = {}, blocks_in, child(one, "note-body") --: is(noted, List(Block))
-					if note and go then go(note, noted, nil, 0) end
-					own.mark({ discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = noted }, one.start_byte, one.end_byte, one.end_byte, one.end_byte)
-				elseif kind == "annotation" then
-					local id = attribute(one, "name")
-					if id then commented[id] = { from_byte = from_byte, element = one }
-					else mark({ discriminator = "comment", from_byte = from_byte, to_byte = from_byte, author_name = said_in(one, "creator"), text = plain_of(one) }) end
-				elseif kind == "annotation-end" then
-					local id = attribute(one, "name") or ""
-					local begun = commented[id]
-					if begun then
-						commented[id] = nil
-						own.mark({ discriminator = "comment", from_byte = begun.from_byte, to_byte = from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.end_byte, one.start_byte, one.end_byte)
+					add_inline_nodes(element_node, span_styles)
+				elseif element_name == "a" then
+					add_inline_nodes(element_node, active_styles)
+					add_element_mark({ discriminator = "link", start_byte = start_byte, end_byte = text_builder.get_byte_length(), destination = find_attribute(element_node, "href") or "", title = find_attribute(element_node, "title") })
+				elseif element_name == "bookmark" or element_name == "bookmark-start" or element_name == "reference-mark" or element_name == "reference-mark-start" then
+					local bookmark_name = find_attribute(element_node, "name")
+					first_bookmark_name = first_bookmark_name or bookmark_name
+					if bookmark_name then position_by_id[bookmark_name] = element_node.start_byte end
+				elseif element_name == "note" then
+					local footnote_blocks, add_note_blocks, note_body = {}, add_blocks, find_child_element(element_node, "note-body") --: is(footnote_blocks, List(Block))
+					if note_body and add_note_blocks then add_note_blocks(note_body, footnote_blocks, nil, 0) end
+					text_builder.add_mark({ discriminator = "footnote", start_byte = start_byte, end_byte = start_byte, blocks = footnote_blocks }, element_node.start_byte, element_node.end_byte, element_node.end_byte, element_node.end_byte)
+				elseif element_name == "annotation" then
+					local id = find_attribute(element_node, "name")
+					if id then open_comment_by_id[id] = { start_byte = start_byte, element = element_node }
+					else add_element_mark({ discriminator = "comment", start_byte = start_byte, end_byte = start_byte, author_name = get_child_text(element_node, "creator"), text = get_paragraphs_text(element_node) }) end
+				elseif element_name == "annotation-end" then
+					local id = find_attribute(element_node, "name") or ""
+					local open_comment = open_comment_by_id[id]
+					if open_comment then
+						open_comment_by_id[id] = nil
+						text_builder.add_mark({ discriminator = "comment", start_byte = open_comment.start_byte, end_byte = start_byte, author_name = get_child_text(open_comment.element, "creator"), text = get_paragraphs_text(open_comment.element) }, open_comment.element.start_byte, open_comment.element.end_byte, element_node.start_byte, element_node.end_byte)
 					end
-				elseif kind == "change-start" then inserted[attribute(one, "change-id") or ""] = from_byte
-				elseif kind == "change-end" then
-					local id = attribute(one, "change-id") or ""
-					end_insertion(id, one)
-					inserted[id] = nil
-				elseif kind == "change" then
-					local change = changed[attribute(one, "change-id") or ""]
-					local was = change and change.is_deletion and plain_of(change.element) or ""
-					if change and was ~= "" then
-						put(was)
-						mark({ discriminator = "deletion", from_byte = from_byte, to_byte = own.length(), by = change.by, at_unix_seconds = change.at_unix_seconds })
+				elseif element_name == "change-start" then insertion_start_by_id[find_attribute(element_node, "change-id") or ""] = start_byte
+				elseif element_name == "change-end" then
+					local id = find_attribute(element_node, "change-id") or ""
+					end_insertion(id, element_node)
+					insertion_start_by_id[id] = nil
+				elseif element_name == "change" then
+					local tracked_change = change_by_id[find_attribute(element_node, "change-id") or ""]
+					local deleted_text = tracked_change and tracked_change.is_deletion and get_paragraphs_text(tracked_change.element) or ""
+					if tracked_change and deleted_text ~= "" then
+						add_generated_text(deleted_text)
+						add_element_mark({ discriminator = "deletion", start_byte = start_byte, end_byte = text_builder.get_byte_length(), author_name = tracked_change.author_name, suggested_at_unix_seconds = tracked_change.changed_at_unix_seconds })
 					end
-				elseif kind == "bibliography-mark" then
-					inside(one, looks)
-					mark({ discriminator = "citation", from_byte = from_byte, to_byte = own.length(), cited = { { key = attribute(one, "identifier") or "", prefix = "", suffix = "" } } })
-				elseif kind == "frame" then
-					local go = blocks_in
-					if not picture_of(one, looks) and go then go(one, after, nil, 0) end
-				elseif kind == "custom-shape" or kind == "g" or kind == "rect" or kind == "ellipse" then
-					local go = blocks_in
-					if go then go(one, after, nil, 0) end
-				elseif not APART[kind] then inside(one, looks) end
+				elseif element_name == "bibliography-mark" then
+					add_inline_nodes(element_node, active_styles)
+					add_element_mark({ discriminator = "citation", start_byte = start_byte, end_byte = text_builder.get_byte_length(), cited_sources = { { key = find_attribute(element_node, "identifier") or "", prefix = "", suffix = "" } } })
+				elseif element_name == "frame" then
+					local add_frame_blocks = add_blocks
+					if not add_frame_content(element_node, active_styles) and add_frame_blocks then add_frame_blocks(element_node, following_blocks, nil, 0) end
+				elseif element_name == "custom-shape" or element_name == "g" or element_name == "rect" or element_name == "ellipse" then
+					local add_shape_blocks = add_blocks
+					if add_shape_blocks then add_shape_blocks(element_node, following_blocks, nil, 0) end
+				elseif not SKIPPED_ELEMENT_NAMES[element_name] then add_inline_nodes(element_node, active_styles) end
 			end
 		end
-		inside(element, usual)
-		looks_now({})
+		add_inline_nodes(element, inherited_styles)
+		set_active_styles({})
 		for _, id in ipairs((function()
-			local all = {} --: is(all, List(String))
-			for id in pairs(inserted) do all[#all + 1] = id end
-			table.sort(all)
-			return all
+			local insertion_ids = {} --: is(insertion_ids, List(String))
+			for id in pairs(insertion_start_by_id) do insertion_ids[#insertion_ids + 1] = id end
+			table.sort(insertion_ids)
+			return insertion_ids
 		end)()) do end_insertion(id, element) end
-		for _, begun in pairs(commented) do
-			own.mark({ discriminator = "comment", from_byte = begun.from_byte, to_byte = begun.from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.start_byte, begun.element.end_byte, begun.element.end_byte)
+		for _, open_comment in pairs(open_comment_by_id) do
+			text_builder.add_mark({ discriminator = "comment", start_byte = open_comment.start_byte, end_byte = open_comment.start_byte, author_name = get_child_text(open_comment.element, "creator"), text = get_paragraphs_text(open_comment.element) }, open_comment.element.start_byte, open_comment.element.start_byte, open_comment.element.end_byte, open_comment.element.end_byte)
 		end
-		own.trim(" ")
-		return name
+		text_builder.remove_last_character(" ")
+		return first_bookmark_name
 	end
 
-	-- What a paragraph is, by its style and those above it.
-	--: Kind = { is_quote = Boolean, is_code = Boolean, is_title = Boolean, is_line = Boolean, level = Optional(Number), looks = Set(String) }
-	-- Code that goes on, with what gathers its text.
-	--: OpenCode = { open_block = documents.Code, gathered_text = source.Builder }
-	local function kind_of(name)
+	--: ParagraphKind = { is_quote = Boolean, is_code = Boolean, is_title = Boolean, is_horizontal_line = Boolean, heading_level = Optional(Number), inline_styles = Set(String) }
+	--: OpenCode = { code_block = documents.CodeBlock, text_builder = source_mapped_document.TextBuilder }
+	local function classify_paragraph(name)
 		--: is(name, Optional(String))
-		--: returns(Kind)
-		local out, is_own = { is_quote = false, is_code = false, is_title = false, is_line = false, level = nil, looks = {} }, true --: is(out, Kind); is(is_own, Boolean)
-		local known = {} --: is(known, Set(String))
-		each_style("paragraph", name, function(style)
-			-- How a heading or a quotation looks comes with what it is, but not what somebody did to this one paragraph.
-			is_own = is_own and not style.is_named
-			for look, is_on in pairs(style.looks) do
-				if is_own and not known[look] then
-					known[look] = true
-					if is_on then out.looks[look] = true end
+		--: returns(ParagraphKind)
+		local paragraph_kind, is_automatic_style = { is_quote = false, is_code = false, is_title = false, is_horizontal_line = false, heading_level = nil, inline_styles = {} }, true --: is(paragraph_kind, ParagraphKind); is(is_automatic_style, Boolean)
+		local decided_styles = {} --: is(decided_styles, Set(String))
+		visit_styles("paragraph", name, function(style)
+			-- The formatting of a named style, such as that of a heading, follows from what the paragraph is. That of an automatic style was
+			-- applied to this paragraph.
+			is_automatic_style = is_automatic_style and not style.is_named
+			for inline_style, is_on in pairs(style.inline_styles) do
+				if is_automatic_style and not decided_styles[inline_style] then
+					decided_styles[inline_style] = true
+					if is_on then paragraph_kind.inline_styles[inline_style] = true end
 				end
 			end
 			if style.is_named then
-				if QUOTES[style.name] then out.is_quote = true elseif CODES[style.name] then out.is_code = true elseif style.name == "title" then out.is_title = true elseif style.name == "horizontal line" then out.is_line = true end
-				out.level = out.level or tonumber(style.name:match("^heading (%d+)$") or "") or style.level
+				if QUOTE_STYLE_NAMES[style.name] then paragraph_kind.is_quote = true elseif CODE_STYLE_NAMES[style.name] then paragraph_kind.is_code = true elseif style.name == "title" then paragraph_kind.is_title = true elseif style.name == "horizontal line" then paragraph_kind.is_horizontal_line = true end
+				paragraph_kind.heading_level = paragraph_kind.heading_level or tonumber(style.name:match("^heading (%d+)$") or "") or style.heading_level
 			end
 			return true
 		end)
-		if out.is_code then out.looks.code = nil end
-		return out
+		if paragraph_kind.is_code then paragraph_kind.inline_styles.code = nil end
+		return paragraph_kind
 	end
 
-	local function has_heading(list)
-		--: is(list, Element)
+	local function contains_heading(list_element)
+		--: is(list_element, Element)
 		--: returns(Boolean)
-		for _, item in ipairs(children(list, nil)) do for _, one in ipairs(children(item, nil)) do if one.name == "h" or one.name == "list" and has_heading(one) then return true end end end
+		for _, item in ipairs(list_child_elements(list_element, nil)) do for _, item_child in ipairs(list_child_elements(item, nil)) do if item_child.name == "h" or item_child.name == "list" and contains_heading(item_child) then return true end end end
 		return false
 	end
 
-	-- list: the style of the list that this is in, and how deep that is.
-	blocks_in = function(element, out, list, depth)
-		--: is(element, Element); is(out, List(Block)); is(list, Optional(String)); is(depth, Number)
+	-- list_style_name, list_depth: Those of the list that contains the element.
+	add_blocks = function(element, block_list, list_style_name, list_depth)
+		--: is(element, Element); is(block_list, List(Block)); is(list_style_name, Optional(String)); is(list_depth, Number)
 		--: returns()
-		local go = blocks_in
-		if not go then return end
-		-- Each line of code is a paragraph of its own. The one that is still open:
-		local code = nil --: is(code, Optional(OpenCode))
-		-- Where the quote is that goes on.
-		local quote = nil --: is(quote, Optional(Number))
-		local function table_of(whole)
-			--: is(whole, Element)
+		local add_child_blocks = add_blocks
+		if not add_child_blocks then return end
+		-- Each line of code is a paragraph of its own, so the next paragraph can continue the block.
+		local open_code = nil --: is(open_code, Optional(OpenCode))
+		-- Each paragraph of a quote is on its own, too.
+		local open_quote_index = nil --: is(open_quote_index, Optional(Number))
+		local function parse_table(table_element)
+			--: is(table_element, Element)
 			--: returns(documents.TableBlock)
-			local rows = {} --: is(rows, List(List(documents.Cell)))
-			local function rows_in(within, is_heading)
-				--: is(within, Element); is(is_heading, Boolean)
+			local rows = {} --: is(rows, List(List(documents.DocumentTableCell)))
+			local function add_rows(row_group, is_header)
+				--: is(row_group, Element); is(is_header, Boolean)
 				--: returns()
-				for _, row in ipairs(children(within, nil)) do
+				for _, row in ipairs(list_child_elements(row_group, nil)) do
 					if row.name == "table-row" then
-						local cells = {} --: is(cells, List(documents.Cell))
-						for _, cell in ipairs(children(row, "table-cell")) do
-							for _ = 1, math.min(number_of(cell, "number-columns-repeated") or 1, MOST_REPEATED) do
-								local inner = {} --: is(inner, List(Block))
-								go(cell, inner, nil, 0)
-								cells[#cells + 1] = { blocks = inner, is_heading = is_heading, columns = number_of(cell, "number-columns-spanned") or 1, rows = number_of(cell, "number-rows-spanned") or 1 }
+						local cells = {} --: is(cells, List(documents.DocumentTableCell))
+						for _, cell in ipairs(list_child_elements(row, "table-cell")) do
+							for _ = 1, math.min(parse_number_attribute(cell, "number-columns-repeated") or 1, MAX_REPEAT_COUNT) do
+								local cell_blocks = {} --: is(cell_blocks, List(Block))
+								add_child_blocks(cell, cell_blocks, nil, 0)
+								cells[#cells + 1] = { blocks = cell_blocks, is_header = is_header, column_span = parse_number_attribute(cell, "number-columns-spanned") or 1, row_span = parse_number_attribute(cell, "number-rows-spanned") or 1 }
 							end
 						end
-						for _ = 1, math.min(number_of(row, "number-rows-repeated") or 1, MOST_REPEATED) do rows[#rows + 1] = cells end
-					elseif row.name == "table-header-rows" then rows_in(row, true)
-					elseif row.name == "table-rows" or row.name == "table-row-group" then rows_in(row, is_heading) end
+						for _ = 1, math.min(parse_number_attribute(row, "number-rows-repeated") or 1, MAX_REPEAT_COUNT) do rows[#rows + 1] = cells end
+					elseif row.name == "table-header-rows" then add_rows(row, true)
+					elseif row.name == "table-rows" or row.name == "table-row-group" then add_rows(row, is_header) end
 				end
 			end
-			rows_in(whole, false)
+			add_rows(table_element, false)
 			return { discriminator = "table", rows = rows }
 		end
-		local function list_of(whole)
-			--: is(whole, Element)
+		local function parse_list(list_element)
+			--: is(list_element, Element)
 			--: returns()
-			local style = attribute(whole, "style-name") or list
-			if has_heading(whole) then
-				-- The numbers of headings.
-				for _, item in ipairs(children(whole, nil)) do go(item, out, style, depth + 1) end
+			local effective_style_name = find_attribute(list_element, "style-name") or list_style_name
+			if contains_heading(list_element) then
+				-- This list only numbers the headings in it.
+				for _, item in ipairs(list_child_elements(list_element, nil)) do add_child_blocks(item, block_list, effective_style_name, list_depth + 1) end
 				return
 			end
-			local level = (lists[style or ""] or {})[depth + 1]
-			local made, key = { discriminator = "list", items = {}, is_numbered = level ~= nil and level.is_numbered, first_number = level and level.first or 1 }, (style or "") .. " " .. depth --: is(made, documents.ListBlock)
-			local goes_on = attribute(whole, "continue-numbering") == "true" or attribute(whole, "continue-list") ~= nil
-			if goes_on then made.first_number = made.first_number + (counted[key] or 0) end
-			for _, item in ipairs(children(whole, nil)) do
+			local list_level = (list_levels_by_style[effective_style_name or ""] or {})[list_depth + 1]
+			local list_block, list_key = { discriminator = "list", items = {}, is_ordered = list_level ~= nil and list_level.is_ordered, first_item_number = list_level and list_level.first_item_number or 1 }, (effective_style_name or "") .. " " .. list_depth --: is(list_block, documents.ListBlock)
+			local continues_numbering = find_attribute(list_element, "continue-numbering") == "true" or find_attribute(list_element, "continue-list") ~= nil
+			if continues_numbering then list_block.first_item_number = list_block.first_item_number + (item_count_by_list[list_key] or 0) end
+			for _, item in ipairs(list_child_elements(list_element, nil)) do
 				if item.name == "list-item" or item.name == "list-header" then
-					local inner = {} --: is(inner, List(Block))
-					if #made.items == 0 then made.first_number = number_of(item, "start-value") or made.first_number end
-					go(item, inner, style, depth + 1)
-					made.items[#made.items + 1] = { blocks = inner, is_checked = nil }
+					local item_blocks = {} --: is(item_blocks, List(Block))
+					if #list_block.items == 0 then list_block.first_item_number = parse_number_attribute(item, "start-value") or list_block.first_item_number end
+					add_child_blocks(item, item_blocks, effective_style_name, list_depth + 1)
+					list_block.items[#list_block.items + 1] = { blocks = item_blocks, is_checked = nil }
 				end
 			end
-			counted[key] = (goes_on and counted[key] or 0) + #made.items
-			out[#out + 1] = made
+			item_count_by_list[list_key] = (continues_numbering and item_count_by_list[list_key] or 0) + #list_block.items
+			block_list[#block_list + 1] = list_block
 		end
-		for _, one in ipairs(children(element, nil)) do
-			if one.name == "p" or one.name == "h" then
-				local kind, after = kind_of(attribute(one, "style-name")), {} --: is(after, List(Block))
-				local level = one.name == "h" and (number_of(one, "outline-level") or 1) or kind.is_title and 1 or kind.level
-				local open = code
-				if kind.is_code and not level and open then
-					open.gathered_text.add("\n", one.start_byte, one.start_byte, false, "")
-					say(open.gathered_text, one, {}, after)
-					open.open_block.text = open.gathered_text.text()
+		for _, child_element in ipairs(list_child_elements(element, nil)) do
+			if child_element.name == "p" or child_element.name == "h" then
+				local paragraph_kind, following_blocks = classify_paragraph(find_attribute(child_element, "style-name")), {} --: is(following_blocks, List(Block))
+				local heading_level = child_element.name == "h" and (parse_number_attribute(child_element, "outline-level") or 1) or paragraph_kind.is_title and 1 or paragraph_kind.heading_level
+				local previous_code = open_code
+				if paragraph_kind.is_code and not heading_level and previous_code then
+					previous_code.text_builder.add_text("\n", child_element.start_byte, child_element.start_byte, false, "")
+					add_inline_text(previous_code.text_builder, child_element, {}, following_blocks)
+					previous_code.code_block.text = previous_code.text_builder.get_text()
 				else
-					code = nil
-					local own = source.texts(1, reading.marks)
-					local name = say(own, one, level and {} or kind.looks, after)
-					local block = { discriminator = "paragraph", text = own.text(), marks = own.marks } --: is(block, documents.TextBlock)
-					if level then
-						block = { discriminator = "heading", text = own.text(), marks = own.marks, level = level, name = name }
-						-- As LibreOffice names them in links.
-						ids[own.text() .. "|outline"] = one.start_byte
-					elseif kind.is_code then
-						local new = { discriminator = "code", text = own.text(), marks = own.marks, language = nil } --: is(new, documents.Code)
-						block, code = new, { open_block = new, gathered_text = own }
+					open_code = nil
+					local text_builder = source_mapped_document.create_text_builder(1, parsed_document.mark_places)
+					local bookmark_name = add_inline_text(text_builder, child_element, heading_level and {} or paragraph_kind.inline_styles, following_blocks)
+					local block = { discriminator = "paragraph", text = text_builder.get_text(), marks = text_builder.marks } --: is(block, documents.TextBlock)
+					if heading_level then
+						block = { discriminator = "heading", text = text_builder.get_text(), marks = text_builder.marks, level = heading_level, name = bookmark_name }
+						-- LibreOffice links to headings by this name.
+						position_by_id[text_builder.get_text() .. "|outline"] = child_element.start_byte
+					elseif paragraph_kind.is_code then
+						local code_block = { discriminator = "code", text = text_builder.get_text(), marks = text_builder.marks, language = nil } --: is(code_block, documents.CodeBlock)
+						block, open_code = code_block, { code_block = code_block, text_builder = text_builder }
 					end
-					reading.texts[block] = own.place("text", not one.is_single and one.inner_to or nil, "")
-					local is_empty = own.length() == 0 and #own.marks == 0
-					if is_empty and kind.is_line then out[#out + 1] = { discriminator = "line" }
-					elseif is_empty and #after > 0 then -- It only holds what comes now.
-					elseif kind.is_quote and not level then
-						local known = quote and out[quote]
-						if known and known.discriminator == "quote" then known.blocks[#known.blocks + 1] = block
+					parsed_document.text_places[block] = text_builder.create_text_place("text", not child_element.is_single_tag and child_element.inner_end_byte or nil, "")
+					local is_empty = text_builder.get_byte_length() == 0 and #text_builder.marks == 0
+					if is_empty and paragraph_kind.is_horizontal_line then block_list[#block_list + 1] = { discriminator = "thematic break" }
+					elseif is_empty and #following_blocks > 0 then -- The paragraph only contains the frame.
+					elseif paragraph_kind.is_quote and not heading_level then
+						local open_quote = open_quote_index and block_list[open_quote_index]
+						if open_quote and open_quote.discriminator == "quote" then open_quote.blocks[#open_quote.blocks + 1] = block
 						else
-							quote = #out + 1
-							out[quote] = { discriminator = "quote", blocks = { block } }
+							open_quote_index = #block_list + 1
+							block_list[open_quote_index] = { discriminator = "quote", blocks = { block } }
 						end
-					else out[#out + 1] = block end
+					else block_list[#block_list + 1] = block end
 				end
-				if #after > 0 then code = nil end
-				if not kind.is_quote or #after > 0 then quote = nil end
-				for _, each in ipairs(after) do out[#out + 1] = each end
+				if #following_blocks > 0 then open_code = nil end
+				if not paragraph_kind.is_quote or #following_blocks > 0 then open_quote_index = nil end
+				for _, following_block in ipairs(following_blocks) do block_list[#block_list + 1] = following_block end
 			else
-				if not APART[one.name] then code, quote = nil, nil end
-				if one.name == "list" then list_of(one)
-				elseif one.name == "table" then out[#out + 1] = table_of(one)
-				elseif one.name == "frame" then
-					local own, after = source.texts(1, reading.marks), {} --: is(after, List(Block))
-					local holder = { discriminator = "element", name = "p", prefix = "", attributes = {}, nodes = { one }, start_byte = one.start_byte, inner_from = one.start_byte, inner_to = one.end_byte, end_byte = one.end_byte, is_single = false } --: is(holder, Element)
-					say(own, holder, {}, after)
-					if #own.marks > 0 then
-						local block = { discriminator = "paragraph", text = own.text(), marks = own.marks } --: is(block, documents.Paragraph)
-						reading.texts[block] = own.place("text", one.end_byte, "")
-						out[#out + 1] = block
+				if not SKIPPED_ELEMENT_NAMES[child_element.name] then open_code, open_quote_index = nil, nil end
+				if child_element.name == "list" then parse_list(child_element)
+				elseif child_element.name == "table" then block_list[#block_list + 1] = parse_table(child_element)
+				elseif child_element.name == "frame" then
+					local text_builder, following_blocks = source_mapped_document.create_text_builder(1, parsed_document.mark_places), {} --: is(following_blocks, List(Block))
+					local paragraph_element = { discriminator = "element", name = "p", prefix = "", attributes = {}, child_nodes = { child_element }, start_byte = child_element.start_byte, inner_start_byte = child_element.start_byte, inner_end_byte = child_element.end_byte, end_byte = child_element.end_byte, is_single_tag = false } --: is(paragraph_element, Element)
+					add_inline_text(text_builder, paragraph_element, {}, following_blocks)
+					if #text_builder.marks > 0 then
+						local block = { discriminator = "paragraph", text = text_builder.get_text(), marks = text_builder.marks } --: is(block, documents.ParagraphBlock)
+						parsed_document.text_places[block] = text_builder.create_text_place("text", child_element.end_byte, "")
+						block_list[#block_list + 1] = block
 					end
-					for _, each in ipairs(after) do out[#out + 1] = each end
-				elseif one.name == "change-start" then inserted[attribute(one, "change-id") or ""] = 0
-				elseif one.name == "change-end" then inserted[attribute(one, "change-id") or ""] = nil
-				elseif one.name == "section" or one.name == "index-body" or one.name == "index-title" or one.name == "text-box" or one.name == "numbered-paragraph" or one.name == "page-sequence" or one.name == "custom-shape" or one.name == "g" then go(one, out, list, depth)
-				elseif child(one, "index-body") then go(one, out, list, depth) end
+					for _, following_block in ipairs(following_blocks) do block_list[#block_list + 1] = following_block end
+				elseif child_element.name == "change-start" then insertion_start_by_id[find_attribute(child_element, "change-id") or ""] = 0
+				elseif child_element.name == "change-end" then insertion_start_by_id[find_attribute(child_element, "change-id") or ""] = nil
+				elseif child_element.name == "section" or child_element.name == "index-body" or child_element.name == "index-title" or child_element.name == "text-box" or child_element.name == "numbered-paragraph" or child_element.name == "page-sequence" or child_element.name == "custom-shape" or child_element.name == "g" then add_child_blocks(child_element, block_list, list_style_name, list_depth)
+				elseif find_child_element(child_element, "index-body") then add_child_blocks(child_element, block_list, list_style_name, list_depth) end
 			end
 		end
 	end
-	blocks_in(body, reading.blocks, nil, 0)
-	return reading, nil
+	add_blocks(text_element, parsed_document.blocks, nil, 0)
+	return parsed_document, nil
 end
 
--- "#3.1.Name|outline" leads to a heading by its text, with its number if it has one; "#Name" to a bookmark.
-local function place_of(ids)
-	--: is(ids, Map(String, Number))
+-- "#3.1.Name|outline" is a link to a heading by its text, with its number if it has one. "#Name" is one to a bookmark.
+local function create_link_resolver(position_by_id)
+	--: is(position_by_id, Map(String, Number))
 	--: returns(Function({ Number, String }, { Optional(Number), Optional(String) }))
-	return function(part, address)
-		--: is(part, Number); is(address, String)
-		local name = address:match("^#(.+)$")
-		if not name then return nil, nil end
-		name = percent.decode(name)
-		if not ids[name] then name = name:gsub("^[%d.]+%s*", "") end
-		return part, name
+	return function(part_index, destination)
+		--: is(part_index, Number); is(destination, String)
+		local fragment = destination:match("^#(.+)$")
+		if not fragment then return nil, nil end
+		fragment = percent_encoding.decode(fragment)
+		if not position_by_id[fragment] then fragment = fragment:gsub("^[%d.]+%s*", "") end
+		return part_index, fragment
 	end
 end
 
-function M.reader(tools)
-	--: is(tools, zips.ZipFormatDependencies)
+-- The documents can't be changed.
+function M.create_reader(dependencies)
+	--: is(dependencies, zip_format.ZipFormatDependencies)
 	--: returns(documents.DocumentReader)
-	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original)
-		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local steps, none = results.create_operation_sequence(), {} --: is(none, List(results.DataLoss))
-		steps.set_current_operation(archives.open(tools, original.content, function(opened)
-			if opened.discriminator ~= "done" then return told(opened) end
-			local archive, found = opened.value, {} --: is(found, Map(String, String))
+	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
+		--: is(serialized_document, documents.SerializedDocument)
+		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		local operation_sequence, data_losses = results.create_operation_sequence(), {} --: is(data_losses, List(results.DataLoss))
+		operation_sequence.set_current_operation(zip_archive.open_zip_content(dependencies, serialized_document.content, function(opening_result)
+			if opening_result.discriminator ~= "done" then return callback(opening_result) end
+			local archive, text_by_path = opening_result.value, {} --: is(text_by_path, Map(String, String))
 			local function finish()
 				--: returns()
-				local objects = {} --: is(objects, Map(String, String))
-				for path, text in pairs(found) do
+				local object_xml_by_folder = {} --: is(object_xml_by_folder, Map(String, String))
+				for path, text in pairs(text_by_path) do
 					local folder = path:match("^(.+)/content%.xml$")
-					if folder then objects[folder] = text end
+					if folder then object_xml_by_folder[folder] = text end
 				end
-				local worked, read_or_why = pcall(function()
-					local own, trouble = read({ content = found["content.xml"] or "", styles = found["styles.xml"], about = found["meta.xml"], objects = objects })
-					return { reading = own, why = trouble }
+				local is_successful, outcome = pcall(function()
+					local parsed_document, error_message = parse_document({ content_xml = text_by_path["content.xml"] or "", styles_xml = text_by_path["styles.xml"], metadata_xml = text_by_path["meta.xml"], object_xml_by_folder = object_xml_by_folder })
+					return { parsed_document = parsed_document, error_message = error_message }
 				end)
-				if not worked then return told(results.failed("it isn't a readable OpenDocument text: " .. read_or_why)) end
-				local got = read_or_why.reading
-				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (read_or_why.why or ""))) end
-				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, change = nil, suggest = nil, read_picture = function(picture, heard)
-					return archive.read(percent.decode(picture.address), heard)
-				end, find_in_source = nil, link_targets = source.find_link_targets(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)
-				told(results.success_with_data_losses(document, none))
+				if not is_successful then return callback(results.failed("it isn't a readable OpenDocument text: " .. outcome)) end
+				local parsed_document = outcome.parsed_document
+				if not parsed_document then return callback(results.failed("it isn't a readable OpenDocument text: " .. (outcome.error_message or ""))) end
+				local document = { format = M.FORMAT, content = serialized_document.content, title = parsed_document.title, author_names = parsed_document.author_names, blocks = parsed_document.blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = function(image_mark, read_callback)
+					return archive.read(percent_encoding.decode(image_mark.destination), read_callback)
+				end, find_source_range = nil, link_targets = source_mapped_document.find_link_targets(parsed_document, create_link_resolver(parsed_document.id_positions[1] or {})) } --: is(document, documents.Document)
+				callback(results.success_with_data_losses(document, data_losses))
 			end
-			local wanted = { "META-INF/manifest.xml", "content.xml", "styles.xml", "meta.xml" } --: is(wanted, List(String))
-			local function read_next(number)
-				--: is(number, Number)
+			local wanted_paths = { "META-INF/manifest.xml", "content.xml", "styles.xml", "meta.xml" } --: is(wanted_paths, List(String))
+			local function read_next(path_index)
+				--: is(path_index, Number)
 				--: returns()
-				local path = wanted[number]
+				local path = wanted_paths[path_index]
 				if not path then return finish() end
-				if not archive.files[path] then
-					if path == "content.xml" then return told(results.failed("it has no text content")) end
-					return read_next(number + 1)
+				if not archive.file_by_path[path] then
+					if path == "content.xml" then return callback(results.failed("it has no text content")) end
+					return read_next(path_index + 1)
 				end
-				steps.set_current_operation(archive.read(path, function(text)
-					if text.discriminator ~= "done" then return told(text) end
-					found[path] = text.value
-					if number == 1 and text.value:find("encryption-data", 1, true) then return told(results.failed("it's password-protected")) end
+				operation_sequence.set_current_operation(archive.read(path, function(reading_result)
+					if reading_result.discriminator ~= "done" then return callback(reading_result) end
+					text_by_path[path] = reading_result.value
+					if path_index == 1 and reading_result.value:find("encryption-data", 1, true) then return callback(results.failed("it's password-protected")) end
 					if path == "content.xml" then
-						-- Formulas are documents of their own.
-						local known = {} --: is(known, Set(String))
-						for object in text.value:gmatch("<draw:object%s[^>]*xlink:href=\"%.?/?([^\"]+)\"") do
-							if not known[object] then
-								known[object] = true
-								wanted[#wanted + 1] = tags.decode_entities(object, false) .. "/content.xml"
+						-- A formula is an embedded object with a content.xml of its own.
+						local known_objects = {} --: is(known_objects, Set(String))
+						for object in reading_result.value:gmatch("<draw:object%s[^>]*xlink:href=\"%.?/?([^\"]+)\"") do
+							if not known_objects[object] then
+								known_objects[object] = true
+								wanted_paths[#wanted_paths + 1] = source_mapped_xml.decode_character_references(object, false) .. "/content.xml"
 							end
 						end
 					end
-					read_next(number + 1)
+					read_next(path_index + 1)
 				end))
 			end
 			read_next(1)
 		end))
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end
 

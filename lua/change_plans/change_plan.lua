@@ -19,9 +19,25 @@ local M = {}
 --   plan was made. If it fails later, some changes may have been made; the error says which, if that is known.
 -- discard(callback): Deletes what is stored for the plan. Does nothing after apply_changes or a previous discard. nil if nothing is stored.
 --   Without a call, it's deleted when the program ends at the latest.
---: ChangePlan = { changes = List(PlannedChange), irreversible_losses = List(IrreversibleLoss), unknown_effects = List(String), download_size_bytes = Optional(Number), apply_changes = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+local ChangePlan = {} --: is_interface(ChangePlan)
+ChangePlan.changes = {} --: is_interface_field(ChangePlan.changes, List(PlannedChange))
+ChangePlan.irreversible_losses = {} --: is_interface_field(ChangePlan.irreversible_losses, List(IrreversibleLoss))
+ChangePlan.unknown_effects = {} --: is_interface_field(ChangePlan.unknown_effects, List(String))
+ChangePlan.download_size_bytes = {} --: is_interface_field(ChangePlan.download_size_bytes, Optional(Number))
+function ChangePlan.apply_changes(on_change_plan_apply_changes_result)
+	--: is(on_change_plan_apply_changes_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+ChangePlan.discard = {} --: is_interface_field(ChangePlan.discard, Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
 -- A previous state that can be restored, such as the set of all programs that a user had installed.
---: RestorableState = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_restore = Function({ results.ResultCallback(ChangePlan) }, { results.Operation }) }
+local RestorableState = {} --: is_interface(RestorableState)
+RestorableState.name = {} --: is_interface_field(RestorableState.name, String)
+RestorableState.made_at_unix_seconds = {} --: is_interface_field(RestorableState.made_at_unix_seconds, Optional(Number))
+RestorableState.is_current = {} --: is_interface_field(RestorableState.is_current, Boolean)
+function RestorableState.plan_restore(on_restorable_state_plan_restore_result)
+	--: is(on_restorable_state_plan_restore_result, results.ResultCallback(ChangePlan))
+	--: returns(results.Operation)
+end
 
 -- Returns an apply_changes function that fails when it's called again. For implementations of ChangePlan.
 function M.create_single_use_apply(event_loop, apply_changes)
@@ -35,5 +51,12 @@ function M.create_single_use_apply(event_loop, apply_changes)
 		return apply_changes(callback)
 	end
 end
+
+M.ChangePlan, M.RestorableState = ChangePlan, RestorableState
+M.change_plan_interface_function_effects = {
+	[ChangePlan.apply_changes] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[ChangePlan.discard] = { is_safe_to_repeat = true },
+}
+--: is(M.change_plan_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -12,7 +12,7 @@ local json = require("web.json")
 local matrix = require("services.matrix")
 local outcomes = require("services.results_from_responses")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
@@ -92,14 +92,14 @@ return function(options)
 		--: is(content, Map(String, Json))
 		--: returns()
 		if kind == "m.room.power_levels" then
-			local users = schema.fields(content.users)
-			local own = schema.number(users and users[user]) or schema.number(content.users_default) or 0
-			is_moderator = own >= (schema.number(content.redact) or REDACT)
-		elseif kind == "m.room.create" and (tonumber(schema.text(content.room_version) or "") or 0) >= 12 then
+			local users = schema.fields_from_json(content.users)
+			local own = schema.number_from_json(users and users[user]) or schema.number_from_json(content.users_default) or 0
+			is_moderator = own >= (schema.number_from_json(content.redact) or REDACT)
+		elseif kind == "m.room.create" and (tonumber(schema.text_from_json(content.room_version) or "") or 0) >= 12 then
 			-- Since room version 12, who made it isn't in m.room.power_levels, and may do everything.
 			owners[sender] = true
-			for _, one in ipairs(schema.items(content.additional_creators) or {}) do
-				local name = schema.text(one)
+			for _, one in ipairs(schema.items_from_json(content.additional_creators) or {}) do
+				local name = schema.text_from_json(one)
 				if name then owners[name] = true end
 			end
 		end
@@ -121,8 +121,8 @@ return function(options)
 		--: is(next_, Function({}, {}))
 		--: returns()
 		if is_open then return next_() end
-		steps.set_current_operation(matrix.sync(connection, { since = nil, filter = ENCRYPTION, timeout = 0, full_state = nil, set_presence = "offline" }, outcomes.expect(false, fail, function(answer)
-			--: is(answer, matrix.Sync_gives)
+		steps.set_current_operation(matrix.sync(connection, { since = nil, filter = ENCRYPTION, timeout = 0, full_state = nil, set_presence = "offline" }, outcomes.create_response_callback(false, fail, function(answer)
+			--: is(answer, matrix.Sync_result)
 			local own = answer.rooms and answer.rooms.join and answer.rooms.join[room]
 			if not own then return fail(results.failed(user .. " isn't in this room")) end
 			for _, one in ipairs(own.state and own.state.events or {}) do
@@ -147,8 +147,8 @@ return function(options)
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		check(steps, told, function()
-			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = content }, outcomes.expect(true, told, function(answer)
-				--: is(answer, matrix.SendMessage_gives)
+			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = content }, outcomes.create_response_callback(true, told, function(answer)
+				--: is(answer, matrix.SendMessage_result)
 				next_(answer.event_id)
 			end)))
 		end)
@@ -157,7 +157,7 @@ return function(options)
 		--: is(id, String)
 		--: is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.success_without_value) end))
+		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = { reason = nil } }, outcomes.create_response_callback(true, told, function() told(results.success_without_value) end))
 	end
 	local function problem_of(text)
 		--: is(text, String)
@@ -175,7 +175,7 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		send(steps, "m.room.message", content, told, function(id)
 			local message = message_of({ type = "m.room.message", event_id = id, sender = user, origin_server_ts = tools.now_unix_seconds() * 1000, content = content }, content, quoted)
-			if message then told(results.success(message)) else told(outcomes.no_answer(true)) end
+			if message then told(results.success(message)) else told(outcomes.error_result_for_invalid_response(true)) end
 		end)
 		return steps.operation
 	end
@@ -186,21 +186,21 @@ return function(options)
 		--: is(content, Map(String, Json))
 		--: is(answers, Optional(chats.Quoted))
 		--: returns(Optional(Message))
-		local body, kind, id = schema.text(content.body), schema.text(content.msgtype) or "m.text", event.event_id
+		local body, kind, id = schema.text_from_json(content.body), schema.text_from_json(content.msgtype) or "m.text", event.event_id
 		if event.type ~= "m.room.message" or not body then return nil end
 		local text = body
-		local server, media = (schema.text(content.url) or ""):match("^mxc://([^/]+)/([^/]+)$")
-		local file, about = nil, schema.fields(content.info)
+		local server, media = (schema.text_from_json(content.url) or ""):match("^mxc://([^/]+)/([^/]+)$")
+		local file, about = nil, schema.fields_from_json(content.info)
 		--: is(file, Optional(chats.SentFile))
 		if server and media then
-			local given = schema.text(content.filename)
+			local given = schema.text_from_json(content.filename)
 			local name = given or body
-			file = { name = name, content_type = schema.text(about and about.mimetype) or "application/octet-stream", size_bytes = schema.number(about and about.size), read = function(told)
+			file = { name = name, content_type = schema.text_from_json(about and about.mimetype) or "application/octet-stream", size_bytes = schema.number_from_json(about and about.size), read = function(told)
 				local steps = results.create_operation_sequence_with_progress()
-				steps.set_current_operation(matrix.getContentAuthed(connection, { serverName = server, mediaId = media, timeout_ms = nil }, outcomes.expect(false, told, function(value)
-					local own = schema.text(value)
-					if own then told(results.success(own)) else told(outcomes.no_answer(false)) end
-				end), { part = nil, progress = function(done, total) steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" }) end }))
+				steps.set_current_operation(matrix.getContentAuthed(connection, { serverName = server, mediaId = media, timeout_ms = nil }, outcomes.create_response_callback(false, told, function(value)
+					local own = schema.text_from_json(value)
+					if own then told(results.success(own)) else told(outcomes.error_result_for_invalid_response(false)) end
+				end), { on_partial_result = nil, on_progress = function(done, total) steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" }) end }))
 				return steps.operation
 			end }
 			if name == text then text = "" end
@@ -226,7 +226,7 @@ return function(options)
 				-- The body is for those that don't know what editing is.
 				send(steps, "m.room.message", { msgtype = kind, body = "* " .. own, ["m.new_content"] = object(now), ["m.relates_to"] = object({ rel_type = "m.replace", event_id = id }) }, told, function()
 					local edited = message_of(event, now, answers)
-					if edited then told(results.success(edited)) else told(outcomes.no_answer(true)) end
+					if edited then told(results.success(edited)) else told(outcomes.error_result_for_invalid_response(true)) end
 				end)
 				return steps.operation
 			end or nil,
@@ -275,7 +275,7 @@ return function(options)
 		if own then return next_(own) end
 		fetch(steps, id, fail, function(event)
 			-- Asked for on and on, a chain of replies would lead to the beginning of the room.
-			local relation = event and schema.fields(event.content["m.relates_to"])
+			local relation = event and schema.fields_from_json(event.content["m.relates_to"])
 			next_(event and message_of(event, event.content, relation and relation["m.in_reply_to"] ~= nil and { sender_name = nil, text = nil } or nil))
 		end)
 	end
@@ -286,10 +286,10 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(Message) }, {}))
 		--: returns()
-		local relation = schema.fields(event.content["m.relates_to"])
-		local answered = schema.fields(relation and relation["m.in_reply_to"])
-		local id = schema.text(answered and answered.event_id)
-		if not id or schema.text(event.content.body) == nil then return next_(message_of(event, content, nil)) end
+		local relation = schema.fields_from_json(event.content["m.relates_to"])
+		local answered = schema.fields_from_json(relation and relation["m.in_reply_to"])
+		local id = schema.text_from_json(answered and answered.event_id)
+		if not id or schema.text_from_json(event.content.body) == nil then return next_(message_of(event, content, nil)) end
 		find(steps, id, fail, function(message)
 			local quoted = { sender_name = message and message.sender_name, text = not removed[id] and message and message.text or nil }
 			--: is(quoted, chats.Quoted)
@@ -300,9 +300,9 @@ return function(options)
 	local function replaced_by(event)
 		--: is(event, Event)
 		--: returns(Optional(String), Optional(Map(String, Json)))
-		local relation = schema.fields(event.content["m.relates_to"])
-		if event.type ~= "m.room.message" or not relation or schema.text(relation.rel_type) ~= "m.replace" then return nil, nil end
-		return schema.text(relation.event_id), schema.fields(event.content["m.new_content"])
+		local relation = schema.fields_from_json(event.content["m.relates_to"])
+		if event.type ~= "m.room.message" or not relation or schema.text_from_json(relation.rel_type) ~= "m.replace" then return nil, nil end
+		return schema.text_from_json(relation.event_id), schema.fields_from_json(event.content["m.new_content"])
 	end
 
 	-- What an event means, or nil if it's nothing that a Chat tells.
@@ -330,8 +330,8 @@ return function(options)
 		elseif kind == "m.room.message" then
 			return said(steps, event, content, fail, function(message) if message then next_({ discriminator = "said", message = message }) else next_(nil) end end)
 		elseif kind == "m.reaction" then
-			local relation = schema.fields(content["m.relates_to"])
-			local id, text = schema.text(relation and relation.event_id), schema.text(relation and relation.key)
+			local relation = schema.fields_from_json(content["m.relates_to"])
+			local id, text = schema.text_from_json(relation and relation.event_id), schema.text_from_json(relation and relation.key)
 			if not id or not text then return next_(nil) end
 			return find(steps, id, fail, function(message)
 				if not message then return next_(nil) end
@@ -341,7 +341,7 @@ return function(options)
 				next_({ discriminator = "reacted", message = message, reaction = reaction })
 			end)
 		elseif kind == "m.room.redaction" then
-			local id = schema.text(content.redacts) or ""
+			local id = schema.text_from_json(content.redacts) or ""
 			local taken, message = reactions[id], known[id]
 			if taken then return next_({ discriminator = "reaction taken back", message = taken.message, reaction = taken.reaction }) end
 			if edits[id] then return next_(nil) end
@@ -363,8 +363,8 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Event), Optional(String) }, {}))
 		--: returns()
-		steps.set_current_operation(matrix.getRoomEvents(connection, { roomId = room, dir = "b", from = from, to = to, limit = PART, filter = nil }, outcomes.expect(false, fail, function(answer)
-			--: is(answer, matrix.GetRoomEvents_gives)
+		steps.set_current_operation(matrix.getRoomEvents(connection, { roomId = room, dir = "b", from = from, to = to, limit = PART, filter = nil }, outcomes.create_response_callback(false, fail, function(answer)
+			--: is(answer, matrix.GetRoomEvents_result)
 			local all = {}
 			--: is(all, List(Event))
 			for i, one in ipairs(answer.chunk) do all[i] = { type = one.type, event_id = one.event_id, sender = one.sender, origin_server_ts = one.origin_server_ts, content = one.content } end
@@ -389,14 +389,14 @@ return function(options)
 			local steps = results.create_operation_sequence_with_progress()
 			check(steps, told, function()
 				-- Until there is a message, nobody sees it. The server then has it for nothing.
-				steps.set_current_operation(matrix.uploadContent(connection, { filename = nil, body = file.content }, outcomes.expect(false, told, function(answer)
-					--: is(answer, matrix.UploadContent_gives)
+				steps.set_current_operation(matrix.uploadContent(connection, { filename = nil, body = file.content }, outcomes.create_response_callback(false, told, function(answer)
+					--: is(answer, matrix.UploadContent_result)
 					local kind = file.content_type:match("^(%a+)/") or ""
 					local content = { msgtype = (kind == "image" or kind == "audio" or kind == "video") and "m." .. kind or "m.file", body = file.text or file.name, filename = file.name, url = answer.content_uri,
 						info = object({ mimetype = file.content_type, size = #file.content }) }
 					--: is(content, Map(String, Json))
 					steps.set_current_operation(say(content, nil, told))
-				end), { part = nil, progress = function(done, total)
+				end), { on_partial_result = nil, on_progress = function(done, total)
 					-- That of the answer comes here, too.
 					if total == #file.content then steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" }) end
 				end }))
@@ -405,8 +405,8 @@ return function(options)
 		end,
 		list_people = function(told)
 			--: is(told, results.ResultCallback(List(chats.Person)))
-			return matrix.getJoinedMembersByRoom(connection, { roomId = room }, outcomes.expect(false, told, function(answer)
-				--: is(answer, matrix.GetJoinedMembersByRoom_gives)
+			return matrix.getJoinedMembersByRoom(connection, { roomId = room }, outcomes.create_response_callback(false, told, function(answer)
+				--: is(answer, matrix.GetJoinedMembersByRoom_result)
 				local all = {}
 				--: is(all, List(chats.Person))
 				for name, one in pairs(answer.joined or {}) do all[#all + 1] = { name = name, shown_name = one.display_name, is_me = name == user } end
@@ -450,8 +450,8 @@ return function(options)
 			end
 			look = function() check(steps, fail, function()
 				local from = since
-				steps.set_current_operation(matrix.sync(connection, { since = from, filter = FILTER, timeout = from and WAIT_MS or 0, full_state = nil, set_presence = "offline" }, outcomes.expect(false, fail, function(answer)
-					--: is(answer, matrix.Sync_gives)
+				steps.set_current_operation(matrix.sync(connection, { since = from, filter = FILTER, timeout = from and WAIT_MS or 0, full_state = nil, set_presence = "offline" }, outcomes.create_response_callback(false, fail, function(answer)
+					--: is(answer, matrix.Sync_result)
 					local joined = answer.rooms and answer.rooms.join and answer.rooms.join[room]
 					local timeline, all = joined and joined.timeline, {}
 					--: is(all, List(Event))
@@ -519,12 +519,12 @@ return function(options)
 			fetch(steps, key, told, function(event)
 				if not event or event.type ~= "m.room.message" or replaced_by(event) then return told(results.success(nil)) end
 				-- The newest first.
-				steps.set_current_operation(matrix.getRelatingEventsWithRelType(connection, { roomId = room, eventId = key, relType = "m.replace", from = nil, to = nil, limit = PART, dir = nil, recurse = nil }, outcomes.expect(false, told, function(answer)
-					--: is(answer, matrix.GetRelatingEventsWithRelType_gives)
+				steps.set_current_operation(matrix.getRelatingEventsWithRelType(connection, { roomId = room, eventId = key, relType = "m.replace", from = nil, to = nil, limit = PART, dir = nil, recurse = nil }, outcomes.create_response_callback(false, told, function(answer)
+					--: is(answer, matrix.GetRelatingEventsWithRelType_result)
 					local new = nil
 					--: is(new, Optional(Map(String, Json)))
 					for _, one in ipairs(answer.chunk) do
-						if not new and one.sender == event.sender then new = schema.fields(one.content["m.new_content"]) end
+						if not new and one.sender == event.sender then new = schema.fields_from_json(one.content["m.new_content"]) end
 					end
 					said(steps, event, new or event.content, told, function(message) told(results.success(message)) end)
 				end)))

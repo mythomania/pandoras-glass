@@ -35,7 +35,7 @@ local function memfs(files)
 			if files[p] or dirs[p] then return p end
 			return nil, "cannot resolve " .. p
 		end,
-		list = function(dir)
+		list_directory = function(dir)
 			if not dirs[dir] then return nil, "cannot list " .. dir end
 			local out = {}
 			for p in pairs(files) do
@@ -59,9 +59,9 @@ local TAIL = "</fontconfig>\n"
 local function load(body, files, vars)
 	files = files or {}
 	files["/etc/fonts/fonts.conf"] = HEAD .. body .. TAIL
-	local cfg, err = fc.load({
+	local cfg, err = fc.load_configuration({
 		files = memfs(files), getenv = env(vars or { HOME = "/home/u" }), cwd = "/work",
-		default_path = "/etc/fonts",
+		default_directory = "/etc/fonts",
 	})
 	assert(cfg, err)
 	return cfg
@@ -74,10 +74,10 @@ function T.xml_entities_cdata_comments()
 		'<?xml version="1.0"?><!DOCTYPE x [ <!ENTITY y "z"> ]><!-- c -->'
 			.. '<a k="1 &amp; 2"><b>x &lt;&#x41;&#66;&gt; <![CDATA[<raw>&amp;]]></b><c/><!-- <b>no</b> --></a>'))
 	eq(root.name, "a")
-	eq(root.attr.k, "1 & 2")
-	eq(#root.kids, 2)
-	eq(root.kids[1].text, "x <AB> <raw>&amp;")
-	eq(root.kids[2].name, "c")
+	eq(root.attributes.k, "1 & 2")
+	eq(#root.child_elements, 2)
+	eq(root.child_elements[1].text, "x <AB> <raw>&amp;")
+	eq(root.child_elements[2].name, "c")
 end
 
 function T.xml_rejects_malformed()
@@ -92,13 +92,13 @@ function T.fontconfig_file_and_path()
 		["/a/fonts.conf"] = HEAD .. "<dir>/from-a</dir>" .. TAIL,
 		["/b/other.conf"] = HEAD .. "<dir>/from-b</dir>" .. TAIL,
 	}
-	local cfg = fc.load({ files = memfs(files), getenv = env({ FONTCONFIG_PATH = "/x:/a" }), cwd = "/", default_path = "/etc/fonts" })
-	list_eq(cfg.dirs, { "/from-a" })
-	list_eq(cfg.missing, { "/x/fonts.conf" })
-	cfg = fc.load({ files = memfs(files), getenv = env({ FONTCONFIG_FILE = "/b/other.conf" }), cwd = "/", default_path = "/etc/fonts" })
-	list_eq(cfg.dirs, { "/from-b" })
-	cfg = fc.load({ files = memfs(files), getenv = env({ FONTCONFIG_FILE = "other.conf", FONTCONFIG_PATH = "/b" }), cwd = "/", default_path = "/etc/fonts" })
-	list_eq(cfg.dirs, { "/from-b" })
+	local cfg = fc.load_configuration({ files = memfs(files), getenv = env({ FONTCONFIG_PATH = "/x:/a" }), cwd = "/", default_directory = "/etc/fonts" })
+	list_eq(cfg.directories, { "/from-a" })
+	list_eq(cfg.missing_paths, { "/x/fonts.conf" })
+	cfg = fc.load_configuration({ files = memfs(files), getenv = env({ FONTCONFIG_FILE = "/b/other.conf" }), cwd = "/", default_directory = "/etc/fonts" })
+	list_eq(cfg.directories, { "/from-b" })
+	cfg = fc.load_configuration({ files = memfs(files), getenv = env({ FONTCONFIG_FILE = "other.conf", FONTCONFIG_PATH = "/b" }), cwd = "/", default_directory = "/etc/fonts" })
+	list_eq(cfg.directories, { "/from-b" })
 end
 
 function T.dirs_prefixes_and_dedup()
@@ -111,7 +111,7 @@ function T.dirs_prefixes_and_dedup()
 		<dir>/usr/share/fonts</dir>
 		<dir salt="x">/opt//f/./g/../h</dir>
 	]], nil, { HOME = "/home/u", XDG_DATA_DIRS = "/d1/:/d2:/d1" })
-	list_eq(cfg.dirs, {
+	list_eq(cfg.directories, {
 		"/home/u/.fonts", "/home/u/.local/share/fonts", "/d1/fonts", "/d2/fonts", "/work/rel",
 		"/etc/fonts/here", "/usr/share/fonts", "/opt/f/h",
 	})
@@ -133,19 +133,19 @@ function T.includes_dir_file_xdg_missing()
 		<include ignore_missing="yes" prefix="xdg">fontconfig/fonts.conf</include>
 		<include>conf.d</include>
 	]], files, { HOME = "/home/u", XDG_CONFIG_HOME = "/cfg" })
-	list_eq(cfg.dirs, { "/a", "/extra", "/b", "/user" })
-	list_eq(cfg.files, {
+	list_eq(cfg.directories, { "/a", "/extra", "/b", "/user" })
+	list_eq(cfg.loaded_paths, {
 		"/etc/fonts/fonts.conf", "/etc/fonts/conf.d", "/etc/fonts/conf.d/10-a.conf", "/etc/fonts/extra.conf",
 		"/etc/fonts/conf.d/20-b.conf", "/cfg/fontconfig/fonts.conf",
 	})
-	list_eq(cfg.missing, { "/nowhere.conf", "/cfg/fontconfig/conf.d" })
+	list_eq(cfg.missing_paths, { "/nowhere.conf", "/cfg/fontconfig/conf.d" })
 	eq(#cfg.errors, 0)
 end
 
 function T.include_cycle_and_required_missing()
 	local files = { ["/etc/fonts/loop.conf"] = HEAD .. "<include>fonts.conf</include><dir>/l</dir>" .. TAIL }
 	local cfg = load("<include>loop.conf</include><include>gone.conf</include><dir>/top</dir>", files)
-	list_eq(cfg.dirs, { "/l", "/top" })
+	list_eq(cfg.directories, { "/l", "/top" })
 	eq(#cfg.errors, 1)
 	assert(cfg.errors[1]:find("gone.conf", 1, true))
 end
@@ -167,13 +167,13 @@ function T.alias_binding_and_order()
 			<accept><family>Never</family></accept>
 		</alias>
 	]])
-	local out, b = cfg:substitute({ family = { "X", "sans-serif", "Y" } })
+	local out, b = cfg:substitute_pattern({ family = { "X", "sans-serif", "Y" } })
 	list_eq(out.family, { "X", "P1", "P2", "sans-serif", "A1", "Y", "D1", "Same" })
 	list_eq(b.family, { "strong", "strong", "strong", "strong", "strong", "strong", "strong", "weak" })
 	-- family tests of aliases ignore blanks and case
-	out = cfg:substitute({ family = "sansserif" })
+	out = cfg:substitute_pattern({ family = "sansserif" })
 	list_eq(out.family, { "sansserif", "Never" })
-	out = cfg:substitute({ family = "Sans_Serif" })
+	out = cfg:substitute_pattern({ family = "Sans_Serif" })
 	list_eq(out.family, { "Sans_Serif" })
 end
 
@@ -189,14 +189,14 @@ function T.lang_conditional_prepend()
 			<edit name="family" mode="prepend_first" binding="strong"><string>TW Sans</string></edit>
 		</match>
 	]])
-	list_eq(cfg:substitute({ family = { "Foo", "sans-serif" }, lang = "ja" }).family, { "Foo", "JP Gothic", "sans-serif" })
-	list_eq(cfg:substitute({ family = { "Foo", "sans-serif" }, lang = "ja-JP" }).family, { "Foo", "JP Gothic", "sans-serif" })
-	list_eq(cfg:substitute({ family = "sans-serif", lang = "ko" }).family, { "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = { "Foo", "sans-serif" }, lang = "ja" }).family, { "Foo", "JP Gothic", "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = { "Foo", "sans-serif" }, lang = "ja-JP" }).family, { "Foo", "JP Gothic", "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = "sans-serif", lang = "ko" }).family, { "sans-serif" })
 	-- eq on langsets is set equality: zh-tw, not zh
-	list_eq(cfg:substitute({ family = "sans-serif", lang = "ZH-TW" }).family, { "TW Sans", "sans-serif" })
-	list_eq(cfg:substitute({ family = "sans-serif", lang = "zh" }).family, { "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = "sans-serif", lang = "ZH-TW" }).family, { "TW Sans", "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = "sans-serif", lang = "zh" }).family, { "sans-serif" })
 	-- no lang at all: a qual="any" test fails
-	list_eq(cfg:substitute({ family = "sans-serif" }).family, { "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = "sans-serif" }).family, { "sans-serif" })
 end
 
 function T.qual_all_not_eq_and_absent()
@@ -207,9 +207,9 @@ function T.qual_all_not_eq_and_absent()
 			<edit name="family" mode="append_last"><string>sans-serif</string></edit>
 		</match>
 	]])
-	list_eq(cfg:substitute({ family = "Foo" }).family, { "Foo", "sans-serif" })
-	list_eq(cfg:substitute({ family = { "Foo", "Sans-Serif" } }).family, { "Foo", "Sans-Serif" })
-	list_eq(cfg:substitute({ lang = "en" }).family, { "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = "Foo" }).family, { "Foo", "sans-serif" })
+	list_eq(cfg:substitute_pattern({ family = { "Foo", "Sans-Serif" } }).family, { "Foo", "Sans-Serif" })
+	list_eq(cfg:substitute_pattern({ lang = "en" }).family, { "sans-serif" })
 end
 
 function T.qual_first_not_first()
@@ -219,8 +219,8 @@ function T.qual_first_not_first()
 		<match><test qual="not_first" name="family"><string>a</string></test>
 			<edit name="style" mode="append"><string>not_first</string></edit></match>
 	]])
-	list_eq(cfg:substitute({ family = { "a", "b" } }).style, { "first" })
-	list_eq(cfg:substitute({ family = { "b", "a" } }).style, { "not_first" })
+	list_eq(cfg:substitute_pattern({ family = { "a", "b" } }).style, { "first" })
+	list_eq(cfg:substitute_pattern({ family = { "b", "a" } }).style, { "not_first" })
 end
 
 function T.edit_modes()
@@ -237,11 +237,11 @@ function T.edit_modes()
 			<edit name="family" mode="append"><string>after-f</string></edit>
 			<edit name="family" mode="prepend"><string>before-f</string></edit></match>
 	]])
-	list_eq(cfg:substitute({ family = { "a", "b", "z" } }).family, { "a", "B1", "B2", "z" })
-	list_eq(cfg:substitute({ family = { "a", "c", "z" } }).family, { "only" })
-	list_eq(cfg:substitute({ family = { "a", "d", "z" } }).family, { "a", "z" })
-	eq(cfg:substitute({ family = { "a", "e" }, lang = "en" }).family, nil)
-	list_eq(cfg:substitute({ family = { "a", "f", "z" } }).family, { "a", "before-f", "f", "after-f", "z" })
+	list_eq(cfg:substitute_pattern({ family = { "a", "b", "z" } }).family, { "a", "B1", "B2", "z" })
+	list_eq(cfg:substitute_pattern({ family = { "a", "c", "z" } }).family, { "only" })
+	list_eq(cfg:substitute_pattern({ family = { "a", "d", "z" } }).family, { "a", "z" })
+	eq(cfg:substitute_pattern({ family = { "a", "e" }, lang = "en" }).family, nil)
+	list_eq(cfg:substitute_pattern({ family = { "a", "f", "z" } }).family, { "a", "before-f", "f", "after-f", "z" })
 end
 
 function T.values_name_const_if_and_types()
@@ -261,14 +261,14 @@ function T.values_name_const_if_and_types()
 			<edit name="style" mode="assign"><string>Bold</string></edit>
 		</match>
 	]])
-	local out = cfg:substitute({ family = "Foo", pixelsize = 16, slant = 0 })
+	local out = cfg:substitute_pattern({ family = "Foo", pixelsize = 16, slant = 0 })
 	eq(out.size[1], 8)
 	eq(out.weight[1], 200)
 	list_eq(out.family, { "Foo", "Foo Bold" })
 	eq(out.hinting[1], true)
 	eq(out.slant, nil)
 	list_eq(out.style, { "Bold" })
-	out = cfg:substitute({ family = "Foo", pixelsize = 10 })
+	out = cfg:substitute_pattern({ family = "Foo", pixelsize = 10 })
 	eq(out.size, nil)
 end
 
@@ -278,7 +278,7 @@ function T.unsupported_values_make_the_rule_not_apply()
 			<edit name="family" mode="append"><string>charset</string></edit></match>
 		<match><edit name="family" mode="append_last"><string>applied</string></edit></match>
 	]])
-	list_eq(cfg:substitute({ family = "x" }).family, { "x", "applied" })
+	list_eq(cfg:substitute_pattern({ family = "x" }).family, { "x", "applied" })
 end
 
 function T.selectfont_glob_and_pattern()
@@ -298,24 +298,24 @@ function T.selectfont_glob_and_pattern()
 			</acceptfont>
 		</selectfont>
 	]])
-	eq(cfg:accept({ file = "/usr/share/fonts/bitmap/x.otb", family = "X" }), false)
-	eq(cfg:accept({ file = "/usr/share/fonts/bitmap/keep.otb", family = "X" }), true)
-	eq(cfg:accept({ file = "/home/u/f/a.pcf.gz", family = "X" }), false)
-	eq(cfg:accept({ file = "/f/t1.pfb", family = "X", fontformat = "Type 1" }), false)
-	eq(cfg:accept({ file = "/f/a.ttf", family = "X", fontformat = "TrueType", scalable = true }), true)
-	eq(cfg:accept({ file = "/f/a.otb", family = "X", scalable = false }), false)
-	eq(cfg:accept({ file = "/f/b.ttf", family = { "Bad Family" }, style = { "Bold" } }), false)
-	eq(cfg:accept({ file = "/f/b.ttf", family = { "Bad Family" }, style = { "Bold", "Regular" } }), true)
-	eq(cfg:accept_filename("/usr/share/fonts/bitmap"), true)
-	eq(cfg:accept_filename("/usr/share/fonts/bitmap/sub"), false)
+	eq(cfg:accepts_font({ file = "/usr/share/fonts/bitmap/x.otb", family = "X" }), false)
+	eq(cfg:accepts_font({ file = "/usr/share/fonts/bitmap/keep.otb", family = "X" }), true)
+	eq(cfg:accepts_font({ file = "/home/u/f/a.pcf.gz", family = "X" }), false)
+	eq(cfg:accepts_font({ file = "/f/t1.pfb", family = "X", fontformat = "Type 1" }), false)
+	eq(cfg:accepts_font({ file = "/f/a.ttf", family = "X", fontformat = "TrueType", scalable = true }), true)
+	eq(cfg:accepts_font({ file = "/f/a.otb", family = "X", scalable = false }), false)
+	eq(cfg:accepts_font({ file = "/f/b.ttf", family = { "Bad Family" }, style = { "Bold" } }), false)
+	eq(cfg:accepts_font({ file = "/f/b.ttf", family = { "Bad Family" }, style = { "Bold", "Regular" } }), true)
+	eq(cfg:accepts_path("/usr/share/fonts/bitmap"), true)
+	eq(cfg:accepts_path("/usr/share/fonts/bitmap/sub"), false)
 end
 
 function T.selectfont_lang_pattern()
 	local cfg = load([[
 		<selectfont><rejectfont><pattern><patelt name="lang"><string>ja</string></patelt></pattern></rejectfont></selectfont>
 	]])
-	eq(cfg:accept({ file = "/f/a.ttf", lang = { "en|ja-jp" } }), false)
-	eq(cfg:accept({ file = "/f/a.ttf", lang = { "en|ko" } }), true)
+	eq(cfg:accepts_font({ file = "/f/a.ttf", lang = { "en|ja-jp" } }), false)
+	eq(cfg:accepts_font({ file = "/f/a.ttf", lang = { "en|ko" } }), true)
 end
 
 function T.invalid_elements_are_skipped()
@@ -324,7 +324,7 @@ function T.invalid_elements_are_skipped()
 			<edit name="family" mode="append_last"><string>any</string></edit></match>
 		<match><edit name="family" mode="bogus"><string>never</string></edit></match>
 	]])
-	list_eq(cfg:substitute({ family = "y" }).family, { "y", "any" })
+	list_eq(cfg:substitute_pattern({ family = "y" }).family, { "y", "any" })
 	eq(#cfg.warnings, 2)
 end
 

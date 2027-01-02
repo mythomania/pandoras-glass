@@ -21,9 +21,10 @@ local bindings = require("ui.input_bindings")
 local M = {}
 
 --: local Control = presentations.Control
---: Options = { person = elements.Person, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
+--: Options = { person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
+--: is_data_type(Options)
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
---: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(presentations.Box) }), controls = Function({}, { List(Control) }) }
+--: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(controls.Box) }), controls = Function({}, { List(Control) }) }
 
 local count = 0
 
@@ -31,7 +32,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Nested)
 	count = count + 1
-	local key, noted, is_over = "nested " .. count, changes.new(), false
+	local key, noted, is_over = "nested " .. count, changes.create_change_log(), false
 	local given, guest, element, chooser = nil, nil, nil, nil
 	--: is(given, Optional(presentations.WindowOptions)); is(guest, Optional(elements.NestedUiContext)); is(element, Optional(elements.Element)); is(chooser, Optional(String))
 	local function within(path)
@@ -40,11 +41,11 @@ function M.new(o)
 		local at = guest and guest.part_path
 		if not at then return nil end
 		if path == at then return "" end
-		return texts.starts(path, at .. "/") and path:sub(#at + 1) or nil
+		return texts.starts_with(path, at .. "/") and path:sub(#at + 1) or nil
 	end
 	local function box_of(is_it)
 		--: is(is_it, Function({ String }, { Boolean }))
-		--: returns(Optional(presentations.Box))
+		--: returns(Optional(controls.Box))
 		local window = o.window()
 		return window and window.box(function(path)
 			local inner = within(path)
@@ -52,7 +53,7 @@ function M.new(o)
 		end)
 	end
 	local function box()
-		--: returns(Optional(presentations.Box))
+		--: returns(Optional(controls.Box))
 		return box_of(function(path) return path == "" end)
 	end
 	local function open(options)
@@ -60,9 +61,9 @@ function M.new(o)
 		--: returns(Optional(presentations.Window), Optional(String))
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
-		local new = elements.create_part(key, shown.new({ person = options.person or o.person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents }))
-		local own = options.ui_state:guest(o.is_quiet)
-		new.guest = own
+		local new = elements.create_part(key, shown.new({ user_preferences = options.person or o.person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents }))
+		local own = options.ui_state:create_nested_ui_context(o.is_quiet)
+		new.nested_ui_context = own
 		given, guest, element = options, own, new
 		noted:record_change("element")
 		return { close = o.close, forget = way.do_nothing, switch_to_window = function()
@@ -74,7 +75,7 @@ function M.new(o)
 		end, set_title = way.do_nothing, size = function()
 			local now = box()
 			if not now then return 0, 0 end
-			return now.w, now.h
+			return now.width, now.height
 		end, move_and_resize = function(_, cannot) cannot() end, copy = function(offered)
 			local window = o.window()
 			if window then window.copy(offered) end
@@ -114,10 +115,10 @@ function M.new(o)
 		end, presentation_actions = {} }, nil
 	end
 	return { presentation = { preview_beside = nil, REMEMBERED = {}, open = open, open_palette = function() return nil, "there is no room for it here" end }, element = function()
-		noted:read("element")
+		noted:record_read("element")
 		return element
 	end, has_focus = function()
-		local is_in = guest ~= nil and guest.state.focused_path ~= nil
+		local is_in = guest ~= nil and guest.interaction_state.focused_path ~= nil
 		if is_in and guest then guest.is_quiet = o.is_quiet end
 		return is_in
 	end, use = function() if guest then guest.is_quiet = false end end, close = function(is_lost)
@@ -169,6 +170,15 @@ function M.route(options, all)
 		return there and there.passing or own
 	end
 	return {
+		window_closing_would_stop_playback_or_program = function()
+			for _, one in ipairs(all()) do
+				local there = one.given()
+				local nested_check = there and there.window_closing_would_stop_playback_or_program
+				if nested_check and nested_check() then return true end
+			end
+			local own_check = options.window_closing_would_stop_playback_or_program
+			return own_check ~= nil and own_check()
+		end,
 		drop_beside = options.drop_beside,
 		spot = options.spot,
 		person = options.person,
@@ -198,12 +208,12 @@ function M.route(options, all)
 		end,
 		-- While the focus is in one, a key is its own first, then its content's, and only then the window's: Ctrl+F in a text searches the text, and doesn't filter the folder around it.
 		press = function(name, is_in_text, event)
-			--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
+			--: is(name, String); is(is_in_text, Boolean); is(event, bindings.CommandEvent)
 			local is_inside = false
 			for _, one in ipairs(all()) do
 				local there, box = one.given(), one.box()
 				if not there or not box then continue end
-				local x, y, is_asking, is_on = event.x, event.y, false, false
+				local x, y, is_asking, is_on = event.pointer_x, event.pointer_y, false, false
 				for _, each in ipairs(one.controls()) do
 					is_asking = is_asking or each.id == "typed"
 					is_on = is_on or each.id == event.control_id
@@ -212,18 +222,18 @@ function M.route(options, all)
 				if event.control_id then
 					if is_on then return there.press(name, is_in_text, event) end
 				elseif x and y then
-					if x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h then return there.press(name, is_in_text, event) end
+					if x >= box.x and y >= box.y and x < box.x + box.width and y < box.y + box.height then return there.press(name, is_in_text, event) end
 				else
 					if (is_asking or one.has_focus()) and there.press(name, is_in_text, event) then return true end
 					is_inside = is_inside or one.has_focus()
 				end
 			end
 			if not is_inside then return options.press(name, is_in_text, event) end
-			if not event.is_unused then return false end
+			if not event.is_fallback_pass then return false end
 			if options.press(name, is_in_text, event) then return true end
-			event.is_unused = false
+			event.is_fallback_pass = false
 			local is_taken = options.press(name, is_in_text, event)
-			event.is_unused = true
+			event.is_fallback_pass = true
 			return is_taken
 		end,
 		handle_pick_click = function(paths)

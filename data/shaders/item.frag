@@ -1,6 +1,6 @@
 // Loops have a fixed number of rounds, which gpu/shader_termination.lua demands.
 // It's compiled twice: with PLAIN only for what gpu.interface calls plain, which is most of a window. The card is faster with a small shader.
-// The same as draw/shape_coverage.lua, draw/gradients_and_images.lua, draw/raster.lua and draw/blend.lua, for one pixel. Changes there belong here, too.
+// The same as draw/shape_coverage.lua, draw/paint.lua, draw/raster.lua and draw/blend.lua, for one pixel. Changes there belong here, too.
 layout(location = 0) flat in uint item;
 layout(location = 0) out vec4 result;
 

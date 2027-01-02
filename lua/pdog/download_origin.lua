@@ -1,6 +1,6 @@
 -- Where a file is from on the web, or where it leads to, if it's a link (.url).
 --
---   origins.new({ attributes, read_file }) -> of(path) -> pdog.resource_window's Origin, or nil. attributes, read_file: files.file_system's
+--   origins.new({ list_extended_attributes, read_file }) -> of(path) -> pdog.resource_window's Origin, or nil. list_extended_attributes, read_file: files.file_system's
 --   origins.PROPERTY: the name of the property with the address (https://www.freedesktop.org/wiki/CommonExtendedAttributes/)
 --   origins.properties(address, is_converted) -> those for a new file
 --   origins.link_in(text) -> the address in the content of such a file, or nil
@@ -15,7 +15,8 @@ M.CONVERTED = "pdog.converted"
 -- What the program wrote until its name changed, which files keep.
 local EARLIER_CONVERTED = "everything.converted"
 
---: Options = { attributes = Function({ String }, { Optional(List(files_on_disk.Attribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: Options = { list_extended_attributes = Function({ String }, { Optional(List(files_on_disk.ExtendedAttribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: is_data_type(Options)
 
 M.PROPERTY = "xdg.origin.url"
 -- Only these: a link that somebody else made could start a program with others.
@@ -60,7 +61,7 @@ function M.new(o)
 			if address then return { address = address, is_link = true, is_converted = false } end
 		end
 		local address, is_converted = nil, false --: is(address, Optional(String))
-		for _, one in ipairs(o.attributes(path) or {}) do
+		for _, one in ipairs(o.list_extended_attributes(path) or {}) do
 			if one.name == M.PROPERTY then address = usable(one.text) end
 			if one.name == M.CONVERTED or one.name == EARLIER_CONVERTED then is_converted = true end
 

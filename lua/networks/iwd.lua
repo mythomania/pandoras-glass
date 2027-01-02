@@ -5,12 +5,12 @@
 -- Networks with an account need a file that iwd reads (iwd.network(5)); without it, joining fails and says so.
 local agents = require("dbus.made.net_connman_iwd_AgentManager")
 local bus_objects = require("services.bus_objects")
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local calls = require("dbus.calls")
 local connections = require("dbus.connection")
 local device_made = require("dbus.made.net_connman_iwd_Device")
 local known_made = require("dbus.made.net_connman_iwd_KnownNetwork")
-local looked_again = require("services.polling")
+local state_subscriptions = require("services.state_subscriptions")
 local network_made = require("dbus.made.net_connman_iwd_Network")
 local networks = require("networks.network")
 local problems = require("dbus.call_errors")
@@ -20,7 +20,7 @@ local station_made = require("dbus.made.net_connman_iwd_Station")
 
 --: local Nothing = results.NoValue
 local NAME, AGENT, AGENT_PATH = "net.connman.iwd", "net.connman.iwd.Agent", "/agent"
-local OPTIONS = bus_objects.OPTIONS
+local OPTIONS = bus_objects.CALL_OPTIONS
 -- To join can take several tries, by themselves.
 local JOINING = { timeout_ms = 90000 } --: is(JOINING, services.CallOptions)
 -- The "Type" of a network (iwd's doc/network-api.txt).
@@ -90,7 +90,7 @@ return function(tools, bus)
 				local name = problem and problem.name or ""
 				if wanted[path] then return need(true) end
 				if login and (name == NAME .. ".Failed" or name == NAME .. ".InvalidFormat") then return need(false) end
-				tell(bus_outcomes.error_result_from_problem(problem, true))
+				tell(results_from_bus_calls.error_result_from_problem(problem, true))
 			end)
 			steps.set_current_operation({ cancel = function()
 				if is_over then return end
@@ -121,28 +121,28 @@ return function(tools, bus)
 				--: returns(Optional(Function({ results.ResultCallback(Nothing) }, { results.Operation })))
 				if not path then return nil end
 				local own = service.object(path)
-				return function(tell) return bus_outcomes.tell_done(function(done) return known_made.call.Forget(own, OPTIONS, done) end, tell) end
+				return function(tell) return results_from_bus_calls.start_operation_without_value(function(done) return known_made.call.Forget(own, OPTIONS, done) end, tell) end
 			end
 			local function finish()
 				for _, one in ipairs(bus_objects.list_objects_with_interface(objects, network_made.NAME)) do
-					local own, station = one.interface_properties, bus_objects.text(one.interface_properties, "Device")
-					local name, known, protection = bus_objects.text(own, "Name"), bus_objects.text(own, "KnownNetwork"), PROTECTIONS[bus_objects.text(own, "Type") or ""] or "unknown"
-					local is_joined = bus_objects.flag(own, "Connected")
+					local own, station = one.interface_properties, bus_objects.get_text(one.interface_properties, "Device")
+					local name, known, protection = bus_objects.get_text(own, "Name"), bus_objects.get_text(own, "KnownNetwork"), PROTECTIONS[bus_objects.get_text(own, "Type") or ""] or "unknown"
+					local is_joined = bus_objects.get_boolean(own, "Connected")
 					if known then met[known] = true end
 					if name then
 						local leave = nil --: is(leave, Optional(Function({ results.ResultCallback(Nothing) }, { results.Operation })))
 						if is_joined and station then
 							local at = service.object(station)
-							leave = function(tell) return bus_outcomes.tell_done(function(done) return station_made.call.Disconnect(at, OPTIONS, done) end, tell) end
+							leave = function(tell) return results_from_bus_calls.start_operation_without_value(function(done) return station_made.call.Disconnect(at, OPTIONS, done) end, tell) end
 						end
 						all[#all + 1] = { name = name, of_kind = "Wi-Fi", is_joined = is_joined, is_known = known ~= nil, is_in_reach = strengths[one.path] ~= nil or is_joined, strength = strengths[one.path], protection = protection,
 							join = function(tell) return join(one.path, protection, known ~= nil, tell) end, leave = leave, forget = forget(known) }
 					end
 				end
 				for _, one in ipairs(bus_objects.list_objects_with_interface(objects, known_made.NAME)) do
-					local name = bus_objects.text(one.interface_properties, "Name")
+					local name = bus_objects.get_text(one.interface_properties, "Name")
 					if name and not met[one.path] then
-						all[#all + 1] = { name = name, of_kind = "Wi-Fi", is_joined = false, is_known = true, is_in_reach = false, strength = nil, protection = PROTECTIONS[bus_objects.text(one.interface_properties, "Type") or ""] or "unknown",
+						all[#all + 1] = { name = name, of_kind = "Wi-Fi", is_joined = false, is_known = true, is_in_reach = false, strength = nil, protection = PROTECTIONS[bus_objects.get_text(one.interface_properties, "Type") or ""] or "unknown",
 							join = function(tell) return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", retry_after_ms = nil }) end, leave = nil, forget = forget(one.path) }
 					end
 				end
@@ -154,7 +154,7 @@ return function(tools, bus)
 				--: returns()
 				local station = table.remove(stations, 1)
 				if not station then return finish() end
-				bus_outcomes.ask(steps, false, function(done) return station_made.call.GetOrderedNetworks(service.object(station.path), OPTIONS, done) end, told, function(answer)
+				results_from_bus_calls.run_call(steps, false, function(done) return station_made.call.GetOrderedNetworks(service.object(station.path), OPTIONS, done) end, told, function(answer)
 					-- In 1/100 dBm; -100 is as good as nothing, and more than -50 is no better, as NetworkManager counts it, too.
 					for _, one in ipairs(answer.networks) do strengths[one.item1] = math.max(0, math.min(1, (one.item2 / 100 + 100) / 50)) end
 					next_one()
@@ -170,7 +170,7 @@ return function(tools, bus)
 		--: is(steps, results.OperationSequence)
 		--: is(interface, String)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(f, Function({ services.ObjectProxy, bus_objects.Properties, Function({}, {}) }, {}))
+		--: is(f, Function({ services.ObjectProxy, bus_objects.InterfaceProperties, Function({}, {}) }, {}))
 		--: is(finish, Function({}, {}))
 		--: returns()
 		bus_objects.get_managed_objects(steps, root, fail, function(objects)
@@ -191,8 +191,8 @@ return function(tools, bus)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		for_each(steps, station_made.NAME, told, function(station, _, next_)
-			bus_outcomes.ask(steps, false, function(done) return station_made.call.Scan(station, OPTIONS, done) end, told, function()
-				bus_outcomes.ask(steps, false, function(done)
+			results_from_bus_calls.run_call(steps, false, function(done) return station_made.call.Scan(station, OPTIONS, done) end, told, function()
+				results_from_bus_calls.run_call(steps, false, function(done)
 					local own, has_begun = { stop = function() end }, false
 					local following = station_made.follow(station, OPTIONS, function(now, problem)
 						if now and now.Scanning then has_begun = true end
@@ -211,15 +211,15 @@ return function(tools, bus)
 	return { list = list, look_around = look_around, radio = { find_whether_on = function(told)
 		local steps, is_on = results.create_operation_sequence(), false
 		for_each(steps, device_made.NAME, told, function(_, own, next_)
-			is_on = is_on or bus_objects.flag(own, "Powered")
+			is_on = is_on or bus_objects.get_boolean(own, "Powered")
 			next_()
 		end, function() told(results.success(is_on)) end)
 		return steps.operation
 	end, change = function(whether, told)
 		local steps = results.create_operation_sequence()
 		for_each(steps, device_made.NAME, told, function(device, _, next_)
-			bus_outcomes.ask(steps, true, function(done) return device_made.write.Powered(device, whether, OPTIONS, done) end, told, function() next_() end)
+			results_from_bus_calls.run_call(steps, true, function(done) return device_made.write.Powered(device, whether, OPTIONS, done) end, told, function() next_() end)
 		end, function() told(results.success_without_value) end)
 		return steps.operation
-	end }, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), networks.serialize_visible_state, follower) end }
+	end }, follow = function(follower) return state_subscriptions.subscribe_to_state(tools, list, bus_objects.create_change_subscriber(root), networks.serialize_visible_state, follower) end }
 end

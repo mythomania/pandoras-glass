@@ -1,58 +1,61 @@
--- The spectrum of a short piece of sound. audio_analysis.bars makes what is shown of it.
---
---   spectrum.new(size) -> measure: size: a power of two, how many samples are looked at.
---     measure(wave) -> decibels: wave: `size` samples from -1 to 1, the last one the newest. decibels: size / 2 values, the i-th for the
---       frequency (i - 1) * rate / size; 0 is a sine as loud as possible. The same list each time. A Hann window, as a piece that is cut out hard has frequencies of its own.
+-- Measures how loud each frequency is in a short piece of sound.
 local M = {}
 
-local cos, floor, log, max, min, pi = math.cos, math.floor, math.log, math.max, math.min, math.pi
+local cos, floor, log, pi = math.cos, math.floor, math.log, math.pi
 
-function M.new(size)
-	--: is(size, Number)
+local MIN_DECIBELS = -120
+
+-- Returns a function measure_spectrum(samples). It returns the decibels of sample_count / 2 frequencies. The first one is 0 Hz, and the distance between two is samples_per_second / sample_count. 0 dB is a sine at full scale, and MIN_DECIBELS is the
+-- lowest value. Each call overwrites the list that the last call returned.
+-- sample_count: how many samples each call gets, a power of two.
+-- Applies a Hann window, because the cut edges of a piece would add frequencies of their own.
+function M.create_spectrum_analyzer(sample_count)
+	--: is(sample_count, Number)
 	--: returns(Function({ List(Number) }, { List(Number) }))
-	if size < 2 or 2 ^ floor(log(size) / log(2) + 0.5) ~= size then error("a spectrum is of a power of two samples, not " .. size) end
-	local half = size / 2
-	-- window, and the turns of the unit circle; swapped: the place of each sample when the bits of its index are reversed.
-	local window, cosines, sines, swapped = {}, {}, {}, {} --: is(window, List(Number)); is(cosines, List(Number)); is(sines, List(Number)); is(swapped, List(Number))
-	local sum = 0
-	for i = 1, size do
-		window[i] = 0.5 - 0.5 * cos(2 * pi * (i - 1) / (size - 1))
-		sum = sum + window[i]
-		local n, reversed, bit = i - 1, 0, half
+	if sample_count < 2 or 2 ^ floor(log(sample_count) / log(2) + 0.5) ~= sample_count then error("a spectrum is of a power of two samples, not " .. sample_count) end
+	local bin_count = sample_count / 2
+	-- The tables of a radix-2 FFT. bit_reversed_indexes: where each sample goes.
+	local window, cosines, sines, bit_reversed_indexes = {}, {}, {}, {} --: is(window, List(Number)); is(cosines, List(Number)); is(sines, List(Number)); is(bit_reversed_indexes, List(Number))
+	local window_sum = 0
+	for index = 1, sample_count do
+		window[index] = 0.5 - 0.5 * cos(2 * pi * (index - 1) / (sample_count - 1))
+		window_sum = window_sum + window[index]
+		local remaining_bits, reversed_index, bit = index - 1, 0, bin_count
 		while bit >= 1 do
-			if n % 2 == 1 then reversed = reversed + bit end
-			n, bit = floor(n / 2), bit / 2
+			if remaining_bits % 2 == 1 then reversed_index = reversed_index + bit end
+			remaining_bits, bit = floor(remaining_bits / 2), bit / 2
 		end
-		swapped[i] = reversed + 1
+		bit_reversed_indexes[index] = reversed_index + 1
 	end
-	for k = 1, half do cosines[k], sines[k] = cos(2 * pi * (k - 1) / size), -math.sin(2 * pi * (k - 1) / size) end
-	local re, im, decibels = {}, {}, {} --: is(re, List(Number)); is(im, List(Number)); is(decibels, List(Number))
-	for i = 1, size do re[i], im[i] = 0, 0 end
-	-- A sine of amplitude 1 has the magnitude sum / 2 in its bin.
-	local scale, to_decibels = 2 / sum, 10 / log(10)
-	return function(wave)
-		--: is(wave, List(Number))
-		for i = 1, size do re[swapped[i] or i], im[i] = (wave[i] or 0) * (window[i] or 0), 0 end
+	for index = 1, bin_count do cosines[index], sines[index] = cos(2 * pi * (index - 1) / sample_count), -math.sin(2 * pi * (index - 1) / sample_count) end
+	local real, imaginary, decibels = {}, {}, {} --: is(real, List(Number)); is(imaginary, List(Number)); is(decibels, List(Number))
+	for index = 1, sample_count do real[index], imaginary[index] = 0, 0 end
+	-- A sine with amplitude 1 has the magnitude window_sum / 2 in its bin.
+	local amplitude_scale, decibels_per_log = 2 / window_sum, 10 / log(10)
+	local min_power = 10 ^ (MIN_DECIBELS / 10)
+	return function(samples)
+		--: is(samples, List(Number))
+		for index = 1, sample_count do real[bit_reversed_indexes[index] or index], imaginary[index] = (samples[index] or 0) * (window[index] or 0), 0 end
 		local span = 1
-		while span < size do
-			local step = half / span
-			for start = 1, size, span * 2 do
-				local k = 1
-				for a = start, start + span - 1 do
-					local b = a + span
-					local c, s, br, bi = cosines[k] or 1, sines[k] or 0, re[b] or 0, im[b] or 0
-					local tr, ti = br * c - bi * s, br * s + bi * c
-					local ar, ai = re[a] or 0, im[a] or 0
-					re[b], im[b], re[a], im[a] = ar - tr, ai - ti, ar + tr, ai + ti
-					k = k + step
+		while span < sample_count do
+			local twiddle_step = bin_count / span
+			for block_start = 1, sample_count, span * 2 do
+				local twiddle_index = 1
+				for upper = block_start, block_start + span - 1 do
+					local lower = upper + span
+					local cosine, sine, lower_real, lower_imaginary = cosines[twiddle_index] or 1, sines[twiddle_index] or 0, real[lower] or 0, imaginary[lower] or 0
+					local product_real, product_imaginary = lower_real * cosine - lower_imaginary * sine, lower_real * sine + lower_imaginary * cosine
+					local upper_real, upper_imaginary = real[upper] or 0, imaginary[upper] or 0
+					real[lower], imaginary[lower], real[upper], imaginary[upper] = upper_real - product_real, upper_imaginary - product_imaginary, upper_real + product_real, upper_imaginary + product_imaginary
+					twiddle_index = twiddle_index + twiddle_step
 				end
 			end
 			span = span * 2
 		end
-		for i = 1, half do
-			local r, j = re[i] or 0, im[i] or 0
-			local power = (r * r + j * j) * scale * scale
-			decibels[i] = power > 1e-12 and to_decibels * log(power) or -120
+		for bin = 1, bin_count do
+			local real_part, imaginary_part = real[bin] or 0, imaginary[bin] or 0
+			local power = (real_part * real_part + imaginary_part * imaginary_part) * amplitude_scale * amplitude_scale
+			decibels[bin] = power > min_power and decibels_per_log * log(power) or MIN_DECIBELS
 		end
 		return decibels
 	end

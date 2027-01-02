@@ -1,11 +1,13 @@
--- tests/all.lua: runs all tests, several at the same time on at most a quarter of the cores, and prints what each printed once it is done.
--- SEED and COUNT choose the random sources for the parser, and how many; PROGRAMS: how many random programs the checker gets. Reads the repository's Lua
--- files, and checks them as ../all.lua does. Needs git.
+-- tests/all.lua: runs the tests that ../all.lua doesn't: those on randomly generated programs, and those that take too long for it. Several run at the
+-- same time on at most a quarter of the cores, and what each printed is printed once it is done. GitHub runs it every night (.github/workflows/random-tests.yml).
+-- SEED chooses the random programs and the random edits; COUNT: how many of the latter the parser gets; PROGRAMS: how many random programs the checker gets.
+-- A failure prints the seed and the program, so that it can become a written test case. Reads the repository's Lua files. Needs git.
 local outside = ...
 local programs = outside.programs()
 
 local function number(name, usual) return tonumber(programs.find_environment_variable(name)) or usual end
 local seed, count, amount = number("SEED", 1), number("COUNT", 20000), number("PROGRAMS", 400)
+outside.print(("SEED=%.0f COUNT=%d PROGRAMS=%d"):format(seed, count, amount))
 
 local jobs = {}
 -- What is printed of it if it fails, and the words that run it
@@ -17,20 +19,21 @@ local function test(name, ...)
 	for _, one in ipairs({ ... }) do words[#words + 1] = type(one) == "number" and ("%d"):format(one) or one end
 	add(table.concat(words, " "), programs.create_annotated_lua_command(words))
 end
+-- The longest jobs start first, so that none runs alone at the end.
+add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))
+test("readonly_kept", seed, math.floor(amount / 10))
+test("kept", seed, math.floor(amount / 10))
 -- Ten parts of a test that takes a seed and a number of programs
 for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "lines", 100 }, { "library", 10 }, { "filled_random", 20 }, { "readonly_random", 20 }, { "formatting", 0.5 } }) do
 	local each = math.floor(amount * one[2] / 10)
 	for part = 0, 9 do test(one[1], seed + part * each, each) end
 end
 for part = 0, 9 do test("moments", part, 10) end
-for name in ("runner facts rename file_moves attack filled known signatures patterns messages document deep hostile growth syntax conventions undeclared_functions readonly readonly_growth"):gmatch("%S+") do test(name) end
+test("deep")
 for part = 0, 9 do test("helper", seed + part, 25) end
 test("language_server", seed, 30)
-test("names", programs.native_path_from_path(programs.root))
 test("generated", seed, count)
-test("kept", seed, math.floor(amount / 10))
-test("readonly_kept", seed, math.floor(amount / 10))
-add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))
+test("cache", seed)
 add("processes", programs.create_annotated_lua_command({ "tests/kept.lua" }))
 
 -- As many files at a time as the arguments of a program can have: Windows takes 32767 characters, and Linux at least 128 KB.
@@ -44,18 +47,16 @@ for _, folder in ipairs(require("pdog.conventions").foreign) do asked[#asked + 1
 for path in programs.run_or_fail(asked, { working_directory = programs.root, output = "text" }):gmatch("[^%z]+") do
 	path = programs.native_path_from_path(programs.root .. "/" .. path)
 	if size + #path + 1 > MOST then
-		add("corpus", words)
+		add(("corpus, seed %.0f"):format(seed), words)
 		words, size = { unpack(head) }, length
 	end
 	words[#words + 1], size = path, size + #path + 1
 end
-add("corpus", words)
-add("names", programs.create_annotated_lua_command({ "all.lua" }))
+add(("corpus, seed %.0f"):format(seed), words)
 
 local most = math.floor((programs.count_available_processors() + 3) / 4)
 local all_good = programs.run_all(jobs, most, function(job, code, text)
 	if code ~= 0 then outside.print("FAIL " .. job.name) end
 	outside.print((text:gsub("\n+$", "")))
 end)
--- Not among the others, since it starts as many processes itself.
-return programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good
+return all_good

@@ -2,7 +2,7 @@
 --
 -- lower(facts_of, path) -> result
 --   facts_of(path): check.facts, of files that compile.lua has marked
---   result: { statements, needs, problems }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
+--   result: { statements, needs, problems, is_exported_interface(path, name) }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
 --     that it requires; whether the page needs them, and which of their types it names. problems: as in source_file.lua
 --
 -- known.lua, stale.lua, items.lua, expressions.lua, functions.lua, statements.lua and classes.lua each do a part of it. They share the
@@ -122,7 +122,7 @@ end
 local function take_comments_of_methods(c)
 	local last = 1
 	for _, node in ipairs(c.facts.chunk.body) do
-		if c.plan.done[node] and (node.type == "FunctionDecl" or node.type == "LocalFunction") then
+		if c.plan.done[node] and not c.plan.interface_member_statements[node] and (node.type == "FunctionDecl" or node.type == "LocalFunction") then
 			local groups
 			node.lead, groups = c.comments.take_leading(last, node)
 			for index = #groups, 1, -1 do
@@ -174,6 +174,8 @@ local function add_value(c, made, lead)
 		local id = c.id_of(item.value)
 		if not name then
 			c.refuse(item, "module_result")
+		elseif c.plan.exported_interfaces[name] then
+			-- Nothing is exported for it: who uses a member of it names the symbol.
 		elseif id and c.binding_of[id] then
 			names.use(c.module_scope, c.binding_of[id])
 			c.exports[name] = c.binding_of[id]
@@ -324,5 +326,6 @@ return function(facts_of, path)
 		top[#top + 1], before = one, one
 	end
 
-	return { statements = top, needs = needs, problems = problems }
+	local function is_exported_interface(other, name) return c.plan_of(other).exported_interfaces[name] ~= nil end
+	return { statements = top, needs = needs, problems = problems, is_exported_interface = is_exported_interface }
 end

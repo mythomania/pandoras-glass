@@ -29,7 +29,7 @@ end
 local function text_of(is)
 	--: is(is, controls.ControlProperties)
 	--: returns(String)
-	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value or "-") .. "/" .. (is.active or "-") .. "/" .. (is.selected and "yes" or "no")
+	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value_text or "-") .. "/" .. (is.active_item_key or "-") .. "/" .. (is.is_selected and "yes" or "no")
 end
 
 local function sorted(keys)
@@ -59,34 +59,34 @@ function M.run(seed, count, line)
 	local gone = {}
 	--: is(gone, List(String))
 	local source = {
-		count = function() return #ids end,
-		key_at = function(i) return ids[i] end,
-		index_of = function(id)
+		count_items = function() return #ids end,
+		find_key_at = function(i) return ids[i] end,
+		find_index_of = function(id)
 			for i, other in ipairs(ids) do if other == id then return i, true end end
 			return 1, false
 		end,
-		name = function(id) return name_of[id] or "" end,
+		get_name = function(id) return name_of[id] or "" end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local now = 0
 	local said, asks = "-", asking.new()
 	local choice, asked = choices.new(nil), asks:create_queries_for_source(source)
-	local list = lists.new({ name = "list", source = source, source_queries = asked, choice = choice,
-		open = function(keys) said = "open " .. sorted(keys) end, key = nil })
+	local list = lists.new({ name = "list", item_source = source, source_queries = asked, list_selection = choice,
+		open_items = function(keys) said = "open " .. sorted(keys) end, on_unhandled_key = nil })
 	local value = nil
 	--: is(value, Optional(String))
-	local select = selects.new({ name = "select", source = source, asked = asked, value = function() return value end,
-		set = function(key) value = key end })
+	local select = selects.new({ name = "select", item_source = source, source_queries = asked, get_selected_key = function() return value end,
+		on_key_selected = function(key) value = key end })
 	local items = {}
-	--: is(items, List(menus.Item))
+	--: is(items, List(menus.MenuItem))
 	for i, name in ipairs(NAMES) do
-		items[#items + 1] = { key = "m" .. i, name = name, disabled = i % 4 == 0, run = function() said = "ran " .. name end,
-			items = nil, checked_state = nil, line = nil }
+		items[#items + 1] = { key = "m" .. i, name = name, is_disabled = i % 4 == 0, run = function() said = "ran " .. name end,
+			list_submenu_items = nil, checked_state = nil, has_separator_above = nil }
 	end
 	local function none() return items end
-	items[#items + 1] = { key = "sub", name = "More", items = none, run = nil, checked_state = nil, disabled = nil, line = nil }
+	items[#items + 1] = { key = "sub", name = "More", list_submenu_items = none, run = nil, checked_state = nil, is_disabled = nil, has_separator_above = nil }
 	local later = timers.new()
-	local menu = menus.new({ name = "menu", items = function() return items end, item_queries = asks, timers = later, rtl = false })
+	local menu = menus.new({ name = "menu", list_items = function() return items end, item_query_queue = asks, timer_queue = later, is_right_to_left = false })
 
 	for step = 1, count do
 		now = now + roll(700)
@@ -100,17 +100,17 @@ function M.run(seed, count, line)
 		--: is(by, Optional(Number))
 		if roll(2) == 1 then text = TEXTS[roll(#TEXTS)] else key = KEYS[roll(#KEYS)] end
 		if key == "down" then by = 1 elseif key == "up" then by = -1 elseif roll(12) == 1 then by = roll(9) - 5 end
-		local e = { item_delta = by, key = key, text = text, shift = roll(4) == 1, ctrl = roll(5) == 1, alt = roll(12) == 1, super = false,
-			is_repeat = roll(8) == 1, time = now }
+		local e = { item_delta = by, key_name = key, text = text, is_shift_pressed = roll(4) == 1, is_ctrl_pressed = roll(5) == 1, is_alt_pressed = roll(12) == 1, is_super_pressed = false,
+			is_repeat = roll(8) == 1, time_ms = now }
 		--: is(e, controls.Key)
 		local one = ids[roll(20)] or "nothing"
 		if what <= 4 then
-			local is = list:is()
-			taken = is.key and is.key(e) and "taken" or "left"
+			local is = list:get_list_control()
+			taken = is.on_key and is.on_key(e) and "taken" or "left"
 		elseif what == 5 then
-			local press = list:option(one).press
+			local press = list:get_option_control(one).press
 			if press then
-				press({ x = 1, y = 1, w = 9, h = 9, count = roll(2), shift = roll(3) == 1, ctrl = roll(3) == 1, device = "mouse" })
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = roll(2), is_shift_pressed = roll(3) == 1, is_ctrl_pressed = roll(3) == 1, device = "mouse" })
 			end
 		elseif what == 6 and #ids > 1 then
 			local at = roll(#ids)
@@ -120,43 +120,43 @@ function M.run(seed, count, line)
 			local back = table.remove(gone)
 			if back then table.insert(ids, roll(#ids + 1), back) end
 		elseif what <= 9 then
-			local is = select:opened() and select:list() or select:is()
-			taken = is.key and is.key(e) and "taken" or "left"
+			local is = select:is_open() and select:get_list_control() or select:get_button_control()
+			taken = is.on_key and is.on_key(e) and "taken" or "left"
 		elseif what == 10 then
-			local press = select:option(one).press
-			if press and select:opened() then
-				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = "mouse" })
+			local press = select:get_option_control(one).press
+			if press and select:is_open() then
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = 1, is_shift_pressed = false, is_ctrl_pressed = false, device = "mouse" })
 			end
-		elseif what >= 13 and menu:opened() then
+		elseif what >= 13 and menu:get_open_state() then
 			-- The innermost that is open, or the one around it.
 			local at, sub = menu, items[#items]
-			while sub and roll(3) > 1 and at:get_submenu(sub):opened() do at = at:get_submenu(sub) end
+			while sub and roll(3) > 1 and at:get_submenu(sub):get_open_state() do at = at:get_submenu(sub) end
 			local item = items[roll(#items)]
-			local is = item and at:item(item)
-			local entered, left, press = is and is.entered, is and is.on_pointer_leave, is and is.press
+			local is = item and at:get_item_control(item)
+			local entered, left, press = is and is.on_pointer_enter, is and is.on_pointer_leave, is and is.press
 			if what <= 14 and entered then
-				entered({ x = roll(100), y = roll(100), in_x = 0, in_y = 0, open_overlay_boxes = { { x = 100, y = roll(100), w = 50, h = roll(90) }, { x = -50, y = 0, w = 50 - roll(9), h = 60 } }, was_over_element = roll(2) == 1 })
+				entered({ x = roll(100), y = roll(100), element_x = 0, element_y = 0, open_overlay_boxes = { { x = 100, y = roll(100), width = 50, height = roll(90) }, { x = -50, y = 0, width = 50 - roll(9), height = 60 } }, was_over_element = roll(2) == 1 })
 			elseif what == 15 and left then left()
 			elseif press then
-				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = 1, is_shift_pressed = false, is_ctrl_pressed = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })
 			end
 		else
-			local is = menu:is()
-			if menu:opened() then taken = is.key and is.key(e) and "taken" or "left"
-			else menu:show_menu(roll(2) == 1) end
+			local is = menu:get_menu_control()
+			if menu:get_open_state() then taken = is.on_key and is.on_key(e) and "taken" or "left"
+			else menu:open_menu(roll(2) == 1) end
 		end
 		asks:process_queries()
-		local next_ms, inner, open = later:run(now), menu, ""
+		local next_ms, inner, open = later:run_due_timers(now), menu, ""
 		for _ = 1, 9 do
 			local sub = items[#items]
-			if inner:opened() and sub then inner, open = inner:get_submenu(sub), open .. "/" .. (inner.active or "-") end
+			if inner:get_open_state() and sub then inner, open = inner:get_submenu(sub), open .. "/" .. (inner.active_key or "-") end
 		end
-		local saved = choice:out()
-		local parts = { tostring(step), taken, said, table.concat(saved.keys, ","), saved.active or "-", saved.from or "-",
-			("%d"):format(choice.count), sorted(list:list_selected_keys()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",
-			text_of(select:is()), text_of(select:list()), menu:opened() and "menu" or "-", open, ("%d"):format(next_ms or -1),
-			sorted(choice.changes:since(before[1] or 0)), sorted(select.changes:since(before[2] or 0)),
-			sorted(menu.changes:since(before[3] or 0)) }
+		local saved = choice:create_saved_state()
+		local parts = { tostring(step), taken, said, table.concat(saved.selected_keys, ","), saved.active_key or "-", saved.range_start_key or "-",
+			("%d"):format(choice.selected_count), sorted(list:list_selected_keys()), text_of(list:get_list_control()), text_of(list:get_option_control(ids[1] or "nothing")), value or "-",
+			text_of(select:get_button_control()), text_of(select:get_list_control()), menu:get_open_state() and "menu" or "-", open, ("%d"):format(next_ms or -1),
+			sorted(choice.changes:list_changed_keys_since(before[1] or 0)), sorted(select.changes:list_changed_keys_since(before[2] or 0)),
+			sorted(menu.changes:list_changed_keys_since(before[3] or 0)) }
 		--: is(parts, List(String))
 		line(table.concat(parts, "|"))
 	end
