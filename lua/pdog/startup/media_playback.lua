@@ -74,12 +74,13 @@ return function(app_settings, get_path_from_address, log_message, file_system, m
 	local stage = require("pdog.exclusive_playback").new()
 	local bus = connect_dbus
 	-- Cover art for the desktop goes into XDG_RUNTIME_DIR, which is in memory and only this user's.
-	local cover_art_files = nil --: is(cover_art_files, Optional(create_mpris_cover_art_files.MprisCoverArtFiles))
+	local provide_cover_art_file, delete_own_cover_art_directory = nil, nil
+	--: is(provide_cover_art_file, Optional(Function({ String, Function({ String, Function({}, {}) }, {}) }, {}))); is(delete_own_cover_art_directory, Optional(Function({}, {})))
 	if runtime_folder_path and lock_directory_exclusively then
 		local encode_jpeg, png_encoder = require("image.jpeg_encoder").create_jpeg_encoder(memory_allocator), require("draw.png_encoder")(memory_allocator)
 		local cover_art_encoded_image_cache = require("image.encoded_image_cache").create_cache({ event_loop = event_loop, encode_jpeg = function(image, pause) return encode_jpeg(image, pause) end,
 			encode_png = function(image, pause) return png_encoder.encode_image(image, { pause = pause }) end })
-		cover_art_files = create_mpris_cover_art_files(open_video, cover_art_encoded_image_cache.encode_as_png, file_system.create_private_directories, file_system.list_directory, function(path, bytes)
+		provide_cover_art_file, delete_own_cover_art_directory = create_mpris_cover_art_files(open_video, cover_art_encoded_image_cache.encode_as_png, file_system.create_private_directories, file_system.list_directory, function(path, bytes)
 			--: is(path, String); is(bytes, String)
 			--: returns(Boolean)
 			local new_file = file_system.create_private_file(path)
@@ -90,7 +91,7 @@ return function(app_settings, get_path_from_address, log_message, file_system, m
 			return is_file_written == true
 		end, file_system.remove_file_or_link, file_system.remove_empty_directory, lock_directory_exclusively, runtime_folder_path .. "/pdog-cover-art", ("%.0f-%.0f"):format(get_current_unix_seconds(), event_loop.now_ms()))
 	end
-	require("pdog.startup.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = event_loop.schedule, now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, provide_cover_art_file = cover_art_files and cover_art_files.provide_cover_art_file or nil })
+	require("pdog.startup.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = event_loop.schedule, now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, provide_cover_art_file = provide_cover_art_file })
 	-- What moves with the sound that plays (pdog.audio_level_animation).
 	local function sound_display()
 		--: returns(moving_levels.Display)
@@ -120,7 +121,7 @@ return function(app_settings, get_path_from_address, log_message, file_system, m
 	end)
 	local function delete_cover_art_directory()
 		--: returns()
-		if cover_art_files then cover_art_files.delete_cover_art_directory() end
+		if delete_own_cover_art_directory then delete_own_cover_art_directory() end
 	end
 	local out = { delete_cover_art_directory = delete_cover_art_directory, playback_stage = stage, playback_volumes = volumes, read_film_container_metadata = film_facts, get_sound_visualization_display = sound_display, show_sound_visualization = show_sound,
 		sound_peak_service = sound_peaks, sound_tile_voices = sound_voices, spectrogram_tile_service = spectrogram_tiles, get_spectrogram_appearance = spectrogram_look, spectrogram_views = spectrograms } --: is(out, MediaPlayback)

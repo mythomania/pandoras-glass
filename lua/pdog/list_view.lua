@@ -139,6 +139,7 @@ Feed.sign = {} --: is_interface_field(Feed.sign, Optional(Function({ String }, {
 --:   index_of = Function({ String }, { Optional(Number) }),
 --:   find_next_or_previous_target_key = Function({ String, Number }, { Optional(String) }),
 --: }
+--: extends(Order, arranged.NextOrPreviousTargetFinder)
 --: Shown = {
 --:   view = way.View,
 --:   came = Function({ Has, Optional(String) }, {}),

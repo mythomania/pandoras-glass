@@ -6,11 +6,10 @@
 -- removes the files when pdog quits, and a directory that nothing has locked, left by a pdog that ended without that, is removed by the next one that starts.
 --
 --   create_mpris_cover_art_files(open_video, encode_png, create_private_directories, list_directory, write_private_file, remove_file_or_link,
---       remove_empty_directory, lock_directory_exclusively, shared_cover_art_directory_path, own_cover_art_directory_name) -> MprisCoverArtFiles
+--       remove_empty_directory, lock_directory_exclusively, shared_cover_art_directory_path, own_cover_art_directory_name) -> provide_cover_art_file, delete_cover_art_directory
 --     open_video: linux.system's open_film. encode_png: image.encoded_image_cache's encode_as_png. write_private_file(path, bytes) -> whether the file was
 --     created, with these bytes, for this user only to read. lock_directory_exclusively: computer.platform_interface's. The other functions on files are
 --     files.file_system's. own_cover_art_directory_name: the start of this pdog's directory's name
---   MprisCoverArtFiles:
 --     provide_cover_art_file(media_file_path, announce_cover_art_file): calls announce_cover_art_file(image_file_path, remove_cover_art_file) later, if the media
 --       file has cover art that could be read and written
 --     delete_cover_art_directory(): removes this pdog's files, and nothing is written after it
@@ -25,19 +24,13 @@ local MAX_COVER_ART_SIDE_PIXELS = 512
 
 local floor, max, min = math.floor, math.max, math.min
 
---: MprisCoverArtFiles = {
---:   provide_cover_art_file = Function({ String, Function({ String, Function({}, {}) }, {}) }, {}),
---:   delete_cover_art_directory = Function({}, {}),
---: }
---: is_data_type(MprisCoverArtFiles)
-
 return function(open_video, encode_png, create_private_directories, list_directory, write_private_file, remove_file_or_link, remove_empty_directory, lock_directory_exclusively, shared_cover_art_directory_path, own_cover_art_directory_name)
 	--: is(open_video, Function({ media_source.MediaSource, video_readers.VideoOpenedCallback }, {})); is(encode_png, Function({ pixel_images.PixelImage, results.ResultCallback(String) }, { results.Operation }))
 	--: is(create_private_directories, Function({ String }, { Optional(Boolean), Optional(String) })); is(list_directory, Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }))
 	--: is(write_private_file, Function({ String, String }, { Boolean })); is(remove_file_or_link, Function({ String }, { Optional(Boolean), Optional(String) }))
 	--: is(remove_empty_directory, Function({ String }, { Optional(Boolean), Optional(String) })); is(lock_directory_exclusively, Function({ String }, { Optional(Function({}, {})) }))
 	--: is(shared_cover_art_directory_path, String); is(own_cover_art_directory_name, String)
-	--: returns(MprisCoverArtFiles)
+	--: returns(Function({ String, Function({ String, Function({}, {}) }, {}) }, {}), Function({}, {}))
 	local own_cover_art_directory_path, unlock_own_cover_art_directory = nil, nil --: is(own_cover_art_directory_path, Optional(String)); is(unlock_own_cover_art_directory, Optional(Function({}, {})))
 	local cover_art_file_count, is_cover_art_deleted = 0, false
 
@@ -111,5 +104,5 @@ return function(open_video, encode_png, create_private_directories, list_directo
 		if directory_path and unlock_directory then remove_locked_cover_art_directory(directory_path, unlock_directory) end
 	end
 
-	return { provide_cover_art_file = provide_cover_art_file, delete_cover_art_directory = delete_cover_art_directory }
+	return provide_cover_art_file, delete_cover_art_directory
 end

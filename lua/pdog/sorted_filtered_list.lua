@@ -40,6 +40,8 @@ end
 --:   fits = Function({ String }, { Boolean }),
 --: }
 --: is_data_type(Filing)
+--: NextOrPreviousTargetFinder = { find_next_or_previous_target_key = Function({ String, Number }, { Optional(String) }) }
+--: is_data_type(NextOrPreviousTargetFinder)
 --: Arranged = {
 --:   show = Function({ Contents, Filing }, {}),
 --:   came = Function({ Contents }, { List(String), List(String) }),
@@ -54,6 +56,7 @@ end
 --:   index_of = Function({ String }, { Number, Boolean }),
 --:   stays = Function({ String, Boolean }, { Optional(String), Boolean }),
 --: }
+--: extends(Arranged, NextOrPreviousTargetFinder)
 
 local NOTHING = { keys = function() return {} end, mark = function() return nil end } --: is(NOTHING, Contents)
 
