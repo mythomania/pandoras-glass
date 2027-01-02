@@ -234,6 +234,12 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   Edit and Share are groups shown in the row; one more level; an action can be in several and says which.
 - **What a change applies to:** everything, a type, an item or a place, as settled.md says for all defaults. "the unit of manipulation must be the decision". To choose it,
   "worst case a dialog that says 'apply to x'/'apply to y' and/or a list of changes you can review later. better controls we can figure out as low prio".
+- **One settings cascade** for everything: "arbitrary layers (tab, device etc), layer ordering, settings presets... of course as compositions that produce an 'all your settings'". Prior art: the user's
+  SillyTavern fork, `src/settings-cascade.js`. A layer is an incomplete set of settings, and a preset is a layer that somebody turns on. The layer order and the presets that are on are settings themselves
+  ("if it *is* a setting then it's trivial to reorder"), resolved as there: from the default order, repeated until nothing changes; a cycle stops at the first repeat and is shown. The built-in defaults
+  are always last. Each value keeps the name of its layer. A preset that is turned on is put into the order right above the layer it was turned on in, so that it takes effect.
+  A web page gets the layers, not only the resulting values, and writes to those that its device was handed. Today only `appearance` has layers, the page keeps its own in the browser only, and the button
+  row has separate handling per file type. Declared state has layers of its own, which should use the same composition.
 - **The app doesn't have to understand code that somebody wrote** ("we dont have to fucking understand all code"). Changes on screen use the same code generation as automations.
 - **The user's Quickshell setup is the measure** ("isnt the same true for pdog vs all of qml"): its bar, clock, crank and panorama have to be possible to write as user code. pdog's own views are written
   the same way. Needed: values that update when what they depend on changes, composition, animation, input, drawing, shaders, 3D, windows at screen edges, notifications, sound, battery.
