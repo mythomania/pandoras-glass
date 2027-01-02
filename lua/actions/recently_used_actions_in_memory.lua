@@ -1,4 +1,5 @@
 -- Implements actions.recently_used_actions in memory. Whoever constructs it saves the IDs.
+local action_use_history_erasers = require("actions.action_use_history_eraser")
 local condition_variables = require("condition_variable")
 local recently_used_actions = require("actions.recently_used_actions")
 
@@ -11,10 +12,11 @@ local M = {}
 --: }
 --: is_data_type(InMemoryRecentlyUsedActionsDependencies)
 --: extends(InMemoryRecentlyUsedActionsDependencies, condition_variables.ConditionVariableDependency)
+--: extends(InMemoryRecentlyUsedActionsDependencies, recently_used_actions.SavedRecentlyUsedActions)
 
 function M.create_in_memory_recently_used_actions(dependencies)
 	--: is(dependencies, InMemoryRecentlyUsedActionsDependencies)
-	--: returns(recently_used_actions.RecentlyUsedActionsReader, recently_used_actions.ActionUseRecorder)
+	--: returns(recently_used_actions.RecentlyUsedActionsReader, recently_used_actions.ActionUseRecorder, action_use_history_erasers.ActionUseHistoryEraser)
 	local recent_action_ids, recent_actions_change = dependencies.saved_recently_used_action_ids, dependencies.create_condition_variable()
 	local function get_state_id()
 		--: returns(String)
@@ -39,7 +41,13 @@ function M.create_in_memory_recently_used_actions(dependencies)
 		recent_actions_change.resume_waiting_tasks()
 		return true, nil
 	end } --: is(action_use_recorder, recently_used_actions.ActionUseRecorder)
-	return recently_used_actions_reader, action_use_recorder
+	local action_use_history_eraser = { erase_action_use_history = function()
+		recent_action_ids = {}
+		dependencies.save_recently_used_action_ids(recent_action_ids)
+		recent_actions_change.resume_waiting_tasks()
+		return true, nil
+	end } --: is(action_use_history_eraser, action_use_history_erasers.ActionUseHistoryEraser)
+	return recently_used_actions_reader, action_use_recorder, action_use_history_eraser
 end
 
 return M
