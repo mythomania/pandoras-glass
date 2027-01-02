@@ -21,7 +21,8 @@ local M = {}
 --: is_data_type(CachedPreview)
 -- find_preview(path, side, callback): Calls callback(cached_preview) for the file in its current state. side: The largest displayed side in
 -- device pixels.
--- forget_previews(path): Deletes the previews of a file that was deleted for good, whichever program made them.
+-- forget_previews(path): Deletes the previews of a file that was deleted for good, whichever program made them. If it was a folder, also
+-- those of the files that were in it.
 local PreviewCache = {} --: is_interface(PreviewCache)
 function PreviewCache.find_preview(file_path, max_displayed_side_px, on_preview_found)
 	--: is(file_path, String)
