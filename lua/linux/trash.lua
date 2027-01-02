@@ -1,7 +1,7 @@
 -- Implements files.trash with the trash that the desktops on Linux share (specifications.freedesktop.org/trash, 1.0).
 --
 -- Lists the home trash and, on every mounted file system, "$topdir/.Trash/$uid" (only if ".Trash" is a real directory with the sticky bit)
--- and "$topdir/.Trash-$uid". Only moves items to the home trash and ".Trash-$uid".
+-- and "$topdir/.Trash-$uid". Moves items to the home trash, and on other file systems to ".Trash/$uid" if it can be used, else to ".Trash-$uid".
 local days = require("times.days")
 local folder = require("folders.folder")
 local move_items = require("files.move_items")
@@ -70,17 +70,42 @@ local function create_trash(options)
 		return item_path == "/" and "" or item_path
 	end
 
-	local function create_trash_directory(item_path)
-		--: is(item_path, String)
+	local shared_trash_suffix = "/.Trash/" .. options.user_id
+
+	-- Returns the user's trash directory in "$topdir/.Trash", which needn't exist yet. The specification requires that ".Trash" has the sticky
+	-- bit and isn't a link. nil if it can't be used, also if the user's own directory is a link, which wouldn't be listed.
+	local function find_user_directory_in_shared_trash(top_path)
+		--: is(top_path, String)
+		--: returns(Optional(String))
+		local status = files.status(top_path .. "/.Trash")
+		if not status or status.file_type ~= "dir" or not status.has_sticky_bit or files.is_link(top_path .. "/.Trash") then return nil end
+		local user_directory = top_path .. shared_trash_suffix
+		return not files.is_link(user_directory) and user_directory or nil
+	end
+
+	local function create_subdirectories(trash_path, top_path)
+		--: is(trash_path, String)
+		--: is(top_path, String)
 		--: returns(Optional(TrashDirectory), Optional(String))
-		local top_path = find_top_directory(item_path)
-		local trash_path = top_path and top_path .. user_trash_suffix or home_trash_path
-		local trash_directory = { files_path = trash_path .. "/files", info_path = trash_path .. "/info", top_path = top_path or "" } --: is(trash_directory, TrashDirectory)
+		local trash_directory = { files_path = trash_path .. "/files", info_path = trash_path .. "/info", top_path = top_path } --: is(trash_directory, TrashDirectory)
 		for _, directory_path in ipairs({ trash_directory.files_path, trash_directory.info_path }) do
 			local is_created, error_message = files.create_private_directories(directory_path)
 			if not is_created then return nil, directory_path .. " can't be created: " .. tostring(error_message) end
 		end
 		return trash_directory, nil
+	end
+
+	local function create_trash_directory(item_path)
+		--: is(item_path, String)
+		--: returns(Optional(TrashDirectory), Optional(String))
+		local top_path = find_top_directory(item_path)
+		if not top_path then return create_subdirectories(home_trash_path, "") end
+		local shared_path = find_user_directory_in_shared_trash(top_path)
+		if shared_path then
+			local shared_directory = create_subdirectories(shared_path, top_path)
+			if shared_directory then return shared_directory, nil end
+		end
+		return create_subdirectories(top_path .. user_trash_suffix, top_path)
 	end
 
 	local function create_info_text(item_path, top_path, trashed_at_unix_seconds)
@@ -125,7 +150,6 @@ local function create_trash(options)
 	end
 
 	local move_item = move_items({ get_folder = options.get_folder, files = files })
-	local shared_trash_suffix = "/.Trash/" .. options.user_id
 
 	local function is_in_trash(path)
 		--: is(path, String)
@@ -167,8 +191,8 @@ local function create_trash(options)
 			if not mount_path or not file_system_type or IGNORED_FILE_SYSTEMS[file_system_type] then continue end
 			local top_path = unescape_mount_path(mount_path)
 			if top_path == "/" then top_path = "" end
-			local shared_trash_status = files.status(top_path .. "/.Trash")
-			if shared_trash_status and shared_trash_status.file_type == "dir" and shared_trash_status.has_sticky_bit then add(top_path .. shared_trash_suffix, top_path) end
+			local shared_path = find_user_directory_in_shared_trash(top_path)
+			if shared_path then add(shared_path, top_path) end
 			add(top_path .. user_trash_suffix, top_path)
 		end
 		return trash_directories

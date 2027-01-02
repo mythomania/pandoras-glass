@@ -495,7 +495,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
 - Not asked for: a place in the info panel for a window's notices and their details (which textures, which items); a help page or expandable part for the sharing window's five paragraphs; a
   progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
-- The trash of a shared folder on another disk (`.Trash/$uid`) is shown, but "Move to trash" makes `.Trash-$uid` there.
 - History has no times for typing from before the last start.
 - Sound connections with chat programs, from public reports, never tried with a real client. The official Discord client records shared audio with one PulseAudio-protocol stream per playing program
   (`application.name` "discord_capture", `media.name` "game capture"; voice input is "WEBRTC VoiceEngine" / "recStream"), so it misses programs that use PipeWire directly; unknown whether it
