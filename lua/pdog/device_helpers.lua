@@ -12,6 +12,7 @@ local schema_settings = require("data.schema_settings")
 local schemas = require("data.schemas")
 
 --: Options = { settings = Function({}, { schema_settings.Settings }), list = Function({}, { Optional(String) }), kept = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(tools, o)
 	--: is(tools, results.EventLoop); is(o, Options)

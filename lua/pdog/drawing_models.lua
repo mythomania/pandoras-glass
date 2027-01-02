@@ -33,6 +33,7 @@ local UNREAD = "Can't read this model."
 --: Options = { tools = results.EventLoop, memory = memories.Memory, opening = model_opening.Opening, on_disk = Function({ String }, { model_opening.File }), written = written_of.EncodedImageCache, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
 --:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.InitialViewOptions }) }
+--: is_data_type(Options)
 
 function M.create_model_cache()
 	--: returns(All)

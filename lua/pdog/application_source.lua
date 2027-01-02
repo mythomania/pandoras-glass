@@ -11,6 +11,7 @@ local results = require("results")
 local sources = require("pdog.palette_sources")
 
 --: Options = { id = String, label = String, scope = List(String), tools = results.EventLoop, load = Function({}, { applications.Applications }), say = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local FRESH_MS = 5 * 60 * 1000
 

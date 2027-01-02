@@ -8,6 +8,7 @@ local names = require("unicode.character_names")
 local MAX_LIST_SIZE = 2 ^ 24
 
 --: Options = { read_file = Function({ String }, { Optional(String) }), memory = memories.Memory, root = String }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

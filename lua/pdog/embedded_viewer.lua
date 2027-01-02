@@ -22,6 +22,7 @@ local M = {}
 
 --: local Control = presentations.Control
 --: Options = { person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
+--: is_data_type(Options)
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
 --: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(controls.Box) }), controls = Function({}, { List(Control) }) }
 

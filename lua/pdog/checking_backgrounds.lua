@@ -12,6 +12,7 @@ local M = {}
 local SIDE = 16
 
 --: Options = { read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), home = String, told = Function({ String, String }, {}) }
+--: is_data_type(Options)
 --: Checking = { check = Function({ String }, {}), check_all = Function({ List(declared_settings.Layer) }, {}) }
 
 function M.new(o)

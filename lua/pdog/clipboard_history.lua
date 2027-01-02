@@ -44,11 +44,47 @@ local M = {}
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext }, {}) }
 -- show: the clipboard history, without a window to paste into.
---: Switch = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}), days = Function({}, { Optional(Number) }) }
---: Others = { is_on = Function({}, { Boolean }), uses_x11 = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
+local Switch = {} --: is_interface(Switch)
+function Switch.is_on()
+	--: returns(Boolean)
+end
+function Switch.set(is_clipboard_history_on)
+	--: is(is_clipboard_history_on, Boolean)
+	--: returns()
+end
+function Switch.days()
+	--: returns(Optional(Number))
+end
+local Others = {} --: is_interface(Others)
+function Others.is_on()
+	--: returns(Boolean)
+end
+function Others.uses_x11()
+	--: returns(Boolean)
+end
+function Others.needs_x11()
+	--: returns(Boolean)
+end
+function Others.set(is_remembering_other_programs)
+	--: is(is_remembering_other_programs, Boolean)
+	--: returns()
+end
+function Others.name_of(application_id)
+	--: is(application_id, String)
+	--: returns(String)
+end
+function Others.leaves_out(application_id)
+	--: is(application_id, String)
+	--: returns(Boolean)
+end
+function Others.leave_out(application_id, is_application_excluded)
+	--: is(application_id, String); is(is_application_excluded, Boolean)
+	--: returns()
+end
 --: Options = { history = histories.History, reach = reaching.ResourceClient, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.SearchableList }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.StorageProperties }),
 --:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.ItemThumbnail) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Copies = { known = Function({ List(thing.Resource) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.DataSource }), tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.DataSource }, { selections.DataSource }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Resource) }, { Optional(selections.DataSource) }), actions_of = Function({ List(thing.Resource), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"

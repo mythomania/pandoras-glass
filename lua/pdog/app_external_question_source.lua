@@ -5,6 +5,7 @@ local external_question_sources = require("pdog.external_question_source")
 local M = {}
 
 --: AppExternalQuestionSourceDependencies = { external_question_access = external_question_sources.ExternalQuestionAccess, create_condition_variable = Function({}, { condition_variables.ConditionVariable }) }
+--: is_data_type(AppExternalQuestionSourceDependencies)
 --: extends(AppExternalQuestionSourceDependencies, condition_variables.ConditionVariableDependency)
 
 -- Also returns a function to call when the questions, or what is known about them, may have changed.

@@ -32,6 +32,7 @@ local M = {}
 --:   knows_metadata = Boolean,
 --:   scopes = Optional(Function({}, { List(String) })),
 --: }
+--: is_data_type(Options)
 
 --: local Offered = { value = String, note = Optional(String) }
 

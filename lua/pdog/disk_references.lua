@@ -53,6 +53,7 @@ local M = {}
 --:   now_unix_seconds = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 --: Kept = {
 --:   key_for = Function({ String }, { String }),
 --:   key_at = Function({ String }, { Optional(String) }),

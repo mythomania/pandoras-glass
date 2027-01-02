@@ -19,6 +19,7 @@ local seens = require("pdog.theme")
 local M = {}
 
 --: Options = { first = declared.Fields, settings = own_settings.Settings, usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
+--: is_data_type(Options)
 --: Looks = {
 --:     get_theme = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }),
 --:     seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Theme })),

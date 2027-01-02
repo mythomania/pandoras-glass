@@ -18,12 +18,15 @@ local M = {}
 
 --: Field = { label = String, is_password = Boolean }
 --: Options = { now_ms = Optional(Function({}, { Number })), seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Other = {
 --:   text = String,
 --:   is_destructive = Optional(Boolean),
 --:   run = Function({}, {}),
 --: }
+--: is_data_type(Other)
 --: Asked = { field = Optional(Field), typed = Optional(Function({ String }, {})), other = Optional(Other), is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, description = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
+--: is_data_type(Asked)
 
 local WIDE, HIGH = 460, 290
 
