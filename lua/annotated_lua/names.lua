@@ -532,6 +532,8 @@ local function checker(data, inside, files)
 				expressions(node.call.args)
 				-- An interface that is declared as code is a type with the name of its local.
 				local target = name == "is_interface" and node.call.args[1]
+				-- `is_interface(Repository(T))` names one with type parameters.
+				if target and target.type == "Call" then target = target.callee end
 				local interface_local = target and target.type == "Name" and declarations[target]
 				if type(interface_local) == "table" and interface_local.type == "Id" then
 					if types[target.name] then report(target, "the type '" .. target.name .. "' is declared twice", types[target.name].from) end

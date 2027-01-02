@@ -369,7 +369,7 @@ function ResourceServer:open_content(address, callback)
 		local size_bytes = type(object_value) == "table" and object_value.discriminator == "object" and object_value.fields.size_bytes or nil
 		local content_reader = { size_bytes = type(size_bytes) == "number" and size_bytes or nil, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
 			-- The result path can be empty because bytes contain no objects.
-			return read_part_method.call({ discriminator = "object", fields = { from_byte = start_offset, count_bytes = byte_count } }, "", function(part_result)
+			return read_part_method.call({ discriminator = "object", fields = { from_byte = start_offset, byte_count = byte_count } }, "", function(part_result)
 				if part_result.discriminator == "bytes" then return on_bytes(results.success(part_result.bytes)) end
 				if part_result.discriminator == "done" then return on_bytes(results.failed("The response has no content.")) end
 				on_bytes(part_result)

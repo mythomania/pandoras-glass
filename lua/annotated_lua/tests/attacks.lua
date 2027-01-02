@@ -1,5 +1,74 @@
 -- Programs written to get past the checker: { name, outcome, source }. source: of main.lua, or { main, [module] }.
 -- outcome: "refused", or "passes", for good programs that are easily refused; or "hole": accepted although it uses a value as the wrong kind.
+local REPOSITORY = [==[
+local Repository = {} --: is_interface(Repository(T))
+function Repository.add(item)
+	--: is(item, T)
+	--: returns(Number)
+end
+function Repository.get(id)
+	--: is(id, Number)
+	--: returns(Optional(T))
+end
+Repository.label = {} --: is_interface_field(Repository.label, String)
+Repository.first = {} --: is_interface_field(Repository.first, Optional(T))
+local M = { Repository = Repository }
+function M.memory_repository(label)
+	--: is(label, String)
+	--: returns(Repository(T))
+	local items = {} --: is(items, List(T))
+	return { label = label, first = nil,
+		add = function(item) items[#items + 1] = item return #items end,
+		get = function(id) return items[id] end }
+end
+return M
+]==]
+local USES_REPOSITORY = [==[
+local r = require("repo")
+--: Song = { name = String }
+--: Film = { title = String }
+]==]
+local function with_repository(code) return { repo = REPOSITORY, main = USES_REPOSITORY .. code } end
+
+local STORE = [==[
+--: Song = { name = String }
+--: Film = { title = String }
+local Store = {} --: is_interface(Store(T))
+function Store.put(item)
+	--: is(item, T)
+	--: returns()
+end
+function Store.take()
+	--: returns(Optional(T))
+end
+]==]
+local function with_store(name, wanted, code) return { "102 interface with a type parameter: " .. name, wanted, STORE .. code } end
+
+local STORES_MODULE = [==[
+local M = {}
+local Store = {} --: is_interface(Store(T))
+function Store.put(item)
+	--: is(item, T)
+	--: returns()
+end
+function Store.take()
+	--: returns(Optional(T))
+end
+M.Store = Store
+function M.memory()
+	--: returns(Store(T))
+	local items = {} --: is(items, List(T))
+	return { put = function(item) items[#items + 1] = item end, take = function() return items[#items] end }
+end
+return M
+]==]
+local SHARED_STORE_MODULE = [==[
+local stores = require("stores")
+local M = {}
+M.shared = stores.memory()
+return M
+]==]
+
 return {
 { "a closure before the field is set", "refused", [[
 local t = {}
@@ -18604,4 +18673,373 @@ local function f(x, y) --: is(x, True); is(y, Boolean)
 	f(y, y)
 end
 f(true, true)]] },
+{ "102 interface with a type parameter: specific", "passes", with_repository([==[
+local songs = r.memory_repository("s") --: is(songs, r.Repository(Song))
+songs.add({ name = "a" })
+local s = songs.get(1)
+return s and s.name:upper()]==]) },
+{ "102 interface with a type parameter: inferred", "passes", with_repository([==[
+local songs = r.memory_repository("s")
+songs.add({ name = "a" })
+local s = songs.get(1)
+return s and s.name:upper()]==]) },
+{ "102 interface with a type parameter: wrong add", "refused", with_repository([==[
+local songs = r.memory_repository("s") --: is(songs, r.Repository(Song))
+local film = { title = "x" } --: is(film, Film)
+songs.add(film)]==]) },
+{ "102 interface with a type parameter: wrong read", "refused", with_repository([==[
+local songs = r.memory_repository("s") --: is(songs, r.Repository(Song))
+songs.add({ name = "a" })
+local s = songs.get(1)
+return s and s.title:upper()]==]) },
+{ "102 interface with a type parameter: inferred mix", "refused", with_repository([==[
+local songs = r.memory_repository("s")
+songs.add(1)
+songs.add("a")
+local s = songs.get(1)
+return s and s + 1]==]) },
+{ "102 interface with a type parameter: missing nil check", "refused", with_repository([==[
+local songs = r.memory_repository("s") --: is(songs, r.Repository(Song))
+return songs.get(1).name:upper()]==]) },
+{ "102 interface with a type parameter: nominal", "refused", { repo = REPOSITORY, main = USES_REPOSITORY .. [==[
+local Other = {} --: is_interface(Other(T))
+function Other.add(item)
+	--: is(item, T)
+	--: returns(Number)
+end
+local function use(o)
+	--: is(o, Other(Song))
+	--: returns(Number)
+	return o.add({ name = "a" })
+end
+local songs = r.memory_repository("s") --: is(songs, r.Repository(Song))
+use(songs)
+return Other]==] } },
+{ "102 interface with a type parameter: generic function", "passes", with_repository([==[
+local function copy(from, to)
+	--: is(from, r.Repository(T)); is(to, r.Repository(T))
+	--: returns()
+	local one = from.get(1)
+	if one then to.add(one) end
+	to.first = from.first
+end
+local a = r.memory_repository("a") --: is(a, r.Repository(Song))
+local b = r.memory_repository("b") --: is(b, r.Repository(Song))
+copy(a, b)
+return b]==]) },
+{ "102 interface with a type parameter: generic function mismatch", "refused", with_repository([==[
+local function copy(from, to)
+	--: is(from, r.Repository(T)); is(to, r.Repository(T))
+	--: returns()
+	local one = from.get(1)
+	if one then to.add(one) end
+end
+local a = r.memory_repository("a") --: is(a, r.Repository(Song))
+local b = r.memory_repository("b") --: is(b, r.Repository(Film))
+copy(a, b)]==]) },
+{ "102 interface with a type parameter: generic function body: wrong T", "refused", with_repository([==[
+local function put(to)
+	--: is(to, r.Repository(T))
+	--: returns()
+	to.add(1)
+end
+return put]==]) },
+{ "102 interface with a type parameter: generic function body: two Ts", "refused", with_repository([==[
+local function copy(from, to)
+	--: is(from, r.Repository(T)); is(to, r.Repository(T2))
+	--: returns()
+	local one = from.get(1)
+	if one then to.add(one) end
+end
+return copy]==]) },
+{ "102 interface with a type parameter: literal implementation", "passes", with_repository([==[
+local items = {} --: is(items, List(Song))
+local songs = { label = "x", first = nil, add = function(item) items[#items+1] = item return 1 end, get = function(id) return items[id] end } --: is(songs, r.Repository(Song))
+songs.add({ name = "a" })
+local s = songs.get(1)
+return s and s.name:upper()]==]) },
+{ "102 interface with a type parameter: literal implementation wrong", "refused", with_repository([==[
+local songs = { label = "x", first = nil, add = function(item) return item.title:len() end, get = function(id) return nil end } --: is(songs, r.Repository(Song))
+return songs]==]) },
+{ "102 interface with a type parameter: invariance", "refused", { repo = REPOSITORY, main = USES_REPOSITORY .. [==[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+local function add_animal(to)
+	--: is(to, r.Repository(Animal))
+	--: returns()
+	to.add({ name = "Tom" })
+end
+local dogs = r.memory_repository("d") --: is(dogs, r.Repository(Dog))
+add_animal(dogs)
+local d = dogs.get(1)
+return d and d.age + 1]==] } },
+{ "102 interface with a type parameter: without argument", "refused", with_repository([==[
+local songs = r.memory_repository("s") --: is(songs, r.Repository)
+return songs]==]) },
+{ "102 interface with a type parameter: extends specific", "passes", with_repository([==[
+local Songs = {} --: is_interface(Songs); extends(Songs, r.Repository(Song))
+function Songs.add(item)
+	--: is(item, Song)
+	--: returns(Number)
+end
+function Songs.get(id)
+	--: is(id, Number)
+	--: returns(Optional(Song))
+end
+Songs.label = {} --: is_interface_field(Songs.label, String)
+Songs.first = {} --: is_interface_field(Songs.first, Optional(Song))
+local function use(repo)
+	--: is(repo, r.Repository(T))
+	--: returns(Optional(T))
+	return repo.get(1)
+end
+local function go(songs)
+	--: is(songs, Songs)
+	--: returns(String)
+	local s = use(songs)
+	return s and s.name:upper() or ""
+end
+return { Songs = Songs, go = go }]==]) },
+{ "102 interface with a type parameter: extends specific wrong member", "refused", with_repository([==[
+local Songs = {} --: is_interface(Songs); extends(Songs, r.Repository(Song))
+function Songs.add(item)
+	--: is(item, Film)
+	--: returns(Number)
+end
+function Songs.get(id)
+	--: is(id, Number)
+	--: returns(Optional(Song))
+end
+Songs.label = {} --: is_interface_field(Songs.label, String)
+Songs.first = {} --: is_interface_field(Songs.first, Optional(Song))
+return Songs]==]) },
+{ "102 interface with a type parameter: class", "passes", with_repository([==[
+local Songs = {}
+Songs.__index = Songs
+function Songs:add(item)
+	--: is(item, Song)
+	self.last = item
+	return 1
+end
+local function make()
+	local songs = setmetatable({ last = nil }, Songs)
+	return { label = "x", first = nil, add = function(item) --: is(item, Song)
+		return songs:add(item) end, get = function(id) return songs.last end }
+end
+local repo = make() --: is(repo, r.Repository(Song))
+return repo]==]) },
+with_store("a shared member with the argument of extends", "passes", [==[
+local Songs = {} --: is_interface(Songs); extends(Songs, Store(Song))
+Songs.put = Store.put
+Songs.take = Store.take
+local list = {} --: is(list, List(Song))
+local songs = { put = function(item) list[#list + 1] = item end, take = function() return list[1] end } --: is(songs, Songs)
+songs.put({ name = "a" })
+local song = songs.take()
+return song and song.name:upper()]==]),
+with_store("a shared member keeps the argument", "refused", [==[
+local Songs = {} --: is_interface(Songs); extends(Songs, Store(Song))
+Songs.put = Store.put
+Songs.take = Store.take
+local function add(songs)
+	--: is(songs, Songs)
+	--: returns()
+	songs.put({ title = "x" })
+end
+return add]==]),
+with_store("a shared member over another interface, with other letters", "refused", [==[
+local Lists = {} --: is_interface(Lists(U)); extends(Lists(T2), Store(List(T2)))
+Lists.put = Store.put
+Lists.take = Store.take
+local SongLists = {} --: is_interface(SongLists); extends(SongLists, Lists(Song))
+SongLists.put = Store.put
+SongLists.take = Lists.take
+local function use(lists)
+	--: is(lists, SongLists)
+	--: returns()
+	local first = lists.take()
+	if first and first[1] then lists.put({ first[1].title }) end
+end
+return use]==]),
+with_store("a shared member over another interface", "passes", [==[
+local Lists = {} --: is_interface(Lists(U)); extends(Lists(T2), Store(List(T2)))
+Lists.put = Store.put
+Lists.take = Store.take
+local SongLists = {} --: is_interface(SongLists); extends(SongLists, Lists(Song))
+SongLists.put = Store.put
+SongLists.take = Lists.take
+local function use(lists)
+	--: is(lists, SongLists)
+	--: returns()
+	local first = lists.take()
+	if first and first[1] then lists.put({ first[1] }) end
+end
+return use]==]),
+with_store("a shared member without extends", "refused", [==[
+local Songs = {} --: is_interface(Songs)
+Songs.put = Store.put
+return Songs]==]),
+with_store("the extended interface has the argument that extends says", "refused", [==[
+local Songs = {} --: is_interface(Songs); extends(Songs, Store(Song))
+function Songs.put(item)
+	--: is(item, Song)
+	--: returns()
+end
+function Songs.take()
+	--: returns(Optional(Film))
+end
+return Songs]==]),
+with_store("a letter that isn't a parameter", "refused", [==[
+local Other = {} --: is_interface(Other(T))
+function Other.put(item)
+	--: is(item, U)
+	--: returns()
+end
+return Other]==]),
+with_store("a parameter that is also a type", "refused", [==[
+--: T = { name = String }
+local Other = {} --: is_interface(Other(T))
+function Other.put(item)
+	--: is(item, T)
+	--: returns()
+end
+return Other]==]),
+with_store("a parameter that is also a local", "refused", [==[
+local U = 1
+local Other = {} --: is_interface(Other(U))
+function Other.put(item)
+	--: is(item, U)
+	--: returns()
+end
+return Other]==]),
+with_store("a parameter that isn't a letter", "refused", [==[
+local Other = {} --: is_interface(Other(Song))
+return Other]==]),
+with_store("a parameter twice", "refused", [==[
+local Other = {} --: is_interface(Other(T, T))
+return Other]==]),
+with_store("nothing in the parentheses", "refused", [==[
+local Other = {} --: is_interface(Other())
+return Other]==]),
+with_store("growing parameters", "refused", [==[
+local Tree = {} --: is_interface(Tree(T))
+function Tree.deeper()
+	--: returns(Optional(Tree(List(T))))
+end
+return Tree]==]),
+with_store("one that refers to itself", "refused", [==[
+local Tree = {} --: is_interface(Tree(T))
+function Tree.child()
+	--: returns(Optional(Tree(T)))
+end
+function Tree.value()
+	--: returns(T)
+end
+local function deep(tree)
+	--: is(tree, Tree(Song))
+	--: returns(String)
+	local child = tree.child()
+	return child and child.value().title or ""
+end
+return deep]==]),
+with_store("two that name each other", "refused", [==[
+local A = {} --: is_interface(A(T))
+function A.other()
+	--: returns(B(T))
+end
+local B = {} --: is_interface(B(T))
+function B.other()
+	--: returns(A(T))
+end
+function B.value()
+	--: returns(T)
+end
+local function use(a)
+	--: is(a, A(Song))
+	--: returns(String)
+	return a.other().other().other().value().title
+end
+return use]==]),
+with_store("assigning a member through a more general argument", "refused", [==[
+--: Named = { name = String }
+--: extends(Song, Named)
+local function replace(store)
+	--: is(store, Store(Named))
+	--: returns()
+	store.take = function() return nil end
+end
+local songs = { put = function(item) local _ = item.name end, take = function() return { name = "a" } end } --: is(songs, Store(Song))
+replace(songs)]==]),
+with_store("the type parameter of the caller is kept", "refused", [==[
+local function swap(store, other)
+	--: is(store, Store(T)); is(other, T)
+	--: returns(Optional(T))
+	store.put(other)
+	return store.take()
+end
+local songs = { put = function(item) local _ = item.name end, take = function() return nil end } --: is(songs, Store(Song))
+local film = { title = "x" } --: is(film, Film)
+return swap(songs, film)]==]),
+with_store("a class that implements it", "refused", [==[
+local Films = {}
+Films.__index = Films
+function Films:put(item)
+	--: is(item, Film)
+	--: returns()
+	local _ = item.title
+end
+local films = setmetatable({}, Films)
+local store = { put = function(item) --: is(item, Song)
+	films:put(item) end, take = function() return nil end } --: is(store, Store(Song))
+return store]==]),
+with_store("a value of a type parameter doesn't leave its call", "refused", [==[
+local last = { value = nil }
+local function keep(store)
+	--: is(store, Store(T))
+	--: returns()
+	last.value = store.take()
+end
+local songs = { put = function(item) local _ = item.name end, take = function() return { name = "a" } end } --: is(songs, Store(Song))
+keep(songs)
+return last.value and last.value.title:upper()]==]),
+{ "102 interface with a type parameter: an exported object without a stated argument takes nothing from two users", "refused", { stores = STORES_MODULE, shared = SHARED_STORE_MODULE,
+	first = [==[
+local shared = require("shared")
+shared.shared.put(1)
+return {}]==],
+	main = [==[
+local shared = require("shared")
+require("first")
+local text = shared.shared.take()
+return text and text:upper()]==] } },
+{ "102 interface with a type parameter: an exported object keeps the argument of its own file", "refused", { stores = STORES_MODULE, shared = [==[
+local stores = require("stores")
+local M = {}
+M.shared = stores.memory()
+M.shared.put(1)
+return M
+]==], main = [==[
+local shared = require("shared")
+shared.shared.put("a")
+local text = shared.shared.take()
+return text and text:upper()]==] } },
+{ "102 interface with a type parameter: one object isn't used with two arguments", "refused", { stores = STORES_MODULE, main = [==[
+local stores = require("stores")
+local store = stores.memory()
+local function texts()
+	--: returns(String)
+	local text = store.take()
+	return text and text:upper() or ""
+end
+store.put(1)
+return texts()]==] } },
+{ "102 interface with a type parameter: two objects have their own arguments", "passes", { stores = STORES_MODULE, main = [==[
+local stores = require("stores")
+local numbers = stores.memory()
+local texts = stores.memory()
+numbers.put(1)
+texts.put("a")
+local number, text = numbers.take(), texts.take()
+return (number and number + 1 or 0) + (text and #text:upper() or 0)]==] } },
 }
