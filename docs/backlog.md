@@ -519,6 +519,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - **An Arcan** window implementation beside Wayland, X11 and Windows (only read about).
 - **X11:** not tried with window managers other than Mutter, an Xorg server with real screens, or touch. Missing: window icons, global shortcuts without the portal (`XGrabKey`).
+- **Resizing a window very fast on Sway** sometimes leaves it at the wrong size: 11 of 40 rounds with virtual input, drawing on the CPU. The cause isn't known.
 - **macOS and native UI** (GTK, Qt) later.
 - **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
