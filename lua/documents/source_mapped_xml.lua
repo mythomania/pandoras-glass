@@ -155,8 +155,9 @@ end
 
 -- Returns the root element, whose name is "", or nil and the reason.
 -- markup_language: "XHTML" is read like "HTML", but "<p/>" is an empty element, as in EPUB. In "HTML", it is a start tag.
-function M.parse(text, markup_language)
-	--: is(text, String); is(markup_language, OneOf("XML", "HTML", "XHTML"))
+-- pause_if_slice_is_over: Called regularly, if it's given, so that a long text can be parsed in slices.
+function M.parse(text, markup_language, pause_if_slice_is_over)
+	--: is(text, String); is(markup_language, OneOf("XML", "HTML", "XHTML")); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(Optional(SourceElement), Optional(String))
 	local is_html = markup_language ~= "XML"
 	local root = create_element("", "", {}, 0, 0)
@@ -186,6 +187,7 @@ function M.parse(text, markup_language)
 	end
 	local text_start_byte = 0
 	while true do
+		if pause_if_slice_is_over then pause_if_slice_is_over() end
 		local tag_position = text:find("<", search_position, true)
 		if not tag_position then break end
 		local next_character, tag_end_byte = text:sub(tag_position + 1, tag_position + 1), nil

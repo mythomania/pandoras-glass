@@ -229,7 +229,7 @@ function T.who_has_the_focus_when_a_window_opens()
 		local picture = { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 		--: is(picture, pixel_images.PixelImage)
 		local person = persons.new(support.style(16).fonts, 1, false)
-		local t = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
+		local t = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, pixel_row_blender = support.pixel_row_blender, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
 			create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return picture end }) })
 		return t.ui.tree_state.focused_path or "nobody"
 	end

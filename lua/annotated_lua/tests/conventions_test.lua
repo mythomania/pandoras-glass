@@ -58,6 +58,8 @@ expect("the same field in another file", { POINT, { "lua/b.lua", 'local a = requ
 expect("the same field by an alias, before the type", { POINT, { "lua/b.lua", 'local a = require("a")\n--: local Point = a.Point\n--: extends(Space, Point)\n--: Space = { x = Number, y = Number }\nreturn a' } }, {}, {})
 expect("one, two and three dimensions", { { "lua/a.lua", "--: Line = { x = Number }\n--: Plane = { x = Number, y = Number }\n--: Space = { x = Number, y = Number, z = Number }\n"
 	.. "--: extends(Plane, Line)\n--: extends(Space, Plane)\nreturn {}" } }, {}, {})
+expect("the same field in an interface", { POINT, { "lua/b.lua", 'local a = require("a")\nlocal Space = {} --: is_interface(Space)\nSpace.x = {} --: is_interface_field(Space.x, Number)\n'
+	.. "--: extends(Space, a.Point)\nreturn a" } }, {}, {})
 expect("the same field of generic types", { { "lua/a.lua", "--: function Signal(T) return { get = Function({}, { T }) } end\n"
 	.. "--: function Setting(T) return { get = Function({}, { T }), set = Function({ T }, {}) } end\n--: extends(Setting(T), Signal(T))\nreturn {}" } }, {}, {})
 local OTHERS = { "lua/a.lua", "--: Point = { x = Number }\nreturn {}", true }

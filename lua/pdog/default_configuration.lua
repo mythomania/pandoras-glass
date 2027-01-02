@@ -18,6 +18,7 @@ local M = {}
 --   slot_group: only one of those with the same word is there most of the time, such as the ways to show a thing: they take turns in one slot of the marking menu
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
+--   alternative_action_names: what other systems and programs call the same thing, each a whole name. The search window ranks a text that fits one as if it fitted the label. They aren't shown
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   shows_danger: it's drawn in the color `danger` wherever it's offered, sign and label: what a person would call deleting or losing something, whether or not it can be had back
 --     ("Move to trash" as well as "Delete permanently…"). It says nothing about asking: see `question`
@@ -30,7 +31,7 @@ local M = {}
 --     the name, else `many`, around the sum
 --: Beside = { id = String, side = String }
 --: Counts = { property = String, one = String, many = List(String) }
---: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_excluded_from_quick_access = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--: Person = { alternative_action_names = Optional(List(String)), sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_excluded_from_quick_access = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -299,19 +300,19 @@ M.people = {
 	less_clear = { label = "Make window less transparent", is_here = true },
 	look_dark = { label = "Use dark theme", is_here = true },
 	look_light = { label = "Use light theme", is_here = true },
-	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
+	pick_color = { label = "Pick a color from the screen", alternative_action_names = { "Color picker", "Eyedropper" }, words = "pipette hex rgb sample", is_here = true },
 	capture_screen = { label = "Take a screenshot", words = "screen capture picture image print snip grab", is_here = true },
-	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
+	clipboard_history = { label = "Clipboard history", alternative_action_names = { "Clipboard manager" }, words = "copies copied paste earlier", is_here = true },
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
-	trash = { label = "Trash", words = "recycle bin deleted removed wastebasket rubbish restore", is_here = true },
+	trash = { label = "Trash", alternative_action_names = { "Recycle bin" }, words = "deleted removed wastebasket rubbish restore", is_here = true },
 	connect_to_server = { label = "Connect to server…", about = "Opens a folder on another computer over SFTP.", words = "sftp ssh remote network folder address host mount scp", is_here = true },
 	save_server = { label = "Add to saved servers", about = "The search window offers this folder by its name. No password is kept.", words = "sftp remote bookmark remember keep favorite", is_here = true },
 	forget_server = { label = "Remove from saved servers", words = "sftp remote bookmark forget delete favorite", is_here = true },
 	remove_saved_search = { label = "Remove saved search", words = "forget delete unsave smart folder", is_here = true },
 	reconnect_server = { label = "Reconnect", words = "sftp ssh remote server connection retry again log in", is_here = true },
 	disconnect_server = { label = "Disconnect from server", words = "sftp ssh remote connection close log out", is_here = true },
-	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
+	running_programs = { label = "Running programs", alternative_action_names = { "Task manager", "System monitor", "Activity monitor" }, words = "processes cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
 	forget_audio_connection = { label = "Forget this connection", words = "audio sound remembered stop reconnecting automatic restore", is_here = true },
@@ -329,7 +330,7 @@ M.people = {
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", shows_danger = true, words = "quit terminate close stop", of_interface = true },
 	app_extensions = { label = "Extensions", words = "apps vscode visual studio code vscodium codium openvscode code-server addons plugins vsix installed versions", is_here = true },
-	installed_software = { label = "Installed software", words = "packages apps programs package manager nix flatpak apt dpkg pacman apk appimage versions", is_here = true },
+	installed_software = { label = "Installed software", alternative_action_names = { "Package manager" }, words = "packages apps programs nix flatpak apt dpkg pacman apk appimage versions", is_here = true },
 	drives = { label = "Drives", words = "disks volumes usb stick sd card partitions devices storage mount eject removable", is_here = true },
 	mount_drive = { label = "Mount", words = "attach connect open volume", slot_group = "mounting", of_interface = true },
 	unmount_drive = { label = "Unmount", words = "detach disconnect close volume", slot_group = "mounting", of_interface = true },
@@ -562,6 +563,11 @@ local WORDS = {
 for id, words in pairs(WORDS) do
 	local person = M.people[id]
 	if person then person.words = words end
+end
+-- A text that fits an alternative name has to match, and matching only looks at the label and `words`.
+for _, person in pairs(M.people) do
+	local alternative_names = person.alternative_action_names
+	if alternative_names then person.words = (person.words or "") .. " " .. table.concat(alternative_names, " ") end
 end
 
 -- The endings of files that it's offered for by the system, with those of the languages.

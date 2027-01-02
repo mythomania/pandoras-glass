@@ -223,7 +223,8 @@ return function(o)
 			local one = readers[format]
 			if not one then return ready("Unsupported format.") end
 			last = one.reader_for_document_format.read_document({ content = content, format = one.document_format }, function(result)
-				if is_closed then return end
+				-- It's stopped when another document is shown, or none.
+				if is_closed or result.discriminator == "stopped" then return end
 				if result.discriminator ~= "done" then return ready(results.error_message_from_result(result)) end
 				let_go()
 				local is_newer, new = document ~= nil, result.value.value

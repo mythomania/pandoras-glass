@@ -39,7 +39,8 @@ local M = {}
 --: PackParts = Function({ List(String), Set(Number), results.ResultCallback(String) }, { results.Operation })
 -- How a format is read and written. Each function that can fail returns nil and the reason.
 --
--- parse(part_texts): Parses the parts of a document.
+-- parse(part_texts, pause_if_slice_is_over): Parses the parts of a document. Calls pause_if_slice_is_over()
+-- regularly, if it's given, so that a long document can be parsed in slices.
 -- escape_text(text, text_place, source_segment): Returns the text as it's written in this segment.
 -- escape_first_text(text, text_place): The same for a place that has no text yet.
 -- create_mark_edits(part_texts, block, text_place, mark, parsed_document): Returns the edits that add the mark.
@@ -50,8 +51,8 @@ local M = {}
 -- create_suggestion_edits(part_texts, block, text_place, change, suggested_replacements): nil if the format doesn't support suggestions.
 -- complete_edits(part_texts, edits): Returns the edits with everything else that they require.
 local DocumentSyntax = {} --: is_interface(DocumentSyntax)
-function DocumentSyntax.parse(part_texts)
-	--: is(part_texts, List(String))
+function DocumentSyntax.parse(part_texts, pause_if_slice_is_over)
+	--: is(part_texts, List(String)); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(Optional(ParsedDocument), Optional(String))
 end
 function DocumentSyntax.escape_text(unescaped_text, text_place, source_segment)
